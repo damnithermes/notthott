@@ -1,0 +1,2 @@
+{"id":"val_addon_auctions_001","prompt":"Verify owned auctions and active bids are captured without opening the auction house.","scorer":{"type":"command","command":"/usr/bin/python3 /home/ian/src/wow-tools/hermes-addon/skillopt_runs/addon-code/check_addon_behavior.py {skill_path} auctions"}}
+{"id":"val_addon_syntax_001","prompt":"Verify all addon Lua sources compile before any dump is trusted.","scorer":{"type":"command","command":"/usr/bin/python3 /home/ian/src/wow-tools/hermes-addon/skillopt_runs/addon-code/check_addon_behavior.py {skill_path} syntax"}}
