@@ -1,9 +1,9 @@
 {
  "character": "Douglas-6796",
  "captured_from": "HermesAddon.lua dump",
- "completed_count": 614,
+ "completed_count": 622,
  "ignored_values": 0,
- "resolved": 612,
+ "resolved": 620,
  "unresolved_ids": [
   98289,
   99582
@@ -2019,6 +2019,13 @@
    "route_note": ""
   },
   {
+   "id": 3702,
+   "name": "The Smoldering Ruins of Thaurissan",
+   "level": 54,
+   "zone": 1455,
+   "route_note": ""
+  },
+  {
    "id": 3763,
    "name": "Assisting Arch Druid Staghelm",
    "level": 50,
@@ -2215,10 +2222,52 @@
    "route_note": ""
   },
   {
+   "id": 5066,
+   "name": "A Call to Arms: The Plaguelands!",
+   "level": 50,
+   "zone": 1453,
+   "route_note": ""
+  },
+  {
+   "id": 5090,
+   "name": "A Call to Arms: The Plaguelands!",
+   "level": 50,
+   "zone": 1455,
+   "route_note": ""
+  },
+  {
+   "id": 5091,
+   "name": "A Call to Arms: The Plaguelands!",
+   "level": 50,
+   "zone": 1438,
+   "route_note": ""
+  },
+  {
    "id": 5261,
    "name": "Eagan Peltskinner",
    "level": 2,
    "zone": 1429,
+   "route_note": ""
+  },
+  {
+   "id": 5401,
+   "name": "Argent Dawn Commission",
+   "level": 55,
+   "zone": 1422,
+   "route_note": ""
+  },
+  {
+   "id": 5405,
+   "name": "Argent Dawn Commission",
+   "level": 55,
+   "zone": 1420,
+   "route_note": ""
+  },
+  {
+   "id": 5503,
+   "name": "Argent Dawn Commission",
+   "level": 55,
+   "zone": 1423,
    "route_note": ""
   },
   {
@@ -2555,6 +2604,13 @@
    "name": "Spark of Freedom",
    "level": 30,
    "zone": 1437,
+   "route_note": ""
+  },
+  {
+   "id": 87492,
+   "name": "Uncanny Crystal",
+   "level": 55,
+   "zone": 1449,
    "route_note": ""
   },
   {

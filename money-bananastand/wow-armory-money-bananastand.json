@@ -1,66 +1,53 @@
 {
- "captured_at_et": "2026-12-02T01:30:13-05:00",
+ "captured_at_et": "2026-12-02T16:12:34-05:00",
  "gear": {
   "shirt": {
-   "name": "Thendal Warrior's Shirt",
-   "quality": 1,
-   "id": 271669,
-   "subType": "Miscellaneous"
+   "name": "id 271669 (name unresolved)",
+   "quality": null,
+   "id": 271669
   },
   "chest": {
-   "name": "Watcher's Mail Chest",
-   "quality": 1,
-   "id": 263410,
-   "subType": "Mail",
-   "stats": {
-    "Armor": 67
-   }
+   "name": "id 263410 (name unresolved)",
+   "quality": null,
+   "id": 263410
   },
   "leg": {
-   "name": "Thendal Warrior's Pants",
-   "quality": 0,
-   "id": 271672,
-   "subType": "Cloth",
-   "stats": {
-    "Armor": 2
-   }
+   "name": "id 271672 (name unresolved)",
+   "quality": null,
+   "id": 271672
   },
   "foot": {
-   "name": "Thendal Ranger's Shoes",
-   "quality": 1,
-   "id": 257257,
-   "subType": "Mail",
-   "stats": {
-    "Armor": 46
-   }
+   "name": "id 257257 (name unresolved)",
+   "quality": null,
+   "id": 257257
+  },
+  "rightFinger": {
+   "name": "id 264908 (name unresolved)",
+   "quality": null,
+   "id": 264908
   },
   "back": {
-   "name": "Windblown Short Cloak",
-   "quality": 1,
-   "id": 257277,
-   "subType": "Cloth",
-   "stats": {
-    "Armor": 5
-   }
+   "name": "id 257277 (name unresolved)",
+   "quality": null,
+   "id": 257277
   },
   "weapon": {
-   "name": "Worn Greatsword",
-   "quality": 1,
-   "id": 258882,
-   "subType": "Two-Handed Swords",
-   "stats": {
-    "damage per second": 2.7
-   }
+   "name": "id 258882 (name unresolved)",
+   "quality": null,
+   "id": 258882
   }
  },
  "identity": {
   "class": "Warrior",
   "faction": "Alliance",
-  "guild": "Chosen",
+  "guild": null,
   "isOutdated": false,
-  "lastUpdated": "2026-12-02T06:30:13Z",
+  "lastUpdated": "2026-12-02T21:12:34Z",
   "level": 6,
   "name": "Money Bananastand",
+  "givenName": "Money",
+  "surname": "Bananastand",
+  "nameComplete": true,
   "race": "High Order Skyborne",
   "region": "us",
   "ruleset": "Normal",

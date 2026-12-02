@@ -2,6 +2,7 @@
  "character": "Money-6796",
  "captured_from": "HermesAddon.lua dump",
  "completed_count": 45,
+ "ignored_values": 0,
  "resolved": 42,
  "unresolved_ids": [
   93463,

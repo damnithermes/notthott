@@ -1,5 +1,5 @@
 {
- "captured_at_et": "2026-12-02T13:09:22-05:00",
+ "captured_at_et": "2026-12-02T17:31:31-05:00",
  "gear": {
   "head": {
    "name": "Magister Cowl",
@@ -31,9 +31,9 @@
    "subType": "Cloth",
    "stats": {
     "Armor": 46,
-    "Intellect": 13,
+    "Spell Healing": 22,
     "Spell Damage": 7,
-    "Spell Healing": 22
+    "Intellect": 13
    }
   },
   "shirt": {
@@ -72,9 +72,9 @@
    "stats": {
     "Intellect": 8,
     "Stamina": 13,
-    "Spirit": 10,
+    "Armor": 62,
     "Spell Power": 11,
-    "Armor": 62
+    "Spirit": 10
    }
   },
   "foot": {
@@ -84,9 +84,9 @@
    "subType": "Cloth",
    "stats": {
     "Armor": 33,
-    "Stamina": 9,
     "Spirit": 6,
-    "Spell Power": 7
+    "Spell Power": 7,
+    "Stamina": 9
    }
   },
   "wrist": {
@@ -167,9 +167,9 @@
    "subType": "Staves",
    "stats": {
     "Intellect": 10,
-    "damage per second": 31.1,
+    "Stamina": 10,
     "Spell Power": 54,
-    "Stamina": 10
+    "damage per second": 31.1
    }
   },
   "ranged": {
@@ -180,9 +180,9 @@
    "stats": {
     "damage per second": 50,
     "Stamina": 5,
-    "Nature Resistance": 5,
+    "ITEM_MOD_NATURE_RESISTANCE_SHORT": 5,
     "Spell Power": 5,
-    "ITEM_MOD_NATURE_RESISTANCE_SHORT": 5
+    "Nature Resistance": 5
    }
   },
   "tabard": {
@@ -197,7 +197,7 @@
   "faction": "Alliance",
   "guild": "Chosen",
   "isOutdated": false,
-  "lastUpdated": "2026-12-02T18:09:22Z",
+  "lastUpdated": "2026-12-02T22:31:31Z",
   "level": 50,
   "name": "Douglas Falcon",
   "givenName": "Douglas",
@@ -279,7 +279,7 @@
   },
   "Defense": {
    "skillID": 95,
-   "rank": 231,
+   "rank": 232,
    "maxRank": 250,
    "group": "weapon"
   }

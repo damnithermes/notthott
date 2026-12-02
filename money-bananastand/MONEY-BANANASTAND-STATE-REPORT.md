@@ -1,25 +1,25 @@
 # Money Bananastand — character-state availability report
 
-Retrieved 2026-12-02 from `HermesAddon-24.lua` (dump block `Money-6796`). All timestamps below are UTC; ET = UTC−5. Character slug: `money-bananastand`, US Forever, Normal ruleset.
+Retrieved 2026-12-02 from `HermesAddon-36.lua` (dump block `Money-6796`), captured 2026-12-02 21:12:34Z. All timestamps below are UTC; ET = UTC−5. Character slug: `money-bananastand`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
 |---|---|---|---|
-| Identity | Money Bananastand, id 6796, level 6, Warrior, Alliance, guild Chosen | HermesAddon.lua dump | 2026-12-02T06:30:13Z |
-| Zone / bind | Stormwind City (Old Town); bind Thendal Village; map 1453 | Dump `character` table | 2026-12-02T06:30:13Z |
-| Money | 0g 0s 21c (21 copper) | Dump `character` table | 2026-12-02T06:30:13Z |
-| XP | 540/3600 | Dump `character` table | 2026-12-02T06:30:13Z |
-| Rested | restedXp 4552 | Dump `character` table | 2026-12-02T06:30:13Z |
-| Stats | armor 270, health 520, strength 29, agility 31, stamina 29, intellect 28, spirit 21, melee dmg 18–22, dodge 6.1%, parry 4.6%, crit 5.3%, AP 56 | Dump `stats` | 2026-12-02T06:30:13Z |
-| Equipment | 6 slots: Thendal Warrior's Shirt, Watcher's Mail Chest, Thendal Warrior's Pants, Thendal Ranger's Shoes, Windblown Short Cloak, Worn Greatsword | Dump `equipment` | 2026-12-02T06:30:13Z |
-| Professions | Herbalism 3/75, Mining 11/75, First Aid 1/75, Fishing 4/75, Cooking 1/75, Swords 19/30, Two-Handed Swords 1/30, Maces 1/30, Two-Handed Maces 1/30, Daggers 1/30, Bows 1/30, Thrown 1/30, Unarmed 1/30, Defense 21/30 | Dump `professions` | 2026-12-02T06:30:13Z |
-| Talents | spent 0, unspent 0 | Dump `talents` | 2026-12-02T06:30:13Z |
-| Guild | Chosen, rank Alt (index 7), online 60/290 | Dump `guild` | 2026-12-02T06:30:13Z |
-| Reputation | Darnassus Neutral 550/3000; Gnomeregan Exiles Neutral 2050/3000; Ironforge Neutral 2050/3000; Stormwind Friendly 3300/9000; High Order Friendly 3795/9000; Kirin Tor Friendly 3000/9000; Nightclaw Druids Neutral 0/3000 | Dump `reputation` | 2026-12-02T06:30:13Z |
-| Auras | Might of Stormwind, Mark of the Wild | Dump `auras` | 2026-12-02T06:30:13Z |
-| PVP | honor 0/5500, honorLevel 1, 0 kills | Dump `pvp` | 2026-12-02T06:30:13Z |
-| Dungeons | 76 activities listed | Dump `dungeons` | 2026-12-02T06:30:13Z |
-| Played | total 9643 s, level 1304 s | Dump `played` | 2026-12-02T06:30:13Z |
+| Identity | Money Bananastand, id 6796, level 6, Warrior, Alliance, guild None | HermesAddon.lua dump | 2026-12-02T21:12:34Z |
+| Zone / bind | unknown at capture (); bind Thendal Village; map 1415 | Dump `character` table | 2026-12-02T21:12:34Z |
+| Money | 0g 96s 2c (9602 copper) | Dump `character` table | 2026-12-02T21:12:34Z |
+| XP | 540/3600 | Dump `character` table | 2026-12-02T21:12:34Z |
+| Rested | restedXp 4960 | Dump `character` table | 2026-12-02T21:12:34Z |
+| Stats | armor 270, health 520, strength 29, agility 31, stamina 29, intellect 28, spirit 21, melee dmg 18–22, dodge 6.1%, parry 4.6%, crit 5.3%, AP 56 | Dump `stats` | 2026-12-02T21:12:34Z |
+| Equipment | 7 slots: id 271669 (name unresolved), id 263410 (name unresolved), id 271672 (name unresolved), id 257257 (name unresolved), id 264908 (name unresolved), id 257277 (name unresolved), id 258882 (name unresolved) | Dump `equipment` | 2026-12-02T21:12:34Z |
+| Professions | Herbalism 3/75, Mining 11/75, First Aid 1/75, Fishing 4/75, Cooking 1/75, Swords 19/30, Two-Handed Swords 1/30, Maces 1/30, Two-Handed Maces 1/30, Daggers 1/30, Bows 1/30, Thrown 1/30, Unarmed 1/30, Defense 21/30 | Dump `professions` | 2026-12-02T21:12:34Z |
+| Talents | spent 0, unspent 0 | Dump `talents` | 2026-12-02T21:12:34Z |
+| Guild | None, rank None (index None), online None/None | Dump `guild` | 2026-12-02T21:12:34Z |
+| Reputation | Darnassus Neutral 550/3000; Gnomeregan Exiles Neutral 2050/3000; Ironforge Neutral 2050/3000; Stormwind Friendly 3300/9000; High Order Friendly 3795/9000; Kirin Tor Friendly 3000/9000; Nightclaw Druids Neutral 0/3000 | Dump `reputation` | 2026-12-02T21:12:34Z |
+| Auras | none | Dump `auras` | 2026-12-02T21:12:34Z |
+| PVP | honor 0/5500, honorLevel 1, 0 kills | Dump `pvp` | 2026-12-02T21:12:34Z |
+| Dungeons | 0 activities listed | Dump `dungeons` | 2026-12-02T21:12:34Z |
+| Played | unknown at capture (no played section in this dump) | Dump `played` | 2026-12-02T21:12:34Z |
 
 ## Unavailable fields (with evidence)
 - **Mail:** dump `mail` key is null (no inbox captured).

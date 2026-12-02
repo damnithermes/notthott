@@ -1,0 +1,130 @@
+{
+ "captured_at_et": "2026-12-02T15:55:41-05:00",
+ "gear": {
+  "shirt": {
+   "name": "Trapper's Shirt",
+   "quality": 1,
+   "id": 127,
+   "subType": "Miscellaneous"
+  },
+  "leg": {
+   "name": "Trapper's Pants",
+   "quality": 0,
+   "id": 6126,
+   "subType": "Cloth",
+   "stats": {
+    "Armor": 2
+   }
+  },
+  "foot": {
+   "name": "Trapper's Boots",
+   "quality": 1,
+   "id": 6127,
+   "subType": "Cloth",
+   "stats": {
+    "Armor": 2
+   }
+  },
+  "weapon": {
+   "name": "Worn Axe",
+   "quality": 1,
+   "id": 37,
+   "subType": "One-Handed Axes",
+   "stats": {
+    "damage per second": 1
+   }
+  },
+  "ranged": {
+   "name": "Worn Shortbow",
+   "quality": 1,
+   "id": 2504,
+   "subType": "Bows",
+   "stats": {
+    "damage per second": 1.5
+   }
+  }
+ },
+ "identity": {
+  "class": "Hunter",
+  "faction": "Horde",
+  "guild": null,
+  "isOutdated": false,
+  "lastUpdated": "2026-12-02T20:55:41Z",
+  "level": 1,
+  "name": "Say Vandelay",
+  "givenName": "Say",
+  "surname": "Vandelay",
+  "nameComplete": true,
+  "race": "Orc",
+  "region": "us",
+  "ruleset": "Normal",
+  "slug": "say-vandelay",
+  "specsByPoints": [
+   {
+    "name": "Beast Mastery",
+    "points": 0
+   },
+   {
+    "name": "Marksmanship",
+    "points": 0
+   },
+   {
+    "name": "Survival",
+    "points": 0
+   }
+  ]
+ },
+ "professions": {
+  "Axes": {
+   "skillID": 44,
+   "rank": 1,
+   "maxRank": 5,
+   "group": "weapon"
+  },
+  "Daggers": {
+   "skillID": 173,
+   "rank": 1,
+   "maxRank": 5,
+   "group": "weapon"
+  },
+  "Bows": {
+   "skillID": 45,
+   "rank": 1,
+   "maxRank": 5,
+   "group": "weapon"
+  },
+  "Unarmed": {
+   "skillID": 162,
+   "rank": 1,
+   "maxRank": 5,
+   "group": "weapon"
+  },
+  "Defense": {
+   "skillID": 95,
+   "rank": 1,
+   "maxRank": 5,
+   "group": "weapon"
+  }
+ },
+ "source": "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/say-vandelay",
+ "specs": [
+  {
+   "blizzardActiveFlag": true,
+   "name": "Beast Mastery",
+   "points": 0,
+   "talents": []
+  },
+  {
+   "blizzardActiveFlag": true,
+   "name": "Marksmanship",
+   "points": 0,
+   "talents": []
+  },
+  {
+   "blizzardActiveFlag": true,
+   "name": "Survival",
+   "points": 0,
+   "talents": []
+  }
+ ]
+}

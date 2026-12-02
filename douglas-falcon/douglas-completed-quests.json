@@ -1,9 +1,9 @@
 {
  "character": "Douglas-6796",
  "captured_from": "HermesAddon.lua dump",
- "completed_count": 621,
+ "completed_count": 624,
  "ignored_values": 0,
- "resolved": 619,
+ "resolved": 622,
  "unresolved_ids": [
   98289,
   99582
@@ -2075,6 +2075,20 @@
    "route_note": ""
   },
   {
+   "id": 3881,
+   "name": "Expedition Salvation",
+   "level": 53,
+   "zone": 1449,
+   "route_note": ""
+  },
+  {
+   "id": 3883,
+   "name": "Alien Ecology",
+   "level": 52,
+   "zone": 1449,
+   "route_note": ""
+  },
+  {
    "id": 3884,
    "name": "Williden's Journal",
    "level": 50,
@@ -2604,6 +2618,13 @@
    "name": "Spark of Freedom",
    "level": 30,
    "zone": 1437,
+   "route_note": ""
+  },
+  {
+   "id": 87492,
+   "name": "Uncanny Crystal",
+   "level": 55,
+   "zone": 1449,
    "route_note": ""
   },
   {

@@ -1,5 +1,5 @@
 {
- "captured_at_et": "2026-12-02T01:30:13-05:00",
+ "captured_at_et": "2026-12-02T15:57:38-05:00",
  "gear": {
   "shirt": {
    "name": "Primitive Mantle",
@@ -31,9 +31,12 @@
   "faction": "Alliance",
   "guild": "Chosen",
   "isOutdated": false,
-  "lastUpdated": "2026-12-02T06:30:13Z",
+  "lastUpdated": "2026-12-02T20:57:38Z",
   "level": 2,
   "name": "Internal Cooldown",
+  "givenName": "Internal",
+  "surname": "Cooldown",
+  "nameComplete": true,
   "race": "Dwarf",
   "region": "us",
   "ruleset": "Normal",
