@@ -403,7 +403,20 @@ def build_quest_doc(key, block, quest_db):
     }
 
 
-def build_armory_doc(key, block, full_name, slug, now):
+def capture_datetime(block, fallback):
+    """When the game state was read, in UTC.
+
+    Report rows cite the capture, not the import run, so re-importing the same
+    dump reproduces the same bytes instead of churning every timestamp. Blocks
+    without a stamp fall back to the import clock.
+    """
+    stamp = block.get("dumpedAt")
+    if isinstance(stamp, (int, float)) and stamp > 0:
+        return datetime.datetime.fromtimestamp(stamp, datetime.timezone.utc)
+    return fallback
+
+
+def build_armory_doc(key, block, full_name, slug, captured):
     ch = block.get("character") or {}
     tu = block.get("talents") or {}
     trees = tu.get("trees") or []
@@ -420,7 +433,8 @@ def build_armory_doc(key, block, full_name, slug, now):
         if not isinstance(item, dict):
             continue
         slot = SLOT_MAP.get(item.get("slot", ""), item.get("slot", "unknown"))
-        entry = {"name": item.get("name", "Unknown"), "quality": item.get("quality"), "id": item.get("id")}
+        entry = {"name": item.get("name") or f"id {item.get('id')} (name unresolved)",
+                 "quality": item.get("quality"), "id": item.get("id")}
         if item.get("subType"):
             entry["subType"] = item["subType"]
         if item.get("stats"):
@@ -451,14 +465,14 @@ def build_armory_doc(key, block, full_name, slug, now):
     guild = block.get("guild") or {}
     given, _, surname = full_name.partition(" ")
     return {
-        "captured_at_et": now.astimezone(ET).isoformat(timespec="seconds"),
+        "captured_at_et": captured.astimezone(ET).isoformat(timespec="seconds"),
         "gear": gear,
         "identity": {
             "class": ch.get("class"),
             "faction": ch.get("faction"),
             "guild": guild.get("name"),
             "isOutdated": False,
-            "lastUpdated": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "lastUpdated": captured.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "level": ch.get("level"),
             "name": full_name,
             "givenName": given,
@@ -479,7 +493,7 @@ def build_armory_doc(key, block, full_name, slug, now):
     }
 
 
-def build_state_report(key, block, full_name, slug, quest_doc, now):
+def build_state_report(key, block, full_name, slug, quest_doc, now, captured):
     ch = block.get("character") or {}
     st = block.get("stats") or {}
     guild = block.get("guild") or {}
@@ -495,8 +509,16 @@ def build_state_report(key, block, full_name, slug, quest_doc, now):
     prof_lines = [f"{p['name']} {p.get('rank', '?')}/{p.get('maxRank', '?')}"
                   for p in (profs.values() if isinstance(profs, dict) else profs)
                   if isinstance(p, dict) and p.get("name")]
-    gear_lines = [i["name"] for i in (eq.values() if isinstance(eq, dict) else eq)
-                  if isinstance(i, dict) and i.get("name")]
+    gear_lines = []
+    for i in (eq.values() if isinstance(eq, dict) else eq):
+        if not isinstance(i, dict):
+            continue
+        # A capture taken while the client's item cache was cold (the login seed) carries the id and slot
+        # with an empty name. Keep the slot: dropping it turns real gear into "0 slots".
+        if i.get("name"):
+            gear_lines.append(i["name"])
+        elif i.get("id"):
+            gear_lines.append(f"id {i['id']} (name unresolved)")
     rep_lines = [f"{r['name']} {r.get('standing', '?')} {r.get('value', '?')}/{r.get('ceiling', '?')}"
                  for r in (rep.values() if isinstance(rep, dict) else rep)
                  if isinstance(r, dict) and r.get("name")]
@@ -507,7 +529,7 @@ def build_state_report(key, block, full_name, slug, quest_doc, now):
     macros = block.get("macros") or {}
     macro_count = len(macros)
 
-    ts = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    ts = captured.strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
         cur = int(ch.get("moneyCopper") or 0)
     except (TypeError, ValueError):
@@ -523,13 +545,13 @@ def build_state_report(key, block, full_name, slug, quest_doc, now):
 
     return f"""# {full_name} — character-state availability report
 
-Retrieved {now.strftime('%Y-%m-%d')} from `{dump_name}` (dump block `{key}`). All timestamps below are UTC; ET = UTC−5. Character slug: `{slug}`, US Forever, Normal ruleset.
+Retrieved {now.strftime('%Y-%m-%d')} from `{dump_name}` (dump block `{key}`), captured {captured.strftime('%Y-%m-%d %H:%M:%SZ')}. All timestamps below are UTC; ET = UTC−5. Character slug: `{slug}`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
 |---|---|---|---|
 | Identity | {full_name}, id {realm}, level {ch.get('level')}, {ch.get('class')}, {ch.get('faction')}, guild {guild.get('name')} | HermesAddon.lua dump | {ts} |
-| Zone / bind | {ch.get('zone')} ({ch.get('subZone')}); bind {ch.get('bindLocation')}; map {ch.get('mapID')} | Dump `character` table | {ts} |
+| Zone / bind | {ch.get('zone') or 'unknown at capture'} ({ch.get('subZone') or ''}); bind {ch.get('bindLocation')}; map {ch.get('mapID')} | Dump `character` table | {ts} |
 | Money | {money_txt} | Dump `character` table | {ts} |
 | XP | {ch.get('xp')}/{ch.get('xpMax')} | Dump `character` table | {ts} |
 | Rested | restedXp {ch.get('restedXp')} | Dump `character` table | {ts} |
@@ -542,7 +564,7 @@ Retrieved {now.strftime('%Y-%m-%d')} from `{dump_name}` (dump block `{key}`). Al
 | Auras | {', '.join(aura_lines) if aura_lines else 'none'} | Dump `auras` | {ts} |
 | PVP | honor {pvp.get('honor')}/{pvp.get('honorMax')}, honorLevel {pvp.get('honorLevel')}, {pvp.get('honorableKills')} kills | Dump `pvp` | {ts} |
 | Dungeons | {dcount} activities listed | Dump `dungeons` | {ts} |
-| Played | total {played.get('totalSeconds')} s, level {played.get('levelSeconds')} s | Dump `played` | {ts} |
+| Played | {f"total {played.get('totalSeconds')} s, level {played.get('levelSeconds')} s" if played.get('totalSeconds') is not None else 'unknown at capture (no played section in this dump)'} | Dump `played` | {ts} |
 
 ## Unavailable fields (with evidence)
 - **Mail:** dump `mail` key is null (no inbox captured).
@@ -617,8 +639,9 @@ def write_character(key, block, quest_db, dump_path, dry_run):
     block["_source"] = str(dump_path)
 
     quest_doc = build_quest_doc(key, block, quest_db)
-    armory_doc = build_armory_doc(key, block, full_name, slug, now)
-    report = build_state_report(key, block, full_name, slug, quest_doc, now)
+    captured = capture_datetime(block, now)
+    armory_doc = build_armory_doc(key, block, full_name, slug, captured)
+    report = build_state_report(key, block, full_name, slug, quest_doc, now, captured)
     ts = now.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     quest_path = folder / f"{slug.split('-')[0]}-completed-quests.json"
@@ -690,29 +713,31 @@ def write_character(key, block, quest_db, dump_path, dry_run):
     if mode == "updated":
         shutil.copy(quest_path, quest_path.with_suffix(".json.prev"))
 
-    if mode == "unchanged" and not migrated_from:
-        # Nothing derived from the dump changed: keep files (and hand-written
-        # reports) untouched, refresh only the sync timestamp.
-        last_path.write_text(ts + "\n", encoding="utf-8")
-        entry["wrote"].append(last_path.name)
-        return entry, checks
-
     if mode in ("new", "updated"):
         quest_path.write_text(json.dumps(quest_doc, indent=1) + "\n", encoding="utf-8")
         entry["wrote"].append(quest_path.name)
         (folder / ".quests-source").write_text("hermesaddon\n", encoding="utf-8")
         entry["wrote"].append(".quests-source")
-    armory_path.write_text(json.dumps(armory_doc, indent=1) + "\n", encoding="utf-8")
-    entry["wrote"].append(armory_path.name)
-    log_path.write_text(f"pulled from {dump_path.name} ({key}), {ts}\n", encoding="utf-8")
-    entry["wrote"].append(log_path.name)
-    report_path.write_text(report, encoding="utf-8")
-    entry["wrote"].append(report_path.name)
-    unres_path.write_text(
-        "\n".join(str(x) for x in quest_doc["unresolved_ids"])
-        + ("\n" if quest_doc["unresolved_ids"] else ""),
-        encoding="utf-8")
-    entry["wrote"].append(unres_path.name)
+
+    # The quest set can be identical while the snapshot moved (zone, gold, XP,
+    # gear, played time). Write each file only when its bytes differ, so an
+    # unchanged dump stays byte-stable and a moved character never keeps the
+    # previous capture's numbers.
+    captured_ts = captured.strftime("%Y-%m-%dT%H:%M:%SZ")
+    snapshot = [
+        (armory_path, json.dumps(armory_doc, indent=1) + "\n"),
+        (report_path, report),
+        (unres_path, "\n".join(str(x) for x in quest_doc["unresolved_ids"])
+         + ("\n" if quest_doc["unresolved_ids"] else "")),
+        (log_path, f"pulled from {dump_path.name} ({key}), captured {captured_ts}\n"),
+    ]
+    changed = []
+    for path, text in snapshot:
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            path.write_text(text, encoding="utf-8")
+            changed.append(path.name)
+            entry["wrote"].append(path.name)
+    entry["snapshot_changed"] = bool(changed)
     last_path.write_text(ts + "\n", encoding="utf-8")
     entry["wrote"].append(last_path.name)
 

@@ -1,8 +1,8 @@
 {
-  "generated": "2026-12-02T19:41:53Z",
+  "generated": "2026-12-02T22:36:51Z",
   "source": "wow-sync/router/scripts/wow_character_sync.py",
   "note": "Generated from wow-character/<slug>/ (armory identity + completed-quests). Do not hand-edit: re-run the importer, or `--roster` to rebuild from disk.",
-  "count": 5,
+  "count": 6,
   "characters": [
     {
       "slug": "douglas-falcon",
@@ -19,14 +19,14 @@
       "region": "us",
       "ruleset": "Normal",
       "quests_source": "hermesaddon",
-      "completed": 621,
-      "resolved": 619,
+      "completed": 624,
+      "resolved": 622,
       "unresolved": [
         98289,
         99582
       ],
       "folder": "wow-character/douglas-falcon",
-      "lastsynced": "2026-12-02T19:41:53Z"
+      "lastsynced": "2026-12-02T22:36:51Z"
     },
     {
       "slug": "elan-sleazebagano",
@@ -47,7 +47,7 @@
       "resolved": 0,
       "unresolved": [],
       "folder": "wow-character/elan-sleazebagano",
-      "lastsynced": "2026-12-02T19:41:53Z"
+      "lastsynced": "2026-12-02T22:36:51Z"
     },
     {
       "slug": "internal-cooldown",
@@ -68,7 +68,7 @@
       "resolved": 3,
       "unresolved": [],
       "folder": "wow-character/internal-cooldown",
-      "lastsynced": "2026-12-02T19:20:40Z"
+      "lastsynced": "2026-12-02T22:36:51Z"
     },
     {
       "slug": "money-bananastand",
@@ -81,7 +81,7 @@
       "race": "High Order Skyborne",
       "level": 6,
       "faction": "Alliance",
-      "guild": "Chosen",
+      "guild": null,
       "region": "us",
       "ruleset": "Normal",
       "quests_source": "hermesaddon",
@@ -93,7 +93,7 @@
         99582
       ],
       "folder": "wow-character/money-bananastand",
-      "lastsynced": "2026-12-02T19:20:40Z"
+      "lastsynced": "2026-12-02T22:36:51Z"
     },
     {
       "slug": "saint-durgen",
@@ -115,6 +115,27 @@
       "unresolved": [],
       "folder": "wow-character/saint-durgen",
       "lastsynced": "2026-12-02T06:35:40Z"
+    },
+    {
+      "slug": "say-vandelay",
+      "character": "Say-6796",
+      "realm": "6796",
+      "name": "Say Vandelay",
+      "surname": "Vandelay",
+      "name_complete": true,
+      "class": "Hunter",
+      "race": "Orc",
+      "level": 1,
+      "faction": "Horde",
+      "guild": null,
+      "region": "us",
+      "ruleset": "Normal",
+      "quests_source": "hermesaddon",
+      "completed": 0,
+      "resolved": 0,
+      "unresolved": [],
+      "folder": "wow-character/say-vandelay",
+      "lastsynced": "2026-12-02T22:36:51Z"
     }
   ]
 }

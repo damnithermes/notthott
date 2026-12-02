@@ -1,0 +1,72 @@
+{
+  "dump": "/home/ian/.hermes/attachments/HermesAddon-33.lua",
+  "sha256": "b70b94cef0036c87abdd12f0748a82f1ad6fbbb03e8b92440130862dc87d29a8",
+  "finished": "2026-12-02T20:34:31Z",
+  "characters": [
+    {
+      "character": "Douglas-6796",
+      "slug": "douglas-falcon",
+      "mode": "updated",
+      "completed": 622,
+      "resolved": 620,
+      "ignored_values": 0,
+      "unresolved": [
+        98289,
+        99582
+      ],
+      "added_ids": [
+        87492
+      ],
+      "removed_ids": [],
+      "lastsynced": "2026-12-02T20:34:31Z",
+      "folder": "/home/ian/wow-forever/wow-character/douglas-falcon",
+      "name_complete": true,
+      "wrote": [
+        "douglas-completed-quests.json",
+        ".quests-source",
+        "wow-armory-douglas-falcon.json",
+        "wow-armory-douglas-falcon.log",
+        "DOUGLAS-FALCON-STATE-REPORT.md",
+        ".unresolved-quests",
+        ".lastsynced"
+      ],
+      "checks": [
+        {
+          "label": "identity name/class/level/faction",
+          "ok": true
+        },
+        {
+          "label": "quest id set matches dump",
+          "ok": true
+        },
+        {
+          "label": "quest counts consistent",
+          "ok": true
+        },
+        {
+          "label": "unresolved matches doc",
+          "ok": true
+        },
+        {
+          "label": "gear count matches dump",
+          "ok": true
+        },
+        {
+          "label": "lastsynced present",
+          "ok": true
+        },
+        {
+          "label": "post-write reload consistent",
+          "ok": true
+        }
+      ],
+      "rendered": true
+    }
+  ],
+  "ok": true,
+  "roster": {
+    "path": "wow-sync/router/characters.json",
+    "characters": 5,
+    "ok": true
+  }
+}
