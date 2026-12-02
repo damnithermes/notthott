@@ -32,9 +32,38 @@ local function addClientVersion(c)
     c.clientInterface = plain(interface)
 end
 
+-- Forever characters carry a surname, returned as the second value of the name
+-- accessors (see Who.selfFullName). A client that answers with the given name
+-- alone leaves this nil and the sync script falls back to the guild roster,
+-- which lists members by full name.
+local function addFullName(c)
+    local full, source = nil, nil
+    local fromWho = ns.Who and ns.Who.fullName()
+    if fromWho and c.name and fromWho:sub(1, #c.name + 1) == c.name .. " " then
+        full, source = fromWho, "who"
+    else
+        -- The surname is the second return value of UnitName/UnitFullName; see
+        -- Who.selfFullName. The who list is only a fallback for clients where
+        -- that pair answers with the given name alone.
+        local selfFull, via = ns.Who and ns.Who.selfFullName()
+        if selfFull and c.name and selfFull:sub(1, #c.name + 1) == c.name .. " " then
+            full, source = selfFull, via
+        end
+    end
+    if full and full ~= c.name then
+        c.nameFull = full
+        c.nameSource = source
+    end
+    if C_PlayerInfo and type(C_PlayerInfo.ShouldDisplaySurname) == "function" then
+        local ok, display = pcall(C_PlayerInfo.ShouldDisplaySurname)
+        if ok then c.surnameDisplayed = plain(display) end
+    end
+end
+
 local function collectCharacter()
     local c = {}
     c.name = plain(UnitName("player"))
+    addFullName(c)
     c.level = plain(UnitLevel("player"))
     local className, classToken = UnitClass("player")
     c.class = plain(className)

@@ -7,6 +7,8 @@
 
 local _, ns = ...
 
+local plain = ns.Compat.plain
+
 local NAMESPACES = {
     "C_PetInfo", "C_StableInfo", "C_Trainer", "C_SkillInfo", "C_Item", "C_TooltipInfo",
     "C_Container", "C_MerchantFrame", "C_Reputation", "C_ActionBar", "C_Bank", "C_TaxiMap",
@@ -68,9 +70,44 @@ local function candidateEvents()
     return known
 end
 
+-- What each name function returns for the player: raw value and the byte codes,
+-- so the sync script can tell whether this client reports a surname and which
+-- separator it joins it with. UnitName() is the given name alone.
+local function nameProbe()
+    local out = {}
+    for _, fn in ipairs({ "UnitName", "UnitFullName", "UnitNameUnmodified" }) do
+        local call = _G[fn]
+        if type(call) == "function" then
+            local ok, name, server = pcall(call, "player")
+            if ok then
+                local entry = { value = plain(name), server = plain(server) }
+                if type(name) == "string" then
+                    local bytes = {}
+                    for i = 1, math.min(#name, 64) do bytes[i] = name:byte(i) end
+                    entry.bytes = bytes
+                end
+                out[fn] = entry
+            else
+                out[fn] = { error = plain(tostring(name)) }
+            end
+        end
+    end
+    if C_PlayerInfo and type(C_PlayerInfo.ShouldDisplaySurname) == "function" then
+        local ok, display = pcall(C_PlayerInfo.ShouldDisplaySurname)
+        if ok then out.shouldDisplaySurname = plain(display) end
+    end
+    return out
+end
+
 local function collectProbe()
     local probe = { capturedAt = time(), namespaces = {}, globals = {}, events = ns.Events.registrationResults() }
     probe.eventCandidates = candidateEvents()
+    probe.names = nameProbe()
+    if ns.Who then
+        probe.who = ns.Who.diagnostics()
+        -- /mcp probe is the one place that may ask for the name right away.
+        ns.Who.query(true)
+    end
     for _, namespace in ipairs(NAMESPACES) do
         local object = _G[namespace]
         if type(object) == "table" then

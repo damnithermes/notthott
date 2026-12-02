@@ -1,0 +1,23 @@
+# NOTICE
+
+HermesAddon is a fork of the **wow-mcp** addon by Piekasz (GitHub: `Piekario`),
+https://github.com/Piekario/wow-mcp, version 0.20.0 at fork time.
+
+Upstream is licensed GPL-3.0-or-later. This fork keeps that license and the
+author attribution; the TOC's `## X-License` line and the `## Author` line are
+left unchanged for that reason.
+
+## Changes in this fork
+
+- Addon and TOC renamed to `HermesAddon`; SavedVariables root is
+  `HermesAddonDB` (file `HermesAddon.lua`).
+- `0.21.4`: full character names. The surname is the second return value of
+  `UnitName`, `UnitFullName`, `UnitNameUnmodified` and `UnitNameFromGUID`, with
+  `GetPlayerInfoByGUID` as fallback. Written to `character.nameFull` alongside
+  `character.nameSource`. Builds before 0.21.4 read only the given name.
+- Frame-free capture of flight paths and the character's own auctions/bids on
+  every dump.
+- `/hermes` slash-command alias next to `/mcp` and `/wmcp`.
+
+Everything else is upstream behaviour: read-only capture of character state
+into SavedVariables, no automation.
