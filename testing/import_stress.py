@@ -355,6 +355,60 @@ def main():
             and e.get("name_complete") is True,
             f"folders={r['folders']} entry={e}")
 
+    # 24. A cold item cache (login seed) keeps gear by id instead of reporting 0 slots
+    cold = char("Cold", nameFull="Cold Cache", gear=[("head", ""), ("chest", "")])
+    cold["equipment"] = [{"slot": "head", "id": 5001, "name": ""},
+                         {"slot": "chest", "id": 5002}]
+    cold["character"].pop("zone", None)
+    r = h.run("cold_item_cache", dump({"Cold-6796": cold}))
+    report = (r["root"] / "wow-character/cold-cache/COLD-CACHE-STATE-REPORT.md")
+    text = report.read_text(encoding="utf-8") if report.exists() else ""
+    armory = r["root"] / "wow-character/cold-cache/wow-armory-cold-cache.json"
+    gear = (json.loads(armory.read_text(encoding="utf-8")) or {}).get("gear", {}) if armory.exists() else {}
+    h.check("cold_item_cache",
+            r["rc"] == 0 and r["manifest"]["ok"]
+            and "| Equipment | 2 slots: id 5001 (name unresolved)" in text
+            and "unknown at capture" in text
+            and "unresolved" in str(gear.get("head", {}).get("name", "")),
+            f"rc={r['rc']} report={text.splitlines()[11:14]} gear={gear}")
+
+    # 25. Same quest set, moved snapshot: the report follows the new capture
+    snap = char("Snap", nameFull="Snap Shot", quests=good, gear=[("head", "Cap")],
+                money=500)
+    snap["dumpedAt"] = 1796250000
+    r = h.run("snapshot_moves", dump({"Snap-6796": snap}))
+    root = r["root"]
+    dump_path = SCRATCH / "harness/snapshot_moves/dump.lua"
+    report = root / "wow-character/snap-shot/SNAP-SHOT-STATE-REPORT.md"
+    first = report.read_text(encoding="utf-8") if report.exists() else ""
+    moved = char("Snap", nameFull="Snap Shot", quests=good, gear=[("head", "Cap")],
+                 money=999900, zone="Tanaris")
+    moved["dumpedAt"] = 1796253600
+    moved["played"] = {"totalSeconds": 7200, "levelSeconds": 600}
+    dump_path.write_text(dump({"Snap-6796": moved}), encoding="utf-8")
+
+    def reimport():
+        return subprocess.run([sys.executable, str(IMPORTER), "--dump", str(dump_path),
+                               "--root", str(root), "--no-render", "--force"],
+                              capture_output=True, text=True)
+
+    proc = reimport()
+    second = report.read_text(encoding="utf-8") if report.exists() else ""
+    proc2 = reimport()
+    third = report.read_text(encoding="utf-8") if report.exists() else ""
+    try:
+        entry3 = json.loads(proc2.stdout)["characters"][0]
+    except (json.JSONDecodeError, KeyError, IndexError):
+        entry3 = {}
+    h.check("snapshot_moves",
+            proc.returncode == 0 and proc2.returncode == 0
+            and first != second
+            and "Tanaris" in second and "99g 99s 0c" in second
+            and "total 7200 s" in second
+            and third == second and entry3.get("snapshot_changed") is False,
+            f"moved={('Tanaris' in second, '99g 99s 0c' in second)} "
+            f"stable={third == second} changed={entry3.get('snapshot_changed')}")
+
     if not args.keep:
         shutil.rmtree(h.root, ignore_errors=True)
 
