@@ -5,3 +5,11 @@
 *.sqlite3
 __pycache__/
 .DS_Store
+
+# Sub-workspaces are independent git repos; none are tracked as gitlinks here.
+wow-assistant/
+wow-auction/
+wow-character/
+wow-client/
+wow-leveling/
+wow-sync/

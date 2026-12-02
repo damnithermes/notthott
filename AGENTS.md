@@ -1,17 +1,22 @@
 # WoW Forever assistant workspace
 
+## HermesAddon dump -> run the importer, never parse it
+
+A file named `HermesAddon*.lua` (attachment, path, or a bare "here's the dump") IS an import request. Do not read it into context, do not summarize it, do not write a parser for it.
+
+```bash
+cd /home/ian/wow-forever
+python3 wow-sync/router/scripts/wow_character_sync.py --dump <file> --force --dry-run
+python3 wow-sync/router/scripts/wow_character_sync.py --dump <file> --force
+```
+
+One dump holds several characters. Verify `wow-character/<slug>/`, `.lastsynced`, `.unresolved-quests`, `char-state-into-polestar-spf.md`, `wow-sync/router/characters.json`. Details: `wow-sync/NOTES-hermesaddon-dumps.md`, skill `wow-forever-import`.
+
 Workspace at `/home/ian/wow-forever` for WoW Forever (US, Alliance) assistant work. It has no source, manifests, or build system yet, so there are no repo-native commands to derive. Everything below is taken from the installed `wow-forever:*` skill files and the external tools they name. If a manifest, CI config, or source appears, re-inspect and replace the command section with the repo's real targets.
 
 ## Skills
 
-Load `wow-forever:hud` first for any WoW question; it routes to only the reference needed:
-
-- `wow-forever:hud` — Wowhead/Alexandria, characters, AH/TSM, quest items, class/leveling, HUD, Armory, recipe regression checks (10 linked references, 6 scripts).
-- `wow-forever:recipe-db` — recipes, reagents, margins, ingestion, Blizzard API, AH cache. Authoritative for saved recipes.
-- `wow-forever:armory-character-sheet` — live Armory MCP → parser → card converter → five-tab genui board.
-- `wow-forever:hud-reply` — compact final `section` frame for Desktop HUD mode.
-- `wow-forever:wowhead-fallback` — 403/rate-limit path for Wowhead MCP.
-- Ignore `wow-forever-recipe-db` (deprecated stub; use `wow-forever:recipe-db`).
+Load the skills found within the wow-assistant folder here.
 
 ## Dev environment
 
@@ -24,6 +29,10 @@ Load `wow-forever:hud` first for any WoW question; it routes to only the referen
 ## Build & test (exact invocations from the skill docs)
 
 ```bash
+cd /home/ian/wow-forever
+python3 testing/import_stress.py                  # importer mutation suite, sandboxed, ~15 s
+python3 testing/import_stress.py --with-real      # + every HermesAddon*.lua in dry-run
+
 cd /home/ian/src/wow-tools/recipe-db
 python3 recipe_tool.py list
 python3 recipe_tool.py show "<Recipe Name>"

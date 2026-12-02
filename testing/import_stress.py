@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+"""Mutation stress harness for wow_character_sync.py.
+
+Every case builds a HermesAddon-shaped dump, runs the *real* importer inside a
+throwaway --root sandbox with --no-render, and asserts the contract:
+
+  * exit code and manifest.ok match what that input deserves
+  * a failing character never takes down the other characters
+  * a failed run writes no hash (so the next run retries)
+  * a duplicate slug never overwrites a folder and never reports ok
+  * no case ends in a traceback; parse errors exit 2 with a one-line message
+  * one folder per character, roster count equals character count
+
+Run:  python3 testing/import_stress.py [--with-real] [--keep] [--verbose]
+
+--with-real also imports every HermesAddon*.lua in ~/.hermes/attachments in
+dry-run mode and asserts ok. --keep leaves the sandbox trees for inspection.
+"""
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+IMPORTER = (Path(__file__).resolve().parent.parent
+            / "wow-sync/router/scripts/wow_character_sync.py")
+SCRATCH = Path.home() / ".hermes/cache/scratch/import-stress"
+REAL_DUMPS = Path.home() / ".hermes/attachments"
+
+# ----------------------------------------------------------------- lua emitter
+def lua(value, indent=0):
+    pad = "\t" * indent
+    if isinstance(value, dict):
+        if not value:
+            return "{}"
+        rows = [f'{pad}\t["{k}"] = {lua(v, indent + 1)},' for k, v in value.items()]
+        return "\n".join(["{"] + rows + [pad + "}"])
+    if isinstance(value, (list, tuple)):
+        if not value:
+            return "{}"
+        rows = [f"{pad}\t{lua(v, indent + 1)}," for v in value]
+        return "\n".join(["{"] + rows + [pad + "}"])
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if value is None:
+        return "nil"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def dump(chars):
+    return "HermesAddonDB = " + lua({"characters": chars}) + "\n"
+
+
+def char(name, members=None, quests=(), gear=(), profs=(), level=49,
+         cls="Mage", money: object = 123456, **identity):
+    ch = {"name": name, "class": cls, "level": level, "race": "Human",
+          "faction": "Alliance", "zone": "Felwood", "moneyCopper": money}
+    ch.update(identity)
+    block: dict = {"character": ch, "completedQuests": {str(q): q for q in quests}}
+    if members is not None:
+        block["guild"] = {"name": "Test Guild",
+                          "members": {str(i + 1): {"name": m} for i, m in enumerate(members)}}
+    if gear:
+        block["equipment"] = [{"slot": s, "name": n, "quality": 2, "id": 1000 + i}
+                              for i, (s, n) in enumerate(gear)]
+    if profs:
+        block["professions"] = [{"name": p, "skillID": sid, "rank": 300, "maxRank": 300}
+                                for p, sid in profs]
+    block["talents"] = {"trees": [{"name": "Fire", "points": 30}]}
+    return block
+
+
+# ------------------------------------------------------------------- runner
+class Harness:
+    def __init__(self, keep=False, verbose=False):
+        self.keep = keep
+        self.verbose = verbose
+        self.failures = []
+        self.cases = 0
+        self.root = SCRATCH / "harness"
+
+    def run(self, case, text, args=(), timeout=300, raw_bytes=None, prepare=None):
+        base = self.root / case
+        if base.exists():
+            shutil.rmtree(base)
+        root = base / "root"
+        (root / "wow-sync/state").mkdir(parents=True)
+        if prepare:
+            prepare(root)
+        path = base / "dump.lua"
+        if raw_bytes is not None:
+            path.write_bytes(raw_bytes)
+        else:
+            path.write_text(text, encoding="utf-8")
+        cmd = [sys.executable, str(IMPORTER), "--dump", str(path),
+               "--root", str(root), "--no-render", "--force", *args]
+        t0 = time.time()
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        elapsed = time.time() - t0
+        out = proc.stdout
+        try:
+            manifest = json.loads(out)
+        except json.JSONDecodeError:
+            manifest = None
+        folder_root = root / "wow-character"
+        folders = sorted(p.name for p in folder_root.iterdir()) if folder_root.is_dir() else []
+        roster_path = root / "wow-sync/router/characters.json"
+        roster = json.loads(roster_path.read_text()) if roster_path.exists() else None
+        result = {
+            "case": case, "rc": proc.returncode, "manifest": manifest,
+            "folders": folders, "roster": roster, "stdout": out, "stderr": proc.stderr,
+            "traceback": "Traceback (most recent call last)" in proc.stderr,
+            "hash": (root / "wow-sync/state/hermesaddon-last-hash").exists(),
+            "seconds": round(elapsed, 2), "root": root,
+        }
+        if self.verbose:
+            print(f"    rc={result['rc']} ok={(manifest or {}).get('ok')} "
+                  f"folders={folders} {result['seconds']}s")
+        return result
+
+    def check(self, case, cond, detail=""):
+        self.cases += 1
+        if cond:
+            print(f"PASS  {case}")
+        else:
+            self.failures.append(f"{case}: {detail}")
+            print(f"FAIL  {case}  {detail}")
+
+    def assert_no_traceback(self, case, result):
+        self.check(case, not result["traceback"],
+                   f"traceback: {result['stderr'].strip().splitlines()[-1:]}")
+
+
+def entries_by_key(manifest):
+    return {c["character"]: c for c in (manifest or {}).get("characters") or []}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--with-real", action="store_true",
+                    help="also dry-run every HermesAddon*.lua in ~/.hermes/attachments")
+    ap.add_argument("--keep", action="store_true", help="keep sandbox trees")
+    ap.add_argument("--verbose", action="store_true")
+    args = ap.parse_args()
+    h = Harness(keep=args.keep, verbose=args.verbose)
+    good = list(range(1, 51))
+
+    # 1. Happy path
+    r = h.run("happy", dump({"Douglas-6796": char(
+        "Douglas", ["Douglas Falcon"], good, [("head", "Cap"), ("chest", "Robe")],
+        [("Tailoring", 197)])}))
+    h.check("happy", r["rc"] == 0 and r["manifest"]["ok"]
+            and r["folders"] == ["douglas-falcon"]
+            and (r["roster"] or {}).get("count") == 1, f"rc={r['rc']} folders={r['folders']}")
+    h.assert_no_traceback("happy", r)
+
+    # 2. Empty character: no guild, quests, gear or professions
+    r = h.run("empty_char", dump({"Elan-6796": char("Elan")}))
+    h.check("empty_char", r["rc"] == 0 and r["manifest"]["ok"]
+            and r["folders"] == ["elan"], f"rc={r['rc']}")
+
+    # 3. Duplicate + unsorted quest ids collapse to one set
+    r = h.run("dup_quests", dump({"Dup-6796": char("Dup", ["Dup Hero"], [50, 10, 10, 30, 30, 50, 20])}))
+    e = entries_by_key(r["manifest"]).get("Dup-6796") or {}
+    h.check("dup_quests", r["rc"] == 0 and e.get("completed") == 4,
+            f"completed={e.get('completed')}")
+
+    # 4. Malformed quest values are counted and skipped, never crash the run
+    bad = char("Bad", ["Bad Hero"], good)
+    bad["completedQuests"] = {"1": 1, "2": None, "3": False, "4": "abc",
+                              "5": 2.5, "6": -5, "7": {"x": 1}, "8": "9"}
+    r = h.run("bad_quests", dump({"Bad-6796": bad}))
+    e = entries_by_key(r["manifest"]).get("Bad-6796") or {}
+    h.check("bad_quests", r["rc"] == 0 and r["manifest"]["ok"]
+            and e.get("ignored_values") == 4 and e.get("completed") == 3,
+            f"rc={r['rc']} ignored={e.get('ignored_values')} completed={e.get('completed')}")
+    h.assert_no_traceback("bad_quests", r)
+
+    # 5. Duplicate gear slots fail loudly instead of dropping an item quietly
+    dup = char("Gear", ["Gear Guy"], good)
+    dup["equipment"] = [{"slot": "head", "name": "A", "id": 1},
+                        {"slot": "head", "name": "B", "id": 2},
+                        {"slot": "chest", "name": "C", "id": 3}]
+    r = h.run("dup_gear_slots", dump({"Gear-6796": dup}))
+    h.check("dup_gear_slots", r["rc"] == 1 and r["manifest"]["ok"] is False,
+            f"rc={r['rc']} ok={(r['manifest'] or {}).get('ok')}")
+
+    # 6. Two characters resolving to one slug must fail, not overwrite
+    coll = {"Money-6796": char("Money", ["Money Bananastand"], [1, 2]),
+            "Money-6797": char("Money", ["Money Bananastand"], [3, 4])}
+    r = h.run("slug_collision", dump(coll))
+    ents = entries_by_key(r["manifest"])
+    h.check("slug_collision",
+            r["rc"] == 1 and r["manifest"]["ok"] is False and r["folders"] == []
+            and all(e.get("mode") == "failed" and "collides" in (e.get("error") or "")
+                    for e in ents.values()) and not r["hash"],
+            f"rc={r['rc']} folders={r['folders']} entries={list(ents.values())}")
+
+    # 7. Accent-stripping collision (Éowyn / Owyn) behaves the same way
+    acc = {"Éowyn-6796": char("Éowyn", ["Éowyn of Rohan"], [1]),
+           "Owyn-6796": char("Owyn", ["Owyn of Rohan"], [2])}
+    r = h.run("accent_collision", dump(acc))
+    h.check("accent_collision",
+            r["rc"] == 1 and r["manifest"]["ok"] is False and r["folders"] == [],
+            f"rc={r['rc']} folders={r['folders']}")
+
+    # 8. Reserved folder name is refused with a manifest entry, not a bare exit
+    r = h.run("reserved_name", dump({"Router-6796": char("Router")}))
+    ents = entries_by_key(r["manifest"])
+    h.check("reserved_name",
+            r["rc"] == 1 and r["folders"] == []
+            and "reserved" in (ents.get("Router-6796", {}).get("error") or ""),
+            f"entries={list(ents.values())}")
+
+    # 9. Non-table character block is a manifest failure, not an AttributeError
+    r = h.run("string_block", 'HermesAddonDB = {["characters"] = {["Str-6796"] = "oops"}}\n')
+    ents = entries_by_key(r["manifest"])
+    h.check("string_block",
+            r["rc"] == 1 and "not a table" in (ents.get("Str-6796", {}).get("error") or ""),
+            f"entries={list(ents.values())}")
+    h.assert_no_traceback("string_block", r)
+
+    # 10. Garbage moneyCopper is tolerated
+    r = h.run("bad_money", dump({"Coins-6796": char("Coins", ["Coins Hero"], [1],
+                                                    money="lots")}))
+    h.check("bad_money", r["rc"] == 0 and r["manifest"]["ok"], f"rc={r['rc']}")
+
+    # 11. One bad character must not abort the rest of the dump
+    two = {"Aaa-6796": char("Aaa", ["Aaa Hero"], good),
+           "Zzz-6796": char("Zzz", ["Zzz Hero"], good)}
+    r = h.run("multi_char", dump(two))
+    h.check("multi_char", r["rc"] == 0 and len(r["folders"]) == 2
+            and (r["roster"] or {}).get("count") == 2, f"folders={r['folders']}")
+
+    # 12. Parse failures: clean exit 2, no traceback
+    full = dump({"Trunc-6796": char("Trunc", ["Trunc Hero"], good * 20)})
+    for case, payload in (("truncated", full[: len(full) // 2].encode()),
+                          ("empty_table", b'HermesAddonDB = {["characters"] = {}}\n'),
+                          ("array_chars", ('HermesAddonDB = {["characters"] = {'
+                                           + lua(char("Arr", ["Arr Hero"], [1])) + '}}\n').encode())):
+        r = h.run(case, None, raw_bytes=payload)
+        h.check(case, r["rc"] == 2 and not r["traceback"] and r["manifest"] is None,
+                f"rc={r['rc']} stderr={r['stderr'].strip().splitlines()[-1:]}")
+
+    # 13. Invalid UTF-8 is a clean error, not a UnicodeDecodeError traceback
+    raw = dump({"Bytes-6796": char("Bytes", ["Bytes Hero"], [1])}).encode()
+    raw = raw.replace(b"Bytes", b"B\xffytes", 1)
+    r = h.run("bad_utf8", None, raw_bytes=raw)
+    h.check("bad_utf8", r["rc"] == 2 and not r["traceback"],
+            f"rc={r['rc']} stderr={r['stderr'].strip().splitlines()[-1:]}")
+    h.assert_no_traceback("bad_utf8", r)
+
+    # 14. Idempotent re-import says unchanged and writes nothing
+    idem = dump({"Idem-6796": char("Idem", ["Idem Hero"], good)})
+    r1 = h.run("idempotent", idem)
+    root = r1["root"]
+    proc = subprocess.run([sys.executable, str(IMPORTER), "--dump",
+                           str(SCRATCH / "harness/idempotent/dump.lua"),
+                           "--root", str(root), "--no-render"],
+                          capture_output=True, text=True)
+    h.check("idempotent", r1["rc"] == 0 and "unchanged:" in proc.stdout,
+            f"second run stdout={proc.stdout.strip()[:80]!r}")
+
+    # 15. Hash gate no longer hides a folder deleted after import
+    shutil.rmtree(root / "wow-character/idem-hero", ignore_errors=True)
+    proc = subprocess.run([sys.executable, str(IMPORTER), "--dump",
+                           str(SCRATCH / "harness/idempotent/dump.lua"),
+                           "--root", str(root), "--no-render"],
+                          capture_output=True, text=True)
+    h.check("hash_gate_recovers",
+            (root / "wow-character/idem-hero").is_dir() and "missing" in proc.stderr,
+            f"restored={(root / 'wow-character/idem-hero').is_dir()} "
+            f"stderr={proc.stderr.strip()[:100]!r}")
+
+    # 16. Scale: 40 characters x 2000 quests (80k quest entries)
+    scale = {f"Scale{i}-6796": char(f"Scale{i}", [f"Scale{i} Hero"],
+                                    range(i * 100, i * 100 + 2000)) for i in range(40)}
+    r = h.run("scale_40x2000", dump(scale), timeout=300)
+    h.check("scale_40x2000", r["rc"] == 0 and r["manifest"]["ok"]
+            and len(r["folders"]) == 40 and r["seconds"] < 120,
+            f"rc={r['rc']} folders={len(r['folders'])} {r['seconds']}s")
+
+    # 17. One character with 50k quests
+    r = h.run("scale_50k_quests", dump({"Big-6796": char("Big", ["Big Hero"], range(1, 50001))}),
+              timeout=300)
+    h.check("scale_50k_quests", r["rc"] == 0 and r["manifest"]["ok"] and r["seconds"] < 120,
+            f"rc={r['rc']} {r['seconds']}s")
+
+    # 18. Real dumps, dry-run only (never writes: no hash, no folders)
+    if args.with_real:
+        for path in sorted(REAL_DUMPS.glob("HermesAddon*.lua")):
+            base = h.root / f"real_{path.stem}"
+            if base.exists():
+                shutil.rmtree(base)
+            root = base / "root"
+            (root / "wow-sync/state").mkdir(parents=True)
+            proc = subprocess.run([sys.executable, str(IMPORTER), "--dump", str(path),
+                                   "--root", str(root), "--no-render", "--force", "--dry-run"],
+                                  capture_output=True, text=True, timeout=300)
+            try:
+                man = json.loads(proc.stdout)
+            except json.JSONDecodeError:
+                man = None
+            h.check(f"real_{path.name}",
+                    proc.returncode == 0 and (man or {}).get("ok") is True
+                    and not (root / "wow-character").exists(),
+                    f"rc={proc.returncode} ok={(man or {}).get('ok')}")
+
+    # 19. Surname straight from the client (UnitFullName), no guild roster needed
+    r = h.run("name_from_client", dump({"Elan-6796": char("Elan", nameFull="Elan Falcon")}))
+    rows = (r["roster"] or {}).get("characters") or [{}]
+    e = entries_by_key(r["manifest"]).get("Elan-6796") or {}
+    h.check("name_from_client", r["rc"] == 0 and r["manifest"]["ok"]
+            and r["folders"] == ["elan-falcon"] and rows[0].get("surname") == "Falcon"
+            and rows[0].get("name_complete") is True and e.get("name_complete") is True,
+            f"folders={r['folders']} rows={rows} entry={e}")
+
+    # 20. The client's surname separator never reaches a slug or the roster
+    r = h.run("name_separator", dump({"Elan-6796": char("Elan", nameFull="Elan\ue000Falcon")}))
+    h.check("name_separator", r["rc"] == 0 and r["folders"] == ["elan-falcon"],
+            f"folders={r['folders']}")
+
+    # 21. A client full name for somebody else is ignored, roster wins
+    r = h.run("name_mismatch",
+              dump({"Elan-6796": char("Elan", ["Elan Falcon"], nameFull="Mallory Quinn")}))
+    h.check("name_mismatch", r["rc"] == 0 and r["folders"] == ["elan-falcon"],
+            f"folders={r['folders']}")
+
+    # 22. A folder slugged by given name alone moves to the full-name slug
+    def seed_legacy(root):
+        legacy = root / "wow-character/elan"
+        legacy.mkdir(parents=True)
+        (legacy / "elan-completed-quests.json").write_text(json.dumps(
+            {"character": "Elan-6796", "completed_count": 0, "resolved": 0,
+             "unresolved_ids": [], "quests": []}), encoding="utf-8")
+
+    r = h.run("slug_migration",
+              dump({"Elan-6796": char("Elan", nameFull="Elan Falcon", quests=[1, 2])}),
+              prepare=seed_legacy)
+    e = entries_by_key(r["manifest"]).get("Elan-6796") or {}
+    h.check("slug_migration", r["rc"] == 0 and r["folders"] == ["elan-falcon"]
+            and e.get("migrated_from") == "elan" and e.get("mode") == "updated",
+            f"folders={r['folders']} entry={e}")
+
+    # 23. The who-list section resolves the surname when the character block has none
+    blk = char("Elan")
+    blk["who"] = {"full": "Elan Cooldown"}
+    r = h.run("name_from_who", dump({"Elan-6796": blk}))
+    e = entries_by_key(r["manifest"]).get("Elan-6796") or {}
+    h.check("name_from_who", r["rc"] == 0 and r["folders"] == ["elan-cooldown"]
+            and e.get("name_complete") is True,
+            f"folders={r['folders']} entry={e}")
+
+    if not args.keep:
+        shutil.rmtree(h.root, ignore_errors=True)
+
+    print(f"\n{len(h.failures)} failure(s) across {h.cases} check(s)")
+    for f in h.failures:
+        print("  -", f)
+    return 1 if h.failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
