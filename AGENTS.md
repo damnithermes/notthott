@@ -1,7 +1,11 @@
 This folder is for organizing and storing state for WoW Forever characters.
 
 Character folders are named by the convention {firstname}-{lastname}. Each folder contains a .lastsynced file that
-includes a timestamp for when that character's state was last refreshed.
+records when the import last ran; the capture time itself is `identity.lastUpdated` in the armory file, and that is
+what an age calculation must use.
+
+The field-level contract for a state folder is `STATE-CONTRACT.md` here. It is what consumers such as the
+`wow-leveling` pipeline rely on, so a change to it moves with an importer change and gets a CHANGELOG entry.
 
 Forever names are `Given Surname`, but the client's `UnitName()` returns the given name only, so the dump's
 character key and `character.name` carry `Elan`, not `Elan Falcon`. The importer resolves the full name itself
