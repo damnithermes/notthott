@@ -297,6 +297,15 @@ def inspect_draft(path, quest_db, completed):
     }
 
 
+def state_line(source):
+    """One line naming the clock the age came from, for the human-facing plan."""
+    age = source.get("age_days")
+    age_text = f"{age} d old at generation" if isinstance(age, (int, float)) else "age unknown"
+    return (f"- state: {age_text} (captured {source.get('captured') or 'unreadable'}, "
+            f"imported {source.get('lastsynced') or 'unreadable'}, "
+            f"aged from {source.get('age_source') or 'no stamp'})")
+
+
 def plan_markdown(evidence):
     lines = [
         f"# {evidence['character']} — on-demand leveling guide",
@@ -305,6 +314,7 @@ def plan_markdown(evidence):
         f"with `polestar draft` (no forge, no model in the loop).",
         "",
         f"- level {evidence['level']} {evidence['race']} {evidence['class']} ({evidence['faction']})",
+        state_line(evidence["source"]),
         f"- guide chain start: {evidence['chain'][0]}",
         f"- zones: {', '.join(evidence['zones'])}",
         f"- completed ids: {evidence['gate']['completed']} "
