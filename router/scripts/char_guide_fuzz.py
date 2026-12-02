@@ -12,9 +12,18 @@ Cases (owner decision 2026-12-02: five mutations plus level diversity)
   no_armory     wow-armory-*.json removed                      -> refuse no_armory
   level=15/30/59 (Douglas copy)                                 -> ok, chain starts in that band
 
+Age cases (the capture-vs-import clock, Douglas copy)
+  no_capture    identity.lastUpdated removed                   -> ok, ages from .lastsynced + warning
+  stale_capture capture 3 days old, .lastsynced fresh          -> ok, warns "days old"
+  future_capture capture 2 days ahead                          -> ok, warns clock skew
+  bad_stamps    no capture and an unparseable .lastsynced      -> ok, warns no readable stamp
+  id_only_gear  every gear name is "id N (name unresolved)"    -> ok, no crash
+  no_marker     .quests-source removed                         -> ok, absence is not "armory"
+
 Exit 0 only when every case behaved as expected.
 """
 
+import datetime
 import json
 import shutil
 import subprocess
@@ -99,6 +108,66 @@ def max_completed_level(slug):
     return max(levels) if levels else None
 
 
+AGE_CASES = {
+    # case            age_source      warning substring
+    "no_capture":     ("lastsynced", "falls back to .lastsynced"),
+    "stale_capture":  ("capture", "days old"),
+    "future_capture": ("capture", "in the future"),
+    "bad_stamps":     (None, "no readable capture stamp"),
+    "id_only_gear":   ("capture", None),
+    "no_marker":      ("capture", None),
+}
+
+
+def stamp(days):
+    when = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=days)
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def mutate_age(folder, case):
+    arm = sorted(folder.glob("wow-armory-*.json"))
+    if not arm:
+        return
+    doc = json.loads(arm[0].read_text(encoding="utf-8"))
+    ident = doc.setdefault("identity", {})
+    if case == "no_capture":
+        ident.pop("lastUpdated", None)
+    elif case == "stale_capture":
+        ident["lastUpdated"] = stamp(-3)
+    elif case == "future_capture":
+        ident["lastUpdated"] = stamp(2)
+    elif case == "bad_stamps":
+        ident.pop("lastUpdated", None)
+        (folder / ".lastsynced").write_text("not-a-stamp\n", encoding="utf-8")
+    elif case == "id_only_gear":
+        for item in (doc.get("gear") or {}).values():
+            if isinstance(item, dict) and item.get("id"):
+                item["name"] = f"id {item['id']} (name unresolved)"
+    arm[0].write_text(json.dumps(doc, indent=1), encoding="utf-8")
+    if case == "no_marker":
+        (folder / ".quests-source").unlink(missing_ok=True)
+
+
+def check_age(out_dir, rc, payload, case):
+    if rc != 0:
+        return False, payload.get("refused") or payload.get("error") or f"rc={rc}"
+    evidence = out_dir / "evidence.json"
+    if not evidence.exists():
+        return False, "no evidence.json"
+    source = json.loads(evidence.read_text(encoding="utf-8")).get("source", {})
+    want_source, want_warn = AGE_CASES[case]
+    if source.get("age_source") != want_source:
+        return False, f"age_source {source.get('age_source')!r}, want {want_source!r}"
+    parts = [source.get("captured") or "", source.get("lastsynced") or ""]
+    parts += payload.get("warnings") or []
+    text = " ".join(parts)
+    if want_warn and want_warn not in text:
+        return False, f"missing warning {want_warn!r}"
+    if case == "stale_capture" and not (source.get("age_days") or 0) > 2:
+        return False, f"age_days {source.get('age_days')} not > 2"
+    return True, f"age_source {source.get('age_source')}, age {source.get('age_days')}d"
+
+
 def expect(case):
     return {
         "unknown_ids": ("ok", None),
@@ -162,6 +231,16 @@ def main():
                      "pass": ok, "note": note})
         if not ok:
             failures.append(f"douglas-falcon/level-{level}: {note}")
+
+    for case in AGE_CASES:
+        folder = copy_state("douglas-falcon", case)
+        mutate_age(folder, case)
+        out_dir = SCRATCH / "out" / case / "douglas-falcon"
+        rc, payload = run(folder, out_dir)
+        ok, note = check_age(out_dir, rc, payload, case)
+        rows.append({"slug": "douglas-falcon", "case": case, "exit": rc, "pass": ok, "note": note})
+        if not ok:
+            failures.append(f"douglas-falcon/{case}: {note}")
 
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "fuzz-matrix.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
