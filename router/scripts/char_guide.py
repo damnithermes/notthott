@@ -1,0 +1,500 @@
+#!/usr/bin/env python3
+"""char_guide.py — turn a wow-character state folder into an on-demand leveling guide.
+
+Consumes only what the character folder already holds (completed quest log +
+armory snapshot) and Polestar's own reference data; the route comes from
+`polestar.js draft --done <completed ids>`. No forge build, no LLM, no network.
+
+Pipeline (the executable form of router/recipe/char-state-into-polestar-spf.md):
+  1. read state: *-completed-quests.json, wow-armory-*.json, .lastsynced, .quests-source
+  2. refuse when the state cannot support a plan (named reason, exit 3)
+  3. gate completed ids against polestar's data/forever/quests.json
+     (unknown ids are dropped and reported: old dump ids can predate Forever)
+  4. walk the faction/race guide chain to pick the zones for the character's level
+  5. `node tools/polestar.js draft ... --done <ids>` -> .guide
+  6. validate the draft: every id must resolve, no completed quest may leak back in
+  7. write out/<slug>/guide.guide + evidence.json (+ plan.md)
+
+Exit codes
+  0 plan written
+  3 refused (state cannot support a plan; reason in evidence)
+  4 the draft failed validation (unknown ids in the guide, completed ids leaked)
+  2 usage error
+
+Staleness is reported, never fatal (owner decision 2026-12-02).
+"""
+
+import argparse
+import datetime
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path("/home/ian/wow-forever")
+CHARACTERS = ROOT / "wow-character"
+POLESTAR = ROOT / "wow-leveling/router/polestar/polestar"
+GUIDES = POLESTAR / "guides/forever"
+DATA = POLESTAR / "data/forever"
+OUT = ROOT / "wow-leveling/out"
+
+STALE_WARN_DAYS = 1
+RACES = ("Human", "Dwarf", "Gnome", "NightElf", "Orc", "Troll", "Tauren",
+         "Undead", "Skyborne")
+FACTIONS = ("Alliance", "Horde")
+
+
+class Refusal(Exception):
+    def __init__(self, code, detail):
+        super().__init__(detail)
+        self.code = code
+        self.detail = detail
+
+
+def now_utc():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def sha256(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# ---------------------------------------------------------------- state
+
+def load_state(state_dir):
+    folder = Path(state_dir)
+    if not folder.is_dir():
+        raise Refusal("no_state_folder", f"no character folder at {folder}")
+
+    armory_files = sorted(folder.glob("wow-armory-*.json"))
+    if not armory_files:
+        raise Refusal("no_armory", "folder has no wow-armory-*.json")
+    try:
+        armory = json.loads(armory_files[0].read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise Refusal("armory_corrupt", f"{armory_files[0].name} is not JSON: {exc}")
+    identity = armory.get("identity") or {}
+    missing = [k for k in ("name", "race", "class", "faction", "level") if not identity.get(k)]
+    if missing:
+        raise Refusal("identity_incomplete", f"armory identity misses {', '.join(missing)}")
+
+    marker_path = folder / ".quests-source"
+    marker = marker_path.read_text(encoding="utf-8").strip() if marker_path.exists() else None
+    quest_files = sorted(folder.glob("*-completed-quests.json"))
+    if not quest_files:
+        raise Refusal("no_quest_state",
+                      "no completed-quests file (armory-only character: run --dump first)")
+    if marker == "armory":
+        raise Refusal("no_quest_state", ".quests-source says armory, so there is no quest log")
+
+    try:
+        quest_doc = json.loads(quest_files[0].read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise Refusal("quest_state_corrupt", f"{quest_files[0].name} is not JSON: {exc}")
+    quests = quest_doc.get("quests")
+    if not isinstance(quests, list):
+        raise Refusal("quest_state_shape", "completed-quests has no 'quests' list")
+
+    ids = []
+    for row in quests:
+        if isinstance(row, dict):
+            value = row.get("id")
+        else:
+            value = row
+        if isinstance(value, bool) or not isinstance(value, (int, str)):
+            raise Refusal("quest_state_shape", f"quest row without a usable id: {row!r}")
+        try:
+            ids.append(int(value))
+        except (TypeError, ValueError):
+            raise Refusal("quest_state_shape", f"non-numeric quest id: {value!r}")
+    if not ids:
+        raise Refusal("empty_quest_log", "completed-quests lists zero quests")
+
+    last_path = folder / ".lastsynced"
+    lastsynced = last_path.read_text(encoding="utf-8").strip() if last_path.exists() else None
+    age_days = None
+    if lastsynced:
+        try:
+            stamp = datetime.datetime.fromisoformat(lastsynced.replace("Z", "+00:00"))
+            age_days = round((now_utc() - stamp).total_seconds() / 86400, 2)
+        except ValueError:
+            age_days = None
+
+    return {
+        "folder": folder,
+        "armory": armory,
+        "identity": identity,
+        "quest_doc": quest_doc,
+        "quest_file": quest_files[0],
+        "quests_source": marker,
+        "completed_ids": ids,
+        "declared_completed": quest_doc.get("completed_count"),
+        "unresolved_ids": quest_doc.get("unresolved_ids") or [],
+        "lastsynced": lastsynced,
+        "age_days": age_days,
+    }
+
+
+def normalize_race(race):
+    text = race.lower().replace(" ", "")
+    for known in RACES:
+        if known.lower() in text:
+            return known
+    raise Refusal("unknown_race", f"armory race {race!r} is not one of {', '.join(RACES)}")
+
+
+def normalize_faction(faction):
+    for known in FACTIONS:
+        if known.lower() == (faction or "").lower():
+            return known
+    raise Refusal("unknown_faction", f"armory faction {faction!r} is not Alliance or Horde")
+
+
+# ---------------------------------------------------------------- guides
+
+HEADER = re.compile(r"^(guide|levels|zone|faction|next|race|class)\s+(.+)$")
+
+
+def load_guides():
+    """Every .guide header in the pack, keyed by its id."""
+    pack = {}
+    for path in GUIDES.rglob("*.guide"):
+        head = {}
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines()[:20]:
+            m = HEADER.match(line)
+            if m:
+                head[m.group(1)] = m.group(2).strip()
+        if "guide" in head and "levels" in head:
+            # some headers carry a trailing faction ("levels 45-58 Horde"): take the numbers
+            nums = [int(n) for n in re.findall(r"\d+", head["levels"])][:2]
+            head["min"], head["max"] = nums[0], nums[-1]
+            head["path"] = path
+            head["race_dir"] = path.parent.name if path.parent.name in (
+                "human", "dwarf", "gnome", "nightelf", "orc", "troll", "tauren",
+                "undead", "skyborne") else None
+            pack[head["guide"]] = head
+    return pack
+
+
+def chain_for(pack, faction, race, level):
+    """The guide chain for this faction/race, from the character's band to the end."""
+    starters = [g for g in pack.values()
+                if (g.get("faction") or "").lower() == faction.lower()
+                and (g.get("race_dir") or "").lower() == race.lower()]
+    if not starters:
+        raise Refusal("no_race_chain", f"no guides for {faction} {race}")
+    first = min(starters, key=lambda g: g["min"])
+
+    chain, seen = [], set()
+    current = first
+    while current and current["guide"] not in seen:
+        seen.add(current["guide"])
+        chain.append(current)
+        nxt = current.get("next")
+        current = pack.get(nxt) if nxt else None
+
+    for index, guide in enumerate(chain):
+        if guide["min"] <= level <= guide["max"]:
+            return chain[index:]
+    upcoming = [g for g in chain if g["min"] > level]
+    if not upcoming:
+        raise Refusal("no_guide_for_level",
+                      f"level {level} is past the end of the {race} chain ({chain[-1]['guide']})")
+    return chain[chain.index(min(upcoming, key=lambda g: g["min"])):]
+
+
+# ---------------------------------------------------------------- gate + draft
+
+def gate_ids(ids, quest_db):
+    known, unknown = [], []
+    for qid in dict.fromkeys(ids):
+        (known if str(qid) in quest_db else unknown).append(qid)
+    return known, unknown
+
+
+def run_draft(faction, race, klass, zones, low, high, done_ids, out_file, guide_id, next_id):
+    """One polestar draft call; a guide is one zone, so it can play end to end."""
+    args = ["node", "tools/polestar.js", "draft",
+            "--faction", faction, "--race", race, "--class", klass,
+            "--levels", f"{low}-{high}",
+            "--id", guide_id,
+            "--out", str(out_file), "--quiet"]
+    if done_ids is not None:
+        args += ["--done", ",".join(str(i) for i in done_ids)]
+    for zone in zones:
+        args += ["--zone", zone]
+    if next_id:
+        args += ["--next", next_id]
+    started = time.time()
+    proc = subprocess.run(args, cwd=POLESTAR, capture_output=True, text=True)
+    return proc, round(time.time() - started, 2)
+
+
+PLAYTEST_SUMMARY = re.compile(r"playtest --honest (ok|failed): (\d+) guides?: (\d+) fails?")
+
+
+def run_playtest(pack_dir):
+    """Polestar's own semantic oracle: plays every guide in the pack."""
+    started = time.time()
+    proc = subprocess.run(["node", "tools/polestar.js", "playtest",
+                           "--pack", str(pack_dir), "--honest"],
+                          cwd=POLESTAR, capture_output=True, text=True)
+    text = (proc.stdout or "") + (proc.stderr or "")
+    fails = [line for line in text.splitlines() if re.match(r"R\d (fail|stuck) ", line)]
+    summary = PLAYTEST_SUMMARY.search(text)
+    return {
+        "ok": bool(summary and summary.group(1) == "ok"),
+        "guides": int(summary.group(2)) if summary else 0,
+        "fails": int(summary.group(3)) if summary else None,
+        "seconds": round(time.time() - started, 2),
+        "lines": fails[:40],
+        "tail": text.strip().splitlines()[-1][:400] if text.strip() else "",
+    }
+
+
+QUEST_LINE = re.compile(r"^\s*(?:accept|turnin)\s+(\d+)")
+STEP_LINE = re.compile(r"^step ")
+
+
+def inspect_draft(path, quest_db, completed):
+    ids, steps = [], 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if STEP_LINE.match(line):
+            steps += 1
+        m = QUEST_LINE.match(line)
+        if m:
+            ids.append(int(m.group(1)))
+    return {
+        "steps": steps,
+        "quest_ids": ids,
+        "distinct_quests": len(set(ids)),
+        "unknown": sorted({i for i in set(ids) if str(i) not in quest_db}),
+        "completed_leaks": sorted(set(ids) & set(completed)),
+    }
+
+
+def plan_markdown(evidence):
+    lines = [
+        f"# {evidence['character']} — on-demand leveling guide",
+        "",
+        f"Generated {evidence['generated']} from `{evidence['state_folder']}` "
+        f"with `polestar draft` (no forge, no model in the loop).",
+        "",
+        f"- level {evidence['level']} {evidence['race']} {evidence['class']} ({evidence['faction']})",
+        f"- guide chain start: {evidence['chain'][0]}",
+        f"- zones: {', '.join(evidence['zones'])}",
+        f"- completed ids: {evidence['gate']['completed']} "
+        f"({evidence['gate']['known']} known, {len(evidence['gate']['unknown'])} unknown dropped)",
+        f"- drafted: {evidence['draft']['distinct_quests']} quests in {evidence['draft']['steps']} "
+        f"steps across {len(evidence['draft']['guides'])} guides",
+        f"- playtest --honest: "
+        + ("skipped" if evidence['playtest']['fails'] is None
+           else f"{evidence['playtest']['fails']} fails ({evidence['playtest']['seconds']}s)"),
+        "",
+    ]
+    if evidence["warnings"]:
+        lines += ["## Warnings", ""] + [f"- {w}" for w in evidence["warnings"]] + [""]
+    lines += ["## Guides", ""]
+    for record in evidence["draft"]["guides"]:
+        lines.append(f"- `{record['id']}` ({record['zone']}, levels {record['levels']}, "
+                     f"{record['quests']} quests) — `{record['file']}`")
+    lines.append("")
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- main
+
+def build(args):
+    state = load_state(args.state_dir or CHARACTERS / args.char)
+    identity = state["identity"]
+    race = normalize_race(identity["race"])
+    faction = normalize_faction(identity["faction"])
+    level = int(identity["level"])
+
+    if args.ignore_done:
+        state = dict(state, completed_ids=[])
+    quest_db = json.loads((DATA / "quests.json").read_text(encoding="utf-8"))
+    quest_db = {str(k): (v if isinstance(v, dict) else {}) for k, v in quest_db.items()}
+    known_ids, unknown_ids = gate_ids(state["completed_ids"], quest_db)
+    if not known_ids and not args.ignore_done:
+        raise Refusal("no_known_quests", "every completed id is unknown to the quest DB")
+
+    pack = load_guides()
+    chain = chain_for(pack, faction, race, level)
+    if args.max_guides:
+        chain = chain[:args.max_guides]
+    zones = list(dict.fromkeys(g["zone"] for g in chain if g.get("zone")))
+
+    warnings = []
+    if unknown_ids:
+        warnings.append(f"{len(unknown_ids)} completed ids are unknown to the quest DB and were "
+                        f"dropped: {', '.join(map(str, unknown_ids[:10]))}"
+                        + (" …" if len(unknown_ids) > 10 else ""))
+    if state["unresolved_ids"]:
+        warnings.append(f"state carries {len(state['unresolved_ids'])} unresolved ids "
+                        f"(flagged by the importer, not used here)")
+    quest_levels = []
+    for qid in known_ids:
+        quest_level = quest_db[str(qid)].get("level")
+        if isinstance(quest_level, int) and not isinstance(quest_level, bool):
+            quest_levels.append(quest_level)
+    max_quest_level = max(quest_levels) if quest_levels else None
+    if max_quest_level is not None and level - max_quest_level > 15:
+        warnings.append(f"level/quest mismatch: character level {level} but the highest completed "
+                        f"quest is level {max_quest_level} (state may belong to another character)")
+    age = state["age_days"]
+    if age is None:
+        warnings.append("no readable .lastsynced")
+    elif age > STALE_WARN_DAYS:
+        warnings.append(f"state is {age} days old (warn threshold {STALE_WARN_DAYS}d)")
+
+    slug = state["folder"].name
+    out_dir = Path(args.out) if args.out else OUT / slug
+    guides_dir = out_dir / "guides"
+    evidence_file = out_dir / "evidence.json"
+
+    if args.dry_run:
+        return {
+            "ok": True, "dry_run": True, "character": slug, "level": level,
+            "race": race, "class": identity["class"], "faction": faction,
+            "chain": [g["guide"] for g in chain], "zones": zones,
+            "gate": {"completed": len(state["completed_ids"]), "known": len(known_ids),
+                     "unknown": unknown_ids},
+            "warnings": warnings,
+        }
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    guides_dir.mkdir(parents=True, exist_ok=True)
+    for stale in guides_dir.glob("*.guide"):
+        stale.unlink()
+    (out_dir / "pack.json").write_text(json.dumps({
+        "id": slug, "title": f"{slug} on-demand", "version": "0.0.1",
+        "license": "private", "author": "char_guide"}) + "\n", encoding="utf-8")
+
+    # One guide per chain step: a multi-zone single guide has no travel lines
+    # between zones and playtest rejects it (measured: 77 fails on Douglas).
+    records, seconds = [], 0.0
+    steps = distinct = 0
+    quest_union = set()
+    all_unknown, all_leaks = set(), set()
+    for index, guide in enumerate(chain):
+        name = guide["guide"].split("/")[-1]
+        prefix = args.id_prefix or slug
+        guide_id = f"{prefix}/{index:02d}-{name}"
+        next_id = None if args.no_next else (
+            f"{prefix}/{index + 1:02d}-{chain[index + 1]['guide'].split('/')[-1]}"
+            if index + 1 < len(chain) else None)
+        low = max(guide["min"], level) if index == 0 else guide["min"]
+        out_file = guides_dir / f"{index:02d}-{name}.guide"
+        proc, secs = run_draft(faction, race, identity["class"],
+                               [guide["zone"]] if guide.get("zone") else zones,
+                               low, guide["max"],
+                               None if args.ignore_done else known_ids,
+                               out_file, guide_id, next_id)
+        seconds += secs
+        if proc.returncode != 0 or not out_file.exists():
+            raise Refusal("draft_failed",
+                          (proc.stderr or proc.stdout or f"polestar draft produced no guide for {name}").strip()[:600])
+        report = inspect_draft(out_file, quest_db, set(state["completed_ids"]))
+        all_unknown.update(report["unknown"])
+        all_leaks.update(report["completed_leaks"])
+        steps += report["steps"]
+        distinct += len(set(report["quest_ids"]))
+        quest_union.update(report["quest_ids"])
+        records.append({"guide": guide["guide"], "id": guide_id, "file": str(out_file),
+                        "levels": f"{low}-{guide['max']}", "zone": guide.get("zone"),
+                        "steps": report["steps"], "quests": len(set(report["quest_ids"])),
+                        "sha256": sha256(out_file)})
+
+    playtest = ({"ok": None, "guides": 0, "fails": None, "seconds": 0.0,
+                 "lines": [], "tail": "skipped (--no-playtest)"}
+                if args.no_playtest else run_playtest(out_dir))
+    report = {"steps": steps, "distinct_quests": distinct,
+              "quest_ids": sorted(quest_union),
+              "unknown": sorted(all_unknown), "completed_leaks": sorted(all_leaks)}
+
+    evidence = {
+        "character": slug,
+        "generated": now_utc().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "state_folder": str(state["folder"]),
+        "source": {
+            "quest_file": state["quest_file"].name,
+            "quests_source": state["quests_source"] or "hermesaddon",
+            "armory_file": f"wow-armory-{slug}.json",
+            "lastsynced": state["lastsynced"],
+            "age_days": age,
+        },
+        "level": level, "race": race, "class": identity["class"], "faction": faction,
+        "chain": [g["guide"] for g in chain],
+        "zones": zones,
+        "gate": {"completed": len(state["completed_ids"]), "known": len(known_ids),
+                 "unknown": unknown_ids,
+                 "max_completed_quest_level": max_quest_level,
+                 "declared_completed": state["declared_completed"]},
+        "draft": {"seconds": seconds, "guides": records, **report},
+        "playtest": playtest,
+        "warnings": warnings,
+        "guide_files": [r["file"] for r in records],
+        "guide_sha256": hashlib.sha256(
+            "".join(r["sha256"] for r in records).encode("utf-8")).hexdigest(),
+    }
+    if report["unknown"]:
+        evidence["error"] = "unknown_quest_ids_in_guide"
+        evidence_file.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
+        raise SystemExit(4)
+    if report["completed_leaks"]:
+        evidence["error"] = "completed_ids_leaked_into_guide"
+        evidence_file.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
+        raise SystemExit(4)
+    if playtest["fails"]:
+        evidence["warnings"].append(
+            f"playtest reports {playtest['fails']} playable defects in the drafted guides "
+            f"(class B: drafter output, see playtest.lines)")
+
+    evidence["ok"] = True
+    evidence_file.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
+    (out_dir / "plan.md").write_text(plan_markdown(evidence), encoding="utf-8")
+    if args.strict_playtest and playtest["fails"]:
+        return evidence | {"strict_failed": True}
+    return evidence
+
+
+def main():
+    ap = argparse.ArgumentParser(description=(__doc__ or "char_guide").splitlines()[0])
+    ap.add_argument("--char", help="character slug under wow-character/")
+    ap.add_argument("--state-dir", help="state folder override (fuzz copies)")
+    ap.add_argument("--out", help="output folder (default wow-leveling/out/<slug>)")
+    ap.add_argument("--dry-run", action="store_true", help="plan the run, write nothing")
+    ap.add_argument("--strict-playtest", action="store_true",
+                    help="exit 5 when polestar's playtest finds unplayable steps")
+    ap.add_argument("--no-playtest", action="store_true",
+                    help="skip the playtest call (the torture loop batches it)")
+    ap.add_argument("--no-next", action="store_true",
+                    help="omit next links (pack merged from many characters)")
+    ap.add_argument("--id-prefix", help="guide id prefix (default: the character slug)")
+    ap.add_argument("--ignore-done", action="store_true",
+                    help="draft as if nothing was completed (differential oracle)")
+    ap.add_argument("--max-guides", type=int, default=0,
+                    help="draft at most N guides from the band start (torture: 1)")
+    args = ap.parse_args()
+    if not args.char and not args.state_dir:
+        print("ERROR: --char or --state-dir is required", file=sys.stderr)
+        return 2
+
+    try:
+        evidence = build(args)
+    except Refusal as exc:
+        print(json.dumps({"ok": False, "refused": exc.code, "detail": exc.detail}, indent=2))
+        return 3
+
+    print(json.dumps(evidence, indent=2, default=str))
+    if evidence.get("strict_failed"):
+        return 5
+    return 0 if evidence.get("ok") else 4
+
+
+if __name__ == "__main__":
+    sys.exit(main())
