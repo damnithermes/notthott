@@ -1,0 +1,58 @@
+{
+  "source": "armory",
+  "armory": "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/saint-durgen",
+  "page_sha256": "aa1a504cf021d181120980492cf40cde8a26553f29c49dcf8519ee595bf1322d",
+  "finished": "2026-12-02T06:35:40Z",
+  "characters": [
+    {
+      "character": "saint-durgen",
+      "slug": "saint-durgen",
+      "source": "armory-page",
+      "mode": "unchanged",
+      "level": 60,
+      "class": "Paladin",
+      "completed": null,
+      "resolved": null,
+      "quests_source": "armory",
+      "armory_lastUpdated": "2026-12-02T03:46:11Z",
+      "page_sha256": "aa1a504cf021d181120980492cf40cde8a26553f29c49dcf8519ee595bf1322d",
+      "lastsynced": "2026-12-02T06:35:40Z",
+      "folder": "/home/ian/wow-forever/wow-character/saint-durgen",
+      "wrote": [
+        ".lastsynced"
+      ],
+      "checks": [
+        {
+          "label": "identity name and slug resolve",
+          "ok": true
+        },
+        {
+          "label": "level/class/race/faction present",
+          "ok": true
+        },
+        {
+          "label": "gear slots parsed with names",
+          "ok": true
+        },
+        {
+          "label": "professions parsed with ranks",
+          "ok": true
+        },
+        {
+          "label": "armory freshness timestamp present",
+          "ok": true
+        },
+        {
+          "label": "lastsynced present",
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "ok": true,
+  "roster": {
+    "path": "wow-sync/router/characters.json",
+    "characters": 4,
+    "ok": true
+  }
+}

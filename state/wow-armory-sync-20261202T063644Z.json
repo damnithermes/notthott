@@ -1,0 +1,67 @@
+{
+  "source": "armory",
+  "armory": "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/douglas-falcon",
+  "page_sha256": "2e2ee91228236167cf92615da76b64c5b6a2aabdb5a9a3bb32bfb23cf21901bb",
+  "finished": "2026-12-02T06:36:44Z",
+  "characters": [
+    {
+      "character": "douglas-falcon",
+      "slug": "douglas-falcon",
+      "source": "armory-page",
+      "mode": "new",
+      "level": 49,
+      "class": "Mage",
+      "completed": null,
+      "resolved": null,
+      "quests_source": "armory",
+      "armory_lastUpdated": "2026-12-02T05:46:20Z",
+      "page_sha256": "2e2ee91228236167cf92615da76b64c5b6a2aabdb5a9a3bb32bfb23cf21901bb",
+      "lastsynced": "2026-12-02T06:36:44Z",
+      "folder": "/home/ian/wow-forever/wow-character/douglas-falcon",
+      "wrote": [
+        "wow-armory-douglas-falcon.json",
+        "wow-armory-douglas-falcon.log",
+        "DOUGLAS-FALCON-STATE-REPORT.md",
+        ".quests-source",
+        ".lastsynced"
+      ],
+      "checks": [
+        {
+          "label": "identity name and slug resolve",
+          "ok": true
+        },
+        {
+          "label": "level/class/race/faction present",
+          "ok": true
+        },
+        {
+          "label": "gear slots parsed with names",
+          "ok": true
+        },
+        {
+          "label": "professions parsed with ranks",
+          "ok": true
+        },
+        {
+          "label": "armory freshness timestamp present",
+          "ok": true
+        },
+        {
+          "label": "lastsynced present",
+          "ok": true
+        },
+        {
+          "label": "post-write reload consistent",
+          "ok": true
+        }
+      ],
+      "rendered": true
+    }
+  ],
+  "ok": true,
+  "roster": {
+    "path": "wow-sync/router/characters.json",
+    "characters": 4,
+    "ok": true
+  }
+}

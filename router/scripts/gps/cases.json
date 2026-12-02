@@ -1,0 +1,1154 @@
+{
+  "lessons": [
+    {
+      "id": "goal-framing-2026-11-28",
+      "finding": "The benchmark was run against a hardcoded target (Aerie Peak) plus one guessed border coordinate. Riding from Ironforge to the northern border was computed at 353.9s but buried in the answer; the Southshore-via-Durnholde approach was not evaluated at all until the player raised it. The router compared routes correctly; the question put to it was framed too narrowly.",
+      "correction": "For 'get to zone X' requests, ask what arrival means (zone border, flight master, or first quest hub) and report at least those three goals. Do not let a single guessed coordinate stand in for the player's objective.",
+      "numbers": {
+        "stormwind_to_southshore_mounted_s": 292.0,
+        "southshore_to_aerie_peak_mounted_s": 159.8,
+        "southshore_to_aerie_peak_total_s": 451.8,
+        "stormwind_via_chillwind_to_aerie_peak_mounted_s": 428.1,
+        "stormwind_ironforge_ride_to_north_border_mounted_s": 353.9
+      }
+    },
+    {
+      "id": "town-errand-batching-2026-11-29",
+      "finding": "Leveling routing is a turn-in batching problem. Group the quest log by turn-in hub, score hub visits by (turn-ins plus new accepts) divided by travel plus wait time, run outward loops from the chosen hub, and hand in once. Gnomish Garbage was the case that exposed the rule; the ogre compound was incidental.",
+      "correction": "Before recommending any next stop, build a turn-in ledger, group by hub, choose the highest-value batch, and defer ready quests whose hub is not on that route unless XP or chain unlock justifies a dedicated trip."
+    },
+    {
+      "id": "session-mode-2026-11-29",
+      "finding": "The player is doing a continuous push to 60 and explicitly will not log out for rested XP. Advice based on rested banking, sleeping bags or camp cooldowns does not apply while playing this way.",
+      "correction": "Match advice to session mode. In continuous play, keep food buffs, batching, zero downtime, flight paths, one dungeon pass, and same-level groups with no waiting. Reserve rest and cooldown gains for sessions where the player is stopping anyway."
+    },
+    {
+      "id": "tracker-resolves-source-conflict-2026-11-29",
+      "finding": "Wowhead Forever tooltip for The Thirsty Goblin (2605) listed 30 Punctured and 30 Empty Dew Glands in addition to the Laden Dew Gland; ForeverDB and the player tracker show only 1 Laden Dew Gland.",
+      "correction": "When sources disagree on objective counts, record the conflict and let the in-game tracker for the actual character settle it. Do not plan around the extra requirements until the tracker shows them."
+    },
+    {
+      "id": "bedtime-wrapup-2026-11-29",
+      "finding": "2026-11-29 session ended with Douglas Falcon at level 46 after completing planned Gadgetzan turn-ins, then porting to Ironforge for disenchanting and auction house flipping.",
+      "correction": "Next session: confirm level, zone, hearth and quest log from the user at login; treat IF DE/AH flipping as an interlude. Armory lookup only on explicit request."
+    },
+    {
+      "id": "ding-is-level-report-not-lookup-2026-11-29",
+      "finding": "User corrected: \"Ding!\" means they gained a level, not a request for an Armory lookup.",
+      "correction": "On \"Ding!\", acknowledge and record the user-reported level with a timestamp. Run an Armory lookup only on an explicit request to check the character state."
+    },
+    {
+      "id": "forward-fill-not-log-clearance-2026-11-29",
+      "finding": "Routing kept proposing Tanaris and Hinterlands cleanup because turn-ins remained in the log. The player corrected that both zones were exhausted for the 46-50 block: the job is to keep XP/hour high and refill the log from the next zone, not to clear every leftover quest.",
+      "correction": "Treat player-declared exhausted zones as closed for the current level band except for on-route turn-ins. A valid plan names both the current batch and the next hub that will refill the log; prefer the next zone's breadcrumb and first-hub accepts over hopping back to green content. Apply defaults when the player does not answer: continuous XP/hour push, breadcrumb refill, exhausted zones closed, solo unless a group is confirmed.",
+      "numbers": {
+        "current_level": 46,
+        "current_xp": "62638/123200",
+        "gold": "60g13s",
+        "ready_turnins_deferred": [
+          "Find OOX-17/TN 351",
+          "Back to Uldaman 2200"
+        ],
+        "partial_deferred": [
+          "Gahz'ridian 3161 14/30"
+        ]
+      }
+    },
+    {
+      "id": "drop-source-completeness-2026-11-30",
+      "finding": "Routing named Steamsmiths as the only Thorium Plated Dagger drop for Forging the Shaft (3443); the item-source table shows 80% drop from 10 Dark Iron NPCs (Steelshifter, Kidnapper, Geologist, Watchman, Slave Worker, Slaver, Taskmaster, Steamsmith, Lookout, Sentry). Player corrected: don't find one source and assume it's the only one.",
+      "correction": "Before routing a collect, pull the full item_source set (forever-db item_source.jsonl) and name every dropper; the guide/step tip is a convenience anchor, not an exhaustive list. Count all sources, then route to the densest on-the-way cluster."
+    },
+    {
+      "id": "trainer-ownership-vs-availability-2026-11-30",
+      "finding": "Dink the trainer listed Arcane Missiles Rank 6, Arcane Wrath Rank 3 and Conjure Mana Citrine as category 'unavailable', and the assistant advised training them \u2014 but the player already knew all three. In the addon dump, a trainer service's 'unavailable' category silently mixes 'already known' with 'not yet unlocked'; the trainer slice proves only what that vendor offered, not what the player owns.",
+      "correction": "For 'what do I know / what should I train', read the dump's `spells` table, not the trainer slice. A trainer 'unavailable' flag is NOT ownership. Never recommend a purchase from trainer availability alone; diff highest known rank against the trainer's offered ranks. (Reinforced by ToolBeHonest/SilentProbe: a status field's semantics are capture- and version-specific.)"
+    },
+    {
+      "id": "npc-absence-not-spawn-diagnosis-2026-11-30",
+      "finding": "Player reported Velarok 'isn't there' at the turn-in ledge; the assistant diagnosed a 'long-respawn elite' from the SavedVariables dump. A SavedVariables dump structurally cannot observe a mob's live spawn state \u2014 no slice proves an NPC's presence, absence, phasing or respawn. The respawn-timer story was an invented mechanism the data couldn't see.",
+      "correction": "When an NPC is reported absent, say plainly that the dump cannot tell us why, name the fixed spawn point, and ask the player to check in game. Never infer a mechanism (respawn, despawn, phasing) from data that cannot observe it; label any timer estimate as unsourced folk knowledge. (Reinforced by ToolBeHonest: a tool response supports only claims about what that tool observes.)"
+    }
+  ],
+  "cases": [
+    {
+      "id": "hinterlands-first-2026-11-28",
+      "question": "Quickest way for Douglas Falcon (45 Human Mage, Alliance, US Normal) to reach The Hinterlands for the first time from Stormwind",
+      "observed_at": "2026-11-28T23:15:00-05:00",
+      "source": "player report in Hermes session, after checklist tick confirmation",
+      "scenario": "ticked",
+      "known_flight_points": 15,
+      "target": {
+        "map": 0,
+        "x": 283.74,
+        "y": -2002.76,
+        "label": "Aerie Peak, The Hinterlands"
+      },
+      "goal_definition": "Player confirmed the objective was Aerie Peak itself: a turn-in and the flight point. Border-only arrivals were not the goal.",
+      "aerie_peak_unlocked_after": true,
+      "speed_yds": 11.2,
+      "predicted_legs": [
+        "teleport",
+        "walk",
+        "flight",
+        "walk"
+      ],
+      "predicted_seconds": 428.1,
+      "observed_legs": [
+        "teleport",
+        "walk",
+        "flight",
+        "walk"
+      ],
+      "observed_route": "Teleport: Ironforge -> walk to Ironforge flight master -> fly to Chillwind Camp -> ride the last leg into The Hinterlands",
+      "observed_seconds": null,
+      "verdict": "match",
+      "source_rules": [
+        "Wowhead Forever guide 'Flight Points, Zeppelins, and Ships', updated 2026-11-24, retrieved 2026-11-28: a flight master must be spoken to before its point can be a destination; connected points must be unlocked for distant flights"
+      ]
+    },
+    {
+      "id": "tanaris-46-2026-11-29",
+      "question": "Next stop for Douglas Falcon at level ~46 in Gadgetzan after Hinterlands and a hearth to Gadgetzan",
+      "observed_at": "2026-11-29T06:20:00-05:00",
+      "source": "player report in Hermes session",
+      "state": {
+        "level_approx": 46,
+        "faction": "Alliance",
+        "race_class": "Human Mage",
+        "ruleset": "Normal",
+        "position": "Gadgetzan, Tanaris",
+        "hearth": "Gadgetzan",
+        "flight_points": "checklist 15 plus Aerie Peak learned on the Hinterlands trip",
+        "remaining_quests": [
+          {
+            "id": 1452,
+            "name": "Rhapsody's Kalimdor Kocktail",
+            "level": 43
+          },
+          {
+            "id": 4787,
+            "name": "The Ancient Egg",
+            "level": 50
+          }
+        ],
+        "level": 46
+      },
+      "prediction": {
+        "next_stop": "Run the full Tanaris cluster in one pass: Gnomish Garbage, Wastewander loop (1690/1707), Dunemaul Dues, Gahz ridian, Find COX-17/TN, Dunemaul Compound, Thistleshrub Valley, Thirsty Goblin, Noxious Lair. Add Zul Farrak dungeon quests if a group is available.",
+        "defer": [
+          "The Ancient Egg (level 50)",
+          "Rhapsody turn-in detour unless the Feralas livers are already in the log"
+        ],
+        "rationale": "Polestar Alliance 40-50 Tanaris guide is levels 46-48; next chain is Searing Gorge 48-49, then Un'Goro 49-50, then Burning Steppes 50-60.",
+        "unresolved": [
+          "Ancient Egg item 12402 tooltip gives no source; need the drop or vendor before recommending it as a now-stop."
+        ],
+        "defer_reason_updated": "Deferrals are now based on geography and travel, not level: Rhapsody needs Feralas livers plus a Hinterlands return; Ancient Egg level 50 remains local to Tanaris but its item source is unresolved in the sources checked.",
+        "observed_next": "Noxious Lair Investigation"
+      },
+      "observed": null,
+      "verdict": "pending",
+      "observed_log": {
+        "Tanaris": [
+          "45 Gnomish Garbage 0/5 refuse",
+          "47 Dunemaul Dues 0/1",
+          "47 Noxious Lair Investigation 0/5",
+          "48 Find COX-17/TN",
+          "48 Gahz-ridian 8/30",
+          "49 Dunemaul Compound",
+          "49 The Thirsty Goblin",
+          "50 Thistleshrub Valley"
+        ],
+        "The Hinterlands": [
+          "43 Rhapsody 1/3 Roc Gizzard, 0/3 Ironfur Liver, 0/3 Groddoc Liver",
+          "50+ Ancient Egg 0/1"
+        ],
+        "Zul Farrak": [
+          "47 Nekrums Medallion 0/1"
+        ],
+        "notes": [
+          "Player tried the Crate of Radioactive Refuse at the Dunemaul ogre compound and reported being too far; player-confirmed objective pins are just outside Gadgetzan (50.9,24.8 and 51.1,22.6), not at the ogres.",
+          "Dunemaul Dues completed; player headed to Noxious Lair Investigation (quest 82) at level nearly 46.",
+          "Player dinged level 46 during the Dunemaul ogre grind; earlier nearly-46 assumption is now stale."
+        ]
+      },
+      "resolved_facts": [
+        {
+          "quest": 97536,
+          "name": "Gnomish Garbage",
+          "how": "Use the Crate of Radioactive Refuse given by Jhordy Lapforge in the desert away from Gadgetzan; 5 uses at about 30s spacing; then return to Jhordy at Tanaris 52.3,26.9.",
+          "sources": [
+            "foreverdb.net/quest/97536-gnomish-garbage (10 Forever players; objective pins 50.9,24.8 and 51.1,22.6)",
+            "kovarel.com/wow-forever/quests/97536-gnomish-garbage",
+            "loreforeverwow.com guide (single-player comments for 100 yards and 30s cooldown)"
+          ],
+          "retrieved": "2026-11-29",
+          "priority_rule": "Bundle Gnomish Garbage with a Gadgetzan turn-in pass. Pickup and turn-in are both Jhordy at 52.3,26.9; the objective is just outside town and gated by roughly 30s between uses, so it costs waiting, not travel, when done alongside other town errands. Do not ride back from the ogre compound solely for it."
+        }
+      ],
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | quest1690 completed; quest1707 completed; destination ungoro - NOT where the dump places tanaris | quest1690 completed; quest1707 completed; destination ungoro - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "noxious-lair-46-2026-11-29",
+      "question": "Early attempt at Noxious Lair Investigation while nearly 46, against Polestar deferral to about 49.5",
+      "observed_at": "2026-11-29T06:35:00-05:00",
+      "source": "player report, ForeverDB quest 82 (13 Forever players), Wowhead Forever tooltip fetched now",
+      "state": {
+        "level_approx": 46,
+        "location": "Tanaris",
+        "quest": 82,
+        "objective": "5 Centipaar Insect Parts",
+        "level": 46
+      },
+      "prediction": {
+        "expected_difficulty": "Centipaar are 48-50 in the Classic reference; Polestar defers this quest to the Un'Goro Gadgetzan landing at about 49.5.",
+        "xp": 3150,
+        "reward": "50s and 150 Gadgetzan reputation",
+        "turnin": "Alchemist Pestlezugg, Gadgetzan",
+        "verdict": "pending - treat as an above-level test case"
+      },
+      "observed": {
+        "progress": "5/5 Centipaar Insect Parts",
+        "level": 46
+      },
+      "verdict": "match - early above-level attempt succeeded at 46",
+      "observed_log": {
+        "notes": [
+          "Player dinged level 46 during the Dunemaul ogre grind; earlier nearly-46 assumption is now stale.",
+          "Player is no-lifeing a continuous push to 60 and will not log out for rested XP."
+        ]
+      }
+    },
+    {
+      "id": "thistleshrub-goblin-46-2026-11-29",
+      "question": "Thistleshrub Valley (3362) and The Thirsty Goblin (2605) at level 46 in Tanaris",
+      "observed_at": "2026-11-29T06:40:00-05:00",
+      "source": "player report; Polestar guide 04-tanaris; Wowhead Forever tooltips; ForeverDB quest pages; in-game tracker screenshot",
+      "state": {
+        "level": 46,
+        "location": "Tanaris",
+        "mode": "continuous no-life push"
+      },
+      "prediction": {
+        "next": "Thistleshrub Valley: 8 Gnarled Thistleshrub and 8 Rootshaper kills; The Thirsty Goblin: one Laden Dew Gland from Thistleshrub Dew Collectors near the southern cactus garden.",
+        "batching": "Both quests turn in to Gadgetzan NPCs (Tran'rek and Marin Noggenfogger), so finish the southern area and hand in once.",
+        "conflict": "Wowhead Forever tooltip lists 30 Punctured + 30 Empty Dew Glands in addition to the Laden Gland; ForeverDB lists only Laden Dew Gland x1. The player tracker shows 0/1 Laden Dew Gland, so the in-game tracker resolves the conflict for this character.",
+        "source_note": "Polestar defers both quests to the Un'Goro Gadgetzan landing around 49.5 because mobs are 48-50; the player has already validated above-level questing at 46.",
+        "resolution": "Player confirmed the in-game tracker shows 0/1 Laden Dew Gland only. Forever client tracker wins; Wowhead tooltip extra 30 Punctured and 30 Empty Dew Glands are not live requirements for this character."
+      },
+      "observed": {
+        "progress": "Thistleshrub Valley and The Thirsty Goblin complete; heading to Gadgetzan for turn-in",
+        "location": "en route to Gadgetzan"
+      },
+      "verdict": "match - southern Tanaris batch completed at 46"
+    },
+    {
+      "id": "next-session-plan-2026-11-29",
+      "question": "Robust next-login route for Douglas Falcon to 60 ASAP after the 46 Tanaris batch and IF DE/AH interlude",
+      "observed_at": "2026-11-29T08:15:00-05:00",
+      "source": "session handoff, gps/cases.json, Polestar guides v0.4.3.1 checked 2026-11-29, leveling-gains cross-source set checked 2026-11-29",
+      "state": {
+        "last_confirmed_level": 46,
+        "last_confirmed_zone": "Ironforge",
+        "hearth": "unknown - last set Gadgetzan earlier",
+        "mode": "continuous no-life push"
+      },
+      "prediction": {
+        "default": "If still 46-47, finish the Tanaris tail only if 97530, 1560 or 2781 remain; otherwise skip Tanaris and follow the level band.",
+        "branches": {
+          "46-47": "Dunemaul ogre south camp to about 47.06 if 97530 open; Tooga 1560/97540; Steamwheedle Port; Caliph Scorpidsting 2781. Drop Gahz ridian unless nearly done.",
+          "47-48": "Fly Aerie Peak (taxi unlocked on 2026-11-28), continue Hinterlands 05, then Searing Gorge.",
+          "49-50": "Use 07 Un Goro guide: Menethil, boat to Theramore, Ratchet Stone Circle 3444 if held, Gadgetzan hand-ins, eastern Un Goro.",
+          "50+": "If hearth IF, use it; take Mage class quest 8250 and training, then Chillwind Camp and Burning Steppes 01."
+        },
+        "defer": [
+          "Rhapsody 1452 until Feralas livers and the Hinterlands return are on route",
+          "Ancient Egg 4787 until its item source is resolved or level 50 is reached",
+          "Gahz ridian 3161 unless nearly complete",
+          "DE/AH flipping as a leveling route"
+        ]
+      },
+      "observed": null,
+      "verdict": "pending",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | quest2781 completed; quest3161 in active log (pickup proven, not finished); quest4787 in active log (pickup proven, not finished); quest97530 completed; in destination zone tanaris | quest2781 completed; quest3161 in active log (pickup proven, not finished); quest4787 in active log (pickup proven, not finished); quest97530 completed; destination tanaris - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "darnassus-port-favored-of-elune-2026-11-29",
+      "question": "Port to Darnassus to turn in Favored of Elune? while questing in Tanaris",
+      "observed_at": "2026-11-29T13:45:00-05:00",
+      "source": "player quest-log screenshot 2026-11-29; Wowhead Alexandria quest 3661 tooltip 2026-11-29T18:45Z; WCLBox and ForeverChanges reward pages; prior next-session-plan case",
+      "state": {
+        "level": "unconfirmed, last confirmed 46",
+        "location": "Tanaris",
+        "mode": "continuous no-life push",
+        "quest_log": [
+          "Gnomish Garbage 45 ready",
+          "Find OOX-17/TN! 48 ready",
+          "Gahz'ridian 48 14/30",
+          "Sprinkle's Secret Ingredient 49 0/1",
+          "Nekrum's Medallion 47 0/1 ZF",
+          "The Ancient Egg 50+ 0/1 Hinterlands",
+          "Favored of Elune? 47 15 Wildkin Feathers"
+        ]
+      },
+      "prediction": {
+        "verdict": "skip dedicated Darnassus port",
+        "first_stop": "Gnomish Garbage turn-in at Jhordy Lapforge, Tanaris 52.3,26.9, then Homing Robot OOX-17/TN",
+        "reason": "Favored of Elune turn-in is Erelas Ambersky at Rut'theran Village 55.5,92, not Darnassus city; rewards reported 4,200-6,300 XP and 1g35s, roughly 3-5% of a level at 46-48; fails the turn-in batching rule for a cross-continent trip. Only take it if already near the Darnassus boat or combining with a Hinterlands feather farm.",
+        "reward_conflict": "WCLBox 6,300 XP, ForeverChanges 4,200 XP, wowforever.gg 6,000 XP, legacyofwarcraft 4,200 XP; all agree 1g35s and +100 Darnassus rep."
+      },
+      "observed": {
+        "verdict_from_player": "skip was a bad suggestion",
+        "detail": "Player used the Darnassus spot that warps to the coast near Rut'theran Village and turned in Favored of Elune? successfully.",
+        "also_reported": "Gnomish Garbage already turned in before the advice arrived; Find OOX-17/TN! judged not worth the time.",
+        "reported_at": "2026-11-29T13:50:00-05:00",
+        "followup": "After the turn-in the player teleported to Ironforge and is flying to Aerie Peak. Player reports all Mage teleports and Portal: Stormwind."
+      },
+      "verdict": "mismatch - player used an in-city Darnassus teleport to the Rut'theran coast; naive travel cost was wrong"
+    },
+    {
+      "id": "aerie-peak-hinterlands-loop-2026-11-29",
+      "question": "First stop after the Darnassus portal turn-in: Aerie Peak and the Hinterlands loop",
+      "observed_at": "2026-11-29T13:55:00-05:00",
+      "source": "player report; Polestar 40-50/05-the-hinterlands.guide v0.4.3.1 checked 2026-11-29; WCLBox quest pages 4787 and 2641; cases.json prior 'next-session-plan'",
+      "state": {
+        "level": "unconfirmed, last confirmed 46",
+        "location": "in flight from Ironforge to Aerie Peak",
+        "mode": "continuous no-life push",
+        "teleports": "all Mage teleports, Portal: Stormwind (player report)",
+        "quests_done": [
+          "Gnomish Garbage 97536",
+          "Favored of Elune? 3661 via Darnassus bank portal"
+        ],
+        "quests_open": [
+          "Find OOX-17/TN! 351 - player judged not worth time",
+          "Gahz'ridian 3161 14/30",
+          "Sprinkle's Secret Ingredient 2641 0/1",
+          "Nekrum's Medallion 2991 0/1",
+          "The Ancient Egg 4787 0/1"
+        ]
+      },
+      "prediction": {
+        "first_stop": "Aerie Peak turn-ins at 11.1,46.1 flight master area: 2881 Inside, 2877 Fraggar Thundermantle, 2989 Gryphon Master Talonaxe, 86620 lost gryphon eggs, 86616 Vilebranch Totems; accept 2990 for Nethergarde Keep.",
+        "conditional": "If 47-48, run the 05 guide's south-east loop (Altar of Zul 49.0,68.7, Skulk Rock) and fold in Ancient Egg objective at 58,87 and Sprinkle's underwater Violet Tragan at 41,60; return to Aerie Peak once, then fly Ironforge for class training and hearth at Stonefire Tavern. If 49-50, use the 07 Un'Goro guide instead and keep only the Hinterlands turn-ins that are already complete.",
+        "skip": [
+          "Find OOX-17/TN! per player",
+          "Nekrum's Medallion turn-in at Blasted Lands 66.9,19.5 unless already in that zone",
+          "Gahz'ridian unless within one sweep of 30 ornaments"
+        ]
+      },
+      "observed": null,
+      "verdict": "pending",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | quest2877 completed; quest2989 completed; quest2990 completed; quest86616 completed; quest86620 completed; destination ungoro - NOT where the dump places tanaris | quest2877 completed; quest2989 completed; quest2990 completed; quest86616 completed; quest86620 completed; destination ungoro - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "darnassus-to-hinterlands-after-rise-2026-11-29",
+      "question": "Next stop after Rise of the Silithid turn-in in Darnassus: Mara or Hinterlands?",
+      "observed_at": "2026-11-29T14:42:49-05:00",
+      "source": "user screenshots of full quest log 2026-11-29; hourly Armory snapshot 2026-11-29T14:31:29-05:00; Polestar 40-50/04-tanaris.guide and 05-the-hinterlands.guide v0.4.3.1 checked 2026-11-29",
+      "state": {
+        "level": "46 last confirmed by snapshot; no Ding reported",
+        "location": "Darnassus, just turned in Rise of the Silithid 4267",
+        "mode": "continuous no-life push",
+        "quests_ready": [
+          "Gnomish Garbage 45",
+          "Find OOX-17/TN! 48"
+        ],
+        "quests_open": [
+          "Gahz'ridian 3161 14/30",
+          "Sprinkle's Secret Ingredient 2641 0/1",
+          "Nekrum's Medallion 2991 0/1",
+          "The Ancient Egg 4787 0/1"
+        ]
+      },
+      "prediction": {
+        "first_stop": "Darnassus Temple of the Moon turn-in cluster; verify Tyrande 2972 and Fandral 3763/3764 before leaving",
+        "default": "Portal to Rut'theran, get/use flight path, fly Auberdine, boat to Menethil Harbor, gryphon to Aerie Peak, then the Hinterlands loop",
+        "skip": [
+          "Mara run with no Mara quests in the log",
+          "return trip to Tanaris for ready turn-ins",
+          "Nekrum's Medallion dungeon run while no group is staged"
+        ]
+      },
+      "observed": null,
+      "verdict": "pending",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | quest3763 completed; quest3764 in active log (pickup proven, not finished); in destination zone tanaris | quest3763 completed; quest3764 in active log (pickup proven, not finished); destination tanaris - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "darnassus-hinterlands-tp-if-2026-11-29",
+      "question": "First stop from Darnassus at level 46 after HermesAddon-2 full dump",
+      "observed_at": "2026-11-29T15:00:00-05:00",
+      "source": "HermesAddon.lua dump captured 2026-11-29 14:55:43 ET (fresh within 5 min); Polestar 40-50/04-tanaris.guide and 05-the-hinterlands.guide v0.4.3.1 checked 2026-11-29; gps/cases.json prior next-stop cases",
+      "state": {
+        "level": 46,
+        "xp": "62638/123200",
+        "zone": "Darnassus 41.6,42.3",
+        "hearth": "Gadgetzan, 37 min cooldown",
+        "mode": "continuous no-life push",
+        "teleports": [
+          "Ironforge",
+          "Stormwind",
+          "Darnassus"
+        ],
+        "completed_quest_count": 547,
+        "ready_turnins": [
+          {
+            "id": 351,
+            "title": "Find OOX-17/TN!",
+            "reward": "4400 XP + 6g60s",
+            "turnin": "Homing Robot, Tanaris 60.2,64.7"
+          },
+          {
+            "id": 2200,
+            "title": "Back to Uldaman",
+            "reward": "4450 XP",
+            "turnin": "Uldaman"
+          }
+        ],
+        "partial": [
+          {
+            "id": 3161,
+            "title": "Gahz'ridian",
+            "objective": "14/30 ornaments",
+            "reward": "4400 XP"
+          }
+        ],
+        "open_high_value": [
+          {
+            "id": 4787,
+            "title": "The Ancient Egg",
+            "objective": "0/1 at Hinterlands 58,87",
+            "reward": "5900 XP + 10g32s",
+            "turnin": "Steamwheedle Port, Tanaris"
+          },
+          {
+            "id": 2991,
+            "title": "Nekrum's Medallion",
+            "reward": "10500 XP + 7g",
+            "turnin": "Blasted Lands 66.9,19.5"
+          }
+        ]
+      },
+      "prediction": {
+        "first_stop": "Teleport: Ironforge, then gryphon to Aerie Peak (11.1,46.1); pick up the Hinterlands batch there.",
+        "reason": "Ready Tanaris turn-ins are half a zone behind and the player already judged OOX not worth a dedicated trip; Gahz is half done, not one sweep. Teleport IF + one flight beats the Darnassus-Ruttheran-Auberdine-Menethil boat chain because the Aerie Peak taxi was already flown on 2026-11-29.",
+        "batch": [
+          "Aerie Peak: 2989, 2877, 86620, 86616",
+          "Loop: Altar of Zul 49,68.7; Vilebranch Soothsayers 45.3,66.7; Skulk Rock; eggs 16.5,50",
+          "Fold Ancient Egg 4787 objective at 58,87",
+          "Return Aerie Peak once; fly Ironforge, train/set hearth IF; tram Stormwind; fly Booty Bay"
+        ],
+        "skip_defer": [
+          "Gahz'ridian 3161 until the later Gadgetzan landing at ~49.5",
+          "Find OOX-17/TN 351 until that same Tanaris landing",
+          "Nekrum Medallion without a staged ZF group",
+          "Riverglades/RFD green quests, Preserving Knowledge, Scaring Shaky, Perenolde Tiara, Reclaimed Treasures"
+        ]
+      },
+      "observed": {
+        "correction_from_player": "Tanaris and The Hinterlands are exhausted for 46-50; prioritize forward routing and XP/hour, and refill the log from the next zone.",
+        "reported_at": "2026-11-29T15:10:00-05:00"
+      },
+      "verdict": "superseded by forward-fill directive",
+      "supersedes": "darnassus-to-hinterlands-after-rise-2026-11-29 (that default used the boat chain; this one uses Mage teleport IF)"
+    },
+    {
+      "id": "darnassus-to-searing-gorge-pickups-2026-11-29",
+      "question": "What to pick up on the way from Darnassus to Searing Gorge",
+      "observed_at": "2026-11-29T15:20:00-05:00",
+      "source": "player report still in Darnassus; HermesAddon-2 dump 2026-11-29 14:55:43 ET; Polestar 40-50/06-searing-gorge.guide v0.4.3.1 checked 2026-11-29; forward-fill rule",
+      "state": {
+        "level": 46,
+        "xp": "62638/123200",
+        "zone": "Darnassus",
+        "mode": "continuous XP/hour push",
+        "exhausted": [
+          "Tanaris",
+          "The Hinterlands"
+        ],
+        "group": "assume solo"
+      },
+      "prediction": {
+        "first_stop": "Grimesilt outhouse in Searing Gorge: accept 4449, clear 8 Dark Iron Geologists and 15 Silk Cloth, turn in, skip its Tanaris/Swamp follow-up.",
+        "route": "Darnassus -> Teleport: Ironforge -> fly Thelsamar -> ride south through Badlands to 76.6,56.7 -> Grimesilt Dig Site 65.6,62.2 -> Dorius 3367 -> Thorium Point.",
+        "pickups": [
+          4449,
+          3367,
+          3368,
+          7722,
+          7727,
+          7724,
+          7723,
+          7728,
+          3441,
+          3442,
+          3443
+        ],
+        "group_gated_skip": [
+          7729,
+          7701,
+          3377,
+          3452,
+          3181
+        ],
+        "refill_at_end": "Fly IF at guide end: Hall of Explorers 3448/3368/4512, Mystic Ward 3448/3449/3450, train, Xiggs 3450/3451; keep 4512 and 3449 for later zones."
+      },
+      "observed": {
+        "player_confirmed_route": "Teleport: Ironforge then gryphon was what the player expected",
+        "confirmed_at": "2026-11-29T15:25:00-05:00",
+        "executed": null
+      },
+      "verdict": "route confirmed, outcome pending"
+    },
+    {
+      "id": "douglas-46to60-research-pathway-2026-11-29",
+      "question": "Map the rest of Douglas Falcon level 46 to 60 for maximum XP/hour against local Polestar guides and cross-source guides",
+      "observed_at": "2026-11-29T16:20:13-05:00",
+      "source": "delegate_task deleg_c8698b6d: Polestar guides v0.4.3.1 checked 2026-11-29; gps/cases.json case 9; wow-forever skills; external cross-check Overgear 2026-11-19, RaidDex 2026-11-17/15, ConquestCapped 2026-11-15/18, Icy Veins 2026-11-29",
+      "state": {
+        "level": 46,
+        "xp": "62638/123200",
+        "zone": "Darnassus",
+        "mode": "continuous XP/hour push",
+        "exhausted": [
+          "Tanaris",
+          "The Hinterlands"
+        ],
+        "group": "assume solo",
+        "hearth": "unknown, last known Gadgetzan"
+      },
+      "prediction": {
+        "first_stop": "Grimesilt Dig Site in Searing Gorge: Grimesilt Outhouse, clear Dark Iron Geologists and Silk Cloth, turn in, skip Tanaris/Swamp follow-up",
+        "route": "Darnassus -> Teleport: Ironforge -> gryphon Thelsamar -> ride south through Badlands into Searing Gorge; then Thorium Point, Cauldron cluster, fly Ironforge to train and pick up next batch",
+        "bands": [
+          "46-49 Searing Gorge -> Un Ugor refill",
+          "49-50 Un Ugor eastern pass, hold expedition for ~54 -> Burning Steppes refill",
+          "50-55 Burning Steppes, Felwood, Winterspring plus Un Goro second pass -> Plaguelands refill",
+          "55-60 Plaguelands, Mount Hyjal, Silithus"
+        ],
+        "spec_fork": "Local skill says Arcane record; two dated Forever sources say Frost for solo. Verify at login, do not respec blind.",
+        "open_questions": [
+          "current level and zone",
+          "hearth location and cooldown",
+          "quest log objective counts",
+          "gold and bag state",
+          "DE/AH interlude finished",
+          "group available",
+          "spec decision"
+        ]
+      },
+      "observed": null,
+      "verdict": "pending - mapped during player nap; verify at login",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | destination searing gorge - NOT where the dump places tanaris | destination searing gorge - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "douglas-46to60-correction-hyjal-primary-audit-2026-11-29",
+      "question": "Correct the incomplete first pass: locate the Mount Hyjal guide and audit routes against the primary quest database",
+      "observed_at": "2026-11-29T17:30:23-05:00",
+      "source": "local Polestar data/sim/world-alliance.json and data/forever/quests.json (built 2026-11-29); guides/forever/50-60/mount-hyjal.guide (hand-written 2026-11-12); forge sim route seed evaluation 2026-11-29",
+      "state": {
+        "error_corrected": "Hyjal guide reported missing; actually exists in shared forever/50-60 tree",
+        "level_assumption": 46
+      },
+      "prediction": {
+        "first_stop": "unchanged: Grimesilt Dig Site in Searing Gorge",
+        "chain": "Searing Gorge, Un'Goro, Burning Steppes, Felwood, Winterspring plus second Un'Goro pass, Plaguelands, Mount Hyjal, Silithus",
+        "hyjal": "132 quests in data, 512120 XP, 96 named in guides, 163-step executable section written",
+        "primary_audit": "618 eligible 46-59 Alliance quests / 2382005 XP in data; guides name 329 / 1299455 XP; 289 / 1082550 XP unexplained and mostly gated or off-route",
+        "candidate_audit": "Azshara 39 uncovered eligible quests / 160330 XP is the first cluster to price for XP/hour",
+        "itinerary_files": [
+          "douglas-46to60-itinerary-46-50.md",
+          "douglas-46to60-itinerary-50-56.md",
+          "douglas-46to60-itinerary-56-60.md"
+        ]
+      },
+      "observed": null,
+      "verdict": "pending - correction logged during player review; verify at login",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | quest132 completed; quest163 completed; destination ungoro - NOT where the dump places tanaris | quest132 completed; quest163 completed; destination ungoro - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "douglas-46-darnassus-first-stop-searing-gorge-2026-11-29",
+      "question": "Douglas level 46, last seen Darnassus, Tanaris exhausted: exact first stop and travel leg using loaded skill and sources",
+      "observed_at": "2026-11-29T17:51:29-05:00",
+      "source": "session-planner skill; gps/cases.json forward-fill lesson and prior next-stop cases; Polestar 40-50/06-searing-gorge.guide v0.4.3.1 checked 2026-11-29; travel-routing pocket-shortcuts.md and characters.md checked 2026-11-29",
+      "state": {
+        "level": 46,
+        "level_basis": "last confirmed by user report / dated snapshot; verify at login",
+        "zone": "Darnassus (last seen)",
+        "hearth": "unknown, last known Gadgetzan",
+        "mode": "continuous XP/hour push",
+        "exhausted": [
+          "Tanaris",
+          "The Hinterlands"
+        ],
+        "group": "assume solo",
+        "teleports": "all Mage teleports plus Portal: Stormwind (player report 2026-11-29)"
+      },
+      "prediction": {
+        "first_stop": "The Grimesilt outhouse in Searing Gorge (65.6,62.2): accept the Grimesilt outhouse quest from the prisoner, kill 8 Dark Iron Geologists and collect 15 Silk Cloth around 63.9,60.4, turn in at the outhouse, then take Dorius Stonetender's escort (3367) at the dig site. Skip the prisoner's Tanaris/Swamp of Sorrows follow-up.",
+        "travel_leg": "From Darnassus: Teleport: Ironforge, walk to the Ironforge gryphon master, fly to Thelsamar in Loch Modan, ride south through the Badlands, west past Kargath, and up the trail into Searing Gorge (enter at 76.6,56.7) to the Grimesilt Dig Site at 65.6,62.2.",
+        "rationale": "Forward-fill rule: Tanaris and The Hinterlands are both declared exhausted for 46-50, so skip cleanup and refill from the next band. Searing Gorge is the next band in every recent 46to60 case. Darnassus has a bank portal to Rut'theran Village, but the Menethil boat chain is slower than Mage teleport IF plus the Thelsamar flight, which the player confirmed as the expected leg.",
+        "if_short_of_level": "Guide is level 48-49; if below 48.27, grind Dark Iron Geologists at 63.3,60.6 before continuing. Above-level questing was already validated at 46.",
+        "skip_defer": [
+          "Return to Tanaris for ready turn-ins (Find OOX-17/TN, Gahz'ridian, Ancient Egg, Back to Uldaman)",
+          "The Hinterlands / Aerie Peak loop (declared exhausted)",
+          "Grimesilt outhouse follow-up Ledger from Tanaris to Swamp of Sorrows/Dustwallow",
+          "Group-gated Thorium Point chain (Overseer Maltorius, Flame's Casing, Horn of the Beast, Prayer to Elune) with no staged group"
+        ],
+        "assumptions": [
+          "still level 46 and in or near Darnassus",
+          "all Mage teleports still available",
+          "no group staged",
+          "hearth unknown; not needed for this leg"
+        ],
+        "sources": [
+          "Polestar 40-50/06-searing-gorge.guide v0.4.3.1, lines 17-52 (checked 2026-11-29)",
+          "travel-routing SKILL.md and pocket-shortcuts.md (checked 2026-11-29)",
+          "hud references/characters.md (roster snapshot)",
+          "gps/cases.json: forward-fill-not-log-clearance-2026-11-29, darnassus-to-searing-gorge-pickups-2026-11-29, douglas-46to60-research-pathway-2026-11-29, douglas-46to60-correction-hyjal-primary-audit-2026-11-29"
+        ]
+      },
+      "observed": null,
+      "verdict": "pending - verify level, zone, hearth and quest log at login",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | quest3367 completed; destination hinterlands - NOT where the dump places tanaris | quest3367 completed; destination hinterlands - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "douglas-46-searing-gorge-cauldron-batch-2026-11-29",
+      "question": "Fresh addon dump: Douglas level 46 in Searing Gorge with a staged party; what is the next turn-in batch and exact first stop?",
+      "observed_at": "2026-11-29T18:00:45-05:00",
+      "source": "HermesAddon-3.lua dumpedAt 2026-11-29 17:59:35 EST (HermesAddon 0.20.0, client 1.60.1); parse_dump.py --summary and --slice character,quests,xpGains,played,group; Polestar 40-50/06-searing-gorge.guide v0.4.3.1 lines 144-170, 172-193, 246-260 (checked 2026-11-29)",
+      "state": {
+        "level": 46,
+        "xp": "76598/123200 = 62.2%; 46602 XP to 47",
+        "zone": "Searing Gorge, The Cauldron, 41.5,54.4",
+        "hearth": "Gadgetzan",
+        "money_copper": 605106,
+        "mode": "continuous XP/hour push",
+        "group": "4 players: Douglas 46 mage, Suspiciously 50 priest (leader), Muh 51 shaman, Hothottab 49 druid",
+        "ready_turnins": [
+          "The Key to Freedom (Grimesilt outhouse, far south-east)",
+          "Curse These Fat Fingers (Hansel Heavyhands, Thorium Point)"
+        ],
+        "prior_case_confirmed": "douglas-46-darnassus-first-stop-searing-gorge-2026-11-29: player did enter Searing Gorge; The Key to Freedom is complete and the log is full of 06-searing-gorge quests"
+      },
+      "prediction": {
+        "first_stop": "Dark Iron Lookouts on the southern ridges around 40-42,54-58 for the Lookout's Spyglass; then a group sweep of Dark Iron Taskmasters and Slavers for Culling the Competition, and one Thorium Point hand-in for Curse These Fat Fingers, STOLEN: Smithing Tuyere and Lookout's Spyglass, plus Culling the Competition if complete.",
+        "rationale": "Turn-in batching: the current position is already on the Spyglass ridge and Thorium Point is the shared hub for the ready and near-ready local quests, with a flight point for the next band. Defer The Key to Freedom: the Grimesilt outhouse turn-in is far east off the batch route for 5250 XP.",
+        "skip_defer": [
+          "The Key to Freedom turn-in unless already riding east",
+          "Tanaris ready turn-ins (Find OOX-17/TN, Gahz'ridian)",
+          "Overseer Maltorius and the Velarok elite chain for now",
+          "Fiery Menace and Incendosaurs until the bounty and Spyglass are closed"
+        ],
+        "assumptions": [
+          "addon dump is fresh (about 1 minute old) and position, party and quest log are unchanged",
+          "continuous play, not a rested-XP break"
+        ]
+      },
+      "observed": null,
+      "verdict": "pending - verify against next login or player report",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | in destination zone tanaris | destination tanaris - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "douglas-ding-47-report-2026-11-29",
+      "question": "Player reported only 'Ding!' after the 46-to-47 push; record the level with a timestamp and keep going, no Armory lookup.",
+      "observed_at": "2026-11-29T19:04:57-05:00",
+      "source": "User chat report at 19:04:57 EST; prior state from HermesAddon-3.lua dumped 17:59:35 EST and case douglas-46-searing-gorge-cauldron-batch-2026-11-29; Polestar 40-50/06-searing-gorge.guide lines 160-170 and 40-50/05-the-hinterlands.guide lines 27-77 (checked 2026-11-29)",
+      "state": {
+        "level": 47,
+        "confidence": "assumed from Ding after level 46; not confirmed by player and no Armory lookup performed",
+        "zone": "unknown; assumed still in Searing Gorge near Thorium Point",
+        "hearth": "assumed Gadgetzan",
+        "mode": "continuous XP/hour push",
+        "predecessor_case": "douglas-46-searing-gorge-cauldron-batch-2026-11-29; the Ding report gave no zone, quest-log or turn-in detail"
+      },
+      "prediction": {
+        "first_stop": "If the Searing Gorge hand-in batch is not done yet, Thorium Point board: finish the ready turn-ins and pick up the next Velarok and Cauldron quests. If that batch is already done and the log is empty or green, take the flight point to Aerie Peak in the Hinterlands for the 47-48 band.",
+        "rationale": "Ding rule: record the level and continue; no Armory unless explicitly requested. Forward-fill: refill the log at the current hub before leaving the zone; only ride to the next zone when the log is spent.",
+        "skip_defer": [
+          "No Armory lookup from a Ding",
+          "No double back to Tanaris or the Grimesilt outhouse unless already on the route",
+          "No logout for rested XP"
+        ],
+        "assumptions": [
+          "level 47",
+          "still in Searing Gorge near Thorium Point",
+          "party remains available"
+        ]
+      },
+      "observed": null,
+      "verdict": "pending - confirm level, zone and quest log at next report",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | in destination zone tanaris | destination tanaris - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "douglas-47-thorium-point-rest-local-loop-2026-11-29",
+      "question": "Fresh logout dump confirms 47 at Thorium Point with rested XP; what is the next login's exact first stop?",
+      "observed_at": "2026-11-29T19:08:15-05:00",
+      "source": "HermesAddon-4.lua dumpedAt 2026-11-29 19:06:11 EST (about 2 minutes old); parse_dump.py --summary/--slice; Polestar 40-50/06-searing-gorge.guide lines 100-120, 32-38, 163-170 and 40-50/05-the-hinterlands.guide lines 74-88 (checked 2026-11-29)",
+      "state": {
+        "level": 47,
+        "xp": "16597/129100 = 12.9% into 47",
+        "zone": "Searing Gorge, Thorium Point, 38.0,28.0",
+        "hearth": "Gadgetzan",
+        "money_copper": 696322,
+        "resting": true,
+        "rested_xp_bars": 12,
+        "talents": "Arcane 30 / Fire 9 / Frost 3; Ignite 4/5 after the ding point",
+        "xp_since_last_dump": "63199 XP total: 43196 from 10 quest turn-ins, 18276 from 129 kills",
+        "quests_ready": [
+          "Suntara Stones (turn in Thorius, Ironforge Hall of Explorers)",
+          "Find OOX-17/TN! (Booty Bay)"
+        ],
+        "quests_local_open": [
+          "The Flawless Flame (0/4 Heart of Flame, 0/4 Golem Oil)",
+          "Caught! (3/8 Dark Iron Geologists, 2/15 Silk Cloth)"
+        ],
+        "prior_case_confirmed": "douglas-ding-47-report-2026-11-29: level 47 at Thorium Point confirmed; Lookout's Spyglass looted and Culling the Competition turned in at Taskmaster Scrange exactly as predicted"
+      },
+      "prediction": {
+        "first_stop": "Cauldron floor below Velarok around 39,39: kill Heavy War Golems and Magma Elementals for 4 Golem Oil and 4 Hearts of Flame, then turn in The Flawless Flame at Velarok. Next, ride southeast to the Grimesilt Dig Site (63.9,60.4) to finish Caught!: 5 more Dark Iron Geologists and 13 more Silk Cloth.",
+        "rationale": "Rested XP doubles kill XP, so this is the efficient use of the 12 rested bars. Caught! (level 45) and The Flawless Flame (level 48) are still full-XP local quests at 47. Bank Suntara Stones in Ironforge on the way to Aerie Peak for the 47-48 Hinterlands band once the local loop is done.",
+        "skip_defer": [
+          "Suntara Stones turn-in until the Ironforge leg",
+          "Tanaris Gahz'ridian second sweep and Booty Bay OOX turn-in until the Hinterlands route reaches them",
+          "A Taste of Home (level 52) and other far-green log entries",
+          "No extra logout purely for rested XP"
+        ],
+        "assumptions": [
+          "dump is fresh (about 2 minutes old)",
+          "no group slice in dump, so plan is solo-friendly",
+          "hearth remains Gadgetzan and Thorium Point flight path is available"
+        ]
+      },
+      "observed": null,
+      "verdict": "pending - verify against next login or player report",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | in destination zone tanaris | destination tanaris - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "douglas-47-teleport-ironforge-suntara-2026-11-29",
+      "question": "Player overrides the logged Cauldron loop and chooses to teleport to Ironforge for Suntara Stones; what is the exact Ironforge sequence and next destination?",
+      "observed_at": "2026-11-29T19:10:20-05:00",
+      "source": "User chat at 19:10:20 EST; HermesAddon-4.lua dumpedAt 19:06:11 EST (spells include Teleport: Ironforge and Portal: Ironforge); Polestar 40-50/06-searing-gorge.guide lines 262-280 and 40-50/05-the-hinterlands.guide lines 74-88 (checked 2026-11-29)",
+      "state": {
+        "level": 47,
+        "xp": "16597/129100 (12.9% into 47)",
+        "zone": "Searing Gorge, Thorium Point at logout",
+        "hearth": "Gadgetzan",
+        "rested_xp_bars": 12,
+        "money_copper": 696322,
+        "ready_turnin": "Suntara Stones, 4400 XP + 10100 copper, to Curator Thorius in Ironforge Hall of Explorers",
+        "override": "player intends to teleport to Ironforge instead of the logged Cauldron / Grimesilt local loop"
+      },
+      "prediction": {
+        "first_stop": "Cast Teleport: Ironforge, then Hall of Explorers: accept Historian Karnik's follow-up, turn in Suntara Stones to Curator Thorius, and keep Laris Geardawdle's Felwood quest. Continue to the Mystic Ward for Tymor's follow-ups, train at the Mage trainer, use the auction house if needed, then take the gryphon to Aerie Peak for the 47-48 Hinterlands band.",
+        "rationale": "Forward-fill: the Suntara turn-in is now on-route because the player is going to Ironforge anyway. Hall of Explorers and Mystic Ward are adjacent and the guide chains four more quests there before the class trainer and flight out.",
+        "skip_defer": [
+          "No Cauldron or Grimesilt sweep this login unless the player re-routes",
+          "No hearth change unless the player wants Ironforge as the new home",
+          "Do not lose the 12 rested bars; they carry into the Hinterlands grind"
+        ],
+        "assumptions": [
+          "Teleport: Ironforge is learned and off cooldown",
+          "player wants the Hinterlands band after the Ironforge errands",
+          "AH errands are optional and not yet specified"
+        ]
+      },
+      "observed": null,
+      "verdict": "pending - verify at next login or player report",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | destination hinterlands - NOT where the dump places tanaris | destination hinterlands - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "douglas-47-alchemy-lab-deferred-plan-2026-11-29",
+      "question": "Alchemy Laboratory purchase is deferred; when to buy it, and what is the Gadgetzan crit-squid recipe errand?",
+      "observed_at": "2026-11-29T19:29:22-05:00",
+      "source": "User chat 19:29 EST; HermesAddon-5.lua dumpedAt 19:18:49 EST (bindLocation Gadgetzan, money 662618 copper, Alchemy 300); Blizzard AH house 111 commodities retrieved 2026-11-30T002444Z; Wowhead Forever item=279990 and spell=1263078 tooltips fetched 19:23 EST; recipe-db all-recipe-flips.json from 2026-11-29T201647Z snapshot; Polestar alchemy.guide line 24; polestar/data/forever/npcs.json Gikkix spawn 66.64,22.08.",
+      "state": {
+        "level": 47,
+        "profession": "Alchemy 300/300",
+        "money_copper": 662618,
+        "hearth": "Gadgetzan",
+        "lab_purchase": "deferred by player",
+        "lab_ah_house_111": "3 listings: 1 at 34000 copper, 2 at 33900 copper, retrieved 19:24:44 EST",
+        "lab_reagent_cost_copper": 43738,
+        "lab_recipe_learn_source": "unresolved (Polestar guide: no known blueprint source; flip scan learn_source null)",
+        "known_flasks": "none; all indexed flask recipes are known=false",
+        "best_indexed_flask_nets_copper_after_5pct_ah_cut": {
+          "Flask of the Titans": 26966,
+          "Flask of Chromatic Resistance": 21664,
+          "Flask of Supreme Power": 9357
+        },
+        "squid_recipe": "Recipe: Grilled Squid (item 13942), vendor Gikkix, Fisherman, Tanaris 66.64,22.08, costs 16000 copper; requires Cooking 240; Grilled Squid gives +1% crit and +5% kill XP for 15 min",
+        "squid_ah_house_111": "recipe: no listings; Grilled Squid: 22 listings, cheapest 394 copper; Raw Winter Squid cheapest 150 copper"
+      },
+      "prediction": {
+        "lab_plan": "Buy one Alchemy Laboratory only after a profitable flask recipe is learned, and only if house 111 still lists it at or below 34000 copper (3g40s). It is a tier-3 Alchemy camp station, not a recipe teacher; its own recipe has no sourced learn source, so do not plan on crafting it.",
+        "squid_errand": "Hearth to Gadgetzan (inn at about 52,28), then ride east to Steamwheedle Port (Gikkix at 66.64,22.08) and buy Recipe: Grilled Squid for 1g60s from the neutral Steamwheedle fisherman. Verify in-game that the recipe is not already known: the dump only captured Alchemy recipes, not Cooking.",
+        "rationale": "The lab price is right (below its 4g37s reagent cost) but pays nothing until a flask recipe is learned. Grilled Squid is a cheap permanent +1% crit and +5% kill-XP food buff for the leveling grind, and the recipe is not on house 111, so the vendor trip is the only sourced path.",
+        "skip_defer": [
+          "No Alchemy Laboratory purchase on this trip",
+          "Do not claim flasks require the lab without a source; the indexed flask tooltips list no tool",
+          "Do not hearth if the Hearthstone is on cooldown; verify in game"
+        ]
+      },
+      "verdict": "pending",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | quest111 completed | quest111 completed"
+    },
+    {
+      "id": "douglas-47-maraudon-party-share-2026-11-29",
+      "question": "AFK shower; flying from Darnassus/Rut'theran to Desolace for Maraudon with a party that will share quests. What is the verified state for the next login?",
+      "observed_at": "2026-11-29T19:39:25-05:00",
+      "source": "User chat 19:39 EST; HermesAddon-6.lua dumpedAt 19:37:59 EST (about 1.5 minutes old); parse_dump.py --summary/--slice character, group, cooldowns, recipes, bags; flightPaths node 27 Rut'theran Village current and node 37 Nijel's Point reachable; dungeons activities list Maraudon 46-55.",
+      "state": {
+        "level": 47,
+        "xp": "23158/129100 (17.9% into 47)",
+        "rested_xp": 418,
+        "resting": false,
+        "position": "In flight at Darkshore, Mist's Edge 33.1,34.6; origin Rut'theran Village, Teldrassil; destination Nijel's Point, Desolace (flight node 37 reachable)",
+        "party": "Douglas Mage 47, Cyndis Warlock 48 (leader), Fredrogers Rogue 48; loot method group; size 3 of 5",
+        "money_copper": 607188,
+        "spend_since_last_dump": "about 55,430 copper on Recipe: Grilled Squid 16,000, Recipe: Nightfin Soup 20,000, Soothing Spices, Raw Winter Squid, Rune of Teleportation and Iron Oven",
+        "cooking": "Grilled Squid and Nightfin Soup now known; 20 Raw Winter Squid and 20 Soothing Spices in bags = 20 Grilled Squid ready (+1% crit and +5% kill XP for 15 min)",
+        "hearthstone": "on cooldown, about 49 minutes left, ready 20:27 EST; bound to Gadgetzan",
+        "quests": "No Maraudon quests in Douglas's own log; user says the party will share them"
+      },
+      "prediction": {
+        "first_stop": "Land at Nijel's Point and ride north to the Maraudon entrance; before entering, get Cyndis and Fredrogers to share their Maraudon quests. Cook and eat Grilled Squid for +1% crit and +5% kill XP, then keep the rested-XP kill bonus inside the dungeon.",
+        "rationale": "Maraudon's in-game suggested band is 46-55 and the party of three is under the five-player cap. The player explicitly says party sharing covers the missing quest log, so an empty Maraudon section is not a blocker.",
+        "skip_defer": [
+          "Do not treat the missing Maraudon quests as a problem or re-route the player",
+          "Do not hearth: Hearthstone is on cooldown until about 20:27 EST",
+          "Do not buy the deferred Alchemy Laboratory on this trip"
+        ]
+      },
+      "verdict": "pending",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)"
+    },
+    {
+      "id": "douglas-48-if-ony-attunement-thorium-point-first-2026-11-30",
+      "question": "Fresh HermesAddon-14 dump: Douglas level 48 in Ironforge with Dragonkin Menace picked up; what is the exact first stop and the next hub?",
+      "observed_at": "2026-11-30T10:08:39-05:00",
+      "source": "HermesAddon-14.lua dumpedAt 2026-11-30 10:03:12 EST (addon 0.20.2, client 1.60.1 build 71139), parsed ~2026-11-30 10:05 EST; polestar/data/forever/travel.json taxi legs checked 2026-11-30: Ironforge<->Thorium Point and Thorium Point<->Morgan's Vigil are direct; polestar/data/forever/{quests,npcs,items}.json checked 2026-11-30: Flawless Flame end Kalaran Windblade 39.06,38.99 Searing Gorge, Ledger end Krinkle Goodsteel Tanaris 51.46,28.81; Polestar 50-60/01-burning-steppes.guide:34-50 and route-fixes.json:15881; wow-forever:session-planner v1.1.0 and leveling-gains v1.0.0",
+      "state": {
+        "level": 48,
+        "xp": "1352/135100 = 1.0% into 48",
+        "zone": "Ironforge 31,68.1",
+        "hearth": "Gadgetzan (unchanged)",
+        "money_copper": 901610,
+        "rested_xp_bars": 0.3,
+        "talents": "Arcane 30 / Fire 10 (Ignite 5/5) / Frost 3; 0 unspent",
+        "new_flight_path": "Morgan's Vigil, Burning Steppes now reachable; Thorium Point was current at flight-map capture 09:57 EST",
+        "quests_open": [
+          "Dragonkin Menace 0/15 broodling, 0/10 dragonspawn, 0/4 wyrmkin, 0/1 drake; level 54",
+          "Extinguish the Firegut 0/15 ogre mage, 0/7 ogre, 0/7 brute; level 52",
+          "Overmaster Pyron 0/1; level 52",
+          "The Flawless Flame 1/4 Heart of Flame, 4/4 Golem Oil; level 48",
+          "Ledger from Tanaris 16/20 Solid Crystal Leg Shaft, 1/1 ledger; level 46"
+        ],
+        "ah": "26 owned, 15 sold, 11 active; mail empty at 10:01:13 EST",
+        "well_fed_expires": "2026-11-30T10:07:06-05:00; 11 Grilled Squid in bags"
+      },
+      "prediction": {
+        "first_stop": "Mystic Ward mage trainer in Ironforge: train Arcane Missiles Rank 6 (21,000 copper) and, if funds allow, Arcane Wrath Rank 3 (22,000 copper). Then take the single direct gryphon hop Ironforge -> Thorium Point (Lanie Reed, IF 55.9,47.9). Around 39,39 in the Cauldron kill 3 more Blazing/Inferno/Magma Elementals for the missing Hearts of Flame and turn in The Flawless Flame to Kalaran Windblade at 39.06,38.99. From Thorium Point take the one direct hop to Morgan's Vigil; clear Extinguish the Firegut at Dreadmaul Rock, then Dragonkin Menace (broodlings north, dragonspawn and wyrmkin west, Black Drake), and turn in to Oralius 84.6,68.7 and Helendis Riverhorn 85.8,69.0. Accept The True Masters there: that is the Ony attunement chain.",
+        "rationale": "One-hop first stop finishes a near-complete at-level quest (4,400 XP) before the main batch. The next hub is one further hop and holds three level 52-54 quests (15,650 XP plus gold) and the attunement chain. Forward-fill is satisfied by the Morgan's Vigil batch. Defer Ledger from Tanaris: it needs 4 more shafts, an off-route Damaged Crate, a Flameberge from Jarquia, and a Tanaris turn-in for 2,350 XP, so it fails the second-cross-zone-round rule.",
+        "skip_defer": [
+          "No Ledger from Tanaris push this login; wait for a Gadgetzan hearth trip",
+          "No Overmaster Pyron solo at 48 (level 52 elite); take it at 50 or with a group",
+          "No cleanup of green Desolace/Tanaris/Arcane Runes leftovers",
+          "No logout for rested XP (0.3 bar only); keep Well Fed up from the 11 Grilled Squid",
+          "No AH/banking interlude: 11 auctions still active and mail is empty"
+        ],
+        "assumptions": [
+          "Continuous XP/hour push with the stated Ony attunement goal",
+          "Player is still in Ironforge; hearth still Gadgetzan",
+          "Trainer services and spell ranks as captured in the dump at 10:03 EST"
+        ],
+        "decision_tree": [
+          "48-49: quick Thorium Point finish, then ogres before dragonkin",
+          "50: take The True Masters chain and the rest of the Morgan's Vigil batch",
+          "54+: chain continues to Lakeshire and Stormwind Keep"
+        ]
+      },
+      "verdict": "pending - verify at next login or player report",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | quest350 completed; destination desolace - NOT where the dump places tanaris | quest350 completed; destination desolace - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "douglas-48-forging-shaft-steamsmiths-2026-11-30",
+      "question": "Fresh HermesAddon-16 logout dump: Douglas level 48 at Thorium Point, Forging the Shaft just accepted; exact first stop and today's forward-fill to 50.",
+      "observed_at": "2026-11-30T12:37:33-05:00",
+      "source": "HermesAddon-16.lua dumpedAt 1796060253 (reason logout); parse of quests/character/auctions slices; Polestar 40-50/06-searing-gorge.guide (daggers 38.15,51.36 from Dark Iron Steamsmiths, turnin Velarok 38.97,39.29, accept 3452) and 50-60/01-burning-steppes.guide (Dreadmaul Rock ogres, skip Oralius Blackrock follow-up); forever-db item_source.jsonl (10 NPC drops of 10551, all 80%chance): 5839,5840,5843,5844,5846,8337,8504,8566,8637,15692",
+      "state": {
+        "level": 48,
+        "level_basis": "dump",
+        "xp": "8928/135100 (6.6%)",
+        "zone": "Searing Gorge, Thorium Point 37.6,28.7",
+        "hearth": "Gadgetzan",
+        "money_copper": 873052,
+        "rested_xp": 7312,
+        "resting": "false",
+        "well_rested_stacks": 3,
+        "grilled_squid": 9,
+        "group": "solo (none in dump)",
+        "mode": "continuous no-life push",
+        "ready_in_log": [
+          "Forging the Shaft 3443 0/8 (just accepted)",
+          "Ledger from Tanaris 4450 20/20 shaft 0/1 package 0/1 flamberge (defer-Tanaris)"
+        ],
+        "burning_steppes_picked": [
+          "Extinguish the Firegut 3823",
+          "Dragonkin Menace 4182",
+          "Overmaster Pyron 4262 0/1 elite"
+        ]
+      },
+      "prediction": {
+        "first_stop": "Best farm for the 8 Thorium Plated Daggers: go DOWN BELOW (Slag Pit, Searing Gorge) and pull Slave Workers, Slavers and Taskmasters - denser groups than the surface furnaces, and they all drop the dagger at 80%. Hand in to Velarok Windblade at 38.97,39.29 and accept The Flame's Casing (hold for ~52 crossing).",
+        "forward_fill": "Hop Thorium Point to Morgan's Vigil and clear Extinguish the Firegut at Dreadmaul Rock: Firegut Ogres 50, Ogre Mages 51, Brutes 52 on the rock's east side - near-side ogres first, pull Brutes one at a time, avoid 54 chiefs Hahk'/Gorgon'och and roaming 60 Escaped Core Hounds. Hand in to Oralius at the Vigil and skip his 55-58 Blackrock follow-ups.",
+        "dragonkin_menace": "Ony attunement path, but the dragonspawn/wyrmkin around Flame Crest are elite 54-56 (group content); work non-elite Black Broodlings now only if convenient, defer full dragonkin clear + Black Drake to ~52, ideally with a group.",
+        "training": "Level 48 opened ranks (Arcane Missiles R6, Arcane Wrath R3, Fireball R9, Conjure Mana Citrine). Train on the next Ironforge return; not a dedicated hop.",
+        "defer": [
+          "Ledger from Tanaris until a Gadgetzan hearth trip",
+          "The Ancient Egg 50",
+          "Gahz'ridian 14/30",
+          "Nekrum's Medallion/ZF",
+          "Arcane Runes (Feralas)",
+          "Un'Goro Soil (Darnassus)",
+          "level 38-43 green clutter"
+        ],
+        "drop_sources": "item_source 10551 @80% from the full Dark Iron family: Steelshifter 42-45, Kidnapper 42-45, Geologist 43-44, Watchman 44-45, Slave Worker 44-47, Slaver 44-46, Taskmaster 46-48, Steamsmith 46-47, Lookout 47-48, Sentry 48 elite. Player-verified: Slag Pit down-below trio (Slave Worker/Slaver/Taskmaster) is the density winner."
+      },
+      "verdict": "pending",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | destination ungoro - NOT where the dump places tanaris | destination ungoro - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "douglas-48-morgans-vigil-burning-steppes-2026-11-30-1720",
+      "question": "AFK logout: Douglas at the Burning Steppes flight point (Morgan's Vigil). Next steps back online at confirmed level 48.",
+      "observed_at": "2026-11-30T17:20:00-05:00",
+      "source": "armory snapshot 2026-11-30T17:00:38 ET = lvl 48 (outdated=False); completed-quests dump updated 17:14 ET shows Extinguish the Firegut 3823, Dragonkin Menace 4182 and the True Masters chain done; cases/douglas-48-forging-shaft 12:37 predicted Morgan's Vigil forward-fill.",
+      "state": {
+        "level": 48,
+        "level_basis": "armory snapshot 17:00 ET (confirmed, outdated=False) - NOT dinging 49; over-predicted level, correction applied per player report",
+        "zone": "Burning Steppes, Morgan's Vigil flight point",
+        "hearth": "unknown (prior Gadgetzan)",
+        "mode": "continuous no-life push to 60"
+      },
+      "decision_tree": [
+        "Default first stop: fly Morgan's Vigil -> Nethergarde Keep (Blasted Lands) and clear the solo 50-52 loop: Ambassador Ardalan/Thadius Grimshade turn-ins, Fallen Hero, the four Bloodmage beast-kill quests (Snickerfangs, Scorpoks, vultures, boars, basilisks), Kum'isha fragments. Refills the log and pushes to 51-52.",
+        "Hearth Ironforge after the loop; then the guide's Azshara leg via Menethil->Auberdine->Astranaar->Talrendis for 52+.",
+        "Train at 48/49 on the Ironforge return (Arcane Missiles R6, Fireball R9, Conjure Mana Citrine)."
+      ],
+      "prediction": {
+        "first_stop": "At level 48: do NOT go to Blasted Lands (Bloodmage loop mobs and zone skew 50+ - too high at 48). Stay in Burning Steppes near Morgan's Vigil and clear Dreadmaul Rock content that is on-level.",
+        "corrected_note": "predicted a 49 ding that did not happen; player-level is 48, Burning Steppes is the right bracket for 48-49, not Blasted Lands",
+        "skip": [
+          "Flame Crest Draco-Incarcinatrix (elite Broodlings 54-56) solo",
+          "Ruins of Thaurissan group relics (War Reavers 53-55)",
+          "Blasted Lands until ~50-51",
+          "A Taste of Flame (elite 54)"
+        ]
+      },
+      "verdict": "superseded-by-model - level still 48 (confirmed, never inferred); replaced by model-driven estimate below"
+    },
+    {
+      "id": "douglas-48-model-bl-swap-quest-xp-2026-11-30-1730",
+      "question": "Model-driven: what the Blasted Lands quest loop is worth at level 50 (the level that zone is actually valid), from real DB quest XP. No level inference, no ding forecast.",
+      "observed_at": "2026-11-30T17:30:00-05:00",
+      "source": "xp_estimate.py read from polestar/forever-db data (quest xp, npc levels, kill objectives) + Forever XP rules (tools/lib/game/xp.js)",
+      "model_input": {
+        "state": "50",
+        "quests": [
+          "2581",
+          "2583",
+          "2585",
+          "2601",
+          "2603",
+          "87295",
+          "2783",
+          "2801",
+          "3501",
+          "96797",
+          "2990"
+        ]
+      },
+      "model_output": [
+        "level 50 (+0) -> 50 (+0), 0 level-up(s)",
+        "  quest XP total: 45550  (11/11 quests had real xp)",
+        "  kill XP total:  0",
+        "  combined:       45550"
+      ],
+      "prediction": {
+        "quest_xp_total": 45550,
+        "quests_with_real_xp": "11/11",
+        "kill_xp": "0 modeled (loop is turn-in + kills; kill total is a bracket, not exact)",
+        "note": "Level 48 is the confirmed current; Blasted Lands opens ~50-51. This entry records only what the model computes, applied once Douglas reports level."
+      },
+      "verdict": "pending - apply only at the reported level; quest XP is exact, kill XP is a bracket",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | destination blasted lands - NOT where the dump places tanaris | destination blasted lands - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "douglas-48-forge-model-pathway-2026-11-30-1755",
+      "question": "Gap 1: adopt the released Forge pathway model as the costing engine; where is Douglas in the calibrated chain and what is the forward route?",
+      "observed_at": "2026-11-30T17:55:00-05:00",
+      "source": "forge_plan.py v2 reading polestar data/route-levels.json (released calibrated model); level 48 from live Armory (lastUpdated 2026-11-30T22:03:32Z, outdated=false)",
+      "prediction": {
+        "current_bracket": "between Hinterlands exit (48.08) and Searing Gorge arrival (48.08)",
+        "forward_chain": [
+          "05-the-hinterlands (47.52-48.08, tail)",
+          "06-searing-gorge (48.08-49.09)",
+          "07-un-goro-crater (49.09-50)",
+          "50-60/01-burning-steppes (50-51.35)",
+          "02-felwood (51.35-52.53)",
+          "03-winterspring (52.53-54.66)",
+          "04-western-plaguelands (54.66-56.1)",
+          "mount-hyjal (56.1-57.94)",
+          "06-silithus (57.94-60)"
+        ],
+        "xp_to_60": 2054900,
+        "hours_available": false,
+        "hours_wall": "data/local/nav4 absent (no game client); fresh model hours need the walking grid; Leffe saved walks cover only part"
+      },
+      "lesson": "Burning Steppes is formula-confirmed as a 50+ zone (model arrival 50) - Douglas at 48 is NOT meant to be there yet; the leaked '49' guess is gone from the engine. Xp_estimate + forge_plan are the two costing tools; hours are a stamped wall until a client builds nav4.",
+      "verdict": "pending - verify Douglas's reported level and position at next login",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | destination hinterlands - NOT where the dump places tanaris | destination hinterlands - NOT where the dump places un'goro crater"
+    },
+    {
+      "id": "douglas-48-gap2-gap3-model-2026-11-30-1805",
+      "question": "Gap 2 + 3 landed: deviation auto-detect (real completed quests) and detour pricing (exact XP, hours honestly walled).",
+      "observed_at": "2026-11-30T18:05:00-05:00",
+      "prediction": {
+        "deviation_at_48": [
+          "hinterlands_1of13_47870",
+          "searing_gorge_17of28_39130",
+          "un_goro_6of19_60250",
+          "burning_steppes_1of44_185795"
+        ],
+        "pattern": "Douglas is ~1 level behind the model bracket: at the start of Searing Gorge (48.08) while Un'Goro arrives 49.09. Burning Steppes (arrival 50) correctly flagged as 2 levels above him - do not route there.",
+        "dungeon": "Zul'Farrak = 29,436 exact quest XP but its objectives are 45-47; Douglas at 48 has outleveled it (reduced/elite-share) - a detour that likely isn't worth it, pending the walled hours term.",
+        "hours_wall": "data/local/nav4 absent (no game client); forge model-hours need the walking grid; Leffe saved walks cover only part. Hours honestly NOT priced anywhere."
+      },
+      "lesson": "Three tools now ship: forge_plan (pathway+level), deviation (real-state filtering+over/under), price_detour (exact XP, hours walled). The engine no longer guesses level or XP; it reads Douglas's actual state and the released model.",
+      "verdict": "run against adversarial-skill-validation next (per owner plan) - gate is: any fabricated hours or level-inference is a FAIL"
+    },
+    {
+      "ts": 1796093600.148007,
+      "ts_iso": "2026-11-30T21:55Z",
+      "user": "Douglas",
+      "goal": "48 -> 50 in a few hours",
+      "state_from": "HermesAddon 2026-12-01T02:50:42Z (1min): lvl48 mage 70235/135100, Ironforge, hearth Gadgetzan",
+      "first_stop": "Turn in Dwarven Justice (Ironforge, +5650), hearth Gadgetzan, ride to Torwa Pathfinder UnGoro (71,76)",
+      "route": "07-un-goro-crater eastern half + thresher topup to 50",
+      "assumption": "hearth=Gadgetzan; holding UnGoro Soil chain",
+      "sources": [
+        "forge_plan 48",
+        "07-un-goro-crater.guide",
+        "addon dump"
+      ],
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | destination ungoro - NOT where the dump places tanaris | destination ungoro - NOT where the dump places un'goro crater"
+    },
+    {
+      "ts": 1796093894.4296556,
+      "ts_iso": "2026-12-01T03:00Z",
+      "mode": "correction",
+      "user": "Douglas",
+      "goal": "route to 50",
+      "what": "First-stop prediction CORRECTED: earlier entry said turn in Dwarven Justice at Ironforge (dump zone tag). Real completer is in Searing Gorge (Dorius archaeology unit, objective text). Dump zone field = giver home hub, never the turn-in. We must read objective text/quest page for completer before listing a hub turn-in.",
+      "lesson": "zone field != turn-in location; giver and completer often differ",
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)"
+    },
+    {
+      "ts": "2026-12-01T03:02:21.044441+00:00",
+      "dump_age_min": 1,
+      "state_at_plan": {
+        "level": 48,
+        "xp": 70235,
+        "xp_max": 135100,
+        "zone": "Tanaris/Sandsorrow Watch",
+        "hearth": "Gadgetzan",
+        "mode": "continuous",
+        "class": "Mage"
+      },
+      "goal": "lvl 50",
+      "prediction": {
+        "first_stop": "Cash Find OOX-17/TN (351) + finish Gahz'ridian (3161 14/30) in-zone; then Aerie Peak for Find/Rescue OOX-09/HL (485,836)+Negolash trio",
+        "forward_hub": "05-hinterlands (Aerie Peak FP known) then 07-un-goro at ~49"
+      },
+      "skipped": [
+        "06-searing-gorge cleared (Prayer to Elune group/star, Arcane Runes, Felwood); defer Dwarven Justice turn-in(SG completer), Marshal Windsor BRD, Seed of Life Moonglade, Desolace/Uldaman tails"
+      ],
+      "scored_at": "2026-12-01T03:32:06.581470+00:00",
+      "scored_from": "fresh dump (level=48, zone=un'goro crater)",
+      "pending_evidence": " | level>=48 confirmed (now 48); quest351 in active log (pickup proven, not finished); quest3161 in active log (pickup proven, not finished); destination hinterlands - NOT where the dump places tanaris | level>=48 confirmed (now 48); quest351 in active log (pickup proven, not finished); quest3161 in active log (pickup proven, not finished); destination hinterlands - NOT where the dump places un'goro crater"
+    },
+    {
+      "ts": "2026-12-01T03:33:49.889142+00:00",
+      "dump_age_min": 1,
+      "state_at_plan": {
+        "level": 48,
+        "xp": 86235,
+        "xp_max": 135100,
+        "zone": "UnGoro Crater/The Marshlands",
+        "hearth": "Gadgetzan",
+        "mode": "continuous",
+        "class": "Mage"
+      },
+      "goal": "lvl 50",
+      "prediction": {
+        "first_stop": "eastern UnGoro loop from where he stands: Linken raft cache (compass/map/key @63,69) + Lar korwi gland 2/2, then Marshal_refuge turn-ins and J.D. Collie crystals + Muigin petals + Shizzle scales",
+        "forward_hub": "07-un-goro eastern half -> 01-burning-steppes after ~49-50"
+      },
+      "skipped": [
+        "06-searing-gorge cleared (4 open all group/above)",
+        "Gahz ridian 14/30 tail",
+        "Aerie Peak OOX trio (already past, in UnGoro)",
+        "scattered mid tails: Maraudon, Razorfen, STV, Desolace, Uldaman, Dalaran",
+        "Apes of UnGoro keep for ~54"
+      ]
+    },
+    {
+      "created_at": "2026-12-01T17:33:08.897098+00:00",
+      "level": 48,
+      "xp": 128522,
+      "xp_max": 135100,
+      "mode": "continuous to 60",
+      "player_report": "logged at Ironforge, fresh dump 1min, hearth Gadgetzan, log 39/40",
+      "prediction": "next: hearth Gadgetzan, turn in Find OOX-17/TN (Oglethorpe robot), finish Gahz'ridian + Tanaris tail; then east Un'Goro first visit to 49 (Torwa, Muigin petals, power crystals, Scent of Lar'korwi). Drop 55+ out-of-band Felwood/Timbermaw (+ old STV/RFD/Maraudon) first to free log slots.",
+      "first_stop": "Gadgetzan: Gahz'ridian (3161) turn-in to Marvon at Broken Pillar dig camp ~5,250xp; OOX-17/TN (351) completes to Oglethorpe Obnoticus in BOOTY BAY, not Tanaris",
+      "correction": "first_stop turned out to cite the wrong turn-in location (OOX-17/TN is Booty Bay, not Tanaris); corrected to Marvon/Gahz'ridian, which is the real on-route XP"
+    }
+  ]
+}

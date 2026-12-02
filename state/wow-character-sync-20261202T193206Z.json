@@ -1,0 +1,56 @@
+{
+  "dump": "/home/ian/.hermes/attachments/HermesAddon-31.lua",
+  "sha256": "60fe1af6100642694d97dfcc52ef247095a964e347fde6ca1de9bd3870d0dce1",
+  "finished": "2026-12-02T19:32:06Z",
+  "characters": [
+    {
+      "character": "Elan-6796",
+      "slug": "elan",
+      "mode": "unchanged",
+      "completed": 0,
+      "resolved": 0,
+      "ignored_values": 0,
+      "unresolved": [],
+      "added_ids": [],
+      "removed_ids": [],
+      "lastsynced": "2026-12-02T19:32:06Z",
+      "folder": "/home/ian/wow-forever/wow-character/elan",
+      "name_complete": false,
+      "wrote": [
+        ".lastsynced"
+      ],
+      "checks": [
+        {
+          "label": "identity name/class/level/faction",
+          "ok": true
+        },
+        {
+          "label": "quest id set matches dump",
+          "ok": true
+        },
+        {
+          "label": "quest counts consistent",
+          "ok": true
+        },
+        {
+          "label": "unresolved matches doc",
+          "ok": true
+        },
+        {
+          "label": "gear count matches dump",
+          "ok": true
+        },
+        {
+          "label": "lastsynced present",
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "ok": true,
+  "roster": {
+    "path": "wow-sync/router/characters.json",
+    "characters": 5,
+    "ok": true
+  }
+}
