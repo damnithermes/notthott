@@ -3,7 +3,50 @@
 All notable changes to the WoW Forever assistant toolchain are recorded here.
 
 The toolchain version is separate from the addon's own TOC version. Toolchain
-`0.1` ships addon `0.21.4`.
+`0.1` ships addon `0.21.4`; toolchain `0.2` ships addon `0.23.1`.
+
+## [0.2] - 2026-12-02
+
+Second snapshot. The addon gains a lean export and a login seed; the importer
+learns to keep gear its capture could not name, and stops reporting the
+previous capture's numbers.
+
+### Added
+
+- Addon `0.23.1`: `Export.lua` writes a schema-3 fact-only view of the
+  character (ids, ranks, counts, coordinates) beside the full block. Additive;
+  nothing reads it yet, so a fault there cannot break a dump.
+- Login seed (`AutoSave.seedBlock`): a login capture writes a block when the
+  stored one is missing or hollow, with a single 3-second retry, so a character
+  that dies before logout still has a save.
+- Importer manifest field `snapshot_changed`, telling whether the report and
+  armory file moved on this run.
+
+### Changed
+
+- Report rows and the armory `lastUpdated` cite the dump block's `dumpedAt`,
+  not the import clock, so a report always names the capture it describes.
+- Snapshot files rewrite only when their bytes differ; `.lastsynced` records
+  every run. Re-importing the same dump is byte-identical.
+- Gear rows with an id and no name are kept as `id N (name unresolved)`;
+  `zone` and `played` read `unknown at capture` instead of `None`.
+- `LogoutGuard` keeps a real previous block over a hollow login capture.
+
+### Fixed
+
+- A re-import whose quest set matched the previous one returned `unchanged` and
+  left the old report in place, so a character captured in Tanaris still read
+  Ironforge with the last capture's gold.
+- A login capture (cold item cache) imported as `0 slots` with no zone and no
+  played time.
+
+### Known issues
+
+- Quest ids `93463`, `98289` and `99582` are still missing from the polestar
+  quest database. They are flagged as unresolved, never dropped.
+- The schema-3 export is written but unread; the importer still consumes the
+  full block.
+- Sub-projects are local git repositories with no remote; nothing is published.
 
 ## [0.1] - 2026-12-02
 
