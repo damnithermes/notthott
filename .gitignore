@@ -5,6 +5,7 @@
 *.sqlite3
 __pycache__/
 .DS_Store
+lab/
 
 # Sub-workspaces are independent git repos; none are tracked as gitlinks here.
 wow-assistant/
