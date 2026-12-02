@@ -39,7 +39,7 @@
 
 local _, ns = ...
 
-ns.ADDON_VERSION = "0.21.4"
+ns.ADDON_VERSION = "0.23.1"
 ns.SCHEMA_VERSION = 2
 
 function ns.chat(text)

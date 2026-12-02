@@ -22,6 +22,17 @@ Local fork of `Piekario/wow-mcp` addon 0.20.0, renamed for the Hermes WoW Foreve
   was retired in the `wow-forever` restructure; this folder is the addon-only
   fork.
 
+## SavedVariables layout (verified on client build 71139)
+
+One account-level file: `WTF/Account/<ACCOUNT>/SavedVariables/HermesAddon.lua`.
+It holds every character dumped on the account, so it grows with alts — 1 MB
+after a few days of play, which is why `0.22.0` adds the lean export.
+
+`## SavedVariablesPerCharacter` is **ignored by this client**: a test build
+declared a per-character probe and wrote it on every dump, and no
+`<Character>/SavedVariables/*.lua` file ever appeared. Do not expect per-character
+files; keep one root and keep it small.
+
 ## Install
 
 Copy `HermesAddon/` into:

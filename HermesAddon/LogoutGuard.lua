@@ -59,3 +59,10 @@ end
 function LogoutGuard.looksUnloaded(snapshot, collectorOf, isDisabled)
     return LogoutGuard.unloadedSignals(guardView(snapshot, collectorOf, isDisabled)) >= 2
 end
+
+-- The same verdict for a snapshot that is already saved, with nothing re-read for it. Used to refuse keeping
+-- a block that was itself captured from an empty client: repeating the skip would protect that block forever.
+function LogoutGuard.looksHollow(snapshot)
+    if type(snapshot) ~= "table" then return false end
+    return LogoutGuard.unloadedSignals(snapshot) >= 2
+end

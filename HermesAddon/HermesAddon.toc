@@ -3,7 +3,7 @@
 ## Notes: Saves character state to SavedVariables for the Hermes WoW Forever assistant. Read-only, no automation.
 ## Author: Piekasz (GitHub: Piekario)
 ## X-License: GPL-3.0-or-later, author attribution must be kept (see NOTICE)
-## Version: 0.21.4
+## Version: 0.23.1
 ## OptionalDeps: QuestieDB, Questie, Guidelime, TomTom
 ## SavedVariables: HermesAddonDB
 
@@ -25,6 +25,7 @@ LogoutGuard.lua
 Snapshot.lua
 Who.lua
 AutoSave.lua
+Export.lua
 Periods.lua
 LegacyDiscovery.lua
 

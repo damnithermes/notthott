@@ -53,11 +53,34 @@ local function flush(save, d)
     d.flushes = (d.flushes or 0) + 1
 end
 
+-- A character with no block on disk (or whose only block was captured from an empty client) has nothing for
+-- the logout guard to keep. A logout from a rested area is instant: no PLAYER_CAMPING, so the only save left
+-- is PLAYER_LOGOUT, which arrives after the client emptied the character. Seed a real block at login; it
+-- reaches the disk with the next SavedVariables write, which is that same logout.
+local function seedBlock()
+    local key = Store.characterKey()
+    if type(key) ~= "string" then return end
+    local saved = Store.openCharacters()[key]
+    if type(saved) == "table" and type(saved.dumpedAt) == "number" and not ns.LogoutGuard.looksHollow(saved) then
+        return
+    end
+    pcall(Snapshot.dump, "login")
+end
+
 local function onEnteringWorld(isInitialLogin, isReloadingUi)
     local d = debug()
     d.events = (d.events or 0) + 1
     d.lastEventAt = time()
     d.lastArgs = "login=" .. tostring(isInitialLogin) .. ", reload=" .. tostring(isReloadingUi)
+
+    if isInitialLogin then
+        seedBlock()
+        -- The character data is usually ready here; when it is not, the seed refused to save and this retry is
+        -- the last chance before the player can log out.
+        local schedule = C_Timer and C_Timer.After
+        if type(schedule) == "function" then pcall(schedule, 3, seedBlock) end
+    end
+
     if isInitialLogin or isReloadingUi or not enabled() then return end
 
     -- Older clients have no such API; the dump still goes to SavedVariables in memory.

@@ -239,8 +239,16 @@ function Snapshot.dump(reason)
     collectSections(snapshot, recorder)
     snapshot.timings = recorder.report()
 
+    -- A login seed (AutoSave) is only worth keeping when it caught a loaded character: a capture that already
+    -- saw an empty client would just become the block the guard protects from then on.
+    if reason == "login" and ns.LogoutGuard.looksHollow(snapshot) then
+        return previous, true
+    end
+
     if (reason == "logout" or reason == "logoutStart") and ns.LogoutGuard.looksUnloaded(snapshot, collectorOf, Snapshot.isDisabled) then
-        if type(previous) == "table" and type(previous.dumpedAt) == "number" then
+        local keepable = type(previous) == "table" and type(previous.dumpedAt) == "number"
+            and not ns.LogoutGuard.looksHollow(previous)
+        if keepable then
             previous.lastSkippedLogoutAt = time()
             Store.saveCharacter(key, previous)
             pcall(Snapshot.sanitizeCurrent)
@@ -260,6 +268,8 @@ function Snapshot.dump(reason)
     snapshot.addonVersion = ns.ADDON_VERSION
 
     Store.saveCharacter(key, snapshot)
+    -- Lean export is written from the same capture, so both shapes always agree.
+    if ns.Export and ns.Export.remember then pcall(ns.Export.remember, key, snapshot) end
     pcall(Snapshot.sanitizeCurrent)
     return snapshot, false
 end
