@@ -9,6 +9,10 @@ addon-source fork). Import is dump- or armory-driven and never scans the
 directory, so non-state folders are ignored; a character slug that would collide
 with a reserved folder is refused.
 
+Field contract: `wow-character/STATE-CONTRACT.md` states what every file in a
+state folder guarantees. Change it in the same commit as the importer change
+that alters a field, and bump the toolchain version.
+
 ## One command
 
 ```bash
