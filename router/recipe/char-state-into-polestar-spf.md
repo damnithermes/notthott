@@ -21,13 +21,15 @@ plan.md                              the human summary
 ## What it consumes
 
 `wow-character/<slug>/` — written by `wow-sync/router/scripts/wow_character_sync.py`
-(`--dump` for a HermesAddon.lua pull, `--armory` for identity only):
+(`--dump` for a HermesAddon.lua pull, `--armory` for identity only). Field-level
+guarantees are in `wow-character/STATE-CONTRACT.md`; this table is the subset the
+runner reads:
 
 | file | use |
 |---|---|
 | `*-completed-quests.json` | the completed ids that drive `--done` |
-| `wow-armory-*.json` | level, race, class, faction (the chain selector) |
-| `.lastsynced` | age, reported in `warnings[]`; never fatal |
+| `wow-armory-*.json` | level, race, class, faction (the chain selector); `identity.lastUpdated` is the capture time |
+| `.lastsynced` | import time. Age reporting still reads this and is moving to the capture stamp |
 | `.quests-source` | `armory` means no quest log, so the run refuses |
 
 ## Pipeline

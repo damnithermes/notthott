@@ -10,6 +10,10 @@ drafter, and checks it with Polestar's own playtest. No forge build, no model ca
 - `--dump HermesAddon.lua` — quest log + armory from an in-game pull
 - `--armory "<name>"` — identity only (no quest log; the guide runner refuses it)
 
+Field-level guarantees for that folder: `wow-character/STATE-CONTRACT.md`. This
+pipeline relies on the quest ids, `identity` and `.quests-source`; anything not
+named there is not part of the deal.
+
 ## Flow
 
 ```
