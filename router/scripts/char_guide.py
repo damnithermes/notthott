@@ -7,6 +7,7 @@ armory snapshot) and Polestar's own reference data; the route comes from
 
 Pipeline (the executable form of router/recipe/char-state-into-polestar-spf.md):
   1. read state: *-completed-quests.json, wow-armory-*.json, .lastsynced, .quests-source
+     (age comes from the armory capture stamp; .lastsynced is the fallback)
   2. refuse when the state cannot support a plan (named reason, exit 3)
   3. gate completed ids against polestar's data/forever/quests.json
      (unknown ids are dropped and reported: old dump ids can predate Forever)
@@ -56,6 +57,17 @@ class Refusal(Exception):
 
 def now_utc():
     return datetime.datetime.now(datetime.timezone.utc)
+
+
+def parse_utc(text):
+    """Parse an ISO stamp with Z or an offset; None when it is not one."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    try:
+        stamp = datetime.datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return stamp if stamp.tzinfo else stamp.replace(tzinfo=datetime.timezone.utc)
 
 
 def sha256(path):
@@ -115,13 +127,20 @@ def load_state(state_dir):
 
     last_path = folder / ".lastsynced"
     lastsynced = last_path.read_text(encoding="utf-8").strip() if last_path.exists() else None
-    age_days = None
-    if lastsynced:
-        try:
-            stamp = datetime.datetime.fromisoformat(lastsynced.replace("Z", "+00:00"))
-            age_days = round((now_utc() - stamp).total_seconds() / 86400, 2)
-        except ValueError:
-            age_days = None
+
+    # Age belongs to the capture, not the import: a week-old dump imported
+    # today has a fresh .lastsynced and stale contents. .lastsynced is the
+    # fallback for folders written before the armory carried a stamp.
+    captured = identity.get("lastUpdated")
+    captured_at = parse_utc(captured)
+    synced_at = parse_utc(lastsynced)
+    if captured_at:
+        anchor, age_source = captured_at, "capture"
+    elif synced_at:
+        anchor, age_source = synced_at, "lastsynced"
+    else:
+        anchor, age_source = None, None
+    age_days = round((now_utc() - anchor).total_seconds() / 86400, 2) if anchor else None
 
     return {
         "folder": folder,
@@ -134,7 +153,9 @@ def load_state(state_dir):
         "declared_completed": quest_doc.get("completed_count"),
         "unresolved_ids": quest_doc.get("unresolved_ids") or [],
         "lastsynced": lastsynced,
+        "captured": captured,
         "age_days": age_days,
+        "age_source": age_source,
     }
 
 
@@ -345,11 +366,21 @@ def build(args):
     if max_quest_level is not None and level - max_quest_level > 15:
         warnings.append(f"level/quest mismatch: character level {level} but the highest completed "
                         f"quest is level {max_quest_level} (state may belong to another character)")
-    age = state["age_days"]
+    age_value = state.get("age_days")
+    age: float | None = (float(age_value)
+                         if isinstance(age_value, (int, float)) and not isinstance(age_value, bool)
+                         else None)
     if age is None:
-        warnings.append("no readable .lastsynced")
-    elif age > STALE_WARN_DAYS:
-        warnings.append(f"state is {age} days old (warn threshold {STALE_WARN_DAYS}d)")
+        warnings.append("no readable capture stamp and no readable .lastsynced")
+    else:
+        if state["age_source"] == "lastsynced":
+            warnings.append("armory has no readable capture stamp; age falls back to "
+                            ".lastsynced (import time)")
+        if age < 0:
+            warnings.append(f"capture stamp is {-age} days in the future (clock skew in the dump?)")
+        elif age > STALE_WARN_DAYS:
+            warnings.append(f"state is {age} days old (warn threshold {STALE_WARN_DAYS}d, "
+                            f"age from {state['age_source']})")
 
     slug = state["folder"].name
     out_dir = Path(args.out) if args.out else OUT / slug
@@ -363,6 +394,10 @@ def build(args):
             "chain": [g["guide"] for g in chain], "zones": zones,
             "gate": {"completed": len(state["completed_ids"]), "known": len(known_ids),
                      "unknown": unknown_ids},
+            "captured": state["captured"],
+            "lastsynced": state["lastsynced"],
+            "age_days": age,
+            "age_source": state["age_source"],
             "warnings": warnings,
         }
 
@@ -424,8 +459,10 @@ def build(args):
             "quest_file": state["quest_file"].name,
             "quests_source": state["quests_source"] or "hermesaddon",
             "armory_file": f"wow-armory-{slug}.json",
+            "captured": state["captured"],
             "lastsynced": state["lastsynced"],
             "age_days": age,
+            "age_source": state["age_source"],
         },
         "level": level, "race": race, "class": identity["class"], "faction": faction,
         "chain": [g["guide"] for g in chain],

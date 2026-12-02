@@ -29,7 +29,7 @@ runner reads:
 |---|---|
 | `*-completed-quests.json` | the completed ids that drive `--done` |
 | `wow-armory-*.json` | level, race, class, faction (the chain selector); `identity.lastUpdated` is the capture time |
-| `.lastsynced` | import time. Age reporting still reads this and is moving to the capture stamp |
+| `.lastsynced` | fallback only: the import time, used when the armory carries no readable capture stamp |
 | `.quests-source` | `armory` means no quest log, so the run refuses |
 
 ## Pipeline
