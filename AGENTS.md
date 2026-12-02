@@ -12,7 +12,11 @@ python3 wow-sync/router/scripts/wow_character_sync.py --dump <file> --force
 
 One dump holds several characters. Verify `wow-character/<slug>/`, `.lastsynced`, `.unresolved-quests`, `char-state-into-polestar-spf.md`, `wow-sync/router/characters.json`. Details: `wow-sync/NOTES-hermesaddon-dumps.md`, skill `wow-forever-import`.
 
-Workspace at `/home/ian/wow-forever` for WoW Forever (US, Alliance) assistant work. It has no source, manifests, or build system yet, so there are no repo-native commands to derive. Everything below is taken from the installed `wow-forever:*` skill files and the external tools they name. If a manifest, CI config, or source appears, re-inspect and replace the command section with the repo's real targets.
+Workspace at `/home/ian/wow-forever` for WoW Forever (US, Alliance) assistant work. The workspace root is a git repo of docs and the release manifest; each `wow-*` subdirectory is its own repo. There is no build system, package manager, or CI — tools are external Python 3 / Node CLIs called by absolute path, so the commands below come from the skill files rather than a manifest.
+
+## Releases
+
+`VERSION` holds the toolchain version; the toolchain version is independent of the addon TOC version. A snapshot is tagged `v<version>` at the root and `toolchain-<version>` in each sub-project, with `RELEASES/<version>.md` pinning the sub-project commits, the verification runs, and what is deliberately left out of version control (game client, vendored clones, recipe caches). `CHANGELOG.md` follows Keep a Changelog. Bump and re-tag only from a clean tree where `python3 testing/import_stress.py` exits 0.
 
 ## Skills
 
