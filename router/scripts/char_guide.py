@@ -467,7 +467,7 @@ def build(args):
         "state_folder": str(state["folder"]),
         "source": {
             "quest_file": state["quest_file"].name,
-            "quests_source": state["quests_source"] or "hermesaddon",
+            "quests_source": state["quests_source"] or "unknown",
             "armory_file": f"wow-armory-{slug}.json",
             "captured": state["captured"],
             "lastsynced": state["lastsynced"],

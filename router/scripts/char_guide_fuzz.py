@@ -12,7 +12,7 @@ Cases (owner decision 2026-12-02: five mutations plus level diversity)
   no_armory     wow-armory-*.json removed                      -> refuse no_armory
   level=15/30/59 (Douglas copy)                                 -> ok, chain starts in that band
 
-Age cases (the capture-vs-import clock, Douglas copy)
+Age cases (the capture-vs-import clock; Douglas, Internal Cooldown and Money Bananastand)
   no_capture    identity.lastUpdated removed                   -> ok, ages from .lastsynced + warning
   stale_capture capture 3 days old, .lastsynced fresh          -> ok, warns "days old"
   future_capture capture 2 days ahead                          -> ok, warns clock skew
@@ -107,6 +107,10 @@ def max_completed_level(slug):
             levels.append(rec["level"])
     return max(levels) if levels else None
 
+
+AGE_SLUGS = ["douglas-falcon", "internal-cooldown", "money-bananastand"]
+# elan-sleazebagano and say-vandelay carry an empty quest log, so the runner
+# refuses them (empty_quest_log) before any age is read; saint-durgen has no log.
 
 AGE_CASES = {
     # case            age_source      warning substring
@@ -232,15 +236,16 @@ def main():
         if not ok:
             failures.append(f"douglas-falcon/level-{level}: {note}")
 
-    for case in AGE_CASES:
-        folder = copy_state("douglas-falcon", case)
-        mutate_age(folder, case)
-        out_dir = SCRATCH / "out" / case / "douglas-falcon"
-        rc, payload = run(folder, out_dir)
-        ok, note = check_age(out_dir, rc, payload, case)
-        rows.append({"slug": "douglas-falcon", "case": case, "exit": rc, "pass": ok, "note": note})
-        if not ok:
-            failures.append(f"douglas-falcon/{case}: {note}")
+    for slug in AGE_SLUGS:
+        for case in AGE_CASES:
+            folder = copy_state(slug, case)
+            mutate_age(folder, case)
+            out_dir = SCRATCH / "out" / case / slug
+            rc, payload = run(folder, out_dir)
+            ok, note = check_age(out_dir, rc, payload, case)
+            rows.append({"slug": slug, "case": case, "exit": rc, "pass": ok, "note": note})
+            if not ok:
+                failures.append(f"{slug}/{case}: {note}")
 
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "fuzz-matrix.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
