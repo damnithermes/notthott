@@ -25,6 +25,13 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
   which must turn the lab red. 8/8 killed in 0.7 s, wired into CI. Three survived
   the first matrix; each one exposed a missing invariant or a scenario where the
   wrong constraint was binding, and all three are now covered.
+- `lab/auction/oracle.py` — L3 optimality oracle (#34): enumerates every
+  craft-count vector for a tiny instance under the planner's own three
+  constraints (reagent depth, fast sale band, purse) and scores the planner
+  against it. Measured: exact on a comfortable purse (0.0% at 10g and at 550c on
+  the healthy book), and **10.76% short (102c)** on `band_limited_bait`, where a
+  band-limited high-ratio craft starves the purse — the integer-knapsack case.
+  Wired into CI (0.3 s).
 - `ah_money.py`: the canonical copper conversion for `wow-auction`
   (`1g = 10,000c`), with `format_copper` / `parse_money` / `to_copper` and a
   `--self-test` whose canary is a deliberately wrong `/100` formatter.

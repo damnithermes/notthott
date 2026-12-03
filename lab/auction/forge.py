@@ -147,6 +147,19 @@ def thin_book(_rng):
             [GEM, 2400, 1, "h"]]
 
 
+def band_limited_bait(_rng):
+    """A high-ratio craft the band allows once, beside a pricier better one.
+
+    Cut Gem returns 3.1 copper of profit per copper spent and the fast band
+    allows exactly one craft (8 units, band 2, two units per craft); Forge Widget
+    returns 1.8 but pays 948 on its own against the gem's 846. A 550c purse
+    cannot buy both, so greedy's ratio-first pick loses to the widget alone: the
+    integer-knapsack case, by construction.
+    """
+    return [[ORE_A, 120, 100, "c"], [ORE_B, 150, 100, "c"], [BAR, 300, 100, "c"],
+            [WIDGET, 1600, 50, "h"], [GEM, 600, 8, "h"]]
+
+
 def deep_output_thin_ore(_rng):
     """A deep output book over a three-unit reagent stack: depth binds, not demand.
 
@@ -179,6 +192,7 @@ SCENARIOS = {
     "deep_ladder": deep_ladder,
     "thin_book": thin_book,
     "deep_output_thin_ore": deep_output_thin_ore,
+    "band_limited_bait": band_limited_bait,
     "unbeatable": unbeatable,
 }
 

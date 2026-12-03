@@ -51,8 +51,21 @@ settings, so `NOTTHOTT_HOME=<scenario>` is all the tools need.
 | L1 forge | shipped | seeded adversarial snapshots |
 | L2 invariants | shipped | document + ledger properties on every run |
 | L4 mutation | shipped | 8 mutants, 8 killed in 0.7 s |
-| L3 oracle | pending | exhaustive optimum on tiny instances, measure the greedy gap |
+| L3 oracle | shipped | exhaustive optimum on tiny instances; finds a 10.8% greedy gap |
 | L5 soak | pending | 200 seeds, byte-identical reruns, runtime ceiling |
+
+L3 measured what nobody could answer before: the planner is **exact** when the
+purse is comfortable (0.0% gap at 10g and at a 550c purse on the healthy book)
+and **loses 10.76%** when the purse binds at roughly one craft and the
+high-ratio craft is band-limited. In `band_limited_bait`, Cut Gem returns 3.1
+copper per copper but the fast band allows exactly one craft (846c); Forge
+Widget returns 1.8 and pays 948c on its own. A 550c purse cannot buy both, so
+ratio-first greedy takes the gem and cannot afford the widget that would have
+paid more. That is the integer-knapsack case, constructed on purpose so the
+oracle has something to find.
+
+At real scale — a 100g purse against crafts costing 2s-90s — the budget never
+binds at one craft and the gap is zero. It matters for small purses only.
 
 L4 earned its keep immediately. Three of the eight mutants survived the first
 matrix, and each survivor was a real blind spot:
@@ -73,6 +86,9 @@ python3 lab/auction/forge.py --list
 python3 lab/auction/forge.py --all --out /tmp/auction-lab
 python3 lab/auction/invariants.py --self-test          # 1.4 s, gates CI
 python3 lab/auction/invariants.py --scenario healthy --seed 7
+python3 lab/auction/mutants.py --self-test              # 8/8 killed, 0.7 s
+python3 lab/auction/oracle.py --self-test               # optimum vs greedy, 0.3 s
+python3 lab/auction/oracle.py --scenario band_limited_bait --budget-g 0.055
 ```
 
 `NOTTHOTT_HOME` is set by `harness.py`; set it yourself only when driving the
