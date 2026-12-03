@@ -1,7 +1,7 @@
 {
-  "guides": 8,
-  "distinct_quests": 219,
-  "steps": 449,
-  "sha256": "13655e724d6ef1a9ef16cc37432ddb92a51d50dc3d31478941851de630179b42",
-  "playtest_fails": null
+  "guides": 7,
+  "distinct_quests": 225,
+  "steps": 452,
+  "sha256": "b99e11ae82227a97cf30d0f4cd6a1c2fca43179de75ef9516752d2c32f95d501",
+  "playtest_fails": 16
 }

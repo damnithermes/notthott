@@ -98,6 +98,15 @@ wow-leveling/router/scripts/smoke_models.sh                # several models, one
 count, quests, steps, combined sha256, leaks, prefixes, playtest verdict) and prints
 PASS/FAIL with the values; `--record` refreshes the fixture from a run you trust.
 
+Two checks run without a fixture and are the ones worth knowing about: the combined
+guide hash is recomputed and compared with `evidence.guide_sha256`, and the numbers in
+`plan.md` are compared with `evidence.json`. Before they existed, an appended bogus step
+and a plan claiming the wrong quest count both passed.
+
+`--self-test` plants those defects in copies of a real folder and requires the checker
+to fail on each, then requires the clean copy to pass. Run it after any change to this
+script: a checker that cannot be shown to fail is worse than none.
+
 `smoke_models.sh` drives each model through `hermes -z "<one command>"` and then
 verifies the artifact itself. The model is the **driver, not the judge**: a wrong
 self-report or a crash mid-report cannot fake a pass. Env: `MODELS`, `CHARS`,

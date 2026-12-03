@@ -20,7 +20,10 @@ import argparse
 import hashlib
 import json
 import os
+import re
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 TESTS = Path("/home/ian/wow-forever/wow-leveling/tests")
@@ -31,6 +34,29 @@ def combined_sha(guides):
     for path in sorted(guides):
         h.update(hashlib.sha256(path.read_bytes()).hexdigest().encode())
     return h.hexdigest()
+
+
+PLAN_DRAFTED = re.compile(r"drafted: (\d+) quests in (\d+) steps across (\d+) guides")
+PLAN_COMPLETED = re.compile(r"completed ids: (\d+)")
+PLAN_LEVEL = re.compile(r"^- level (\d+) ", re.MULTILINE)
+
+
+def plan_numbers(directory):
+    """Numbers the plan claims in prose, so they can be compared with evidence."""
+    path = Path(directory) / "plan.md"
+    if not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8")
+    drafted = PLAN_DRAFTED.search(text)
+    completed = PLAN_COMPLETED.search(text)
+    level = PLAN_LEVEL.search(text)
+    return {
+        "quests": int(drafted.group(1)) if drafted else None,
+        "steps": int(drafted.group(2)) if drafted else None,
+        "guides": int(drafted.group(3)) if drafted else None,
+        "completed": int(completed.group(1)) if completed else None,
+        "level": int(level.group(1)) if level else None,
+    }
 
 
 def collect(directory):
@@ -49,6 +75,10 @@ def collect(directory):
         "distinct_quests": draft.get("distinct_quests"),
         "steps": draft.get("steps"),
         "sha256": combined_sha(guides),
+        "evidence_sha256": ev.get("guide_sha256"),
+        "plan": plan_numbers(directory),
+        "evidence_completed": (ev.get("gate") or {}).get("completed"),
+        "evidence_level": ev.get("level"),
         "unknown": draft.get("unknown") or [],
         "completed_leaks": draft.get("completed_leaks") or [],
         "playtest_fails": (ev.get("playtest") or {}).get("fails"),
@@ -71,6 +101,24 @@ def check(values, fixture):
     add("guide files match evidence entries",
         values["guides"] == values["evidence_guides"],
         f"{values['guides']} files / {values['evidence_guides']} entries")
+    add("guide hash matches evidence",
+        bool(values["evidence_sha256"]) and values["sha256"] == values["evidence_sha256"],
+        f"{values['sha256'][:16]} vs {str(values['evidence_sha256'])[:16]}")
+    plan = values.get("plan")
+    add("plan.md present", plan is not None)
+    if plan:
+        add("plan drafted numbers match evidence",
+            plan["quests"] == values["distinct_quests"]
+            and plan["steps"] == values["steps"]
+            and plan["guides"] == values["evidence_guides"],
+            f"plan {plan['quests']}/{plan['steps']}/{plan['guides']} vs evidence "
+            f"{values['distinct_quests']}/{values['steps']}/{values['evidence_guides']}")
+        add("plan completed ids match evidence",
+            plan["completed"] == values["evidence_completed"],
+            f"{plan['completed']} vs {values['evidence_completed']}")
+        add("plan level matches evidence",
+            plan["level"] == values["evidence_level"],
+            f"{plan['level']} vs {values['evidence_level']}")
     add("guide ids carry the character prefix", values["prefix_ok"])
     add("no unknown ids", not values["unknown"], str(values["unknown"][:5]))
     add("no completed leaks", not values["completed_leaks"], str(values["completed_leaks"][:5]))
@@ -95,13 +143,77 @@ def check(values, fixture):
     return checks
 
 
+def self_test(directory):
+    """Plant known defects in copies and require this checker to fail on each.
+
+    Two-sided by construction: the clean copy must pass, and every planted
+    defect must fail on a named check. A checker that only ever sees good input
+    has proven nothing.
+    """
+    base = Path(tempfile.mkdtemp(prefix="smoke-selftest-"))
+
+    def append_step(work):
+        guide = sorted((work / "guides").glob("*.guide"))[0]
+        guide.write_text(guide.read_text(encoding="utf-8")
+                         + "\nstep 999 | turn in a quest that does not exist\n",
+                         encoding="utf-8")
+
+    def plan_count(work):
+        plan = work / "plan.md"
+        plan.write_text(re.sub(r"drafted: \d+ quests",
+                               "drafted: 999 quests",
+                               plan.read_text(encoding="utf-8")), encoding="utf-8")
+
+    def evidence_sha(work):
+        path = work / "evidence.json"
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc["guide_sha256"] = "0" * 64
+        path.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+
+    def drop_plan(work):
+        (work / "plan.md").unlink()
+
+    cases = [
+        ("baseline", lambda work: None, None),
+        ("appended_step", append_step, "guide hash matches evidence"),
+        ("plan_count", plan_count, "plan drafted numbers match evidence"),
+        ("evidence_sha", evidence_sha, "guide hash matches evidence"),
+        ("no_plan", drop_plan, "plan.md present"),
+    ]
+    rows = []
+    for name, mutate, expected in cases:
+        work = base / name
+        shutil.copytree(directory, work)
+        mutate(work)
+        checks = check(collect(work), None)
+        failed = {c["check"] for c in checks if not c["ok"]}
+        if expected is None:
+            ok, note = not failed, "clean" if not failed else f"unexpected: {sorted(failed)}"
+        else:
+            ok = expected in failed
+            note = "caught" if ok else f"missed; failed={sorted(failed) or 'nothing'}"
+        rows.append({"case": name, "ok": ok, "note": note})
+
+    print("self-test: does the checker fail when it should?")
+    for row in rows:
+        print(f"  {'ok ' if row['ok'] else 'BAD'} {row['case']}: {row['note']}")
+    shutil.rmtree(base, ignore_errors=True)
+    return 0 if all(row["ok"] for row in rows) else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", required=True, help="drafted guide folder (holds evidence.json)")
+    ap.add_argument("--dir", help="drafted guide folder (holds evidence.json)")
     ap.add_argument("--fixture", help="fixture name under tests/fixtures/, or a path")
     ap.add_argument("--record", action="store_true", help="write/refresh the fixture from this run")
     ap.add_argument("--json", action="store_true", help="print JSON only")
+    ap.add_argument("--self-test", action="store_true",
+                    help="plant known defects in copies of --dir and require each to fail")
     args = ap.parse_args()
+    if not args.dir:
+        ap.error("--dir is required")
+    if args.self_test:
+        return self_test(args.dir)
 
     values = collect(args.dir)
     fixture = None

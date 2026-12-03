@@ -33,7 +33,8 @@ Output: `out/<slug>/{guides/*.guide,pack.json,evidence.json,plan.md}`.
 - `scripts/char_guide.py` — the runner
 - `scripts/char_guide_fuzz.py` — 23 state mutations against copies
 - `scripts/torture_loop.py` — gen/data/seam rounds, A/B/C classification
-- `scripts/smoke_check.py` — verify a drafted folder against `tests/fixtures/<slug>.json`
+- `scripts/smoke_check.py` — verify a drafted folder against `tests/fixtures/<slug>.json`;
+  `--self-test` plants known defects and requires the checker to fail on each
 - `scripts/smoke_models.sh` — run the recipe on several models, verify each artifact
 - `../out/` — generated guides, evidence, fuzz matrix, torture reports
 - `../tests/` — `TORTURE-LOG.md`, `checkpoints/`, `torture-corpus/`
