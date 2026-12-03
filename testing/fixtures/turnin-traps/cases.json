@@ -1,0 +1,374 @@
+{
+ "generated_from": "vendored polestar pack",
+ "census": {
+  "quests": 6268,
+  "resolvable": 5849,
+  "disagreements": 1192,
+  "end_missing": 0,
+  "end_nospawn": 182,
+  "no_end": 237,
+  "digest": "173349f152b27ac945da636c1648c0adb6777634b792f58dd1e4d1b906b13b91"
+ },
+ "cases": [
+  {
+   "id": 68,
+   "title": "The Legend of Stalvan",
+   "grant": "Westfall",
+   "turnin_zone": "Duskwood",
+   "npc": "Clerk Daltry",
+   "point": [
+    72.54,
+    46.87
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 78,
+   "title": "The Legend of Stalvan",
+   "grant": "Elwynn Forest",
+   "turnin_zone": "Duskwood",
+   "npc": "Tavernkeep Smitts",
+   "point": [
+    73.78,
+    44.49
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 162,
+   "title": "Rise of the Silithid",
+   "grant": "Tanaris",
+   "turnin_zone": "Darnassus",
+   "npc": "Gracina Spiritmight",
+   "point": [
+    41.83,
+    85.62
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 235,
+   "title": "The Ashenvale Hunt",
+   "grant": "Durotar",
+   "turnin_zone": "Ashenvale",
+   "npc": "Senani Thunderheart",
+   "point": [
+    73.78,
+    61.46
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 493,
+   "title": "Journey to Hillsbrad Foothills",
+   "grant": "Silverpine Forest",
+   "turnin_zone": "Alterac Mountains",
+   "npc": "Apothecary Lydon",
+   "point": [
+    60.1,
+    80.7
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 494,
+   "title": "Time To Strike",
+   "grant": "Hillsbrad Foothills",
+   "turnin_zone": "Alterac Mountains",
+   "npc": "High Executor Darthalia",
+   "point": [
+    61.1,
+    82.1
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 623,
+   "title": "Akiris by the Bundle",
+   "grant": "Stranglethorn Vale",
+   "turnin_zone": "Dustwallow Marsh",
+   "npc": "Privateer Groy",
+   "point": [
+    68.84,
+    53.22
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 631,
+   "title": "The Thandol Span",
+   "grant": "Wetlands",
+   "turnin_zone": "Arathi Highlands",
+   "npc": "Ebenezer Rustlocke's Corpse",
+   "point": [
+    45.7,
+    93.1
+   ],
+   "kind": "object"
+  },
+  {
+   "id": 634,
+   "title": "Plea To The Alliance",
+   "grant": "Wetlands",
+   "turnin_zone": "Arathi Highlands",
+   "npc": "Captain Nials",
+   "point": [
+    45.83,
+    47.56
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 687,
+   "title": "Theldurin the Lost",
+   "grant": "Ironforge",
+   "turnin_zone": "Badlands",
+   "npc": "Theldurin the Lost",
+   "point": [
+    51.22,
+    76.78
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 722,
+   "title": "Amulet of Secrets",
+   "grant": "Loch Modan",
+   "turnin_zone": "Badlands",
+   "npc": "Hammertoe Grez",
+   "point": [
+    37.9,
+    10.59
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 730,
+   "title": "Trouble In Darkshore?",
+   "grant": "Teldrassil",
+   "turnin_zone": "Darkshore",
+   "npc": "Archaeologist Hollee",
+   "point": [
+    37.44,
+    41.84
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 741,
+   "title": "The Absent Minded Prospector",
+   "grant": "Darkshore",
+   "turnin_zone": "Darnassus",
+   "npc": "Chief Archaeologist Greywhisker",
+   "point": [
+    31.24,
+    84.51
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 742,
+   "title": "The Ashenvale Hunt",
+   "grant": "Mulgore",
+   "turnin_zone": "Ashenvale",
+   "npc": "Senani Thunderheart",
+   "point": [
+    73.78,
+    61.46
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 787,
+   "title": "The New Horde",
+   "grant": "Orgrimmar",
+   "turnin_zone": "Durotar",
+   "npc": "Gornek",
+   "point": [
+    42.06,
+    68.33
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 952,
+   "title": "Grove of the Ancients",
+   "grant": "Teldrassil",
+   "turnin_zone": "Darkshore",
+   "npc": "Onu",
+   "point": [
+    43.55,
+    76.29
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 1132,
+   "title": "Fiora Longears",
+   "grant": "Wetlands",
+   "turnin_zone": "Dustwallow Marsh",
+   "npc": "Fiora Longears",
+   "point": [
+    66.46,
+    45.15
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 1362,
+   "title": "The Kolkar of Desolace",
+   "grant": "The Barrens",
+   "turnin_zone": "Desolace",
+   "npc": "Felgur Twocuts",
+   "point": [
+    56.19,
+    59.57
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 1364,
+   "title": "Mazen's Behest",
+   "grant": "Stormwind City",
+   "turnin_zone": "Blasted Lands",
+   "npc": "Watcher Mahar Ba",
+   "point": [
+    67.65,
+    19.17
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 1382,
+   "title": "Strange Alliance",
+   "grant": "Stonetalon Mountains",
+   "turnin_zone": "Desolace",
+   "npc": "Uthek the Wise",
+   "point": [
+    36.22,
+    79.25
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 1395,
+   "title": "Supplies for Nethergarde",
+   "grant": "Duskwood",
+   "turnin_zone": "Blasted Lands",
+   "npc": "Quartermaster Lungertz",
+   "point": [
+    66.52,
+    21.39
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 1520,
+   "title": "Call of Earth",
+   "grant": "Mulgore",
+   "turnin_zone": "Durotar",
+   "npc": "Minor Manifestation of Earth",
+   "point": [
+    44.03,
+    76.2
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 1653,
+   "title": "The Test of Righteousness",
+   "grant": "Stormwind City",
+   "turnin_zone": "Dun Morogh",
+   "npc": "Jordan Stilwell",
+   "point": [
+    52.49,
+    36.92
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 1783,
+   "title": "The Tome of Divinity",
+   "grant": "Ironforge",
+   "turnin_zone": "Dun Morogh",
+   "npc": "Narm Faulk",
+   "point": [
+    78.32,
+    58.09
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 2744,
+   "title": "The Demon Hunter",
+   "grant": "Swamp of Sorrows",
+   "turnin_zone": "Azshara",
+   "npc": "Loramus Thalipedes",
+   "point": [
+    60.82,
+    66.35
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 3449,
+   "title": "Arcane Runes",
+   "grant": "Ironforge",
+   "turnin_zone": "Azshara",
+   "npc": "Pilot Xiggs Fuselighter",
+   "point": [
+    77.81,
+    91.4
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 3821,
+   "title": "Dreadmaul Rock",
+   "grant": "Badlands",
+   "turnin_zone": "Burning Steppes",
+   "npc": "Sha'ni Proudtusk",
+   "point": [
+    79.95,
+    45.4
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 4122,
+   "title": "Grark Lorkrub",
+   "grant": "Badlands",
+   "turnin_zone": "Burning Steppes",
+   "npc": "Grark Lorkrub",
+   "point": [
+    40.2,
+    34.24
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 5142,
+   "title": "Little Pamela",
+   "grant": "Western Plaguelands",
+   "turnin_zone": "Eastern Plaguelands",
+   "npc": "Pamela Redpath",
+   "point": [
+    31.15,
+    77.98
+   ],
+   "kind": "npc"
+  },
+  {
+   "id": 8597,
+   "title": "Draconic for Dummies",
+   "grant": "Tanaris",
+   "turnin_zone": "Azeroth",
+   "npc": "Freshly Dug Dirt",
+   "point": [
+    29.99,
+    89.15
+   ],
+   "kind": "object"
+  }
+ ]
+}

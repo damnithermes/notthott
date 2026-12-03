@@ -47,7 +47,15 @@ runner reads:
    class B (drafter output), with file:line and the repair hint.
 6. **Validate** the ids: every accept/turnin must resolve, no completed id may reappear.
    Unknown id or a leak exits 4.
-7. **Write** evidence + plan, then rebuild nothing else — the guide is a derived artifact.
+7. **Place the turn-in** from the resolver, never from the quest's zone.
+   `python3 wow-leveling/router/scripts/quest_endpoints.py --ids <ids> --json` returns
+   `turnin.zone`, `turnin.npc` and `turnin.point` from `end.npc` and that NPC's spawn.
+   A quest's `zone` field — and the dump's `quests[].zone` — is where the quest is
+   *granted*: one quest in five is handed in somewhere else, so quoting it as the
+   turn-in location is wrong that often. Say a zone only when the resolver names it;
+   when `turnin.zone` is null (an end NPC with no spawn) write that the hand-in point is
+   unresolved rather than falling back to the quest zone.
+8. **Write** evidence + plan, then rebuild nothing else — the guide is a derived artifact.
 
 ## Flags
 

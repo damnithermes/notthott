@@ -1,0 +1,68 @@
+{
+ "180652": {
+  "id": 180652,
+  "name": "Freshly Dug Dirt",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "947": {
+    "f": "l",
+    "pts": [
+     [
+      29.99,
+      89.15
+     ]
+    ]
+   }
+  }
+ },
+ "2652": {
+  "id": 2652,
+  "name": "Ebenezer Rustlocke's Corpse",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1417": {
+    "f": "e",
+    "pts": [
+     [
+      45.7,
+      93.1
+     ]
+    ]
+   },
+   "1437": {
+    "f": "e",
+    "pts": [
+     [
+      51.28,
+      7.95
+     ]
+    ]
+   }
+  }
+ },
+ "3643": {
+  "id": 3643,
+  "name": "Old Footlocker",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1436": {
+    "f": "e",
+    "pts": [
+     [
+      41.51,
+      66.73
+     ]
+    ]
+   }
+  }
+ }
+}

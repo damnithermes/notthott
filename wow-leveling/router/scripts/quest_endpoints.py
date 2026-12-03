@@ -18,6 +18,7 @@ self-test.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -53,6 +54,7 @@ class Pack:
     """Read-only view of the polestar data pack."""
 
     def __init__(self, base: Path):
+        self.base = base
         self.quests = self._load(base / "quests.json")
         self.npcs = self._load(base / "npcs.json")
         self.objects = self._load(base / "objects.json", required=False)
@@ -82,9 +84,12 @@ class Pack:
                 if not rec:
                     return {"kind": kind, "id": entity_id, "name": None, "zone": None, "point": None}
                 spawns = rec.get("spawns") or {}
-                # A NPC can spawn in several zones; report the first, plus all of them.
-                zones = [self.zone_name(z) for z in spawns]
-                first_zone = next((z for z in spawns), None)
+                # A NPC can spawn in several zones. Pick deterministically (lowest
+                # zone id) and say so: an arbitrary dict-order pick would flip the
+                # reported zone between runs and between packs.
+                zone_ids = sorted(spawns, key=lambda z: int(z))
+                zones = [self.zone_name(z) for z in zone_ids]
+                first_zone = zone_ids[0] if zone_ids else None
                 points = (spawns.get(first_zone) or {}).get("pts") or []
                 return {
                     "kind": kind,
@@ -94,6 +99,8 @@ class Pack:
                     "zone_id": int(first_zone) if first_zone is not None else None,
                     "point": points[0] if points else None,
                     "all_zones": [z for z in zones if z],
+                    "spawn_zones": len(zone_ids),
+                    "ambiguous": len(zone_ids) > 1,
                 }
         return {"kind": None, "id": None, "name": None, "zone": None, "point": None}
 
@@ -123,6 +130,159 @@ CANARIES = {
     4726: ("Burning Steppes", None, "Broodling Essence, handed in to Tinkee Steamboil"),
 }
 
+TRAP_FIXTURE = ROOT / "testing/fixtures/turnin-traps"
+RECIPE = ROOT / "wow-leveling/router/recipe/char-state-into-polestar-spf.md"
+
+
+def census(pack: "Pack") -> dict:
+    """Classify every quest in the pack by how its turn-in resolves.
+
+    This is the whole-class sweep behind the two canaries: one in five quests in
+    Forever is handed in outside the zone it is granted in, so a consumer that
+    trusts ``zone`` is wrong that often. The sweep names each one.
+    """
+    rows = {"quests": 0, "resolvable": 0, "disagreements": [],
+            "end_missing": [], "end_nospawn": [], "no_end": []}
+    for qid in pack.quests:
+        rows["quests"] += 1
+        info = pack.describe(int(qid))
+        if info.get("error"):
+            rows["end_missing"].append(int(qid))
+            continue
+        rec = pack.quests.get(str(qid)) or {}
+        end = rec.get("end") or {}
+        if not (end.get("npc") or end.get("object")):
+            rows["no_end"].append(int(qid))
+            continue
+        turn = info["turnin"]
+        if turn.get("zone") is None:
+            # Either the NPC is absent from the pack or it has no spawn point.
+            bucket = "end_missing" if turn.get("name") is None else "end_nospawn"
+            rows[bucket].append(int(qid))
+            continue
+        rows["resolvable"] += 1
+        if info["granted_in"] and turn["zone"] != info["granted_in"]:
+            rows["disagreements"].append({
+                "id": int(qid), "title": info["title"], "grant": info["granted_in"],
+                "turnin_zone": turn["zone"], "npc": turn["name"],
+                "point": turn["point"], "kind": turn["kind"],
+            })
+    return rows
+
+
+def census_digest(disagreements: list[dict]) -> str:
+    payload = "\n".join(f"{d['id']}:{d['turnin_zone']}" for d in sorted(disagreements, key=lambda d: d["id"]))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def sample_cases(disagreements: list[dict], limit: int = 30) -> list[dict]:
+    """A deterministic slice for CI, which has no data pack.
+
+    Spread across turn-in zones rather than taking the first N by id: the point
+    is to keep city, capital, cross-continent and repeatable turn-ins all in the
+    gate, so a resolver regression on any one shape shows up.
+    """
+    by_zone: dict[str, list[dict]] = {}
+    for row in sorted(disagreements, key=lambda d: d["id"]):
+        by_zone.setdefault(row["turnin_zone"], []).append(row)
+    picked: list[dict] = []
+    for zone in sorted(by_zone):
+        picked.extend(by_zone[zone][:2])
+    for row in sorted(disagreements, key=lambda d: d["id"]):
+        if len(picked) >= limit:
+            break
+        if row not in picked:
+            picked.append(row)
+    return sorted(picked[:limit], key=lambda d: d["id"])
+
+
+def load_trap_fixture() -> dict:
+    path = TRAP_FIXTURE / "cases.json"
+    if not path.is_file():
+        raise SystemExit(f"missing {path}; run --sweep --write-fixture to generate it")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_trap_fixture(pack: "Pack", cases: list[dict], counts: dict, digest: str) -> None:
+    """Write a self-contained slice: the sampled quests plus every entity they name.
+
+    CI has no vendored pack, so the gate ships its own data: the trap quests, the
+    NPCs and objects they end at, and the zones those spawn in.
+    """
+    TRAP_FIXTURE.mkdir(parents=True, exist_ok=True)
+    quests, npcs, objects, zone_ids = {}, {}, {}, set()
+    wanted = [c["id"] for c in cases] + [q for q in CANARIES if str(q) not in {str(c["id"]) for c in cases}]
+    for quest_id in wanted:
+        rec = pack.quests.get(str(quest_id))
+        if not rec:
+            continue
+        quests[str(quest_id)] = rec
+        zone_ids.add(rec.get("zone"))
+        for side in ("start", "end"):
+            node = rec.get(side) or {}
+            for kind, table, out in (("npc", pack.npcs, npcs), ("object", pack.objects, objects)):
+                for entity_id in node.get(kind) or []:
+                    entity = table.get(str(entity_id))
+                    if not entity:
+                        continue
+                    out[str(entity_id)] = entity
+                    zone_ids.update((entity.get("spawns") or {}).keys())
+    zones = {str(z): pack.zones[str(z)] for z in zone_ids if str(z) in pack.zones}
+    for name, payload in (("quests.json", quests), ("npcs.json", npcs),
+                          ("objects.json", objects), ("zones.json", zones)):
+        (TRAP_FIXTURE / name).write_text(json.dumps(payload, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    doc = {"generated_from": "vendored polestar pack", "census": {**counts, "digest": digest}, "cases": cases}
+    (TRAP_FIXTURE / "cases.json").write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
+
+
+def case_failures(pack: "Pack", cases: list[dict]) -> list[str]:
+    """Check a pack against expected turn-ins; empty list means all cases hold."""
+    failures = []
+    for case in cases:
+        info = pack.describe(case["id"])
+        turn = info.get("turnin") or {}
+        if turn.get("zone") != case["turnin_zone"]:
+            failures.append(f"{case['id']}: turn-in zone {turn.get('zone')!r}, expected {case['turnin_zone']!r}")
+        elif case.get("npc") and turn.get("name") != case["npc"]:
+            failures.append(f"{case['id']}: turn-in NPC {turn.get('name')!r}, expected {case['npc']!r}")
+        elif case.get("grant") and not info.get("turnin_zone_differs_from_grant"):
+            failures.append(f"{case['id']}: grant {case['grant']!r} equals turn-in zone but is not flagged")
+    return failures
+
+
+class BlindPack(Pack):
+    """The bug, reinstated: turn-in location falls back to the quest's ``zone``."""
+
+    def describe(self, quest_id: int) -> dict:
+        info = dict(super().describe(quest_id))
+        rec = self.quests.get(str(quest_id)) or {}
+        zone_id = rec.get("zone")
+        name = self.zone_name(zone_id)
+        turn = dict(info.get("turnin") or {})
+        turn["zone"] = name
+        turn["zone_id"] = int(zone_id) if zone_id is not None else None
+        turn["all_zones"] = [name] if name else []
+        info["turnin"] = turn
+        info["turnin_zone_differs_from_grant"] = False
+        return info
+
+
+def recipe_lint() -> list[str]:
+    """The planning recipe has to send the reader to this resolver.
+
+    The gate covers the code; the recipe covers the prose that gets written from
+    it, which is where the wrong answer actually reached the owner (#10).
+    """
+    if not RECIPE.is_file():
+        return [f"recipe missing: {RECIPE}"]
+    text = RECIPE.read_text(encoding="utf-8")
+    failures = []
+    if "quest_endpoints.py" not in text:
+        failures.append("recipe never names quest_endpoints.py; a planner cannot know to call it")
+    if "turn-in" not in text.lower() and "turnin" not in text.lower():
+        failures.append("recipe never speaks about turn-ins")
+    return failures
+
 
 def self_test(pack: Pack) -> int:
     failures = []
@@ -138,13 +298,58 @@ def self_test(pack: Pack) -> int:
     if not all((pack.describe(q).get("turnin_zone_differs_from_grant")
                 for q in (3371,) if CANARIES[3371][0] != CANARIES[3371][1])):
         failures.append("3371 no longer reports a zone disagreement; the canary has gone blind")
+
+    # The class, not the instance: every sampled trap must resolve to its NPC's zone,
+    # against the fixture's own pack slice so the gate runs on a bare clone.
+    fixture = load_trap_fixture()
+    cases = fixture.get("cases") or []
+    trap_pack = Pack(TRAP_FIXTURE)
+    if not cases:
+        failures.append("trap fixture has no cases; regenerate it with --sweep --write-fixture")
+    failures.extend(case_failures(trap_pack, cases))
+
+    # Prove the gate can fail: with the old zone-fallback in place, the same cases must break.
+    blind = case_failures(BlindPack(trap_pack.base), cases)
+    if not blind:
+        failures.append("negative control did not fail under zone-fallback; the trap check is blind")
+    missing = [c["id"] for c in cases if str(c["id"]) not in trap_pack.quests]
+    if missing:
+        failures.append(f"trap fixture pack is missing quests it claims to cover: {missing[:5]}")
+
+    # Structural: the reported zone must be one the NPC actually spawns in, and a
+    # multi-zone NPC must resolve the same way twice.
+    for case in cases:
+        info = trap_pack.describe(case["id"])
+        turn = info.get("turnin") or {}
+        if turn.get("zone") and turn["zone"] not in (turn.get("all_zones") or []):
+            failures.append(f"{case['id']}: turn-in zone {turn['zone']!r} is not among the NPC's spawn zones")
+        if turn.get("ambiguous") and turn.get("all_zones") and turn["zone"] != turn["all_zones"][0]:
+            failures.append(f"{case['id']}: multi-zone NPC resolved to {turn['zone']!r}, not the deterministic first spawn")
+        if trap_pack.describe(case["id"]) != info:
+            failures.append(f"{case['id']}: resolution is not stable across two calls")
+
+    # The case that has no answer must not be answered with the quest zone.
+    synthetic = Pack.__new__(Pack)
+    synthetic.quests = {"900001": {"id": 900001, "title": "no spawn", "zone": 1455, "level": 1,
+                                   "start": {"npc": [8256]}, "end": {"npc": [8417]}}}
+    synthetic.npcs = {"8417": {"id": 8417, "name": "Dying Archaeologist", "spawns": {}}}
+    synthetic.objects = {}
+    synthetic.zones = pack.zones
+    got = (synthetic.describe(900001).get("turnin") or {}).get("zone")
+    if got is not None:
+        failures.append(f"a turn-in with no spawn resolved to {got!r}; it must resolve to None, never the quest zone")
+
+    failures.extend(recipe_lint())
+
     if failures:
         print("FAIL — turn-in resolution")
         for line in failures:
             print(f"  {line}")
         return 2
-    print(f"PASS — {len(CANARIES)} turn-in canaries, including a grant/end zone disagreement")
+    print(f"PASS — {len(CANARIES)} canaries, {len(cases)} trap cases, negative control fires, "
+          f"no-spawn case refuses, recipe names the resolver")
     return 0
+
 
 
 def completed_ids(slug: str) -> list[int]:
@@ -176,6 +381,10 @@ def main() -> int:
     ap.add_argument("--ids", help="comma-separated quest ids")
     ap.add_argument("--from-state", metavar="SLUG", help="use a character's completed quests")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--sweep", action="store_true",
+                    help="classify every quest in the pack by how its turn-in resolves")
+    ap.add_argument("--write-fixture", action="store_true",
+                    help="with --sweep: rewrite the CI trap fixture from this pack")
     ap.add_argument("--data", metavar="DIR", help="data pack directory (default: vendored, else canary slice)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
@@ -186,6 +395,32 @@ def main() -> int:
     pack = Pack(data_dir(str(base) if base else None))
     if args.self_test:
         return self_test(pack)
+
+    if args.sweep:
+        rows = census(pack)
+        digest = census_digest(rows["disagreements"])
+        if args.write_fixture:
+            counts = {k: (len(v) if isinstance(v, list) else v) for k, v in rows.items()}
+            write_trap_fixture(pack, sample_cases(rows["disagreements"]), counts, digest)
+            print(f"wrote {TRAP_FIXTURE} (digest {digest[:12]})")
+        if args.json:
+            print(json.dumps({"census": {k: (len(v) if isinstance(v, list) else v)
+                                         for k, v in rows.items()},
+                              "digest": digest,
+                              "disagreements": rows["disagreements"],
+                              "end_missing": rows["end_missing"],
+                              "end_nospawn": rows["end_nospawn"],
+                              "no_end": rows["no_end"]}, indent=1))
+        else:
+            share = (len(rows["disagreements"]) / rows["resolvable"] * 100) if rows["resolvable"] else 0.0
+            print(f"quests {rows['quests']}, resolvable {rows['resolvable']}")
+            print(f"turn-in zone differs from the quest's zone: {len(rows['disagreements'])} "
+                  f"({share:.1f}% of resolvable)")
+            print(f"end npc missing from pack: {len(rows['end_missing'])}")
+            print(f"end npc with no spawn: {len(rows['end_nospawn'])}")
+            print(f"quests with no end node: {len(rows['no_end'])}")
+            print(f"digest {digest}")
+        return 0
 
     ids: list[int] = []
     if args.ids:

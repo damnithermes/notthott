@@ -1,0 +1,1261 @@
+{
+ "10267": {
+  "faction": null,
+  "id": 10267,
+  "level": 53,
+  "name": "Tinkee Steamboil",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1428": {
+    "f": "e",
+    "pts": [
+     [
+      65.24,
+      24
+     ]
+    ]
+   }
+  }
+ },
+ "1075": {
+  "faction": "A",
+  "id": 1075,
+  "level": 25,
+  "name": "Rhag Garmason",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1437": {
+    "f": "e",
+    "pts": [
+     [
+      49.9,
+      18.24
+     ]
+    ]
+   }
+  }
+ },
+ "10880": {
+  "faction": "H",
+  "id": 10880,
+  "level": 3,
+  "name": "Warcaller Gorlach",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1454": {
+    "f": "e",
+    "pts": [
+     [
+      37.68,
+      75.16
+     ]
+    ]
+   }
+  }
+ },
+ "10881": {
+  "faction": "H",
+  "id": 10881,
+  "level": 3,
+  "name": "Bluff Runner Windstrider",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1456": {
+    "f": "e",
+    "pts": [
+     [
+      44.33,
+      58.76
+     ]
+    ]
+   }
+  }
+ },
+ "10926": {
+  "faction": "AH",
+  "id": 10926,
+  "level": 1,
+  "name": "Pamela Redpath",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1423": {
+    "f": "l",
+    "pts": [
+     [
+      31.15,
+      77.98
+     ]
+    ]
+   }
+  }
+ },
+ "10927": {
+  "faction": "AH",
+  "id": 10927,
+  "level": 10,
+  "name": "Marlene Redpath",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1422": {
+    "f": "e",
+    "pts": [
+     [
+      49.17,
+      78.57
+     ]
+    ]
+   }
+  }
+ },
+ "11811": {
+  "faction": "AH",
+  "id": 11811,
+  "level": 45,
+  "name": "Narain Soothfancy",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1446": {
+    "f": "e",
+    "pts": [
+     [
+      65.24,
+      18.58
+     ]
+    ]
+   }
+  }
+ },
+ "12696": {
+  "faction": "H",
+  "id": 12696,
+  "level": 30,
+  "name": "Senani Thunderheart",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1440": {
+    "f": "e",
+    "pts": [
+     [
+      73.78,
+      61.46
+     ]
+    ]
+   }
+  }
+ },
+ "1937": {
+  "faction": "H",
+  "id": 1937,
+  "level": 14,
+  "name": "Apothecary Renferrel",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1421": {
+    "f": "e",
+    "pts": [
+     [
+      42.8,
+      40.86
+     ]
+    ]
+   }
+  },
+  "subName": "Royal Apothecary Society"
+ },
+ "2214": {
+  "faction": "H",
+  "id": 2214,
+  "level": 25,
+  "name": "Deathstalker Lesh",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1424": {
+    "f": "e",
+    "pts": [
+     [
+      20.79,
+      47.4
+     ]
+    ]
+   }
+  }
+ },
+ "2215": {
+  "faction": "H",
+  "id": 2215,
+  "level": 50,
+  "name": "High Executor Darthalia",
+  "rank": 1,
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1416": {
+    "f": "e",
+    "pts": [
+     [
+      61.1,
+      82.1
+     ]
+    ]
+   },
+   "1424": {
+    "f": "e",
+    "pts": [
+     [
+      62.33,
+      20.45
+     ]
+    ]
+   }
+  }
+ },
+ "2216": {
+  "faction": "H",
+  "id": 2216,
+  "level": 35,
+  "name": "Apothecary Lydon",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1416": {
+    "f": "e",
+    "pts": [
+     [
+      60.1,
+      80.7
+     ]
+    ]
+   },
+   "1424": {
+    "f": "e",
+    "pts": [
+     [
+      61.44,
+      19.06
+     ]
+    ]
+   }
+  },
+  "subName": "Royal Apothecary Society"
+ },
+ "2494": {
+  "faction": null,
+  "id": 2494,
+  "level": 40,
+  "name": "Privateer Bloads",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1434": {
+    "f": "e",
+    "pts": [
+     [
+      26.76,
+      76.38
+     ]
+    ]
+   }
+  }
+ },
+ "2616": {
+  "faction": null,
+  "id": 2616,
+  "level": 42,
+  "name": "Privateer Groy",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1445": {
+    "f": "e",
+    "pts": [
+     [
+      68.84,
+      53.22
+     ]
+    ]
+   }
+  }
+ },
+ "267": {
+  "faction": "A",
+  "id": 267,
+  "level": 31,
+  "name": "Clerk Daltry",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1431": {
+    "f": "e",
+    "pts": [
+     [
+      72.54,
+      46.87
+     ]
+    ]
+   }
+  }
+ },
+ "2700": {
+  "faction": "A",
+  "id": 2700,
+  "level": 41,
+  "name": "Captain Nials",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1417": {
+    "f": "e",
+    "pts": [
+     [
+      45.83,
+      47.56
+     ]
+    ]
+   }
+  }
+ },
+ "273": {
+  "faction": "A",
+  "id": 273,
+  "level": 22,
+  "name": "Tavernkeep Smitts",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1431": {
+    "f": "e",
+    "pts": [
+     [
+      73.78,
+      44.49
+     ]
+    ]
+   }
+  }
+ },
+ "2785": {
+  "faction": "AH",
+  "id": 2785,
+  "level": 30,
+  "name": "Theldurin the Lost",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1418": {
+    "f": "e",
+    "pts": [
+     [
+      51.22,
+      76.78
+     ]
+    ]
+   }
+  }
+ },
+ "2786": {
+  "faction": "A",
+  "id": 2786,
+  "level": 30,
+  "name": "Gerrig Bonegrip",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1455": {
+    "f": "e",
+    "pts": [
+     [
+      50.83,
+      5.62
+     ]
+    ]
+   }
+  }
+ },
+ "2787": {
+  "faction": "H",
+  "id": 2787,
+  "level": 60,
+  "name": "Zaruk",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1417": {
+    "f": "e",
+    "pts": [
+     [
+      74.54,
+      35.64
+     ]
+    ]
+   }
+  }
+ },
+ "2909": {
+  "faction": "A",
+  "id": 2909,
+  "level": 40,
+  "name": "Hammertoe Grez",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1418": {
+    "f": "e",
+    "pts": [
+     [
+      37.9,
+      10.59
+     ]
+    ]
+   },
+   "1432": {
+    "f": "e",
+    "pts": [
+     [
+      37.3,
+      85.8
+     ]
+    ]
+   }
+  }
+ },
+ "2912": {
+  "faction": "A",
+  "id": 2912,
+  "level": 40,
+  "name": "Chief Archaeologist Greywhisker",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1457": {
+    "f": "e",
+    "pts": [
+     [
+      31.24,
+      84.51
+     ]
+    ]
+   }
+  },
+  "subName": "Explorers' League"
+ },
+ "2913": {
+  "faction": "A",
+  "id": 2913,
+  "level": 12,
+  "name": "Archaeologist Hollee",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1439": {
+    "f": "e",
+    "pts": [
+     [
+      37.44,
+      41.84
+     ]
+    ]
+   }
+  },
+  "subName": "Explorers' League"
+ },
+ "294": {
+  "faction": "A",
+  "id": 294,
+  "level": 20,
+  "name": "Marshal Haggard",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1429": {
+    "f": "e",
+    "pts": [
+     [
+      84.61,
+      69.38
+     ]
+    ]
+   }
+  }
+ },
+ "3143": {
+  "faction": "H",
+  "id": 3143,
+  "level": 5,
+  "name": "Gornek",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1411": {
+    "f": "e",
+    "pts": [
+     [
+      42.06,
+      68.33
+     ]
+    ]
+   }
+  }
+ },
+ "3144": {
+  "faction": "H",
+  "id": 3144,
+  "level": 20,
+  "name": "Eitrigg",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1454": {
+    "f": "e",
+    "pts": [
+     [
+      34.28,
+      39.35
+     ]
+    ]
+   }
+  }
+ },
+ "3389": {
+  "faction": "H",
+  "id": 3389,
+  "level": 28,
+  "name": "Regthar Deathgate",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1413": {
+    "f": "e",
+    "pts": [
+     [
+      45.34,
+      28.41
+     ]
+    ]
+   }
+  }
+ },
+ "3516": {
+  "faction": "A",
+  "id": 3516,
+  "level": 63,
+  "name": "Arch Druid Fandral Staghelm",
+  "rank": 3,
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1457": {
+    "f": "e",
+    "pts": [
+     [
+      34.81,
+      9.26
+     ]
+    ]
+   }
+  }
+ },
+ "3616": {
+  "faction": "A",
+  "id": 3616,
+  "level": 55,
+  "name": "Onu",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1439": {
+    "f": "e",
+    "pts": [
+     [
+      43.55,
+      76.29
+     ]
+    ]
+   }
+  },
+  "subName": "Ancient of Lore"
+ },
+ "4455": {
+  "faction": "A",
+  "id": 4455,
+  "level": 22,
+  "name": "Red Jack Flint",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1437": {
+    "f": "e",
+    "pts": [
+     [
+      9.96,
+      57.96
+     ]
+    ]
+   }
+  }
+ },
+ "4456": {
+  "faction": "A",
+  "id": 4456,
+  "level": 26,
+  "name": "Fiora Longears",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1445": {
+    "f": "e",
+    "pts": [
+     [
+      66.46,
+      45.15
+     ]
+    ]
+   }
+  }
+ },
+ "5385": {
+  "faction": "A",
+  "id": 5385,
+  "level": 45,
+  "name": "Watcher Mahar Ba",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1419": {
+    "f": "e",
+    "pts": [
+     [
+      67.65,
+      19.17
+     ]
+    ]
+   }
+  }
+ },
+ "5386": {
+  "faction": "A",
+  "id": 5386,
+  "level": 15,
+  "name": "Acolyte Dellis",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1453": {
+    "f": "l",
+    "pts": [
+     [
+      51.4,
+      73.81
+     ]
+    ]
+   }
+  }
+ },
+ "5393": {
+  "faction": "A",
+  "id": 5393,
+  "level": 54,
+  "name": "Quartermaster Lungertz",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1419": {
+    "f": "e",
+    "pts": [
+     [
+      66.52,
+      21.39
+     ]
+    ]
+   }
+  }
+ },
+ "5395": {
+  "faction": "H",
+  "id": 5395,
+  "level": 44,
+  "name": "Felgur Twocuts",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1443": {
+    "f": "e",
+    "pts": [
+     [
+      56.19,
+      59.57
+     ]
+    ]
+   }
+  }
+ },
+ "5396": {
+  "faction": "A",
+  "id": 5396,
+  "level": 42,
+  "name": "Captain Pentigast",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1442": {
+    "f": "e",
+    "pts": [
+     [
+      41.2,
+      85.8
+     ]
+    ]
+   },
+   "1443": {
+    "f": "e",
+    "pts": [
+     [
+      66.66,
+      10.93
+     ]
+    ]
+   }
+  }
+ },
+ "5397": {
+  "faction": "AH",
+  "id": 5397,
+  "level": 44,
+  "name": "Uthek the Wise",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1443": {
+    "f": "e",
+    "pts": [
+     [
+      36.22,
+      79.25
+     ]
+    ]
+   }
+  }
+ },
+ "5464": {
+  "faction": "A",
+  "id": 5464,
+  "level": 29,
+  "name": "Watchmaster Sorigal",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1431": {
+    "f": "e",
+    "pts": [
+     [
+      75.78,
+      46.16
+     ]
+    ]
+   }
+  }
+ },
+ "5888": {
+  "faction": "H",
+  "id": 5888,
+  "level": 10,
+  "name": "Seer Ravenfeather",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1412": {
+    "f": "l",
+    "pts": [
+     [
+      44.35,
+      76.77
+     ]
+    ]
+   }
+  }
+ },
+ "5891": {
+  "faction": "AH",
+  "id": 5891,
+  "level": 15,
+  "name": "Minor Manifestation of Earth",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1411": {
+    "f": "e",
+    "pts": [
+     [
+      44.03,
+      76.2
+     ]
+    ]
+   },
+   "1412": {
+    "f": "l",
+    "pts": [
+     [
+      51.99,
+      80.4
+     ]
+    ]
+   },
+   "1413": {
+    "f": "e",
+    "pts": [
+     [
+      68.2,
+      36.9
+     ]
+    ]
+   },
+   "1426": {
+    "f": "e",
+    "pts": [
+     [
+      24.84,
+      61.86
+     ]
+    ]
+   }
+  }
+ },
+ "6171": {
+  "faction": "A",
+  "id": 6171,
+  "level": 60,
+  "name": "Duthorian Rall",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1453": {
+    "f": "l",
+    "pts": [
+     [
+      50.48,
+      47.49
+     ]
+    ]
+   }
+  }
+ },
+ "6177": {
+  "faction": "AH",
+  "id": 6177,
+  "level": 8,
+  "name": "Narm Faulk",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1426": {
+    "f": "e",
+    "pts": [
+     [
+      78.32,
+      58.09
+     ]
+    ]
+   }
+  }
+ },
+ "6178": {
+  "faction": "A",
+  "id": 6178,
+  "level": 10,
+  "name": "Muiredon Battleforge",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1455": {
+    "f": "e",
+    "pts": [
+     [
+      23.54,
+      8.3
+     ]
+    ]
+   }
+  }
+ },
+ "6181": {
+  "faction": "A",
+  "id": 6181,
+  "level": 30,
+  "name": "Jordan Stilwell",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1426": {
+    "f": "e",
+    "pts": [
+     [
+      52.49,
+      36.92
+     ]
+    ]
+   }
+  }
+ },
+ "7572": {
+  "faction": "AH",
+  "id": 7572,
+  "level": 60,
+  "name": "Fallen Hero of the Horde",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1435": {
+    "f": "e",
+    "pts": [
+     [
+      34.29,
+      66.14
+     ]
+    ]
+   }
+  }
+ },
+ "7724": {
+  "faction": null,
+  "id": 7724,
+  "level": 44,
+  "name": "Senior Surveyor Fizzledowser",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1446": {
+    "f": "e",
+    "pts": [
+     [
+      50.21,
+      27.48
+     ]
+    ]
+   }
+  },
+  "subName": "Gadgetzan Water Co."
+ },
+ "7740": {
+  "faction": "A",
+  "id": 7740,
+  "level": 55,
+  "name": "Gracina Spiritmight",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1457": {
+    "f": "e",
+    "pts": [
+     [
+      41.83,
+      85.62
+     ]
+    ]
+   }
+  }
+ },
+ "7783": {
+  "faction": "AH",
+  "id": 7783,
+  "level": 60,
+  "name": "Loramus Thalipedes",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1447": {
+    "f": "e",
+    "pts": [
+     [
+      60.82,
+      66.35
+     ]
+    ]
+   }
+  }
+ },
+ "8256": {
+  "faction": "A",
+  "id": 8256,
+  "level": 45,
+  "name": "Curator Thorius",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1455": {
+    "f": "e",
+    "pts": [
+     [
+      71.5,
+      15.74
+     ]
+    ]
+   }
+  }
+ },
+ "8392": {
+  "faction": "A",
+  "id": 8392,
+  "level": 45,
+  "name": "Pilot Xiggs Fuselighter",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1447": {
+    "f": "e",
+    "pts": [
+     [
+      77.81,
+      91.4
+     ]
+    ]
+   }
+  }
+ },
+ "8417": {
+  "faction": null,
+  "id": 8417,
+  "level": 46,
+  "name": "Dying Archaeologist",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1427": {
+    "f": "e",
+    "pts": [
+     [
+      41.14,
+      25.56
+     ]
+    ]
+   }
+  }
+ },
+ "8507": {
+  "faction": "A",
+  "id": 8507,
+  "level": 35,
+  "name": "Tymor",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1455": {
+    "f": "e",
+    "pts": [
+     [
+      30.96,
+      4.83
+     ]
+    ]
+   }
+  }
+ },
+ "9080": {
+  "faction": "H",
+  "id": 9080,
+  "level": 58,
+  "name": "Lexlort",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1418": {
+    "f": "e",
+    "pts": [
+     [
+      5.88,
+      47.63
+     ]
+    ]
+   }
+  },
+  "subName": "Kargath Expeditionary Force"
+ },
+ "9082": {
+  "faction": "H",
+  "id": 9082,
+  "level": 55,
+  "name": "Thal'trak Proudtusk",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1418": {
+    "f": "e",
+    "pts": [
+     [
+      3.36,
+      48.06
+     ]
+    ]
+   },
+   "1427": {
+    "f": "e",
+    "pts": [
+     [
+      82.5,
+      39.4
+     ]
+    ]
+   }
+  },
+  "subName": "Kargath Expeditionary Force"
+ },
+ "9136": {
+  "faction": "H",
+  "id": 9136,
+  "level": 56,
+  "name": "Sha'ni Proudtusk",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1428": {
+    "f": "e",
+    "pts": [
+     [
+      79.95,
+      45.4
+     ]
+    ]
+   }
+  }
+ },
+ "9520": {
+  "faction": "H",
+  "id": 9520,
+  "level": 56,
+  "name": "Grark Lorkrub",
+  "rank": 1,
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1428": {
+    "f": "e",
+    "pts": [
+     [
+      40.2,
+      34.24
+     ]
+    ]
+   }
+  }
+ }
+}

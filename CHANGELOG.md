@@ -18,9 +18,25 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
   zones listed; excluding every guide refuses `nothing_to_plan`.
 - `char_guide.py --self-test`: exclusion checks for name folding, ordering,
   relink, dangling links and forfeit math, wired into CI.
+- `quest_endpoints.py --sweep`: classifies every quest in the pack by how its
+  turn-in resolves and names the 1,192 of 5,849 resolvable quests (20.4%) that
+  are handed in outside the zone they are granted in. `--write-fixture`
+  regenerates the CI slice from the current pack.
+- `quest_endpoints.py --self-test` now gates the class, not one instance: 30
+  sampled trap quests from a self-contained fixture
+  (`testing/fixtures/turnin-traps/`), a negative control that reinstates the
+  zone-fallback and fails, a no-spawn case that must resolve to null rather
+  than the quest zone, a determinism check for multi-zone NPCs, and a recipe
+  lint that fails when the planning recipe stops naming the resolver.
+- `turnin` in `quest_endpoints.py` reports `spawn_zones` and `ambiguous`, and
+  picks a multi-zone NPC's zone by lowest zone id instead of dict order.
 
 ### Fixed
 
+- The planning recipe places a turn-in from `quest_endpoints.py`, not from the
+  quest's `zone` field, and says so in a required step (#10). The field is where
+  a quest is granted; prose built from it named the wrong zone for one quest in
+  five.
 - `forge_plan.py` and `next_open_quests.py` moved from `wow-sync` to
   `wow-leveling/router/scripts/gps/` and resolve their inputs the way the rest
   of the toolchain does: the workspace root from `WOW_FOREVER_HOME` or the
