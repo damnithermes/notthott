@@ -59,6 +59,11 @@ the lab. Each is reproducible or fetched; the lab's corpus is pinned by
 
 ## Verification
 
+Repository policy — issues, labels, commits, review and the gates — is in
+[`CONTRIBUTING.md`](CONTRIBUTING.md). Open work is tracked in
+[issues](https://github.com/damnithermes/wow-forever/issues); if it is not an
+issue, it is not tracked.
+
 - `python3 testing/import_stress.py` — 30 importer mutation checks.
 - `python3 wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/tests/golden/douglas-falcon --self-test` — proves the checker fails on planted defects.
 - `python3 testing/portability.py` — no literal home paths, no CRLF-writing text writes.

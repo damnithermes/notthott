@@ -1,0 +1,38 @@
+name: Task
+description: Deferred work with a known shape — debt, a gate to tighten, a data gap, a contract change.
+labels: [debt]
+body:
+  - type: input
+    id: module
+    attributes:
+      label: Module
+      placeholder: wow-sync
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: What done looks like
+      description: The end state, stated so someone else could tell whether it was reached.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why now
+      description: What breaks, slows down, or stays unchecked until this lands.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance
+      description: Commands that must pass, files that must change, numbers that must move.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Constraints and prior art
+      description: Contracts this touches, work already attempted, decisions already made.

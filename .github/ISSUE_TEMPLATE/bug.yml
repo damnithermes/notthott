@@ -1,0 +1,55 @@
+name: Bug
+description: Something produces the wrong result, refuses a valid input, or claims a success it did not have.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Report what happened, with the command and its output. A claim about
+        game data needs the record that settles it, not a recollection.
+  - type: input
+    id: module
+    attributes:
+      label: Module
+      description: Directory name, e.g. wow-sync, wow-leveling, wow-character, wow-auction.
+      placeholder: wow-leveling
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened
+      description: The actual behaviour, including the exact command and its output.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: |
+        The record that settles it: file and line, commit, quest/NPC id, or a
+        command whose output contradicts the current behaviour. "The data says"
+        is only useful with the field named.
+    validations:
+      required: true
+  - type: textarea
+    id: canary
+    attributes:
+      label: How a test would have caught this
+      description: The smallest assertion that fails today and passes after the fix. If none is possible, say why.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before filing
+      options:
+        - label: I checked the record (file, data pack, dump), not memory or a cached screenshot.
+          required: true
+        - label: The output above is from a real run on this machine, not reconstructed.
+          required: true
