@@ -39,9 +39,23 @@ What this refuses:
   upload-no-exec     no file under wow-chat — or the importer's reader — reaches
                      for eval/exec/compile/lupa; a dump is parsed as data only
   tooltip            the tooltip endpoint is a fragment; the item page is not
+  leveling-route     a level alone reaches the route page; no other character's
+                     quest log is borrowed to fill the open-quests half
+  leveling-quests    a supplied character turns the open-quest list on, from that
+                     character's own completed-quests file
+  leveling-refusals  every request refusal is a named code on a rendered page,
+                     and a host with no route model refuses by name too
+  leveling-turnins   turn-ins render from end-NPC spawns; a bad id list is a
+                     named refusal and an unreadable pack is a page, not a crash
+  leveling-golden    the leveling page is byte-identical to the frozen page
   http-smoke         routes answer on a real socket, static files included
   imports            wow-chat imports stdlib and itself, nothing else
   unavailable        a missing read model is a 503, not a traceback
+
+The leveling cases run the real `wow-leveling` CLIs against the committed
+`gps-canary` and `quest-pack-canary` slices, with `NOTTHOTT_HOME` and
+`WOW_FOREVER_POLESTAR_DATA` set per request. The vendored polestar checkout is
+gitignored, so without those slices a clone could only ever test a refusal.
 
 `--self-test` plants one defect per critical case in a throwaway copy and
 requires the case to fail. A gate that cannot be shown to fail guards nothing.
@@ -56,6 +70,7 @@ import argparse
 import ast
 import hashlib
 import json
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -66,6 +81,7 @@ import time
 import traceback
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,12 +89,17 @@ DEFAULT_MODULE = ROOT / "wow-chat"
 DEFAULT_FIXTURE = ROOT / "testing" / "fixtures" / "chat-read-model"
 DEFAULT_CHARACTER_FIXTURE = ROOT / "testing" / "fixtures" / "character-state"
 DEFAULT_DUMP_FIXTURE = ROOT / "testing" / "fixtures" / "dumps" / "HermesAddon-fixture.lua"
+GPS_CANARY = ROOT / "testing" / "fixtures" / "gps-canary"
+QUEST_PACK_CANARY = ROOT / "testing" / "fixtures" / "quest-pack-canary"
 IMPORTER = ROOT / "wow-sync" / "router" / "scripts" / "wow_character_sync.py"
 GOLDEN_ITEM = 868
+GOLDEN_LEVELING = "leveling-48-alliance.html"
 ORDERING_ITEM = 4242
 EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip",
-                    "character-page", "dump-plan", "not-found", "unavailable")
-LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump", "lua"}
+                    "character-page", "dump-plan", "leveling-plan",
+                    "quest-endpoints", "not-found", "unavailable")
+LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
+                 "lua", "leveling"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -779,12 +800,15 @@ def case_upload_no_writes(ctx):
 def case_upload_no_exec(ctx):
     """A dump is data: no reader may reach for eval, an interpreter or lupa.
 
-    The worker sandbox is the test. `wow-chat` may not start a process at all;
-    the importer shells out only to fetch an armory page, never to read a dump,
-    so it is held to the eval/exec/lupa rule and nothing wider.
+    The worker sandbox is the test. A dump reader may not start a process; the
+    single exception is `leveling.py`, which runs the `wow-leveling` CLIs the
+    site is built to dispatch — as argv, never through a shell. The importer
+    shells out only to fetch an armory page, never to read a dump, so it is held
+    to the eval/exec/lupa rule and nothing wider.
     """
     forbidden_calls = {"eval", "exec", "compile", "__import__"}
     interpreter_needles = ("loadstring", "dofile", "import lupa", "from lupa")
+    dispatch_module = "leveling.py"
     violations = []
     targets = [(path, True) for path in sorted(Path(ctx.module_dir).rglob("*.py"))]
     targets.append((IMPORTER, False))
@@ -809,8 +833,11 @@ def case_upload_no_exec(ctx):
                     root = module.split(".")[0]
                     if root == "lupa":
                         violations.append(f"{path.name}:{node.lineno}: imports lupa")
-                    elif is_site and root == "subprocess":
+                    elif is_site and root == "subprocess" \
+                            and path.name != dispatch_module:
                         violations.append(f"{path.name}:{node.lineno}: imports subprocess")
+        if path.name == dispatch_module and "shell=True" in source:
+            violations.append(f"{path.name}: starts a process through a shell")
         for needle in interpreter_needles:
             if needle in source:
                 violations.append(f"{path.name}: contains {needle!r}")
@@ -885,6 +912,18 @@ def case_view_completeness(ctx):
         "item-tooltip": {"item": item},
         "character-page": ctx.character.load("ada-lovelace",
                                            ctx.character_fixture),
+        "leveling-plan": {"level": 48, "faction": "Alliance", "character": None,
+                          "route": {"status": "refused",
+                                    "refused": "quest_state_required", "detail": ""},
+                          "quests": {"status": "refused",
+                                     "refused": "quest_state_required", "detail": ""},
+                          "refusals": [{"code": "quest_state_required",
+                                        "text": "no quest log", "detail": ""}],
+                          "counts": {}, "built_at": ""},
+        "quest-endpoints": {"ids": [3371], "endpoints": [], "unresolved": [],
+                            "refusals": [{"code": "ids_required",
+                                          "text": "no ids", "detail": ""}],
+                            "counts": {}, "built_at": ""},
         "not-found": {"what": "item", "id": 999999, "counts": counts,
                       "built_at": ""},
         "unavailable": {"notice": "gone", "counts": {}, "built_at": ""},
@@ -1009,6 +1048,172 @@ def case_imports(ctx):
         _fail("imports", "stdlib and local modules only", "; ".join(violations))
 
 
+# ---------------------------------------------------------------- leveling
+
+@contextmanager
+def _env(**values):
+    """Set env for one request; the leveling CLIs inherit the process env."""
+    saved = {key: os.environ.get(key) for key in values}
+    try:
+        for key, value in values.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = str(value)
+        yield
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+def _leveling_page(ctx, query=None, **env):
+    with _env(**env):
+        status, _, body, _ = ctx.server.respond("/plan/leveling", query or {},
+                                                ctx.read_db, ctx.read_db)
+    return status, body.decode("utf-8")
+
+
+def _turnins_page(ctx, query=None, **env):
+    with _env(**env):
+        status, _, body, _ = ctx.server.respond("/plan/turnins", query or {},
+                                                ctx.read_db, ctx.read_db)
+    return status, body.decode("utf-8")
+
+
+def case_leveling_route(ctx):
+    """A level alone reaches the route; the quest half refuses by name."""
+    status, text = _leveling_page(ctx, {"level": ["48"]}, NOTTHOTT_HOME=GPS_CANARY)
+    if status != 200:
+        _fail("leveling-route", "200 for a level-only plan", f"{status} {text[:300]}")
+    for needle in ("Leveling plan", "99-canary", "135,100", "2,054,900",
+                   'data-refusal="quest_state_required"'):
+        if needle not in text:
+            _fail("leveling-route", f"{needle!r} on the level-only page", text[:600])
+    # The fixture host holds a dump-backed character named `canary`. A level-only
+    # request must not read it: that would answer a stranger with the operator's
+    # quest log. Its open quests are the proof the log was not consulted.
+    if "900001" in text or "Canary Seeds" in text:
+        _fail("leveling-route",
+              "no other character's quest log on a level-only request",
+              "the fixture character's open quests reached the page")
+    if "Traceback" in text:
+        _fail("leveling-route", "no traceback", text[:400])
+
+
+def case_leveling_quests(ctx):
+    """A supplied character turns the open-quest list on, from its own file."""
+    status, text = _leveling_page(
+        ctx, {"level": ["48"], "character": ["canary"]}, NOTTHOTT_HOME=GPS_CANARY)
+    if status != 200:
+        _fail("leveling-quests", "200 for a plan with a quest log",
+              f"{status} {text[:300]}")
+    for needle in ("Canary Seeds", "Canary Watch", "900001", "900002",
+                   "1 of 3 quests done"):
+        if needle not in text:
+            _fail("leveling-quests", f"{needle!r} in the open-quest list", text[:600])
+    if 'data-refusal="quest_state_required"' in text:
+        _fail("leveling-quests", "no state refusal when a character is supplied",
+              text[:400])
+    # 900003 is the one completed quest; it is done, so it is not open work.
+    if "Canary Proof" in text:
+        _fail("leveling-quests", "completed work is not listed as open",
+              "the completed quest reached the open list")
+
+
+def case_leveling_refusals(ctx):
+    """Every refusal is a named code on a page, never a traceback."""
+    cases = [
+        ({}, {}, 400, "level_required"),
+        ({"level": ["abc"]}, {}, 400, "level_invalid"),
+        ({"level": ["0"]}, {}, 400, "level_invalid"),
+        ({"level": ["61"]}, {}, 400, "level_invalid"),
+        ({"level": ["48"], "faction": ["Neutral"]}, {}, 400, "faction_invalid"),
+        ({"level": ["48"], "character": ["../etc"]}, {}, 400, "character_invalid"),
+        ({"level": ["48"], "faction": ["Horde"]},
+         {"NOTTHOTT_HOME": GPS_CANARY}, 200, "route_faction_unsupported"),
+        ({"level": ["48"], "character": ["ghost"]},
+         {"NOTTHOTT_HOME": GPS_CANARY}, 200, "no_state_folder"),
+    ]
+    with tempfile.TemporaryDirectory(prefix="chat-gate-nohome-") as tmp:
+        cases.append(({"level": ["48"]}, {"NOTTHOTT_HOME": tmp}, 200, "no_route_levels"))
+        for query, env, want_status, code in cases:
+            status, text = _leveling_page(ctx, query, **env)
+            needle = f'data-refusal="{code}"'
+            if status != want_status or needle not in text:
+                _fail("leveling-refusals",
+                      f"{want_status} and {needle} for {query}",
+                      f"{status}; codes on the page: "
+                      f"{[part.split(chr(34))[1] for part in text.split('data-refusal=')[1:]]}"
+                      f" {text[:200]}")
+            if "Traceback" in text:
+                _fail("leveling-refusals", f"no traceback for {query}", text[:400])
+
+
+def case_leveling_turnins(ctx):
+    """Turn-ins render from end-NPC spawns; bad input is a named refusal."""
+    status, text = _turnins_page(
+        ctx, {"ids": ["3371,4726"]},
+        NOTTHOTT_HOME=GPS_CANARY, WOW_FOREVER_POLESTAR_DATA=QUEST_PACK_CANARY)
+    if status != 200:
+        _fail("leveling-turnins", "200 for a turn-in lookup", f"{status} {text[:300]}")
+    for needle in ("Dwarven Justice", "Broodling Essence", "Curator Thorius",
+                   "Dying Archaeologist", "Searing Gorge", "41.14, 25.56"):
+        if needle not in text:
+            _fail("leveling-turnins", f"{needle!r} on the turn-in page", text[:600])
+    if "data-refusal=" in text:
+        _fail("leveling-turnins", "no refusal when the pack answers", text[:400])
+
+    for query, want_status, code in (
+        ({}, 400, "ids_required"),
+        ({"ids": ["abc"]}, 400, "ids_invalid"),
+        ({"ids": ["0"]}, 400, "ids_invalid"),
+        ({"ids": [",".join(str(value) for value in range(1, 27))]}, 400, "ids_too_many"),
+    ):
+        status, text = _turnins_page(ctx, query,
+                                    WOW_FOREVER_POLESTAR_DATA=QUEST_PACK_CANARY)
+        if status != want_status or f'data-refusal="{code}"' not in text:
+            _fail("leveling-turnins", f"{want_status} and {code} for {query}",
+                  f"{status} {text[:300]}")
+
+    # A pack with quests.json but no npcs.json is the checkout's real failure
+    # mode: the tool exits 1 with a message on stderr. It must be a page.
+    with tempfile.TemporaryDirectory(prefix="chat-gate-partial-pack-") as tmp:
+        pack = Path(tmp) / "wow-sync/databases/polestar/data/forever"
+        pack.mkdir(parents=True)
+        (pack / "quests.json").write_text("{}", encoding="utf-8")
+        status, text = _turnins_page(ctx, {"ids": ["3371"]},
+                                    NOTTHOTT_HOME=tmp,
+                                    WOW_FOREVER_POLESTAR_DATA=None)
+        if status != 200 or 'data-refusal="quest_pack_unavailable"' not in text:
+            _fail("leveling-turnins", "200 and quest_pack_unavailable for a "
+                                      "pack with no npcs.json",
+                  f"{status} {text[:400]}")
+        if "Traceback" in text:
+            _fail("leveling-turnins", "no traceback for a partial pack", text[:400])
+
+
+def case_leveling_golden(ctx):
+    """The frozen leveling page, byte for byte."""
+    status, text = _leveling_page(
+        ctx, {"level": ["48"], "character": ["canary"], "faction": ["Alliance"]},
+        NOTTHOTT_HOME=GPS_CANARY)
+    if status != 200:
+        _fail("leveling-golden", "200 for the golden leveling page",
+              f"{status} {text[:300]}")
+    golden = ctx.fixture / "golden" / GOLDEN_LEVELING
+    if not golden.is_file():
+        _fail("leveling-golden", f"a golden at {golden}", "missing")
+    want = golden.read_bytes()
+    got = text.encode("utf-8")
+    if got != want:
+        _fail("leveling-golden", f"byte-identical to {golden.name}",
+              f"sha256 {sha256(got)} != {sha256(want)}",
+              artifact=_artifact(got))
+
+
 CASES = (
     ("search-join", case_search_join),
     ("search-trap", case_search_trap),
@@ -1028,6 +1233,11 @@ CASES = (
     ("upload-bounds", case_upload_bounds),
     ("upload-no-writes", case_upload_no_writes),
     ("upload-no-exec", case_upload_no_exec),
+    ("leveling-route", case_leveling_route),
+    ("leveling-quests", case_leveling_quests),
+    ("leveling-refusals", case_leveling_refusals),
+    ("leveling-turnins", case_leveling_turnins),
+    ("leveling-golden", case_leveling_golden),
     ("view-completeness", case_view_completeness),
     ("tooltip", case_tooltip),
     ("http-smoke", case_http_smoke),
@@ -1091,14 +1301,26 @@ def load_context(module_dir, fixture, character_fixture=None):
 
 
 def write_golden(ctx):
+    golden_dir = ctx.fixture / "golden"
+    golden_dir.mkdir(parents=True, exist_ok=True)
     status, _, body, _ = ctx.server.respond(f"/item/{GOLDEN_ITEM}", {},
                                          ctx.read_db, ctx.read_db)
     if status != 200:
-        print(f"FAIL write-golden: status {status}")
+        print(f"FAIL write-golden: item status {status}")
         return 1
-    golden_dir = ctx.fixture / "golden"
-    golden_dir.mkdir(parents=True, exist_ok=True)
     path = golden_dir / f"item-{GOLDEN_ITEM}.html"
+    path.write_bytes(body)
+    print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
+    # The leveling golden renders the committed gps-canary slice, never the
+    # operator's character or the vendored polestar checkout.
+    status, text = _leveling_page(
+        ctx, {"level": ["48"], "character": ["canary"], "faction": ["Alliance"]},
+        NOTTHOTT_HOME=GPS_CANARY)
+    if status != 200:
+        print(f"FAIL write-golden: leveling status {status} {text[:200]}")
+        return 1
+    body = text.encode("utf-8")
+    path = golden_dir / GOLDEN_LEVELING
     path.write_bytes(body)
     print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
     return 0
@@ -1301,8 +1523,40 @@ def self_test(module_dir, fixture, character_fixture=None):
                "    reputations = None")
         code, output = _run_child(module_copy, fixture, "character-reputation-file",
                                   character_fixture)
-        failures += _expect_red("reputation-file canary", code, output,
-                                "character-reputation-file")
+        failures += expect_red("reputation-file canary", code, output,
+                               "character-reputation-file")
+
+        # 13. Drop the refusal blocks from the leveling page: a refusal must be
+        #     a named code on the page, so leveling-route must go red when the
+        #     `quest_state_required` notice disappears.
+        module_copy = tmp / "module-norefusal"
+        shutil.copytree(module_dir, module_copy)
+        # The copy needs the wow-leveling CLIs beside it: leveling.py resolves
+        # them from the checkout that ships wow-chat, and the canaries run them.
+        (module_copy / "wow-leveling").symlink_to(ROOT / "wow-leveling",
+                                                  target_is_directory=True)
+        _plant(module_copy, "view.py",
+               '    for refusal in document.get("refusals") or []:\n'
+               '        blocks.append({"kind": "refusal", "code": refusal.get("code"),',
+               '    for refusal in ():\n'
+               '        blocks.append({"kind": "refusal", "code": refusal.get("code"),')
+        code, output = _run_child(module_copy, fixture, "leveling-route",
+                                  character_fixture)
+        failures += expect_red("leveling-refusal canary", code, output,
+                               "leveling-route")
+
+        # 14. Drop the quest-id bound: leveling-turnins must go red, or a visitor
+        #     could hand the subprocess an unbounded id list.
+        module_copy = tmp / "module-noidcap"
+        shutil.copytree(module_dir, module_copy)
+        (module_copy / "wow-leveling").symlink_to(ROOT / "wow-leveling",
+                                                  target_is_directory=True)
+        _plant(module_copy, "server.py",
+               "    if len(ids) > leveling.MAX_QUEST_IDS:", "    if False:")
+        code, output = _run_child(module_copy, fixture, "leveling-turnins",
+                                  character_fixture)
+        failures += expect_red("quest-id bound canary", code, output,
+                               "leveling-turnins")
 
     if failures:
         print(f"FAIL self-test: {failures} canary/canaries not caught")

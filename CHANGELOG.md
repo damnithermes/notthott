@@ -11,6 +11,33 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The leveling site slice.** Two routes reach `wow-leveling` from a visit, by
+  subprocess over the module's documented CLI and JSON, never by import:
+  `/plan/leveling?level=N[&faction=F][&character=SLUG]` (schema `leveling-plan`)
+  prices the forward route with `gps/forge_plan.py` and, when a quest log is
+  supplied, lists the open quest work per guide with `gps/next_open_quests.py`;
+  `/plan/turnins?ids=1,2` (schema `quest-endpoints`) resolves acceptance and
+  hand-in NPCs with `quest_endpoints.py`. A level alone is enough for the route;
+  the open-quest half refuses as `quest_state_required` rather than borrowing the
+  host's most-progressed character, because the armory has no quest log. Every
+  refusal is a named code on a rendered page — `level_*`, `faction_*`,
+  `character_invalid`, `route_faction_unsupported`, `no_route_levels`,
+  `no_state_folder`, `quest_pack_unavailable`, `leveling_tool_*`, `ids_*` — and
+  a request-level refusal is a 400. `char_guide.py` stays out: it needs Node and
+  writes a guide folder, and the site's request path writes nothing.
+  `testing/chat_gates.py` grows five cases plus a second golden page
+  (`leveling-48-alliance.html`, rendered from the committed `gps-canary` slice)
+  and two planted-defect canaries; `wow-chat/CAPABILITIES.md` moves three
+  leveling rows from `not-yet` to `shipped`.
+- `testing/portability.py` now allows a module to name a neighbour's documented
+  CLI when it is a pure dispatcher (`import subprocess`, `sys.executable`, and
+  no file opened), and still fails a module that reads a neighbour's data by
+  path. The self-test plants both shapes: the dispatcher must pass, the reader
+  must fail.
+- `testing/capability_gate.py` plants its "not-yet row with no card id" defect by
+  stripping card ids from the manifest instead of matching one row's text, so
+  the canary stops breaking when that row ships. Its route probes gain `level`
+  and `ids` fixture values.
 - **The dump's reputation table is persisted.** `wow_character_sync.py --dump`
   now writes `wow-character/<slug>/<given>-reputations.json`, so a consumer
   reads standings from a file instead of the state report, which nothing may

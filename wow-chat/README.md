@@ -33,6 +33,18 @@ repository root). Override with `--read-db` and `--db`.
   class, realm, completed quests, capture time. Nothing is stored and no file is
   written; the reader has no `eval` and no interpreter. `DUMP-UPLOAD.md` is the
   contract — caps, refusal codes, and what the gate holds it to.
+- **Leveling plan** — `/plan/leveling?level=48` prices the forward route from a
+  level alone: the released guide chain with its XP cost, read from
+  `wow-leveling`'s `gps/forge_plan.py` over a subprocess. Add
+  `&character=<slug>` and `gps/next_open_quests.py` lists the quests that
+  character has not completed, per guide, tagged startable or not. Without a
+  quest log the open-quest half is a named `quest_state_required` refusal, never
+  another character's completed set: the armory has no quest log, and only an
+  addon dump import writes one.
+- **Turn-in locations** — `/plan/turnins?ids=3371,4726` resolves where each
+  quest is accepted and where it is actually handed in, from end-NPC spawns.
+  The hand-in zone can differ from the quest's own zone, which is the whole
+  point: the quest's `zone` is where it is granted.
 - **Character page** — `/character/<slug>` reads one `wow-character/<slug>/`
   state folder through `wow-character/STATE-CONTRACT.md`: professions and skills
   with their tier, reputations when a producer persisted them, and the quest log
@@ -49,12 +61,14 @@ as `not-yet` beside the card that will build them.
 
 ```bash
 python3 testing/chat_gates.py --self-test   # every planted defect must fail
-python3 testing/chat_gates.py               # search, view, item, character, upload
+python3 testing/chat_gates.py               # search, view, item, character, upload, leveling
 python3 testing/chat_gates.py --live        # optional: search the live read model
 
 python3 testing/capability_gate.py --self-test  # six planted defects must fail
 python3 testing/capability_gate.py              # manifest → schema id + route
 ```
 
-The golden page is `testing/fixtures/chat-read-model/golden/item-868.html`.
-Changing it is a deliberate change: run `--write-golden`, then review the diff.
+The golden pages are `testing/fixtures/chat-read-model/golden/item-868.html` and
+`leveling-48-alliance.html` (the leveling page renders the committed
+`testing/fixtures/gps-canary` slice, not the operator's character). Changing one
+is a deliberate change: run `--write-golden`, then review the diff.

@@ -1,8 +1,8 @@
 # CAPABILITIES — what a visit can reach
 
 This file is the enumeration the repository was missing. A phase-2 roadmap named
-the site, the auction and identity, and forgot `wow-leveling` — which owns three
-of the rows below (four entry points). Nothing enumerated what a visit could reach, so every
+the site, the auction and identity, and forgot `wow-leveling` — which owns four
+of the rows below. Nothing enumerated what a visit could reach, so every
 roadmap and every handler set was free to forget a module on its own.
 
 `testing/capability_gate.py` reads this file and fails CI when a row's schema id
@@ -31,9 +31,10 @@ Columns:
 | search items, quests and NPCs | wow-sync | `wow-sync/router/scripts/wow_read_build.py` builds the read model the search reads | `search-results` | `/search?q={q}` | shipped |
 | item detail — stats, drops, vendors, quests, crafted | wow-chat | `wow-chat/search.py` item() and item_sources() over wow_forever.db | `item-page` | `/item/{id}` | shipped |
 | item hover card | wow-chat | `wow-chat/view.py` item_tooltip() over the same item document | `item-tooltip` | `/item/{id}/tooltip` | shipped |
-| leveling chain, "what next at 43" | wow-leveling | `wow-leveling/router/scripts/char_guide.py` | — | — | not-yet (t_33a40b9a) |
-| turn-in locations | wow-leveling | `wow-leveling/router/scripts/quest_endpoints.py` | — | — | not-yet (t_33a40b9a) |
-| route and open quests by level | wow-leveling | `wow-leveling/router/scripts/gps/forge_plan.py`, `wow-leveling/router/scripts/gps/next_open_quests.py` | — | — | not-yet (t_33a40b9a) |
+| leveling chain, "what next at 43" | wow-leveling | `wow-leveling/router/scripts/gps/forge_plan.py` — the level-ordered chain and its exact XP cost | `leveling-plan` | `/plan/leveling?level={level}` | shipped |
+| turn-in locations | wow-leveling | `wow-leveling/router/scripts/quest_endpoints.py` | `quest-endpoints` | `/plan/turnins?ids={ids}` | shipped |
+| route and open quests by level | wow-leveling | `wow-leveling/router/scripts/gps/forge_plan.py`, `wow-leveling/router/scripts/gps/next_open_quests.py` | `leveling-plan` | `/plan/leveling?level={level}&character={slug}` | shipped |
+| a drafted guide from a character's state | wow-leveling | `wow-leveling/router/scripts/char_guide.py` — needs Node and writes a guide folder, so it is not on a request path | — | — | not-yet (t_c03c2586) |
 | purse plan, "what should I craft with 500g" | wow-auction | `wow-auction/router/scripts/auction_plan.py` | — | — | not-yet (t_3ab11394) |
 | per-craft margins | wow-auction | `wow-auction/router/scripts/all_recipe_flips.py` | — | — | not-yet (t_dded53ac) |
 | flip scan and vendor watch | wow-auction | `wow-auction/router/scripts/wow_blizzard_flip_scan.py`, `wow-auction/router/scripts/wow_vendor_watch.py` | — | — | not-yet (t_dded53ac) |
@@ -80,9 +81,19 @@ roadmap.
   time and `.lastsynced` is the import time; a page that dates the capture with
   `.lastsynced` calls a week-old dump fresh, which is why the gate asserts both
   labels separately.
-- `char_guide.py` shells out to `node tools/polestar.js`, so dispatching leveling
-  means the host runs Node and has the polestar checkout. `quest_endpoints.py`
-  and `gps/next_open_quests.py` are the Python-only subset.
+- The leveling rows dispatch the `wow-leveling` CLIs by subprocess and read their
+  JSON; no module imports a neighbour. What shipped needs Python plus the
+  polestar checkout (`wow-leveling/router/polestar/polestar`, gitignored) for
+  `data/route-levels.json`, the guides and `forever-db/data/quest.jsonl`. It
+  does **not** need Node.
+- `char_guide.py` is the one leveling entry point with no route: it shells out
+  to `node tools/polestar.js` **and** writes `wow-leveling/out/<slug>/`, and a
+  request path that writes is outside this module's contract. It stays `not-yet`
+  on its own card rather than being smuggled in as a read.
+- A leveling page answers a level-only request with the route and a named
+  `quest_state_required` refusal for the open-quest half. `next_open_quests.py`
+  with no `--char` picks the host's most-progressed state folder; the site never
+  does that, because an operator's quest log is not a visitor's.
 - Alliance Normal house 111 is one operator's economy, not a constraint on the
   tool. Route handlers must keep market identity in settings, never literals.
 - The upload is the only route that takes input from a stranger. It parses the

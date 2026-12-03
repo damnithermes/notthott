@@ -727,12 +727,191 @@ def unavailable(document):
     ]
 
 
+def _num(value, fallback="—"):
+    return f"{value:,}" if isinstance(value, int) else (
+        f"{value}" if isinstance(value, float) else fallback)
+
+
+def _leveling_subhead(document):
+    bits = []
+    if document.get("faction"):
+        bits.append(document["faction"])
+    if isinstance(document.get("level"), int):
+        bits.append(f"level {document['level']}")
+    if document.get("character"):
+        bits.append(f"quest log: {document['character']}")
+    return " · ".join(bits) or "level unknown"
+
+
+def _route_blocks(document):
+    route = document.get("route") or {}
+    if route.get("status") != "ok":
+        return []
+    chain = route.get("chain") or []
+    level = document.get("level")
+    blocks = [{
+        "kind": "section",
+        "title": f"Forward route from level {level}",
+        "columns": ["Guide", "Arrive", "Exit", "XP through those levels"],
+        "rows": [
+            [_cell(row["guide"]), _cell(_num(row.get("arrival"))),
+             _cell(_num(row.get("exit"))), _cell(_num(row.get("xp_in_levels")))]
+            for row in chain
+        ],
+    }]
+    if not chain:
+        blocks.append({"kind": "notice",
+                       "text": "No guide in the released route model lies ahead of "
+                               "this level: the chain is finished."})
+    xp = route.get("xp_needed_to_60")
+    if isinstance(xp, int):
+        text = f"{xp:,} XP to level 60 on the 1.12 ladder (exact)."
+        if route.get("hours_reason"):
+            text += f" Hours: not available — {route['hours_reason']}"
+        blocks.append({"kind": "prose", "title": "XP to 60", "text": text})
+    confidence = route.get("confidence") or {}
+    if confidence:
+        blocks.append({
+            "kind": "prose",
+            "title": "How exact this is",
+            "text": " · ".join(f"{key}: {value}" for key, value in
+                               (("pathway", confidence.get("pathway")),
+                                ("xp", confidence.get("xp")),
+                                ("hours", confidence.get("hours"))) if value),
+        })
+    return blocks
+
+
+def _quest_blocks(document):
+    quests = document.get("quests") or {}
+    if quests.get("status") != "ok":
+        return []
+    blocks = []
+    guides = quests.get("guides") or []
+    if not guides:
+        blocks.append({"kind": "notice",
+                       "text": "No open quest work in the forward chain for this "
+                               "character: every startable quest is already done."})
+    for guide in guides:
+        rows = [
+            [_cell(row.get("title")), _cell(row.get("id")),
+             _cell(f"Level {row['level']}" if row.get("level") else ""),
+             _cell("yes" if row.get("startable") else "no")]
+            for row in guide.get("open") or []
+        ]
+        blocks.append({
+            "kind": "section",
+            "title": f"{guide['guide']} — {guide.get('done', 0)} of "
+                     f"{guide.get('total', 0)} quests done",
+            "columns": ["Quest", "Quest id", "Level", "Startable now"],
+            "rows": rows,
+        })
+    cleared = quests.get("cleared") or []
+    if cleared:
+        blocks.append({"kind": "notice",
+                       "text": "Cleared (every quest done, do not route there): "
+                               + ", ".join(cleared)})
+    missing = quests.get("missing_guides") or []
+    if missing:
+        blocks.append({"kind": "notice",
+                       "text": "No guide file in this checkout for: "
+                               + ", ".join(missing)})
+    return blocks
+
+
+def leveling_plan(document):
+    """The route by level, and open quest work when a quest log was supplied."""
+    title = "Leveling plan — Notthott"
+    blocks = [{
+        "kind": "page",
+        "title": title,
+        "heading": "Leveling plan",
+        "subhead": _leveling_subhead(document),
+    }]
+    for refusal in document.get("refusals") or []:
+        blocks.append({"kind": "refusal", "code": refusal.get("code"),
+                       "text": refusal.get("text"), "detail": refusal.get("detail")})
+    blocks.extend(_route_blocks(document))
+    blocks.extend(_quest_blocks(document))
+    blocks.append({"kind": "footer", "lines": [
+        "Route and quest work: wow-leveling's gps/forge_plan.py and "
+        "gps/next_open_quests.py, read as JSON. The site runs them; it never "
+        "imports them.",
+        "The armory has no quest log. Open quests need a completed-quests file "
+        "from an addon dump import, and this page never borrows another "
+        "character's log to fill the gap.",
+        "A reading, not a draft: char_guide.py is not run here, so no guide "
+        "folder is written.",
+        "Data from the WoW Forever database. Not affiliated with Blizzard "
+        "Entertainment.",
+    ]})
+    return blocks
+
+
+def _where(endpoint):
+    if not endpoint:
+        return "—"
+    bits = [endpoint.get("name") or "?"]
+    zone = endpoint.get("zone")
+    point = endpoint.get("point")
+    if zone and point:
+        bits.append(f"{zone} ({point[0]}, {point[1]})")
+    elif zone:
+        bits.append(zone)
+    return " — ".join(bits)
+
+
+def quest_endpoints(document):
+    """Where each quest is accepted, and where it is actually handed in."""
+    blocks = [{
+        "kind": "page",
+        "title": "Turn-in locations — Notthott",
+        "heading": "Turn-in locations",
+        "subhead": "where a quest is accepted, and where it is handed in",
+    }]
+    for refusal in document.get("refusals") or []:
+        blocks.append({"kind": "refusal", "code": refusal.get("code"),
+                       "text": refusal.get("text"), "detail": refusal.get("detail")})
+    rows = [
+        [_cell(row.get("title")), _cell(f"Level {row['level']}" if row.get("level") else ""),
+         _cell(_where(row.get("accept"))), _cell(_where(row.get("turnin"))),
+         _cell("yes" if row.get("zone_differs") else "no")]
+        for row in document.get("endpoints") or []
+    ]
+    if rows:
+        blocks.append({
+            "kind": "section",
+            "title": "Acceptance and hand-in",
+            "columns": ["Quest", "Level", "Accepted by", "Handed in to",
+                        "Hand-in zone differs"],
+            "rows": rows,
+        })
+    elif not document.get("refusals"):
+        blocks.append({"kind": "notice",
+                       "text": "No quest id resolved against this host's data pack."})
+    for row in document.get("unresolved") or []:
+        blocks.append({"kind": "notice",
+                       "text": f"Quest {row.get('id')} unresolved: {row.get('error')}"})
+    blocks.append({"kind": "footer", "lines": [
+        "Hand-in location comes from the quest's end NPC spawns, not from the "
+        "quest's own zone: a quest granted in one zone can be handed in in "
+        "another.",
+        "wow-leveling's quest_endpoints.py, read as JSON. This page keeps no "
+        "state.",
+        "Data from the WoW Forever polestar data pack. Not affiliated with "
+        "Blizzard Entertainment.",
+    ]})
+    return blocks
+
+
 SCHEMAS = {
     "search-results": search_results,
     "item-page": item_page,
     "item-tooltip": item_tooltip,
     "character-page": character_page,
     "dump-plan": dump_plan,
+    "leveling-plan": leveling_plan,
+    "quest-endpoints": quest_endpoints,
     "not-found": not_found,
     "unavailable": unavailable,
 }

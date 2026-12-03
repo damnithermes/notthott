@@ -45,6 +45,16 @@ MODULES = ("wow-sync", "wow-leveling", "wow-character", "wow-auction", "wow-assi
 CROSS_MODULE = re.compile(
     r"""["'][^"']*?(wow-(?:sync|leveling|character|auction|assistant))/router/""")
 
+# A module may *invoke* a neighbour's documented CLI — AGENTS.md names "the
+# runner's JSON and exit codes" as the contract — but it may not read the
+# neighbour's files. So the exemption is narrow and behavioural: a file that
+# starts a process (`import subprocess`, `sys.executable`) and opens nothing
+# (`open(`, `.read_text(`, `.read_bytes(`, `sqlite3.connect(`) may name an entry
+# point. `wow-chat/leveling.py` is the worked example; the self-test plants both
+# a dispatcher that must pass and a reader that must still fail.
+DISPATCH_TOKENS = ("import subprocess", "sys.executable")
+READER_TOKENS = ("open(", ".read_text(", ".read_bytes(", "sqlite3.connect(")
+
 
 def python_files(root):
     for rel in PIPELINE:
@@ -71,12 +81,13 @@ def check_line_endings(violations, root):
 
 
 def check_module_boundaries(violations, root):
-    """A module may not reach into another module's router/.
+    """A module may not reach into another module's router/ by path.
 
     The harness (testing/) is exempt: invoking a module's CLI is its job, and the
     path literals in this file describe where those CLIs live. Real violations
-    are module code embedding a neighbour's path, which is what the data/ move
-    is meant to remove.
+    are module code embedding a neighbour's path for its data, which is what the
+    data/ move is meant to remove. A dispatcher that runs a documented CLI and
+    opens no file is the one exception (see DISPATCH_TOKENS).
     """
     for path in python_files(root):
         if path.name == "portability.py":
@@ -84,9 +95,12 @@ def check_module_boundaries(violations, root):
         owner = next((m for m in MODULES if m in path.parts), None)
         if owner is None:
             continue
-        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        text = path.read_text(encoding="utf-8")
+        dispatch = (all(token in text for token in DISPATCH_TOKENS)
+                    and not any(token in text for token in READER_TOKENS))
+        for lineno, line in enumerate(text.splitlines(), 1):
             found = CROSS_MODULE.search(line)
-            if found and found.group(1) != owner:
+            if found and found.group(1) != owner and not dispatch:
                 violations.append(
                     f"{path.relative_to(root)}:{lineno}: reaches into {found.group(1)}/router")
 
@@ -133,9 +147,29 @@ def _self_test_tree(base):
     # 1. A literal home path.
     plant("wow-leveling/router/scripts/leaky.py",
           'STATE = "' + UNIX_HOME + 'operator/state"\n', "literal home path")
-    # 2. A module reaching into a neighbour's router/.
+    # 2. A module reaching into a neighbour's router/ by path for data.
     plant("wow-sync/router/scripts/cross.py",
           'PACK = "wow-leveling/router/polestar/polestar/data"\n', "reaches into wow-leveling/router")
+    # 2b. A dispatcher that runs a neighbour's documented CLI and opens nothing
+    #     is allowed: the contract is the runner's JSON and exit codes.
+    plant("wow-chat/leveling.py",
+          "import subprocess\n"
+          "import sys\n"
+          "TOOLS = {'plan': 'wow-leveling/router/scripts/gps/forge_plan.py'}\n"
+          "def run(name, args):\n"
+          "    return subprocess.run([sys.executable, TOOLS[name], *args])\n", None)
+    # 2c. The same shape minus the bar on reading: a dispatcher that also reads
+    #     the neighbour's data is the violation the exemption must not cover.
+    plant("wow-chat/reader.py",
+          "import subprocess\n"
+          "import sys\n"
+          "from pathlib import Path\n"
+          "PACK = 'wow-leveling/router/polestar/polestar/data/route-levels.json'\n"
+          "def read():\n"
+          "    return Path(PACK).read_text(encoding='utf-8')\n"
+          "def run(name, args):\n"
+          "    return subprocess.run([sys.executable, name, *args])\n",
+          "reaches into wow-leveling/router")
     # 3. CRLF in a committed guide.
     plant("wow-leveling/tests/golden/crlf.guide",
           b"# guide\r\nstep one\r\n", "CRLF line endings")

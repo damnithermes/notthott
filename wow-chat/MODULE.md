@@ -27,6 +27,11 @@ in this module yet.
   no interpreter, every cap enforced while reading.
 - `dump.py` — a visitor's dump read as data: body cap, form part, character
   plan. It writes nothing and keeps nothing.
+- `leveling.py` — dispatch to the `wow-leveling` CLIs (`gps/forge_plan.py`,
+  `gps/next_open_quests.py`, `quest_endpoints.py`) by subprocess, argv only, and
+  turn their JSON into documents. A tool's named refusal is a value here, never
+  an exception. It never imports a neighbour and never drafts a guide: the
+  drafter (`char_guide.py`) writes and needs Node, so the site does not run it.
 - `CAPABILITIES.md` — every capability a visit can reach, with its schema id,
   route and honest status. `testing/capability_gate.py` is why it stays true.
 - `static/` — CSS and the hover tooltip.

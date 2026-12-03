@@ -21,6 +21,7 @@ from render import html as html_render
 
 import character
 import dump
+import leveling
 import lua
 
 MODULE_DIR = Path(__file__).resolve().parent
@@ -164,6 +165,92 @@ def unavailable_response(kind="read model"):
                  _render("unavailable", document))
 
 
+def _one(query, name):
+    """The single non-empty value of a query parameter, or None."""
+    values = query.get(name) or []
+    if not values:
+        return None
+    value = values[0].strip()
+    return value or None
+
+
+def _http_level(raw):
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return value if leveling.MIN_LEVEL <= value <= leveling.MAX_LEVEL else None
+
+
+def leveling_plan_response(query):
+    """The forward route by level; open quest work only when a log was supplied.
+
+    A refusal about the *request* (no level, a level that is not 1-60) is a 400
+    with a named code. A refusal about the *host* (no route model, no quest
+    state, no tool) is still a rendered page: the request was answerable, the
+    answer says which part could not be built and why.
+    """
+    raw = _one(query, "level")
+    if raw is None:
+        return _html(HTTPStatus.BAD_REQUEST,
+                     _render("leveling-plan",
+                             leveling.leveling_refusal("level_required")))
+    level = _http_level(raw)
+    if level is None:
+        return _html(HTTPStatus.BAD_REQUEST,
+                     _render("leveling-plan",
+                             leveling.leveling_refusal("level_invalid", level=raw)))
+    faction = _one(query, "faction") or "Alliance"
+    if faction not in leveling.LEGAL_FACTIONS:
+        return _html(HTTPStatus.BAD_REQUEST,
+                     _render("leveling-plan",
+                             leveling.leveling_refusal("faction_invalid", level=level)))
+    slug = _one(query, "character")
+    if slug is not None and not character.valid_slug(slug):
+        return _html(HTTPStatus.BAD_REQUEST,
+                     _render("leveling-plan",
+                             leveling.leveling_refusal("character_invalid",
+                                                       level=level, faction=faction)))
+    document = leveling.plan(level, faction, slug)
+    return _html(HTTPStatus.OK, _render("leveling-plan", document))
+
+
+def _http_ids(raw):
+    """(ids, None) or (None, refusal code)."""
+    if raw is None:
+        return None, "ids_required"
+    ids = []
+    for token in raw.replace(" ", "").split(","):
+        if not token:
+            continue
+        if not token.isdigit():
+            return None, "ids_invalid"
+        value = int(token)
+        if value <= 0:
+            return None, "ids_invalid"
+        if value not in ids:
+            ids.append(value)
+    if not ids:
+        return None, "ids_required"
+    if len(ids) > leveling.MAX_QUEST_IDS:
+        return None, "ids_too_many"
+    return ids, None
+
+
+def turnins_response(query):
+    ids, code = _http_ids(_one(query, "ids"))
+    if code is not None:
+        return _html(HTTPStatus.BAD_REQUEST,
+                     _render("quest-endpoints", leveling.turnin_refusal(code)))
+    try:
+        document = leveling.turnins(ids)
+    except leveling.Refusal as refusal:
+        # The request was valid; the host could not answer it. A rendered page
+        # that names the code, never a traceback.
+        document = leveling.turnin_refusal(refusal.code, refusal.detail, ids)
+    return _html(HTTPStatus.OK, _render("quest-endpoints", document))
+
+
 def static_response(name):
     content_type = STATIC_TYPES.get(name)
     if content_type is None:
@@ -199,6 +286,14 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         return upload_form_response()
     if path.startswith("/static/"):
         return static_response(path[len("/static/"):])
+    if path == "/plan" or path == "/plan/":
+        return _html(HTTPStatus.NOT_FOUND,
+                     _render("not-found", {"what": "page", "id": None,
+                                           "counts": {}, "built_at": ""}))
+    if path == "/plan/leveling":
+        return leveling_plan_response(query)
+    if path == "/plan/turnins":
+        return turnins_response(query)
     if path == "/character" or path == "/character/":
         return _html(HTTPStatus.NOT_FOUND,
                      _render("not-found", {"what": "page", "id": None,

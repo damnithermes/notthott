@@ -50,8 +50,10 @@ PY_PATH = re.compile(r"[A-Za-z0-9_./-]+\.py")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 # Fixture values the probe substitutes for route templates. They resolve against
 # the committed fixtures, which is what CI has: the chat read model for `id` and
-# `q`, a character state folder for `slug`.
-PROBES = {"id": "868", "q": "thunder", "slug": "ada-lovelace"}
+# `q`, a character state folder for `slug`, and the `gps-canary` / `quest-pack-canary`
+# slices for a level and a quest id.
+PROBES = {"id": "868", "q": "thunder", "slug": "ada-lovelace",
+          "level": "48", "ids": "3371"}
 
 
 # ---------------------------------------------------------------- parsing
@@ -308,6 +310,21 @@ def _drop_rows(root, filename, needle):
     path.write_text("".join(kept), encoding="utf-8", newline="")
 
 
+def _strip_card_ids(root, filename):
+    """Remove every `t_<8 hex>` from a copy of the manifest.
+
+    Row-independent on purpose: a canary that plants a defect by matching one
+    row's exact text breaks the day that row ships, which is a test failing for
+    a reason unrelated to the gate.
+    """
+    path = root / filename
+    text = path.read_text(encoding="utf-8")
+    stripped, count = CARD_ID.subn("", text)
+    if count == 0:
+        raise SystemExit("self-test: cannot plant defect, no card id in the manifest")
+    path.write_text(stripped, encoding="utf-8", newline="")
+
+
 def _run_child(root):
     command = [sys.executable, str(Path(__file__).resolve()), "--root", str(root)]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
@@ -355,8 +372,7 @@ def self_test():
 
         # 3. A not-yet row with no card id.
         root = _build_tree(tmp / "card")
-        _plant(root, "wow-chat/CAPABILITIES.md",
-               "| — | — | not-yet (t_33a40b9a) |", "| — | — | not-yet |")
+        _strip_card_ids(root, "wow-chat/CAPABILITIES.md")
         failures += _expect_red("card-canary", root, "not-yet-cards")
 
         # 4. A whole module dropped: the wow-leveling rows are gone.

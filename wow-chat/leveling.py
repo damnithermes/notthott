@@ -1,0 +1,331 @@
+"""leveling.py — dispatch the wow-leveling CLIs and shape their JSON as documents.
+
+The site reaches `wow-leveling` the only way the module rules allow: it runs the
+module's documented command line in a subprocess and reads the JSON it prints.
+Nothing here imports a neighbour, opens its data files, or knows where a guide
+lives; `wow-leveling/router/README.md` and each script's `__main__` contract are
+the interface.
+
+Three contracts shape this file:
+
+* A tool refuses with exit 3 and a `{"ok": false, "refused": "<code>",
+  "detail": "..."}` body, so a refusal is a value here and never an exception.
+* `char_guide.py` is deliberately not dispatched. It shells out to Node and
+  writes a guide folder, and a request path that writes is outside this module's
+  contract. The route below is `forge_plan.py`'s chain, which reads.
+* The armory has no quest log. `next_open_quests.py` refuses without a
+  completed-quests file, so a visitor who supplies only a level gets the route
+  plus a `quest_state_required` refusal that names the missing input. It is
+  never filled from whichever state folder this host happens to hold: an
+  operator's quest log is not a visitor's.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import character
+import search
+
+# Repo-relative entry points, per `wow-leveling/router/README.md`. The code
+# resolves from the checkout that ships `wow-chat` — one tree, one set of
+# scripts — while the data each tool reads follows `NOTTHOTT_HOME`, exactly as
+# the tools themselves resolve it.
+CHECKOUT = Path(__file__).resolve().parents[1]
+TOOLS = {
+    "forge_plan": "wow-leveling/router/scripts/gps/forge_plan.py",
+    "next_open_quests": "wow-leveling/router/scripts/gps/next_open_quests.py",
+    "quest_endpoints": "wow-leveling/router/scripts/quest_endpoints.py",
+}
+
+MIN_LEVEL = 1
+MAX_LEVEL = 60
+# A validation vocabulary, legal for every player — not a setting. The request
+# layer decides which one a visitor is; this tuple only says what is a faction.
+LEGAL_FACTIONS = ("Alliance", "Horde")
+
+MAX_QUEST_IDS = 25
+TOOL_TIMEOUT = 20          # seconds; every tool answers in well under one
+DETAIL_LIMIT = 600
+CODE = re.compile(r"[a-z][a-z0-9_]*")
+
+SITE = {
+    "level_required": "A level is required: /plan/leveling?level=<1-60>.",
+    "level_invalid": "The level must be a whole number from 1 to 60.",
+    "faction_invalid": "The faction must be Alliance or Horde.",
+    "character_invalid": "A character is a lowercase first-last slug.",
+    "route_faction_unsupported":
+        "The route tool in this checkout reads the Alliance chain only; it "
+        "has no flag for the other faction.",
+    "quest_state_required":
+        "No quest log was supplied. The armory has no quest log, and only an "
+        "addon dump import writes a completed-quests file, so open quests "
+        "cannot be answered from a level alone. The route below is complete.",
+    "leveling_tool_missing":
+        "This host has no wow-leveling command line at the repository root, so "
+        "the plan cannot be built here.",
+    "leveling_tool_timeout":
+        "The leveling tool did not answer in time, so no plan was built.",
+    "leveling_tool_failed":
+        "The leveling tool could not be started on this host.",
+    "leveling_tool_output":
+        "The leveling tool printed something that is not the document this "
+        "route reads.",
+    "quest_pack_unavailable":
+        "This host has no complete quest data pack (the pack needs npcs.json "
+        "beside quests.json), so a turn-in cannot be resolved here.",
+    "ids_required": "At least one quest id is required: /plan/turnins?ids=1,2.",
+    "ids_invalid": "Quest ids are whole numbers, comma separated.",
+    "ids_too_many": f"At most {MAX_QUEST_IDS} quest ids per request.",
+}
+
+
+class Refusal(Exception):
+    """A named refusal: a code from a tool or from `SITE`, plus a detail."""
+
+    def __init__(self, code, detail=""):
+        super().__init__(code)
+        self.code = code
+        self.detail = detail
+
+    def block(self):
+        return {"code": self.code, "text": SITE.get(self.code, REFUSED_TEXT),
+                "detail": _clip(self.detail)}
+
+
+REFUSED_TEXT = "The leveling tool refused this request by name."
+
+
+# ---------------------------------------------------------------- dispatch
+
+def _clip(detail):
+    """One line, no host path, bounded — a refusal detail is page text."""
+    text = " ".join(str(detail or "").split())
+    root = str(search.module_root())
+    text = text.replace(root + "/", "").replace(root, "<root>")
+    return text[:DETAIL_LIMIT]
+
+
+def _code(raw):
+    """Pass a tool's code through only when it reads as a code."""
+    text = str(raw or "")
+    return text if CODE.fullmatch(text) else "leveling_tool_failed"
+
+
+def tool_path(name):
+    return CHECKOUT / TOOLS[name]
+
+
+def run(name, args):
+    """Run one documented CLI; a missing or failing binary is a named refusal."""
+    path = tool_path(name)
+    if not path.is_file():
+        raise Refusal("leveling_tool_missing",
+                      f"no {name} at wow-leveling/router/scripts "
+                      f"(expected {TOOLS[name]} under the repository root)")
+    env = dict(os.environ)
+    try:
+        return subprocess.run(
+            [sys.executable, str(path), *args],
+            cwd=str(search.module_root()), env=env,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=TOOL_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        raise Refusal("leveling_tool_timeout", f"{name} ran longer than {TOOL_TIMEOUT}s")
+    except OSError as exc:
+        raise Refusal("leveling_tool_failed", f"{name}: {exc}")
+
+
+def payload(done, name):
+    """The tool's JSON body, or the refusal it named in that body."""
+    try:
+        document = json.loads(done.stdout)
+    except (TypeError, ValueError):
+        document = None
+    if isinstance(document, dict) and document.get("ok") is False:
+        raise Refusal(_code(document.get("refused")), document.get("detail") or "")
+    if done.returncode != 0:
+        # The documented envelope is JSON; a non-zero exit without one is the
+        # tool failing before it could name a refusal (a missing data file, for
+        # one). Keep the tool's own words and its exit code, not a traceback.
+        first = (done.stderr or "").strip().splitlines()
+        raise Refusal("leveling_tool_failed",
+                      f"{name} exited {done.returncode}: "
+                      f"{first[0] if first else 'no output'}")
+    if document is None:
+        raise Refusal("leveling_tool_output", f"{name} printed no JSON document")
+    return document
+
+
+# ---------------------------------------------------------------- sections
+
+def route_section(level, faction):
+    """The level-ordered chain and its XP cost, from `forge_plan.py`."""
+    if faction != "Alliance":
+        raise Refusal("route_faction_unsupported",
+                      f"forge_plan.py prices the Alliance chain; asked for {faction}")
+    data = payload(run("forge_plan", ["--level", str(level), "--json"]),
+                   "forge_plan")
+    chain = data.get("chain")
+    if not isinstance(chain, list):
+        raise Refusal("leveling_tool_output", "forge_plan returned no chain list")
+    return {
+        "status": "ok",
+        "tool": data.get("tool") or "forge_plan",
+        "xp_needed_to_60": data.get("xp_needed_to_60"),
+        "confidence": data.get("confidence") or {},
+        "hours_reason": data.get("hours_reason"),
+        "chain": [
+            {"guide": row.get("guide") or "",
+             "arrival": row.get("arrival"),
+             "exit": row.get("exit"),
+             "xp_in_levels": row.get("xp_in_levels")}
+            for row in chain if isinstance(row, dict)
+        ],
+    }
+
+
+def quests_section(level, faction, slug):
+    """Open quest work, from `next_open_quests.py` over one character's log."""
+    if slug is None:
+        raise Refusal("quest_state_required",
+                      "no completed-quests file was supplied for this request")
+    if not character.valid_slug(slug):
+        raise Refusal("character_invalid", f"character {slug!r} is not a slug")
+    data = payload(run("next_open_quests", ["--level", str(level),
+                                            "--faction", faction,
+                                            "--char", slug, "--json"]),
+                   "next_open_quests")
+    guides = data.get("guides")
+    if not isinstance(guides, list):
+        raise Refusal("leveling_tool_output", "next_open_quests returned no guides list")
+    return {
+        "status": "ok",
+        "tool": data.get("tool") or "next_open_quests",
+        "guides": [
+            {"guide": row.get("guide") or "",
+             "arrival": row.get("arrival"),
+             "exit": row.get("exit"),
+             "done": row.get("done"),
+             "total": row.get("total"),
+             "open": [{"id": q.get("id"), "title": q.get("title") or "?",
+                       "level": q.get("level"),
+                       "startable": bool(q.get("startable"))}
+                      for q in (row.get("open") or []) if isinstance(q, dict)]}
+            for row in guides if isinstance(row, dict)
+        ],
+        "cleared": [key for key in (data.get("cleared") or []) if isinstance(key, str)],
+        "missing_guides": [key for key in (data.get("missing_guides") or [])
+                           if isinstance(key, str)],
+    }
+
+
+def _section(builder, *args):
+    """One section: its document, or its refusal recorded beside it."""
+    try:
+        return builder(*args), None
+    except Refusal as refusal:
+        return {"status": "refused", "refused": refusal.code,
+                "detail": _clip(refusal.detail)}, refusal
+
+
+# ---------------------------------------------------------------- documents
+
+def plan(level, faction, slug=None):
+    """`leveling-plan`: the forward route, plus open quest work when it can be read."""
+    route, route_refusal = _section(route_section, level, faction)
+    quests, quest_refusal = _section(quests_section, level, faction, slug)
+    refusals = [refusal for refusal in (route_refusal, quest_refusal) if refusal]
+    return {
+        "level": level,
+        "faction": faction,
+        "character": slug,
+        "route": route,
+        "quests": quests,
+        "refusals": [refusal.block() for refusal in refusals],
+        "counts": {},
+        "built_at": "",
+    }
+
+
+def leveling_refusal(code, detail="", level=None, faction=None, slug=None):
+    """A `leveling-plan` document that is only the request refusal."""
+    refusal = Refusal(code, detail)
+    return {
+        "level": level,
+        "faction": faction,
+        "character": slug,
+        "route": {"status": "refused", "refused": code, "detail": _clip(detail)},
+        "quests": {"status": "refused", "refused": code, "detail": _clip(detail)},
+        "refusals": [refusal.block()],
+        "counts": {},
+        "built_at": "",
+    }
+
+
+def turnins(ids):
+    """`quest-endpoints`: where each quest is accepted and handed in."""
+    done = run("quest_endpoints", ["--ids", ",".join(str(value) for value in ids),
+                                   "--json"])
+    try:
+        rows = json.loads(done.stdout)
+    except (TypeError, ValueError):
+        rows = None
+    if not isinstance(rows, list):
+        first = (done.stderr or "").strip().splitlines()
+        raise Refusal("quest_pack_unavailable",
+                      f"quest_endpoints exited {done.returncode}: "
+                      f"{first[0] if first else 'no JSON'}")
+    resolved, unresolved = [], []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        if row.get("error"):
+            unresolved.append({"id": row.get("id"), "error": str(row["error"])})
+            continue
+        resolved.append({
+            "id": row.get("id"),
+            "title": row.get("title") or "?",
+            "level": row.get("level"),
+            "accept": _endpoint(row.get("accept")),
+            "turnin": _endpoint(row.get("turnin")),
+            "granted_in": row.get("granted_in"),
+            "zone_differs": bool(row.get("turnin_zone_differs_from_grant")),
+        })
+    return {
+        "ids": list(ids),
+        "endpoints": resolved,
+        "unresolved": unresolved,
+        "counts": {},
+        "built_at": "",
+    }
+
+
+def _endpoint(node):
+    if not isinstance(node, dict):
+        return None
+    point = node.get("point")
+    if not (isinstance(point, list) and len(point) == 2):
+        point = None
+    return {
+        "kind": node.get("kind"),
+        "name": node.get("name"),
+        "zone": node.get("zone"),
+        "point": [float(value) for value in point] if point else None,
+    }
+
+
+def turnin_refusal(code, detail="", ids=None):
+    return {
+        "ids": list(ids or []),
+        "endpoints": [],
+        "unresolved": [],
+        "refusals": [Refusal(code, detail).block()],
+        "counts": {},
+        "built_at": "",
+    }
