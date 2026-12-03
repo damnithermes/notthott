@@ -30,6 +30,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -344,6 +345,27 @@ def full_name_for(key, block):
     if prefixed:
         return sorted(prefixed, key=len)[0]
     return short
+
+
+def write_atomic(path, text):
+    """Write a state file so a crash can never leave it half-written.
+
+    Written to a sibling temp file, flushed to disk, then renamed over the
+    target. A reader sees the old bytes or the new ones, never a truncated JSON.
+    The temp name is fixed so a killed run leaves at most one stray file, which
+    the next run overwrites.
+    """
+    path = Path(path)
+    tmp = path.with_name(f".{path.name}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
 
 
 def quest_ids_from_block(block):
@@ -710,13 +732,13 @@ def write_character(key, block, quest_db, dump_path, dry_run):
         if dropped:
             entry["removed_files"] = sorted(dropped)
 
-    if mode == "updated":
-        shutil.copy(quest_path, quest_path.with_suffix(".json.prev"))
+    if mode == "updated" and quest_path.exists():
+        write_atomic(quest_path.with_suffix(".json.prev"), quest_path.read_text(encoding="utf-8"))
 
     if mode in ("new", "updated"):
-        quest_path.write_text(json.dumps(quest_doc, indent=1) + "\n", encoding="utf-8")
+        write_atomic(quest_path, json.dumps(quest_doc, indent=1) + "\n")
         entry["wrote"].append(quest_path.name)
-        (folder / ".quests-source").write_text("hermesaddon\n", encoding="utf-8")
+        write_atomic(folder / ".quests-source", "hermesaddon\n")
         entry["wrote"].append(".quests-source")
 
     # The quest set can be identical while the snapshot moved (zone, gold, XP,
@@ -734,11 +756,11 @@ def write_character(key, block, quest_db, dump_path, dry_run):
     changed = []
     for path, text in snapshot:
         if not path.exists() or path.read_text(encoding="utf-8") != text:
-            path.write_text(text, encoding="utf-8")
+            write_atomic(path, text)
             changed.append(path.name)
             entry["wrote"].append(path.name)
     entry["snapshot_changed"] = bool(changed)
-    last_path.write_text(ts + "\n", encoding="utf-8")
+    write_atomic(last_path, ts + "\n")
     entry["wrote"].append(last_path.name)
 
     reloaded = json.loads(quest_path.read_text(encoding="utf-8"))
@@ -897,24 +919,23 @@ def write_armory_character(snapshot, page_sha, dry_run):
     (folder / "router").mkdir(exist_ok=True)
 
     if mode == "unchanged":
-        last_path.write_text(ts + "\n", encoding="utf-8")
+        write_atomic(last_path, ts + "\n")
         entry["wrote"].append(last_path.name)
         return entry, checks
 
-    armory_path.write_text(json.dumps(snapshot, indent=1) + "\n", encoding="utf-8")
+    write_atomic(armory_path, json.dumps(snapshot, indent=1) + "\n")
     entry["wrote"].append(armory_path.name)
-    log_path.write_text(f"pulled from {snapshot['source']} (page sha256 {page_sha[:16]}), {ts}\n",
-                        encoding="utf-8")
+    write_atomic(log_path, f"pulled from {snapshot['source']} (page sha256 {page_sha[:16]}), {ts}\n")
     entry["wrote"].append(log_path.name)
     # A dump-derived report is richer (money, xp, reputation, dungeons); never
     # replace it with the armory-only report when the folder already has quests.
     if not (has_quests and report_path.exists()):
-        report_path.write_text(build_armory_report(snapshot, slug, now, has_quests), encoding="utf-8")
+        write_atomic(report_path, build_armory_report(snapshot, slug, now, has_quests))
         entry["wrote"].append(report_path.name)
     if not has_quests:
-        marker_path.write_text("armory\n", encoding="utf-8")
+        write_atomic(marker_path, "armory\n")
         entry["wrote"].append(marker_path.name)
-    last_path.write_text(ts + "\n", encoding="utf-8")
+    write_atomic(last_path, ts + "\n")
     entry["wrote"].append(last_path.name)
 
     reloaded = json.loads(armory_path.read_text(encoding="utf-8"))
@@ -998,7 +1019,7 @@ def write_roster():
         "characters": rows,
     }
     ROSTER.parent.mkdir(parents=True, exist_ok=True)
-    ROSTER.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    write_atomic(ROSTER, json.dumps(doc, indent=2) + "\n")
     return doc
 
 
@@ -1051,8 +1072,8 @@ def run_armory(args):
         all_ok = all_ok and ok_roster
         manifest["ok"] = all_ok
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        (STATE / f"wow-armory-sync-{stamp}.json").write_text(
-            json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        write_atomic(STATE / f"wow-armory-sync-{stamp}.json",
+                     json.dumps(manifest, indent=2) + "\n")
     print(json.dumps(manifest, indent=2))
     return 0 if all_ok else 1
 
@@ -1222,12 +1243,12 @@ def main():
         all_ok = all_ok and roster_consistent
         manifest["ok"] = all_ok
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        (STATE / f"wow-character-sync-{stamp}.json").write_text(
-            json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        write_atomic(STATE / f"wow-character-sync-{stamp}.json",
+                     json.dumps(manifest, indent=2) + "\n")
         if not args.char and all_ok:
             # Hash cache only after a clean full-dump import: a failed run must
             # not make the next one skip the characters that never landed.
-            hash_file.write_text(f"{digest}  {dump_path.name}\n")
+            write_atomic(hash_file, f"{digest}  {dump_path.name}\n")
     print(json.dumps(manifest, indent=2))
     return 0 if all_ok else 1
 
