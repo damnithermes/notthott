@@ -8,6 +8,12 @@ consumer reads the same rules.
 Applies from toolchain `0.2` (addon `0.23.1`). The dump's own schema is a
 different contract and is not described here.
 
+**This document describes the exported files, not the storage behind them.**
+The producer may keep its state in SQLite (see `lab/DESIGN.md`) as long as the
+rendered exports stay byte-identical; consumers depend on the files, and a
+storage change that alters a byte of them is a contract change and takes the
+same CHANGELOG and version bump.
+
 ## Folder
 
 `wow-character/<slug>/`, slug = `first-last`, lowercased and ASCII-folded. The
