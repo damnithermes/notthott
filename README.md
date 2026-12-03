@@ -1,73 +1,141 @@
-# notthott
+# notthott.bot
 
-Toolchain and data for World of Warcraft: Forever. It turns an addon's captured
-character state into a leveling guide that respects what that character has
-already done, and keeps the market and recipe data beside it.
+A website for **World of Warcraft: Forever** players. Ask it what an item is,
+who drops it, what your character has already done, or what to craft with the
+gold you have — and get an answer computed from captured game data.
 
-Nothing here is tied to one faction, realm or ruleset: the importer reads the
-faction, race and region the armory reports, and the guide runner accepts either
-faction. What is specific today is the *data and settings* — the committed
-character folders and the market defaults belong to one operator's US Alliance
-Normal account, and are configuration, not architecture.
+**There is no model anywhere in the loop.** Every page is built from pinned data
+by scripts that produce identical bytes for identical inputs. A search page that
+guesses is worse than no search page, so the site never guesses: an unmatched
+question is a menu, never a paragraph.
 
-The goal is that everything here is deterministic and script-run, so a frontend
-can drive it without a model in the loop. The scripts already produce identical
-bytes for identical inputs and pinned data; the guardrails that prove it live in
-`lab/` and `.github/workflows/ci.yml`.
+## What a visitor can do today
 
-## Layout
-
-| Path | What lives there |
+| You ask | What you get |
 |---|---|
-| `wow-sync/` | imports character state from a HermesAddon dump or the armory, and the recipes for refreshing data |
-| `wow-leveling/` | the guide runner (`char_guide.py`), its fuzz/torture suites, and the checker |
-| `wow-character/` | character state folders and `STATE-CONTRACT.md`, which is the interface every consumer reads |
-| `wow-auction/` | market side: price sync, flips, vendor watch |
-| `wow-assistant/` | skills that route dumps and data refreshes |
-| `lab/` | the lab that verifies the pipeline, and the design for the SQLite storage move |
-| `testing/` | importer mutation suite and the portability checks |
-| `RELEASES/` | what each toolchain snapshot pinned and verified |
+| "what is Thunderfury" | one search over items, quests and NPCs — `/search?q=` |
+| "where does it drop, who sells it" | the item page: quality, slot, damage, stats, effects, sell price, and every recorded source — drops, vendors, quest reward, objects, containers, the profession that crafts it — `/item/{id}` |
+| "what's that item on hover" | the same card as a fragment, fetched on hover or focus — `/item/{id}/tooltip` |
+| "here is my addon dump" | `/upload` reads the `HermesAddon.lua` the **Notthott.bot Addon** wrote and lists every character inside it: level, race and class, realm, completed quests, capture time. Read in memory, persisted nowhere |
+| "what has my character done" | `/character/{slug}`: professions and skills with their tier, reputations, and the quest log, each labelled with the source that wrote it and the time it was captured |
 
-Module boundaries are a contract, not a convention — `AGENTS.md` → **Modules**
-lists what each one owns and may write, and `testing/portability.py` fails when a
-module reaches into a neighbour's `router/`.
+**Not yet.** Leveling plans, auction purse plans, per-craft margins and flip
+scans run as scripts but are not pages. A capability is shipped when a visitor's
+route returns it, not when a CLI can answer it locally.
+[`wow-chat/CAPABILITIES.md`](wow-chat/CAPABILITIES.md) is the manifest of what a
+visit can reach; `testing/capability_gate.py` fails CI when a row drifts from
+what the routes actually answer.
+
+## Captured, never live
+
+Character state arrives through two doors, and every page says which one opened:
+
+- the **armory**, which reports gear, professions and reputation, and stamps
+  `lastUpdated` — but has no quest log;
+- a **dump** from the Notthott.bot Addon, the only thing that carries completed
+  quests and reputations.
+
+Both land as files in `wow-character/<slug>/`, described by
+[`wow-character/STATE-CONTRACT.md`](wow-character/STATE-CONTRACT.md). Nothing is
+fetched while a visitor waits, and no page calls a week-old capture fresh: the
+capture time and the import time are labelled separately, and missing data is
+reported as missing instead of being rendered as an empty list.
+
+The market side keeps the same rule. Prices carry their source and their age,
+and `recipes.db` refuses to compute a margin from an unverified or stale recipe.
+
+## Modules
+
+One repository, a module per concern, with the boundaries written down in
+[`AGENTS.md`](AGENTS.md) rather than assumed. Each module owns its code, its
+recipes and its tests.
+
+| Module | Owns |
+|---|---|
+| `wow-chat/` | **the site** — search, item pages, character pages, the dump upload. Stdlib HTTP and SQLite FTS5: no install step, no third-party imports |
+| `wow-sync/` | importing character state from a dump or the armory, building the read model, and the data-refresh recipes |
+| `wow-character/` | the state folders and `STATE-CONTRACT.md`, the interface every consumer reads |
+| `wow-leveling/` | guide drafting, quest endpoints, the open-quest walk |
+| `wow-auction/` | prices, flips, purse plans, vendor watch |
+| `wow-assistant/` | skills that route the modules for an agent; a visitor never reaches it |
+| `testing/` | the gates that keep the above honest |
+
+Module boundaries are a contract, not a convention: `testing/portability.py`
+fails when a module reaches into a neighbour's `router/`.
+
+The addon fork lives at `wow-character/router/hermes-addon` — TOC title
+"Notthott.bot Addon", `/notthott` in game. It derives from GPL-3.0 upstream;
+attribution is in the `NOTICE` beside it.
 
 ## Run it
 
 ```bash
-# 1. import a dump (one file can hold several characters)
-python3 wow-sync/router/scripts/wow_character_sync.py --dump HermesAddon.lua
-
-# 2. draft a guide for one character
-python3 wow-leveling/router/scripts/char_guide.py --char douglas-falcon
-
-# 3. check the draft against its evidence
-python3 wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/out/douglas-falcon
+python3 wow-chat/server.py --port 8765
+# http://127.0.0.1:8765/search?q=thunderfury
+# example character page: http://127.0.0.1:8765/character/douglas-falcon
 ```
 
-Paths resolve from the location of the script, so the tree runs wherever it is
-cloned; `NOTTHOTT_HOME` overrides the root if you keep the data elsewhere.
-Guide drafting also needs a polestar checkout at `wow-leveling/router/polestar`
-(vendored upstream, not redistributed here) and Node.
+No install step and no dependency file. The databases resolve under
+`NOTTHOTT_HOME`, or the repository root; override with `--read-db` and `--db`.
+Paths resolve from each script's own location, so the tree runs wherever it is
+cloned.
+
+To put a character in front of the site, import a dump — one file can hold
+several characters:
+
+```bash
+python3 wow-sync/router/scripts/wow_character_sync.py --dump HermesAddon.lua
+```
+
+### The CLI harness
+
+The modules that are not pages yet still run as scripts. They are the harness
+behind the site, not a second product:
+
+```bash
+python3 wow-leveling/router/scripts/char_guide.py --char douglas-falcon
+python3 wow-auction/router/scripts/auction_plan.py --budget-g 500
+```
+
+Guide drafting needs a polestar checkout at `wow-leveling/router/polestar`
+(vendored upstream, not redistributed here) and Node on the host.
+
+Market identity is a setting, never a literal: the committed defaults belong to
+one operator's Alliance Normal house, and a plan is one market's book — never a
+figure that spans economies.
+
+## Gates
+
+Each gate plants defects in a throwaway tree and fails unless they turn it red,
+because a gate that cannot be shown to fail guards nothing.
+
+- `testing/capability_gate.py` — every capability a visit can reach resolves to a
+  schema id and a route that answers with it.
+- `testing/chat_gates.py` — the site's contract: pages, search order, escaping,
+  the upload's caps and refusal codes, and a byte-compared golden item page.
+- `testing/docs_gate.py` — the site-first intent cannot drift back into a single
+  operator's tool.
+- `testing/import_stress.py` — the importer survives mutated and malformed dumps,
+  and refuses them with named codes instead of partial state.
+- `testing/portability.py` — no literal home paths, no CRLF artifacts, no module
+  reaching into a neighbour's `router/`.
+- `testing/addon_release.py` — the addon TOC, its packaging and its attribution.
+
+Gate counts are deliberately not written down here; they move with every canary.
 
 ## What is not in this repository
 
-The game client (49 GB), the vendored polestar and shortest-path-forever clones,
-the recipe database caches, generated guides, and the 20 MB dump corpus used by
-the lab. Each is reproducible or fetched; the lab's corpus is pinned by
+The game client, the vendored guide and pathfinding checkouts, the recipe
+database caches, generated guides, and the dump corpus the lab uses. Each is
+reproducible or fetched; the lab's corpus is pinned by
 `lab/storage-0.2/fixtures/dumps.sha256`.
 
-## Verification
+## Contributing
 
 Repository policy — issues, labels, commits, review and the gates — is in
 [`CONTRIBUTING.md`](CONTRIBUTING.md). Open work is tracked in
-[issues](https://github.com/damnithermes/notthott/issues); if it is not an
-issue, it is not tracked.
-
-- `python3 testing/import_stress.py` — 30 importer mutation checks.
-- `python3 wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/tests/golden/douglas-falcon --self-test` — proves the checker fails on planted defects.
-- `python3 testing/portability.py` — no literal home paths, no CRLF artifacts, no cross-module `router/` reaches.
-- `lab/storage-0.2/run_lab.py` — the SQLite prototype, parity against the live files.
+[issues](https://github.com/damnithermes/notthott/issues); if it is not an issue,
+it is not tracked.
 
 ## License
 
