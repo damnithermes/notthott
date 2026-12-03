@@ -24,10 +24,13 @@ age ≤25 min for decision-grade. TSM = benchmark/context, never a live price an
 
 The confusion is that three tool layers coexist and the skills route to all three.
 
-1. **`gps/`** (`/home/ian/wow-forever/wow-sync/router/scripts/gps/`) — planning & analysis from routes + addon dump.
-   CANONICAL: `snapshot.py` (one-shot state read), `deviation.py`, `next_open_quests.py`,
-   `forge_plan.py`, `dungeon_scan.py`, `xp_estimate.py`, `price_detour.py`,
-   `refresh_completed_quests.py`, `score_pending.py`, `verify.py`, `dungeon_scan.py`.
+1. **`gps/`** (`wow-sync/router/scripts/gps/`) — planning & analysis from routes + addon dump.
+   CANONICAL: `snapshot.py` (one-shot state read), `deviation.py`, `dungeon_scan.py`,
+   `xp_estimate.py`, `price_detour.py`, `refresh_completed_quests.py`,
+   `score_pending.py`, `verify.py`.
+   `next_open_quests.py` and `forge_plan.py` moved to
+   `wow-leveling/router/scripts/gps/`: they plan straight out of the polestar
+   route model and guides, which is the leveling module's job.
    These are the planner's live toolset — keep.
 
 2. **`recipe-db/`** (`recipe-db/`) — recipe facts + AH/craft engines + API clients.

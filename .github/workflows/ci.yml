@@ -34,6 +34,20 @@ jobs:
       - name: Zone exclusions keep the chain linked
         run: python wow-leveling/router/scripts/char_guide.py --self-test
 
+      # The vendored polestar checkout is not in version control, so this runs
+      # against the committed canary pack (route model, one guide, one state
+      # folder). WOW_FOREVER_HOME is the same override the scripts honour on a
+      # real checkout; a root resolved from the script's own directory fails
+      # here, which is the regression that let #9 through.
+      - name: gps route scripts plan from route data
+        env:
+          WOW_FOREVER_HOME: ${{ github.workspace }}/testing/fixtures/gps-canary
+        run: |
+          python wow-leveling/router/scripts/gps/forge_plan.py --level 48 --json
+          python wow-leveling/router/scripts/gps/next_open_quests.py --level 48
+          python wow-leveling/router/scripts/gps/forge_plan.py --self-test
+          python wow-leveling/router/scripts/gps/next_open_quests.py --self-test
+
   # Known red: 13 scripts still carry literal /home/ paths. The sweep that fixes
   # them is the next task; until it lands this job reports without blocking, so a
   # real regression in the pipeline job above stays visible.

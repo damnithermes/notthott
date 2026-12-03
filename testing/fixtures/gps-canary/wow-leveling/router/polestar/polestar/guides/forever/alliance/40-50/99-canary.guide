@@ -1,0 +1,15 @@
+# Hand-built canary guide. One accept pair and one turn-in, all invented ids.
+guide forever/alliance/40-50/99-canary
+title Canary Basin
+faction Alliance
+levels 47-49
+zone Canary Basin
+
+step Accept the canary seed
+  accept 900001
+
+step Accept the canary watch
+  accept 900002
+
+step Hand in the canary proof
+  turnin 900003

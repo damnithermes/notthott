@@ -19,6 +19,22 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
 - `char_guide.py --self-test`: exclusion checks for name folding, ordering,
   relink, dangling links and forfeit math, wired into CI.
 
+### Fixed
+
+- `forge_plan.py` and `next_open_quests.py` moved from `wow-sync` to
+  `wow-leveling/router/scripts/gps/` and resolve their inputs the way the rest
+  of the toolchain does: the workspace root from `WOW_FOREVER_HOME` or the
+  script's own tree, polestar at `wow-leveling/router/polestar/polestar`, and
+  the completed set from `wow-character/<slug>/` per `STATE-CONTRACT.md`. Both
+  used to crash on every invocation, on a `wow-sync/.../polestar` root and an
+  invented `data/` quest file; a missing route model or state folder now
+  refuses with a named code and exit 3 instead of a traceback.
+  `next_open_quests.py` derives the forward chain from `route-levels.json`
+  instead of a hand-kept list, so it includes Mount Hyjal and reads the guides
+  the drafter reads. Both are gated in CI against the committed canary pack in
+  `testing/fixtures/gps-canary/`, with `--self-test` canaries that fail when the
+  gate is blinded.
+
 ## [0.3] - 2026-12-02
 
 Third snapshot. The leveling pipeline enters version control and learns to read
