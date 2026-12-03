@@ -32,11 +32,21 @@ DATA_CANDIDATES = (
 )
 
 
-def data_dir() -> Path:
-    for candidate in DATA_CANDIDATES:
+CANARY_PACK = ROOT / "testing/fixtures/quest-pack-canary"
+
+
+def data_dir(override: str | None = None) -> Path:
+    """The data pack to read.
+
+    ``--data`` wins, then the committed canary slice, then a vendored pack.
+    The canary slice is committed precisely so the gate runs on a clone with no
+    vendor tree; the full pack is only needed for real lookups.
+    """
+    candidates = ([Path(override)] if override else []) + list(DATA_CANDIDATES) + [CANARY_PACK]
+    for candidate in candidates:
         if candidate and (candidate / "quests.json").is_file():
             return candidate
-    raise SystemExit("no polestar quest data found; set WOW_FOREVER_POLESTAR_DATA")
+    raise SystemExit("no quest data found; set WOW_FOREVER_POLESTAR_DATA or pass --data")
 
 
 class Pack:
@@ -166,10 +176,14 @@ def main() -> int:
     ap.add_argument("--ids", help="comma-separated quest ids")
     ap.add_argument("--from-state", metavar="SLUG", help="use a character's completed quests")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--data", metavar="DIR", help="data pack directory (default: vendored, else canary slice)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
-    pack = Pack(data_dir())
+    # The self-test proves the resolution rule, so it runs against the committed
+    # canary slice unless a pack is named explicitly.
+    base = Path(args.data) if args.data else (CANARY_PACK if args.self_test else None)
+    pack = Pack(data_dir(str(base) if base else None))
     if args.self_test:
         return self_test(pack)
 
