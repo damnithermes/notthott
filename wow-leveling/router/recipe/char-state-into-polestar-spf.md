@@ -133,7 +133,7 @@ Staleness and a level/quest mismatch are warnings, never refusals (owner decisio
 ```bash
 python3 wow-leveling/router/scripts/char_guide.py --self-test       # exclusion unit checks, ~0.1 s
 python3 wow-leveling/router/scripts/char_guide_fuzz.py     # 23 state mutations, ~1 min
-python3 wow-leveling/router/scripts/torture_loop.py --cases 200 --seed 7
+python3 testing/torture_loop.py --cases 200 --seed 7                 # harness lives in testing/
 python3 wow-leveling/router/scripts/smoke_check.py --dir out/<slug> --fixture <slug>
 wow-leveling/router/scripts/smoke_models.sh                # several models, one row each
 ```

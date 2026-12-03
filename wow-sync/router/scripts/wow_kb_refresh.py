@@ -10,23 +10,31 @@ Override URL with WOW_KB_URL for testing.
 """
 import hashlib
 # wow-db namespace resolver
+import os
 import sys as _sys
-_sys.path.insert(0, '/home/ian/wow-forever/wow-sync/databases/recipes/wow-forever-db')
+from pathlib import Path
+
+# Repo root: WOW_FOREVER_HOME wins, else this file's tree (scripts -> router ->
+# wow-sync -> repo).
+_REPO_ROOT = Path(os.environ.get("WOW_FOREVER_HOME")
+                  or Path(__file__).resolve().parents[3])
+_sys.path.insert(
+    0, str(_REPO_ROOT / "wow-sync" / "databases" / "recipes" / "wow-forever-db"))
 import db_paths as _db_paths
 import json
-import os
 import sqlite3
 import subprocess
 import sys
 import urllib.request
 from datetime import datetime, timezone
-from pathlib import Path
 
 URL = os.environ.get("WOW_KB_URL", "https://gblaku.github.io/wow-forever-kb/wow_forever.db")
-ROOT = Path("/home/ian/wow-forever/wow-sync/databases/recipes/recipe-db")
+ROOT = _REPO_ROOT / "wow-sync/databases/recipes/recipe-db"
 TARGET = _db_paths.KB_DB
 PREV = TARGET.with_suffix(".db.prev")
-STATE = Path(os.environ.get("WOW_KB_STATE", "/home/ian/.hermes/scripts/state/wow_kb_refresh.json"))
+STATE = Path(os.environ.get(
+    "WOW_KB_STATE",
+    str(Path.home() / ".hermes/scripts/state/wow_kb_refresh.json")))
 LOG = STATE.with_name("wow_kb_refresh.log")
 RECIPE_TOOL = ROOT / "recipe_tool.py"
 RECIPE_INDEX = ROOT / "build_recipe_index.py"
@@ -105,7 +113,7 @@ def main():
         digest = sha256(tmp)
         if TARGET.exists() and TARGET.read_bytes() == tmp.read_bytes():
             STATE.parent.mkdir(parents=True, exist_ok=True)
-            STATE.write_text(json.dumps(current, indent=2))
+            STATE.write_text(json.dumps(current, indent=2), newline="")
             return 0
         if TARGET.exists():
             TARGET.replace(PREV)
@@ -142,12 +150,12 @@ def main():
             "url": URL, "upstream": "https://github.com/gBlaku/wow-forever-kb",
             "build": build, "sha256": digest, "checked_at": stamp(),
             "counts": counts,
-        }, indent=2))
+        }, indent=2), newline="")
         notes.append(f"provenance: {prov}")
 
         STATE.parent.mkdir(parents=True, exist_ok=True)
         STATE.write_text(json.dumps({**current, "build": build, "sha256": digest,
-                                     "checked_at": stamp()}, indent=2))
+                                     "checked_at": stamp()}, indent=2), newline="")
         summary = (f"WOW KB UPDATED: build {build} | sha256 {digest[:12]} | "
                    f"items {counts['items']}, quests {counts['quests']}, "
                    f"npcs {counts['npcs']}, sources {counts['item_sources']}, "

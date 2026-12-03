@@ -16,9 +16,17 @@ Usage:
   python3 build_blizzard_index.py                   # all professions + AH data
 """
 import argparse
+import os
 # wow-db namespace resolver
 import sys as _sys
-_sys.path.insert(0, '/home/ian/wow-forever/wow-sync/databases/recipes/wow-forever-db')
+from pathlib import Path
+
+# Repo root: WOW_FOREVER_HOME wins, else this file's tree (scripts -> router ->
+# wow-sync -> repo). A literal home path would not run on another machine.
+_REPO_ROOT = Path(os.environ.get("WOW_FOREVER_HOME")
+                  or Path(__file__).resolve().parents[3])
+_sys.path.insert(
+    0, str(_REPO_ROOT / "wow-sync" / "databases" / "recipes" / "wow-forever-db"))
 import db_paths as _db_paths
 import glob
 import json
@@ -32,7 +40,6 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
-from pathlib import Path
 
 import blizzard_forever as bf
 
@@ -115,7 +122,7 @@ def save_payload(data, url, endpoint, when):
     file_stamp = when[:15] + datetime.now(timezone.utc).strftime("%f") + "Z"
     out = CACHE / f"{file_stamp}_{endpoint}.json"
     out.write_text(json.dumps({"url": url, "retrieved_at": when, "data": data}, indent=2),
-                   encoding="utf-8")
+                   encoding="utf-8", newline="")
     return out
 
 

@@ -12,7 +12,11 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, '/home/ian/wow-forever/wow-sync/databases/recipes/wow-forever-db')
+# Repo root: WOW_FOREVER_HOME wins, else this file's tree (scripts -> router ->
+# wow-sync -> repo).
+REPO_ROOT = Path(os.environ.get("WOW_FOREVER_HOME")
+                 or Path(__file__).resolve().parents[3])
+sys.path.insert(0, str(REPO_ROOT / "wow-sync/databases/recipes/wow-forever-db"))
 import db_paths  # noqa: E402
 
 KB = db_paths.KB_DB

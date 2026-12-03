@@ -25,15 +25,19 @@ Exit 0 only when every case behaved as expected.
 
 import datetime
 import json
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path("/home/ian/wow-forever")
+# Repo root: WOW_FOREVER_HOME wins, else this file's tree (scripts -> router ->
+# wow-leveling -> repo). The fuzz scratch space is outside the repo.
+ROOT = Path(os.environ.get("WOW_FOREVER_HOME") or Path(__file__).resolve().parents[3])
 CHARACTERS = ROOT / "wow-character"
 RUNNER = ROOT / "wow-leveling/router/scripts/char_guide.py"
-SCRATCH = Path("/home/ian/.hermes/cache/scratch/fuzz")
+SCRATCH = Path(os.environ.get("WOW_FUZZ_SCRATCH")
+               or Path.home() / ".hermes/cache/scratch/fuzz")
 OUT = ROOT / "wow-leveling/out"
 SLUGS = ["douglas-falcon", "money-bananastand", "internal-cooldown", "saint-durgen"]
 FABRICATED = [9900001, 9900002, 9900003]
@@ -59,15 +63,15 @@ def mutate(folder, case, level=None):
         for qid in FABRICATED:
             doc["quests"].append({"id": qid, "name": "fuzz", "level": 1})
         doc["completed_count"] = len(doc["quests"])
-        qf.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+        qf.write_text(json.dumps(doc, indent=1), encoding="utf-8", newline="")
     elif case == "empty_log" and qf:
         doc = json.loads(qf.read_text(encoding="utf-8"))
         doc["quests"] = []
         doc["completed_count"] = 0
-        qf.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+        qf.write_text(json.dumps(doc, indent=1), encoding="utf-8", newline="")
     elif case == "corrupt_json" and qf:
         text = qf.read_text(encoding="utf-8")
-        qf.write_text(text[: len(text) // 3], encoding="utf-8")
+        qf.write_text(text[: len(text) // 3], encoding="utf-8", newline="")
     elif case == "no_armory":
         for f in folder.glob("wow-armory-*.json"):
             f.unlink()
@@ -76,18 +80,18 @@ def mutate(folder, case, level=None):
         doc = json.loads(qf.read_text(encoding="utf-8"))
         doc["quests"] = [{"id": FABRICATED[0], "name": "fuzz", "level": 1}]
         doc["completed_count"] = 1
-        twin.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+        twin.write_text(json.dumps(doc, indent=1), encoding="utf-8", newline="")
     elif case == "two_armory":
         arm = sorted(folder.glob("wow-armory-*.json"))
         if arm:
             twin = folder / arm[0].name.replace("wow-armory-", "wow-armory-dup-")
-            twin.write_text(arm[0].read_text(encoding="utf-8"), encoding="utf-8")
+            twin.write_text(arm[0].read_text(encoding="utf-8"), encoding="utf-8", newline="")
     if case == "level_mismatch" or level:
         arm = sorted(folder.glob("wow-armory-*.json"))
         if arm:
             doc = json.loads(arm[0].read_text(encoding="utf-8"))
             doc.setdefault("identity", {})["level"] = 60 if case == "level_mismatch" else level
-            arm[0].write_text(json.dumps(doc, indent=1), encoding="utf-8")
+            arm[0].write_text(json.dumps(doc, indent=1), encoding="utf-8", newline="")
 
 
 def run(folder, out_dir):
@@ -153,12 +157,12 @@ def mutate_age(folder, case):
         ident["lastUpdated"] = stamp(2)
     elif case == "bad_stamps":
         ident.pop("lastUpdated", None)
-        (folder / ".lastsynced").write_text("not-a-stamp\n", encoding="utf-8")
+        (folder / ".lastsynced").write_text("not-a-stamp\n", encoding="utf-8", newline="")
     elif case == "id_only_gear":
         for item in (doc.get("gear") or {}).values():
             if isinstance(item, dict) and item.get("id"):
                 item["name"] = f"id {item['id']} (name unresolved)"
-    arm[0].write_text(json.dumps(doc, indent=1), encoding="utf-8")
+    arm[0].write_text(json.dumps(doc, indent=1), encoding="utf-8", newline="")
     if case == "no_marker":
         (folder / ".quests-source").unlink(missing_ok=True)
 
@@ -262,13 +266,13 @@ def main():
                 failures.append(f"{slug}/{case}: {note}")
 
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "fuzz-matrix.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+    (OUT / "fuzz-matrix.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8", newline="")
     lines = ["# char_guide fuzz matrix", "", "| character | case | exit | verdict | note |",
              "|---|---|---|---|---|"]
     for r in rows:
         lines.append(f"| {r['slug']} | {r['case']} | {r['exit']} | {'PASS' if r['pass'] else 'FAIL'} | {r['note']} |")
     lines += ["", f"{len(rows) - len(failures)}/{len(rows)} cases passed."]
-    (OUT / "fuzz-matrix.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (OUT / "fuzz-matrix.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="")
 
     print("\n".join(lines))
     return 0 if not failures else 1

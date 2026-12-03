@@ -69,16 +69,23 @@ jobs:
           python wow-auction/router/scripts/no_hardcode.py
           python wow-auction/router/scripts/ah_settings.py --scope --settings testing/fixtures/auction-settings/settings-canary.json
 
-  # Known red: 13 scripts still carry literal /home/ paths. The sweep that fixes
-  # them is the next task; until it lands this job reports without blocking, so a
-  # real regression in the pipeline job above stays visible.
+  # Static portability scan on all three CI OSes. Blocking: AGENTS.md makes it a
+  # release requirement, and a gate that reports without failing guards nothing
+  # (#1). The self-test plants one defect per check and requires each to be
+  # caught, so a blinded scanner cannot pass by finding nothing.
   portability:
-    name: portability (static)
-    runs-on: ubuntu-latest
-    continue-on-error: true
+    name: portability (static, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python testing/portability.py
+      - name: self-test (every planted defect must be caught)
+        run: python testing/portability.py --self-test
+      - name: scan the tree
+        run: python testing/portability.py

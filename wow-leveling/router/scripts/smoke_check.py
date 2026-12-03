@@ -156,19 +156,19 @@ def self_test(directory):
         guide = sorted((work / "guides").glob("*.guide"))[0]
         guide.write_text(guide.read_text(encoding="utf-8")
                          + "\nstep 999 | turn in a quest that does not exist\n",
-                         encoding="utf-8")
+                         encoding="utf-8", newline="")
 
     def plan_count(work):
         plan = work / "plan.md"
         plan.write_text(re.sub(r"drafted: \d+ quests",
                                "drafted: 999 quests",
-                               plan.read_text(encoding="utf-8")), encoding="utf-8")
+                               plan.read_text(encoding="utf-8")), encoding="utf-8", newline="")
 
     def evidence_sha(work):
         path = work / "evidence.json"
         doc = json.loads(path.read_text(encoding="utf-8"))
         doc["guide_sha256"] = "0" * 64
-        path.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+        path.write_text(json.dumps(doc, indent=1), encoding="utf-8", newline="")
 
     def drop_plan(work):
         (work / "plan.md").unlink()
@@ -223,7 +223,7 @@ def main():
         fixture_path.parent.mkdir(parents=True, exist_ok=True)
         fixture = {k: values[k] for k in ("guides", "distinct_quests", "steps",
                                           "sha256", "playtest_fails")}
-        fixture_path.write_text(json.dumps(fixture, indent=2) + "\n", encoding="utf-8")
+        fixture_path.write_text(json.dumps(fixture, indent=2) + "\n", encoding="utf-8", newline="")
     elif args.fixture:
         fixture_path = (Path(args.fixture) if os.sep in args.fixture
                         else TESTS / "fixtures" / f"{args.fixture}.json")

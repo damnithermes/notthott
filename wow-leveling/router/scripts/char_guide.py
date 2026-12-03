@@ -553,7 +553,7 @@ def build(args):
         stale.unlink()
     (out_dir / "pack.json").write_text(json.dumps({
         "id": slug, "title": f"{slug} on-demand", "version": "0.0.1",
-        "license": "private", "author": "char_guide"}) + "\n", encoding="utf-8")
+        "license": "private", "author": "char_guide"}) + "\n", encoding="utf-8", newline="")
 
     # One guide per chain step: a multi-zone single guide has no travel lines
     # between zones and playtest rejects it (measured: 77 fails on Douglas).
@@ -636,11 +636,11 @@ def build(args):
     }
     if report["unknown"]:
         evidence["error"] = "unknown_quest_ids_in_guide"
-        evidence_file.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
+        evidence_file.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8", newline="")
         raise SystemExit(4)
     if report["completed_leaks"]:
         evidence["error"] = "completed_ids_leaked_into_guide"
-        evidence_file.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
+        evidence_file.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8", newline="")
         raise SystemExit(4)
     if playtest["fails"]:
         evidence["warnings"].append(
@@ -648,8 +648,8 @@ def build(args):
             f"(class B: drafter output, see playtest.lines)")
 
     evidence["ok"] = True
-    evidence_file.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
-    (out_dir / "plan.md").write_text(plan_markdown(evidence), encoding="utf-8")
+    evidence_file.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8", newline="")
+    (out_dir / "plan.md").write_text(plan_markdown(evidence), encoding="utf-8", newline="")
     if args.strict_playtest and playtest["fails"]:
         return evidence | {"strict_failed": True}
     return evidence
@@ -729,7 +729,7 @@ def self_test():
             "accept 100\n"
             "turnin 101\n"
             "accept 102\n"
-            "step walk\n", encoding="utf-8")
+            "step walk\n", encoding="utf-8", newline="")
         fake_db = {"100": {"xp": 4900}, "101": {"xp": 2800}, "102": {"xp": True}}
         report = forfeit_report([{"guide": "x", "zone": "Un'Goro Crater",
                                   "path": guide_path}], fake_db, [101])

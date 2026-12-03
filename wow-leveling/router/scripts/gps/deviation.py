@@ -34,10 +34,20 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'polestar')
+# Polestar is this module's own vendor checkout; the repo root comes from
+# WOW_FOREVER_HOME or the tree (gps -> scripts -> router -> wow-leveling -> repo).
+REPO_ROOT = Path(os.environ.get('WOW_FOREVER_HOME') or Path(__file__).resolve().parents[4])
+POLESTAR = REPO_ROOT / 'wow-leveling/router/polestar/polestar'
+ROOT = str(POLESTAR)
 ROUTE_LEVELS = os.path.join(ROOT, 'data', 'route-levels.json')
 GUIDES = os.path.join(ROOT, 'guides')
+
+# Completed quests are character state (wow-character/<slug>/), not the pinned
+# dataset under data/.
+COMPLETED_DEFAULT = str(
+    REPO_ROOT / 'wow-character/douglas-falcon/douglas-completed-quests.json')
 
 EPS = 1e-6
 
@@ -104,7 +114,7 @@ def chain_from_level(routes, level):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--level', type=int, required=True)
-    p.add_argument('--completed', default='/home/ian/wow-forever/data/douglas-completed-quests.json')
+    p.add_argument('--completed', default=COMPLETED_DEFAULT)
     p.add_argument('--root', default=ROOT)
     p.add_argument('--chain', action='store_true')
     p.add_argument('--json', action='store_true')

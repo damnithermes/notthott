@@ -29,13 +29,19 @@ the sweep ran. --dry-run prints without writing.
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
-CASES = "/home/ian/wow-forever/wow-sync/router/scripts/gps/cases.json"
-PARSE = "/home/ian/.hermes/skills/wow-forever/addon/scripts/parse_dump.py"
+CASES = Path(__file__).resolve().parent / "cases.json"
+# parse_dump.py ships with the Hermes wow-forever skill, outside this repo; the
+# override lets a machine put it elsewhere without editing the script.
+PARSE = os.environ.get(
+    "WOW_PARSE_DUMP",
+    str(Path.home() / ".hermes/skills/wow-forever/addon/scripts/parse_dump.py"))
 CHAR = "Douglas-6796"
 ZONES = ["un'goro", "ungoro", "tanaris", "hinterlands", "searing gorge",
          "burning steppes", "felwood", "winterspring", "silithus", "feralas",
@@ -122,7 +128,8 @@ def annotate_case(case, obs):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("dump", nargs="?", default="/home/ian/.hermes/cache/scratch/hermesaddon/HermesAddon.lua")
+    ap.add_argument("dump", nargs="?",
+                    default=str(Path.home() / ".hermes/cache/scratch/hermesaddon/HermesAddon.lua"))
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
@@ -150,7 +157,7 @@ def main():
             print(f"  [ ] {cid}: no new dump evidence")
 
     if not args.dry_run:
-        json.dump(data, open(CASES, "w"), indent=1)
+        json.dump(data, open(CASES, "w", newline=""), indent=1)
     print(f"\nsweep {now}: {touched} pending cases annotated, {no_evidence} with no new evidence "
           f"({'dry run, no write' if args.dry_run else 'written'})")
 

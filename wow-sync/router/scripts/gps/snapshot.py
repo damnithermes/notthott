@@ -33,7 +33,10 @@ if PARSER_DIR not in sys.path:
 from parse_dump import load_root  # same parser + cache as parse_dump.py
 
 DUMP_DEFAULT = os.path.expanduser('~/.hermes/cache/scratch/hermesaddon/HermesAddon.lua')
-COMPLETED_DEFAULT = os.path.expanduser('/home/ian/wow-forever/data/douglas-completed-quests.json')
+# Character state lives in wow-character/<slug>/ (STATE-CONTRACT.md), resolved
+# from WOW_FOREVER_HOME or the tree (gps -> scripts -> router -> wow-sync -> repo).
+REPO_ROOT = Path(os.environ.get('WOW_FOREVER_HOME') or Path(__file__).resolve().parents[4])
+COMPLETED_DEFAULT = str(REPO_ROOT / 'wow-character/douglas-falcon/douglas-completed-quests.json')
 DEFAULT_SLICES = ['character', 'quests', 'dungeons', 'flightPaths', 'xpGains']
 
 
@@ -79,7 +82,10 @@ def main():
         if os.path.exists(COMPLETED_DEFAULT):
             out['completed'] = json.load(open(COMPLETED_DEFAULT, encoding='utf-8'))
         else:
-            out['completed'] = {'note': f'missing {COMPLETED_DEFAULT}; run gps/refresh_completed_quests.py'}
+            # Name the tool, not a neighbour's path: a module reaches a neighbour
+            # through its contract, never by embedding router/ paths.
+            out['completed'] = {'note': f'missing {COMPLETED_DEFAULT}; run '
+                                        f'refresh_completed_quests.py (leveling gps)'}
     out['_meta'] = {'character': key, 'capturedAt': char.get('dumpedAt'),
                     'load_ms': int((time.time() - t0) * 1000)}
 

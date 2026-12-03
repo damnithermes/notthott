@@ -7,11 +7,15 @@ and prints `fail`/`stuck` lines with a repair hint.
 ## Run
 
 ```bash
-python3 router/scripts/torture_loop.py --cases 200 --seed 31          # generated characters
-python3 router/scripts/torture_loop.py --cases 40 --seed 5 --rounds gen,data
-python3 router/scripts/torture_loop.py --cases 0 --rounds seam \
+python3 testing/torture_loop.py --cases 200 --seed 31          # generated characters
+python3 testing/torture_loop.py --cases 40 --seed 5 --rounds gen,data
+python3 testing/torture_loop.py --cases 0 --rounds seam \
     --dump ~/.hermes/attachments/HermesAddon-24.lua                    # the importer seam
 ```
+
+Run it from the repo root: the harness lives in `testing/` (it calls the
+drafter's and the importer's CLIs, which is a harness's job, not pipeline code
+reaching across a module boundary).
 
 Output: `wow-leveling/out/torture/<stamp>-seed<N>/{report.md,report.json}` plus the
 generated state, the drafted guides, the merged pack and (for seam) sandbox roots.

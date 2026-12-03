@@ -95,7 +95,7 @@ class Harness:
         if raw_bytes is not None:
             path.write_bytes(raw_bytes)
         else:
-            path.write_text(text, encoding="utf-8")
+            path.write_text(text, encoding="utf-8", newline="")
         cmd = [sys.executable, str(IMPORTER), "--dump", str(path),
                "--root", str(root), "--no-render", "--force", *args]
         t0 = time.time()
@@ -336,7 +336,7 @@ def main():
         legacy.mkdir(parents=True)
         (legacy / "elan-completed-quests.json").write_text(json.dumps(
             {"character": "Elan-6796", "completed_count": 0, "resolved": 0,
-             "unresolved_ids": [], "quests": []}), encoding="utf-8")
+             "unresolved_ids": [], "quests": []}), encoding="utf-8", newline="")
 
     r = h.run("slug_migration",
               dump({"Elan-6796": char("Elan", nameFull="Elan Falcon", quests=[1, 2])}),
@@ -385,7 +385,7 @@ def main():
                  money=999900, zone="Tanaris")
     moved["dumpedAt"] = 1796253600
     moved["played"] = {"totalSeconds": 7200, "levelSeconds": 600}
-    dump_path.write_text(dump({"Snap-6796": moved}), encoding="utf-8")
+    dump_path.write_text(dump({"Snap-6796": moved}), encoding="utf-8", newline="")
 
     def reimport():
         return subprocess.run([sys.executable, str(IMPORTER), "--dump", str(dump_path),

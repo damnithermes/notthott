@@ -32,7 +32,9 @@ Output: `out/<slug>/{guides/*.guide,pack.json,evidence.json,plan.md}`.
   the batch protocol (log + checkpoints)
 - `scripts/char_guide.py` — the runner
 - `scripts/char_guide_fuzz.py` — 23 state mutations against copies
-- `scripts/torture_loop.py` — gen/data/seam rounds, A/B/C classification
+- torture sweeps (`gen`/`data`/`seam` rounds, A/B/C classification) live in
+  `../../testing/torture_loop.py` — a harness, so it sits beside the other
+  harnesses rather than calling the importer from inside this module
 - `scripts/smoke_check.py` — verify a drafted folder against `tests/fixtures/<slug>.json`;
   `--self-test` plants known defects and requires the checker to fail on each
 - `scripts/smoke_models.sh` — run the recipe on several models, verify each artifact

@@ -230,9 +230,9 @@ def write_trap_fixture(pack: "Pack", cases: list[dict], counts: dict, digest: st
     zones = {str(z): pack.zones[str(z)] for z in zone_ids if str(z) in pack.zones}
     for name, payload in (("quests.json", quests), ("npcs.json", npcs),
                           ("objects.json", objects), ("zones.json", zones)):
-        (TRAP_FIXTURE / name).write_text(json.dumps(payload, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        (TRAP_FIXTURE / name).write_text(json.dumps(payload, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="")
     doc = {"generated_from": "vendored polestar pack", "census": {**counts, "digest": digest}, "cases": cases}
-    (TRAP_FIXTURE / "cases.json").write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
+    (TRAP_FIXTURE / "cases.json").write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8", newline="")
 
 
 def case_failures(pack: "Pack", cases: list[dict]) -> list[str]:

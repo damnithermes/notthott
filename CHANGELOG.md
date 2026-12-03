@@ -99,6 +99,25 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
 
 ### Fixed
 
+- `testing/portability.py` is green and blocking (#1). The sweep removed all 27
+  findings: 16 literal home paths (build_blizzard_index, gps/deviation,
+  gps/score_pending, gps/snapshot, wow_armory_snapshot, wow_db_freshness_guard,
+  wow_kb_refresh x3, wow_read_build, char_guide_fuzz x2, torture_loop, plus the
+  gate's own docstring) now resolve from `WOW_FOREVER_HOME` or the file's tree,
+  and Hermes-side state from `Path.home()` with an env override; the text writes
+  in char_guide_fuzz, smoke_check, torture_loop and import_stress pass
+  `newline=''`; the gps character-state defaults point at
+  `wow-character/<slug>/` instead of an invented `data/` path. The gate now
+  parses the AST, so a `write_text`/`open()` split across lines is caught too
+  (43 calls carried the defect, not 9), and its own docstring no longer contains
+  a literal it would flag.
+- Portability crossings: `gps/deviation.py` and `gps/refresh_completed_quests.py`
+  moved from wow-sync to `wow-leveling/router/scripts/gps/` — both read the
+  polestar route model or quest pack, which is the leveling module's job, and
+  deviation's polestar root had been dead since the gps move (#11). The torture
+  sweep moved to `testing/torture_loop.py`: it is a harness that invokes the
+  drafter's and the importer's CLIs, so it belongs beside `import_stress.py`, not
+  inside wow-leveling reaching into wow-sync (#1).
 - `wow_vendor_watch.py` died on `ModuleNotFoundError: No module named 'db_paths'`
   before any refusal path could run: the module lives in the gitignored
   wow-forever-db namespace and was imported at file scope after inserting a

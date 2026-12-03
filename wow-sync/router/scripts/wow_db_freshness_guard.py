@@ -12,7 +12,11 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-sys.path.insert(0, '/home/ian/wow-forever/wow-sync/databases/recipes/wow-forever-db')
+# Repo root: WOW_FOREVER_HOME wins, else this file's tree (scripts -> router ->
+# wow-sync -> repo).
+REPO_ROOT = Path(os.environ.get("WOW_FOREVER_HOME")
+                 or Path(__file__).resolve().parents[3])
+sys.path.insert(0, str(REPO_ROOT / "wow-sync/databases/recipes/wow-forever-db"))
 import db_paths  # noqa: E402
 
 STATE = Path(os.environ.get(
@@ -147,7 +151,7 @@ def main():
             else:
                 lines.append(f'{status} {name}: age={age}s {detail}')
     STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps(next_state, indent=1, sort_keys=True) + '\n')
+    STATE.write_text(json.dumps(next_state, indent=1, sort_keys=True) + '\n', newline="")
     if lines:
         print('\n'.join(lines))
     return 0

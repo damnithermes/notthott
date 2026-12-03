@@ -18,7 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import armory_parse  # noqa: E402
 
 SLUG = "douglas-falcon"
-STATE_DIR = Path("/home/ian/.hermes/scripts/state")
+STATE_DIR = Path(os.environ.get(
+    "WOW_ARMORY_STATE_DIR", str(Path.home() / ".hermes/scripts/state")))
 LATEST = STATE_DIR / f"wow-armory-{SLUG}.json"
 LOG = STATE_DIR / f"wow-armory-{SLUG}.log"
 

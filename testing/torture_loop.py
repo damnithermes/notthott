@@ -20,16 +20,17 @@ Failure classes
      lines, missing `complete` for event objectives), reported, not fatal
   C  data: quests with level < 1, malformed guide headers, dangling next links
 
-Usage
-  python3 router/scripts/torture_loop.py --cases 200 --seed 7
-  python3 router/scripts/torture_loop.py --cases 40 --seed 7 --rounds data
-  python3 router/scripts/torture_loop.py --cases 5 --seam --dump ~/.hermes/attachments/HermesAddon-24.lua
+Usage (from the repo root; this is a harness, so it lives in testing/)
+  python3 testing/torture_loop.py --cases 200 --seed 7
+  python3 testing/torture_loop.py --cases 40 --seed 7 --rounds data
+  python3 testing/torture_loop.py --cases 5 --seam --dump ~/.hermes/attachments/HermesAddon-24.lua
 
 Exit 0 when no class-A failure; 1 otherwise; 2 on usage error.
 """
 
 import argparse
 import json
+import os
 import random
 import re
 import shutil
@@ -39,11 +40,14 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-ROOT = Path("/home/ian/wow-forever")
+# Harness lives under testing/; repo root is WOW_FOREVER_HOME or one level up.
+ROOT = Path(os.environ.get("WOW_FOREVER_HOME") or Path(__file__).resolve().parents[1])
 POLESTAR = ROOT / "wow-leveling/router/polestar/polestar"
 DATA = POLESTAR / "data/forever"
 GUIDES = POLESTAR / "guides/forever"
 RUNNER = ROOT / "wow-leveling/router/scripts/char_guide.py"
+# The importer is a neighbour's CLI. This file is a harness (testing/), whose job
+# is invoking module CLIs; it is not pipeline code reaching across a boundary.
 IMPORTER = ROOT / "wow-sync/router/scripts/wow_character_sync.py"
 DEFAULT_OUT = ROOT / "wow-leveling/out/torture"
 
@@ -98,7 +102,7 @@ def write_state(folder, spec, quests, rng):
                      "isOutdated": False, "lastUpdated": "2026-12-02T03:00:00Z"},
         "specs": [], "gear": {}, "professions": {}, "stats": {},
     }
-    (folder / f"wow-armory-{slug}.json").write_text(json.dumps(armory, indent=1), encoding="utf-8")
+    (folder / f"wow-armory-{slug}.json").write_text(json.dumps(armory, indent=1), encoding="utf-8", newline="")
 
     ids = pick_quests(quests, spec["level"], spec["ratio"], rng)
     doc = {"character": slug, "captured_from": "torture", "completed_count": len(ids),
@@ -106,9 +110,9 @@ def write_state(folder, spec, quests, rng):
            "quests": [{"id": int(i), "name": quests[i].get("title"), "level": quests[i].get("level")}
                       for i in ids]}
     (folder / f"{slug.split('-')[0]}-completed-quests.json").write_text(
-        json.dumps(doc, indent=1), encoding="utf-8")
-    (folder / ".lastsynced").write_text("2026-12-02T06:00:00Z\n", encoding="utf-8")
-    (folder / ".quests-source").write_text("hermesaddon\n", encoding="utf-8")
+        json.dumps(doc, indent=1), encoding="utf-8", newline="")
+    (folder / ".lastsynced").write_text("2026-12-02T06:00:00Z\n", encoding="utf-8", newline="")
+    (folder / ".quests-source").write_text("hermesaddon\n", encoding="utf-8", newline="")
 
 
 def run(cmd, timeout=600, cwd=None):
@@ -164,7 +168,7 @@ def build_pack(case_dirs, pack_dir, quests):
     (pack_dir / "guides").mkdir(parents=True)
     (pack_dir / "pack.json").write_text(json.dumps(
         {"id": "torture", "title": "Torture", "version": "0.0.1",
-         "license": "private", "author": "torture_loop"}), encoding="utf-8")
+         "license": "private", "author": "torture_loop"}), encoding="utf-8", newline="")
     file_to_case = {}
     for case, out in case_dirs.items():
         for guide in (out / "guides").glob("*.guide"):
@@ -287,7 +291,7 @@ def apply_seam(work, dump_path, modes):
         root.mkdir(parents=True, exist_ok=True)
         dump = case / f"{mode}.lua"
         dump.write_text(mutate_dump(dump_path.read_text(encoding="utf-8", errors="replace"), mode),
-                        encoding="utf-8")
+                        encoding="utf-8", newline="")
         proc, secs = run([sys.executable, str(IMPORTER), "--dump", str(dump),
                           "--root", str(root), "--no-render", "--force"], timeout=600)
         folders = sorted(p.name for p in (root / "wow-character").glob("*")
@@ -362,7 +366,7 @@ def data_faults(work, rng):
     (base / "guides").mkdir(parents=True)
     (base / "pack.json").write_text(json.dumps(
         {"id": "torture", "title": "Torture data", "version": "0.0.1",
-         "license": "private", "author": "torture_loop"}), encoding="utf-8")
+         "license": "private", "author": "torture_loop"}), encoding="utf-8", newline="")
     source = next((GUIDES / "alliance/human").glob("*.guide"))
     text = source.read_text(encoding="utf-8")
 
@@ -435,7 +439,7 @@ def main():
                 (corpus / f"{case}.json").write_text(
                     json.dumps({"code": code, "detail": detail, "spec": spec,
                                 "seed": args.seed, "stamp": stamp}, indent=2) + "\n",
-                    encoding="utf-8")
+                    encoding="utf-8", newline="")
             case_dirs[case] = gen_dir / "out" / case
 
         pack = gen_dir / "pack"
@@ -507,9 +511,9 @@ def main():
             (pack / "guides").mkdir(parents=True, exist_ok=True)
             (pack / "pack.json").write_text(json.dumps(
                 {"id": "torture", "title": "Torture data", "version": "0.0.1",
-                 "license": "private", "author": "torture_loop"}), encoding="utf-8")
+                 "license": "private", "author": "torture_loop"}), encoding="utf-8", newline="")
             target = pack / "guides" / f"{entry['case']}.guide"
-            target.write_text(entry["text"], encoding="utf-8")
+            target.write_text(entry["text"], encoding="utf-8", newline="")
             pt = playtest(pack)
             detected = pt["rc"] != 0 or bool(pt["fails"])
             row = {"case": entry["case"], "detected": detected,
@@ -523,7 +527,7 @@ def main():
     report["class_a_count"] = len(report["class_a"])
     report["class_b_count"] = sum(b["fails"] for b in report["class_b"])
     report["class_c_count"] = len(report["class_c"])
-    (work / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    (work / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="")
 
     lines = [f"# Torture loop {stamp} (seed {args.seed})", "",
              f"- cases: {report['cases']}",
@@ -560,7 +564,7 @@ def main():
         lines += ["", "## Class C (data faults not detected)"]
         for row in report["class_c"]:
             lines.append(f"- {row['case']}: {row['detail'][:160]}")
-    (work / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (work / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="")
 
     print("\n".join(lines))
     if not args.keep:
