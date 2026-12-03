@@ -3,7 +3,54 @@
 All notable changes to the WoW Forever assistant toolchain are recorded here.
 
 The toolchain version is separate from the addon's own TOC version. Toolchain
-`0.1` ships addon `0.21.4`; toolchain `0.2` ships addon `0.23.1`.
+`0.1` ships addon `0.21.4`; toolchain `0.2` ships addon `0.23.1`; toolchain
+`0.3` ships the same addon `0.23.1`.
+
+## [0.3] - 2026-12-02
+
+Third snapshot. The leveling pipeline enters version control and learns to read
+the capture clock: an age now comes from when the game was read, not from when
+the importer ran.
+
+### Added
+
+- `wow-leveling/` under version control: guide runner, recipes, fuzz and torture
+  harness. The vendored polestar and shortest-path-forever clones and the
+  generated `out/` tree stay out of history.
+- `wow-character/STATE-CONTRACT.md`: what every file in a state folder
+  guarantees, which keys are required and optional, which producer wrote the
+  armory document, and which clock is the age.
+- `plan.md` names the clock: `state: 0.04 d old at generation (captured …,
+  imported …, aged from capture)`.
+- Fuzz cases for both clocks, run on every character that can draft: no capture,
+  capture three days old, capture in the future, unreadable stamps, id-only gear
+  names, and a folder with no `.quests-source`. The matrix is 41 cases.
+
+### Changed
+
+- Age is measured from `identity.lastUpdated`, the capture time. `.lastsynced`
+  is the fallback and warns when it is used, per the state contract.
+- `evidence.json` records `captured`, `lastsynced`, `age_days` and `age_source`,
+  so a reader can tell which clock produced the number.
+- `evidence.json` reports `quests_source: "unknown"` for a folder with no
+  `.quests-source` instead of claiming `hermesaddon`.
+
+### Fixed
+
+- A dump captured days ago but imported today reported an age of 0.00 and never
+  tripped the one-day staleness warning.
+
+### Known issues
+
+- Torture class B (drafter content: objectives turned in early, item-started
+  quests never acquired) varies by seed — 17 cases at seed 7 over 40 cases, 156
+  at seed 31 over 200. Class A (state pipeline) and class C (missed data faults)
+  are clean.
+- Quest ids `93463`, `98289` and `99582` are still missing from the polestar
+  quest database. They are flagged as unresolved, never dropped.
+- The schema-3 export is written but unread; the importer still consumes the
+  full block.
+- Sub-projects are local git repositories with no remote; nothing is published.
 
 ## [0.2] - 2026-12-02
 
