@@ -62,6 +62,34 @@ runner reads:
 | `--max-guides N` | draft at most N guides from the band start |
 | `--ignore-done` | draft as if nothing were completed (differential oracle) |
 | `--state-dir D` | point at a copy instead of `wow-character/<slug>` |
+| `--exclude-zone Z` | drop that zone from this plan (repeatable, comma-tolerant; session-scoped, nothing written to the character folder) |
+| `--exclude-hard` | strict mode: skip the zone and suppress the forfeited-XP report, so the plan stops pointing back at content the player asked to leave |
+| `--self-test` | run the exclusion self-test (name folding, relink, dangling links, forfeit math) and exit |
+
+## Zone exclusions
+
+`--exclude-zone "Un'Goro Crater"` filters the level-ordered chain and reports the
+hit: open quests and exact DB XP in the zone that this plan will not cover.
+`--exclude-hard` keeps that accounting in `evidence.exclusions.forfeit` (counts
+only, `quest_xp: null`) while dropping the warning, which is what "I'm sick of
+that zone" means in practice.
+
+Three properties hold the feature down:
+
+- **Resolution is strict.** A name that matches no guide zone refuses
+  (`unknown_zone`) with the known zones listed. A silent no-match would leave the
+  user believing a zone was skipped while the plan still routed through it.
+- **Exclusion happens after ordering.** `chain_for` follows the `next` headers
+  once; the draft loop then derives each guide's `--next` from the *surviving*
+  list by position. Dropping a middle guide relinks 1 → 3 with no header edit.
+- **Dangling links refuse.** `dangling_next` checks every drafted guide's `next`
+  against the drafted set (`dangling_next` refusal), so a future refactor that
+  reintroduces header-based linking fails loudly instead of shipping a pack whose
+  links point at guides nobody drafted.
+
+An exclusion for a zone that is valid but not in this character's chain (for
+example `Azshara` at level 50) is a warning, not a refusal, and the chain is
+unchanged. Excluding every guide in the chain refuses `nothing_to_plan`.
 
 ## Exit codes and refusals
 
@@ -72,7 +100,8 @@ Refusals: `no_state_folder`, `no_armory`, `armory_ambiguous`, `armory_corrupt`,
 `identity_incomplete`, `no_quest_state`, `quest_state_ambiguous`,
 `quest_state_corrupt`, `quest_state_shape`, `empty_quest_log`,
 `unknown_race`, `unknown_faction`, `no_race_chain`, `no_guide_for_level`,
-`no_known_quests`, `draft_failed`.
+`no_known_quests`, `draft_failed`, `unknown_zone`, `nothing_to_plan`,
+`dangling_next`.
 
 A folder with more than one `wow-armory-*.json` or more than one
 `*-completed-quests.json` refuses (`armory_ambiguous`, `quest_state_ambiguous`)
@@ -94,6 +123,7 @@ Staleness and a level/quest mismatch are warnings, never refusals (owner decisio
 ## Tests
 
 ```bash
+python3 wow-leveling/router/scripts/char_guide.py --self-test       # exclusion unit checks, ~0.1 s
 python3 wow-leveling/router/scripts/char_guide_fuzz.py     # 23 state mutations, ~1 min
 python3 wow-leveling/router/scripts/torture_loop.py --cases 200 --seed 7
 python3 wow-leveling/router/scripts/smoke_check.py --dir out/<slug> --fixture <slug>

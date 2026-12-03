@@ -6,6 +6,19 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
 `0.1` ships addon `0.21.4`; toolchain `0.2` ships addon `0.23.1`; toolchain
 `0.3` ships the same addon `0.23.1`.
 
+## [Unreleased]
+
+### Added
+
+- `char_guide.py --exclude-zone ZONE` (repeatable, comma-tolerant, case and
+  apostrophe folded): drop a zone from the level-ordered chain and report the
+  open quests and exact quest XP the plan will not cover. `--exclude-hard`
+  keeps that accounting in `evidence.exclusions.forfeit` (`quest_xp: null`)
+  and drops the warning. An unknown zone refuses `unknown_zone` with the known
+  zones listed; excluding every guide refuses `nothing_to_plan`.
+- `char_guide.py --self-test`: exclusion checks for name folding, ordering,
+  relink, dangling links and forfeit math, wired into CI.
+
 ## [0.3] - 2026-12-02
 
 Third snapshot. The leveling pipeline enters version control and learns to read

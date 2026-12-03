@@ -31,6 +31,9 @@ jobs:
       - name: Turn-in zones resolve (regression for trusting quest.zone)
         run: python wow-leveling/router/scripts/quest_endpoints.py --self-test
 
+      - name: Zone exclusions keep the chain linked
+        run: python wow-leveling/router/scripts/char_guide.py --self-test
+
   # Known red: 13 scripts still carry literal /home/ paths. The sweep that fixes
   # them is the next task; until it lands this job reports without blocking, so a
   # real regression in the pipeline job above stays visible.

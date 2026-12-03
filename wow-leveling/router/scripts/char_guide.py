@@ -239,6 +239,102 @@ def chain_for(pack, faction, race, level):
     return chain[chain.index(min(upcoming, key=lambda g: g["min"])):]
 
 
+# ---------------------------------------------------------------- exclusions
+
+# Players type zone names; the dump and the guides both use curly apostrophes
+# (Un'Goro) and stray dashes. Match on a folded form so `un'goro crater`,
+# "Un'Goro Crater" and a pasted U+2019 all mean the same zone.
+ZONE_PUNCT = str.maketrans({"\u2019": "'", "\u2018": "'", "\u2013": "-", "\u2014": "-"})
+
+
+def normalize_zone(name):
+    return " ".join((name or "").translate(ZONE_PUNCT).split()).casefold()
+
+
+def split_zones(values):
+    """Flatten repeatable flags and comma lists into bare zone names."""
+    out = []
+    for value in values or []:
+        out.extend(part.strip() for part in (value or "").split(",") if part.strip())
+    return out
+
+
+def resolve_zone_names(pack, requested):
+    """Canonical zone names, or a refusal naming the typo.
+
+    An exclusion that silently matches nothing is the failure mode worth
+    guarding: the user believes the zone is skipped and the plan still routes
+    through it. Unknown names refuse instead.
+    """
+    known = {}
+    for guide in pack.values():
+        zone = guide.get("zone")
+        if zone:
+            known.setdefault(normalize_zone(zone), zone)
+    unknown = [z for z in requested if normalize_zone(z) not in known]
+    if unknown:
+        sample = ", ".join(sorted(known.values())[:12])
+        raise Refusal("unknown_zone",
+                      f"no guide zone matches {', '.join(map(repr, unknown))}; "
+                      f"known zones include: {sample}")
+    return [known[normalize_zone(z)] for z in dict.fromkeys(normalize_zone(z) for z in requested)]
+
+
+def apply_exclusions(chain, zones):
+    """Split the level-ordered chain into kept guides and excluded ones.
+
+    Ordering already happened in chain_for (it followed the `next` headers), and
+    the draft loop derives each guide's --next from the *surviving* list by
+    position, never from the header. So dropping a middle guide relinks 1 -> 3
+    with no header edit; there is no linked list left to repair.
+    """
+    wanted = {normalize_zone(z) for z in zones}
+    kept, dropped = [], []
+    for guide in chain:
+        (dropped if normalize_zone(guide.get("zone")) in wanted else kept).append(guide)
+    return kept, dropped
+
+
+def dangling_next(records):
+    """Guide ids whose --next points at a guide this run did not draft.
+
+    The positional derivation makes this impossible by construction; the check
+    exists so a future refactor that reintroduces header-based linking fails
+    loudly instead of emitting a pack with links into nowhere.
+    """
+    drafted = {r["id"] for r in records}
+    return [r["id"] for r in records
+            if r.get("next") is not None and r["next"] not in drafted]
+
+
+def guide_quest_ids(path):
+    ids = set()
+    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        m = QUEST_LINE.match(line)
+        if m:
+            ids.add(int(m.group(1)))
+    return ids
+
+
+def forfeit_report(dropped, quest_db, completed):
+    """What the exclusion costs: open quests and their exact DB XP, per guide."""
+    done = {int(i) for i in completed}
+    rows, total_xp, total_open = [], 0, 0
+    for guide in dropped:
+        open_ids = sorted(guide_quest_ids(guide["path"]) - done)
+        quest_xp = 0
+        for qid in open_ids:
+            value = (quest_db.get(str(qid)) or {}).get("xp")
+            if isinstance(value, int) and not isinstance(value, bool):
+                quest_xp += value
+        total_xp += quest_xp
+        total_open += len(open_ids)
+        rows.append({"guide": guide["guide"], "zone": guide.get("zone"),
+                     "open_quests": len(open_ids), "quest_xp": quest_xp,
+                     "quest_ids": open_ids[:40]})
+    return {"guides": rows, "open_quests": total_open, "quest_xp": total_xp}
+
+
 # ---------------------------------------------------------------- gate + draft
 
 def gate_ids(ids, quest_db):
@@ -367,11 +463,36 @@ def build(args):
 
     pack = load_guides()
     chain = chain_for(pack, faction, race, level)
+    warnings = []
+    exclude_requested = split_zones(args.exclude_zone)
+    excluded = resolve_zone_names(pack, exclude_requested) if exclude_requested else []
+    chain, excluded_guides = apply_exclusions(chain, excluded)
+    if excluded and not excluded_guides:
+        warnings.append("excluded zone(s) not in this character's chain: "
+                        + ", ".join(excluded))
+    if not chain:
+        raise Refusal("nothing_to_plan",
+                      f"every guide in the {race} chain is excluded ({', '.join(excluded)})")
     if args.max_guides:
         chain = chain[:args.max_guides]
     zones = list(dict.fromkeys(g["zone"] for g in chain if g.get("zone")))
 
-    warnings = []
+    forfeit = None
+    if excluded_guides:
+        forfeit = forfeit_report(excluded_guides, quest_db, state["completed_ids"])
+        if args.exclude_hard:
+            # strict mode: log that a zone was skipped, but do not advertise the
+            # XP waiting there. The audit trail keeps the counts; the plan stops
+            # dangling the content in front of the player.
+            forfeit = {"guides": [{"guide": r["guide"], "zone": r["zone"],
+                                   "open_quests": r["open_quests"]} for r in forfeit["guides"]],
+                       "open_quests": forfeit["open_quests"],
+                       "quest_xp": None, "hard": True}
+        else:
+            warnings.append(
+                f"excluded {', '.join(excluded)} (soft): {forfeit['open_quests']} open quests, "
+                f"{forfeit['quest_xp']:,} XP of open work in that zone is not in this plan")
+
     if unknown_ids:
         warnings.append(f"{len(unknown_ids)} completed ids are unknown to the quest DB and were "
                         f"dropped: {', '.join(map(str, unknown_ids[:10]))}"
@@ -414,6 +535,9 @@ def build(args):
             "ok": True, "dry_run": True, "character": slug, "level": level,
             "race": race, "class": identity["class"], "faction": faction,
             "chain": [g["guide"] for g in chain], "zones": zones,
+            "exclusions": {"zones": excluded, "hard": bool(args.exclude_hard),
+                           "dropped_guides": [g["guide"] for g in excluded_guides],
+                           "forfeit": forfeit},
             "gate": {"completed": len(state["completed_ids"]), "known": len(known_ids),
                      "unknown": unknown_ids},
             "captured": state["captured"],
@@ -463,8 +587,15 @@ def build(args):
         quest_union.update(report["quest_ids"])
         records.append({"guide": guide["guide"], "id": guide_id, "file": str(out_file),
                         "levels": f"{low}-{guide['max']}", "zone": guide.get("zone"),
+                        "next": next_id,
                         "steps": report["steps"], "quests": len(set(report["quest_ids"])),
                         "sha256": sha256(out_file)})
+
+    loose_links = dangling_next(records)
+    if loose_links:
+        raise Refusal("dangling_next",
+                      "guides point at a guide this run did not draft: "
+                      + ", ".join(loose_links))
 
     playtest = ({"ok": None, "guides": 0, "fails": None, "seconds": 0.0,
                  "lines": [], "tail": "skipped (--no-playtest)"}
@@ -489,6 +620,9 @@ def build(args):
         "level": level, "race": race, "class": identity["class"], "faction": faction,
         "chain": [g["guide"] for g in chain],
         "zones": zones,
+        "exclusions": {"zones": excluded, "hard": bool(args.exclude_hard),
+                       "dropped_guides": [g["guide"] for g in excluded_guides],
+                       "forfeit": forfeit},
         "gate": {"completed": len(state["completed_ids"]), "known": len(known_ids),
                  "unknown": unknown_ids,
                  "max_completed_quest_level": max_quest_level,
@@ -521,12 +655,113 @@ def build(args):
     return evidence
 
 
+def self_test():
+    """Pure-function checks for the exclusion path. No node, no state, no network."""
+    import tempfile
+
+    failures = []
+
+    def check(label, condition, detail=""):
+        if condition:
+            print(f"  ok   {label}")
+        else:
+            failures.append(f"{label}{(': ' + detail) if detail else ''}")
+            print(f"  FAIL {label}{(': ' + detail) if detail else ''}")
+
+    # -- zone name folding
+    check("normalize folds case/space/curly apostrophe",
+          normalize_zone("  Un\u2019Goro   CRATER ") == "un'goro crater",
+          normalize_zone("  Un\u2019Goro   CRATER "))
+    check("split flattens repeatable + comma lists",
+          split_zones(["Un'Goro Crater, Felwood", " Azshara "]) ==
+          ["Un'Goro Crater", "Felwood", "Azshara"])
+    check("split tolerates empties", split_zones(["", None, " , "]) == [])
+
+    # -- canonical resolution
+    pack = {
+        "a": {"guide": "a", "zone": "Un'Goro Crater"},
+        "b": {"guide": "b", "zone": "Felwood"},
+        "c": {"guide": "c", "zone": "Winterspring"},
+    }
+    check("resolve returns canonical spelling",
+          resolve_zone_names(pack, ["un'goro crater"]) == ["Un'Goro Crater"])
+    check("resolve dedupes case variants",
+          resolve_zone_names(pack, ["Felwood", "felwood"]) == ["Felwood"])
+    try:
+        resolve_zone_names(pack, ["Ungoro"])
+        check("unknown zone refuses", False, "no Refusal raised")
+    except Refusal as exc:
+        check("unknown zone refuses", exc.code == "unknown_zone", exc.code)
+
+    # -- ordering + relink, which is the risk this feature carries
+    chain = [dict(pack["a"]), dict(pack["b"]), dict(pack["c"])]
+    kept, dropped = apply_exclusions(chain, ["Felwood"])
+    check("middle exclusion keeps order", [g["guide"] for g in kept] == ["a", "c"],
+          str([g["guide"] for g in kept]))
+    check("middle exclusion reports what it dropped",
+          [g["guide"] for g in dropped] == ["b"])
+    records = [{"id": f"p/{i:02d}-{g['guide']}",
+                "next": (f"p/{i + 1:02d}-{kept[i + 1]['guide']}" if i + 1 < len(kept) else None)}
+               for i, g in enumerate(kept)]
+    check("surviving list relinks a -> c",
+          records[0]["next"] == "p/01-c" and records[1]["next"] is None,
+          f"{records[0]['next']} / {records[1]['next']}")
+    check("no dangling next after relink", dangling_next(records) == [])
+    first, _ = apply_exclusions(chain, ["Un'Goro Crater"])
+    last, _ = apply_exclusions(chain, ["Winterspring"])
+    both, _ = apply_exclusions(chain, ["Un'Goro Crater", "Winterspring"])
+    check("first exclusion", [g["guide"] for g in first] == ["b", "c"])
+    check("last exclusion", [g["guide"] for g in last] == ["a", "b"])
+    check("partial exclusion keeps the survivor", [g["guide"] for g in both] == ["b"])
+    none, dropped_all = apply_exclusions(chain, ["Un'Goro Crater", "Felwood", "Winterspring"])
+    check("all excluded yields empty chain", none == [] and len(dropped_all) == 3,
+          f"{none} / {len(dropped_all)}")
+    check("unknown zone in chain is not dropped",
+          [g["guide"] for g in apply_exclusions(chain, ["Silithus"])[0]] == ["a", "b", "c"])
+    check("planted dangling next is caught",
+          dangling_next([{"id": "p/00-a", "next": "p/99-ghost"}]) == ["p/00-a"])
+
+    # -- forfeit accounting
+    with tempfile.TemporaryDirectory() as tmp:
+        guide_path = Path(tmp) / "sample.guide"
+        guide_path.write_text(
+            "# Un'Goro Crater\n"
+            "accept 100\n"
+            "turnin 101\n"
+            "accept 102\n"
+            "step walk\n", encoding="utf-8")
+        fake_db = {"100": {"xp": 4900}, "101": {"xp": 2800}, "102": {"xp": True}}
+        report = forfeit_report([{"guide": "x", "zone": "Un'Goro Crater",
+                                  "path": guide_path}], fake_db, [101])
+        check("forfeit counts only open quests", report["open_quests"] == 2,
+              str(report["open_quests"]))
+        check("forfeit skips completed ids", 101 not in report["guides"][0]["quest_ids"])
+        check("forfeit ignores boolean xp", report["quest_xp"] == 4900,
+              str(report["quest_xp"]))
+
+    if failures:
+        print(f"self-test FAILED: {len(failures)}")
+        for line in failures:
+            print(f"  - {line}")
+        return 2
+    print("self-test ok")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=(__doc__ or "char_guide").splitlines()[0])
     ap.add_argument("--char", help="character slug under wow-character/")
     ap.add_argument("--state-dir", help="state folder override (fuzz copies)")
     ap.add_argument("--out", help="output folder (default wow-leveling/out/<slug>)")
     ap.add_argument("--dry-run", action="store_true", help="plan the run, write nothing")
+    ap.add_argument("--exclude-zone", action="append", default=[], metavar="ZONE",
+                    help="skip this zone (repeatable, comma-tolerant). Session-scoped: "
+                         "nothing is written to the character folder")
+    ap.add_argument("--exclude-hard", action="store_true",
+                    help="strict: also suppress the forfeited-zone XP report, so the plan "
+                         "stops pointing back at content the player asked to leave")
+    ap.add_argument("--self-test", action="store_true",
+                    help="run the exclusion self-test and exit")
     ap.add_argument("--strict-playtest", action="store_true",
                     help="exit 5 when polestar's playtest finds unplayable steps")
     ap.add_argument("--no-playtest", action="store_true",
@@ -539,6 +774,8 @@ def main():
     ap.add_argument("--max-guides", type=int, default=0,
                     help="draft at most N guides from the band start (torture: 1)")
     args = ap.parse_args()
+    if args.self_test:
+        return self_test()
     if not args.char and not args.state_dir:
         print("ERROR: --char or --state-dir is required", file=sys.stderr)
         return 2
