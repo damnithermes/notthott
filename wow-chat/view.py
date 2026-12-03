@@ -573,6 +573,128 @@ def character_page(document):
     return blocks
 
 
+DUMP_PREAMBLE = (
+    "The upload is read in memory and dropped. This server writes nothing for "
+    "a visitor: no character folder, no cache, no copy of the file, and nothing "
+    "is kept for a second request. The wow-character state folders belong to "
+    "the operator and are written only by the importer, so a visitor's dump "
+    "never lands there."
+)
+
+DUMP_NOT = (
+    "This page is a reading of the file, not an import: it does not check the "
+    "quest ids against the quest database, it does not build a leveling plan, "
+    "and it keeps no state to build one from later."
+)
+
+
+def _dump_form():
+    return {
+        "kind": "upload-form",
+        "action": "/upload",
+        "name": "dump",
+        "label": "HermesAddon.lua from your game folder",
+        "submit": "Read my dump",
+        "accept": ".lua,text/plain",
+    }
+
+
+def _dump_limits(document):
+    limits = document.get("limits") or {}
+    if not limits:
+        return ""
+    return (f"Limits: {limits.get('bytes', 0):,} bytes, "
+            f"{limits.get('characters', 0)} characters, nesting depth "
+            f"{limits.get('depth', 0)}, {limits.get('seconds', 0):g} seconds "
+            "of reading time.")
+
+
+def _dump_rows(document):
+    rows = []
+    for row in document.get("characters") or []:
+        identity = " ".join(part for part in (row.get("race"), row.get("class")) if part)
+        completed = row.get("completed")
+        quests = "not captured" if completed is None else f"{completed:,}"
+        rows.append([
+            _cell(row.get("name") or row.get("key")),
+            _cell(f"Level {row['level']}" if row.get("level") else "level unrecorded"),
+            _cell(identity),
+            _cell(row.get("realm")),
+            _cell(quests),
+            _cell(row.get("captured") or "time unrecorded"),
+        ])
+    return rows
+
+
+def _dump_notice(document):
+    rows = document.get("characters") or []
+    count = len(rows)
+    noun = "character" if count == 1 else "characters"
+    text = f"Read {count} {noun} from the dump. Nothing was stored."
+    levels = [level for level in (document.get("levels") or []) if isinstance(level, int)]
+    if len(levels) > 1:
+        text += f" Levels {levels[0]} to {levels[-1]}."
+    elif levels:
+        text += f" Level {levels[0]}."
+    return text
+
+
+def _dump_footer(document):
+    lines = [
+        "Read in memory, then discarded: no file was written and no character "
+        "folder was touched.",
+    ]
+    limits = _dump_limits(document)
+    if limits:
+        lines.append(limits)
+    lines.append("Data from the Notthott.bot Addon dump. Not affiliated with "
+                 "Blizzard Entertainment.")
+    return {"kind": "footer", "lines": lines}
+
+
+def dump_plan(document):
+    state = document.get("state") or "empty"
+    refused = state == "refusal"
+    blocks = [
+        {
+            "kind": "page",
+            "title": "Dump refused — Notthott" if refused else "Your dump — Notthott",
+            "heading": "Dump refused" if refused else "Your dump",
+            "subhead": "Read as data, thrown away",
+        },
+        _search_block(""),
+        _dump_form(),
+    ]
+    if refused:
+        blocks.append({
+            "kind": "refusal",
+            "code": document.get("code") or "dump_unparseable",
+            "text": document.get("refusal") or "",
+            "detail": document.get("detail") or "",
+        })
+        blocks.append({"kind": "prose", "title": "Nothing was kept",
+                       "text": DUMP_PREAMBLE})
+        blocks.append(_dump_footer(document))
+        return blocks
+    if state == "empty":
+        blocks.append({"kind": "prose", "title": "What this page does",
+                       "text": DUMP_PREAMBLE})
+        blocks.append({"kind": "notice", "text": _dump_limits(document)})
+        blocks.append(_dump_footer(document))
+        return blocks
+    blocks.append({"kind": "notice", "text": _dump_notice(document)})
+    blocks.append({
+        "kind": "section",
+        "title": f"Characters ({len(document.get('characters') or [])})",
+        "columns": ["Name", "Level", "Race and class", "Realm",
+                    "Completed quests", "Captured"],
+        "rows": _dump_rows(document),
+    })
+    blocks.append({"kind": "prose", "title": "What this is not", "text": DUMP_NOT})
+    blocks.append(_dump_footer(document))
+    return blocks
+
+
 def not_found(document):
     what = document.get("what") or "page"
     ident = document.get("id")
@@ -610,6 +732,7 @@ SCHEMAS = {
     "item-page": item_page,
     "item-tooltip": item_tooltip,
     "character-page": character_page,
+    "dump-plan": dump_plan,
     "not-found": not_found,
     "unavailable": unavailable,
 }

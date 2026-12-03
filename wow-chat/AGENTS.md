@@ -13,6 +13,10 @@ in this module yet.
 - `view.py` — `(schema_id, document)` → blocks. An unmapped schema id raises.
 - `render/html.py` — blocks → HTML. An unmapped block kind raises.
 - `server.py` — the only file that knows a URL. Stdlib `http.server`.
+- `lua.py` — the bounded Lua table-literal reader behind `/upload`: no `eval`,
+  no interpreter, every cap enforced while reading.
+- `dump.py` — a visitor's dump read as data: body cap, form part, character
+  plan. It writes nothing and keeps nothing.
 - `static/` — CSS and the hover tooltip.
 - `lab/chat/DESIGN.md` (repository root) is the design.
 
@@ -37,6 +41,10 @@ file at request time.
 - **Determinism.** Pages carry no clock, no random ordering, no set iteration.
   Search order is exact match, then prefix, then length, then name, then id.
   The golden item page is byte-compared on every run.
+- **Untrusted input is data, never code.** A dump arrives from a stranger's
+  browser. The reader has no `eval`/`compile`/`lupa`, the request path opens no
+  file for writing, and every cap (body, characters, depth, values, time) is
+  enforced while reading and refused by name (`DUMP-UPLOAD.md`).
 - **Database paths resolve, never hardcode.** `NOTTHOTT_HOME` overrides the
   repository root; `--read-db` / `--db` override the two files.
 

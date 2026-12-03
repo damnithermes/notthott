@@ -24,6 +24,39 @@ reputation table (a state-contract change).
   gains a `Reputation document` section and says why the file is not required,
   and `testing/import_stress.py` pins a table that lands with the right rows and
   a dump without the section that writes no file.
+- **Dump upload** (`/upload`, schema `dump-plan`): a visitor's
+  `HermesAddon.lua` is read in memory and dropped. `wow-chat/lua.py` is an
+  iterative Lua table-literal reader with no `eval`, no interpreter and no
+  `lupa`, so a dump cannot execute anything; the threat model is a file that is
+  expensive to read, not remote code execution. `wow-chat/dump.py` caps the body
+  at 8 MiB (refused from `Content-Length` before it is read), the character
+  count at 200, nesting at 64 levels, stored values at 200,000, table size at
+  100,000 entries and reading time at 2 s, and names every refusal:
+  `dump_too_large`, `dump_too_many_characters`, `dump_too_deep`,
+  `dump_too_slow`, `dump_unparseable`, `dump_not_a_table`, `dump_no_characters`.
+  Nothing is written or kept — no state folder, no cache, no temp file.
+  `wow-chat/DUMP-UPLOAD.md` is the contract.
+- The importer refuses the same files with the same codes: `parse_dump` now
+  caps file size, nesting depth, stored values and table size, and reports
+  `dump_unparseable` / `dump_not_a_table` / `dump_no_characters` /
+  `dump_too_deep` / `dump_too_large` / `dump_too_many_characters` on stderr with
+  exit 2 instead of a traceback. A hex or decimal escape that used to raise
+  `ValueError` out of the parser is a parse error, and truncated input can no
+  longer raise `IndexError`.
+- `testing/chat_gates.py` gains `upload-plan`, `upload-refusals`,
+  `upload-bounds`, `upload-no-writes` and `upload-no-exec`, and its `--self-test`
+  plants eleven defects: it now also plants an `eval`, a file write, a removed
+  nesting bound and a removed character bound, and requires each to turn its
+  case red.
+- `testing/import_stress.py` gains the adversarial set a public upload makes
+  relevant: truncated mid-table, an unbalanced brace inside an unterminated
+  string, 50 MB of repeated keys, 10,000-deep nesting, non-UTF8 bytes, zero
+  characters, a million characters, a table past the entry cap, and a
+  `HermesAddonDB` that is not a table — each a named refusal with no traceback,
+  no OOM and no folder (38 checks). Braces inside a string stay data.
+- `testing/fixtures/dumps/HermesAddon-fixture.lua`: a real addon `0.23.1`
+  capture reduced to two characters and the sections the upload reads, so CI can
+  prove the format without a game client.
 
 - Capability inventory: `wow-chat/CAPABILITIES.md` enumerates every
   capability a visit can reach — the module that owns it, its entry point, the

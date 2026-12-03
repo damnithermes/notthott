@@ -28,6 +28,16 @@ What this refuses:
                      and value; its absence is named as missing data
   character-reputation-file the dump's own `<given>-reputations.json` is read,
                      and it wins over a `reputation` key on the armory document
+  upload-plan        /upload reads a real capture in memory and lists every
+                     character in it; nothing is stored and nothing is written
+  upload-refusals    every hostile dump produces its named refusal as a page,
+                     never a traceback and never an unbounded read
+  upload-bounds      the body, character-count, nesting-depth and wall-clock
+                     caps each trip on a fixture built to exceed it
+  upload-no-writes   the request path contains no write call, and a tree hash of
+                     wow-character/ and the module is identical across requests
+  upload-no-exec     no file under wow-chat — or the importer's reader — reaches
+                     for eval/exec/compile/lupa; a dump is parsed as data only
   tooltip            the tooltip endpoint is a fragment; the item page is not
   http-smoke         routes answer on a real socket, static files included
   imports            wow-chat imports stdlib and itself, nothing else
@@ -52,6 +62,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import traceback
 import urllib.error
 import urllib.request
@@ -61,11 +72,15 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODULE = ROOT / "wow-chat"
 DEFAULT_FIXTURE = ROOT / "testing" / "fixtures" / "chat-read-model"
 DEFAULT_CHARACTER_FIXTURE = ROOT / "testing" / "fixtures" / "character-state"
+DEFAULT_DUMP_FIXTURE = ROOT / "testing" / "fixtures" / "dumps" / "HermesAddon-fixture.lua"
+IMPORTER = ROOT / "wow-sync" / "router" / "scripts" / "wow_character_sync.py"
 GOLDEN_ITEM = 868
 ORDERING_ITEM = 4242
 EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip",
-                    "character-page", "not-found", "unavailable")
-LOCAL_MODULES = {"search", "view", "render", "server", "character"}
+                    "character-page", "dump-plan", "not-found", "unavailable")
+LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump", "lua"}
+EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
+LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
 
 class CaseFailure(Exception):
@@ -105,7 +120,8 @@ def _get(port, path):
 
 class Context:
     def __init__(self, module_dir, fixture, server, view, search, html,
-                 character_fixture=None, character=None):
+                 character_fixture=None, character=None, dump=None, lua=None,
+                 dump_fixture=None):
         self.module_dir = module_dir
         self.fixture = fixture
         self.read_db = fixture / "read.db"
@@ -115,6 +131,9 @@ class Context:
         self.search = search
         self.html = html
         self.character = character
+        self.dump = dump
+        self.lua = lua
+        self.dump_fixture = Path(dump_fixture or DEFAULT_DUMP_FIXTURE)
 
 
 # ---------------------------------------------------------------- search
@@ -500,6 +519,307 @@ def case_character_reputation(ctx):
               absent[-800:])
 
 
+# ---------------------------------------------------------------- upload
+
+def _multipart(payload, boundary="chatgate"):
+    body = (f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="dump"; '
+            f'filename="HermesAddon.lua"\r\n'
+            f"Content-Type: application/octet-stream\r\n\r\n").encode() \
+        + payload + f"\r\n--{boundary}--\r\n".encode()
+    return body, f"multipart/form-data; boundary={boundary}"
+
+
+def _upload(ctx, body, content_type="text/plain"):
+    response = ctx.server.upload_response(body, content_type)
+    return response.status, response.body.decode("utf-8")
+
+
+def _tree_digest(root):
+    entries = {}
+    root = Path(root)
+    if not root.is_dir():
+        return entries
+    for path in sorted(root.rglob("*")):
+        if path.is_file():
+            entries[path.relative_to(root).as_posix()] = sha256(path.read_bytes())
+    return entries
+
+
+def case_upload_plan(ctx):
+    """A real capture is read in memory: every character, nothing stored."""
+    body = ctx.dump_fixture.read_bytes()
+    status, text = _upload(ctx, body)
+    if status != 200:
+        _fail("upload-plan", "200 for a real capture", f"{status} {text[:300]}")
+    for needle in ("Douglas Falcon", "Level 50", "Human Mage", "Characters (2)",
+                   "633", "Nothing was stored"):
+        if needle not in text:
+            _fail("upload-plan", f"{needle!r} on the plan page", text[:1200])
+    for lie in ("data-refusal=", "Traceback"):
+        if lie in text:
+            _fail("upload-plan", "no refusal on a readable dump", f"page says {lie!r}")
+    if 'href="/character/' in text:
+        _fail("upload-plan", "no link into the operator's state folders",
+              "the plan page linked a wow-character folder")
+
+    form = ctx.server.respond("/upload", {}, ctx.read_db, ctx.read_db,
+                              ctx.character_fixture)
+    if form.status != 200:
+        _fail("upload-plan", "200 for the upload form", str(form.status))
+    page = form.body.decode("utf-8")
+    if 'method="post"' not in page or 'name="dump"' not in page:
+        _fail("upload-plan", "the page carries the upload form", page[:600])
+
+    # Determinism, and the form path agrees with the plain path.
+    again = ctx.server.upload_response(body, "text/plain").body
+    if again != ctx.server.upload_response(body, "text/plain").body:
+        _fail("upload-plan", "a byte-identical second render", "the page changed")
+    payload, content_type = _multipart(body)
+    multipart = ctx.server.upload_response(payload, content_type).body
+    if multipart != again:
+        _fail("upload-plan", "the form path and the plain path agree",
+              "the same dump rendered two different pages")
+
+
+def _hostile_fixtures(ctx):
+    """The adversarial set, each with the code it must be refused under."""
+    lua = ctx.lua
+    fixture = ctx.dump_fixture.read_bytes()
+    return [
+        ("truncated mid-table", fixture[: len(fixture) // 2], "text/plain",
+         lua.UNPARSEABLE, 400),
+        ("braces in an unterminated string",
+         b'HermesAddonDB = {["characters"] = {["A-1"] = {["character"] = '
+         b'{["name"] = "Dou{glas}}}}', "text/plain", lua.UNPARSEABLE, 400),
+        ("50 MB of repeated keys",
+         b'HermesAddonDB = {["characters"] = {' + b'["k"]=1,' * 6_500_000,
+         "text/plain", lua.TOO_LARGE, 413),
+        ("10,000-deep nesting",
+         b"HermesAddonDB = " + b"{" * 10000 + b"}" * 10000 + b"\n",
+         "text/plain", lua.TOO_DEEP, 422),
+        ("non-UTF8 bytes",
+         b'HermesAddonDB = {["characters"] = {["B\xff-1"] = {}}}\n',
+         "text/plain", lua.UNPARSEABLE, 400),
+        ("zero characters",
+         b'HermesAddonDB = {["characters"] = {}}\n', "text/plain",
+         lua.NO_CHARACTERS, 400),
+        ("a million characters",
+         b'HermesAddonDB = {["characters"] = {'
+         + b",".join(b'["c%d"]={}' % index for index in range(1_000_000))
+         + b"}}", "text/plain", lua.TOO_LARGE, 413),
+        ("a table with more entries than the reader takes",
+         b'HermesAddonDB = {["characters"] = {["c-1"] = {["list"] = {'
+         + b",".join(b"1" for _ in range(150_000)) + b"}}}}", "text/plain",
+         lua.TOO_LARGE, 413),
+        ("HermesAddonDB that is not a table", b'HermesAddonDB = 42\n',
+         "text/plain", lua.NOT_A_TABLE, 400),
+        ("a positional list of characters",
+         b'HermesAddonDB = {["characters"] = {{["character"] = {["name"] = "A"}}}}\n',
+         "text/plain", lua.NOT_A_TABLE, 400),
+        ("no characters key", b'HermesAddonDB = {["last"] = "Douglas-6796"}\n',
+         "text/plain", lua.NO_CHARACTERS, 400),
+        ("an empty body", b"", "text/plain", lua.UNPARSEABLE, 400),
+        ("a form with no dump part",
+         b'--B\r\nContent-Disposition: form-data; name="other"\r\n\r\nx'
+         b'\r\n--B--\r\n', "multipart/form-data; boundary=B",
+         lua.UNPARSEABLE, 400),
+        ("a content type that is not an upload", b'HermesAddonDB = {}\n',
+         "application/json", lua.UNPARSEABLE, 400),
+    ]
+
+
+def case_upload_refusals(ctx):
+    """Every hostile fixture is a named page, never a traceback or a hang."""
+    for label, body, content_type, code, expected_status in _hostile_fixtures(ctx):
+        started = time.monotonic()
+        status, text = _upload(ctx, body, content_type)
+        seconds = time.monotonic() - started
+        if status != expected_status:
+            _fail("upload-refusals", f"{expected_status} for {label}",
+                  f"{status} {text[:200]!r}")
+        if f'data-refusal="{code}"' not in text:
+            _fail("upload-refusals", f"{code} rendered for {label}", text[:600])
+        if "Traceback" in text:
+            _fail("upload-refusals", f"no traceback for {label}", text[:300])
+        if seconds > 5.0:
+            _fail("upload-refusals", f"{label} refused within 5s", f"{seconds:.1f}s")
+    # Braces and tags inside a string are data: escaped, never markup.
+    body = (b'HermesAddonDB = {["characters"] = {["A-1"] = {["character"] = '
+            b'{["name"] = "<b>Dou{glas}</b>", ["level"] = 5}}}}\n')
+    status, text = _upload(ctx, body)
+    if status != 200 or "&lt;b&gt;Dou{glas}&lt;/b&gt;" not in text:
+        _fail("upload-refusals", "a name is escaped, never markup", text[:600])
+
+
+class _TrickleClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def case_upload_bounds(ctx):
+    """Each cap trips on a fixture built to exceed it, by its own code."""
+    lua = ctx.lua
+    status, text = _upload(ctx, b"x" * (ctx.dump.MAX_UPLOAD_BYTES + 1))
+    if status != 413 or f'data-refusal="{lua.TOO_LARGE}"' not in text:
+        _fail("upload-bounds", "413 dump_too_large one byte over the body cap",
+              f"{status} {text[:200]!r}")
+
+    over = ctx.dump.MAX_CHARACTERS + 50
+    body = (b'HermesAddonDB = {["characters"] = {'
+            + b",".join(b'["c%d-1"]={}' % index for index in range(over)) + b"}}")
+    status, text = _upload(ctx, body)
+    if status != 422 or f'data-refusal="{lua.TOO_MANY_CHARACTERS}"' not in text:
+        _fail("upload-bounds",
+              f"422 dump_too_many_characters for {over} characters",
+              f"{status} {text[:200]!r}")
+
+    body = b"HermesAddonDB = " + b"{" * 10000 + b"}" * 10000 + b"\n"
+    status, text = _upload(ctx, body)
+    if status != 422 or f'data-refusal="{lua.TOO_DEEP}"' not in text:
+        _fail("upload-bounds", "422 dump_too_deep for 10,000 levels",
+              f"{status} {text[:200]!r}")
+
+    # Wall clock, body side: a stream that never finishes is given up on.
+    ticks = _TrickleClock()
+
+    class Trickle:
+        def read(self, size):
+            ticks.now += 1.0
+            return b"x"
+
+    try:
+        ctx.dump.read_limited(Trickle(), 1024, deadline=0.5, clock=ticks)
+    except lua.Refusal as refusal:
+        if refusal.code != lua.TOO_SLOW:
+            _fail("upload-bounds", f"{lua.TOO_SLOW} for a body that never ends",
+                  refusal.code)
+    else:
+        _fail("upload-bounds", "the body reader gives up on a trickle",
+              "read_limited returned")
+
+    # Wall clock, parse side, through the real request path.
+    original = ctx.dump.LIMITS
+    ctx.dump.LIMITS = lua.Limits(max_chars=original.max_chars,
+                                 max_depth=original.max_depth,
+                                 max_nodes=original.max_nodes,
+                                 max_entries=original.max_entries,
+                                 wall_seconds=-1.0)
+    try:
+        status, text = _upload(
+            ctx, b'HermesAddonDB = {["a"] = {'
+                 + b",".join(b"%d" % index for index in range(8000)) + b"}}")
+    finally:
+        ctx.dump.LIMITS = original
+    if status != 408 or f'data-refusal="{lua.TOO_SLOW}"' not in text:
+        _fail("upload-bounds", "408 dump_too_slow when reading overruns its clock",
+              f"{status} {text[:200]!r}")
+
+
+WRITE_CALLS = {"write", "write_text", "write_bytes", "mkdir", "unlink",
+               "remove", "rmdir", "rename", "replace", "open"}
+FILE_IMPORTS = {"tempfile", "shutil", "subprocess", "os", "sqlite3", "pathlib"}
+
+
+def case_upload_no_writes(ctx):
+    """The request path holds no write call, and no tree changes under it."""
+    violations = []
+    for name in ("dump.py", "lua.py"):
+        path = Path(ctx.module_dir) / name
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                func = node.func
+                if isinstance(func, ast.Name) and func.id in WRITE_CALLS:
+                    violations.append(f"{name}:{node.lineno}: {func.id}()")
+                elif isinstance(func, ast.Attribute) and func.attr in WRITE_CALLS:
+                    violations.append(f"{name}:{node.lineno}: .{func.attr}()")
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name.split(".")[0] in FILE_IMPORTS:
+                        violations.append(f"{name}:{node.lineno}: import {alias.name}")
+            elif isinstance(node, ast.ImportFrom) and node.level == 0:
+                if (node.module or "").split(".")[0] in FILE_IMPORTS:
+                    violations.append(f"{name}:{node.lineno}: from {node.module}")
+    if violations:
+        _fail("upload-no-writes",
+              "dump.py and lua.py hold no write call and no file import",
+              "; ".join(violations))
+
+    with tempfile.TemporaryDirectory(prefix="chat-gates-nowrite-") as tmp:
+        state = Path(tmp) / "state"
+        shutil.copytree(ctx.character_fixture, state)
+        watched = {
+            "character fixture": state,
+            "module": Path(ctx.module_dir),
+            "wow-character": ROOT / "wow-character",
+        }
+        before = {name: _tree_digest(root) for name, root in watched.items()}
+        body = ctx.dump_fixture.read_bytes()
+        ctx.server.upload_response(body, "text/plain")
+        ctx.server.upload_response(b'HermesAddonDB = {["characters"] = {}}\n')
+        ctx.server.upload_response(b"x" * (ctx.dump.MAX_UPLOAD_BYTES + 1))
+        ctx.server.respond("/upload", {}, ctx.read_db, ctx.read_db, state)
+        ctx.server.respond("/upload", {}, ctx.read_db, ctx.read_db, state,
+                           method="POST", body=body, content_type="text/plain")
+        for name, root in watched.items():
+            after = _tree_digest(root)
+            if after != before[name]:
+                added = sorted(set(after) - set(before[name]))
+                changed = sorted(path for path in set(after) & set(before[name])
+                                 if after[path] != before[name][path])
+                removed = sorted(set(before[name]) - set(after))
+                _fail("upload-no-writes", f"{name} is byte-identical after the requests",
+                      f"added {added[:5]} changed {changed[:5]} removed {removed[:5]}")
+
+
+def case_upload_no_exec(ctx):
+    """A dump is data: no reader may reach for eval, an interpreter or lupa.
+
+    The worker sandbox is the test. `wow-chat` may not start a process at all;
+    the importer shells out only to fetch an armory page, never to read a dump,
+    so it is held to the eval/exec/lupa rule and nothing wider.
+    """
+    forbidden_calls = {"eval", "exec", "compile", "__import__"}
+    interpreter_needles = ("loadstring", "dofile", "import lupa", "from lupa")
+    violations = []
+    targets = [(path, True) for path in sorted(Path(ctx.module_dir).rglob("*.py"))]
+    targets.append((IMPORTER, False))
+    for path, is_site in targets:
+        source = path.read_text(encoding="utf-8")
+        try:
+            tree = ast.parse(source)
+        except SyntaxError as error:
+            _fail("upload-no-exec", f"{path.name} parses", repr(error))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
+                    and node.func.id in forbidden_calls:
+                violations.append(f"{path.name}:{node.lineno}: {node.func.id}()")
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                    and node.func.attr in {"system", "popen"} \
+                    and getattr(node.func.value, "id", "") == "os":
+                violations.append(f"{path.name}:{node.lineno}: os.{node.func.attr}()")
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                modules = ([alias.name for alias in node.names]
+                           if isinstance(node, ast.Import) else [node.module or ""])
+                for module in modules:
+                    root = module.split(".")[0]
+                    if root == "lupa":
+                        violations.append(f"{path.name}:{node.lineno}: imports lupa")
+                    elif is_site and root == "subprocess":
+                        violations.append(f"{path.name}:{node.lineno}: imports subprocess")
+        for needle in interpreter_needles:
+            if needle in source:
+                violations.append(f"{path.name}: contains {needle!r}")
+    if violations:
+        _fail("upload-no-exec",
+              "no eval/exec/interpreter in the readers: a dump is parsed as data",
+              "; ".join(violations))
+
+
 # ---------------------------------------------------------------- seams
 
 def case_character_reputation_file(ctx):
@@ -703,6 +1023,11 @@ CASES = (
     ("character-slug", case_character_slug),
     ("character-reputation", case_character_reputation),
     ("character-reputation-file", case_character_reputation_file),
+    ("upload-plan", case_upload_plan),
+    ("upload-refusals", case_upload_refusals),
+    ("upload-bounds", case_upload_bounds),
+    ("upload-no-writes", case_upload_no_writes),
+    ("upload-no-exec", case_upload_no_exec),
     ("view-completeness", case_view_completeness),
     ("tooltip", case_tooltip),
     ("http-smoke", case_http_smoke),
@@ -754,12 +1079,15 @@ def load_context(module_dir, fixture, character_fixture=None):
                          else DEFAULT_CHARACTER_FIXTURE)
     sys.path.insert(0, str(module_dir))
     import character  # noqa: E402
+    import dump  # noqa: E402
+    import lua  # noqa: E402
     import server  # noqa: E402
     import view  # noqa: E402
     import search  # noqa: E402
     from render import html as html_render  # noqa: E402
     return Context(module_dir, fixture, server, view, search, html_render,
-                   character_fixture=character_fixture, character=character)
+                   character_fixture=character_fixture, character=character,
+                   dump=dump, lua=lua)
 
 
 def write_golden(ctx):
@@ -843,6 +1171,12 @@ def self_test(module_dir, fixture, character_fixture=None):
     module_dir = Path(module_dir).resolve()
     fixture = Path(fixture).resolve()
     failures = 0
+    canaries = []
+
+    def expect_red(label, code, output, case):
+        canaries.append(label)
+        return _expect_red(label, code, output, case)
+
     with tempfile.TemporaryDirectory(prefix="chat-gates-selftest-") as tmp:
         tmp = Path(tmp)
 
@@ -853,7 +1187,7 @@ def self_test(module_dir, fixture, character_fixture=None):
                "SELECT r.id AS id, r.name AS name, r.item_class AS item_class,",
                "SELECT r.id AS id, NULL AS name, r.item_class AS item_class,")
         code, output = _run_child(module_copy, fixture, "search-join")
-        failures += _expect_red("search-join canary", code, output, "search-join")
+        failures += expect_red("search-join canary", code, output, "search-join")
 
         # 2. Tamper with the golden item: item-golden must go red.
         fixture_copy = tmp / "fixture-tampered"
@@ -866,14 +1200,14 @@ def self_test(module_dir, fixture, character_fixture=None):
         finally:
             conn.close()
         code, output = _run_child(module_dir, fixture_copy, "item-golden")
-        failures += _expect_red("item-golden canary", code, output, "item-golden")
+        failures += expect_red("item-golden canary", code, output, "item-golden")
 
         # 3. Drop a schema id: view-completeness must go red.
         module_copy = tmp / "module-noschema"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py", '    "not-found": not_found,\n', "")
         code, output = _run_child(module_copy, fixture, "view-completeness")
-        failures += _expect_red("view-completeness canary", code, output,
+        failures += expect_red("view-completeness canary", code, output,
                                 "view-completeness")
 
         # 4. Drop a block renderer: view-completeness must go red as well.
@@ -881,7 +1215,7 @@ def self_test(module_dir, fixture, character_fixture=None):
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "render/html.py", '    "notice": _notice,\n', "")
         code, output = _run_child(module_copy, fixture, "view-completeness")
-        failures += _expect_red("block-renderer canary", code, output,
+        failures += expect_red("block-renderer canary", code, output,
                                 "view-completeness")
 
         # 5. Return sources in storage order: item-sources must go red.
@@ -894,7 +1228,7 @@ def self_test(module_dir, fixture, character_fixture=None):
                '        "name COLLATE NOCASE, source_id",',
                '        "ORDER BY rowid",')
         code, output = _run_child(module_copy, fixture, "item-sources")
-        failures += _expect_red("source-order canary", code, output,
+        failures += expect_red("source-order canary", code, output,
                                 "item-sources")
 
         # 6. Drop the unlisted-kind notice: unknown-source-kind must go red.
@@ -903,7 +1237,7 @@ def self_test(module_dir, fixture, character_fixture=None):
         _plant(module_copy, "view.py",
                "    if unlisted:\n", "    if False:\n")
         code, output = _run_child(module_copy, fixture, "unknown-source-kind")
-        failures += _expect_red("unlisted-kind canary", code, output,
+        failures += expect_red("unlisted-kind canary", code, output,
                                 "unknown-source-kind")
 
         # 7. Drop the armory caveat: an armory-only folder must stop reading as
@@ -915,10 +1249,49 @@ def self_test(module_dir, fixture, character_fixture=None):
                '    if source == "armory":', '    if False:')
         code, output = _run_child(module_copy, fixture, "character-armory",
                                   character_fixture)
-        failures += _expect_red("armory-caveat canary", code, output,
+        failures += expect_red("armory-caveat canary", code, output,
                                 "character-armory")
 
-        # 8. Ignore the dump's own reputation file: character-reputation-file
+        # 8. Reach for eval in the dump reader: upload-no-exec must go red.
+        module_copy = tmp / "module-eval"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "dump.py", 'def plan(body, content_type=""):',
+               'def _unsafe(text):\n    return eval(text)\n\n\n'
+               'def plan(body, content_type=""):')
+        code, output = _run_child(module_copy, fixture, "upload-no-exec",
+                                  character_fixture)
+        failures += expect_red("no-eval canary", code, output, "upload-no-exec")
+
+        # 9. Write a file in the request path: upload-no-writes must go red.
+        module_copy = tmp / "module-spill"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "dump.py", 'def plan(body, content_type=""):',
+               'def _spill(text):\n    open("spill.lua", "w").write(text)\n\n\n'
+               'def plan(body, content_type=""):')
+        code, output = _run_child(module_copy, fixture, "upload-no-writes",
+                                  character_fixture)
+        failures += expect_red("no-write canary", code, output, "upload-no-writes")
+
+        # 10. Remove the nesting bound: upload-bounds must go red on 10,000 deep.
+        module_copy = tmp / "module-nodeep"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "lua.py",
+               "                    if depth > self.limits.max_depth:",
+               "                    if False:")
+        code, output = _run_child(module_copy, fixture, "upload-bounds",
+                                  character_fixture)
+        failures += expect_red("depth-bound canary", code, output, "upload-bounds")
+
+        # 11. Remove the character-count bound: upload-bounds must go red.
+        module_copy = tmp / "module-nocap"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "dump.py",
+               "    if len(characters) > MAX_CHARACTERS:", "    if False:")
+        code, output = _run_child(module_copy, fixture, "upload-bounds",
+                                  character_fixture)
+        failures += expect_red("character-bound canary", code, output,
+                                "upload-bounds")
+        # 10. Ignore the dump's own reputation file: character-reputation-file
         # must go red, or the page could show an armory key while the table the
         # dump persisted sits unread beside it.
         module_copy = tmp / "module-norepfile"
@@ -934,7 +1307,7 @@ def self_test(module_dir, fixture, character_fixture=None):
     if failures:
         print(f"FAIL self-test: {failures} canary/canaries not caught")
         return 1
-    print("PASS self-test: every planted defect failed its case (8)")
+    print(f"PASS self-test: every planted defect failed its case ({len(canaries)})")
     return 0
 
 

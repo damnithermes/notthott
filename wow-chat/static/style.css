@@ -203,6 +203,37 @@ footer.site p { margin: 4px 0; }
 .page-title.q-legendary { text-shadow: 0 0 22px rgba(255, 128, 0, 0.45); }
 .page-title.q-epic { text-shadow: 0 0 22px rgba(163, 53, 238, 0.4); }
 
+form.upload {
+  max-width: 960px;
+  margin: 0 auto 18px;
+  padding: 0 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  color: var(--paper);
+}
+
+form.upload label { flex: 1 1 260px; font-size: 0.92rem; color: #a9b4dd; }
+
+form.upload input[type="file"] { color: var(--paper); }
+
+form.upload button {
+  padding: 9px 18px;
+  border: 1px solid var(--gold);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--gold);
+  font: inherit;
+  cursor: pointer;
+}
+
+form.upload button:hover { background: var(--gold-light); color: #10131f; }
+
+.refusal { max-width: 960px; margin: 0 auto 18px; padding: 0 16px; }
+
+.refusal .dim { color: #8f9bc9; font-size: 0.86rem; }
+
 @media (max-width: 560px) {
   form.search { flex-direction: column; }
   table.results { font-size: 0.9rem; }

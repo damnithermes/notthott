@@ -26,6 +26,7 @@ A document is a plain dict with a schema id. Shapes shipped now:
 | `item-page` | `server.item_response` | `item`, `sources`, `counts`, `built_at` |
 | `item-tooltip` | `server.tooltip_response` | `item` |
 | `character-page` | `server.character_response` | `slug`, `name`, `identity`, `captured_at`, `captured_at_et`, `imported_at`, `outdated`, `armory_url`, `professions`, `reputation`, `quests` |
+| `dump-plan` | `server.upload_response`, `server.upload_form_response` | `state` (`empty`/`plan`/`refusal`), `code`, `detail`, `refusal`, `characters`, `levels`, `limits` |
 | `not-found` | `server.*_response` on a miss | `what`, `id`, `counts`, `built_at` |
 | `unavailable` | `server.unavailable_response` | `notice`, `counts`, `built_at` |
 
@@ -45,6 +46,8 @@ renderer-neutral fields; `render/html.py` maps every kind to HTML.
 | `prose` | `title`, `text` |
 | `section` | `title`, `columns`, `rows` (cells: `text`, optional `href`, `quality`, `item_id`) |
 | `item-tooltip` | `compact`, `name`, `quality`, `quality_name`, `meta`, `damage`, `speed`, `dps`, `stats`, `effects`, `source`, `sell`, `wowhead` |
+| `upload-form` | `action`, `name`, `label`, `submit`, `accept` |
+| `refusal` | `code`, `text`, `detail` — renders `data-refusal="<code>"` |
 | `footer` | `lines` |
 
 An unknown schema id or block kind raises. Dumping raw JSON is not a fallback.
@@ -63,7 +66,10 @@ shipped ones; it does not claim to be complete.
 | `GET /item/<id>/tooltip` | 200 / 404 | `item-tooltip` fragment, or a notice fragment |
 | `GET /character/<slug>` | 200 / 404 | `character-page`, or `not-found`; a slug that is not `first-last` is a 404, never a path |
 | `GET /static/<file>` | 200 / 404 | a whitelisted file only |
+| `GET /upload` | 200 | `dump-plan` with the form |
+| `POST /upload` | 200 / 400 / 408 / 413 / 422 | `dump-plan` with a plan, or a named refusal page; the body is capped from `Content-Length` |
 | `GET /healthz` | 200 | `ok` |
+| `POST` anywhere else | 405 | a plain text refusal, connection closed |
 | anything else | 404 | `not-found` |
 | database missing or unreadable | 503 | `unavailable` — a refusal page, never a traceback |
 

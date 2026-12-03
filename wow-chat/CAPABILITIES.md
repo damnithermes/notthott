@@ -37,6 +37,7 @@ Columns:
 | purse plan, "what should I craft with 500g" | wow-auction | `wow-auction/router/scripts/auction_plan.py` | — | — | not-yet (t_3ab11394) |
 | per-craft margins | wow-auction | `wow-auction/router/scripts/all_recipe_flips.py` | — | — | not-yet (t_dded53ac) |
 | flip scan and vendor watch | wow-auction | `wow-auction/router/scripts/wow_blizzard_flip_scan.py`, `wow-auction/router/scripts/wow_vendor_watch.py` | — | — | not-yet (t_dded53ac) |
+| upload a Notthott.bot Addon dump, see your characters | wow-chat | `wow-chat/dump.py` reads a dump as data; `wow-chat/lua.py` is the bounded reader; `wow-chat/DUMP-UPLOAD.md` is the contract | `dump-plan` | `/upload` | shipped |
 | professions, reputations, quest log | wow-sync | `wow-sync/router/scripts/wow_character_sync.py` writes the folder; `wow-character/STATE-CONTRACT.md` defines it; `wow-chat/character.py` reads it | `character-page` | `/character/{slug}` | shipped |
 
 ## Modules that are not capabilities
@@ -84,5 +85,10 @@ roadmap.
   and `gps/next_open_quests.py` are the Python-only subset.
 - Alliance Normal house 111 is one operator's economy, not a constraint on the
   tool. Route handlers must keep market identity in settings, never literals.
+- The upload is the only route that takes input from a stranger. It parses the
+  dump as data — the reader has no `eval`, no interpreter, no `lupa` — and it
+  persists nothing: `wow-character/` is written only by the importer, and the
+  request path writes no file at all. `wow-chat/DUMP-UPLOAD.md` lists the caps
+  and the seven refusal codes; `chat_gates.py` holds both.
 - A capability is not shipped because a module's CLI can answer it. It is
   shipped when a visitor's route returns the schema above.

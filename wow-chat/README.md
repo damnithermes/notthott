@@ -28,6 +28,11 @@ repository root). Override with `--read-db` and `--db`.
   crafts it.
 - **Tooltip** — `/item/<id>/tooltip` returns the card as an HTML fragment; the
   page's JavaScript fetches it on hover or focus. Same renderer as the page.
+- **Dump upload** — `/upload` takes the `HermesAddon.lua` a player's addon
+  wrote, reads it in memory and lists every character in it: level, race and
+  class, realm, completed quests, capture time. Nothing is stored and no file is
+  written; the reader has no `eval` and no interpreter. `DUMP-UPLOAD.md` is the
+  contract — caps, refusal codes, and what the gate holds it to.
 - **Character page** — `/character/<slug>` reads one `wow-character/<slug>/`
   state folder through `wow-character/STATE-CONTRACT.md`: professions and skills
   with their tier, reputations when a producer persisted them, and the quest log
@@ -43,8 +48,8 @@ as `not-yet` beside the card that will build them.
 ## Gate
 
 ```bash
-python3 testing/chat_gates.py --self-test   # seven planted defects must fail
-python3 testing/chat_gates.py               # search, view, item page, character page
+python3 testing/chat_gates.py --self-test   # eleven planted defects must fail
+python3 testing/chat_gates.py               # search, view, item, character, upload
 python3 testing/chat_gates.py --live        # optional: search the live read model
 
 python3 testing/capability_gate.py --self-test  # six planted defects must fail

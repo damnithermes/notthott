@@ -128,6 +128,24 @@ def _item_tooltip(block, out):
     out.append("</div>")
 
 
+def _upload_form(block, out):
+    out.append('<form class="upload" action="' + _esc(block.get("action")) +
+               '" method="post" enctype="multipart/form-data">')
+    out.append('<label for="dump-file">' + _esc(block.get("label")) + "</label>")
+    out.append('<input id="dump-file" type="file" name="' + _esc(block.get("name")) +
+               '" accept="' + _esc(block.get("accept")) + '" required>')
+    out.append('<button type="submit">' + _esc(block.get("submit")) + "</button>")
+    out.append("</form>")
+
+
+def _refusal(block, out):
+    out.append('<div class="refusal" data-refusal="' + _esc(block.get("code")) + '">')
+    out.append('<p class="notice">' + _esc(block.get("text")) + '</p>')
+    if block.get("detail"):
+        out.append('<p class="dim">Reader detail: ' + _esc(block.get("detail")) + '</p>')
+    out.append("</div>")
+
+
 def _footer(block, out):
     out.append('<footer class="site">')
     for line in block.get("lines") or []:
@@ -142,6 +160,8 @@ RENDERERS = {
     "prose": _prose,
     "section": _section,
     "item-tooltip": _item_tooltip,
+    "upload-form": _upload_form,
+    "refusal": _refusal,
     "footer": _footer,
 }
 

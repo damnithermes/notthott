@@ -13,7 +13,13 @@ Contracted behavior it guards:
   fails the run and writes nothing, instead of overwriting a folder
 - one bad character becomes a `mode: failed` manifest entry; the rest import
 - malformed quest values are counted in `ignored_values` and skipped
-- parse failures and invalid UTF-8 exit 2 with one line, no traceback
+- parse failures and invalid UTF-8 exit 2 with one named line
+  (`ERROR <code>: ...`), no traceback
+- a dump is a public input now, so the adversarial set is a contract: truncated
+  mid-table, an unbalanced brace in an unterminated string, 50 MB of repeated
+  keys, 10,000-deep nesting, non-UTF8 bytes, zero characters, a million
+  characters, a table past the entry cap, and a `HermesAddonDB` that is not a
+  table each exit 2 with its code, no traceback, no OOM and no folder
 - a failed run leaves no hash, so the next run retries
 - a hash-matching dump with a missing character folder re-imports that folder
 - 40 characters x 2000 quests and one character x 50k quests stay under 2 min

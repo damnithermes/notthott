@@ -20,6 +20,8 @@ import view
 from render import html as html_render
 
 import character
+import dump
+import lua
 
 MODULE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = MODULE_DIR / "static"
@@ -136,6 +138,21 @@ def character_response(slug, character_dir=None):
     return _html(HTTPStatus.OK, _render("character-page", document))
 
 
+def document_response(document, close=False):
+    headers = {"Connection": "close"} if close else None
+    return _html(dump.status(document), _render("dump-plan", document), headers)
+
+
+def upload_form_response():
+    """The upload form, with nothing read yet."""
+    return document_response(dump.blank_document())
+
+
+def upload_response(body, content_type=""):
+    """A visitor's dump, read in memory. Writes nothing; returns a page."""
+    return document_response(dump.plan(body, content_type))
+
+
 def unavailable_response(kind="read model"):
     document = {
         "what": kind,
@@ -166,7 +183,8 @@ def _parse_item_id(raw):
     return value if value > 0 else None
 
 
-def _route(path, query, read_db, kb_db, character_dir=None):
+def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
+           body=b"", content_type=""):
     if path in ("", "/"):
         return search_response("", read_db, kb_db)
     if path == "/search":
@@ -174,6 +192,11 @@ def _route(path, query, read_db, kb_db, character_dir=None):
         return search_response(terms[0], read_db, kb_db)
     if path == "/healthz":
         return _plain(HTTPStatus.OK, "ok\n")
+    if path == "/upload":
+        # No database, no state folder: the dump is the whole request.
+        if method == "POST":
+            return upload_response(body, content_type)
+        return upload_form_response()
     if path.startswith("/static/"):
         return static_response(path[len("/static/"):])
     if path == "/character" or path == "/character/":
@@ -214,10 +237,12 @@ def _route(path, query, read_db, kb_db, character_dir=None):
     )
 
 
-def respond(path, query, read_db, kb_db, character_dir=None):
+def respond(path, query, read_db, kb_db, character_dir=None, *, method="GET",
+            body=b"", content_type=""):
     """Route a request to a Response. Raises nothing a client should see."""
     try:
-        return _route(path, query, Path(read_db), Path(kb_db), character_dir)
+        return _route(path, query, Path(read_db), Path(kb_db), character_dir,
+                      method, body, content_type)
     except FileNotFoundError:
         return unavailable_response("database")
     except sqlite3.Error:
@@ -237,6 +262,9 @@ class NotthottServer(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     server_version = "Notthott/0.1"
     protocol_version = "HTTP/1.1"
+    # A client that trickles a body is cut off rather than held open; the
+    # reader also checks its own deadline between reads.
+    timeout = 20
 
     def _config(self) -> NotthottServer:
         return self.server  # type: ignore[return-value]
@@ -245,29 +273,87 @@ class Handler(BaseHTTPRequestHandler):
         if not self._config().quiet:
             sys.stderr.write("notthott: " + (format % args) + "\n")
 
+    def _write(self, response, head_only=False, close=False):
+        self.send_response(response.status)
+        self.send_header("Content-Type", response.content_type)
+        self.send_header("Content-Length", str(len(response.body)))
+        for key, value in response.headers.items():
+            self.send_header(key, value)
+        if close:
+            self.send_header("Connection", "close")
+            self.close_connection = True
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(response.body)
+
     def _send(self, head_only=False):
         parsed = urlsplit(self.path)
         config = self._config()
+        # A body this route does not read must not be parsed as the next
+        # request: close the connection instead of leaving bytes in the buffer.
+        unsolicited = bool(self.headers.get("Content-Length")
+                           or self.headers.get("Transfer-Encoding"))
         try:
             response = respond(parsed.path, parse_qs(parsed.query, keep_blank_values=True),
                                config.read_db, config.kb_db, config.character_dir)
         except Exception as exc:  # no traceback to the client
             self.log_message("internal error: %s: %s", type(exc).__name__, exc)
             response = unavailable_response("page")
-        self.send_response(response.status)
-        self.send_header("Content-Type", response.content_type)
-        self.send_header("Content-Length", str(len(response.body)))
-        for key, value in response.headers.items():
-            self.send_header(key, value)
-        self.end_headers()
-        if not head_only:
-            self.wfile.write(response.body)
+        self._write(response, head_only=head_only, close=unsolicited)
 
     def do_GET(self):
         self._send()
 
     def do_HEAD(self):
         self._send(head_only=True)
+
+    def do_POST(self):
+        """One POST route: /upload, body capped from the header before it is read."""
+        if urlsplit(self.path).path != "/upload":
+            self._write(_plain(HTTPStatus.METHOD_NOT_ALLOWED,
+                               "POST is accepted at /upload only\n"), close=True)
+            return
+        declared = self.headers.get("Content-Length")
+        if self.headers.get("Transfer-Encoding") or declared is None:
+            self._write(_plain(
+                HTTPStatus.LENGTH_REQUIRED,
+                f"a Content-Length is required; the body cap is "
+                f"{dump.MAX_UPLOAD_BYTES:,} bytes\n"), close=True)
+            return
+        try:
+            length = int(declared)
+            if length < 0:
+                raise ValueError(declared)
+        except ValueError:
+            self._write(_plain(HTTPStatus.BAD_REQUEST, "bad Content-Length\n"),
+                        close=True)
+            return
+        if length > dump.MAX_UPLOAD_BYTES:
+            # Refused from the header alone: the body is never read.
+            document = dump.refusal_document(
+                lua.TOO_LARGE,
+                f"the request announced {length:,} bytes, over the "
+                f"{dump.MAX_UPLOAD_BYTES:,}-byte cap")
+            self._write(document_response(document), close=True)
+            return
+        try:
+            body = dump.read_limited(self.rfile, length)
+        except lua.Refusal as refusal:
+            self._write(document_response(
+                dump.refusal_document(refusal.code, refusal.detail)), close=True)
+            return
+        except OSError as error:  # socket timeout, or the client went away
+            self.log_message("upload body failed: %s", type(error).__name__)
+            self._write(document_response(dump.refusal_document(
+                lua.TOO_SLOW,
+                "the request body did not arrive inside the time limit")), close=True)
+            return
+        try:
+            response = upload_response(body, self.headers.get("Content-Type", ""))
+        except Exception as exc:  # a bug here is a 503 page, never a dead socket
+            self.log_message("upload failed: %s: %s", type(exc).__name__, exc)
+            response = unavailable_response("upload")
+        self._write(response)
 
 
 def make_server(host="127.0.0.1", port=8765, read_db=None, kb_db=None, quiet=False,

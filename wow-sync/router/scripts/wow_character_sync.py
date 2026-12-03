@@ -36,6 +36,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -60,7 +61,32 @@ ET = armory_parse.ET
 # slug collision from writing into them if a character ever shares the name.
 RESERVED_DIRS = {"router", "hermes-addon", "templates"}
 
-# ---------------------------------------------------------------- Lua parsing
+# ---------------------------------------------------------------- dump limits
+
+# A dump is a public input now: the site's /upload reads one straight from a
+# stranger's browser. So the reader refuses a file by name instead of dying on
+# it, and every cap is checked while reading. The codes are the same ones
+# `wow-chat/lua.py` renders (DUMP-FORMAT.md is the contract both obey); this
+# reader keeps its own copy of the rules because a module never reaches into
+# another module's router/.
+MAX_DUMP_BYTES = 16 * 1024 * 1024
+MAX_DUMP_DEPTH = 64
+MAX_DUMP_NODES = 750_000
+MAX_DUMP_ENTRIES = 500_000
+MAX_DUMP_CHARACTERS = 200
+DUMP_WALL_SECONDS = 30.0
+DUMP_CODES = ("dump_too_large", "dump_too_many_characters", "dump_too_deep",
+              "dump_too_slow", "dump_unparseable", "dump_not_a_table",
+              "dump_no_characters")
+
+
+class DumpRefusal(Exception):
+    """A dump refused by name: `code` is the contract, `detail` is what was seen."""
+
+    def __init__(self, code, detail):
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
 
 
 class LuaParseError(Exception):
@@ -81,10 +107,30 @@ class LuaParser:
         self.text = text
         self.i = 0
         self.n = len(text)
+        self.depth = 0
+        self.nodes = 0
+        self.started = time.monotonic()
 
     def err(self, msg):
         line = self.text.count("\n", 0, self.i) + 1
         raise LuaParseError(f"{msg} at line {line} (offset {self.i})")
+
+    def at(self):
+        """The character under the cursor; a truncated file is a parse error."""
+        if self.i >= self.n:
+            self.err("unexpected end of input")
+        return self.text[self.i]
+
+    def node(self):
+        self.nodes += 1
+        if self.nodes > MAX_DUMP_NODES:
+            raise DumpRefusal("dump_too_large",
+                              f"the file holds more than {MAX_DUMP_NODES:,} values "
+                              f"(offset {self.i})")
+        if self.nodes % 8192 == 0 and time.monotonic() - self.started > DUMP_WALL_SECONDS:
+            raise DumpRefusal("dump_too_slow",
+                              f"reading passed the {DUMP_WALL_SECONDS:g}s limit "
+                              f"(offset {self.i})")
 
     def skip_ws(self):
         t, n = self.text, self.n
@@ -168,7 +214,11 @@ class LuaParser:
                     out.append(simple[e])
                     self.i += 1
                 elif e == "x":
-                    out.append(chr(int(t[self.i + 1:self.i + 3], 16)))
+                    digits = t[self.i + 1:self.i + 3]
+                    if len(digits) != 2 or any(c not in "0123456789abcdefABCDEF"
+                                               for c in digits):
+                        self.err("a hex escape is not two hex digits")
+                    out.append(chr(int(digits, 16)))
                     self.i += 3
                 elif e == "z":
                     self.i += 1
@@ -179,6 +229,8 @@ class LuaParser:
                     while self.i < n and t[self.i].isdigit() and len(d) < 3:
                         d += t[self.i]
                         self.i += 1
+                    if int(d) > 255:
+                        self.err(f"escape \\{d} is beyond one byte")
                     out.append(chr(int(d)))
                 else:
                     out.append(e)
@@ -197,6 +249,17 @@ class LuaParser:
         return s
 
     def parse_table(self):
+        if self.depth >= MAX_DUMP_DEPTH:
+            raise DumpRefusal("dump_too_deep",
+                              f"tables nest deeper than {MAX_DUMP_DEPTH} "
+                              f"(offset {self.i})")
+        self.depth += 1
+        try:
+            return self._parse_table()
+        finally:
+            self.depth -= 1
+
+    def _parse_table(self):
         self.i += 1
         tbl = LuaTable()
         auto = 1
@@ -211,7 +274,7 @@ class LuaParser:
             if self.text[self.i] == "[":
                 self.i += 1
                 self.skip_ws()
-                if self.text[self.i] in "\"'":
+                if self.at() in "\"'":
                     key = self.parse_string()
                 elif self.text.startswith("[[", self.i):
                     key = self.parse_long_string()
@@ -220,11 +283,11 @@ class LuaParser:
                     if not isinstance(key, (int, float)):
                         self.err("table key must be string or number")
                 self.skip_ws()
-                if self.text[self.i] != "]":
+                if self.at() != "]":
                     self.err("expected ]")
                 self.i += 1
                 self.skip_ws()
-                if self.text[self.i] != "=":
+                if self.at() != "=":
                     self.err("expected = after key")
                 self.i += 1
             else:
@@ -237,6 +300,11 @@ class LuaParser:
                 key = auto
                 auto += 1
             tbl.items[key] = val
+            self.node()
+            if len(tbl.items) > MAX_DUMP_ENTRIES:
+                raise DumpRefusal("dump_too_large",
+                                  f"a table holds more than {MAX_DUMP_ENTRIES:,} "
+                                  f"entries (offset {self.i})")
             self.skip_ws()
             if self.i < self.n and self.text[self.i] in ",;":
                 self.i += 1
@@ -257,11 +325,47 @@ def normalize(o):
 
 
 def parse_dump(path):
-    text = Path(path).read_text(encoding="utf-8")
-    db = normalize(LuaParser(text).parse_file())
-    chars = db.get("characters") or {}
-    if not isinstance(chars, dict) or not chars:
-        raise LuaParseError(f"{path}: no characters table found")
+    """Read a dump as data. Every failure is a named `DumpRefusal`."""
+    path = Path(path)
+    size = path.stat().st_size
+    if size > MAX_DUMP_BYTES:
+        raise DumpRefusal("dump_too_large",
+                          f"{path}: {size:,} bytes, over the "
+                          f"{MAX_DUMP_BYTES:,}-byte cap")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise DumpRefusal("dump_unparseable",
+                          f"{path}: not UTF-8 text (byte offset {exc.start})")
+    if text.startswith("\ufeff"):
+        text = text[1:]
+    try:
+        db = normalize(LuaParser(text).parse_file())
+    except DumpRefusal:
+        raise
+    except LuaParseError as exc:
+        raise DumpRefusal("dump_unparseable", f"{path}: {exc}")
+    except (ValueError, IndexError, OverflowError) as exc:
+        raise DumpRefusal("dump_unparseable",
+                          f"{path}: {type(exc).__name__}: {exc}")
+    if not isinstance(db, dict):
+        raise DumpRefusal("dump_not_a_table",
+                          f"{path}: the top-level value is "
+                          f"{type(db).__name__}, not a table")
+    chars = db.get("characters")
+    if chars is None:
+        raise DumpRefusal("dump_no_characters", f"{path}: no characters table found")
+    if not isinstance(chars, dict):
+        raise DumpRefusal("dump_not_a_table",
+                          f"{path}: 'characters' is a "
+                          f"{type(chars).__name__}, not a table")
+    if not chars:
+        raise DumpRefusal("dump_no_characters",
+                          f"{path}: the characters table is empty")
+    if len(chars) > MAX_DUMP_CHARACTERS:
+        raise DumpRefusal("dump_too_many_characters",
+                          f"{path}: {len(chars):,} characters, over the "
+                          f"{MAX_DUMP_CHARACTERS} this importer takes")
     return db, chars
 
 
@@ -1214,14 +1318,17 @@ def main():
         print(f"ERROR: dump not found: {dump_path}", file=sys.stderr)
         return 2
 
-    digest = hashlib.sha256(dump_path.read_bytes()).hexdigest()
     hash_file = STATE / "hermesaddon-last-hash"
 
     try:
         _, chars = parse_dump(dump_path)
-    except (LuaParseError, UnicodeDecodeError, OSError) as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
+    except DumpRefusal as exc:
+        print(f"ERROR {exc.code}: {exc.detail}", file=sys.stderr)
         return 2
+    except (LuaParseError, UnicodeDecodeError, OSError) as exc:
+        print(f"ERROR dump_unparseable: {exc}", file=sys.stderr)
+        return 2
+    digest = hashlib.sha256(dump_path.read_bytes()).hexdigest()
 
     # Resolve every slug before writing anything. A duplicate slug silently
     # overwrites another character's folder, so it fails the run instead.

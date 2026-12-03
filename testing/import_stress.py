@@ -238,23 +238,69 @@ def main():
     h.check("multi_char", r["rc"] == 0 and len(r["folders"]) == 2
             and (r["roster"] or {}).get("count") == 2, f"folders={r['folders']}")
 
-    # 12. Parse failures: clean exit 2, no traceback
+    # 12. Parse failures: clean exit 2 with a named code, no traceback
     full = dump({"Trunc-6796": char("Trunc", ["Trunc Hero"], good * 20)})
-    for case, payload in (("truncated", full[: len(full) // 2].encode()),
-                          ("empty_table", b'HermesAddonDB = {["characters"] = {}}\n'),
-                          ("array_chars", ('HermesAddonDB = {["characters"] = {'
-                                           + lua(char("Arr", ["Arr Hero"], [1])) + '}}\n').encode())):
+    for case, payload, code in (
+            ("truncated", full[: len(full) // 2].encode(), "dump_unparseable"),
+            ("empty_table", b'HermesAddonDB = {["characters"] = {}}\n',
+             "dump_no_characters"),
+            ("array_chars", ('HermesAddonDB = {["characters"] = {'
+                             + lua(char("Arr", ["Arr Hero"], [1])) + '}}\n').encode(),
+             "dump_not_a_table")):
         r = h.run(case, None, raw_bytes=payload)
-        h.check(case, r["rc"] == 2 and not r["traceback"] and r["manifest"] is None,
-                f"rc={r['rc']} stderr={r['stderr'].strip().splitlines()[-1:]}")
+        named = f"ERROR {code}:" in r["stderr"]
+        h.check(case, r["rc"] == 2 and not r["traceback"] and r["manifest"] is None
+                and named,
+                f"rc={r['rc']} named={named} "
+                f"stderr={r['stderr'].strip().splitlines()[-1:]}")
 
     # 13. Invalid UTF-8 is a clean error, not a UnicodeDecodeError traceback
     raw = dump({"Bytes-6796": char("Bytes", ["Bytes Hero"], [1])}).encode()
     raw = raw.replace(b"Bytes", b"B\xffytes", 1)
     r = h.run("bad_utf8", None, raw_bytes=raw)
-    h.check("bad_utf8", r["rc"] == 2 and not r["traceback"],
+    h.check("bad_utf8", r["rc"] == 2 and not r["traceback"]
+            and "ERROR dump_unparseable:" in r["stderr"],
             f"rc={r['rc']} stderr={r['stderr'].strip().splitlines()[-1:]}")
     h.assert_no_traceback("bad_utf8", r)
+
+    # 13b. The adversarial set a public upload makes relevant. A dump is now
+    # read straight from a stranger's browser, so each of these ends as a named
+    # refusal: no traceback, the process exits on its own (no OOM kill), no
+    # folder, no hash, and inside a time budget.
+    def refuses(case, payload, code, seconds=20):
+        r = h.run(case, None, raw_bytes=payload, timeout=240)
+        named = f"ERROR {code}:" in r["stderr"]
+        h.check(case,
+                r["rc"] == 2 and named and not r["traceback"]
+                and r["folders"] == [] and not r["hash"] and r["seconds"] < seconds,
+                f"rc={r['rc']} named={named} folders={r['folders']} "
+                f"{r['seconds']}s {r['stderr'].strip().splitlines()[-1:]}")
+
+    refuses("deep_nesting_10k",
+            b"HermesAddonDB = " + b"{" * 10000 + b"}" * 10000 + b"\n",
+            "dump_too_deep")
+    refuses("unbalanced_string",
+            b'HermesAddonDB = {["characters"] = {["A-1"] = {["character"] = '
+            b'{["name"] = "Dou{glas}}}}', "dump_unparseable")
+    refuses("repeated_keys_50mb",
+            b'HermesAddonDB = {["characters"] = {' + b'["k"]=1,' * 6_500_000,
+            "dump_too_large")
+    refuses("million_characters",
+            b'HermesAddonDB = {["characters"] = {'
+            + b",".join(b'["c%d"]={}' % index for index in range(1_000_000))
+            + b"}}", "dump_too_large")
+    refuses("characters_over_cap",
+            b'HermesAddonDB = {["characters"] = {'
+            + b",".join(b'["c%d-1"]={}' % index for index in range(500)) + b"}}",
+            "dump_too_many_characters")
+    refuses("not_a_table", b"HermesAddonDB = 42\n", "dump_not_a_table")
+    refuses("zero_characters", b'HermesAddonDB = {["characters"] = {}}\n',
+            "dump_no_characters")
+
+    # 13c. Braces inside a string are data, not structure.
+    r = h.run("braces_in_string", dump({"Dou{glas}-6796": char("Dou{glas}")}))
+    h.check("braces_in_string", r["rc"] == 0 and r["manifest"]["ok"]
+            and r["folders"] == ["dou-glas"], f"folders={r['folders']}")
 
     # 14. Idempotent re-import says unchanged and writes nothing
     idem = dump({"Idem-6796": char("Idem", ["Idem Hero"], good)})
