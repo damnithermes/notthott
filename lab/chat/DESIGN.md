@@ -1,8 +1,13 @@
 # lab/chat — design
 
-**Notthot**: a searchable World of Warcraft database with a chat skin bolted on top,
+**Notthott**: a searchable World of Warcraft database with a chat skin bolted on top,
 and no model anywhere in the loop. A question goes in, a document comes out, a
 renderer draws it.
+
+Spelling is locked: **`notthott`**, double T, because the reference is Thottbot
+(T-h-o-t-t-b-o-t) and the joke collapses with one. The canonical address is
+**`notthott.bot`**, verified unregistered on 2026-12-03; the repo, directory and
+wordmark all carry the same stem.
 
 This module owns the intent layer, the view layer and the web surface. It never
 implements market, quest or routing logic — it dispatches to the commands that
@@ -180,6 +185,8 @@ Provisional — proof of concept, not final art.
   `#F0CF63` `#FDF3B0`
 - **Type:** Anton or Archivo Black for the wordmark; Uncial Antiqua or MedievalSharp
   for the tagline. All OFL — webfont use requires shipping the licence text.
+- **Wordmark:** `NOTTHOTT` — eight glyphs, double T. Every mockup rendered so far
+  says `NOTTHOT` and is superseded; re-render the lockup before it goes anywhere.
 - **Tagline:** `World of Warcraft Database`, verbatim.
 - The gold band must be pinned to the cap box or it paints above the glyphs:
   `background-size: 100% 0.7373em; background-position: 0 0.1483em`.
@@ -236,9 +243,56 @@ Cut after review, with reasons:
 - `char_guide.py:349` shells out to `node tools/polestar.js`. The leveling path is
   already polyglot and stays so; the chat layer only dispatches to it.
 - **None of the site exists yet.** No server, no routes, no templates.
-- The repo is still `wow-forever` at `/home/ian/wow-forever`. Renaming the
-  directory would break five cron jobs that reference it by absolute path; rename
-  the remote and the docs first, and symlink later if at all.
+- The repo is still `wow-forever` at `/home/ian/wow-forever`, on branch
+  `feat/notthot-search-pages`. The name appears in 66 tracked text files (`.md`,
+  `.py`, `.json`, `.sh`, `.yml`). Nothing outside the repo hardcodes the path and
+  `~/.hermes/cron/jobs.json` is empty, so there is nothing to break: the directory
+  and the GitHub remote both move to `notthott`. It is a rename, not a migration.
+
+## Hosting
+
+No VPS and no tunnel. An Nginx Proxy Manager already terminates TLS on the LAN,
+the firewall already updates a DDNS name, and NPM already issues certificates by
+DNS-01 through Cloudflare. The site rides all three:
+
+```
+browser → notthott.bot → Cloudflare DNS → DDNS name → NPM :443 → app :port
+```
+
+**The catch: the domain is not at Cloudflare yet.** `notthott.bot` was registered at
+Namecheap and is served by Namecheap BasicDNS
+(`dns1/dns2.registrar-servers.com`). A DNS-01 challenge writes a
+`_acme-challenge` TXT record into the zone; Cloudflare cannot write into a zone it
+does not host, so certificate issuance fails until the zone moves. Order matters:
+
+1. Add `notthott.bot` as a zone in Cloudflare.
+2. Change the nameservers at Namecheap to the Cloudflare pair, and wait for the
+   delegation to take effect.
+3. Point the NPM token at **account-wide zone resources** —
+   `Zone → DNS → Edit` plus `Zone → Zone → Read`, *All zones from an account* —
+   then re-paste it into NPM. A zone-scoped token cannot see a zone created after
+   it was issued, and that failure reads as bad credentials, which is why a fresh
+   token gets minted by hand after every new domain.
+4. Point the zone at the existing DDNS name. At the apex that is a CNAME, which
+   only survives because Cloudflare flattens root CNAMEs; do not hand-roll an A
+   record the firewall cannot keep updated.
+5. Only then add the NPM proxy host and request the certificate.
+
+Verified 2026-12-03:
+
+- `.bot` is **not** HSTS-preloaded at the TLD level — Chromium carries `app`,
+  `dev`, `page`, `new`, `foo`, `mov`, `bank`, and no `bot`. Nothing hard-locks a
+  browser to HTTPS here.
+- The public address is `71.244.210.83`, outside `100.64.0.0/10`. Not CGNAT, so
+  inbound forwarding works; the DDNS name is what absorbs it changing.
+
+DNS-01 means **`:80` never has to be forwarded** — only `:443` needs to reach NPM.
+If Cloudflare proxying (orange cloud) is ever turned on, set SSL mode to Full
+(Strict) so NPM's Let's Encrypt certificate is actually validated, or leave the
+proxy off.
+
+`server.py` binds a LAN address under a systemd unit and is never exposed
+directly. NPM owns TLS, redirects and renewal.
 
 ## Build phases
 
@@ -255,8 +309,17 @@ Each phase ends with a green run or it does not land.
    `--self-test`, the coverage canary, and refusal actions.
 4. **Realm fan-out.** Realm→AH-id table; run `wow_ah_sync.py` per market. Gate: one
    run produces fresh snapshots for two realms.
-5. **Hosting.** Tunnel or small VPS, TLS, the existing cron for refresh. Gate: a
-   cold start serves search.
+5. **Hosting.** The chain is the *Hosting* section above; the phase is ordered so
+   the certificate is the last thing that can fail.
+   - Add `notthott.bot` to Cloudflare, then move the Namecheap nameservers and wait
+     for delegation.
+   - Give the NPM token account-wide zone resources and re-paste it.
+   - Point the apex at the existing DDNS name as a flattened CNAME.
+   - Add the NPM proxy host, request the certificate by DNS-01. `:80` is never
+     forwarded; only `:443` reaches NPM.
+   - Run `server.py` under systemd on a LAN address.
+   Gate: a cold start serves search over `https://notthott.bot` from outside the
+   LAN, certificate issued and renewing on its own.
 
 Phases 0–2 are the proof of concept. Chat is phase 3 because it is the fun part,
 which is exactly why it should not come first.
@@ -268,11 +331,110 @@ no sync, no telemetry, no user writes. No overlay or global hotkey. No desktop
 binary. No writes to a neighbour module's `router/` — `engine.py` dispatches to
 commands and reads documents.
 
-## Open question
+## Data licensing
 
-**Redistribution.** The data is private-server derived and pulled through
-Blizzard's API. Serving it publicly is a different legal posture than a personal
-tool. Decide this deliberately before the site is reachable by strangers.
+Read against the Blizzard Developer API Terms of Use (last updated 2019-10-01)
+rather than reasoned by analogy. Not legal advice; the private-server question is
+separate from the API question.
+
+**The licence permits a website.** §02 grants the right to implement the APIs in
+"services and daemons such as websites and web services", and to "distribute the
+Data to end users for their personal use via Your Application". A free site serving
+searches sits inside that grant.
+
+**What it forbids:**
+
+| Clause | Requirement | Effect here |
+|---|---|---|
+| §02.02 | no premium tiers, no pay-to-download, no donation gate before features | the site stays free; a tip jar after the fact is fine, gating is not |
+| §02.05 | must benefit the player community; no distributing Data outside the Application | rendered pages yes, bulk data dumps no |
+| §02.08 | no ad networks, no using Data to promote products | no ads, ever |
+| §02.09 | may not sell, license or transfer the Data | no "download our database" |
+| §02.13 | identify Blizzard as the Data source, no implied endorsement, **no Blizzard trademark in the title or URL** | `notthott.bot` is clean; see the tagline note |
+| §02.15 | must post a privacy policy | needed before the site is public |
+| §02.18 | **maximum 30-day TTL on all Data obtained through the APIs** | stale snapshots must be purged, not merely ignored |
+
+§02.11 lets Blizzard revoke access at any time without notice. That, more than any
+written rule, is the real exposure.
+
+**Trademark.** §02.13 bars a Blizzard mark in the *title or URL*, so the wordmark
+stays `NOTTHOTT` and the domain stays `notthott.bot`. The tagline
+"World of Warcraft Database" is the one grey spot: descriptive, but it is also the
+site's identity line. Keep it out of `<title>` and put "not affiliated with
+Blizzard Entertainment" beside it.
+
+**TSM is not the precedent it looks like.** TradeSkillMaster's prices come from its
+own addon network, and it licenses its own aggregated data — its public-data page
+permits use in websites "including paid ones" with the credit "Pricing data from
+TradeSkillMaster". That permission is TSM's to give, and it does not extend to Data
+pulled from Blizzard's API.
+
+**Which makes it the better route.** TSM publishes plain CSV price feeds and
+explicitly sanctions automated access to them — their ToS forbids bots and scrapers
+"except through features we provide for that purpose, such as our public pricing
+data files". The public-data terms then permit use in "websites and tools, including
+paid ones", on four conditions:
+
+| Condition | What it costs us |
+|---|---|
+| credit "Pricing data from TradeSkillMaster" with a link, wherever prices are shown | a per-price source label in the UI |
+| no selling, no republishing in bulk as our own feed | no `/prices.csv` endpoint; item and search pages only — "showing prices as part of your own product is fine" |
+| never present as TSM, or as endorsed by TSM | one disclaimer line |
+| at most one download per file per update | conditional GET on `ETag`; the region file updates daily |
+
+Verified live rather than from their docs: `forever/us/region/items.csv` returns 200
+with `ETag` and `Last-Modified`, 568,968 bytes, columns
+`itemId,name,marketValue,historical,avgSalePrice,saleRate,soldPerDay,updatedAt`, and
+real rows — item 555 Rough Vulture Feathers at `saleRate` 0.403, `soldPerDay` 7.456.
+Commodities are 404 for `forever`, matching their note that commodity files are
+Retail-only.
+
+**What TSM actually adds.** Most of the feed is redundant: `name` we have better from
+the client data, and `marketValue` and `minBuyout` are computable from raw listings.
+The three columns that are not redundant are `avgSalePrice`, `saleRate` and
+`soldPerDay`, because they are *velocity* metrics — they cannot be derived from any
+single auction snapshot, however often it is taken. Blizzard's API does not expose
+them at all, and a site with no scanning population will never accumulate its own.
+
+That is the difference between "cheap right now" and "will actually sell", which is
+the only question a flip advisor is worth asking.
+
+**Never blend the two silently.** TSM's `marketValue` is their weighting; ours would
+be ours. A page showing one unlabelled number is a bug that gets blamed on us, not
+on TSM.
+
+**There is no TSM API.** `api.` and `app.tradeskillmaster.com` do not answer, and the
+public-data root 404s with no index. The CSV files *are* the integration surface;
+anything else is their desktop app talking to their own backend.
+
+**So the helper-app paths get cut.** `db_paths.py` carries three TSM sources, and
+`import_runs` shows which were ever real:
+
+| source | used with | verdict |
+|---|---|---|
+| `public_csv` | real feed, runs 2/4/5 | keep |
+| `appdata` | `wow-stub` fixture only, run 1 | cut |
+| `savedvariables` | `wow-stub` fixture only, run 3 | cut |
+
+Cutting costs nothing measurable and removes two liabilities: `AppData.lua` and the
+addon SavedVariables are produced by TSM's desktop app under its service terms, not
+published as pricing files, so automating them is the thing their ToS forbids rather
+than the thing it permits. They are also a brittle Lua parse.
+
+The freshness those paths promised is available legitimately anyway: **realm** files
+refresh roughly every three hours, against a daily **region** file. This tree only
+uses region because it has no Forever realm slugs — that gap, not the helper app, is
+the real reason the data is a day old.
+
+**The Blizzard side rests on an undocumented namespace.** `blizzard_forever.py` calls
+`/data/wow/ruleset/{id}/auctions/{house}` with namespace `dynamic-forever-us`, so
+those auction-house ids are Forever and not retail. But the file's own header records
+the behaviour as *community-verified* (wowdb.dev/forever-api, checked 2026-11-23)
+"because Blizzard's official docs do not list Forever namespaces". §02 licenses the
+APIs Blizzard publishes; §02.11 lets it withdraw everything else without notice.
+
+Which is the argument for making TSM's feed the public price source and keeping the
+Blizzard key as local-only tooling.
 
 ## Verdict format
 

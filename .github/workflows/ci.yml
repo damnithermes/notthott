@@ -82,6 +82,16 @@ jobs:
       - name: "Auction report stress: pinned replay, refusals, no hardcode"
         run: python testing/auction_stress.py
 
+      # Notthott phases 0-2. The read model is gitignored data, so the gate runs
+      # on a committed fixture shaped like wow_read.db, contentless FTS tables
+      # included. Its self-test plants a missing rowid join, a tampered golden
+      # item, a dropped schema id and a dropped block renderer; each must turn
+      # the run red, so a gate that stops looking cannot pass.
+      - name: "Chat: search join, view completeness, golden item page"
+        run: |
+          python testing/chat_gates.py --self-test
+          python testing/chat_gates.py
+
   # Static portability scan on all three CI OSes. Blocking: AGENTS.md makes it a
   # release requirement, and a gate that reports without failing guards nothing
   # (#1). The self-test plants one defect per check and requires each to be

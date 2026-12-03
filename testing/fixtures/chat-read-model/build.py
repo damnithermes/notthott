@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Build the chat read-model fixture: a small wow_read.db + wow_forever.db shape.
+
+The live databases are gitignored, so CI gets this committed fixture instead.
+It mirrors the tables the server reads, including the contentless FTS5 tables
+(content='') whose names only exist in r_items / r_quests / r_npcs. Rows are
+synthetic but shaped like production rows; item 868 is the golden page.
+
+Rebuild with: python3 testing/fixtures/chat-read-model/build.py
+Then regenerate the golden with: python3 testing/chat_gates.py --write-golden
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+DB = HERE / "read.db"
+BUILT_AT = "2026-12-02T04:53:37Z"
+
+DDL = """
+CREATE TABLE r_items(id INTEGER PRIMARY KEY,name TEXT,item_class TEXT,quality INTEGER,
+      sell_price_copper INTEGER,starts_quest INTEGER,wowhead TEXT,
+      source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT);
+CREATE TABLE r_npcs(id INTEGER PRIMARY KEY,name TEXT,zone TEXT,faction TEXT,
+      source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT);
+CREATE TABLE r_quests(id INTEGER PRIMARY KEY,name TEXT,quest_level INTEGER,
+      required_level INTEGER,faction TEXT,zone TEXT,start_npc TEXT,end_npc TEXT,
+      wowhead TEXT,source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT);
+CREATE TABLE read_model_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE VIEW v_items AS SELECT id,name,item_class,quality,sell_price_copper,
+      starts_quest,wowhead,source_db,source_table,source_id,built_at FROM r_items;
+CREATE VIEW v_npcs AS SELECT id,name,zone,faction,source_db,source_table,
+      source_id,built_at FROM r_npcs;
+CREATE VIEW v_quests AS SELECT id,name,quest_level,required_level,faction,zone,
+      start_npc,end_npc,wowhead,source_db,source_table,source_id,built_at FROM r_quests;
+
+CREATE TABLE items (
+        id INTEGER PRIMARY KEY, name TEXT, hidden INTEGER, junk INTEGER,
+        quality INTEGER, quality_name TEXT, item_level INTEGER, required_level INTEGER,
+        item_class TEXT, subclass TEXT, slot TEXT, inventory_type INTEGER,
+        classes TEXT, class_mask INTEGER, bonding TEXT, is_unique INTEGER,
+        speed REAL, min_damage INTEGER, max_damage INTEGER, dps REAL, dps_approx INTEGER,
+        armor INTEGER, agility INTEGER, strength INTEGER, stamina INTEGER, intellect INTEGER, spirit INTEGER, attack_power INTEGER, ranged_attack_power INTEGER, hit INTEGER, crit INTEGER, haste INTEGER, spell_power INTEGER, healing INTEGER, spell_damage INTEGER, mp5 INTEGER, defense INTEGER, dodge INTEGER, parry INTEGER, block INTEGER, block_value INTEGER, bonus_armor INTEGER, fire_res INTEGER, frost_res INTEGER, nature_res INTEGER, shadow_res INTEGER, arcane_res INTEGER, other_stats TEXT,
+        effects TEXT, item_set TEXT, required_reputation TEXT,
+        sell_price_copper INTEGER, buy_price_copper INTEGER, rep_rank TEXT, starts_quest INTEGER,
+        description TEXT, wowhead TEXT, estimated INTEGER, source_types TEXT, source_summary TEXT, level_hint INTEGER);
+CREATE TABLE npcs (id INTEGER PRIMARY KEY, name TEXT, title TEXT, min_level INTEGER, max_level INTEGER,
+        elite INTEGER, zone TEXT, friendly_to TEXT, faction TEXT);
+CREATE TABLE quests (id INTEGER PRIMARY KEY, name TEXT, quest_level INTEGER, required_level INTEGER,
+        faction TEXT, classes TEXT, zone TEXT, repeatable INTEGER, start_npc TEXT, end_npc TEXT, wowhead TEXT,
+        start_where TEXT, end_where TEXT);
+CREATE TABLE item_sources (item_id INTEGER, kind TEXT, source_id INTEGER, name TEXT,
+        min_level INTEGER, max_level INTEGER, zone TEXT, extra TEXT, chance REAL);
+"""
+
+ITEMS = [
+    {
+        "id": 868, "name": "Ardent Custodian", "hidden": 0, "junk": 0, "quality": 4,
+        "quality_name": "Epic", "item_level": 43, "required_level": 38,
+        "item_class": "Weapon", "subclass": "One-Handed Mace", "slot": "Main Hand",
+        "inventory_type": 21, "class_mask": -1, "bonding": "Binds when equipped",
+        "speed": 2.1, "min_damage": 48, "max_damage": 90, "dps": 32.86,
+        "defense": 5, "effects": "Equip: Increased Defense +5.",
+        "sell_price_copper": 21532, "buy_price_copper": 107664,
+        "wowhead": "https://www.wowhead.com/forever/item=868",
+        "estimated": 1, "source_types": "drop",
+        "source_summary": ("Drop: Brontus (lvl 27 rare elite, The Barrens, 1.28%); "
+                           "Morgaine the Sly (lvl 10, Elwynn Forest, 3.5%)"),
+        "level_hint": 38,
+    },
+    {
+        "id": 117, "name": "Tough Jerky", "hidden": 0, "junk": 0, "quality": 1,
+        "quality_name": "Common", "item_level": 5, "required_level": 1,
+        "item_class": "Consumable", "subclass": "Food & Drink",
+        "slot": "Non-equippable", "class_mask": -1,
+        "effects": "Use: Restores X health over 18 sec. Must remain seated while eating.",
+        "sell_price_copper": 1, "buy_price_copper": 25,
+        "wowhead": "https://www.wowhead.com/forever/item=117",
+        "source_types": "vendor,object,container,crafted",
+        "source_summary": "Vendor: Archibald Kava, Tirisfal Glades; Varia Hardhide, Mulgore",
+        "level_hint": 5,
+    },
+    {
+        "id": 19019, "name": "Thunderfury, Blessed Blade of the Windseeker",
+        "hidden": 0, "junk": 0, "quality": 5, "quality_name": "Legendary",
+        "item_level": 80, "required_level": 60, "item_class": "Weapon",
+        "subclass": "One-Handed Sword", "slot": "One-Hand", "inventory_type": 13,
+        "class_mask": -1, "bonding": "Binds when picked up", "is_unique": 1,
+        "speed": 1.9, "min_damage": 82, "max_damage": 153, "dps": 61.84,
+        "dps_approx": 1, "agility": 5, "stamina": 8, "fire_res": 8, "nature_res": 9,
+        "effects": ("Chance on hit: Blasts your enemy with lightning, dealing 300 "
+                    "Nature damage and then jumping to additional nearby enemies. "
+                    "Each jump reduces that victim's Nature resistance by 25. "
+                    "Affects 5 targets."),
+        "sell_price_copper": 255355, "buy_price_copper": 1276777,
+        "wowhead": "https://www.wowhead.com/forever/item=19019",
+        "source_types": "quest",
+        "source_summary": ("Quest: Rise, Thunderfury! (lvl 60, Legendary, Both; "
+                           "from the item Dormant Wind Kissed Blade)"),
+        "level_hint": 60,
+    },
+    {
+        "id": 17802, "name": "Thunderfury, Blessed Blade of the Windseeker DEPRECATED",
+        "hidden": 0, "junk": 0, "quality": 5, "quality_name": "Legendary",
+        "item_level": 80, "required_level": 100, "item_class": "Weapon",
+        "subclass": "One-Handed Sword", "slot": "Main Hand", "class_mask": -1,
+        "bonding": "Binds when picked up", "speed": 1.9, "min_damage": 82,
+        "max_damage": 153, "dps": 61.84, "dps_approx": 1,
+        "sell_price_copper": 255355,
+        "wowhead": "https://www.wowhead.com/forever/item=17802",
+        "source_types": "drop", "source_summary": "Drop: Brontus (lvl 27, The Barrens, 1.28%)",
+        "level_hint": 60,
+    },
+    {
+        "id": 15535, "name": "Wicked Chain Bracers", "hidden": 0, "junk": 0,
+        "quality": 2, "quality_name": "Uncommon", "item_level": 29,
+        "required_level": 24, "item_class": "Armor", "subclass": "Mail",
+        "slot": "Wrist", "inventory_type": 9, "class_mask": -1,
+        "bonding": "Binds when equipped", "armor": 85, "sell_price_copper": 1270,
+        "buy_price_copper": 6352,
+        "wowhead": "https://www.wowhead.com/forever/item=15535",
+        "estimated": 1, "source_types": "drop",
+        "source_summary": "Drop: Brontus (lvl 27 rare elite, The Barrens, 1.28%)",
+        "level_hint": 24,
+    },
+    {
+        # Ordering fixture: its source rows are inserted deliberately out of
+        # order, so a missing ORDER BY in search.item_sources() is visible.
+        "id": 4242, "name": "Ordering Test Charm", "hidden": 0, "junk": 0,
+        "quality": 2, "quality_name": "Uncommon", "item_level": 30,
+        "required_level": 25, "item_class": "Armor", "subclass": "Misc",
+        "slot": "Trinket", "class_mask": -1, "sell_price_copper": 1500,
+        "wowhead": "https://www.wowhead.com/forever/item=4242",
+        "source_types": "drop,vendor",
+        "source_summary": "Drop and vendor fixture for source ordering",
+        "level_hint": 25,
+    },
+    {
+        # A nameless row: the live model has 7,500 of these. Search must never
+        # emit one, and a query that skips the rowid join cannot tell them apart.
+        "id": 2761, "name": None, "hidden": 1, "junk": 1, "quality": None,
+    },
+]
+
+NPCS = [
+    {"id": 5827, "name": "Brontus", "title": None, "min_level": 27,
+     "max_level": 27, "elite": 1, "zone": "The Barrens", "friendly_to": None,
+     "faction": "Creature"},
+    {"id": 99, "name": "Morgaine the Sly", "title": None, "min_level": 10,
+     "max_level": 10, "elite": 0, "zone": "Elwynn Forest",
+     "friendly_to": None, "faction": "Defias Brotherhood"},
+    {"id": 2113, "name": "Archibald Kava",
+     "title": "Cloth & Leather Armor Merchant", "min_level": 5, "max_level": 5,
+     "elite": 0, "zone": "Tirisfal Glades", "friendly_to": "H",
+     "faction": "Undercity"},
+    {"id": 3074, "name": "Varia Hardhide", "title": "Leather Armor Merchant",
+     "min_level": 7, "max_level": 7, "elite": 0, "zone": "Mulgore",
+     "friendly_to": "H", "faction": "Thunder Bluff"},
+]
+
+QUESTS = [
+    {"id": 7787, "name": "Rise, Thunderfury!", "quest_level": 60,
+     "required_level": 60, "faction": "Both", "zone": "Legendary",
+     "start_npc": "the item Dormant Wind Kissed Blade",
+     "end_npc": "Highlord Demitrian", "wowhead": None, "repeatable": 0},
+    {"id": 100, "name": "Thunderbrew", "quest_level": 11, "required_level": 9,
+     "faction": "Alliance", "zone": "Dun Morogh", "start_npc": "Nori Pridedrift",
+     "end_npc": "Nori Pridedrift", "wowhead": None, "repeatable": 0},
+]
+
+SOURCES = [
+    (868, "drop", 5827, "Brontus", 27, 27, "The Barrens", "rare elite", 1.282),
+    (868, "drop", 99, "Morgaine the Sly", 10, 10, "Elwynn Forest", "rare", 3.5),
+    (868, "vendor", 2113, "Archibald Kava", None, None, "Tirisfal Glades",
+     "Cloth & Leather Armor Merchant", None),
+    (868, "vendor", 3074, "Varia Hardhide", None, None, "Mulgore",
+     "Leather Armor Merchant", None),
+    (117, "vendor", 2113, "Archibald Kava", None, None, "Tirisfal Glades",
+     "Cloth & Leather Armor Merchant", None),
+    (117, "vendor", 3074, "Varia Hardhide", None, None, "Mulgore",
+     "Leather Armor Merchant", None),
+    (117, "object", 2844, "Battered Chest", None, None, None, None, None),
+    (117, "container", 16882, "Battered Junkbox", None, None, None, None, None),
+    (117, "crafted", 44950, "Tailoring", 250, None, None,
+     "Green Winter Clothes; learned from recipe", None),
+    (19019, "quest", 7787, "Rise, Thunderfury!", 60, 60, "Legendary", "Both", None),
+    (17802, "drop", 5827, "Brontus", 27, 27, "The Barrens", "rare elite", 1.282),
+    (15535, "drop", 5827, "Brontus", 27, 27, "The Barrens", "rare elite", 1.282),
+    # Item 4242: stored in an order that matches no correct sort. Expected
+    # drops: Zeta Warden (9.5%), alpha beast (2%), Beta Beast (no chance).
+    # Expected vendors: alpha vendor (#3999), Alpha Vendor (#4000), zeta
+    # Vendor (#4001) — name NOCASE, then source id.
+    (4242, "vendor", 4001, "zeta Vendor", None, None, "Orgrimmar", None, None),
+    (4242, "drop", 20, "Beta Beast", 30, 30, "Desolace", "rare", None),
+    (4242, "vendor", 4000, "Alpha Vendor", None, None, "Stormwind", None, None),
+    (4242, "drop", 10, "Zeta Warden", 28, 28, "Ashenvale", "elite", 9.5),
+    (4242, "vendor", 3999, "alpha vendor", None, None, "Darnassus", None, None),
+    (4242, "drop", 30, "alpha beast", 26, 26, "The Barrens", "rare", 2.0),
+]
+
+COUNTS = {"items": len(ITEMS), "quests": len(QUESTS), "npcs": len(NPCS)}
+
+
+def _insert(conn, table, rows):
+    if not rows:
+        return
+    columns = []
+    for row in rows:
+        for key in row:
+            if key not in columns:
+                columns.append(key)
+    placeholders = ", ".join("?" for _ in columns)
+    sql = f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})"
+    conn.executemany(sql, [[row.get(column) for column in columns] for row in rows])
+
+
+def build(path=DB):
+    path = Path(path)
+    if path.exists():
+        path.unlink()
+    conn = sqlite3.connect(str(path))
+    try:
+        conn.executescript(DDL)
+        _insert(conn, "items", ITEMS)
+        _insert(conn, "npcs", NPCS)
+        conn.executemany(
+            "INSERT INTO quests (id, name, quest_level, required_level, faction, "
+            "zone, repeatable, start_npc, end_npc, wowhead) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [[q["id"], q["name"], q["quest_level"], q["required_level"],
+              q["faction"], q["zone"], q["repeatable"], q["start_npc"],
+              q["end_npc"], q["wowhead"]] for q in QUESTS],
+        )
+        conn.executemany(
+            "INSERT INTO item_sources (item_id, kind, source_id, name, min_level, "
+            "max_level, zone, extra, chance) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            SOURCES,
+        )
+        r_items = [row for row in ITEMS if row.get("name")]
+        conn.executemany(
+            "INSERT INTO r_items (id, name, item_class, quality, sell_price_copper, "
+            "starts_quest, wowhead, source_db, source_table, source_id, built_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [[row["id"], row["name"], row.get("item_class"), row.get("quality"),
+              row.get("sell_price_copper"), row.get("starts_quest"),
+              row.get("wowhead"), "wow_forever.db", "items", row["id"], BUILT_AT]
+             for row in ITEMS],
+        )
+        conn.executemany(
+            "INSERT INTO r_npcs (id, name, zone, faction, source_db, source_table, "
+            "source_id, built_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [[npc["id"], npc["name"], npc["zone"], npc["faction"],
+              "wow_forever.db", "npcs", npc["id"], BUILT_AT] for npc in NPCS],
+        )
+        conn.executemany(
+            "INSERT INTO r_quests (id, name, quest_level, required_level, faction, "
+            "zone, start_npc, end_npc, wowhead, source_db, source_table, source_id, "
+            "built_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [[q["id"], q["name"], q["quest_level"], q["required_level"],
+              q["faction"], q["zone"], q["start_npc"], q["end_npc"],
+              q["wowhead"], "wow_forever.db", "quests", q["id"], BUILT_AT]
+             for q in QUESTS],
+        )
+        conn.execute("CREATE VIRTUAL TABLE items_fts USING fts5(name, tokenize='trigram', content='')")
+        conn.execute("CREATE VIRTUAL TABLE quests_fts USING fts5(name, tokenize='trigram', content='')")
+        conn.execute("CREATE VIRTUAL TABLE npcs_fts USING fts5(name, tokenize='trigram', content='')")
+        conn.execute("INSERT INTO items_fts(rowid, name) SELECT id, name FROM r_items")
+        conn.execute("INSERT INTO quests_fts(rowid, name) SELECT id, name FROM r_quests")
+        conn.execute("INSERT INTO npcs_fts(rowid, name) SELECT id, name FROM r_npcs")
+        conn.executemany(
+            "INSERT INTO read_model_meta (key, value) VALUES (?, ?)",
+            [("built_at", BUILT_AT), ("source_db", "fixture"),
+             ("source_mtime", "0"), ("source_sha256", "fixture"),
+             ("counts", json.dumps(COUNTS, sort_keys=True))],
+        )
+        conn.commit()
+        print(f"built {path}")
+        print(f"  items {len(ITEMS)} (named {len(r_items)}), quests {len(QUESTS)}, "
+              f"npcs {len(NPCS)}, sources {len(SOURCES)}")
+    finally:
+        conn.close()
+
+
+if __name__ == "__main__":
+    build()

@@ -1,0 +1,273 @@
+"""server.py — the Notthott web surface. Standard library only.
+
+Routes are thin: each one builds a document, `view.py` maps it to blocks and
+`render/html.py` draws them. This file is the only place that knows a URL.
+"""
+from __future__ import annotations
+
+import argparse
+import sqlite3
+import sys
+from contextlib import closing
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import NamedTuple
+from urllib.parse import parse_qs, urlsplit
+
+import search
+import view
+from render import html as html_render
+
+MODULE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = MODULE_DIR / "static"
+
+STATIC_TYPES = {
+    "style.css": "text/css; charset=utf-8",
+    "tooltip.css": "text/css; charset=utf-8",
+    "tooltip.js": "text/javascript; charset=utf-8",
+}
+
+HTML = "text/html; charset=utf-8"
+
+
+class Response(NamedTuple):
+    status: int
+    content_type: str
+    body: bytes
+    headers: dict
+
+
+def _html(status, text, headers=None):
+    extra = {"Cache-Control": "no-store"}
+    extra.update(headers or {})
+    return Response(status, HTML, text.encode("utf-8"), extra)
+
+
+def _plain(status, text):
+    return Response(status, "text/plain; charset=utf-8", text.encode("utf-8"),
+                    {"Cache-Control": "no-store"})
+
+
+def _search_document(read_conn, term):
+    document = search.search(read_conn, term)
+    document["counts"] = search.counts(read_conn)
+    document["built_at"] = search.built_at(read_conn)
+    return document
+
+
+def _item_document(read_conn, kb_conn, item_id):
+    item = search.item(kb_conn, item_id)
+    if item is None or not item.get("name"):
+        # 7,500 rows in the live model have no name; they are not items a
+        # visitor can ask for, and the page would have no title.
+        return None
+    return {
+        "item": item,
+        "sources": search.item_sources(kb_conn, item_id),
+        "counts": search.counts(read_conn),
+        "built_at": search.built_at(read_conn),
+    }
+
+
+def _render(schema_id, document, fragment=False):
+    return html_render.render(view.blocks(schema_id, document), fragment=fragment)
+
+
+def _missing(*paths):
+    return not all(Path(path).is_file() for path in paths)
+
+
+def search_response(term, read_db, kb_db):
+    if _missing(read_db):
+        return unavailable_response("read model")
+    with closing(search.connect(read_db)) as read_conn:
+        document = _search_document(read_conn, term)
+        return _html(HTTPStatus.OK, _render("search-results", document))
+
+
+def item_response(item_id, read_db, kb_db):
+    if _missing(read_db, kb_db):
+        return unavailable_response("database")
+    with closing(search.connect(read_db)) as read_conn, \
+            closing(search.connect(kb_db)) as kb_conn:
+        document = _item_document(read_conn, kb_conn, item_id)
+        counts = search.counts(read_conn)
+        built_at = search.built_at(read_conn)
+        if document is None:
+            return _html(
+                HTTPStatus.NOT_FOUND,
+                _render("not-found", {"what": "item", "id": item_id,
+                                      "counts": counts, "built_at": built_at}),
+            )
+        return _html(HTTPStatus.OK, _render("item-page", document))
+
+
+def tooltip_response(item_id, read_db, kb_db):
+    if _missing(read_db, kb_db):
+        return unavailable_response("database")
+    with closing(search.connect(read_db)) as read_conn, \
+            closing(search.connect(kb_db)) as kb_conn:
+        document = _item_document(read_conn, kb_conn, item_id)
+        if document is None:
+            return _html(
+                HTTPStatus.NOT_FOUND,
+                f'<p class="notice">No item {int(item_id)} in this database.</p>',
+            )
+        return _html(HTTPStatus.OK,
+                     _render("item-tooltip", document, fragment=True))
+
+
+def unavailable_response(kind="read model"):
+    document = {
+        "what": kind,
+        "notice": "The read model is unavailable on this host.",
+        "counts": {},
+        "built_at": "",
+    }
+    return _html(HTTPStatus.SERVICE_UNAVAILABLE,
+                 _render("unavailable", document))
+
+
+def static_response(name):
+    content_type = STATIC_TYPES.get(name)
+    if content_type is None:
+        return _plain(HTTPStatus.NOT_FOUND, "not found\n")
+    path = STATIC_DIR / name
+    if not path.is_file():
+        return _plain(HTTPStatus.NOT_FOUND, "not found\n")
+    return Response(HTTPStatus.OK, content_type, path.read_bytes(),
+                    {"Cache-Control": "public, max-age=300"})
+
+
+def _parse_item_id(raw):
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
+
+
+def _route(path, query, read_db, kb_db):
+    if path in ("", "/"):
+        return search_response("", read_db, kb_db)
+    if path == "/search":
+        terms = query.get("q") or [""]
+        return search_response(terms[0], read_db, kb_db)
+    if path == "/healthz":
+        return _plain(HTTPStatus.OK, "ok\n")
+    if path.startswith("/static/"):
+        return static_response(path[len("/static/"):])
+    if path == "/item" or path == "/item/":
+        return _html(HTTPStatus.NOT_FOUND,
+                     _render("not-found", {"what": "item", "id": None,
+                                           "counts": {}, "built_at": ""}))
+    if path.startswith("/item/"):
+        parts = path.strip("/").split("/")
+        if len(parts) in (2, 3):
+            item_id = _parse_item_id(parts[1])
+            if item_id is not None:
+                if len(parts) == 2:
+                    return item_response(item_id, read_db, kb_db)
+                if parts[2] == "tooltip":
+                    return tooltip_response(item_id, read_db, kb_db)
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "page", "id": None,
+                                  "counts": {}, "built_at": ""}),
+        )
+    return _html(
+        HTTPStatus.NOT_FOUND,
+        _render("not-found", {"what": "page", "id": None,
+                              "counts": {}, "built_at": ""}),
+    )
+
+
+def respond(path, query, read_db, kb_db):
+    """Route a request to a Response. Raises nothing a client should see."""
+    try:
+        return _route(path, query, Path(read_db), Path(kb_db))
+    except FileNotFoundError:
+        return unavailable_response("database")
+    except sqlite3.Error:
+        return unavailable_response("database")
+
+
+class NotthottServer(ThreadingHTTPServer):
+    """A ThreadingHTTPServer that carries the two database paths."""
+
+    read_db: str
+    kb_db: str
+    quiet: bool
+    daemon_threads = True
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "Notthott/0.1"
+    protocol_version = "HTTP/1.1"
+
+    def _config(self) -> NotthottServer:
+        return self.server  # type: ignore[return-value]
+
+    def log_message(self, format, *args):
+        if not self._config().quiet:
+            sys.stderr.write("notthott: " + (format % args) + "\n")
+
+    def _send(self, head_only=False):
+        parsed = urlsplit(self.path)
+        config = self._config()
+        try:
+            response = respond(parsed.path, parse_qs(parsed.query, keep_blank_values=True),
+                               config.read_db, config.kb_db)
+        except Exception as exc:  # no traceback to the client
+            self.log_message("internal error: %s: %s", type(exc).__name__, exc)
+            response = unavailable_response("page")
+        self.send_response(response.status)
+        self.send_header("Content-Type", response.content_type)
+        self.send_header("Content-Length", str(len(response.body)))
+        for key, value in response.headers.items():
+            self.send_header(key, value)
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(response.body)
+
+    def do_GET(self):
+        self._send()
+
+    def do_HEAD(self):
+        self._send(head_only=True)
+
+
+def make_server(host="127.0.0.1", port=8765, read_db=None, kb_db=None, quiet=False):
+    default_read, default_kb = search.default_paths()
+    server = NotthottServer((host, port), Handler)
+    server.read_db = str(read_db or default_read)
+    server.kb_db = str(kb_db or default_kb)
+    server.quiet = quiet
+    return server
+
+
+def main(argv=None):
+    default_read, default_kb = search.default_paths()
+    parser = argparse.ArgumentParser(description="Notthott — a WoW database website.")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--read-db", default=str(default_read),
+                        help="wow_read.db (search read model)")
+    parser.add_argument("--db", default=str(default_kb),
+                        help="wow_forever.db (item detail and sources)")
+    args = parser.parse_args(argv)
+    server = make_server(args.host, args.port, args.read_db, args.db)
+    host, port = server.server_address[:2]
+    print(f"Notthott on http://{host}:{port} (read model: {args.read_db})")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

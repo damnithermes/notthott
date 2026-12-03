@@ -124,6 +124,31 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
 - `wow-auction/router/recipe/auction-player-report.md` (#21): the report's
   recipe — the document, the floor-vs-market rule, the refusal table and the
   stress suite's controls.
+- `wow-chat/` (#24): Notthott phases 0-2. A stdlib `http.server` over the
+  existing read model (`/search?q=`, `/item/<id>`, `/item/<id>/tooltip`,
+  `/healthz`), a search page over items/quests/NPCs, and an item page with the
+  item card and every recorded source (drop, vendor, quest, object, container,
+  craft). Routes build documents, `view.py` maps schema ids to blocks and
+  `render/html.py` draws them; an unmapped id raises. `search.py` owns the
+  contentless-FTS rule — `items_fts`/`quests_fts`/`npcs_fts` are `content=''`
+  and every hit joins back on `rowid`. Source rows are ordered where they are
+  read (drops by chance descending, then name; other kinds by name then source
+  id), and a source kind the page has no section for is named in a notice
+  instead of producing a false "no source recorded" page. Ordering is
+  deterministic and pages carry no clock.
+- `testing/chat_gates.py` (#24): search-join (with a canary that proves the
+  contentless trap is real), search wire behaviour, item golden page
+  (`testing/fixtures/chat-read-model/golden/item-868.html`), source ordering
+  and unlisted-kind coverage, view and block completeness, tooltip fragment,
+  real-socket smoke, stdlib-only imports, and a 503 refusal for a missing read
+  model. `--self-test` plants six defects (missing rowid join, tampered golden
+  item, dropped schema id, dropped block renderer, storage-order sources,
+  dropped unlisted-kind notice) and requires each to fail its case. The fixture
+  database is committed and built by `testing/fixtures/chat-read-model/build.py`;
+  item 4242 stores its sources out of order so the sort is observable.
+- `testing/portability.py` now scans `wow-chat/` and plants a census defect in
+  it, so the new module's "passes portability" is a measurement, not a
+  directory the scanner never visited.
 
 ### Changed
 

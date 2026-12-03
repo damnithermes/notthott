@@ -1,0 +1,41 @@
+# Notthott — wow-chat
+
+A searchable World of Warcraft database with a chat skin planned on top, and no
+model in the loop. This module is the site itself: stdlib HTTP, SQLite FTS5, no
+install step.
+
+## Run it
+
+```bash
+cd /home/ian/wow-forever
+python3 wow-chat/server.py --port 8765
+```
+
+Then open <http://127.0.0.1:8765/search?q=thunderfury> or
+<http://127.0.0.1:8765/item/19019>.
+
+The two databases default to
+`wow-sync/databases/recipes/wow-forever-db/` under `WOW_FOREVER_HOME` (or the
+repository root). Override with `--read-db` and `--db`.
+
+## What a visitor gets
+
+- **Search** — one form, one results list over items, quests and NPCs. Item
+  rows link to item pages and carry hover tooltips.
+- **Item page** — the item card (quality, slot, damage, stats, effects, sell
+  price) plus every recorded source: who drops it, who sells it, the quest that
+  rewards it, objects and containers it comes from, and the profession that
+  crafts it.
+- **Tooltip** — `/item/<id>/tooltip` returns the card as an HTML fragment; the
+  page's JavaScript fetches it on hover or focus. Same renderer as the page.
+
+## Gate
+
+```bash
+python3 testing/chat_gates.py --self-test   # four planted defects must fail
+python3 testing/chat_gates.py               # search join, view, golden item page
+python3 testing/chat_gates.py --live        # optional: search the live read model
+```
+
+The golden page is `testing/fixtures/chat-read-model/golden/item-868.html`.
+Changing it is a deliberate change: run `--write-golden`, then review the diff.

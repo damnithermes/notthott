@@ -34,6 +34,7 @@ PIPELINE = [
     "wow-sync/router/scripts",
     "wow-leveling/router/scripts",
     "wow-auction/router/scripts",
+    "wow-chat",
     "testing",
 ]
 # Built from parts so this file does not contain a literal it would flag.
@@ -42,7 +43,8 @@ USERS_HOME = "/" + "Users/"
 WINDOWS_HOME = "C:" + "\\\\" + "Users"
 HOME_PATHS = re.compile(
     r"""["'](?:""" + UNIX_HOME + r"|" + USERS_HOME + r"|[A-Za-z]:" + r"\\\\" + r"Users)")
-MODULES = ("wow-sync", "wow-leveling", "wow-character", "wow-auction", "wow-assistant")
+MODULES = ("wow-sync", "wow-leveling", "wow-character", "wow-auction", "wow-assistant",
+           "wow-chat")
 CROSS_MODULE = re.compile(
     r"""["'][^"']*?(wow-(?:sync|leveling|character|auction|assistant))/router/""")
 
@@ -197,6 +199,10 @@ def _self_test_tree(base):
     # 5. CRLF in a committed guide.
     plant("wow-leveling/tests/golden/crlf.guide",
           b"# guide\r\nstep one\r\n", "CRLF line endings")
+    # 6. The module added in phases 0-2 is scanned too — otherwise "must pass
+    # the portability gate" would be true by not looking.
+    plant("wow-chat/search.py",
+          'STATE = "' + UNIX_HOME + 'operator/state"\n', "literal home path")
 
     violations = run_checks(base)
     print(f"self-test: {len(violations)} violation(s) in the planted tree")

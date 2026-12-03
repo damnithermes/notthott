@@ -1,0 +1,436 @@
+"""(schema_id, document) -> blocks.
+
+This is the second seam in the design: a document's schema id names its shape,
+and every shape becomes a list of blocks. A renderer turns blocks into HTML or
+terminal text; no document or block knows what a page looks like.
+
+An unmapped schema id raises. Dumping raw JSON onto a page is not a fallback,
+it is the bug this module exists to prevent.
+"""
+from __future__ import annotations
+
+from typing import NoReturn
+
+import search
+
+QUALITY_CLASS = {
+    0: "poor", 1: "common", 2: "uncommon", 3: "rare", 4: "epic",
+    5: "legendary", 6: "artifact", 7: "heirloom",
+}
+
+# Fixed order and headings; a source kind that is not here is not rendered,
+# which is why the coverage gate pins this tuple.
+SOURCE_SECTIONS = (
+    ("drop", "Dropped by", ("Source", "Level", "Zone", "Type", "Chance")),
+    ("vendor", "Sold by", ("Vendor", "Zone", "Title")),
+    ("quest", "Rewarded by", ("Quest", "Level", "Faction", "Zone")),
+    ("object", "Found in objects", ("Object", "Detail")),
+    ("container", "Found in containers", ("Container", "Detail")),
+    ("crafted", "Crafted by", ("Profession", "Skill", "Detail")),
+)
+
+STAT_LABELS = (
+    ("agility", "Agility"),
+    ("strength", "Strength"),
+    ("stamina", "Stamina"),
+    ("intellect", "Intellect"),
+    ("spirit", "Spirit"),
+    ("attack_power", "Attack Power"),
+    ("ranged_attack_power", "Ranged Attack Power"),
+    ("hit", "Hit"),
+    ("crit", "Critical Strike"),
+    ("haste", "Haste"),
+    ("spell_power", "Spell Power"),
+    ("healing", "Healing"),
+    ("spell_damage", "Spell Damage"),
+    ("mp5", "Mana per 5 sec"),
+    ("defense", "Defense"),
+    ("dodge", "Dodge"),
+    ("parry", "Parry"),
+    ("block", "Block"),
+    ("block_value", "Block Value"),
+    ("bonus_armor", "Bonus Armor"),
+    ("fire_res", "Fire Resistance"),
+    ("frost_res", "Frost Resistance"),
+    ("nature_res", "Nature Resistance"),
+    ("shadow_res", "Shadow Resistance"),
+    ("arcane_res", "Arcane Resistance"),
+)
+
+TOOLTIP_STAT_LIMIT = 8
+
+
+def quality_name(value, fallback=None):
+    if fallback:
+        return fallback
+    return search.QUALITY_NAMES.get(value, "")
+
+
+def quality_class(value):
+    return QUALITY_CLASS.get(value, "common")
+
+
+def money(copper):
+    """Copper to the game's gold/silver/copper notation; stable spacing."""
+    if copper in (None, 0):
+        return "0c"
+    copper = int(copper)
+    if copper < 0:
+        return "0c"
+    gold, rest = divmod(copper, 10000)
+    silver, bronze = divmod(rest, 100)
+    parts = []
+    if gold:
+        parts.append(f"{gold}g")
+    if silver:
+        parts.append(f"{silver}s")
+    if bronze or not parts:
+        parts.append(f"{bronze}c")
+    return " ".join(parts)
+
+
+def percent(chance):
+    if chance in (None, ""):
+        return ""
+    value = float(chance)
+    if value == 0:
+        return "0%"
+    return f"{value:g}%"
+
+
+def level_range(low, high):
+    if low in (None, "") and high in (None, ""):
+        return ""
+    if low == high or high in (None, ""):
+        return str(low)
+    if low in (None, ""):
+        return str(high)
+    return f"{low}-{high}"
+
+
+def _cell(text, href=None, quality=None, item_id=None):
+    return {"text": "" if text is None else str(text),
+            "href": href, "quality": quality, "item_id": item_id}
+
+
+def _unknown_schema(schema_id) -> NoReturn:
+    raise KeyError(f"unmapped schema id: {schema_id!r}")
+
+
+def _search_rows(document):
+    rows = []
+    for entry in document["items"]:
+        quality = entry.get("quality")
+        detail = " · ".join(
+            part for part in (quality_name(quality), entry.get("item_class")) if part
+        )
+        rows.append([
+            _cell(entry["name"], href=f"/item/{entry['id']}", quality=quality,
+                  item_id=entry["id"]),
+            _cell("Item"),
+            _cell(detail),
+        ])
+    for entry in document["quests"]:
+        detail = " · ".join(
+            part for part in (
+                f"Level {entry['quest_level']}" if entry.get("quest_level") else "",
+                entry.get("zone") or "",
+            ) if part
+        )
+        rows.append([_cell(entry["name"]), _cell("Quest"), _cell(detail)])
+    for entry in document["npcs"]:
+        detail = " · ".join(
+            part for part in (entry.get("zone"), entry.get("faction")) if part
+        )
+        rows.append([_cell(entry["name"]), _cell("NPC"), _cell(detail)])
+    return rows
+
+
+def _footer(document):
+    counts = document.get("counts") or {}
+    bits = [
+        f"{counts[key]:,} {label}" for key, label in
+        (("items", "items"), ("quests", "quests"), ("npcs", "NPCs"))
+        if isinstance(counts.get(key), int)
+    ]
+    lines = []
+    if bits:
+        lines.append("Read model: " + " · ".join(bits))
+    if document.get("built_at"):
+        lines.append("Built " + document["built_at"])
+    lines.append(
+        "Data from the WoW Forever database. Not affiliated with Blizzard "
+        "Entertainment."
+    )
+    return {"kind": "footer", "lines": lines}
+
+
+def _search_block(term):
+    return {
+        "kind": "search",
+        "action": "/search",
+        "name": "q",
+        "value": term,
+        "placeholder": "Search items, quests and NPCs",
+        "submit": "Search",
+    }
+
+
+def _source_rows(kind, entries):
+    rows = []
+    for entry in entries:
+        if kind == "drop":
+            rows.append([
+                _cell(entry.get("name")), _cell(level_range(entry.get("min_level"),
+                                                            entry.get("max_level"))),
+                _cell(entry.get("zone")), _cell(entry.get("extra")),
+                _cell(percent(entry.get("chance"))),
+            ])
+        elif kind == "vendor":
+            rows.append([_cell(entry.get("name")), _cell(entry.get("zone")),
+                         _cell(entry.get("extra"))])
+        elif kind == "quest":
+            rows.append([_cell(entry.get("name")), _cell(entry.get("min_level")),
+                         _cell(entry.get("extra")), _cell(entry.get("zone"))])
+        elif kind == "crafted":
+            rows.append([_cell(entry.get("name")), _cell(entry.get("min_level")),
+                         _cell(entry.get("extra"))])
+        else:
+            rows.append([_cell(entry.get("name")), _cell(entry.get("extra"))])
+    return rows
+
+
+def _stat_lines(item):
+    lines = []
+    for key, label in STAT_LABELS:
+        value = item.get(key)
+        if value in (None, 0, ""):
+            continue
+        lines.append(f"+{value} {label}")
+    if item.get("armor"):
+        lines.insert(0, f"{item['armor']} Armor")
+    other = item.get("other_stats")
+    if other:
+        lines.append(str(other))
+    return lines
+
+
+def _damage(item):
+    if not item.get("min_damage") and not item.get("max_damage"):
+        return ""
+    low = item.get("min_damage") or 0
+    high = item.get("max_damage") or low
+    return f"{low} - {high} Damage"
+
+
+def _item_meta(item):
+    meta = []
+    first = " · ".join(
+        part for part in (quality_name(item.get("quality"), item.get("quality_name")),
+                          item.get("bonding")) if part
+    )
+    if first:
+        meta.append(first)
+    if item.get("is_unique"):
+        meta.append("Unique")
+    second = " · ".join(
+        part for part in (item.get("slot"), item.get("subclass") or item.get("item_class"))
+        if part
+    )
+    if second:
+        meta.append(second)
+    third = " · ".join(
+        part for part in (
+            f"Item Level {item['item_level']}" if item.get("item_level") else "",
+            f"Requires Level {item['required_level']}" if item.get("required_level") else "",
+        ) if part
+    )
+    if third:
+        meta.append(third)
+    return meta
+
+
+def _item_card(item, compact=False):
+    stats = _stat_lines(item)
+    if compact:
+        stats = stats[:TOOLTIP_STAT_LIMIT]
+    dps = item.get("dps")
+    if dps:
+        dps_line = f"({dps} damage per second"
+        dps_line += ", approximate)" if item.get("dps_approx") else ")"
+    else:
+        dps_line = ""
+    effects = "" if compact else (item.get("effects") or "")
+    source = item.get("source_summary") or ""
+    if compact and len(source) > 160:
+        source = source[:157].rstrip() + "..."
+    return {
+        "kind": "item-tooltip",
+        "compact": compact,
+        "name": item.get("name") or "",
+        "quality": item.get("quality"),
+        "quality_name": quality_name(item.get("quality"), item.get("quality_name")),
+        "meta": _item_meta(item),
+        "damage": _damage(item),
+        "speed": f"Speed {item['speed']:.2f}" if item.get("speed") else "",
+        "dps": dps_line,
+        "stats": stats,
+        "effects": effects,
+        "source": source,
+        "sell": money(item.get("sell_price_copper")),
+        "wowhead": item.get("wowhead") or "",
+    }
+
+
+def search_results(document):
+    term = document.get("term") or ""
+    blocks = [
+        {
+            "kind": "page",
+            "title": f"Search: {term} — Notthott" if term else "Notthott — World of Warcraft Database",
+            "heading": "",
+            "subhead": "",
+        },
+        _search_block(term),
+    ]
+    if document.get("short"):
+        blocks.append({
+            "kind": "notice",
+            "text": f"Type at least {search.MIN_TERM} characters to search.",
+        })
+    elif not term:
+        counts = document.get("counts") or {}
+        total = sum(counts.get(key, 0) for key in ("items", "quests", "npcs")
+                    if isinstance(counts.get(key), int))
+        text = "Search the database"
+        if total:
+            text = f"Search {total:,} items, quests and NPCs."
+        blocks.append({"kind": "notice", "text": text})
+    else:
+        rows = _search_rows(document)
+        total = len(rows)
+        title = f'{total} result{"" if total == 1 else "s"} for "{term}"'
+        if total:
+            blocks.append({
+                "kind": "section",
+                "title": title,
+                "columns": ["Name", "Kind", "Detail"],
+                "rows": rows,
+            })
+        else:
+            blocks.append({"kind": "notice",
+                           "text": f'No results for "{term}".'})
+    blocks.append(_footer(document))
+    return blocks
+
+
+def item_page(document):
+    item = document["item"]
+    blocks = [
+        {
+            "kind": "page",
+            "title": f"{item['name']} — Notthott",
+            "heading": item["name"],
+            "quality": item.get("quality"),
+            "subhead": " · ".join(
+                part for part in (
+                    quality_name(item.get("quality"), item.get("quality_name")),
+                    item.get("subclass") or item.get("item_class"),
+                ) if part
+            ),
+        },
+        _search_block(""),
+        _item_card(item, compact=False),
+    ]
+    sources = document.get("sources") or []
+    if item.get("source_summary"):
+        blocks.append({"kind": "prose", "title": "Where it comes from",
+                       "text": item["source_summary"]})
+    known_kinds = {kind for kind, _, _ in SOURCE_SECTIONS}
+    unlisted = {}
+    for entry in sources:
+        kind = entry.get("kind")
+        if kind not in known_kinds:
+            unlisted[kind] = unlisted.get(kind, 0) + 1
+    rendered = False
+    for kind, heading, columns in SOURCE_SECTIONS:
+        entries = [entry for entry in sources if entry.get("kind") == kind]
+        if not entries:
+            continue
+        blocks.append({
+            "kind": "section",
+            "title": f"{heading} ({len(entries)})",
+            "columns": list(columns),
+            "rows": _source_rows(kind, entries),
+        })
+        rendered = True
+    if unlisted:
+        # An unlisted kind is a fact about the item, not the absence of one:
+        # saying "no source is recorded" here would be false.
+        parts = []
+        for kind, count in sorted(unlisted.items(), key=lambda pair: str(pair[0])):
+            noun = "row" if count == 1 else "rows"
+            parts.append(f"{str(kind)!r} ({count} {noun})")
+        blocks.append({
+            "kind": "notice",
+            "text": ("Source kind not displayed on this page: "
+                     + ", ".join(parts) + "."),
+        })
+    elif not rendered:
+        blocks.append({"kind": "notice",
+                       "text": "No drop, vendor or other source is recorded for this item."})
+    blocks.append(_footer(document))
+    return blocks
+
+
+def item_tooltip(document):
+    return [_item_card(document["item"], compact=True)]
+
+
+def not_found(document):
+    what = document.get("what") or "page"
+    ident = document.get("id")
+    which = f"{what} {ident}" if ident is not None else what
+    return [
+        {
+            "kind": "page",
+            "title": "Not found — Notthott",
+            "heading": "Not found",
+            "subhead": "World of Warcraft Database",
+        },
+        _search_block(""),
+        {"kind": "notice", "text": f"No {which} in this database."},
+        _footer(document),
+    ]
+
+
+def unavailable(document):
+    return [
+        {
+            "kind": "page",
+            "title": "Unavailable — Notthott",
+            "heading": "Unavailable",
+            "subhead": "World of Warcraft Database",
+        },
+        _search_block(""),
+        {"kind": "notice",
+         "text": document.get("notice") or "The read model is unavailable."},
+        _footer(document),
+    ]
+
+
+SCHEMAS = {
+    "search-results": search_results,
+    "item-page": item_page,
+    "item-tooltip": item_tooltip,
+    "not-found": not_found,
+    "unavailable": unavailable,
+}
+
+
+def blocks(schema_id, document):
+    """Map a document to blocks; an unknown schema id is an error, not a dump."""
+    handler = SCHEMAS.get(schema_id)
+    if handler is None:
+        _unknown_schema(schema_id)
+    return handler(document)

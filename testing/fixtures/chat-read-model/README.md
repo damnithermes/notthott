@@ -1,0 +1,31 @@
+# chat-read-model fixture
+
+The live read model (`wow-sync/databases/recipes/wow-forever-db/wow_read.db`)
+and its source database are gitignored, so `testing/chat_gates.py` runs on this
+committed pair:
+
+- `read.db` — both shapes in one file: the read model (`r_items`, `r_quests`,
+  `r_npcs`, `read_model_meta`, and contentless `items_fts` / `quests_fts` /
+  `npcs_fts`) and the tables the item page needs (`items`, `npcs`, `quests`,
+  `item_sources`).
+- `golden/item-868.html` — the frozen item page. A byte diff means the item
+  page changed; that is a reviewed change, not a refresh.
+- `build.py` — rebuilds `read.db` with the same rows.
+
+Rows are synthetic but shaped like production. They deliberately include one
+NULL-named item (the live model has 7,500), two Thunderfury variants so exact
+match ordering is exercised, one item (4242) whose source rows are stored
+deliberately out of order so the drop/vendor sort is observable, and at least
+one row for each source kind (`drop`, `vendor`, `quest`, `object`, `container`,
+`crafted`).
+
+## Rebuild
+
+```bash
+python3 testing/fixtures/chat-read-model/build.py
+python3 testing/chat_gates.py --write-golden
+python3 testing/chat_gates.py
+```
+
+Changing the fixture or the golden is a gate change: it needs a PR, and the
+diff should say why the page changed.

@@ -20,3 +20,7 @@ wow-leveling/router/spf/
 wow-leveling/out/
 wow-sync/databases/recipes/
 wow-sync/databases/wowhead-mcp/
+
+# The Notthott gate runs on a committed fixture database; it is source, not a
+# generated cache. The live read model stays ignored through wow-sync/databases.
+!testing/fixtures/chat-read-model/read.db
