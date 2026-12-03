@@ -81,7 +81,7 @@ committed fixture, because the live databases are gitignored:
 
 ```bash
 python3 testing/chat_gates.py                 # all cases, then the fingerprint
-python3 testing/chat_gates.py --self-test     # plants seven defects; each must fail
+python3 testing/chat_gates.py --self-test     # plants eleven defects; each must fail
 python3 testing/chat_gates.py --live          # additionally searches the live DB
 python3 testing/chat_gates.py --write-golden  # deliberate golden change only
 ```
