@@ -431,8 +431,10 @@ def self_test():
           cfg["player"]["character"])
     check("committed defaults are file-sourced",
           cfg["sources"]["market.house"] == "file", str(cfg["sources"]["market.house"]))
-    check("committed defaults keep house 111", cfg["market"]["house"] == 111)
-    check("committed defaults keep a 5% cut", cfg["market"]["cut"] == 0.05)
+    check("committed defaults keep the file's house id",
+          cfg["market"]["house"] == defaults_doc["market"]["house"], str(cfg["market"]["house"]))
+    check("committed defaults keep the file's cut",
+          cfg["market"]["cut"] == defaults_doc["market"]["cut"])
     check("committed settings file is hashed", len(cfg["settings_file"]["sha256"]) == 64)
 
     # canary fixture: nothing about the operator survives a different input

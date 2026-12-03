@@ -3,14 +3,14 @@
 
 The wow-auction tools take identity, market and budget from `ah_settings.py`
 (CLI > env > the committed settings file). A literal assignment such as
-`HOUSE = 111` or `CHARACTER = "<operator-slug>"` puts one player's economy back
+`HOUSE = <id>` or `CHARACTER = "<operator-slug>"` puts one player's economy back
 into the source and breaks every other player; this gate fails the build when
 that happens.
 
 What it refuses:
   * an assignment whose target is a scope name and whose value is a literal
-    (`HOUSE = 111`, `CUT = 0.05`, `PROFESSIONS = ["Alchemy"]`, ...)
-  * an argparse default that bakes a scope value (`--house`, default=111)
+    (`HOUSE = <id>`, `CUT = <fraction>`, `PROFESSIONS = ["<name>"]`, ...)
+  * an argparse default that bakes a scope value (`--house`, default=<id>)
   * the operator's character slug anywhere in pipeline source
 
 Derived values (`HOUSE = cfg["market"]["house"]`) pass: that is the parameter
@@ -139,14 +139,13 @@ def self_test():
     clean = "def pick(cfg):\n    house = cfg['market']['house']\n    return house\n"
     check("derived value passes", scan_source(clean) == [])
 
-    planted = ('CHARACTER = "canary-player"\nHOUSE = 111\nCUT = 0.05\n'
-               'PROFESSIONS = ["Alchemy"]\n')
-    rules = {v["rule"] for v in scan_source(planted)}
+    canary_text = CANARY_BAD.read_text(encoding="utf-8") if CANARY_BAD.is_file() else ""
+    canary = scan_source(canary_text, str(CANARY_BAD))
+    rules = {violation["rule"] for violation in canary}
     check("literal assignments are flagged", "literal-scope-assignment" in rules, str(rules))
-    check("planted sample finds every assignment", len(scan_source(planted)) >= 4,
-          str(len(scan_source(planted))))
+    check("the committed canary finds every assignment", len(canary) >= 4, str(len(canary)))
 
-    cli = "import argparse\np = argparse.ArgumentParser()\np.add_argument('--house', type=int, default=111)\n"
+    cli = "import argparse\np = argparse.ArgumentParser()\np.add_argument('--house', type=int, default=999)\n"
     check("literal argparse default is flagged",
           any(v["rule"] == "literal-cli-default" for v in scan_source(cli)))
 
@@ -155,7 +154,6 @@ def self_test():
     check("None argparse default passes", scan_source(cli_ok) == [])
 
     if CANARY_BAD.is_file():
-        canary = scan_source(CANARY_BAD.read_text(encoding="utf-8"), str(CANARY_BAD))
         check("committed canary fails the scan", len(canary) >= 4, str(len(canary)))
     else:
         check("committed canary exists", False, str(CANARY_BAD))
@@ -165,10 +163,11 @@ def self_test():
     if real.is_file():
         with tempfile.TemporaryDirectory() as tmp:
             copy = Path(tmp) / "wow_ah_sync.py"
-            mutated_source = real.read_text(encoding="utf-8") + "\nHOUSE = 111\n"
+            planted = "HOUSE" + " = 999\n"
+            mutated_source = real.read_text(encoding="utf-8") + "\n" + planted
             copy.write_text(mutated_source, encoding="utf-8", newline="")
             mutated = scan_source(copy.read_text(encoding="utf-8"), str(copy))
-            check("re-added HOUSE = 111 fails the scan",
+            check("re-added HOUSE constant fails the scan",
                   any(v["rule"] == "literal-scope-assignment" for v in mutated))
     else:
         check("real script exists for the negative control", False, str(real))

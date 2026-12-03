@@ -90,6 +90,40 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
   cap and the budget, and keeps the double-spend as a negative control.
 - `wow-auction/router/recipe/auction-budget-plan.md` (#19): the planner's recipe
   — the two ledgers, the plan document, the refusal table and the pass bar.
+- `wow-auction/router/scripts/auction_report.py` (#21): the per-player report a
+  no-AI frontend reads. It wraps the `wow-auction-plan/1` document with
+  `headline` (verdict and money), `as_of` (snapshot instant, age, bound),
+  `player` (slug, profession summary, known-recipe count) and `liquidity` — the
+  floor, median, market unit, max, spread, fast band and price ladder for every
+  priced output, so a view shows the book's floor next to the price a seller can
+  actually clear. `verify_report()` re-checks the plan's budget, shared-depth and
+  fast-band invariants plus the report's own integer-copper, monotone-curve and
+  cross-reference invariants before anything is written; a document that
+  contradicts itself refuses `report_invariant_failed`. Deterministic
+  `wow-auction-report/1` JSON, sorted keys, integer copper: the same cache at the
+  same `--now` is byte-identical. Refuses `missing_snapshot`, `unknown_realm`,
+  `stale_snapshot`, `market_mismatch`, `no_player_snapshot`, `no_known_recipes`,
+  `missing_recipe_index` and `refused_schema` on exit 3. This is what the
+  dashboard consumers that ended in `print()` should have been: the plan and the
+  prices as data, not terminal text, and no price re-derived outside
+  `ah_contract.py`. The identity literals removed in P0
+  (`wow_ah_sync.py:28-30`, `all_recipe_flips.py:34-35`,
+  `wow_api_refresh.py:45-47`) stay out of module code and a scan fails the build
+  if one comes back.
+- `testing/auction_stress.py` (#21): the auction module's suite. A pinned
+  snapshot and known-recipes fixture replayed through the real CLI at a pinned
+  `--now` (two runs byte-identical), the refusal matrix asserted on exit 3 and
+  the named code with no traceback, schema invariants written outside the module,
+  and a no-hardcode scan over `wow-auction/router/**/*.py` for `douglas-falcon`,
+  `house 111` and `ruleset 2`. Negative controls: the old
+  `recipe_reagents.name` index must refuse `refused_schema` (the crash that used
+  to surface as an `OperationalError`), the report's invariant gate removed from
+  a copy must let a double-spent plan through while the suite's own invariants
+  still reject it, and the removed literals planted in a copy of a real module
+  must be found. Wired into CI on ubuntu, windows and macos.
+- `wow-auction/router/recipe/auction-player-report.md` (#21): the report's
+  recipe — the document, the floor-vs-market rule, the refusal table and the
+  stress suite's controls.
 
 ### Changed
 
