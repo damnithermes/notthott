@@ -55,13 +55,15 @@ jobs:
       # The reader gate is fixture-driven: a committed canary cache
       # (testing/fixtures/ah-contract/snapshot-canary.json) must refuse when it
       # is stale, foreign or thin, and no other script may open ah_listings or
-      # read TSM prices.
-      - name: Auction scope, one price reader, no hardcoded identity
+      # read TSM prices. The planner's self-test spends that fixture across two
+      # professions and proves a shared reagent stack is never double-spent.
+      - name: Auction scope, prices, planner, no hardcoded identity
         run: |
           python wow-auction/router/scripts/ah_settings.py --self-test
           python wow-auction/router/scripts/wow_ah_sync.py --self-test
           python wow-auction/router/scripts/ah_contract.py --self-test
           python wow-auction/router/scripts/all_recipe_flips.py --self-test
+          python wow-auction/router/scripts/auction_plan.py --self-test
           python wow-auction/router/scripts/wow_blizzard_flip_scan.py --self-test
           python wow-auction/router/scripts/wow_api_refresh.py --self-test
           python wow-auction/router/scripts/ah_players.py --self-test

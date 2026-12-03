@@ -52,6 +52,7 @@ CI must pass all of these on Linux, Windows and macOS:
 | Golden draft | `smoke_check.py --dir wow-leveling/tests/golden/douglas-falcon` | a draft that drifts from its evidence |
 | Turn-in zones | `quest_endpoints.py --self-test` | trusting a quest's `zone` field as its turn-in |
 | Auction scope | `ah_settings.py --self-test` and `--scope` on the canary settings | a resolver that reads a built-in identity or market |
+| Auction planner | `auction_plan.py --self-test` | a plan that spends a reagent stack twice or sells past the book |
 | No hardcoded scope | `no_hardcode.py --self-test` and `no_hardcode.py` | a literal market/player value baked into a script |
 | Portability | `python3 testing/portability.py` | literal home paths, CRLF writes, cross-module paths |
 

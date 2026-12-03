@@ -71,6 +71,25 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
   player-less or drifted cache to refuse. Its one-source gate plants
   `ah_listings` SQL, a `tsm_prices` import and a dated-archive reader in a temp
   tree and fails the build if the scan misses them.
+- `wow-auction/router/scripts/auction_plan.py` (#19): a budget-aware multi-craft
+  planner. One purse is spent across every scoped profession. A mutable depth
+  ledger per reagent re-costs every chosen craft against what is left of the
+  book, so a 10-unit ore stack funds five 2-ore crafts and stops instead of
+  being spent twice; the sell side is capped at the book's cheapest-15% fast
+  band, and revenue is the market unit price after the cut, never the floor.
+  Selection is greedy by profit per copper, re-costed after each pick, with
+  cooldown recipes held out unless `--allow-cooldown` (then one craft each).
+  It replaces an in-session knapsack rewrite that priced every craft against the
+  untouched book (double-spending shared reagents), had no supply or demand
+  ceiling, and died on the `recipe_reagents.item_name` drift as an
+  `OperationalError` mid-run. Emits deterministic `wow-auction-plan/1` JSON —
+  per-craft spend and revenue, the reagent ledger, per-item liquidity curves, and
+  a named `status` for every candidate it did not plan — and refuses
+  `unknown_realm`, `no_known_recipes`, `missing_recipe_index` and
+  `refused_schema` by name on exit 3. `--self-test` asserts the ledger, the sale
+  cap and the budget, and keeps the double-spend as a negative control.
+- `wow-auction/router/recipe/auction-budget-plan.md` (#19): the planner's recipe
+  — the two ledgers, the plan document, the refusal table and the pass bar.
 
 ### Changed
 

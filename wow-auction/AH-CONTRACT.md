@@ -267,3 +267,5 @@ committed convenience, and every field in it is an override point.
   stable exit codes.
 - Sell-price estimates are floor plus a liquidity curve (depth), never the floor
   alone. The planner phase owns that arithmetic; this contract owns its inputs.
+  `router/scripts/auction_plan.py` spends the resolved budget across crafts with
+  that model, capped by the same per-item depth.
