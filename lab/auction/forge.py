@@ -147,6 +147,17 @@ def thin_book(_rng):
             [GEM, 2400, 1, "h"]]
 
 
+def deep_output_thin_ore(_rng):
+    """A deep output book over a three-unit reagent stack: depth binds, not demand.
+
+    The fast band allows ~150 crafts, the reagent book funds one. A plan that
+    stops consuming its stacks will claim hundreds of units from a three-unit
+    listing, which is what makes the depth ledger observable.
+    """
+    return [[ORE_A, 120, 3, "c"], [BAR, 300, 3, "c"],
+            [WIDGET, 1000, 1000, "h"], [GEM, 600, 1000, "h"]]
+
+
 def unbeatable(_rng):
     """Reagents cost more than the output sells for: the only sane plan is none."""
     return [[ORE_A, 5000, 100, "c"], [ORE_B, 5000, 100, "c"], [BAR, 5000, 100, "c"],
@@ -167,6 +178,7 @@ SCENARIOS = {
     "zero_price": zero_price,
     "deep_ladder": deep_ladder,
     "thin_book": thin_book,
+    "deep_output_thin_ore": deep_output_thin_ore,
     "unbeatable": unbeatable,
 }
 

@@ -50,9 +50,21 @@ settings, so `NOTTHOTT_HOME=<scenario>` is all the tools need.
 |---|---|---|
 | L1 forge | shipped | seeded adversarial snapshots |
 | L2 invariants | shipped | document + ledger properties on every run |
-| L4 mutation | pending | mutate the module, require the gate to go red |
+| L4 mutation | shipped | 8 mutants, 8 killed in 0.7 s |
 | L3 oracle | pending | exhaustive optimum on tiny instances, measure the greedy gap |
 | L5 soak | pending | 200 seeds, byte-identical reruns, runtime ceiling |
+
+L4 earned its keep immediately. Three of the eight mutants survived the first
+matrix, and each survivor was a real blind spot:
+
+- the cut charged twice was invisible because the invariant only asked for a
+  positive sale unit — now the sale unit is checked against `market_unit x (1-cut)`;
+- a reagent claiming zero units passed because only copper was summed — now every
+  reagent on a line must claim at least one unit;
+- a depth ledger that never consumes survived on a thin *output* book, because
+  the fast band, not the reagent book, was the binding constraint. The
+  `deep_output_thin_ore` scenario puts a 1,000-unit output book over a three-unit
+  ore stack so depth actually binds.
 
 ## Run
 

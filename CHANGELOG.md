@@ -18,6 +18,13 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
   arithmetic, craft/unit totals, reagent sums, the sale band and the depth
   ledger against the shipped CLI, with nine planted defects in `--self-test`.
   Wired into CI (1.4 s).
+- `lab/auction/mutants.py` — L4 mutation gate (#34): eight source mutations
+  (depth ledger that never consumes, purse doubled, purse frozen, units drift,
+  reagent ledger understated, cut charged twice, the zero-unit guard dropped, the
+  money split off by 100) applied to a throwaway copy of the module, each of
+  which must turn the lab red. 8/8 killed in 0.7 s, wired into CI. Three survived
+  the first matrix; each one exposed a missing invariant or a scenario where the
+  wrong constraint was binding, and all three are now covered.
 - `ah_money.py`: the canonical copper conversion for `wow-auction`
   (`1g = 10,000c`), with `format_copper` / `parse_money` / `to_copper` and a
   `--self-test` whose canary is a deliberately wrong `/100` formatter.

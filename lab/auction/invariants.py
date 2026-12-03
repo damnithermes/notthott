@@ -126,17 +126,30 @@ def problems(doc, ledger=None) -> list:
             bad.append(f"{tag}: negative copper on the line")
         if line["spent_copper"] != sum(int(r["copper"]) for r in line["reagents"]):
             bad.append(f"{tag}: reagent costs do not sum to the line spend")
+        for reagent in line["reagents"]:
+            if not _int_copper(reagent.get("units")) or reagent["units"] <= 0:
+                bad.append(f"{tag}: reagent {reagent.get('name', '?')} claims "
+                           f"{reagent.get('units')!r} units")
+            elif not _int_copper(reagent.get("copper")) or reagent["copper"] < 0:
+                bad.append(f"{tag}: reagent {reagent.get('name', '?')} carries "
+                           f"bad copper {reagent.get('copper')!r}")
         if line.get("sale_unit_after_cut", 0) <= 0:
             bad.append(f"{tag}: sale unit after cut is not positive")
         if line["profit_copper"] <= 0:
             bad.append(f"{tag}: a plan line that loses money")
 
     # ---- sales band
+    cut = doc["scope"]["cut"]
     for item_id, block in sales.items():
         if block.get("planned_units", 0) > block.get("fast_units", 0):
             bad.append(f"sales[{item_id}]: planned units exceed the fast band")
         if block.get("planned_units", 0) < 0:
             bad.append(f"sales[{item_id}]: negative planned units")
+        market, after = block.get("market_unit"), block.get("sale_unit_after_cut")
+        if _int_copper(market) and _int_copper(after):
+            if after != int(market * (1 - cut)):
+                bad.append(f"sales[{item_id}]: sale unit is not market minus the "
+                           f"{int(cut * 100)}% cut ({after} vs {int(market * (1 - cut))})")
 
     # ---- ledger: no stack spent twice
     if ledger:
@@ -230,6 +243,14 @@ def self_test() -> int:
         def bad_schema(d):
             d["schema"] = "wow-auction-plan/0"
 
+        def zero_reagent_units(d):
+            d["crafts"][0]["reagents"][0]["units"] = 0
+
+        def cut_drift(d):
+            for block in d["sales"].values():
+                block["sale_unit_after_cut"] = int(block["market_unit"] * 0.5)
+                break
+
         failures += planted("purse does not add up", overspend, "purse left")
         failures += planted("profit identity broken", profit_gain, "profit does not equal")
         failures += planted("craft units drift", unit_drift, "units do not equal")
@@ -239,6 +260,10 @@ def self_test() -> int:
         failures += planted("fractional copper", float_copper, "integer copper")
         failures += planted("a line that loses money", losing_line, "loses money")
         failures += planted("wrong schema", bad_schema, "schema is")
+        failures += planted("a reagent that claims no units", zero_reagent_units,
+                            "units")
+        failures += planted("the cut charged twice on the sale side", cut_drift,
+                            "not market minus")
 
         # Ledger: buy more ore than the book lists.
         starved = dict(ledger)
