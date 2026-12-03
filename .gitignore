@@ -5,7 +5,8 @@
 *.sqlite3
 __pycache__/
 .DS_Store
-lab/
+# The lab is tracked: harness, fixtures and design. Only its output is not.
+lab/**/out/
 
 # Sub-workspaces are independent git repos; none are tracked as gitlinks here.
 wow-assistant/
