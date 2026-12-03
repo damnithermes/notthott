@@ -68,10 +68,16 @@ runner reads:
 `0` plan written · `2` usage · `3` refused · `4` draft validation failed ·
 `5` strict playtest failure.
 
-Refusals: `no_state_folder`, `no_armory`, `armory_corrupt`, `identity_incomplete`,
-`no_quest_state`, `quest_state_corrupt`, `quest_state_shape`, `empty_quest_log`,
+Refusals: `no_state_folder`, `no_armory`, `armory_ambiguous`, `armory_corrupt`,
+`identity_incomplete`, `no_quest_state`, `quest_state_ambiguous`,
+`quest_state_corrupt`, `quest_state_shape`, `empty_quest_log`,
 `unknown_race`, `unknown_faction`, `no_race_chain`, `no_guide_for_level`,
 `no_known_quests`, `draft_failed`.
+
+A folder with more than one `wow-armory-*.json` or more than one
+`*-completed-quests.json` refuses (`armory_ambiguous`, `quest_state_ambiguous`)
+instead of silently picking the alphabetically first file, which used to turn a
+two-log folder into a misleading `no_known_quests`.
 
 Staleness and a level/quest mismatch are warnings, never refusals (owner decision
 2026-12-02). An armory-only character refuses `no_quest_state` instead of drafting a

@@ -84,6 +84,10 @@ def load_state(state_dir):
     armory_files = sorted(folder.glob("wow-armory-*.json"))
     if not armory_files:
         raise Refusal("no_armory", "folder has no wow-armory-*.json")
+    if len(armory_files) > 1:
+        raise Refusal("armory_ambiguous",
+                      f"{len(armory_files)} armory files: "
+                      + ", ".join(p.name for p in armory_files))
     try:
         armory = json.loads(armory_files[0].read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
@@ -99,6 +103,10 @@ def load_state(state_dir):
     if not quest_files:
         raise Refusal("no_quest_state",
                       "no completed-quests file (armory-only character: run --dump first)")
+    if len(quest_files) > 1:
+        raise Refusal("quest_state_ambiguous",
+                      f"{len(quest_files)} completed-quests files: "
+                      + ", ".join(p.name for p in quest_files))
     if marker == "armory":
         raise Refusal("no_quest_state", ".quests-source says armory, so there is no quest log")
 

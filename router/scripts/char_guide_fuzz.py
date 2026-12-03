@@ -71,6 +71,17 @@ def mutate(folder, case, level=None):
     elif case == "no_armory":
         for f in folder.glob("wow-armory-*.json"):
             f.unlink()
+    elif case == "two_quests" and qf:
+        twin = folder / f"aaa-{qf.name}"
+        doc = json.loads(qf.read_text(encoding="utf-8"))
+        doc["quests"] = [{"id": FABRICATED[0], "name": "fuzz", "level": 1}]
+        doc["completed_count"] = 1
+        twin.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+    elif case == "two_armory":
+        arm = sorted(folder.glob("wow-armory-*.json"))
+        if arm:
+            twin = folder / arm[0].name.replace("wow-armory-", "wow-armory-dup-")
+            twin.write_text(arm[0].read_text(encoding="utf-8"), encoding="utf-8")
     if case == "level_mismatch" or level:
         arm = sorted(folder.glob("wow-armory-*.json"))
         if arm:
@@ -179,13 +190,15 @@ def expect(case):
         "corrupt_json": ("refuse", "quest_state_corrupt"),
         "level_mismatch": ("ok", None),
         "no_armory": ("refuse", "no_armory"),
+        "two_quests": ("refuse", "quest_state_ambiguous"),
+        "two_armory": ("refuse", "armory_ambiguous"),
         "level": ("ok", None),
     }[case]
 
 
 def check(case, rc, payload, level=None, slug=None, want_warning=None):
     # the armory-only character refuses before any quest mutation is reached
-    if slug == "saint-durgen" and case != "no_armory":
+    if slug == "saint-durgen" and case not in ("no_armory", "two_armory"):
         ok = rc == 3 and payload.get("refused") == "no_quest_state"
         return ok, payload.get("refused") or f"rc={rc}"
     kind, code = expect(case)
@@ -212,7 +225,8 @@ def main():
     SCRATCH.mkdir(parents=True, exist_ok=True)
     rows, failures = [], []
     for slug in SLUGS:
-        for case in ("unknown_ids", "empty_log", "corrupt_json", "level_mismatch", "no_armory"):
+        for case in ("unknown_ids", "empty_log", "corrupt_json", "level_mismatch", "no_armory",
+                     "two_quests", "two_armory"):
             folder = copy_state(slug, case)
             mutate(folder, case)
             rc, payload = run(folder, SCRATCH / "out" / case / slug)
