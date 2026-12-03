@@ -59,6 +59,9 @@ jobs:
       - name: Auction scope, prices, planner, no hardcoded identity
         run: |
           python wow-auction/router/scripts/ah_settings.py --self-test
+          python wow-auction/router/scripts/ah_money.py --self-test
+          python testing/money_contract.py --self-test
+          python testing/money_contract.py
           python wow-auction/router/scripts/wow_ah_sync.py --self-test
           python wow-auction/router/scripts/ah_contract.py --self-test
           python wow-auction/router/scripts/all_recipe_flips.py --self-test

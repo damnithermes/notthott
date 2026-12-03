@@ -10,6 +10,19 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
 
 ### Added
 
+- `ah_money.py`: the canonical copper conversion for `wow-auction`
+  (`1g = 10,000c`), with `format_copper` / `parse_money` / `to_copper` and a
+  `--self-test` whose canary is a deliberately wrong `/100` formatter.
+  `all_recipe_flips.py` and `auction_plan.py` now import it instead of carrying
+  private copies (#32).
+- `testing/money_contract.py`: a behavioural gate requiring every copper
+  formatter in the tree (`wow-auction`, `wow-sync`, `wow-chat`) to round-trip
+  the same values, including both unit boundaries. Its `--self-test` plants the
+  exact `/100` slip and requires the gate to catch it. Wired into CI.
+- `all_recipe_flips.py` emits `depth_crafts` (the reagent ceiling) and
+  `book_units` beside `max_crafts`, and its console line prints all three, so a
+  purse cap can no longer be read as market depth (#32).
+
 - `char_guide.py --exclude-zone ZONE` (repeatable, comma-tolerant, case and
   apostrophe folded): drop a zone from the level-ordered chain and report the
   open quests and exact quest XP the plan will not cover. `--exclude-hard`
@@ -266,6 +279,12 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
   the drafter reads. Both are gated in CI against the committed canary pack in
   `testing/fixtures/gps-canary/`, with `--self-test` canaries that fail when the
   gate is blinded.
+
+### Changed
+
+- `wow-auction/AGENTS.md` names `auction_plan.py --budget-g N` as the answer to
+  "what is the best N-gold play", and `ah_money.py` as the only money formatter,
+  so the question is not answered again by an ad-hoc query (#32).
 
 ## [0.3] - 2026-12-02
 

@@ -26,6 +26,7 @@ import sys
 from pathlib import Path
 
 import ah_contract
+import ah_money
 import ah_settings
 
 OUT_DEFAULT = Path.home() / ".hermes/cache/scratch/all-recipe-flips.json"
@@ -35,11 +36,9 @@ def learn_sources():
     return ah_settings.tools_dir() / "learn_sources.json"
 
 
-def money(n):
-    n = int(n)
-    sign = "-" if n < 0 else ""
-    n = abs(n)
-    return f"{sign}{n // 10000}g {(n % 10000) // 100}s {n % 100}c"
+def _offer_units(offers):
+    """Units listed in one item's sorted offer list; (unit, qty) rows, qty second."""
+    return sum(int(row[1]) for row in offers)
 
 
 def load_learn():
@@ -99,6 +98,15 @@ def screen(cfg, snap, no_cooldown=False, kb_path=None, learn=None):
                 cost = sum(v["cost"] for v in mats.values())
                 if cost > budget:
                     st["over_budget"] += 1
+                # Market ceilings: the units the reagent books can actually fill, and
+                # the units the output book holds. `max_crafts` is a purse cap and
+                # answering "what size is this play" from it recommends crafts the
+                # reagents cannot supply (#32).
+                depth_crafts = None
+                for iid, qty in need.items():
+                    fillable = _offer_units(offers.get(iid, [])) // qty if qty else 0
+                    depth_crafts = fillable if depth_crafts is None else min(depth_crafts, fillable)
+                book_units = _offer_units(out_rows)
                 per = r["output_count"] or 1
                 units = [u for u, _q, _k in out_rows]
                 lo = int(units[0] / per * (1 - cut))
@@ -120,6 +128,7 @@ def screen(cfg, snap, no_cooldown=False, kb_path=None, learn=None):
                     "cost": cost, "ah_min": units[0], "ah_median": int(statistics.median(units)),
                     "listing_count": len(units), "net_min": lo - cost, "net_median": med - cost,
                     "max_crafts": budget // cost if cost else 0,
+                    "book_units": book_units, "depth_crafts": depth_crafts or 0,
                 })
             stats[prof] = st
         build_line = con.execute("SELECT build FROM recipes LIMIT 1").fetchone()[0]
@@ -249,6 +258,13 @@ def self_test():
         check("budget caps the craft count",
               by_spell[10]["max_crafts"] == cfg["budget_copper"] // 720,
               str(by_spell[10]["max_crafts"]))
+        check("market depth and book size are reported next to the purse cap",
+              by_spell[10]["depth_crafts"] == 5 and by_spell[10]["book_units"] == 10,
+              f"{by_spell[10]['depth_crafts']} crafts / {by_spell[10]['book_units']} units")
+        check("money is gold at 10,000 copper, and parses back",
+              ah_money.format_copper(10_000) == "1g 0s 0c"
+              and ah_money.parse_money("1g 0s 0c") == 10_000,
+              ah_money.format_copper(10_000))
         check("stats count priced, known, cooldown and no-price",
               report["stats"]["Alchemy"] == {"total": 4, "priced": 3, "known": 1,
                                              "unknown": 2, "cooldown": 1,
@@ -341,7 +357,7 @@ def main():
           f"({known_source['retrieved_at']}, {known_source['url']})")
     print(f"Learn sources on file: {report['learn_count']} records ({learn_sources().name}), "
           f"{sum(1 for r in rows if not r['known'] and r['learn_source'])} learn-needed rows annotated")
-    print(f"Budget {money(report['budget'])} | AH cut {int(report['cut']*100)}% | "
+    print(f"Budget {ah_money.format_copper(report['budget'])} | AH cut {int(report['cut']*100)}% | "
           f"min/median are listing prices, not sale prices")
     for p, st in report["stats"].items():
         print(f"  {p}: {st['total']} indexed, {st['priced']} priced, {st['known']} known, "
@@ -366,9 +382,12 @@ def main():
             src = f" | learn: {r['learn_source'] or 'unresolved'}" if label.startswith("LEARN") else ""
             print(f"  [{r['profession']}] {r['name']} (spell {r['spell_id']}, "
                   f"tier {r['skill_tier']}{cd}{eff}): "
-                  f"mats {money(r['cost'])} -> AH {money(r['ah_min'])}/{money(r['ah_median'])} "
-                  f"({r['listing_count']} listings) net {money(r['net_min'])}/{money(r['net_median'])}, "
-                  f"max {r['max_crafts']} crafts{src}")
+                  f"mats {ah_money.format_copper(r['cost'])} -> AH {ah_money.format_copper(r['ah_min'])}/"
+                  f"{ah_money.format_copper(r['ah_median'])} "
+                  f"({r['listing_count']} listings) net {ah_money.format_copper(r['net_min'])}/"
+                  f"{ah_money.format_copper(r['net_median'])}, "
+                  f"max {r['max_crafts']} by budget, {r['depth_crafts']} by reagents, "
+                  f"{r['book_units']} units listed{src}")
 
     Path(args.out).write_text(json.dumps(report, indent=2, default=str) + "\n",
                               encoding="utf-8", newline="")

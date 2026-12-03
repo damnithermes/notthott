@@ -45,6 +45,7 @@ import sys
 from pathlib import Path
 
 import ah_contract
+import ah_money
 import ah_settings
 
 PLAN_SCHEMA = "wow-auction-plan/1"
@@ -52,12 +53,6 @@ MAX_STEPS = 2000
 CURVE_LEVELS = 20
 FAST_BAND = ah_contract.DEPTH_SHARE
 OUT_DEFAULT = Path.home() / ".hermes/cache/scratch/auction-plan.json"
-
-def money(copper):
-    copper = int(copper)
-    sign = "-" if copper < 0 else ""
-    copper = abs(copper)
-    return f"{sign}{copper // 10000}g {(copper % 10000) // 100}s {copper % 100}c"
 
 
 # ------------------------------------------------------------------ liquidity
@@ -843,7 +838,7 @@ def summarise(cfg, report):
     print(f"Plan: {ah_settings.label(cfg)} | market {scope['market_key']} | "
           f"snapshot {snapshot['freshness']['retrieved_at']} "
           f"({snapshot['freshness']['age_seconds'] // 60}m old)")
-    print(f"Budget {money(report['budget']['copper'])} | cut "
+    print(f"Budget {ah_money.format_copper(report['budget']['copper'])} | cut "
           f"{int(scope['cut'] * 100)}% | index {report['recipe_index']['db']} "
           f"(build {report['recipe_index']['build']})")
     print(f"Recipes: {report['recipe_index']['scoped_recipes']} in scope, "
@@ -856,18 +851,18 @@ def summarise(cfg, report):
         return
     print("")
     for line in report["crafts"]:
-        reagents = ", ".join(f"{r['units']} {r['name']} ({money(r['copper'])})"
+        reagents = ", ".join(f"{r['units']} {r['name']} ({ah_money.format_copper(r['copper'])})"
                              for r in line["reagents"])
         print(f"  [{line['profession']}] {line['recipe']} (spell {line['spell_id']}): "
               f"{line['crafts']}x -> {line['units']} {line['output_item_name']} | "
-              f"spend {money(line['spent_copper'])} -> {money(line['revenue_copper'])} "
-              f"= {money(line['profit_copper'])}")
+              f"spend {ah_money.format_copper(line['spent_copper'])} -> {ah_money.format_copper(line['revenue_copper'])} "
+              f"= {ah_money.format_copper(line['profit_copper'])}")
         print(f"      reagents: {reagents}")
     totals = report["totals"]
-    print(f"\nSpend {money(totals['spent_copper'])} of "
-          f"{money(report['budget']['copper'])}, left "
-          f"{money(report['budget']['left_copper'])} | revenue "
-          f"{money(totals['revenue_copper'])} | profit {money(totals['profit_copper'])} "
+    print(f"\nSpend {ah_money.format_copper(totals['spent_copper'])} of "
+          f"{ah_money.format_copper(report['budget']['copper'])}, left "
+          f"{ah_money.format_copper(report['budget']['left_copper'])} | revenue "
+          f"{ah_money.format_copper(totals['revenue_copper'])} | profit {ah_money.format_copper(totals['profit_copper'])} "
           f"({int((totals['roi'] or 0) * 100)}% on spend)")
     print("Depth used: " + ", ".join(
         f"{block['name']} {block['bought_units']}/{block['available_units']}"
