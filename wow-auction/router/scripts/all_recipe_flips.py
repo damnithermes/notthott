@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
-"""Screen every indexed Alchemy and Enchanting recipe against the live AH snapshot.
+"""Screen every indexed recipe of the scoped professions against the live AH snapshot.
 
-Unlike flips.py (deprecated TSM public CSV), this reads all recipes in the
-client-DB2 index, marks which ones the configured player actually knows, and
-prices reagents/outputs from the newest cached Blizzard AH snapshot for the
-configured market scope. No TSM price is used; no recipes.db or vendor DB
-writes are made.
+Prices come from `ah_contract.py` — one reader over `ah_cache.db` keyed by the
+market and player scope from `ah_settings.py`. The dated JSON archive and the
+TSM CSV are not price sources; a snapshot that is missing, stale, for another
+market, or without this player's profession row refuses by name (exit 3).
 
-Every parameter comes from ah_settings.py (CLI > WOW_AUCTION_* env > the
-committed defaults file): market region/faction/ruleset/house/cut, the player
-slug, the professions to screen and the budget. Nothing here names a player or
-a house.
+Known recipes come from the same cache row the contract validated, so the
+screen cannot price one player's recipes with another player's profession state.
 
 Usage:
   python3 all_recipe_flips.py
@@ -22,14 +19,13 @@ Usage:
 Exit codes: 0 ok, 2 usage, 3 refused (named code in JSON).
 """
 import argparse
-import glob
 import json
 import sqlite3
 import statistics
-import subprocess
 import sys
 from pathlib import Path
 
+import ah_contract
 import ah_settings
 
 OUT_DEFAULT = Path.home() / ".hermes/cache/scratch/all-recipe-flips.json"
@@ -46,116 +42,30 @@ def money(n):
     return f"{sign}{n // 10000}g {(n % 10000) // 100}s {n % 100}c"
 
 
-def newest(kind, cfg):
-    """Newest cached snapshot whose URL matches the configured ruleset+house."""
-    best = None
-    market = cfg["market"]
-    for p in sorted(glob.glob(str(ah_settings.cache_dir() / f"*_{kind}.json"))):
-        try:
-            d = json.loads(Path(p).read_text(encoding="utf-8"))
-        except Exception:
-            continue
-        url = d.get("url", "")
-        if (f"/ruleset/{market['ruleset']}/" in url
-                and f"/auctions/{market['house']}" in url):
-            if best is None or d.get("retrieved_at", "") > best.get("retrieved_at", ""):
-                best = d
-    return best
-
-
-def offers_from(snaps):
-    """item_id -> sorted list of (unit copper, qty, source kind)."""
-    out = {}
-    for kind, doc in snaps.items():
-        if not doc:
-            continue
-        for a in (doc.get("data", {}).get("auctions") or []):
-            try:
-                iid = int(a["item"]["id"])
-                qty = max(1, int(float(a.get("quantity") or 1)))
-                unit = float(a.get("unit_price") if kind == "commodities"
-                             else float(a.get("buyout") or 0) / qty)
-                unit = int(round(unit))
-            except (KeyError, TypeError, ValueError):
-                continue
-            if unit > 0:
-                out.setdefault(iid, []).append((unit, qty, kind))
-    for v in out.values():
-        v.sort()
-    return out
-
-
-def cost_for(rows, need):
-    """Cheapest copper for `need` units, filling from the cheapest listings."""
-    left, cost = need, 0
-    for unit, qty, _kind in rows:
-        take = min(left, qty)
-        cost += take * unit
-        left -= take
-        if left <= 0:
-            return cost
-    return None
-
-
-def known_recipes(cfg):
-    """name -> recipe api id from the newest profession snapshot for THIS player."""
-    character = cfg["player"]["character"]
-    files = sorted(glob.glob(str(ah_settings.cache_dir() / "*_char_professions.json")),
-                   key=lambda p: json.loads(Path(p).read_text(encoding="utf-8")
-                                            ).get("retrieved_at", ""),
-                   reverse=True)
-    for path in files:
-        try:
-            doc = json.loads(Path(path).read_text(encoding="utf-8"))
-        except Exception:
-            continue
-        if f"/{character}/professions" not in doc.get("url", ""):
-            continue
-        data = doc.get("data") or {}
-        primaries = data.get("primaries")
-        secondaries = data.get("secondaries")
-        if not isinstance(primaries, list) or not isinstance(secondaries, list):
-            raise ah_settings.Refusal(
-                "refused_schema",
-                f"{Path(path).name} has no primaries/secondaries lists")
-        out = {}
-        for pr in primaries + secondaries:
-            for tier in pr.get("tiers", []):
-                for r in tier.get("known_recipes", []):
-                    out[r["name"].casefold()] = r["id"]
-        return out, {"file": path, "retrieved_at": doc.get("retrieved_at"),
-                     "url": doc.get("url")}
-    raise ah_settings.Refusal(
-        "no_player_snapshot",
-        f"no cached profession snapshot for {character}; run wow_ah_sync.py or "
-        "wow_api_refresh.py with that character")
-
-
-def build(cfg, args):
-    """Price every scoped recipe. Returns (report dict, printable header lines)."""
-    snaps = {k: newest(k, cfg) for k in ("houses", "commodities")}
-    missing = [k for k, v in snaps.items() if not v]
-    if missing:
-        raise ah_settings.Refusal(
-            "missing_snapshot",
-            f"no Blizzard AH snapshot for market {ah_settings.market_key(cfg)} "
-            f"({', '.join(missing)}); run wow_ah_sync.py")
-    offers = offers_from(snaps)
-    known, known_source = known_recipes(cfg)
+def load_learn():
+    """spell_id -> learn-source record, from the hand-verified sources file."""
     learn = {}
     sources = learn_sources()
     if sources.exists():
         for rec in json.loads(sources.read_text(encoding="utf-8")).get("records", []):
             learn[int(rec["spell_id"])] = rec
+    return learn
 
-    db = ah_settings.kb_db()
+
+def screen(cfg, snap, no_cooldown=False, kb_path=None, learn=None):
+    """Price every scoped recipe against `snap`. Returns (report, rows)."""
+    learn = learn if learn is not None else load_learn()
+    offers = snap.offers
+    known = snap.known
+    db = Path(kb_path) if kb_path is not None else ah_settings.kb_db()
+    budget = cfg["budget_copper"]
+    cut = cfg["market"]["cut"]
+
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     try:
         ah_settings.check_kb_schema(con)
         names = {r["id"]: r["name"] for r in con.execute("SELECT id,name FROM items")}
-        budget = cfg["budget_copper"]
-        cut = cfg["market"]["cut"]
 
         rows, stats = [], {}
         for prof in cfg["player"]["professions"]:
@@ -164,10 +74,10 @@ def build(cfg, args):
             st = {"total": len(recipes), "priced": 0, "known": 0,
                   "unknown": 0, "cooldown": 0, "over_budget": 0, "no_price": 0}
             for r in recipes:
-                if args.no_cooldown and r["cooldown_ms"]:
-                    continue
                 if r["cooldown_ms"]:
                     st["cooldown"] += 1
+                if no_cooldown and r["cooldown_ms"]:
+                    continue
                 reags = list(con.execute(
                     "SELECT item_id,count FROM recipe_reagents WHERE spell_id=?",
                     (r["spell_id"],)))
@@ -176,7 +86,7 @@ def build(cfg, args):
                     need[rr["item_id"]] = need.get(rr["item_id"], 0) + int(rr["count"] or 1)
                 mats, missing_price = {}, False
                 for iid, qty in need.items():
-                    cost = cost_for(offers.get(iid, []), qty)
+                    cost = ah_contract.cost_for(offers.get(iid, []), qty)
                     if cost is None:
                         missing_price = True
                         break
@@ -208,7 +118,7 @@ def build(cfg, args):
                     "output_count": per,
                     "reagents": sorted(mats.values(), key=lambda m: m["cost"], reverse=True),
                     "cost": cost, "ah_min": units[0], "ah_median": int(statistics.median(units)),
-                    "ah_listings": len(units), "net_min": lo - cost, "net_median": med - cost,
+                    "listing_count": len(units), "net_min": lo - cost, "net_median": med - cost,
                     "max_crafts": budget // cost if cost else 0,
                 })
             stats[prof] = st
@@ -226,7 +136,9 @@ def build(cfg, args):
             "sources": cfg["sources"],
             "settings_file": cfg["settings_file"],
         },
-        "ah_sources": snaps, "known_source": known_source, "stats": stats,
+        "snapshot": snap.data,
+        "known_source": snap["sources"]["professions"],
+        "stats": stats,
         "budget": budget, "cut": cut, "learn_count": len(learn),
         "recipe_index": {"db": str(db), "build": build_line,
                          "generated_at": generated},
@@ -235,7 +147,18 @@ def build(cfg, args):
     return report, rows
 
 
+def build(cfg, args, db_path=None, kb_path=None, now=None):
+    """Read the snapshot through the contract, then price the scoped recipes."""
+    snap = ah_contract.read(cfg, db_path=db_path, now=now, with_offers=True,
+                            max_age_minutes=getattr(args, "max_age_minutes", None))
+    return screen(cfg, snap, no_cooldown=args.no_cooldown, kb_path=kb_path)
+
+
 def self_test():
+    """Fixture-driven: the contract's refusals reach this screen, and the pricing
+    math (depth-filled reagent cost, known state, budget) is exact."""
+    import tempfile
+
     failures = []
 
     def check(label, condition, detail=""):
@@ -245,26 +168,119 @@ def self_test():
             failures.append(f"{label}{(': ' + detail) if detail else ''}")
             print(f"  FAIL {label}{(': ' + detail) if detail else ''}")
 
-    snaps = {"houses": {"data": {"auctions": [
-        {"item": {"id": 1}, "buyout": 900, "quantity": 3},
-        {"item": {"id": 2}, "unit_price": 40, "quantity": 10},
-    ]}}, "commodities": {"data": {"auctions": [
-        {"item": {"id": 2}, "unit_price": 40, "quantity": 10},
-    ]}}}
-    offers = offers_from(snaps)
-    check("house buyout is divided by quantity", offers[1] == [(300, 3, "houses")],
-          str(offers.get(1)))
-    check("depth is kept per listing", offers[2] == [(40, 10, "commodities")],
-          str(offers.get(2)))
-    check("cost fills from the cheapest listings", cost_for(offers[2], 10) == 400)
-    check("depth cap refuses more than the book holds", cost_for(offers[2], 11) is None)
-    canary = ah_settings.resolve(settings_path=ah_settings.CANARY_SETTINGS,
-                                 cli={"market.house": 999999}, env={})
-    check("a market with no snapshot refuses missing_snapshot",
-          _refusal("missing_snapshot",
-                   lambda: build(canary, argparse.Namespace(no_cooldown=False))))
-    check("canary scope reaches the snapshot filter",
-          ah_settings.endpoints(canary)["auctions"]["houses"].endswith("/999999"))
+    def refusal(code, fn):
+        try:
+            fn()
+        except ah_settings.Refusal as exc:
+            return exc.code == code
+        except Exception:  # noqa: BLE001 - any other error is a failure
+            return False
+        return False
+
+    def make_kb(path):
+        con = sqlite3.connect(str(path))
+        con.execute("CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT)")
+        con.execute("CREATE TABLE recipes (spell_id INTEGER PRIMARY KEY, name TEXT, "
+                    "profession TEXT, output_item_id INTEGER, output_item_name TEXT, "
+                    "output_count INTEGER, cooldown_ms INTEGER, skill_tier INTEGER, "
+                    "required_skill INTEGER, skill_source TEXT, build TEXT, "
+                    "generated_at TEXT)")
+        con.execute("CREATE TABLE recipe_reagents (spell_id INTEGER, slot INTEGER, "
+                    "item_id INTEGER, item_name TEXT, count INTEGER)")
+        con.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+        con.executemany("INSERT INTO items (id,name) VALUES (?,?)",
+                        [(1, "Ore"), (2, "Bar"), (3, "Widget"), (4, "Gem"),
+                         (99, "Unlisted Dust")])
+        con.executemany(
+            "INSERT INTO recipes (spell_id,name,profession,output_item_id,output_item_name,"
+            "output_count,cooldown_ms,skill_tier,required_skill,skill_source,build,"
+            "generated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", [
+                (10, "Canary Potion", "Alchemy", 3, "Widget", 2, 0, 0, 1, "trainer",
+                 "canary-build", "2026-12-01T00:00:00+00:00"),
+                (11, "Known Trinket", "Alchemy", 4, "Gem", 1, 0, 0, 50, "trainer",
+                 "canary-build", "2026-12-01T00:00:00+00:00"),
+                (12, "Cooldown Thing", "Alchemy", 3, "Widget", 1, 3600000, 0, 100, "trainer",
+                 "canary-build", "2026-12-01T00:00:00+00:00"),
+                (13, "Unpriced Thing", "Alchemy", 4, "Gem", 1, 0, 0, 150, "trainer",
+                 "canary-build", "2026-12-01T00:00:00+00:00"),
+            ])
+        con.executemany(
+            "INSERT INTO recipe_reagents (spell_id,slot,item_id,item_name,count) VALUES (?,?,?,?,?)",
+            [(10, 0, 1, "Ore", 2), (10, 1, 2, "Bar", 1), (11, 0, 1, "Ore", 1),
+             (12, 0, 1, "Ore", 1), (13, 0, 99, "Unlisted Dust", 3)])
+        con.execute("INSERT INTO meta (key,value) VALUES ('build','canary-build')")
+        con.commit()
+        con.close()
+
+    cfg = ah_settings.resolve(settings_path=ah_settings.CANARY_SETTINGS, env={})
+    args = argparse.Namespace(no_cooldown=False, max_age_minutes=None)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        kb = tmp / "kb.db"
+        make_kb(kb)
+
+        doc = ah_contract.load_fixture()
+        doc["listings"] += [
+            [1, 100, 1, "c"], [1, 120, 9, "c"],   # depth: 2 ore cost 220, not 200
+            [2, 500, 5, "h"],
+            [3, 4000, 10, "h"],
+            [4, 900, 5, "h"],
+        ]
+        fixture = ah_contract.build_fixture(doc, tmp / "canary.db")
+        moment = ah_contract.parse_now("2026-12-03T00:10:00Z")
+
+        report, rows = build(cfg, args, db_path=fixture, kb_path=kb, now=moment)
+        by_spell = {row["spell_id"]: row for row in rows}
+        check("the screen prices through the contract snapshot",
+              report["snapshot"]["schema"] == ah_contract.SCHEMA)
+        check("the report carries freshness and per-source provenance",
+              report["snapshot"]["freshness"]["age_seconds"] == 600
+              and report["snapshot"]["sources"]["commodities"]["url"].endswith("/113/commodities"))
+        check("known state comes from the contract's player row",
+              by_spell[10]["known"] is True and by_spell[11]["known"] is False)
+        check("reagent cost fills from the cheapest listings (depth-aware)",
+              by_spell[10]["cost"] == 220 + 500, str(by_spell[10]["cost"]))
+        check("net is min listing after cut minus reagent cost",
+              by_spell[10]["net_min"] == int(4000 / 2 * (1 - 0.07)) - 720,
+              str(by_spell[10]["net_min"]))
+        check("rows sort by net", [r["spell_id"] for r in rows] == [12, 10, 11],
+              str([r["spell_id"] for r in rows]))
+        check("budget caps the craft count",
+              by_spell[10]["max_crafts"] == cfg["budget_copper"] // 720,
+              str(by_spell[10]["max_crafts"]))
+        check("stats count priced, known, cooldown and no-price",
+              report["stats"]["Alchemy"] == {"total": 4, "priced": 3, "known": 1,
+                                             "unknown": 2, "cooldown": 1,
+                                             "over_budget": 0, "no_price": 1},
+              str(report["stats"]["Alchemy"]))
+
+        off, off_rows = build(cfg, argparse.Namespace(no_cooldown=True,
+                                                      max_age_minutes=None),
+                              db_path=fixture, kb_path=kb, now=moment)
+        check("--no-cooldown drops the cooldown recipe",
+              off["stats"]["Alchemy"]["total"] == 4 and 12 not in
+              {r["spell_id"] for r in off_rows})
+
+        check("a stale snapshot refuses before pricing",
+              refusal("stale_snapshot", lambda: build(
+                  cfg, argparse.Namespace(no_cooldown=False, max_age_minutes=1),
+                  db_path=fixture, kb_path=kb, now=moment)))
+        other = ah_settings.resolve(settings_path=ah_settings.CANARY_SETTINGS,
+                                   cli={"market.house": 111}, env={})
+        check("a different market refuses instead of pricing the wrong cache",
+              refusal("market_mismatch", lambda: build(other, args,
+                                                       db_path=fixture, kb_path=kb,
+                                                       now=moment)))
+
+        no_player = json.loads(json.dumps(doc))
+        no_player["players"] = {}
+        path = ah_contract.build_fixture(no_player, tmp / "no-player.db")
+        check("a cache without this player refuses no_player_snapshot",
+              refusal("no_player_snapshot", lambda: build(cfg, args,
+                                                          db_path=path, kb_path=kb,
+                                                          now=moment)))
+
     if failures:
         print(f"self-test FAILED: {len(failures)}")
         for line in failures:
@@ -274,23 +290,16 @@ def self_test():
     return 0
 
 
-def _refusal(code, fn):
-    try:
-        fn()
-    except ah_settings.Refusal as exc:
-        return exc.code == code
-    except Exception:  # noqa: BLE001 - any other error is a failure
-        return False
-    return False
-
-
 def main():
     ap = argparse.ArgumentParser(description=(__doc__ or "all_recipe_flips").splitlines()[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ah_settings.add_arguments(ap)
     ap.add_argument("--limit", type=int, default=15)
     ap.add_argument("--no-cooldown", action="store_true")
-    ap.add_argument("--refresh-ah", action="store_true")
+    ap.add_argument("--refresh-ah", action="store_true",
+                    help="run wow_ah_sync.py for this scope first")
+    ap.add_argument("--max-age-minutes", type=float, metavar="MIN",
+                    help="refuse a stale snapshot (default $WOW_AUCTION_MAX_AGE_MIN or 180)")
     ap.add_argument("--self-test", action="store_true",
                     help="run the pricing self-test and exit")
     ap.add_argument("--out", default=str(OUT_DEFAULT))
@@ -308,24 +317,28 @@ def main():
 
     try:
         if args.refresh_ah:
-            subprocess.run([sys.executable, str(ah_settings.tools_dir() / "fetch_alliance_ah.py"),
-                            "--houses", str(cfg["market"]["house"])], check=True)
+            import wow_ah_sync
+            wow_ah_sync.run(cfg)
         report, rows = build(cfg, args)
     except ah_settings.Refusal as exc:
         print(json.dumps({"ok": False, "refused": exc.code, "detail": exc.detail}, indent=2))
         return 3
 
-    snaps = report["ah_sources"]
+    snapshot = report["snapshot"]
     known_source = report["known_source"]
 
-    print(f"AH: {ah_settings.label(cfg)} | {snaps['houses']['retrieved_at']} | "
-          f"{snaps['houses']['url']}")
-    print(f"Commodities: {snaps['commodities']['retrieved_at']} | "
-          f"{snaps['commodities']['url']}")
+    print(f"AH: {ah_settings.label(cfg)} | market {report['settings']['market_key']} | "
+          f"snapshot {snapshot['freshness']['retrieved_at']} "
+          f"({snapshot['freshness']['age_seconds'] // 60}m old)")
+    print(f"Depth: {snapshot['market']['listings']} listings, "
+          f"{snapshot['market']['units']} units, {snapshot['market']['items']} items | "
+          f"houses {snapshot['sources']['houses']['url']}")
+    print(f"Commodities: {snapshot['sources']['commodities']['retrieved_at']} | "
+          f"{snapshot['sources']['commodities']['url']}")
     print(f"Recipe index: {report['recipe_index']['db']} | build "
           f"{report['recipe_index']['build']} | generated {report['recipe_index']['generated_at']}")
-    print(f"Known recipes from {known_source['file'] if known_source else 'none'} "
-          f"({known_source['retrieved_at'] if known_source else 'unknown'})")
+    print(f"Known recipes: {known_source['known_recipes']} from {known_source['character']} "
+          f"({known_source['retrieved_at']}, {known_source['url']})")
     print(f"Learn sources on file: {report['learn_count']} records ({learn_sources().name}), "
           f"{sum(1 for r in rows if not r['known'] and r['learn_source'])} learn-needed rows annotated")
     print(f"Budget {money(report['budget'])} | AH cut {int(report['cut']*100)}% | "
@@ -354,7 +367,7 @@ def main():
             print(f"  [{r['profession']}] {r['name']} (spell {r['spell_id']}, "
                   f"tier {r['skill_tier']}{cd}{eff}): "
                   f"mats {money(r['cost'])} -> AH {money(r['ah_min'])}/{money(r['ah_median'])} "
-                  f"({r['ah_listings']} listings) net {money(r['net_min'])}/{money(r['net_median'])}, "
+                  f"({r['listing_count']} listings) net {money(r['net_min'])}/{money(r['net_median'])}, "
                   f"max {r['max_crafts']} crafts{src}")
 
     Path(args.out).write_text(json.dumps(report, indent=2, default=str) + "\n",

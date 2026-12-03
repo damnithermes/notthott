@@ -16,16 +16,14 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import ah_contract
 import ah_settings
 
-ah_settings.db_paths_module()
 for extra in (str(ah_settings.tools_dir()), str(Path.home() / ".hermes/scripts")):
     if extra not in sys.path:
         sys.path.insert(0, extra)
 
-import db_paths as _db_paths  # noqa: E402
-import ah_store  # noqa: E402
-import all_recipe_flips as af  # noqa: E402
+import all_recipe_flips as af  # noqa: E402 - neighbour in this module, money() only
 
 DEPS_ERROR = None
 try:
@@ -39,9 +37,10 @@ STATE = Path(os.environ.get("WOW_AUCTION_STATE") or Path.home() / ".hermes/scrip
 REPORT = STATE / 'wow-vendor-watch.json'
 ALERTS = STATE / 'wow-vendor-watch-alerts.json'
 LOG = STATE / 'wow-vendor-watch.log'
-KB = _db_paths.KB_DB
 MIN_NET = 5 * 10000    # 5g
 MIN_RATIO = 2.0
+# This watcher wants a fresher book than the contract's default: refuse rather
+# than report a stale flip.
 MAX_CACHE_AGE_MIN = 25
 
 
@@ -105,22 +104,14 @@ def main():
     market = ah_settings.label(cfg)
 
     try:
-        meta = ah_store.meta_map()
-        if not meta.get('retrieved_at'):
-            raise ah_settings.Refusal('missing_snapshot',
-                                      'SQLite AH cache is empty; run wow_ah_sync.py')
-        stamp = datetime.strptime(meta['retrieved_at'], '%Y%m%dT%H%M%SZ').replace(tzinfo=timezone.utc)
-        ah_age_min = int((datetime.now(timezone.utc) - stamp).total_seconds() // 60)
-        if ah_age_min > MAX_CACHE_AGE_MIN:
-            log(f'{utc_now()} STALE AH cache {meta["retrieved_at"]} age={ah_age_min}m; skipped')
-            return 0
-
-        offers = ah_store.load_offers()
-        if not offers:
-            raise ah_settings.Refusal('missing_snapshot', 'SQLite AH cache has no listings')
+        snap = ah_contract.read(cfg, max_age_minutes=MAX_CACHE_AGE_MIN, with_offers=True)
+        offers = snap.offers
+        freshness = snap['freshness']
+        ah_age_min = freshness['age_seconds'] // 60
         vendors, vendor_age = vendor_prices()
 
-        con = sqlite3.connect(f'file:{KB}?mode=ro', uri=True)
+        kb = ah_settings.kb_db()
+        con = sqlite3.connect(f'file:{kb}?mode=ro', uri=True)
         con.row_factory = sqlite3.Row
         names = {r['id']: r['name'] for r in con.execute('SELECT id,name FROM items')}
         sources = {}
@@ -157,17 +148,20 @@ def main():
         rows.sort(key=lambda r: r['net'], reverse=True)
 
         context = [
-            f"MARKET: {market} · snapshot {meta['retrieved_at']} "
+            f"MARKET: {market} · snapshot {freshness['retrieved_at']} "
             f"({ah_age_min}m old) · {cut:.0%} cut applied · listing prices, not sales.",
             f"VENDOR DATA: TSM SavedVariables observed {vendor_age} ago · "
             f"KB vendor sources verified · finite vendor stock.",
         ]
         sources_line = (
-            f"SOURCE: Blizzard AH API {meta['retrieved_at']} · TSM vendorItems "
+            f"SOURCE: Blizzard AH API {freshness['retrieved_at']} · TSM vendorItems "
             f"(SavedVariables, {vendor_age} old) · KB vendor sources."
         )
         report = {
-            'checked_utc': utc_now(), 'ah_retrieved_at': meta['retrieved_at'],
+            'checked_utc': utc_now(), 'ah_retrieved_at': freshness['retrieved_at'],
+            'ah_age_seconds': freshness['age_seconds'],
+            'ah_sources': {kind: snap['sources'][kind]
+                           for kind in ('houses', 'commodities')},
             'market_key': ah_settings.market_key(cfg), 'cut': cut,
             'vendor_age': vendor_age, 'min_net': args.min_net,
             'min_ratio': args.min_ratio, 'rows': rows,

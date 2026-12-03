@@ -72,6 +72,43 @@ def rows_for(kind, doc):
     return out
 
 
+def build_meta(cfg, urls, rows, stamp, fingerprint):
+    """Cache meta: scope, per-source provenance, depth counts, settings digest.
+
+    Freshness and depth travel with the data, so a reader can refuse an old or
+    thin snapshot instead of pricing from it. `ah_contract.py` is the only
+    consumer; the per-source stamps are what it reports.
+    """
+    market = cfg['market']
+    houses = [row for row in rows if row[3] == 'h']
+    commodities = [row for row in rows if row[3] == 'c']
+    return {
+        'retrieved_at': stamp,
+        'houses_retrieved_at': stamp,
+        'commodities_retrieved_at': stamp,
+        'professions_retrieved_at': stamp,
+        'fingerprint': fingerprint,
+        'houses_rows': len(houses),
+        'commodities_rows': len(commodities),
+        'houses_units': sum(row[2] for row in houses),
+        'commodities_units': sum(row[2] for row in commodities),
+        'items_total': len({row[0] for row in rows}),
+        'houses_url': urls['houses'].split('?')[0],
+        'commodities_url': urls['commodities'].split('?')[0],
+        'character_url': urls['character'].split('?')[0],
+        'character': cfg['player']['character'],
+        'market_key': ah_settings.market_key(cfg),
+        'region': market['region'],
+        'faction': market['faction'],
+        'ruleset': market['ruleset'],
+        'house': market['house'],
+        'realm': market['realm'] or '',
+        'cut': market['cut'],
+        'settings_source': cfg['settings_file']['path'],
+        'settings_sha256': cfg['settings_file']['sha256'],
+    }
+
+
 def run(cfg, log_path=LOG):
     load_deps()
     cid, secret = bf.credentials()
@@ -99,26 +136,7 @@ def run(cfg, log_path=LOG):
         digest.update(json.dumps(docs[kind], sort_keys=True).encode('utf-8', 'replace'))
     fingerprint = digest.hexdigest()[:16]
 
-    market = cfg['market']
-    meta = {
-        'retrieved_at': stamp,
-        'fingerprint': fingerprint,
-        'houses_rows': sum(1 for r in rows if r[3] == 'h'),
-        'commodities_rows': sum(1 for r in rows if r[3] == 'c'),
-        'houses_url': urls['houses'].split('?')[0],
-        'commodities_url': urls['commodities'].split('?')[0],
-        'character_url': urls['character'].split('?')[0],
-        'character': cfg['player']['character'],
-        'market_key': ah_settings.market_key(cfg),
-        'region': market['region'],
-        'faction': market['faction'],
-        'ruleset': market['ruleset'],
-        'house': market['house'],
-        'realm': market['realm'] or '',
-        'cut': market['cut'],
-        'settings_source': cfg['settings_file']['path'],
-        'settings_sha256': cfg['settings_file']['sha256'],
-    }
+    meta = build_meta(cfg, urls, rows, stamp, fingerprint)
     ah_store.replace(
         rows, meta,
         character={'payload': json.dumps(char), 'retrieved_at': stamp,
@@ -184,6 +202,24 @@ def self_test():
           self_refusal('missing_settings',
                        lambda: ah_settings.resolve(settings_path='/nonexistent/settings.json',
                                                    env={})))
+
+    # meta is what the reader trusts for freshness, depth and provenance.
+    urls = {'houses': 'https://us.api.blizzard.com/data/wow/ruleset/2/auctions/113?namespace=x',
+            'commodities': 'https://us.api.blizzard.com/data/wow/ruleset/2/auctions/113/commodities?x=1',
+            'character': 'https://us.api.blizzard.com/profile/wow/character/canary-player/professions?x=1'}
+    meta = build_meta(cfg, urls, [(100, 250, 4, 'h'), (102, 7, 5, 'c'),
+                                  (100, 300, 2, 'h')], '20261203T000000Z', 'fp')
+    check("meta stamps every source",
+          meta['houses_retrieved_at'] == meta['commodities_retrieved_at']
+          == meta['professions_retrieved_at'] == meta['retrieved_at'] == '20261203T000000Z')
+    check("meta carries depth counts",
+          (meta['houses_rows'], meta['commodities_rows'], meta['houses_units'],
+           meta['commodities_units'], meta['items_total']) == (2, 1, 6, 5, 2), str(meta))
+    check("meta urls drop the query string",
+          meta['houses_url'].endswith('/ruleset/2/auctions/113')
+          and '?' not in meta['commodities_url'], str(meta['commodities_url']))
+    check("meta names the market and the player",
+          meta['market_key'] == 'us:horde:2:113' and meta['character'] == 'canary-player')
 
     if failures:
         print(f"self-test FAILED: {len(failures)}")

@@ -52,8 +52,59 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
   character no longer overwrites the first. `character_professions`'s legacy
   single row stays for readers that have not moved.
 
+- `wow-auction/router/scripts/ah_contract.py` (#16): the one reader over
+  `ah_cache.db`. Given the resolved market+player scope it returns the snapshot
+  with per-source provenance (`houses`, `commodities`, `professions` each carry
+  `retrieved_at`, `url`, `age_seconds` and an `inherited` flag), depth at
+  market, source and item level (listings, units, min/median/max unit price and
+  the cheapest-15%-of-units market price), and named refusals: `missing_snapshot`,
+  `stale_snapshot`, `market_mismatch`, `no_player_snapshot`, `refused_schema`,
+  `missing_dependency`, `bad_max_age`, `bad_now`. Output is deterministic JSON —
+  the same cache at the same `--now` is byte-identical. `--items`/`--item` add
+  depth blocks; `--max-age-minutes` (default `$WOW_AUCTION_MAX_AGE_MIN` or 180)
+  sets the freshness bound.
+- `testing/fixtures/ah-contract/snapshot-canary.json` (#16): a committed cache
+  fixture for a market and player that share nothing with the defaults (Horde,
+  house 113, `canary-player`, fixed 2026-12-03T00:00:00Z stamp).
+  `ah_contract.py --self-test` materialises it, asserts the freshness, depth,
+  provenance and known-recipe math, and requires a stale, foreign, thin,
+  player-less or drifted cache to refuse. Its one-source gate plants
+  `ah_listings` SQL, a `tsm_prices` import and a dated-archive reader in a temp
+  tree and fails the build if the scan misses them.
+
+### Changed
+
+- `all_recipe_flips.py`, `wow_blizzard_flip_scan.py` and `wow_vendor_watch.py`
+  read prices through `ah_contract.read()` (#16). The screen no longer globs
+  `api_cache/*_houses.json`: on 2026-12-03 it was pricing from the 2026-11-29/30
+  archive while the DB cache was minutes old and printing those prices as
+  current. Its report replaces the raw snapshot documents with `snapshot`
+  (provenance, freshness, depth); the scan prints the snapshot age and labels an
+  item that spans houses and commodities `h+c`. The vendor watcher keeps its
+  stricter 25-minute bound by passing it to the reader.
+- `wow_ah_sync.py` writes per-source stamps (`houses_`, `commodities_`,
+  `professions_retrieved_at`) and depth counts (`houses_units`,
+  `commodities_units`, `items_total`) into `meta` through a `build_meta()`
+  helper, so freshness and depth travel with the data. Older caches are read on
+  the shared stamp and marked `inherited: true`.
+- `wow_api_refresh.py` no longer refreshes the TSM CSV: the file is not a price
+  source any more, so the job plans and reports only the Blizzard snapshots,
+  professions and KB build.
+
+### Removed
+
+- `wow-auction/router/scripts/flips.py` (#16, #14): the TSM-CSV ranking path.
+  `ah_cache.db` is the only price source. TSM SavedVariables stay as the vendor
+  price input for `wow_vendor_watch.py` (`wow_tsm_refresh.sh` is unchanged).
+
 ### Fixed
 
+- `wow_vendor_watch.py` died on `ModuleNotFoundError: No module named 'db_paths'`
+  before any refusal path could run: the module lives in the gitignored
+  wow-forever-db namespace and was imported at file scope after inserting a
+  different directory on `sys.path`. It now resolves the KB inside the run and
+  reads prices through the contract; with the HUD skill modules absent it
+  refuses `missing_dependency` on exit 3 instead of raising (#14).
 - `wow_ah_sync.py` no longer hardcodes `CHARACTER`, `HOUSE` or `RULESET` (#13).
   It resolves the scope from settings, validates the house against the ruleset
   index, writes `market_key`/`character`/`cut`/settings provenance into `meta`,

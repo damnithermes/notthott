@@ -55,9 +55,11 @@ A missing file refuses `missing_settings`; there is no built-in identity.
    refusal, never a traceback.
 3. **Check the KB shape** before querying: `recipes`, `recipe_reagents`
    (`item_name`, not `name`), `items`. Drift refuses `refused_schema`.
-4. **Pick the snapshot** for the resolved market (ruleset + house in the URL)
-   and the player (slug in the professions URL). Missing data refuses
-   `missing_snapshot` / `no_player_snapshot`.
+4. **Read the snapshot through `ah_contract.py`.** It checks the cache's
+   `market_key` against the scope, the age of every source against the
+   freshness bound, the schema, and the player row. Missing, stale, foreign or
+   player-less data refuses `missing_snapshot` / `stale_snapshot` /
+   `market_mismatch` / `no_player_snapshot` — the tool never prices around it.
 5. **Run** the tool: sync writes `ah_cache.db` (market meta + slug-keyed player
    row), the flip screen prices the scoped recipes, the refresh job validates
    the house against the ruleset index.
@@ -85,7 +87,7 @@ The full refusal list lives in `AH-CONTRACT.md`. The ones this recipe exercises
 directly: `missing_settings`, `settings_corrupt`, `settings_shape`,
 `settings_incomplete`, `unknown_faction`, `bad_house`, `bad_cut`, `bad_budget`,
 `bad_character`, `bad_professions`, `refused_schema`, `missing_snapshot`,
-`no_player_snapshot`, `market_mismatch`.
+`stale_snapshot`, `no_player_snapshot`, `market_mismatch`.
 
 ## Tests
 
@@ -94,7 +96,9 @@ python3 wow-auction/router/scripts/ah_settings.py --self-test   # ~30 checks, no
 python3 wow-auction/router/scripts/no_hardcode.py --self-test   # includes the negative control
 python3 wow-auction/router/scripts/no_hardcode.py               # scan the live tree
 python3 wow-auction/router/scripts/wow_ah_sync.py --self-test
+python3 wow-auction/router/scripts/ah_contract.py --self-test   # reader + one-source gate
 python3 wow-auction/router/scripts/all_recipe_flips.py --self-test
+python3 wow-auction/router/scripts/wow_blizzard_flip_scan.py --self-test
 python3 wow-auction/router/scripts/wow_api_refresh.py --self-test
 python3 wow-auction/router/scripts/ah_players.py --self-test      # temp-DB round trip
 ```
@@ -111,17 +115,20 @@ The negative control that matters is in `no_hardcode.py --self-test`: it copies
 `wow_ah_sync.py`, appends `HOUSE = 111`, and requires the scan to fail. Re-adding
 the removed guard must break the build.
 
-Pass bar measured 2026-12-03: ah_settings 31/31 checks, wow_ah_sync 8/8,
-all_recipe_flips 6/6, wow_api_refresh 4/4, no_hardcode 8/8 (7 violations on the
+Pass bar measured 2026-12-03 (live cache, house 111): ah_settings 34/34 checks,
+wow_ah_sync 12/12, ah_contract 44/44, all_recipe_flips 12/12, wow_blizzard_flip_scan
+7/7, wow_api_refresh 4/4, ah_players 6/6, no_hardcode 8/8 (7 violations on the
 planted canary, 0 on the live tree); all_recipe_flips prices 196 Alchemy + 82
-Enchanting recipes against the house-111 cache; the blizzard scan reports 350
-matches on the same cache.
+Enchanting recipes (34/7 known) against the house-111 cache; the blizzard scan
+reports 350 matches on that cache, unchanged from the pre-conversion code, and
+329 after the 05:08Z sync moved the book.
 
 ## Boundaries
 
 - **No persona.** The tool never derives a value from Douglas; `defaults.json`
   is a committed convenience, not a constraint.
-- **One price source.** `ah_cache.db` is canonical; the TSM CSV and `flips.py`
-  are deprecated and warn on use.
+- **One price source, one reader.** `ah_cache.db` is canonical and only
+  `ah_contract.py` reads it; the TSM CSV path and the dated-archive price reads
+  are removed, and the reader's self-test fails the build if either returns.
 - **Per-player cache.** Profession snapshots are keyed by slug; a second player
   never overwrites the first.

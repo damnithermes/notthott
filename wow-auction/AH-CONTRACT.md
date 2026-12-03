@@ -7,9 +7,10 @@ whole module together:
    faction, ruleset, house, cut or budget baked into source makes the tool work
    for exactly one player. Values live in `router/settings/defaults.json` (the
    committed operator defaults) and can be overridden per run.
-2. **One price source.** Blizzard auction data in `ah_cache.db` is canonical.
-   The TSM CSV (`flips.py`) is deprecated; it is not a price source and its
-   readers are removed in the next phase.
+2. **One price source, one reader.** Blizzard auction data in `ah_cache.db` is
+   canonical, and `router/scripts/ah_contract.py` is the only code that reads
+   it. Prices are never taken from the TSM CSV (that path is deleted) or from
+   the dated `api_cache` archive (provenance for the KB build, not a market).
 
 ## Scope model
 
@@ -105,8 +106,11 @@ and `settings_file.sha256`. A number without a source is not a number.
 | `bad_character` | character is not a lowercase slug |
 | `bad_professions` | professions is not a list of names |
 | `refused_schema` | the KB index drifted (`recipes`/`recipe_reagents`/`items` columns) |
-| `missing_snapshot` | no AH snapshot for the resolved market |
-| `no_player_snapshot` | no cached profession snapshot for the resolved player |
+| `missing_snapshot` | no AH cache file, an unwritten cache, or a cache with no listings |
+| `stale_snapshot` | the oldest source (houses, commodities or professions) is past the freshness bound |
+| `no_player_snapshot` | no profession row for the resolved character slug |
+| `bad_max_age` | the freshness bound is not a number of minutes |
+| `bad_now` | `--now` is not an ISO-8601 instant |
 | `market_mismatch` | the cache holds a different `market_key` than the scope |
 | `unknown_ruleset` / `unknown_house` | the Blizzard index does not list the scope |
 | `missing_credentials` | Blizzard credentials are not visible to the process |
@@ -117,23 +121,86 @@ A refusal prints a JSON object with `ok: false`, `refused` and `detail`, and
 exits 3. A traceback is never the interface. Operational failures (network
 errors, disk errors) exit 1 with the error on stderr so cron still notifies.
 
-## Price source
+## Price source and the one reader
 
 - `wow-sync/databases/recipes/wow-forever-db/ah_cache.db` is the canonical
   current state: `ah_listings(item_id, unit_price, qty, source)`, `meta` and the
   player tables. `source` is `h` (house auctions) or `c` (commodities).
+- `router/scripts/ah_contract.py` is the only code that opens `ah_listings`.
+  `--self-test` scans the module's own directory and fails the build when any
+  other script contains `ah_listings`, imports `tsm_prices`, or globs
+  `*_houses.json`/`*_commodities.json`; it plants all three in a temp tree to
+  prove the scan is not blind.
 - Dated Blizzard responses in `recipe-db/vendor/api_cache/` remain the
   provenance archive the KB build reads. They are Blizzard data, not a second
-  market source; the reader phase consolidates them behind one API.
-- TSM CSV data (`flips.py`, `tsm.db`) is **deprecated**. It is roughly a day
-  old, is a listing average rather than a sale, and forked the results. Phase
-  P1 removes the last consumer; `flips.py` already prints a deprecation warning
-  and refuses if its module is absent.
+  market source, and no tool prices from them (`wow_api_refresh.py` reports
+  them in `--dry-run` only).
+- TSM CSV data was the deprecated fork: roughly a day old, a listing average
+  rather than a sale, and it disagreed with the Blizzard book. The reader
+  (`flips.py`) and the refresh step are deleted. TSM SavedVariables remain the
+  vendor-price input for `wow_vendor_watch.py`; vendor prices are not AH prices.
 
 `meta` written by `wow_ah_sync.py` carries `market_key`, `character`,
-`retrieved_at`, `fingerprint`, per-source URLs, row counts, `cut` and the
-settings file's path/sha256. Freshness and depth travel with the data; a reader
-must not treat a cache without `retrieved_at` as live.
+`retrieved_at`, the per-source stamps (`houses_`, `commodities_`,
+`professions_retrieved_at`), per-source URLs, row and unit counts, `items_total`,
+`fingerprint`, `cut` and the settings file's path/sha256. Freshness and depth
+travel with the data: a cache without `retrieved_at` refuses `refused_schema`,
+and a cache older than the bound refuses `stale_snapshot` rather than being
+priced.
+
+### What the reader returns
+
+`ah_contract.py` prints one deterministic JSON document (sorted keys, integer
+copper). Two reads of the same cache at the same `--now` are byte-identical.
+
+```json
+{
+  "schema": "wow-auction-snapshot/1",
+  "scope": {"market_key": "us:alliance:2:111", "market": {...}, "player": {...},
+            "sources": {"market.house": "file", "...": "..."}},
+  "freshness": {"retrieved_at": "20261203T050846Z", "age_seconds": 120,
+                "max_age_seconds": 10800, "oldest_source": "houses",
+                "now": "2026-12-03T05:08:48Z"},
+  "sources": {
+    "houses":      {"retrieved_at": "...", "url": "...", "age_seconds": 120,
+                    "inherited": false, "listings": 187564, "units": 187564,
+                    "items": 5823, "min_unit": 1, "max_unit": 100000100},
+    "commodities": {"retrieved_at": "...", "url": "...", "...": "..."},
+    "professions": {"retrieved_at": "...", "url": "...", "character": "...",
+                    "known_recipes": 83,
+                    "professions": [{"name": "Alchemy", "skill": 300,
+                                     "max_skill": 300, "known_recipes": 35}]}
+  },
+  "market": {"listings": 310176, "units": 2936689, "items": 7213,
+             "min_unit": 1, "max_unit": 100000100},
+  "cache": {"path": "...", "meta": {"...": "..."}}
+}
+```
+
+`inherited: true` means the writer did not stamp that source separately and the
+shared `retrieved_at` was used — honest, not silent.
+
+`--items` adds a block per item and `--item ID` a block per named item:
+
+```json
+{"item_id": 1081, "listings": 1381, "units": 9115, "min_unit": 45,
+ "median_unit": 50, "market_unit": 49, "max_unit": 200000}
+```
+
+`market_unit` is the unit price of the cheapest 15% of units, weighted, not the
+cheapest listing: one 1-copper posting does not set the price of a 9,115-unit
+book. `median_unit` is the median listing price. Both are integer copper.
+`ah_contract.cost_for(offers, need)` prices a reagent need against that book and
+returns `None` when the depth cannot fill it; `depth_block(offers)` returns the
+block above. Those two helpers plus `Snapshot.offers` are the planner's inputs.
+
+The bound is a parameter: `--max-age-minutes`, or `$WOW_AUCTION_MAX_AGE_MIN`,
+default 180. `wow_vendor_watch.py` deliberately passes 25. `--now` exists for
+replay and tests, not for pretending a cache is fresh.
+
+The canary is `testing/fixtures/ah-contract/snapshot-canary.json` — Horde, house
+113, `canary-player`, a fixed stamp. `--fixture-db PATH` materialises it as a
+SQLite cache for manual replay.
 
 ## Player scope
 
@@ -141,13 +208,18 @@ Profession state is per account, cached per player:
 
 - `player_professions(character PRIMARY KEY, payload, retrieved_at, url)` is the
   slug-keyed cache written by `ah_players.py` during a `wow_ah_sync.py` run.
+  `ah_contract.py` reads only this row, for the resolved slug, and refuses
+  `no_player_snapshot` when it is absent. Unknown profession state is never
+  guessed.
 - `character_professions(id=1, ...)` keeps the legacy single-row shape for
-  readers that have not moved yet.
-- `all_recipe_flips.py` selects the newest profession snapshot whose URL names
-  the resolved player, and refuses `no_player_snapshot` rather than silently
-  using another character's recipes (the old "newest file wins" bug).
+  readers that have not moved yet; the contract does not use it, because a
+  single row is exactly the shape that let one player's recipes price another
+  player's screen (the old "newest file wins" bug).
 
 Two players can be cached side by side; each keeps its own `known recipes`.
+`ah_contract.py` reports the profession names, skill, cap and known-recipe
+count per profession, so a screen can show which professions the snapshot
+actually covers.
 
 ## No hardcodes, enforced
 
@@ -162,6 +234,11 @@ Derived values (`HOUSE = cfg["market"]["house"]`) pass: that is the parameter
 layer working. The gate's `--self-test` re-adds `HOUSE = 111` to a copy of
 `wow_ah_sync.py` and requires the scan to fail — a gate that cannot be shown to
 fail is decoration. CI runs both the self-test and the live scan.
+
+`ah_contract.py --self-test` adds the one-source gate: only the reader may
+contain `ah_listings`, and no pipeline script may import `tsm_prices` or read
+the dated archive as prices. The self-test plants one of each and requires the
+scan to report them.
 
 ## Adding a second player or market
 

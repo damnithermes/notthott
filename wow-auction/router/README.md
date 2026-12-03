@@ -10,13 +10,16 @@ recipes, scripts and cookbooks for this module live here.
   constant.
 - `scripts/` — market engines and jobs: `ah_settings.py` (the settings/param
   layer every script imports), `wow_ah_sync.py` (AH cache writer),
-  `all_recipe_flips.py` (indexed-recipe flips), `wow_blizzard_flip_scan.py`
-  (Blizzard min-vs-median dislocation), `wow_vendor_watch.py`,
-  `wow_tsm_refresh.sh` (TSM AppData refresh), `wow_api_refresh.py` (Blizzard AH
-  snapshots + professions + TSM; draft job, not scheduled), `no_hardcode.py`
-  (the CI gate that refuses baked-in identity/market values), `flips.py`
-  (DEPRECATED TSM-CSV ranking).
-- `recipe/` — `auction-market-scope.md`: one command, flags, refusals and tests.
+  `ah_contract.py` (the one snapshot reader: prices, freshness, depth and
+  per-source provenance), `all_recipe_flips.py` (indexed-recipe flips),
+  `wow_blizzard_flip_scan.py` (Blizzard min-vs-median dislocation),
+  `wow_vendor_watch.py`, `wow_tsm_refresh.sh` (TSM vendor AppData refresh),
+  `wow_api_refresh.py` (Blizzard AH snapshots + professions; draft job, not
+  scheduled), `no_hardcode.py` (the CI gate that refuses baked-in
+  identity/market values).
+- `recipe/` — `auction-market-scope.md` (scope resolution: one command, flags,
+  refusals, tests) and `ah-snapshot-reader.md` (the snapshot read: freshness,
+  depth, provenance, item blocks).
 
 Shared data stays in `wow-sync/databases/` (`ah_cache.db` is canonical,
 `tsm.db` is deprecated, `wow_forever.db` is the recipe/reagent index); these

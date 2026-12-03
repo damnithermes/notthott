@@ -25,12 +25,12 @@ age ≤25 min for decision-grade. TSM = benchmark/context, never a live price an
 The confusion is that three tool layers coexist and the skills route to all three.
 
 1. **`gps/`** (`wow-sync/router/scripts/gps/`) — planning & analysis from routes + addon dump.
-   CANONICAL: `snapshot.py` (one-shot state read), `deviation.py`, `dungeon_scan.py`,
-   `xp_estimate.py`, `price_detour.py`, `refresh_completed_quests.py`,
-   `score_pending.py`, `verify.py`.
-   `next_open_quests.py` and `forge_plan.py` moved to
-   `wow-leveling/router/scripts/gps/`: they plan straight out of the polestar
-   route model and guides, which is the leveling module's job.
+   CANONICAL: `snapshot.py` (one-shot state read), `dungeon_scan.py`,
+   `xp_estimate.py`, `price_detour.py`, `score_pending.py`, `verify.py`.
+   `next_open_quests.py`, `forge_plan.py`, `deviation.py` and
+   `refresh_completed_quests.py` moved to `wow-leveling/router/scripts/gps/`:
+   they read the polestar route model, guides or quest pack directly, which is
+   the leveling module's job, and the module boundary is not a suggestion.
    These are the planner's live toolset — keep.
 
 2. **`recipe-db/`** (`recipe-db/`) — recipe facts + AH/craft engines + API clients.
@@ -41,13 +41,17 @@ The confusion is that three tool layers coexist and the skills route to all thre
 
 ## Duplication to resolve (the actual list)
 
-### A. Flip/craft engines — FOUR tools (this is the real cluster)
-`flips.py`, `all_recipe_flips.py`, `sniper.py` (recipe-db) and
-`wow_blizzard_flip_scan.py` (~/.hermes/scripts) all answer "what should I flip."
-SKILL routes to all four. Confirm owner's intent; proposed canonical mapping:
+### A. Flip/craft engines — THREE tools (this is the real cluster)
+`all_recipe_flips.py`, `sniper.py` (recipe-db) and
+`wow_blizzard_flip_scan.py` all answer "what should I flip."
+SKILL routes to them. Proposed canonical mapping:
+
+> resolved 2026-12-03: `flips.py` (TSM CSV) is deleted; `ah_cache.db` is the
+> only AH price source and `wow-auction/router/scripts/ah_contract.py` the only
+> reader. `sniper.py` still reads TSM in the gitignored recipe-db tree; it is
+> not part of the shipped pipeline.
 
 - **right-now, per-character wins** → `sniper.py` (live AH + known recipes, house 111)
-- **profession-wide top flips from TSM** → `flips.py --profession --max-skill`
 - **every indexed recipe, known state** → `all_recipe_flips.py` (write to
   `all-recipe-flips.json`), the input the cron watcher reads
 - **Blizzard-min-vs-median dislocation (no TSM)** → `wow_blizzard_flip_scan.py`

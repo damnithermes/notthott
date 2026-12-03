@@ -53,7 +53,7 @@ Load the skills found within the wow-assistant folder here.
 
 - No build system or package manager. Tools are external Python 3 / Node CLIs; CI exists and runs the suites named under Build & test.
 - Skill scripts: `/home/ian/.hermes/skills/wow-forever/hud/scripts/` — `armory_parse.py`, `armory_card.py`, `tsm_prices.py`, `tsm_ah.py`, `tsm_query.py`, `copy_widget.py`.
-- Recipe & AH tools: `/home/ian/src/wow-tools/recipe-db/` — `recipe_tool.py`, `recipes.db`, `blizzard_forever.py`, `flips.py`, `sniper.py`, `fetch_alliance_ah.py`, `build_blizzard_index.py`, `xcheck_blizzard_api.py`, `vendor/wow_forever.db`.
+- Recipe & AH tools: `/home/ian/src/wow-tools/recipe-db/` — `recipe_tool.py`, `recipes.db`, `blizzard_forever.py`, `sniper.py`, `fetch_alliance_ah.py`, `build_blizzard_index.py`, `xcheck_blizzard_api.py`, `vendor/wow_forever.db`.
 - Wowhead MCP: `/home/ian/src/wow-tools/wowhead-mcp/` — upstream clone plus uncommitted local patch; `LOCAL-CHANGES.md` lists what to reapply after a pull.
 - Blizzard credentials live in the tool environment. `blizzard_forever.py creds` reports only yes/no; never print values.
 
@@ -71,7 +71,7 @@ python3 recipe_tool.py margin "<Recipe Name>"
 python3 recipe_tool.py lookup "<exact item or recipe name>" [--no-margin] [--cut 0.05]
 python3 recipe_tool.py ingest --source <path> --name "<Recipe Name>" --spell-id <id> --url <page-url> [--output-name "<Item>"]
 python3 recipe_tool.py audit
-python3 flips.py --profession Alchemy --max-skill 315 --no-cooldown
+python3 all_recipe_flips.py --no-cooldown
 python3 xcheck_blizzard_api.py --strict          # --json writes the difference report
 python3 blizzard_forever.py catalog
 python3 blizzard_forever.py get recipe --set id=<recipeId> --save
@@ -103,5 +103,5 @@ npm test                                          # live tests fail while WAF-bl
 - `DBMarket` is a listing average, not a sale price. TSM CSV prices are roughly a day old; local AH `DBMinBuyout` is fresher but not live.
 - Never hand-edit `recipes.db` or bypass a parser rejection; never print or paste Blizzard credentials.
 - In Desktop HUD, the display frame must be the last block and carry the verdict on its own. A bare `image` block is a transparent strip; use the generated PNG card. Only URLs registered by `armory_card.py` are accepted in genui image blocks.
-- For 300-skill alchemy use `flips.py --max-skill 315`: the KB tier runs about 15 above the real requirement.
+- The KB `skill_tier` runs about 15 above the real requirement at artisan tier: a 300-skill recipe may sit at tier 315. `all_recipe_flips.py` screens every tier and reports `required_skill`; do not filter on tier alone.
 - The `wow-kb-refresh` job rewrites vendor DB indices every six hours ET; do not change it during lookups.

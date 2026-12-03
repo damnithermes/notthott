@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draft no-agent job: refresh Blizzard AH snapshots, character professions and TSM prices.
+"""Draft no-agent job: refresh Blizzard AH snapshots and character professions.
 
 NOT SCHEDULED. Do not add to cron or Hermes cron until the owner explicitly
 approves it. Do not change the existing wow-kb-refresh job (a4e06969e186).
@@ -41,8 +41,6 @@ ROOT = Path(os.environ.get("WOW_FOREVER_HOME") or Path(__file__).resolve().paren
     / "wow-sync/databases/recipes/recipe-db"
 CLIENT = ROOT / "blizzard_forever.py"
 BUILDER = ROOT / "build_blizzard_index.py"
-TSM_DIR = Path.home() / ".hermes/skills/wow-forever/hud/scripts"
-TSM_SCRIPT = TSM_DIR / "tsm_prices.py"
 DB = ROOT / "vendor" / "wow_forever.db"
 CACHE = ROOT / "vendor" / "api_cache"
 LOG = Path(os.environ.get("WOW_AUCTION_STATE") or Path.home() / ".hermes/scripts/state") \
@@ -112,30 +110,6 @@ def newest(pattern):
     return Path(hits[0]) if hits else None
 
 
-def tsm_module():
-    if str(TSM_DIR) not in sys.path:
-        sys.path.insert(0, str(TSM_DIR))
-    import tsm_prices  # noqa: E402
-    return tsm_prices
-
-
-def refresh_tsm():
-    """Respect TSM's once-per-update cache rule; no forced redownload.
-
-    TSM CSV is deprecated as a price source (ah_cache.db is canonical, see
-    wow-auction/AH-CONTRACT.md); this refresh is kept until the planner phase
-    drops the last TSM consumer.
-    """
-    mod = tsm_module()
-    rows = mod.load_rows(refresh=False)
-    if not rows:
-        raise ah_settings.Refusal("tsm_empty", "TSM CSV parsed to zero rows")
-    age = datetime.fromtimestamp(mod.CACHE.stat().st_mtime, timezone.utc)
-    updated = sorted({r.get("updatedAt", "") for r in rows if r.get("updatedAt")})
-    return {"rows": len(rows), "cached_at": age.isoformat(timespec="seconds"),
-            "updated": ",".join(updated[-2:])}
-
-
 def live(cfg):
     notes = [check_credentials()]
     market = cfg["market"]
@@ -163,10 +137,6 @@ def live(cfg):
                  f"{len(ah['data'].get('auctions', []))} auctions, "
                  f"{len(commodity['data'].get('auctions', []))} commodities, "
                  f"snapshot {ah['retrieved_at']}")
-
-    tsm = refresh_tsm()
-    notes.append(f"TSM rows {tsm['rows']} updated {tsm['updated']} "
-                 f"cached {tsm['cached_at']} (deprecated source)")
 
     cmd = [sys.executable, str(BUILDER), "--db", str(DB),
            "--character", player["character"]]
@@ -197,7 +167,7 @@ def live(cfg):
 
 def dry_run(cfg):
     """Validate the plan without network calls, DB writes, log writes or cron edits."""
-    required = [CLIENT, BUILDER, TSM_SCRIPT, DB]
+    required = [CLIENT, BUILDER, DB]
     for path in required:
         if not path.is_file():
             raise ah_settings.Refusal("missing_dependency", f"missing required file: {path}")
@@ -212,14 +182,6 @@ def dry_run(cfg):
             flags[key.strip()] = value.strip()
     cred_state = "yes" if (flags.get("BLIZZARD_CLIENT_ID set") == "yes" and
                            flags.get("BLIZZARD_CLIENT_SECRET set") == "yes") else "no"
-
-    mod = tsm_module()
-    tsm_cache = mod.CACHE
-    if tsm_cache.exists():
-        age_s = int(datetime.now(timezone.utc).timestamp() - tsm_cache.stat().st_mtime)
-        tsm_action = "reuse" if age_s < mod.MAX_AGE else "download (stale cache)"
-    else:
-        tsm_action = "download (no cache)"
 
     ah_index = newest("*_auctions.json")
     house_count = "unknown"
@@ -241,7 +203,6 @@ def dry_run(cfg):
         f"(1 call, {house_count} houses discovered)",
         f"houses + commodities house {market['house']} -> refresh (2 calls)",
         f"char_professions slug {player['character']} -> builder fetch in build step (1 call)",
-        f"TSM CSV -> {tsm_action} (0 or 1 call; deprecated price source)",
         f"build_blizzard_index.py --professions "
         f"{','.join(player['professions']) or '(all)'} -> cached responses reused, "
         f"{len(glob.glob(str(CACHE / '*_recipe.json')))} recipe files present",

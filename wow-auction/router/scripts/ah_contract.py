@@ -1,0 +1,793 @@
+#!/usr/bin/env python3
+"""ah_contract.py — the one reader over ah_cache.db for every auction tool.
+
+Prices, freshness, depth and provenance travel together. Callers pass the
+resolved scope from `ah_settings.py`; this module answers with the snapshot for
+that market and player, or refuses by name:
+
+  missing_snapshot      no cache file, an unwritten cache, or no listings
+  stale_snapshot        the oldest source is older than the freshness bound
+  market_mismatch       the cache was written for another market_key
+  no_player_snapshot    no profession row for the resolved character slug
+  refused_schema        the cache shape drifted (table, column or meta key)
+  missing_dependency    the DB namespace (`db_paths`) is not bootstrapped
+  bad_max_age / bad_now a malformed freshness bound or replay instant
+
+Nothing here names a player, house, ruleset or cut: scope is a parameter, and
+the same code reads any market and any character.
+
+Usage:
+  python3 ah_contract.py                       # snapshot summary, JSON
+  python3 ah_contract.py --items                # + per-item depth blocks
+  python3 ah_contract.py --item 1081 --item 2585
+  python3 ah_contract.py --max-age-minutes 25
+  python3 ah_contract.py --now 2026-12-03T05:00:00Z   # replay freshness
+  python3 ah_contract.py --fixture-db /tmp/canary.db  # materialise the canary
+  python3 ah_contract.py --self-test
+
+Output is deterministic JSON (sorted keys, integer copper); two reads of the
+same cache at the same --now are byte-identical. Exit codes: 0 ok, 2 usage,
+3 refused (named code in JSON), 1 operational failure (stderr, for cron).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sqlite3
+import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+import ah_settings
+
+SCHEMA = "wow-auction-snapshot/1"
+FIXTURE_SCHEMA = "wow-auction-snapshot-fixture/1"
+STAMP = "%Y%m%dT%H%M%SZ"
+DEFAULT_MAX_AGE_MIN = 180
+DEPTH_SHARE = (15, 100)
+KINDS = {"houses": "h", "commodities": "c"}
+SOURCE_ORDER = ("houses", "commodities", "professions")
+REQUIRED_TABLES = {
+    "ah_listings": ("item_id", "unit_price", "qty", "source"),
+    "meta": ("key", "value"),
+}
+REQUIRED_META = ("retrieved_at", "market_key", "character",
+                 "houses_url", "commodities_url")
+ROOT = Path(__file__).resolve().parents[3]
+FIXTURE = ROOT / "testing/fixtures/ah-contract/snapshot-canary.json"
+
+
+# ------------------------------------------------------------------- helpers
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+def parse_stamp(text, where):
+    """A cache stamp is the writer's `%Y%m%dT%H%M%SZ`; anything else is drift."""
+    try:
+        return datetime.strptime(str(text), STAMP).replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        raise ah_settings.Refusal(
+            "refused_schema", f"{where} is not a {STAMP} stamp: {text!r}")
+
+
+def parse_now(text):
+    """Accept an ISO-8601 instant, `Z` or explicit offset, for replay/tests."""
+    raw = str(text).strip()
+    candidate = raw[:-1] + "+00:00" if raw.endswith(("Z", "z")) else raw
+    try:
+        moment = datetime.fromisoformat(candidate)
+    except ValueError:
+        raise ah_settings.Refusal(
+            "bad_now", f"--now must be ISO-8601 such as 2026-12-03T05:00:00Z, got {text!r}")
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc)
+
+
+def resolve_max_age(value=None):
+    """Freshness bound in minutes: explicit value > $WOW_AUCTION_MAX_AGE_MIN > 180."""
+    raw = value
+    if raw is None:
+        raw = os.environ.get("WOW_AUCTION_MAX_AGE_MIN")
+        if raw in (None, ""):
+            return float(DEFAULT_MAX_AGE_MIN)
+    try:
+        minutes = float(raw)
+    except (TypeError, ValueError):
+        raise ah_settings.Refusal(
+            "bad_max_age", f"freshness bound must be a number of minutes, got {raw!r}")
+    if minutes < 0:
+        raise ah_settings.Refusal(
+            "bad_max_age", f"freshness bound must be >= 0, got {minutes}")
+    return minutes
+
+
+def age_seconds(stamp, now):
+    return max(0, int((now - stamp).total_seconds()))
+
+
+def median_int(values):
+    ordered = sorted(values)
+    count = len(ordered)
+    if not count:
+        return None
+    if count % 2:
+        return int(ordered[count // 2])
+    return int((ordered[count // 2 - 1] + ordered[count // 2]) // 2)
+
+
+def market_unit(offers, share=DEPTH_SHARE):
+    """Unit price of the cheapest `share` of units, not the cheapest listing.
+
+    One 1-copper posting does not set the price of a book holding 20,000 units;
+    the weighted average of the cheapest 15% of units does.
+    """
+    units = sum(qty for _unit, qty, *_ in offers)
+    if not units:
+        return None
+    target = max(1, -(-units * share[0] // share[1]))
+    filled = spent = 0
+    for unit, qty, *_ in offers:
+        take = min(int(qty), target - filled)
+        spent += take * int(unit)
+        filled += take
+        if filled >= target:
+            break
+    return spent // filled if filled else None
+
+
+def depth_block(offers):
+    """Listing-level depth for one item's sorted offer list."""
+    if not offers:
+        return {"listings": 0, "units": 0, "min_unit": None, "median_unit": None,
+                "market_unit": None, "max_unit": None}
+    return {
+        "listings": len(offers),
+        "units": sum(int(qty) for _unit, qty, *_ in offers),
+        "min_unit": int(offers[0][0]),
+        "median_unit": median_int([int(unit) for unit, *_ in offers]),
+        "market_unit": market_unit(offers),
+        "max_unit": int(offers[-1][0]),
+    }
+
+
+def cost_for(offers, need):
+    """Cheapest copper for `need` units from a sorted offer list, or None."""
+    left, cost = int(need), 0
+    for unit, qty, *_ in offers:
+        take = min(left, int(qty))
+        cost += take * int(unit)
+        left -= take
+        if left <= 0:
+            return cost
+    return None
+
+
+# --------------------------------------------------------------------- cache
+def connect(db):
+    """Open the cache read-only; a missing or unreadable file is a named refusal."""
+    path = Path(db)
+    if not path.is_file():
+        raise ah_settings.Refusal(
+            "missing_snapshot", f"no AH cache at {path}; run wow_ah_sync.py")
+    try:
+        uri = path.resolve().as_uri() + "?mode=ro"
+        con = sqlite3.connect(uri, uri=True, timeout=30)
+        con.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchall()
+    except sqlite3.Error as exc:
+        raise ah_settings.Refusal(
+            "missing_snapshot", f"cannot read AH cache {path}: {exc}")
+    return con
+
+
+def check_cache_schema(con):
+    """Refuse `refused_schema` when the writer's shape drifted under the reader."""
+    tables = {row[0] for row in
+              con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if not tables:
+        raise ah_settings.Refusal(
+            "missing_snapshot", "AH cache has no tables; run wow_ah_sync.py")
+    for table, columns in REQUIRED_TABLES.items():
+        if table not in tables:
+            raise ah_settings.Refusal(
+                "refused_schema",
+                f"AH cache has no {table} table; run wow_ah_sync.py to rewrite it")
+        present = {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
+        missing = sorted(set(columns) - present)
+        if missing:
+            raise ah_settings.Refusal(
+                "refused_schema",
+                f"AH cache {table} misses {', '.join(missing)}; the reader needs "
+                "item_id, unit_price, qty and source per listing")
+    return True
+
+
+def _cache_meta(con, db):
+    meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
+    missing = [key for key in REQUIRED_META if not meta.get(key)]
+    if missing:
+        raise ah_settings.Refusal(
+            "refused_schema",
+            f"AH cache {Path(db).name} meta misses {', '.join(missing)}; a cache "
+            "without a retrieval stamp or market key is not live data")
+    return meta
+
+
+def _source_counts(con):
+    """source code -> (listings, units, items, min_unit, max_unit)."""
+    out = {}
+    for code, listings, units, items, min_unit, max_unit in con.execute(
+            "SELECT source, COUNT(*), COALESCE(SUM(qty), 0), COUNT(DISTINCT item_id), "
+            "MIN(unit_price), MAX(unit_price) FROM ah_listings GROUP BY source"):
+        out[code] = (listings, units, items, min_unit, max_unit)
+    return out
+
+
+def _load_items(con, item_ids=None):
+    """item_id -> sorted [(unit_price, qty, source)], deterministic order."""
+    query = "SELECT item_id, unit_price, qty, source FROM ah_listings"
+    params = ()
+    ids = sorted({int(i) for i in item_ids}) if item_ids else []
+    if ids:
+        query += " WHERE item_id IN (" + ",".join("?" * len(ids)) + ")"
+        params = tuple(ids)
+    query += " ORDER BY item_id, unit_price, qty, source"
+    out = {}
+    for item_id, unit, qty, source in con.execute(query, params):
+        out.setdefault(int(item_id), []).append((int(unit), int(qty), source))
+    return out
+
+
+def _parse_professions(payload_text, character):
+    """(known recipes by folded name, profession summary) from the OAuth payload."""
+    try:
+        doc = json.loads(payload_text)
+    except (TypeError, ValueError):
+        raise ah_settings.Refusal(
+            "refused_schema",
+            f"profession payload for {character} is not JSON; re-run wow_ah_sync.py")
+    body = doc.get("data") if isinstance(doc, dict) and isinstance(doc.get("data"), dict) else doc
+    if not isinstance(body, dict):
+        raise ah_settings.Refusal(
+            "refused_schema", f"profession payload for {character} is not an object")
+    primaries, secondaries = body.get("primaries"), body.get("secondaries")
+    if not isinstance(primaries, list) or not isinstance(secondaries, list):
+        raise ah_settings.Refusal(
+            "refused_schema",
+            f"profession payload for {character} has no primaries/secondaries lists")
+    known, summary = {}, []
+    for group in primaries + secondaries:
+        if not isinstance(group, dict):
+            raise ah_settings.Refusal(
+                "refused_schema", f"profession entry for {character} is not an object")
+        profession = group.get("profession") or {}
+        skill = cap = 0
+        recipes = 0
+        for tier in group.get("tiers") or []:
+            skill = max(skill, int(tier.get("skill_points") or 0))
+            cap = max(cap, int(tier.get("max_skill_points") or 0))
+            for recipe in tier.get("known_recipes") or []:
+                name, recipe_id = recipe.get("name"), recipe.get("id")
+                if name and recipe_id is not None:
+                    known[str(name).casefold()] = int(recipe_id)
+                    recipes += 1
+        summary.append({"name": profession.get("name") or "unknown",
+                        "skill": skill, "max_skill": cap, "known_recipes": recipes})
+    summary.sort(key=lambda p: (p["name"], p["skill"], p["max_skill"]))
+    return known, summary
+
+
+def _player_professions(con, character):
+    """(known, summary, retrieved_at, url) for one slug; never another player's."""
+    exists = con.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='player_professions'"
+    ).fetchone()
+    if not exists:
+        raise ah_settings.Refusal(
+            "no_player_snapshot",
+            f"AH cache has no player_professions table; run wow_ah_sync.py "
+            f"--character {character}")
+    row = con.execute(
+        "SELECT payload, retrieved_at, url FROM player_professions WHERE character=?",
+        (character,)).fetchone()
+    if row is None:
+        raise ah_settings.Refusal(
+            "no_player_snapshot",
+            f"no cached profession snapshot for {character}; run wow_ah_sync.py "
+            f"--character {character}")
+    if not row[2]:
+        raise ah_settings.Refusal(
+            "refused_schema",
+            f"player_professions.{character} has no url; provenance is required")
+    known, summary = _parse_professions(row[0], character)
+    return known, summary, row[1], str(row[2])
+
+
+class Snapshot:
+    """Validated snapshot for one scope: JSON-safe data plus price lookups."""
+
+    __slots__ = ("data", "offers", "known")
+
+    def __init__(self, data, offers=None, known=None):
+        self.data = data
+        self.offers = offers or {}
+        self.known = known or {}
+
+    def __getitem__(self, key):
+        return self.data[key]
+
+    def as_json(self):
+        return json.dumps(self.data, indent=2, sort_keys=True, default=str) + "\n"
+
+
+def read(cfg, db_path=None, now=None, max_age_minutes=None, with_offers=False,
+         item_ids=None, include_items=False):
+    """The snapshot for `cfg`'s market+player scope, or a named refusal."""
+    moment = now if isinstance(now, datetime) else (parse_now(now) if now else utc_now())
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    max_age = resolve_max_age(max_age_minutes)
+    db = Path(db_path) if db_path is not None else ah_settings.ah_db()
+
+    con = connect(db)
+    try:
+        check_cache_schema(con)
+        meta = _cache_meta(con, db)
+        cached_key = str(meta["market_key"])
+        scope_key = ah_settings.market_key(cfg)
+        if cached_key != scope_key:
+            raise ah_settings.Refusal(
+                "market_mismatch",
+                f"AH cache {Path(db).name} holds {cached_key}, scope resolves to "
+                f"{scope_key}; run wow_ah_sync.py for this scope")
+
+        counts = _source_counts(con)
+        listings_total = sum(block[0] for block in counts.values())
+        if not listings_total:
+            raise ah_settings.Refusal(
+                "missing_snapshot",
+                f"AH cache {Path(db).name} holds no listings for {cached_key}; "
+                "run wow_ah_sync.py")
+        market_row = con.execute(
+            "SELECT COUNT(*), COALESCE(SUM(qty), 0), COUNT(DISTINCT item_id), "
+            "MIN(unit_price), MAX(unit_price) FROM ah_listings").fetchone()
+
+        sources = {}
+        for kind in ("houses", "commodities"):
+            stamp_key = f"{kind}_retrieved_at"
+            inherited = not meta.get(stamp_key)
+            stamp = parse_stamp(meta[stamp_key] if not inherited else meta["retrieved_at"],
+                                f"meta.{stamp_key if not inherited else 'retrieved_at'}")
+            listings, units, items, min_unit, max_unit = counts.get(
+                KINDS[kind], (0, 0, 0, None, None))
+            sources[kind] = {
+                "age_seconds": age_seconds(stamp, moment),
+                "inherited": inherited,
+                "items": int(items),
+                "listings": int(listings),
+                "max_unit": max_unit,
+                "min_unit": min_unit,
+                "retrieved_at": stamp.strftime(STAMP),
+                "units": int(units),
+                "url": str(meta[f"{kind}_url"]),
+            }
+
+        character = str(cfg["player"]["character"])
+        known, summary, prof_stamp_text, prof_url = _player_professions(con, character)
+        prof_stamp = parse_stamp(prof_stamp_text,
+                                 f"player_professions.{character}.retrieved_at")
+        sources["professions"] = {
+            "age_seconds": age_seconds(prof_stamp, moment),
+            "character": character,
+            "inherited": False,
+            "known_recipes": len(known),
+            "professions": summary,
+            "retrieved_at": prof_stamp.strftime(STAMP),
+            "url": prof_url,
+        }
+
+        oldest = max(SOURCE_ORDER, key=lambda kind: sources[kind]["age_seconds"])
+        oldest_age = sources[oldest]["age_seconds"]
+        if oldest_age > max_age * 60:
+            raise ah_settings.Refusal(
+                "stale_snapshot",
+                f"{oldest} snapshot {sources[oldest]['retrieved_at']} is "
+                f"{oldest_age // 60} min old, past the {int(max_age)} min bound; "
+                "run wow_ah_sync.py (or raise --max-age-minutes deliberately)")
+
+        items = None
+        offers = {}
+        if with_offers or item_ids or include_items:
+            offers = _load_items(con, item_ids)
+            if item_ids or include_items:
+                wanted = sorted({int(i) for i in item_ids}) if item_ids else sorted(offers)
+                items = [{"item_id": item_id, **depth_block(offers.get(item_id, []))}
+                         for item_id in wanted]
+    finally:
+        con.close()
+
+    data = {
+        "cache": {"path": str(db), "meta": {key: meta[key] for key in sorted(meta)}},
+        "freshness": {
+            "age_seconds": oldest_age,
+            "max_age_seconds": int(max_age * 60),
+            "now": moment.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "oldest_source": oldest,
+            "retrieved_at": sources[oldest]["retrieved_at"],
+        },
+        "market": {
+            "items": int(market_row[2]),
+            "listings": int(market_row[0]),
+            "max_unit": market_row[4],
+            "min_unit": market_row[3],
+            "units": int(market_row[1]),
+        },
+        "schema": SCHEMA,
+        "scope": {
+            "budget_copper": cfg["budget_copper"],
+            "budget_g": cfg["budget_g"],
+            "market": cfg["market"],
+            "market_key": scope_key,
+            "player": cfg["player"],
+            "settings_file": cfg["settings_file"],
+            "sources": cfg["sources"],
+            "warnings": cfg["warnings"],
+        },
+        "sources": sources,
+    }
+    if items is not None:
+        data["items"] = items
+    return Snapshot(data, offers=offers, known=known)
+
+
+# ---------------------------------------------------------------- one source
+# The gate: only this module may open ah_listings, and no pipeline script may
+# read TSM auction prices or glob the dated snapshot archive as prices.
+ONE_SOURCE_RULES = (
+    ("ah_listings", re.compile(r"ah_listings")),
+    ("tsm_prices", re.compile(r"tsm_prices")),
+    ("dated archive", re.compile(r"_(?:houses|commodities)\.json")),
+)
+ONE_SOURCE_ALLOWED = {
+    "ah_contract.py": {"ah_listings", "tsm_prices", "dated archive"},
+    "wow_api_refresh.py": {"dated archive"},
+}
+
+
+def scan_one_source(directory=None):
+    """Findings for any script that bypasses the reader; empty list is clean."""
+    directory = Path(directory or Path(__file__).resolve().parent)
+    findings = []
+    for path in sorted(directory.glob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        allowed = ONE_SOURCE_ALLOWED.get(path.name, set())
+        for label, pattern in ONE_SOURCE_RULES:
+            if label in allowed:
+                continue
+            for match in pattern.finditer(text):
+                findings.append({"file": path.name,
+                                 "line": text.count("\n", 0, match.start()) + 1,
+                                 "rule": label})
+    return findings
+
+
+# ------------------------------------------------------------------- fixture
+def load_fixture(path=None):
+    path = Path(path or FIXTURE)
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise ah_settings.Refusal("missing_fixture", f"cannot read fixture {path}: {exc}")
+    except ValueError as exc:
+        raise ah_settings.Refusal("missing_fixture", f"fixture {path} is not JSON: {exc}")
+
+
+def build_fixture(doc, path):
+    """Materialise a fixture document as a cache shaped like ah_store writes it."""
+    if doc.get("schema") not in (None, FIXTURE_SCHEMA):
+        raise ah_settings.Refusal(
+            "missing_fixture",
+            f"fixture schema {doc.get('schema')!r}, expected {FIXTURE_SCHEMA!r}")
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        path.unlink()
+    con = sqlite3.connect(str(path))
+    try:
+        con.execute("CREATE TABLE ah_listings (item_id INTEGER NOT NULL, "
+                    "unit_price INTEGER NOT NULL, qty INTEGER NOT NULL, "
+                    "source TEXT NOT NULL)")
+        con.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        con.execute("CREATE TABLE player_professions (character TEXT PRIMARY KEY, "
+                    "payload TEXT NOT NULL, retrieved_at TEXT NOT NULL, url TEXT)")
+        con.executemany("INSERT INTO ah_listings (item_id, unit_price, qty, source) "
+                        "VALUES (?, ?, ?, ?)", [tuple(row) for row in doc["listings"]])
+        con.executemany("INSERT INTO meta (key, value) VALUES (?, ?)",
+                        [(str(k), str(v)) for k, v in doc["meta"].items()])
+        for character, row in (doc.get("players") or {}).items():
+            con.execute("INSERT INTO player_professions "
+                        "(character, payload, retrieved_at, url) VALUES (?, ?, ?, ?)",
+                        (character, json.dumps(row["payload"], sort_keys=True),
+                         row["retrieved_at"], row.get("url", "")))
+        con.commit()
+    finally:
+        con.close()
+    return path
+
+
+# ------------------------------------------------------------------ self-test
+def _refusal(code, fn):
+    try:
+        fn()
+    except ah_settings.Refusal as exc:
+        return exc.code == code
+    except Exception:  # noqa: BLE001 - any other error is the failure under test
+        return False
+    return False
+
+
+def self_test():
+    failures = []
+
+    def check(label, condition, detail=""):
+        if condition:
+            print(f"  ok   {label}")
+        else:
+            failures.append(f"{label}{(': ' + detail) if detail else ''}")
+            print(f"  FAIL {label}{(': ' + detail) if detail else ''}")
+
+    def snapshot(db, cfg=None, **kwargs):
+        scope = cfg or ah_settings.resolve(settings_path=ah_settings.CANARY_SETTINGS, env={})
+        return read(scope, db_path=db, **kwargs)
+
+    doc = load_fixture()
+    moment = parse_now("2026-12-03T00:10:00Z")  # fixture stamp is 2026-12-03T00:00:00Z
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+
+        def build(mutate=None, name="canary.db"):
+            payload = json.loads(json.dumps(doc))
+            if mutate:
+                mutate(payload)
+            return build_fixture(payload, tmp / name)
+
+        good = build()
+        snap = snapshot(good, now=moment)
+        check("canary fixture reads without refusal", snap["schema"] == SCHEMA)
+        check("market key comes from the cache meta",
+              snap["scope"]["market_key"] == "us:horde:2:113", snap["scope"]["market_key"])
+        check("freshness is measured from the oldest source",
+              snap["freshness"]["age_seconds"] == 600
+              and snap["freshness"]["oldest_source"] == "houses",
+              f"{snap['freshness']['age_seconds']}s {snap['freshness']['oldest_source']}")
+        check("freshness records the bound", snap["freshness"]["max_age_seconds"] == 10800)
+        check("houses provenance carries stamp and url",
+              snap["sources"]["houses"]["retrieved_at"] == "20261203T000000Z"
+              and snap["sources"]["houses"]["url"].endswith("/ruleset/2/auctions/113"),
+              json.dumps(snap["sources"]["houses"], sort_keys=True))
+        check("commodities provenance is its own block",
+              snap["sources"]["commodities"]["url"].endswith("/113/commodities"))
+        check("professions provenance names the player",
+              snap["sources"]["professions"]["character"] == "canary-player")
+        check("per-source depth is reported",
+              (snap["sources"]["houses"]["listings"], snap["sources"]["houses"]["units"],
+               snap["sources"]["commodities"]["listings"],
+               snap["sources"]["commodities"]["units"]) == (8, 8, 6, 38),
+              json.dumps({k: (snap["sources"][k]["listings"], snap["sources"][k]["units"])
+                          for k in ("houses", "commodities")}))
+        check("market depth totals every source",
+              (snap["market"]["listings"], snap["market"]["units"], snap["market"]["items"])
+              == (14, 46, 4), json.dumps(snap["market"]))
+        check("known recipes come from the player row",
+              snap.known == {"canary flask": 100, "canary potion": 101}, str(snap.known))
+        check("profession summary is sorted and labelled",
+              [p["name"] for p in snap["sources"]["professions"]["professions"]]
+              == ["Alchemy", "Tailoring"],
+              str(snap["sources"]["professions"]["professions"]))
+
+        priced = snapshot(good, now=moment, with_offers=True, include_items=True)
+        check("offers merge both sources per item",
+              priced.offers[1000] == [(300, 1, "h"), (400, 1, "h"), (500, 9, "c"),
+                                      (600, 9, "c")], str(priced.offers.get(1000)))
+        item = {block["item_id"]: block for block in priced["items"]}
+        check("item depth: units, listings, min and max",
+              (item[1000]["units"], item[1000]["listings"], item[1000]["min_unit"],
+               item[1000]["max_unit"]) == (20, 4, 300, 600), str(item[1000]))
+        check("item market unit price is the cheapest 15% of units, not the floor",
+              item[1000]["market_unit"] == 400, str(item[1000]["market_unit"]))
+        check("a thin book prices at its only listing", item[1002]["market_unit"] == 5000)
+        check("depth fill stops at the book",
+              cost_for(priced.offers[1000], 11) == 300 + 400 + 500 * 9)
+        check("depth fill refuses past the book", cost_for(priced.offers[1000], 21) is None)
+        asked = snapshot(good, now=moment, item_ids=[9999])
+        check("a missing item is an empty depth block, not an error",
+              asked["items"][0]["listings"] == 0
+              and asked["items"][0]["market_unit"] is None, str(asked["items"]))
+
+        again = snapshot(good, now=moment, with_offers=True, include_items=True)
+        check("same cache and --now is byte-identical", priced.as_json() == again.as_json())
+        check("json output keeps integer copper",
+              '"market_unit": 400' in again.as_json())
+
+        # negative controls -------------------------------------------------
+        def stale(payload):
+            for key in ("retrieved_at", "houses_retrieved_at",
+                        "commodities_retrieved_at", "professions_retrieved_at"):
+                payload["meta"][key] = "20200101T000000Z"
+
+        check("stale snapshot refuses stale_snapshot",
+              _refusal("stale_snapshot",
+                       lambda: snapshot(build(stale, "stale.db"), now=moment)))
+        check("one stale source is enough to refuse",
+              _refusal("stale_snapshot", lambda: snapshot(
+                  build(lambda p: p["meta"].__setitem__(
+                      "commodities_retrieved_at", "20261202T000000Z"), "one-stale.db"),
+                  now=moment)))
+
+        check("foreign market refuses market_mismatch",
+              _refusal("market_mismatch", lambda: snapshot(
+                  build(lambda p: p["meta"].__setitem__("market_key", "us:horde:2:999"),
+                        "foreign.db"), now=moment)))
+        check("cache without listings refuses missing_snapshot",
+              _refusal("missing_snapshot", lambda: snapshot(
+                  build(lambda p: p.__setitem__("listings", []), "empty.db"), now=moment)))
+        check("absent cache file refuses missing_snapshot",
+              _refusal("missing_snapshot",
+                       lambda: snapshot(tmp / "never-written.db", now=moment)))
+        check("cache without retrieved_at refuses refused_schema",
+              _refusal("refused_schema", lambda: snapshot(
+                  build(lambda p: p["meta"].pop("retrieved_at"), "no-stamp.db"),
+                  now=moment)))
+        check("cache without a source url refuses refused_schema",
+              _refusal("refused_schema", lambda: snapshot(
+                  build(lambda p: p["meta"].pop("commodities_url"), "no-url.db"),
+                  now=moment)))
+        def unparseable(payload):
+            for key in ("retrieved_at", "houses_retrieved_at",
+                        "commodities_retrieved_at", "professions_retrieved_at"):
+                payload["meta"][key] = "yesterday"
+
+        check("unparseable stamp refuses refused_schema",
+              _refusal("refused_schema",
+                       lambda: snapshot(build(unparseable, "bad-stamp.db"), now=moment)))
+
+        old_schema = tmp / "old-schema.db"
+        con = sqlite3.connect(str(old_schema))
+        con.execute("CREATE TABLE ah_listings (item_id INTEGER, unit_price INTEGER, "
+                    "source TEXT)")
+        con.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        con.commit()
+        con.close()
+        check("cache without a qty column refuses refused_schema",
+              _refusal("refused_schema", lambda: snapshot(old_schema, now=moment)))
+        check("cache without the player row refuses no_player_snapshot",
+              _refusal("no_player_snapshot", lambda: snapshot(
+                  build(lambda p: p.__setitem__("players", {}), "no-player.db"),
+                  now=moment)))
+        check("profession payload without lists refuses refused_schema",
+              _refusal("refused_schema", lambda: snapshot(
+                  build(lambda p: p["players"]["canary-player"].__setitem__(
+                      "payload", {"primaries": "nope"}), "bad-payload.db"), now=moment)))
+        check("another player's snapshot is not used for this one",
+              _refusal("no_player_snapshot", lambda: snapshot(
+                  build(lambda p: p["players"].__setitem__(
+                      "another-player", p["players"].pop("canary-player")),
+                        "other-player.db"), now=moment)))
+
+        wider = ah_settings.resolve(settings_path=ah_settings.CANARY_SETTINGS,
+                                    cli={"market.house": 111}, env={})
+        check("a second market does not read the canary cache",
+              _refusal("market_mismatch", lambda: snapshot(good, cfg=wider, now=moment)))
+        check("a tighter freshness bound turns a fresh cache stale",
+              _refusal("stale_snapshot",
+                       lambda: snapshot(good, now=moment, max_age_minutes=5)))
+        check("a looser bound accepts an older cache",
+              snapshot(good, now=parse_now("2030-01-01T00:00:00Z"),
+                       max_age_minutes=10 ** 9)["freshness"]["age_seconds"] > 0)
+        check("a bad freshness bound is a named refusal",
+              _refusal("bad_max_age", lambda: resolve_max_age("soon")))
+        check("a bad --now is a named refusal",
+              _refusal("bad_now", lambda: parse_now("yesterday")))
+
+        # one-source gate -----------------------------------------------
+        check("live tree reads prices only through this reader",
+              scan_one_source() == [], str(scan_one_source()[:3]))
+        planted = tmp / "planted"
+        planted.mkdir()
+        (planted / "direct_sql.py").write_text(
+            "def leak(con):\n    return con.execute('SELECT * FROM ah_listings')\n",
+            encoding="utf-8", newline="")
+        (planted / "tsm_reader.py").write_text(
+            "import tsm_prices\nrows = tsm_prices.load_rows(False)\n",
+            encoding="utf-8", newline="")
+        (planted / "archive_reader.py").write_text(
+            "import glob\nfiles = glob.glob('*_houses.json')\n",
+            encoding="utf-8", newline="")
+        rules = {finding["rule"] for finding in scan_one_source(planted)}
+        check("planted ah_listings SQL is flagged", "ah_listings" in rules)
+        check("planted tsm_prices import is flagged", "tsm_prices" in rules)
+        check("planted dated-archive reader is flagged", "dated archive" in rules)
+
+    # live cache: only when the gitignored DB tree is bootstrapped locally
+    try:
+        live_db = ah_settings.ah_db()
+    except ah_settings.Refusal:
+        live_db = None
+        print("  skip live cache (no DB namespace in this checkout)")
+    if live_db is not None and live_db.is_file():
+        live_cfg = ah_settings.resolve(env={})
+        try:
+            live = read(live_cfg, max_age_minutes=10 ** 9)
+            check("live cache reads for the committed scope",
+                  live["market"]["listings"] > 0
+                  and live["sources"]["professions"]["known_recipes"] > 0,
+                  json.dumps(live["market"]))
+            check("live cache freshness is reported",
+                  live["freshness"]["retrieved_at"] != ""
+                  and live["freshness"]["age_seconds"] >= 0)
+        except ah_settings.Refusal as exc:
+            check("live cache reads for the committed scope", False,
+                  f"refused {exc.code}: {exc.detail}")
+
+    if failures:
+        print(f"self-test FAILED: {len(failures)}")
+        for line in failures:
+            print(f"  - {line}")
+        return 2
+    print("self-test ok")
+    return 0
+
+
+# ------------------------------------------------------------------------ CLI
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description=(__doc__ or "ah_contract").splitlines()[0],
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    ah_settings.add_arguments(parser)
+    parser.add_argument("--db", metavar="PATH",
+                        help="AH cache to read (default: db_paths.AH_DB)")
+    parser.add_argument("--max-age-minutes", type=float, metavar="MIN",
+                        help="refuse stale_snapshot past this age "
+                             f"(default $WOW_AUCTION_MAX_AGE_MIN or {DEFAULT_MAX_AGE_MIN})")
+    parser.add_argument("--item", type=int, action="append", metavar="ID",
+                        help="include this item's depth block (repeatable)")
+    parser.add_argument("--items", action="store_true",
+                        help="include a depth block for every item in the cache")
+    parser.add_argument("--now", metavar="ISO8601",
+                        help="evaluate freshness at this UTC instant (replay/tests)")
+    parser.add_argument("--fixture-db", metavar="PATH",
+                        help="materialise the committed canary fixture at PATH and exit")
+    parser.add_argument("--self-test", action="store_true",
+                        help="run the reader self-test, negative controls and one-source gate")
+    args = parser.parse_args(argv)
+    if args.self_test:
+        return self_test()
+    if args.fixture_db:
+        print(f"wrote fixture cache {build_fixture(load_fixture(), args.fixture_db)}")
+        return 0
+    try:
+        cfg = ah_settings.resolve_from_args(args)
+        if args.scope:
+            sys.stdout.write(ah_settings.scope_json(cfg))
+            return 0
+        snap = read(cfg, db_path=args.db, now=args.now,
+                    max_age_minutes=args.max_age_minutes,
+                    include_items=args.items, item_ids=args.item)
+    except ah_settings.Refusal as exc:
+        print(json.dumps({"ok": False, "refused": exc.code, "detail": exc.detail},
+                         indent=2, sort_keys=True))
+        return 3
+    except Exception as exc:  # noqa: BLE001 - cron needs a non-zero exit, not a traceback
+        print(f"ah_contract failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    sys.stdout.write(snap.as_json())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

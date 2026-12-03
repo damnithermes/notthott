@@ -52,11 +52,17 @@ jobs:
       # market and player that share nothing with the committed defaults, so a
       # resolver that still reads a built-in identity fails here; the gate's
       # --self-test re-adds HOUSE = 111 and requires the scan to fail.
-      - name: Auction scope resolves and no hardcoded identity
+      # The reader gate is fixture-driven: a committed canary cache
+      # (testing/fixtures/ah-contract/snapshot-canary.json) must refuse when it
+      # is stale, foreign or thin, and no other script may open ah_listings or
+      # read TSM prices.
+      - name: Auction scope, one price reader, no hardcoded identity
         run: |
           python wow-auction/router/scripts/ah_settings.py --self-test
           python wow-auction/router/scripts/wow_ah_sync.py --self-test
+          python wow-auction/router/scripts/ah_contract.py --self-test
           python wow-auction/router/scripts/all_recipe_flips.py --self-test
+          python wow-auction/router/scripts/wow_blizzard_flip_scan.py --self-test
           python wow-auction/router/scripts/wow_api_refresh.py --self-test
           python wow-auction/router/scripts/ah_players.py --self-test
           python wow-auction/router/scripts/no_hardcode.py --self-test
