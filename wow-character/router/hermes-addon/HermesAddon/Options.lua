@@ -14,7 +14,7 @@ local Snapshot, chat = ns.Snapshot, ns.chat
 local Options = {}
 ns.Options = Options
 
-local PAGE_NAME = "WowMcp"
+local PAGE_NAME = "Notthott.bot"
 local COLUMNS, COLUMN_WIDTH, ROW_HEIGHT = 3, 200, 24
 
 local panel          -- the frame registered in the options (nil: not registered)
@@ -110,10 +110,10 @@ end
 -- Draws the checkboxes (once, when the page is first shown).
 local function populate(parent)
     local y = -16
-    addText(parent, "GameFontNormalLarge", "WowMcp", 16, y)
+    addText(parent, "GameFontNormalLarge", "Notthott.bot", 16, y)
     y = y - 28
     addText(parent, "GameFontHighlightSmall",
-        "The same switches as the /mcp commands. Nothing here saves or does anything in the game: only the Save button or /mcp reload writes to disk.", 16, y)
+        "The same switches as the /notthott commands. Nothing here saves or does anything in the game: only the Save button or /notthott reload writes to disk.", 16, y)
     y = y - 30
     for _, switch in ipairs(Options.generalSwitches()) do
         addCheckbox(parent, switch, 16, y)
@@ -198,7 +198,7 @@ function Options.open()
     local opener = (category and Settings and Settings.OpenToCategory) and openModern
         or (type(InterfaceOptionsFrame_OpenToCategory) == "function" and openLegacy) or nil
     if not opener or not pcall(opener) then
-        chat("Could not open the options page. Open the game menu, Options, AddOns, WowMcp.")
+        chat("Could not open the options page. Open the game menu, Options, AddOns, Notthott.bot.")
         return false
     end
     return true

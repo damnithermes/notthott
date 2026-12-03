@@ -1,9 +1,11 @@
 ## Interface: 16001
-## Title: HermesAddon
-## Notes: Saves character state to SavedVariables for the Hermes WoW Forever assistant. Read-only, no automation.
+## Title: Notthott.bot Addon
+## Notes: Saves your character state to SavedVariables so Notthott.bot can read it. Read-only: it clicks nothing, sends nothing, touches no credentials.
 ## Author: Piekasz (GitHub: Piekario)
+## X-Fork-Of: wow-mcp by Piekasz (https://github.com/Piekario/wow-mcp)
+## X-Maintainer: Notthott.bot (https://github.com/damnithermes/notthott)
 ## X-License: GPL-3.0-or-later, author attribution must be kept (see NOTICE)
-## Version: 0.23.1
+## Version: 0.24.0
 ## OptionalDeps: QuestieDB, Questie, Guidelime, TomTom
 ## SavedVariables: HermesAddonDB
 

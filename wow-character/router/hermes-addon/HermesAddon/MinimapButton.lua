@@ -54,7 +54,7 @@ end
 local function showTooltip(self)
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:SetText("WowMcp")
+    GameTooltip:SetText("Notthott.bot Addon")
     GameTooltip:AddLine("Left click: show or hide the panel", 1, 1, 1)
     GameTooltip:AddLine("Only the Save button on the panel saves", 0.7, 0.7, 0.7)
     GameTooltip:Show()

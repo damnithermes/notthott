@@ -6,3 +6,6 @@ __pycache__/
 
 # Throwaway optimizer output, not addon source.
 skillopt_runs/
+
+# Built release archives (python3 testing/addon_release.py --build).
+dist/

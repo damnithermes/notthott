@@ -4,5 +4,6 @@ __pycache__/
 *.pyc
 .DS_Store
 
-# Addon source is its own git repo (tagged toolchain-0.1); pin the SHA, not a gitlink.
-router/hermes-addon/
+# The addon fork is tracked here as ordinary files (no submodule, no gitlink),
+# so a new addon file must be visible to `git status`. Build output stays out.
+# (Rules for the fork itself live in its own .gitignore.)

@@ -17,8 +17,8 @@ ns.Waypoints = Waypoints
 
 local LINK_TYPE = "wowmcp"
 local LINK_COLOR = "|cff71d5ff"
-local SOURCE = "WowMcp"
-local DEFAULT_TITLE = "WowMcp waypoint"
+local SOURCE = "Notthott.bot"
+local DEFAULT_TITLE = "Notthott.bot waypoint"
 local MAX_TITLES = 200
 
 -- Titles of the links printed this session, by "mapID:x:y" (a title can hold any text, a link field cannot).

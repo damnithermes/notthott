@@ -21,6 +21,27 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
   `wow-leveling`, which owns four of the ten rows; a new module now turns CI red
   until it is accounted for. Five planted defects in `--self-test`, wired into
   CI in 0.5 s.
+- **Notthott.bot Addon** ships as a public release. The fork of Piekasz's
+  `wow-mcp` addon keeps its `HermesAddon` folder and `HermesAddonDB`
+  SavedVariables root — renaming the key would invalidate every dump and every
+  imported character folder — and takes the brand in the TOC title, the panel,
+  panel tooltip, options page, minimap tooltip, keybinding header, chat prefix
+  and TomTom waypoint label. Addon version `0.24.0`.
+- `wow-character/router/hermes-addon/DUMP-FORMAT.md` documents the dump as a
+  data contract: file location, `SavedVariables` key, top-level shape,
+  `characters` / `last` / `export`, every character section the addon registers,
+  the `character` fields, and what each absent field means. Written so a
+  stranger can produce a compatible exporter; `wow-sync/NOTES-hermesaddon-dumps.md`
+  is now the importer-side companion that points at it.
+- `testing/addon_release.py` is the addon's release gate: it holds the TOC's
+  file list, the tree and the release zip to the same set, parses all 67 Lua
+  files with `luac5.1`, checks `Core.lua`'s version against the TOC, and refuses
+  any release that loses Piekasz's copyright, SPDX headers, NOTICE credit or the
+  `GPL-3.0-or-later` identifier. `--build` writes
+  `dist/Notthott.bot-Addon-<version>.zip`; `--contract` extracts the example
+  from `DUMP-FORMAT.md` and imports it through the real importer, so the
+  documented format is proven sufficient; `--self-test` plants eight defects
+  and requires each to be caught. Wired into CI with `lua5.1` installed.
 - `lab/auction/` — a torture harness for the auction module (#34). `forge.py`
   generates 14 seeded snapshots into fake install roots: empty reagent books,
   one-unit books, penny walls, doubling ladders, zero-quantity rows, zero-price
@@ -213,6 +234,9 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
 
 ### Changed
 
+- Slash command: `/notthott` is the taught name; `/mcp`, `/wmcp` and `/hermes`
+  remain aliases, so an existing macro still works. `/mcp` was kept because it
+  is the upstream command and may already be in someone's setup.
 - The repository is `notthott` (#29): the directory, the GitHub remote and
   `WOW_FOREVER_HOME` → `NOTTHOTT_HOME` move in one pass. `wow-forever` stays
   only where it names the domain — the `wow-*` modules, `wow_forever.db` and the

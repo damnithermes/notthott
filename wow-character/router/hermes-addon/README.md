@@ -1,69 +1,139 @@
-# HermesAddon
+# Notthott.bot Addon
 
-Local fork of `Piekario/wow-mcp` addon 0.20.0, renamed for the Hermes WoW Forever assistant. Upstream author attribution is retained in every source file.
+A World of Warcraft: Forever addon that writes your character's state to a
+file so Notthott.bot can read it: level, gear, bags, professions, talents,
+reputation, completed quests, and what you have open right now.
 
-## What is different
+It is **read-only**. It reads the client's own API, writes one Lua file to
+`SavedVariables`, and stops there. It clicks nothing, trades nothing, sends
+nothing to any server, and never touches your credentials. No automation.
 
-- Addon/TOC name: `HermesAddon`, SavedVariables root `HermesAddonDB` (file `HermesAddon.lua`).
-- Full character name (`0.21.4`): the surname is the **second return value** of
-  `UnitName`, `UnitFullName`, `UnitNameUnmodified` and `UnitNameFromGUID` — all
-  answer `("Elan", "Sleazebagano")` — with `GetPlayerInfoByGUID` as a fallback.
-  Written to `character.nameFull`, with `character.nameSource` naming the accessor
-  that answered. Verified from `who.nameProbe` in dump 31 (client build 71139);
-  the API reference labels that value `unitServer`, which is where earlier builds
-  went wrong. Builds before 0.21.4 read only the first value, so dumps carried
-  `Elan` alone and the importer flagged the name as incomplete.
-- Slash commands: `/mcp`, `/wmcp`, and new `/hermes` alias; same behaviour.
-- Frame-free capture added upstream of this fork:
-  - flight paths from all continent taxi maps on every dump (`Sections/FlightPaths.lua`);
-  - owned auctions and active bids from client memory on every dump (`Sections/AuctionAmbient.lua`).
-  The window captures still run and enrich the same sections.
-- The upstream wow-mcp local patch that used to live in `wow-tools/wow-mcp`
-  was retired in the `wow-forever` restructure; this folder is the addon-only
-  fork.
-
-## SavedVariables layout (verified on client build 71139)
-
-One account-level file: `WTF/Account/<ACCOUNT>/SavedVariables/HermesAddon.lua`.
-It holds every character dumped on the account, so it grows with alts — 1 MB
-after a few days of play, which is why `0.22.0` adds the lean export.
-
-`## SavedVariablesPerCharacter` is **ignored by this client**: a test build
-declared a per-character probe and wrote it on every dump, and no
-`<Character>/SavedVariables/*.lua` file ever appeared. Do not expect per-character
-files; keep one root and keep it small.
+Notthott.bot Addon is a fork of the [wow-mcp](https://github.com/Piekario/wow-mcp)
+addon by **Piekasz** (GitHub: `Piekario`), used and modified under
+GPL-3.0-or-later. See [NOTICE](NOTICE) and [LICENSE](LICENSE). The upstream
+author does not maintain or endorse this fork.
 
 ## Install
 
-Copy `HermesAddon/` into:
+1. Close the game. The client reads the TOC at startup only, so `/reload` after
+   a fresh copy is not enough.
+2. Copy the `HermesAddon` folder into:
 
-`World of Warcraft/_forever_/Interface/AddOns/HermesAddon`
+   ```
+   World of Warcraft/_forever_/Interface/AddOns/HermesAddon
+   ```
 
-Enable it at character select. A full client restart is needed after install; `/reload` alone does not re-read the TOC.
+   The folder must keep the name `HermesAddon` (see *Why the folder name* below).
+3. Start the game and enable **Notthott.bot Addon** in the addon list at
+   character select.
 
-## Packaging
-
-The client rejects an addon archive whose files sit loose at the zip root: the
-archive must hold one top-level `HermesAddon/` directory. Zip from this folder,
-never from inside `HermesAddon/`:
-
-```bash
-cd wow-character/router/hermes-addon
-zip -qr /path/HermesAddon-<version>.zip HermesAddon -x '*.git*' -x '*.DS_Store'
-```
-
-Check before shipping — first line must be `HermesAddon/`, then
-`HermesAddon/Waypoints.lua`, and the file list must match the previous release:
-
-```bash
-unzip -Z1 HermesAddon-<version>.zip | head -2
-diff <(unzip -Z1 old.zip | sort) <(unzip -Z1 new.zip | sort)
-```
+Requirements: none. Optional: Questie (with QuestieDB) for in-game quest lookup,
+Guidelime and TomTom for guide text and clickable map coordinates.
 
 ## Use
 
-1. In game, `/mcp reload` (or `/hermes reload`). Opening windows still enriches bank, mail, vendor, trainer, recipes and AH prices.
-2. Copy `WTF/Account/<ACCOUNT>/SavedVariables/HermesAddon.lua` to Hermes.
-3. Load skill `wow-forever:addon` and run `scripts/parse_dump.py <file> --summary`.
+In game, on each character you want captured:
 
-The addon is read-only: it clicks nothing, sends nothing and touches no credentials.
+```
+/notthott
+```
+
+That takes a dump. It reaches the disk on your next `/reload` or logout. To do
+both in one step:
+
+```
+/notthott reload
+```
+
+Log in to each alt once and run it there too — the file holds every character
+you have captured, not just the last one.
+
+Then copy this file to Notthott.bot:
+
+```
+World of Warcraft/_forever_/WTF/Account/<YOUR ACCOUNT>/SavedVariables/HermesAddon.lua
+```
+
+## Commands
+
+`/mcp`, `/wmcp` and `/hermes` all answer the same as `/notthott`. `/mcp` is kept
+because the upstream addon used it and it may already be in a macro.
+
+| command | what it does |
+|---|---|
+| `/notthott` | dump now; reaches the disk on next `/reload` or logout |
+| `/notthott reload` | dump and `/reload` immediately (the usual one) |
+| `/notthott status` | last dump time for this character, disabled sections, errors |
+| `/notthott panel` | panel with dump age and a Save button |
+| `/notthott options` | the same switches as a page in the game's options |
+| `/notthott note <text>` | attach a note to the dump; bare command removes it |
+| `/notthott quest <id or name>` | where a quest starts and ends, from your Questie DB |
+| `/notthott off <section>` / `on <section>` | stop or resume collecting one section |
+| `/notthott minimap on\|off` | minimap button |
+| `/notthott compact on\|off` | one-line panel |
+| `/notthott ahtip on\|off` | auction-house price in item tooltips |
+| `/notthott autosave on\|off` | dump and flush on loading screens (on by default) |
+| `/notthott probe` | diagnostics: client API surface and events the client accepted |
+
+Windows you open are captured automatically and enriched: bank, mail, vendor,
+trainer, stable, flight paths, professions, the auction house, inspect, and NPC
+quest dialogs. Deaths, your own loot and XP gains are recorded continuously.
+Everything is captured from client memory; the addon asks the server for
+nothing beyond what the client already has.
+
+## What it saves
+
+One account-wide file: `WTF/Account/<ACCOUNT>/SavedVariables/HermesAddon.lua`.
+It grows with alts — around 1 MB after a few days of play — which is why each
+dump also writes a lean `HermesAddonDB.export` beside the full capture.
+
+The file is a plain Lua table, `HermesAddonDB`, keyed by character
+(`<Name>-<realmId>`). It is documented field by field in
+[DUMP-FORMAT.md](DUMP-FORMAT.md) — shipped in this archive beside this README —
+which is written for anyone who needs to write a compatible exporter. The
+importer-side notes are `wow-sync/NOTES-hermesaddon-dumps.md` in the project
+repository.
+
+Anything you tell the game in a note (`/notthott note`) goes into the dump, so
+do not put anything there you would not hand to a website.
+
+## Why the folder name is still `HermesAddon`
+
+The addon's display name is Notthott.bot Addon. The folder, the SavedVariables
+root `HermesAddonDB` and the file `HermesAddon.lua` keep their fork-time names
+on purpose: the importer and every capture already on disk key on them.
+Renaming them would invalidate existing dumps for zero user benefit. The public
+contract is the **file**, not the key.
+
+## Build a release
+
+From the repository root:
+
+```bash
+python3 testing/addon_release.py --build
+```
+
+That writes `dist/Notthott.bot-Addon-<version>.zip` and refuses to write it
+until every check passes: the TOC's file list matches the tree, attribution is
+intact in the TOC, `NOTICE`, `LICENSE` and every source header, and the archive
+holds the addon folder plus exactly `NOTICE`, `LICENSE`, `README.md` and
+`DUMP-FORMAT.md`.
+
+The archive layout matters — the client rejects a zip whose files sit loose at
+the root:
+
+```
+Notthott.bot-Addon-0.24.0.zip
+├── HermesAddon/          (the TOC and every file it lists, nothing else)
+├── NOTICE
+├── LICENSE
+├── README.md
+└── DUMP-FORMAT.md
+```
+
+`python3 testing/addon_release.py` without `--build` runs the checks only, which
+is what CI does. `--contract` additionally extracts the example from this
+archive's `DUMP-FORMAT.md` and imports it through the real importer, so the
+documented format is proven sufficient rather than merely asserted.
+`--self-test` plants defects (a missing file, a dropped credit, a stray file in
+the archive, a file that does not parse) and requires each to be caught.

@@ -101,9 +101,9 @@ local function showErrorsTooltip(owner)
     local errors = snapshot and type(snapshot.errors) == "table" and snapshot.errors or {}
     GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
     if #errors == 0 then
-        GameTooltip:SetText("WowMcp: no section errors")
+        GameTooltip:SetText("Notthott.bot: no section errors")
     else
-        GameTooltip:SetText("WowMcp: section errors (" .. #errors .. ")")
+        GameTooltip:SetText("Notthott.bot: section errors (" .. #errors .. ")")
         for _, err in ipairs(errors) do GameTooltip:AddLine(tostring(err), 1, 0.4, 0.4, true) end
     end
     GameTooltip:Show()
@@ -155,7 +155,7 @@ end
 local function addTexts(f)
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     title:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -9)
-    title:SetText("WowMcp")
+    title:SetText("Notthott.bot")
     f.titleText = title
     f.ageText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.ageText:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -5)

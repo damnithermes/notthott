@@ -1,29 +1,31 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 Piekasz (GitHub: Piekario). Author attribution must be kept: see NOTICE.
 
--- Slash commands /mcp and /wmcp. Each command is an entry in the COMMANDS table;
--- an unknown command (and bare /mcp) takes a dump without /reload.
+-- Slash commands: /notthott (the name this fork teaches) plus the aliases /mcp,
+-- /wmcp and /hermes. Each command is an entry in the COMMANDS table; an unknown
+-- command (and a bare /notthott) takes a dump without /reload.
 
 local _, ns = ...
 local Store, Snapshot, Panel, Played, chat = ns.Store, ns.Snapshot, ns.Panel, ns.Played, ns.chat
 
 local HELP = {
-    "/mcp reload - dump and save to disk (reloads the UI)",
-    "/mcp - dump only; it reaches the disk on the next /reload or logout",
-    "/mcp status - this character's last dump, dump time, disabled sections and errors",
-    "/mcp panel - show or hide the panel with the Save button",
-    "/mcp played on|off - whether to request played time after login (for progress statistics)",
-    "/mcp note <text> - note for the assistant in the dump (e.g. what you plan today); bare /mcp note removes it",
-    "/mcp quest <id or name> - where a quest starts and ends, from the Questie database you have installed; the answer also goes into the dump."
+    "/notthott [command] - this addon. /mcp, /wmcp and /hermes answer the same",
+    "/notthott reload - dump and save to disk (reloads the UI)",
+    "/notthott - dump only; it reaches the disk on the next /reload or logout",
+    "/notthott status - this character's last dump, dump time, disabled sections and errors",
+    "/notthott panel - show or hide the panel with the Save button",
+    "/notthott played on|off - whether to request played time after login (for progress statistics)",
+    "/notthott note <text> - note for the assistant in the dump (e.g. what you plan today); bare /notthott note removes it",
+    "/notthott quest <id or name> - where a quest starts and ends, from the Questie database you have installed; the answer also goes into the dump."
         .. " With TomTom installed, click a coordinate to set a waypoint",
-    "/mcp off <section> - stop collecting this section; bare /mcp off lists disabled sections and all section names",
-    "/mcp on <section> - collect the section again",
-    "/mcp minimap on|off - minimap button (left click: panel; on by default)",
-    "/mcp compact on|off - one-line panel: dump age and Save button (off by default)",
-    "/mcp ahtip on|off - auction house price in the item tooltip (on by default)",
-    "/mcp autosave on|off - save the character to disk on loading screens, without an extra /reload (on by default)",
-    "/mcp options - open the WowMcp page in the game's options (the same switches as the commands above)",
-    "/mcp probe - diagnostics: list of client API functions (spells, items, maps, achievements...), the events the client accepted"
+    "/notthott off <section> - stop collecting this section; bare /notthott off lists disabled sections and all section names",
+    "/notthott on <section> - collect the section again",
+    "/notthott minimap on|off - minimap button (left click: panel; on by default)",
+    "/notthott compact on|off - one-line panel: dump age and Save button (off by default)",
+    "/notthott ahtip on|off - auction house price in the item tooltip (on by default)",
+    "/notthott autosave on|off - save the character to disk on loading screens, without an extra /reload (on by default)",
+    "/notthott options - open the WowMcp page in the game's options (the same switches as the commands above)",
+    "/notthott probe - diagnostics: list of client API functions (spells, items, maps, achievements...), the events the client accepted"
         .. " and the client's Legacy API names",
     "Windows saved automatically when opened: trainer and vendor (last 10), bank, flights, professions, mail,"
         .. " auction house (search results), Inspect, stable, NPC quest (offer and turn-in),"
@@ -61,9 +63,9 @@ local function setAuctionTooltip(rest)
     local enabled = firstWord(rest) ~= "off"
     ns.AuctionTooltip.setEnabled(enabled)
     if enabled then
-        chat("The auction house price will show in the item tooltip (when the addon knows it). Turn off: /mcp ahtip off")
+        chat("The auction house price will show in the item tooltip (when the addon knows it). Turn off: /notthott ahtip off")
     else
-        chat("The auction house price will no longer show in the item tooltip. Turn on: /mcp ahtip on")
+        chat("The auction house price will no longer show in the item tooltip. Turn on: /notthott ahtip on")
     end
 end
 
@@ -71,11 +73,11 @@ local function setMinimapButton(rest)
     local enabled = firstWord(rest) ~= "off"
     local ok = ns.MinimapButton.setEnabled(enabled)
     if not enabled then
-        chat("Minimap button hidden. Turn on: /mcp minimap on")
+        chat("Minimap button hidden. Turn on: /notthott minimap on")
     elseif ok then
-        chat("Minimap button enabled (left click: panel). Turn off: /mcp minimap off")
+        chat("Minimap button enabled (left click: panel). Turn off: /notthott minimap off")
     else
-        chat("Could not create the minimap button. The panel still works: /mcp panel")
+        chat("Could not create the minimap button. The panel still works: /notthott panel")
     end
 end
 
@@ -83,9 +85,9 @@ local function setCompactPanel(rest)
     local enabled = firstWord(rest) ~= "off"
     Panel.setCompact(enabled)
     if enabled then
-        chat("Panel in compact mode (one line). Normal look: /mcp compact off")
+        chat("Panel in compact mode (one line). Normal look: /notthott compact off")
     else
-        chat("Panel in normal look. Compact mode: /mcp compact on")
+        chat("Panel in normal look. Compact mode: /notthott compact on")
     end
 end
 
@@ -93,15 +95,15 @@ local function setAutoSave(rest)
     local enabled = firstWord(rest) ~= "off"
     ns.AutoSave.setEnabled(enabled)
     if enabled then
-        chat("Loading screens will dump and flush to disk without /reload. Turn off: /mcp autosave off")
+        chat("Loading screens will dump and flush to disk without /reload. Turn off: /notthott autosave off")
     else
-        chat("Loading screens will no longer save. Turn on: /mcp autosave on")
+        chat("Loading screens will no longer save. Turn on: /notthott autosave on")
     end
 end
 
 local function setNote(rest)
     if Snapshot.isDisabled("note") then
-        chat("The note section is disabled. Enable it: /mcp on note")
+        chat("The note section is disabled. Enable it: /notthott on note")
         return
     end
     local note = ns.Note.set(rest)
@@ -114,12 +116,12 @@ end
 
 local function lookUpQuest(rest)
     if (rest or "") == "" then
-        chat("Usage: /mcp quest <quest ID, exact quest name or NPC name>")
+        chat("Usage: /notthott quest <quest ID, exact quest name or NPC name>")
         return
     end
     local entry = ns.QuestLookup.run(rest)
     if not entry then
-        chat("No quest database found. Install Questie (with QuestieDB) to use /mcp quest.")
+        chat("No quest database found. Install Questie (with QuestieDB) to use /notthott quest.")
         return
     end
     local lines, coordinates = ns.QuestLookup.lines(entry, ns.Waypoints.chatText)
@@ -138,7 +140,7 @@ end
 local function sectionFromInput(rest)
     local name = Snapshot.resolveName(firstWord(rest))
     if not name then
-        chat("Unknown section: " .. firstWord(rest) .. ". Type /mcp off to see the names.")
+        chat("Unknown section: " .. firstWord(rest) .. ". Type /notthott off to see the names.")
         return nil
     end
     return name
@@ -157,12 +159,12 @@ local function disableSection(rest)
     end
     Snapshot.setEnabled(name, false)
     Panel.refresh()
-    chat("Section " .. name .. " disabled: it disappears from the dump (including this section's saved data). Enable it: /mcp on " .. name)
+    chat("Section " .. name .. " disabled: it disappears from the dump (including this section's saved data). Enable it: /notthott on " .. name)
 end
 
 local function enableSection(rest)
     if firstWord(rest) == "" then
-        chat("Usage: /mcp on <section>. Section list: /mcp off")
+        chat("Usage: /notthott on <section>. Section list: /notthott off")
         return
     end
     local name = sectionFromInput(rest)
@@ -189,7 +191,7 @@ local function reportTimings(timings)
     if #slow > 0 then line = line .. ". Slowest: " .. table.concat(slow, ", ") end
     if timings.totalMs > ns.Timing.WARNING_TOTAL_MS then
         chat("|cffffcc00Warning:|r " .. line .. ". The dump is heavy (over " .. ns.Timing.WARNING_TOTAL_MS
-            .. " ms); disable unneeded sections with /mcp off.")
+            .. " ms); disable unneeded sections with /notthott off.")
     else
         chat(line)
     end
@@ -200,7 +202,7 @@ local function showStatus()
     local snapshot = Store.savedCurrentCharacter()
     if not snapshot or not snapshot.dumpedAtText then
         local lastKey = Store.lastSaved()
-        chat("No dump for character " .. Store.characterKey() .. ". Type /mcp reload."
+        chat("No dump for character " .. Store.characterKey() .. ". Type /notthott reload."
             .. (lastKey and (" Last dump on the account: " .. lastKey .. ".") or ""))
         return
     end
@@ -208,7 +210,7 @@ local function showStatus()
         .. (Snapshot.isUnsaved() and " (not on disk yet)" or ""))
     if ns.Periods.continues(snapshot) then
         chat("At the last logout the client no longer had character data, so the dump from "
-            .. snapshot.dumpedAtText .. " was kept. Fresh save: /mcp reload")
+            .. snapshot.dumpedAtText .. " was kept. Fresh save: /notthott reload")
     end
     local prices = auctionPriceCount(snapshot)
     if prices > 0 then chat("Auction house prices: " .. prices .. " items.") end
@@ -232,7 +234,7 @@ local function dumpManually(reload)
     else
         Snapshot.markUnsaved()
         Panel.refresh()
-        chat("Data reaches the disk on /reload or logout. Shortcut: /mcp reload or the Save button on the panel")
+        chat("Data reaches the disk on /reload or logout. Shortcut: /notthott reload or the Save button on the panel")
     end
 end
 
@@ -261,9 +263,12 @@ local COMMANDS = {
     reload = function() dumpManually(true) end,
 }
 
-SLASH_WOWMCP1 = "/mcp"
-SLASH_WOWMCP2 = "/wmcp"
-SLASH_WOWMCP3 = "/hermes"
+-- Four names, one handler. /mcp keeps working because upstream used it and a
+-- player may already have it in a macro; /notthott is the name this fork teaches.
+SLASH_WOWMCP1 = "/notthott"
+SLASH_WOWMCP2 = "/mcp"
+SLASH_WOWMCP3 = "/wmcp"
+SLASH_WOWMCP4 = "/hermes"
 
 SlashCmdList["WOWMCP"] = function(input)
     -- The command is case-insensitive; the rest (e.g. note text) stays as typed.

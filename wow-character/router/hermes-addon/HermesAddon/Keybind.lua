@@ -6,7 +6,7 @@
 
 local _, ns = ...
 
-BINDING_HEADER_WOWMCP = "WowMcp"
+BINDING_HEADER_WOWMCP = "Notthott.bot"
 BINDING_NAME_WOWMCP_SAVE = "Save character state (dump and /reload)"
 
 function WowMcp_SaveAndReload()

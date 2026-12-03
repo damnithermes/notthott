@@ -1,16 +1,35 @@
 # NOTICE
 
-HermesAddon is a fork of the **wow-mcp** addon by Piekasz (GitHub: `Piekario`),
-https://github.com/Piekario/wow-mcp, version 0.20.0 at fork time.
+**Notthott.bot Addon** is a fork of the **wow-mcp** addon by Piekasz
+(GitHub: `Piekario`), https://github.com/Piekario/wow-mcp, version 0.20.0 at
+fork time.
 
-Upstream is licensed GPL-3.0-or-later. This fork keeps that license and the
-author attribution; the TOC's `## X-License` line and the `## Author` line are
-left unchanged for that reason.
+Upstream is licensed **GPL-3.0-or-later**. This fork keeps that licence and the
+author attribution. The TOC's `## Author` and `## X-License` lines are left
+unchanged on purpose, every source file keeps the upstream `SPDX-License-
+Identifier` and copyright header, and the full licence text ships in `LICENSE`.
+A rename that drops any of those is a licence violation, not a rebrand.
+
+The upstream author did not write, review or endorse this fork. Bugs here are
+ours; the upstream project is not the place to report them.
+
+## Lineage
+
+| addon folder | TOC title | SavedVariables root | dump file |
+|---|---|---|---|
+| `wow-mcp` (upstream) | `wow-mcp` | `WowMcpDB` | `WowMcp.lua` |
+| `HermesAddon` (fork, 0.20.0–0.23.1) | `HermesAddon` | `HermesAddonDB` | `HermesAddon.lua` |
+| `HermesAddon` (fork, 0.24.0+) | `Notthott.bot Addon` | `HermesAddonDB` | `HermesAddon.lua` |
+
+From 0.24.0 the addon is **named** Notthott.bot Addon but keeps the folder,
+SavedVariables root and dump file name it has had since the fork. That is
+deliberate: the importer, every capture already on disk, and every imported
+character folder key on `HermesAddonDB` / `HermesAddon.lua`. Branding the title
+costs nothing; renaming the key would invalidate existing dumps. The public
+contract is the file, and it is documented in `wow-sync/NOTES-hermesaddon-dumps.md`.
 
 ## Changes in this fork
 
-- Addon and TOC renamed to `HermesAddon`; SavedVariables root is
-  `HermesAddonDB` (file `HermesAddon.lua`).
 - `0.21.4`: full character names. The surname is the second return value of
   `UnitName`, `UnitFullName`, `UnitNameUnmodified` and `UnitNameFromGUID`, with
   `GetPlayerInfoByGUID` as fallback. Written to `character.nameFull` alongside
@@ -18,6 +37,31 @@ left unchanged for that reason.
 - Frame-free capture of flight paths and the character's own auctions/bids on
   every dump.
 - `/hermes` slash-command alias next to `/mcp` and `/wmcp`.
+- `0.22.0`: lean export (`HermesAddonDB.export`, schema 3) written beside the
+  full dump; reference data is joined back by the importer.
+- `0.24.0`: public identity. TOC title and panel/options/minimap/keybinding
+  labels read "Notthott.bot"; `/notthott` is the taught slash command with
+  `/mcp`, `/wmcp` and `/hermes` kept as aliases. No capture behaviour, dump
+  shape or SavedVariables key changed in this release.
 
 Everything else is upstream behaviour: read-only capture of character state
 into SavedVariables, no automation.
+
+## Files changed by this fork
+
+`Core.lua` (version, chat prefix), `Commands.lua` (slash names, help text),
+`Panel.lua`, `MinimapButton.lua`, `Options.lua`, `Keybind.lua`, `Waypoints.lua`
+(player-facing labels), `Export.lua` (lean export added by this fork), plus the
+sections noted above and `HermesAddon.toc`.
+
+## Upstream tracking
+
+This fork is **frozen at upstream 0.20.0** and carries its own patches. It is
+not currently merged from Piekasz's tree: the capture code has diverged across
+twenty-odd section files and an automated merge would be a rewrite, not a
+merge. A future sync is a deliberate port, file by file, and must:
+
+1. keep this NOTICE and the upstream copyright and SPDX headers,
+2. re-run `python3 testing/import_stress.py` and `python3 testing/addon_release.py`,
+3. record the divergence in `CHANGELOG.md`, and
+4. never silently drop an upstream fix in a file this fork has edited.

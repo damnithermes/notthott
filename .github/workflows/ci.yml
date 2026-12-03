@@ -21,6 +21,18 @@ jobs:
       - name: Importer mutation suite
         run: python testing/import_stress.py
 
+      # The addon ships to players, so its manifest is a gate, not a convention.
+      # The TOC decides what loads; a file that exists but is not listed is dead
+      # code, and a listed file that does not exist breaks the addon at login.
+      # Attribution is checked here too: dropping Piekasz's copyright would make
+      # the release a licence violation, which is a build failure.
+      - name: Addon release gate (TOC, attribution, Lua parse)
+        run: |
+          sudo apt-get install -y lua5.1
+          python testing/addon_release.py --self-test
+          python testing/addon_release.py
+          python testing/addon_release.py --contract
+
       - name: Checker self-test (must fail on planted defects)
         run: python wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/tests/golden/douglas-falcon --self-test
 
