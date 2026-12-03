@@ -86,8 +86,8 @@ npm test                                          # live tests fail while WAF-bl
 
 ## Conventions
 
-- Default realm/faction: US Alliance. Douglas Falcon (`douglas-falcon`) is the default main; get its slug from `hud/references/characters.md`, never from recall.
-- Douglas's market is Alliance **Normal, house 111** only. Never merge houses 110/119/123 into his results; Normal and Hardcore are separate economies.
+- Operator defaults for this workspace, not the tool's: realm/faction US Alliance. Douglas Falcon (`douglas-falcon`) is the default main; get its slug from `hud/references/characters.md`, never from recall. The code handles either faction and any realm the armory reports; these are settings.
+- Douglas's market is Alliance **Normal, house 111** only. Never merge houses 110/119/123 into his results; Normal and Hardcore are separate economies. Same caveat: this is his economy, not a constraint on the tool.
 - Every number needs its source and age: recipe retrieval timestamp, page retrieval date, Armory `lastUpdated`, TSM CSV age, AppData `downloadTime`. Never call cached data live.
 - Source order for a field: Blizzard Forever API → Wowhead via Firecrawl Alexandria (`data_env: 16`) → saved Wowhead text → gBlaku Forever KB → dated local snapshot. Never fill a gap from memory; report conflicts or "unresolved for Forever."
 - `recipes.db` is provenance-backed. `margin` refuses unverified or stale entries; do not compute margins by hand.

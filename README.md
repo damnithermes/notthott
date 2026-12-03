@@ -1,8 +1,14 @@
 # wow-forever
 
-Toolchain and data for World of Warcraft: Forever (US, Alliance). It turns an
-addon's captured character state into a leveling guide that respects what that
-character has already done, and keeps the market and recipe data beside it.
+Toolchain and data for World of Warcraft: Forever. It turns an addon's captured
+character state into a leveling guide that respects what that character has
+already done, and keeps the market and recipe data beside it.
+
+Nothing here is tied to one faction, realm or ruleset: the importer reads the
+faction, race and region the armory reports, and the guide runner accepts either
+faction. What is specific today is the *data and settings* — the committed
+character folders and the market defaults belong to one operator's US Alliance
+Normal account, and are configuration, not architecture.
 
 The goal is that everything here is deterministic and script-run, so a frontend
 can drive it without a model in the loop. The scripts already produce identical
