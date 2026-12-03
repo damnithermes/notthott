@@ -11,7 +11,7 @@ dump whose hash is not listed is not part of the corpus the lab was validated on
 ## Run
 
 ```bash
-cd /home/ian/wow-forever/lab/storage-0.2
+cd /home/ian/notthott/lab/storage-0.2
 python3 run_lab.py           # builds out/characters.db, out/wow-character/, out/REPORT.md
 python3 torture.py           # adversarial suite, 19 cases, own throwaway database each
 python3 analyze_mismatches.py  # evidence for why tooltips/descriptions are not reference

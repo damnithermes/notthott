@@ -1,7 +1,7 @@
 # WoW assistant — pitfalls research & data-trust policy
 
 Synthesized from 4 parallel research threads (2026-11-30) against our **full 10-mistake catalog** —
-not just today's. The catalog lives in `/home/ian/wow-forever/wow-sync/router/scripts/gps/cases.json` (lessons) plus
+not just today's. The catalog lives in `/home/ian/notthott/wow-sync/router/scripts/gps/cases.json` (lessons) plus
 today's two. Each finding is tagged **direct / partial / weak** = how closely the external lesson
 maps to *our* exact challenge, and each source is cited.
 

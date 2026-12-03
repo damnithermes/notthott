@@ -39,7 +39,7 @@ from pathlib import Path
 # The workspace root: an explicit override wins, else the directory this script
 # lives in decides. Never hardcode an absolute path; the same tree has to run on
 # Windows, macOS and Linux.
-ROOT = Path(os.environ.get("WOW_FOREVER_HOME") or Path(__file__).resolve().parents[3])
+ROOT = Path(os.environ.get("NOTTHOTT_HOME") or Path(__file__).resolve().parents[3])
 CHARACTERS = ROOT / "wow-character"
 POLESTAR = ROOT / "wow-leveling/router/polestar/polestar"
 GUIDES = POLESTAR / "guides/forever"

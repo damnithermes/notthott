@@ -92,8 +92,8 @@ SOURCE_COLUMNS = (
 
 
 def module_root():
-    """The repository root, or the WOW_FOREVER_HOME override."""
-    override = os.environ.get("WOW_FOREVER_HOME")
+    """The repository root, or the NOTTHOTT_HOME override."""
+    override = os.environ.get("NOTTHOTT_HOME")
     return Path(override) if override else REPO_ROOT
 
 

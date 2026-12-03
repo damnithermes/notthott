@@ -152,6 +152,15 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
 
 ### Changed
 
+- The repository is `notthott` (#29): the directory, the GitHub remote and
+  `WOW_FOREVER_HOME` → `NOTTHOTT_HOME` move in one pass. `wow-forever` stays
+  only where it names the domain — the `wow-*` modules, `wow_forever.db` and the
+  `wow-forever-db` namespace, the `wow-forever-*` skills, the external KB — and
+  in the frozen records (CHANGELOG, RELEASES, dated run manifests, the golden
+  draft). `render-recipe.py` and `smoke_models.sh` resolved the tree from a
+  literal `/home/ian/...` and now resolve from their own location;
+  `testing/portability.py` scans `wow-character/router`, which is why that
+  literal survived the sweep.
 - CI runs on Linux only (#27). Both jobs drop the three-OS matrix: nothing here
   builds an OS artifact, and no consumer runs the toolchain off Linux. Over 58
   runs, macOS never failed a run that Linux passed, and 13 macOS jobs were

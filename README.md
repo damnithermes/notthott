@@ -1,4 +1,4 @@
-# wow-forever
+# notthott
 
 Toolchain and data for World of Warcraft: Forever. It turns an addon's captured
 character state into a leveling guide that respects what that character has
@@ -46,7 +46,7 @@ python3 wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/out/dougla
 ```
 
 Paths resolve from the location of the script, so the tree runs wherever it is
-cloned; `WOW_FOREVER_HOME` overrides the root if you keep the data elsewhere.
+cloned; `NOTTHOTT_HOME` overrides the root if you keep the data elsewhere.
 Guide drafting also needs a polestar checkout at `wow-leveling/router/polestar`
 (vendored upstream, not redistributed here) and Node.
 
@@ -61,7 +61,7 @@ the lab. Each is reproducible or fetched; the lab's corpus is pinned by
 
 Repository policy — issues, labels, commits, review and the gates — is in
 [`CONTRIBUTING.md`](CONTRIBUTING.md). Open work is tracked in
-[issues](https://github.com/damnithermes/wow-forever/issues); if it is not an
+[issues](https://github.com/damnithermes/notthott/issues); if it is not an
 issue, it is not tracked.
 
 - `python3 testing/import_stress.py` — 30 importer mutation checks.

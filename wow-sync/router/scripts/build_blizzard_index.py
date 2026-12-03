@@ -21,9 +21,9 @@ import os
 import sys as _sys
 from pathlib import Path
 
-# Repo root: WOW_FOREVER_HOME wins, else this file's tree (scripts -> router ->
+# Repo root: NOTTHOTT_HOME wins, else this file's tree (scripts -> router ->
 # wow-sync -> repo). A literal home path would not run on another machine.
-_REPO_ROOT = Path(os.environ.get("WOW_FOREVER_HOME")
+_REPO_ROOT = Path(os.environ.get("NOTTHOTT_HOME")
                   or Path(__file__).resolve().parents[3])
 _sys.path.insert(
     0, str(_REPO_ROOT / "wow-sync" / "databases" / "recipes" / "wow-forever-db"))

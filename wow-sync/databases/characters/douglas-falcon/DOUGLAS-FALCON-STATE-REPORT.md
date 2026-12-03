@@ -25,7 +25,7 @@ Retrieved 2026-11-28. All timestamps below are UTC as stored in the raw response
 
 ## Persisted data
 
-Database: `/home/ian/wow-forever/wow-sync/databases/recipes/recipe-db/vendor/wow_forever.db`
+Database: `/home/ian/notthott/wow-sync/databases/recipes/recipe-db/vendor/wow_forever.db`
 
 | Table | Rows | Provenance |
 |---|---:|---|
@@ -36,7 +36,7 @@ Database: `/home/ian/wow-forever/wow-sync/databases/recipes/recipe-db/vendor/wow
 | `api_character_absence` | 4 | field, status, evidence, source URL(s), retrieved_at(s), raw_file(s) |
 | `api_character_professions` / `api_known_recipes` | 5 / 73 | existing tables from `build_blizzard_index.py`; 08:11:37Z source retained |
 
-Raw responses: `/home/ian/wow-forever/wow-sync/databases/recipes/recipe-db/vendor/api_cache/character/` (probe JSONs with their own `retrieved_at`, armory HTML with `.meta.txt` records, original MCP spill, parsed armory JSON). Rebuild script: `build_character_state.py` in this workspace; verifier: `verify_character_state.py`.
+Raw responses: `/home/ian/notthott/wow-sync/databases/recipes/recipe-db/vendor/api_cache/character/` (probe JSONs with their own `retrieved_at`, armory HTML with `.meta.txt` records, original MCP spill, parsed armory JSON). Rebuild script: `build_character_state.py` in this workspace; verifier: `verify_character_state.py`.
 
 **Namespace caveat carried on every new API-derived row:** `static-1.60.1_70399-forever-us` is older than the vendor DB build `1.60.1.71139`; do not treat these IDs as from the same build. Armory-derived rows are marked as page state, not API namespace.
 

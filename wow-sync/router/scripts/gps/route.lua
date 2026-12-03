@@ -1,10 +1,10 @@
 -- Offline route query against Shortest Path Forever's shipped walking maps and transport data.
--- Usage: cd /home/ian/wow-forever/wow-leveling/spf/shortest-path-forever && luajit ../gps/route.lua <scenario>
+-- Usage: cd /home/ian/notthott/wow-leveling/router/spf/shortest-path-forever && luajit ../gps/route.lua <scenario>
 -- Scenarios: first (known Alliance FPs from leveling, no Aerie Peak), none (no FPs),
 --            all (every FP known), first-nohs (first, Hearthstone on cooldown).
 
 local scenario = arg[1] or "first"
-local root = "/home/ian/wow-forever/wow-leveling/spf/shortest-path-forever"
+local root = "/home/ian/notthott/wow-leveling/router/spf/shortest-path-forever"
 
 local driver = assert(loadfile(root .. "/tests/journey_driver.lua"))(root)
 local ns = driver.ns

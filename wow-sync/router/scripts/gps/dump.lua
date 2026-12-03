@@ -1,4 +1,4 @@
-local root = "/home/ian/wow-forever/wow-leveling/spf/shortest-path-forever"
+local root = "/home/ian/notthott/wow-leveling/router/spf/shortest-path-forever"
 local driver = assert(loadfile(root .. "/tests/journey_driver.lua"))(root)
 local ns = driver.ns
 for _, f in ipairs({ "Data/Routes.lua", "Data/Transports.lua", "Data/Taxi.lua", "Data/Portals.lua", "Data/Teleports.lua", "Routing/PathGrid.lua", "Routing/Path.lua", "Routing/PathJobs.lua" }) do

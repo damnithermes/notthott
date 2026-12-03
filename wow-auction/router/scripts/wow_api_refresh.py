@@ -37,7 +37,7 @@ from pathlib import Path
 
 import ah_settings
 
-ROOT = Path(os.environ.get("WOW_FOREVER_HOME") or Path(__file__).resolve().parents[3]) \
+ROOT = Path(os.environ.get("NOTTHOTT_HOME") or Path(__file__).resolve().parents[3]) \
     / "wow-sync/databases/recipes/recipe-db"
 CLIENT = ROOT / "blizzard_forever.py"
 BUILDER = ROOT / "build_blizzard_index.py"

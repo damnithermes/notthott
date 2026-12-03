@@ -50,7 +50,7 @@ from pathlib import Path
 # Never hardcode an absolute path; the same tree has to run on Windows, macOS
 # and Linux.
 REPO = Path(__file__).resolve().parents[4]
-ROOT = Path(os.environ.get("WOW_FOREVER_HOME") or REPO)
+ROOT = Path(os.environ.get("NOTTHOTT_HOME") or REPO)
 POLESTAR = ROOT / "wow-leveling/router/polestar/polestar"
 FACTION = "Alliance"
 
@@ -84,7 +84,7 @@ def load_routes(polestar):
     if not path.is_file():
         raise Refusal("no_route_levels",
                       f"no released route model at {path} "
-                      "(fetch wow-leveling/router/polestar, or set WOW_FOREVER_HOME)")
+                      "(fetch wow-leveling/router/polestar, or set NOTTHOTT_HOME)")
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
@@ -161,9 +161,9 @@ def render(data, level_xp):
 # ---------------------------------------------------------------- self-test
 
 def sandbox_run(home, *args):
-    """Run this script with WOW_FOREVER_HOME pinned at `home`."""
+    """Run this script with NOTTHOTT_HOME pinned at `home`."""
     env = dict(os.environ)
-    env["WOW_FOREVER_HOME"] = str(home)
+    env["NOTTHOTT_HOME"] = str(home)
     return subprocess.run([sys.executable, str(Path(__file__).resolve()), *args],
                           capture_output=True, text=True, encoding="utf-8",
                           errors="replace", env=env)
@@ -219,7 +219,7 @@ def self_test():
           data.get("xp_needed_to_60") == xp_to_60(48),
           str(data.get("xp_needed_to_60")))
 
-    # -- planted defect 1: no route model at WOW_FOREVER_HOME
+    # -- planted defect 1: no route model at NOTTHOTT_HOME
     with tempfile.TemporaryDirectory() as tmp:
         proc = sandbox_run(tmp, "--level", "48", "--json")
         data = as_json(proc)

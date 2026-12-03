@@ -5,7 +5,7 @@ and `next_open_quests.py` end to end: one Alliance route in the released
 `route-levels.json` shape, the one guide that route points at, a three-line
 quest DB, and one dump-backed state folder.
 
-CI points `WOW_FOREVER_HOME` at this directory, because the real polestar
+CI points `NOTTHOTT_HOME` at this directory, because the real polestar
 checkout (`wow-leveling/router/polestar/`) is vendored and not in version
 control, so a fresh clone has no route model. Without this slice the gate could
 only ever test a refusal.

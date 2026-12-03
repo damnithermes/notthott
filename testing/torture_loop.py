@@ -40,8 +40,8 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-# Harness lives under testing/; repo root is WOW_FOREVER_HOME or one level up.
-ROOT = Path(os.environ.get("WOW_FOREVER_HOME") or Path(__file__).resolve().parents[1])
+# Harness lives under testing/; repo root is NOTTHOTT_HOME or one level up.
+ROOT = Path(os.environ.get("NOTTHOTT_HOME") or Path(__file__).resolve().parents[1])
 POLESTAR = ROOT / "wow-leveling/router/polestar/polestar"
 DATA = POLESTAR / "data/forever"
 GUIDES = POLESTAR / "guides/forever"

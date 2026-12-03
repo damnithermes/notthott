@@ -37,13 +37,13 @@ file at request time.
 - **Determinism.** Pages carry no clock, no random ordering, no set iteration.
   Search order is exact match, then prefix, then length, then name, then id.
   The golden item page is byte-compared on every run.
-- **Database paths resolve, never hardcode.** `WOW_FOREVER_HOME` overrides the
+- **Database paths resolve, never hardcode.** `NOTTHOTT_HOME` overrides the
   repository root; `--read-db` / `--db` override the two files.
 
 ## Run
 
 ```bash
-cd /home/ian/wow-forever
+cd /home/ian/notthott
 python3 wow-chat/server.py --port 8765
 # http://127.0.0.1:8765/search?q=thunderfury
 # http://127.0.0.1:8765/item/19019

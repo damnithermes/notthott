@@ -1,6 +1,6 @@
 # Contributing
 
-Repository policy for `wow-forever`. `AGENTS.md` covers how the toolchain is
+Repository policy for `notthott`. `AGENTS.md` covers how the toolchain is
 used; this file covers how the repository is run.
 
 ## The issue tracker is the backlog of record

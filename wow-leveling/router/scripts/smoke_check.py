@@ -26,7 +26,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-TESTS = Path(os.environ.get("WOW_FOREVER_HOME") or Path(__file__).resolve().parents[3]) / "wow-leveling/tests"
+TESTS = Path(os.environ.get("NOTTHOTT_HOME") or Path(__file__).resolve().parents[3]) / "wow-leveling/tests"
 
 
 def combined_sha(guides):

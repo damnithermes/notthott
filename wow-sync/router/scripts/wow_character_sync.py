@@ -43,7 +43,7 @@ import armory_parse  # noqa: E402  (local module: page -> snapshot)
 
 # The workspace root: an explicit override wins, else the directory this script
 # lives in decides. A hardcoded path breaks Windows and macOS installs.
-ROOT = Path(os.environ.get("WOW_FOREVER_HOME") or Path(__file__).resolve().parents[3])
+ROOT = Path(os.environ.get("NOTTHOTT_HOME") or Path(__file__).resolve().parents[3])
 NO_RENDER = False  # --no-render (torture sandboxes have no router/ to render into)
 CHARACTERS = ROOT / "wow-character"
 QUEST_DB = ROOT / "wow-sync/databases/polestar/data/forever/quests.json"

@@ -13,7 +13,7 @@
 # Exit 0 only when every cell passes.
 
 set -u
-ROOT=/home/ian/wow-forever
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 CHECK="$ROOT/wow-leveling/router/scripts/smoke_check.py"
 RUNNER="wow-leveling/router/scripts/char_guide.py"
 OUTROOT=${OUTROOT:-/home/ian/.hermes/cache/scratch/smoke-matrix}

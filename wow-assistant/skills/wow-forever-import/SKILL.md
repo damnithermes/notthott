@@ -32,7 +32,7 @@ A dry-run of one real dump only proves that dump imports. Torture the parser and
 
 Always run mutations in a throwaway root: `--root <sandbox> --no-render`. `--no-render` is mandatory because `render-recipe.py` hardcodes the live ROOT for both input and output, so a sandboxed import with the renderer on reads and writes the real tree.
 
-Harness: `python3 testing/import_stress.py` from `/home/ian/wow-forever` (`--with-real` adds every HermesAddon dump in dry-run). Any importer edit runs it before the real import: exit 0 or the change is not ready. Assertions that matter: exit code, `manifest.ok`, one folder per character, roster count equals character count, hash file absent on failure, no traceback, duplicate slugs refused rather than overwritten.
+Harness: `python3 testing/import_stress.py` from `/home/ian/notthott` (`--with-real` adds every HermesAddon dump in dry-run). Any importer edit runs it before the real import: exit 0 or the change is not ready. Assertions that matter: exit code, `manifest.ok`, one folder per character, roster count equals character count, hash file absent on failure, no traceback, duplicate slugs refused rather than overwritten.
 
 # Facts
 - A `HermesAddon.lua` dump can hold several characters; never treat one dump as one character.

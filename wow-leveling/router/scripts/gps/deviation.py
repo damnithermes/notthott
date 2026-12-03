@@ -37,8 +37,8 @@ import sys
 from pathlib import Path
 
 # Polestar is this module's own vendor checkout; the repo root comes from
-# WOW_FOREVER_HOME or the tree (gps -> scripts -> router -> wow-leveling -> repo).
-REPO_ROOT = Path(os.environ.get('WOW_FOREVER_HOME') or Path(__file__).resolve().parents[4])
+# NOTTHOTT_HOME or the tree (gps -> scripts -> router -> wow-leveling -> repo).
+REPO_ROOT = Path(os.environ.get('NOTTHOTT_HOME') or Path(__file__).resolve().parents[4])
 POLESTAR = REPO_ROOT / 'wow-leveling/router/polestar/polestar'
 ROOT = str(POLESTAR)
 ROUTE_LEVELS = os.path.join(ROOT, 'data', 'route-levels.json')

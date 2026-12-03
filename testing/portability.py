@@ -32,6 +32,7 @@ PIPELINE = [
     "wow-sync/router/scripts",
     "wow-leveling/router/scripts",
     "wow-auction/router/scripts",
+    "wow-character/router",
     "wow-chat",
     "testing",
 ]

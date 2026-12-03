@@ -12,7 +12,7 @@ import json
 import pathlib
 import sys
 
-ROOT = pathlib.Path("/home/ian/wow-forever")
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / "wow-character/router/templates/char-state-into-polestar-spf.md"
 
 

@@ -5,7 +5,7 @@ Nothing here moves files; DB namespace is already clean (see below).
 
 ## DB layer — CANONICAL, no action
 
-`/home/ian/wow-forever/wow-sync/databases/recipes/wow-forever-db/` is the single namespace, cut over
+`/home/ian/notthott/wow-sync/databases/recipes/wow-forever-db/` is the single namespace, cut over
 2026-11-30 (MANIFEST.json). `recipe-db/vendor/*.db` are symlinks to it — the
 "duplicate" 53-byte files are the symlinks themselves, not real empties.
 

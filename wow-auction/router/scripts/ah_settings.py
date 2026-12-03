@@ -30,7 +30,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-ROOT = Path(os.environ.get("WOW_FOREVER_HOME") or Path(__file__).resolve().parents[3])
+ROOT = Path(os.environ.get("NOTTHOTT_HOME") or Path(__file__).resolve().parents[3])
 DB_NS = ROOT / "wow-sync/databases/recipes/wow-forever-db"
 TOOLS_NS = DB_NS.parent / "recipe-db"
 DEFAULT_SETTINGS = ROOT / "wow-auction/router/settings/defaults.json"

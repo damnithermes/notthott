@@ -1,6 +1,6 @@
 # Stress testing the importer
 
-`python3 testing/import_stress.py` (from `/home/ian/wow-forever`) builds
+`python3 testing/import_stress.py` (from `/home/ian/notthott`) builds
 mutated HermesAddon dumps and runs the real importer in a throwaway `--root`
 sandbox. `--with-real` adds a dry-run of every `HermesAddon*.lua` in
 `~/.hermes/attachments`. Exit 0 = all checks pass; failures print the case and

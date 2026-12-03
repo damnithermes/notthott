@@ -5,7 +5,7 @@ Silent (empty stdout) when nothing changed. Prints a short report only when
 the upstream DB changes or a check fails. Uses only the stdlib.
 
 State: ~/.hermes/scripts/state/wow_kb_refresh.json
-Target: /home/ian/wow-forever/wow-sync/databases/recipes/recipe-db/vendor/wow_forever.db
+Target: /home/ian/notthott/wow-sync/databases/recipes/recipe-db/vendor/wow_forever.db
 Override URL with WOW_KB_URL for testing.
 """
 import hashlib
@@ -14,9 +14,9 @@ import os
 import sys as _sys
 from pathlib import Path
 
-# Repo root: WOW_FOREVER_HOME wins, else this file's tree (scripts -> router ->
+# Repo root: NOTTHOTT_HOME wins, else this file's tree (scripts -> router ->
 # wow-sync -> repo).
-_REPO_ROOT = Path(os.environ.get("WOW_FOREVER_HOME")
+_REPO_ROOT = Path(os.environ.get("NOTTHOTT_HOME")
                   or Path(__file__).resolve().parents[3])
 _sys.path.insert(
     0, str(_REPO_ROOT / "wow-sync" / "databases" / "recipes" / "wow-forever-db"))

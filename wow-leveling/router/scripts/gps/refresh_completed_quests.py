@@ -16,9 +16,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-# Repo root: WOW_FOREVER_HOME wins, else this file's tree
+# Repo root: NOTTHOTT_HOME wins, else this file's tree
 # (gps -> scripts -> router -> wow-leveling -> repo).
-REPO_ROOT = Path(os.environ.get('WOW_FOREVER_HOME') or Path(__file__).resolve().parents[4])
+REPO_ROOT = Path(os.environ.get('NOTTHOTT_HOME') or Path(__file__).resolve().parents[4])
 QUEST_JSONL = REPO_ROOT / 'wow-leveling/router/polestar/polestar/forever-db/data/quest.jsonl'
 
 # parse_dump.py ships with the Hermes wow-forever skill, outside this repo.
@@ -33,7 +33,7 @@ def main():
     dump_file, out_file = sys.argv[1], sys.argv[2]
 
     if not QUEST_JSONL.is_file():
-        print(f"missing quest pack: {QUEST_JSONL} (set WOW_FOREVER_HOME)", file=sys.stderr)
+        print(f"missing quest pack: {QUEST_JSONL} (set NOTTHOTT_HOME)", file=sys.stderr)
         sys.exit(3)
 
     db = {}

@@ -43,7 +43,7 @@ from pathlib import Path
 # lives in decides. The gps scripts sit one directory below char_guide.py, so
 # the repo root is parents[4] (wow-leveling/router/scripts/gps/ <script>).
 REPO = Path(__file__).resolve().parents[4]
-ROOT = Path(os.environ.get("WOW_FOREVER_HOME") or REPO)
+ROOT = Path(os.environ.get("NOTTHOTT_HOME") or REPO)
 POLESTAR = ROOT / "wow-leveling/router/polestar/polestar"
 CHARACTERS = ROOT / "wow-character"
 FACTION = "Alliance"
@@ -71,7 +71,7 @@ def load_routes(polestar, faction):
     if not path.is_file():
         raise Refusal("no_route_levels",
                       f"no released route model at {path} "
-                      "(fetch wow-leveling/router/polestar, or set WOW_FOREVER_HOME)")
+                      "(fetch wow-leveling/router/polestar, or set NOTTHOTT_HOME)")
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
@@ -239,9 +239,9 @@ def render(data):
 # ---------------------------------------------------------------- self-test
 
 def sandbox_run(home, *args):
-    """Run this script with WOW_FOREVER_HOME pinned at `home`."""
+    """Run this script with NOTTHOTT_HOME pinned at `home`."""
     env = dict(os.environ)
-    env["WOW_FOREVER_HOME"] = str(home)
+    env["NOTTHOTT_HOME"] = str(home)
     return subprocess.run([sys.executable, str(Path(__file__).resolve()), *args],
                           capture_output=True, text=True, encoding="utf-8",
                           errors="replace", env=env)

@@ -7,7 +7,7 @@ install step.
 ## Run it
 
 ```bash
-cd /home/ian/wow-forever
+cd /home/ian/notthott
 python3 wow-chat/server.py --port 8765
 ```
 
@@ -15,7 +15,7 @@ Then open <http://127.0.0.1:8765/search?q=thunderfury> or
 <http://127.0.0.1:8765/item/19019>.
 
 The two databases default to
-`wow-sync/databases/recipes/wow-forever-db/` under `WOW_FOREVER_HOME` (or the
+`wow-sync/databases/recipes/wow-forever-db/` under `NOTTHOTT_HOME` (or the
 repository root). Override with `--read-db` and `--db`.
 
 ## What a visitor gets

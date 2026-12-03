@@ -5,14 +5,14 @@
 A file named `HermesAddon*.lua` (attachment, path, or a bare "here's the dump") IS an import request. Do not read it into context, do not summarize it, do not write a parser for it.
 
 ```bash
-cd /home/ian/wow-forever
+cd /home/ian/notthott
 python3 wow-sync/router/scripts/wow_character_sync.py --dump <file> --force --dry-run
 python3 wow-sync/router/scripts/wow_character_sync.py --dump <file> --force
 ```
 
 One dump holds several characters. Verify `wow-character/<slug>/`, `.lastsynced`, `.unresolved-quests`, `char-state-into-polestar-spf.md`, `wow-sync/router/characters.json`. Details: `wow-sync/NOTES-hermesaddon-dumps.md`, skill `wow-forever-import`.
 
-Workspace at `/home/ian/wow-forever` for WoW Forever assistant work. One git repository holds every module as a directory; CI runs on Linux only (`.github/workflows/ci.yml`). The product is served from one Linux host and nothing here builds an OS artifact, so Windows and macOS are unsupported, not merely untested. Tools are external Python 3 / Node CLIs, so the commands below come from the recipe files rather than from a manifest. `WOW_FOREVER_HOME` overrides the root when a script runs outside this tree.
+Workspace at `/home/ian/notthott` for WoW Forever assistant work. One git repository holds every module as a directory; CI runs on Linux only (`.github/workflows/ci.yml`). The product is served from one Linux host and nothing here builds an OS artifact, so Windows and macOS are unsupported, not merely untested. Tools are external Python 3 / Node CLIs, so the commands below come from the recipe files rather than from a manifest. `NOTTHOTT_HOME` overrides the root when a script runs outside this tree.
 
 ## Modules
 
@@ -61,7 +61,7 @@ Load the skills found within the wow-assistant folder here.
 ## Build & test (exact invocations from the skill docs)
 
 ```bash
-cd /home/ian/wow-forever
+cd /home/ian/notthott
 python3 testing/import_stress.py                  # importer mutation suite, sandboxed, ~15 s
 python3 testing/import_stress.py --with-real      # + every HermesAddon*.lua in dry-run
 

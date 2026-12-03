@@ -243,11 +243,11 @@ Cut after review, with reasons:
 - `char_guide.py:349` shells out to `node tools/polestar.js`. The leveling path is
   already polyglot and stays so; the chat layer only dispatches to it.
 - **None of the site exists yet.** No server, no routes, no templates.
-- The repo is still `wow-forever` at `/home/ian/wow-forever`, on branch
-  `feat/notthot-search-pages`. The name appears in 66 tracked text files (`.md`,
-  `.py`, `.json`, `.sh`, `.yml`). Nothing outside the repo hardcodes the path and
-  `~/.hermes/cron/jobs.json` is empty, so there is nothing to break: the directory
-  and the GitHub remote both move to `notthott`. It is a rename, not a migration.
+- The repo is `notthott` at `/home/ian/notthott`. What keeps the old word is the
+  domain, not the product: the `wow-*` modules, the `wow_forever.db` dataset and
+  the `wow-forever-*` skills. The identity moved in one pass — directory, GitHub
+  remote and `NOTTHOTT_HOME` — because the name change is a rename, not a
+  migration.
 
 ## Hosting
 

@@ -31,9 +31,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-# Repo root: WOW_FOREVER_HOME wins, else this file's tree (scripts -> router ->
+# Repo root: NOTTHOTT_HOME wins, else this file's tree (scripts -> router ->
 # wow-leveling -> repo). The fuzz scratch space is outside the repo.
-ROOT = Path(os.environ.get("WOW_FOREVER_HOME") or Path(__file__).resolve().parents[3])
+ROOT = Path(os.environ.get("NOTTHOTT_HOME") or Path(__file__).resolve().parents[3])
 CHARACTERS = ROOT / "wow-character"
 RUNNER = ROOT / "wow-leveling/router/scripts/char_guide.py"
 SCRATCH = Path(os.environ.get("WOW_FUZZ_SCRATCH")
