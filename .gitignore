@@ -5,13 +5,18 @@
 *.sqlite3
 __pycache__/
 .DS_Store
+
 # The lab is tracked: harness, fixtures and design. Only its output is not.
 lab/**/out/
 
-# Sub-workspaces are independent git repos; none are tracked as gitlinks here.
-wow-assistant/
-wow-auction/
-wow-character/
+# The game client: 49 GB, its own install, never here.
 wow-client/
-wow-leveling/
-wow-sync/
+
+# Vendored upstream clones. Fetched at a pinned revision; not redistributed.
+wow-leveling/router/polestar/
+wow-leveling/router/spf/
+
+# Generated output and large reproducible caches.
+wow-leveling/out/
+wow-sync/databases/recipes/
+wow-sync/databases/wowhead-mcp/
