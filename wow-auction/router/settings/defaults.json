@@ -1,0 +1,21 @@
+{
+  "schema": "wow-auction-settings/1",
+  "_comment": "Committed operator defaults. Each value is an input, not a constant: CLI flags and WOW_AUCTION_* environment variables override every field. See wow-auction/AH-CONTRACT.md.",
+  "market": {
+    "region": "us",
+    "faction": "Alliance",
+    "ruleset": 2,
+    "ruleset_name": "Normal",
+    "house": 111,
+    "realm": null,
+    "cut": 0.05
+  },
+  "player": {
+    "character": "douglas-falcon",
+    "professions": [
+      "Alchemy",
+      "Enchanting"
+    ]
+  },
+  "budget_g": 53
+}

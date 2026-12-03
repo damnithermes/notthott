@@ -30,9 +30,59 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
   lint that fails when the planning recipe stops naming the resolver.
 - `turnin` in `quest_endpoints.py` reports `spawn_zones` and `ambiguous`, and
   picks a multi-zone NPC's zone by lowest zone id instead of dict order.
+- `wow-auction/router/scripts/ah_settings.py` and
+  `router/settings/defaults.json` (#13): one settings/param layer for the market
+  scope (region, faction, ruleset, house, realm, cut), the player scope
+  (character slug, professions) and the spend budget. Resolution is CLI >
+  `WOW_AUCTION_*` env > legacy `WOW_API_*` env > committed file, with per-field
+  provenance and the settings file's sha256 in the resolved JSON. There is no
+  built-in identity: a missing file refuses `missing_settings`.
+- `wow-auction/AH-CONTRACT.md` and `router/recipe/auction-market-scope.md`: the
+  market-vs-player scope model, the resolution table, the refusal vocabulary,
+  the one-price-source rule and a worked second-player/second-market example.
+- `wow-auction/router/scripts/no_hardcode.py` (#13): a CI gate that refuses a
+  literal assigned to a scope name (`HOUSE = 111`, `CUT = 0.05`,
+  `CHARACTER = "..."`), a scope-carrying argparse default, or the operator's
+  slug anywhere in pipeline source. `--self-test` re-adds `HOUSE = 111` to a
+  copy of `wow_ah_sync.py` and requires the scan to fail; CI runs the self-test
+  and the live scan.
+- `player_professions` in the `ah_cache` schema (#13): `ah_players.py` keeps
+  the table keyed by character slug (`character PRIMARY KEY, payload,
+  retrieved_at, url`), written during `wow_ah_sync.py` runs, so a second
+  character no longer overwrites the first. `character_professions`'s legacy
+  single row stays for readers that have not moved.
 
 ### Fixed
 
+- `wow_ah_sync.py` no longer hardcodes `CHARACTER`, `HOUSE` or `RULESET` (#13).
+  It resolves the scope from settings, validates the house against the ruleset
+  index, writes `market_key`/`character`/`cut`/settings provenance into `meta`,
+  caches the player row by slug, and turns a bad scope or missing credential
+  into a named refusal on exit 3 instead of a traceback.
+- `all_recipe_flips.py` no longer hardcodes `HOUSE`/`CUT` or the profession and
+  budget defaults (#13). It picks the snapshot and profession cache for the
+  resolved market and player (the old "newest file wins" silently mixed
+  characters), refuses `no_player_snapshot`/`missing_snapshot` by name, checks
+  the KB schema before querying (`refused_schema` for the
+  `recipe_reagents.item_name` drift), and resolves `api_cache`/`learn_sources`
+  through the DB namespace — the literal script-relative paths stopped
+  resolving after the database move.
+- `wow_api_refresh.py` resolves ruleset/house/character/professions through the
+  settings layer (legacy `WOW_API_*` variables still work), validates the house
+  against the index, and treats TSM as the deprecated, optional source it is
+  instead of a hard requirement.
+- `wow_vendor_watch.py` and `wow_blizzard_flip_scan.py` take the market label
+  and cut from settings instead of printing a baked-in "Alliance Normal house
+  111 / 5%"; the scan refuses `market_mismatch` when the cache was written for
+  another scope. `flips.py` is marked deprecated and warns on every run.
+- The auction tools load `db_paths` from the wow-forever-db namespace by
+  explicit path and refuse `missing_dependency` when that tree is absent.
+  `all_recipe_flips.py`, `flips.py` and `wow_blizzard_flip_scan.py` now resolve
+  the KB/cache paths when they run instead of at import. A fresh checkout with
+  no gitignored DB tree (CI) used to die on `ModuleNotFoundError: No module
+  named 'db_paths'` from the module-level constants, even for `--self-test`;
+  the settings self-test plants an empty namespace and a broken `db_paths.py`
+  and requires both to refuse by name.
 - The planning recipe places a turn-in from `quest_endpoints.py`, not from the
   quest's `zone` field, and says so in a required step (#10). The field is where
   a quest is granted; prose built from it named the wrong zone for one quest in

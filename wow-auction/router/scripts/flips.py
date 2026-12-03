@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Rank recipes from the complete wow_forever.db index using TSM Forever US data.
 
+DEPRECATED: the TSM public CSV is no longer a price source. `AH-CONTRACT.md`
+makes the Blizzard snapshot cache (ah_cache.db / dated API snapshots) the only
+price source; use all_recipe_flips.py instead. This script is kept for
+comparison only and prints a deprecation warning on every run.
+
 The index is client-DB2 sourced (see build_recipe_index.py); prices are from
 TradeSkillMaster's public Forever US CSV. No price or recipe fact is invented.
 
@@ -9,37 +14,57 @@ Usage:
   python3 flips.py --profession Alchemy --max-skill 300 --cut 0.05 --limit 20
 """
 import argparse
-# wow-db namespace resolver
-import sys as _sys
-_sys.path.insert(0, '/home/ian/wow-forever/wow-sync/databases/recipes/wow-forever-db')
-import db_paths as _db_paths
-import csv
 import sqlite3
 import sys
 from pathlib import Path
 
-sys.path.insert(0, "/home/ian/.hermes/skills/wow-forever/hud/scripts")
-import tsm_prices  # noqa: E402
+import ah_settings
 
-DB = _db_paths.KB_DB
+sys.path.insert(0, str(Path.home() / ".hermes/skills/wow-forever/hud/scripts"))
+try:
+    import tsm_prices  # noqa: E402
+except ImportError:  # pragma: no cover - deprecated dependency
+    tsm_prices = None
 
 
 def money(n):
-    return f"{n//10000}g {(n%10000)//100}s {n%100}c"
+    return f"{n // 10000}g {(n % 10000) // 100}s {n % 100}c"
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--profession", default="Alchemy")
+    p = argparse.ArgumentParser(description=(__doc__ or "flips").splitlines()[0])
+    ah_settings.add_arguments(p)
+    p.add_argument("--profession", help="profession to rank (default from settings)")
     p.add_argument("--max-skill", type=int, default=300,
                    help="upper bound on skill_tier (gray-out threshold; "
                         "required skill is ~15 lower at artisan tier)")
-    p.add_argument("--cut", type=float, default=0.05, help="AH cut fraction")
     p.add_argument("--limit", type=int, default=20)
     p.add_argument("--no-cooldown", action="store_true",
                    help="exclude recipes with a cooldown (repeatable flips)")
     p.add_argument("--refresh", action="store_true", help="redownload TSM CSV")
     args = p.parse_args()
+
+    try:
+        cfg = ah_settings.resolve_from_args(args)
+    except ah_settings.Refusal as exc:
+        print(f"REFUSED {exc.code}: {exc.detail}", file=sys.stderr)
+        return 3
+    if args.scope:
+        sys.stdout.write(ah_settings.scope_json(cfg))
+        return 0
+    profession = args.profession or (cfg["player"]["professions"] or [None])[0]
+    if not profession:
+        print("REFUSED settings_incomplete: no profession in scope; pass --profession",
+              file=sys.stderr)
+        return 3
+
+    print("DEPRECATED: flips.py prices from the TSM CSV; AH-CONTRACT.md makes the "
+          "Blizzard snapshot cache the only price source. Use all_recipe_flips.py.",
+          file=sys.stderr)
+    if tsm_prices is None:
+        print("REFUSED missing_dependency: tsm_prices is not installed; "
+              "use all_recipe_flips.py", file=sys.stderr)
+        return 3
 
     rows = tsm_prices.load_rows(args.refresh)
     prices = {}
@@ -49,14 +74,21 @@ def main():
             prices.setdefault(name.casefold(), r)
     updated = sorted({r.get("updatedAt", "") for r in rows if r.get("updatedAt")})
 
-    con = sqlite3.connect(DB)
-    con.row_factory = sqlite3.Row
+    try:
+        db = ah_settings.kb_db()
+        con = sqlite3.connect(db)
+        con.row_factory = sqlite3.Row
+        ah_settings.check_kb_schema(con)
+    except ah_settings.Refusal as exc:
+        print(f"REFUSED {exc.code}: {exc.detail}", file=sys.stderr)
+        return 3
     recipes = con.execute(
         "SELECT * FROM recipes WHERE profession=? AND "
         "(skill_tier IS NULL OR skill_tier<=?) ORDER BY skill_tier,name",
-        (args.profession, args.max_skill)).fetchall()
+        (profession, args.max_skill)).fetchall()
     if args.no_cooldown:
         recipes = [r for r in recipes if not (r["cooldown_ms"] or 0)]
+    cut = cfg["market"]["cut"]
     results = []
     for rec in recipes:
         out = prices.get((rec["output_item_name"] or "").casefold())
@@ -85,14 +117,15 @@ def main():
             out_mkt = int(float(out["marketValue"]))
         except (TypeError, ValueError):
             continue
-        net_avg = round(rec["output_count"] * out_avg * (1 - args.cut) - mat_avg)
-        net_mkt = round(rec["output_count"] * out_mkt * (1 - args.cut) - mat_mkt)
+        cut = cfg["market"]["cut"]
+        net_avg = round(rec["output_count"] * out_avg * (1 - cut) - mat_avg)
+        net_mkt = round(rec["output_count"] * out_mkt * (1 - cut) - mat_mkt)
         results.append((net_avg, net_mkt, rec, out, reagents, mat_avg, mat_mkt))
 
-    print(f"{args.profession} recipes at skill_tier<={args.max_skill}: "
+    print(f"{profession} recipes at skill_tier<={args.max_skill}: "
           f"{len(recipes)} indexed, {len(results)} with complete TSM prices")
     print(f"TSM Forever US data updated {', '.join(updated)}; pricing data from "
-          f"TradeSkillMaster; AH cut {args.cut:.0%}")
+          f"TradeSkillMaster; AH cut {cut:.0%}")
     for net_avg, net_mkt, rec, out, reagents, mat_avg, mat_mkt in sorted(
             results, reverse=True, key=lambda r: r[0])[:args.limit]:
         sold = out.get("soldPerDay", "?")
@@ -102,7 +135,8 @@ def main():
               f"{sold}/day | mats avgSale {money(mat_avg)} -> "
               f"{rec['output_count']}x {rec['output_item_name']} "
               f"avgSale {money(int(float(out['avgSalePrice'])))}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

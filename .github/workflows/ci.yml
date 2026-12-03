@@ -48,6 +48,21 @@ jobs:
           python wow-leveling/router/scripts/gps/forge_plan.py --self-test
           python wow-leveling/router/scripts/gps/next_open_quests.py --self-test
 
+      # The auction scope is data, not source. The canary settings file names a
+      # market and player that share nothing with the committed defaults, so a
+      # resolver that still reads a built-in identity fails here; the gate's
+      # --self-test re-adds HOUSE = 111 and requires the scan to fail.
+      - name: Auction scope resolves and no hardcoded identity
+        run: |
+          python wow-auction/router/scripts/ah_settings.py --self-test
+          python wow-auction/router/scripts/wow_ah_sync.py --self-test
+          python wow-auction/router/scripts/all_recipe_flips.py --self-test
+          python wow-auction/router/scripts/wow_api_refresh.py --self-test
+          python wow-auction/router/scripts/ah_players.py --self-test
+          python wow-auction/router/scripts/no_hardcode.py --self-test
+          python wow-auction/router/scripts/no_hardcode.py
+          python wow-auction/router/scripts/ah_settings.py --scope --settings testing/fixtures/auction-settings/settings-canary.json
+
   # Known red: 13 scripts still carry literal /home/ paths. The sweep that fixes
   # them is the next task; until it lands this job reports without blocking, so a
   # real regression in the pipeline job above stays visible.
