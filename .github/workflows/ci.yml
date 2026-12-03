@@ -96,6 +96,7 @@ jobs:
           python lab/auction/invariants.py --self-test
           python lab/auction/mutants.py --self-test
           python lab/auction/oracle.py --self-test
+          python lab/auction/soak.py --self-test
 
       # Notthott phases 0-2. The read model is gitignored data, so the gate runs
       # on a committed fixture shaped like wow_read.db, contentless FTS tables

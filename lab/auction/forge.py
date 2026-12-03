@@ -160,6 +160,22 @@ def band_limited_bait(_rng):
             [WIDGET, 1600, 50, "h"], [GEM, 600, 8, "h"]]
 
 
+def random_market(rng):
+    """A seeded random market: the shape the soak walks over, not a canary.
+
+    Every item gets 0-4 listings at prices and quantities drawn from ranges wide
+    enough to reach the planner's edges (1c floors, single units, deep stacks).
+    """
+    rows = []
+    for item_id in ITEMS:
+        for _ in range(rng.randint(0, 4)):
+            price = rng.choice([1, 5, 20, 60, 120, 300, 600, 1000, 1600, 2400])
+            price = max(1, price + rng.randint(-price // 8, price // 8))
+            qty = rng.choice([0, 1, 2, 3, 8, 20, 50, 200, 1000])
+            rows.append([item_id, price, qty, rng.choice("ch")])
+    return rows
+
+
 def deep_output_thin_ore(_rng):
     """A deep output book over a three-unit reagent stack: depth binds, not demand.
 
@@ -193,6 +209,7 @@ SCENARIOS = {
     "thin_book": thin_book,
     "deep_output_thin_ore": deep_output_thin_ore,
     "band_limited_bait": band_limited_bait,
+    "random_market": random_market,
     "unbeatable": unbeatable,
 }
 

@@ -52,7 +52,7 @@ settings, so `NOTTHOTT_HOME=<scenario>` is all the tools need.
 | L2 invariants | shipped | document + ledger properties on every run |
 | L4 mutation | shipped | 8 mutants, 8 killed in 0.7 s |
 | L3 oracle | shipped | exhaustive optimum on tiny instances; finds a 10.8% greedy gap |
-| L5 soak | pending | 200 seeds, byte-identical reruns, runtime ceiling |
+| L5 soak | shipped | 200 seeds, byte-identical reruns, 5 s ceiling (30 s total) |
 
 L3 measured what nobody could answer before: the planner is **exact** when the
 purse is comfortable (0.0% gap at 10g and at a 550c purse on the healthy book)
@@ -89,6 +89,8 @@ python3 lab/auction/invariants.py --scenario healthy --seed 7
 python3 lab/auction/mutants.py --self-test              # 8/8 killed, 0.7 s
 python3 lab/auction/oracle.py --self-test               # optimum vs greedy, 0.3 s
 python3 lab/auction/oracle.py --scenario band_limited_bait --budget-g 0.055
+python3 lab/auction/soak.py --seeds 8                   # CI: 1.3 s
+python3 lab/auction/soak.py --seeds 200 --quiet         # manual: 31 s
 ```
 
 `NOTTHOTT_HOME` is set by `harness.py`; set it yourself only when driving the
