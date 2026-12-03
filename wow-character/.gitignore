@@ -1,0 +1,8 @@
+.env
+.env.*
+__pycache__/
+*.pyc
+.DS_Store
+
+# Addon source is its own git repo (tagged toolchain-0.1); pin the SHA, not a gitlink.
+router/hermes-addon/

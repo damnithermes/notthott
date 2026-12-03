@@ -1,0 +1,308 @@
+{
+ "captured_at_et": "2026-12-02T17:31:31-05:00",
+ "gear": {
+  "head": {
+   "name": "Magister Cowl",
+   "quality": 3,
+   "id": 270099,
+   "subType": "Cloth",
+   "stats": {
+    "Armor": 57,
+    "Spell Power": 18,
+    "Mana Regeneration per 5 sec": 8
+   }
+  },
+  "neck": {
+   "name": "Courier's Clasp",
+   "quality": 3,
+   "id": 279833,
+   "subType": "Miscellaneous",
+   "stats": {
+    "Intellect": 10,
+    "Spell Damage Vs Humanoids": 10,
+    "Spell Power": 8,
+    "Spirit": 7
+   }
+  },
+  "shoulder": {
+   "name": "Inquisitor's Shawl",
+   "quality": 3,
+   "id": 19507,
+   "subType": "Cloth",
+   "stats": {
+    "Armor": 46,
+    "Spell Healing": 22,
+    "Spell Damage": 7,
+    "Intellect": 13
+   }
+  },
+  "shirt": {
+   "name": "Blue Linen Shirt",
+   "quality": 1,
+   "id": 2577,
+   "subType": "Miscellaneous"
+  },
+  "chest": {
+   "name": "Earth Warder's Vest",
+   "quality": 2,
+   "id": 21311,
+   "subType": "Cloth",
+   "stats": {
+    "Intellect": 13,
+    "Mana Regeneration per 5 sec": 6,
+    "Armor": 63
+   }
+  },
+  "waist": {
+   "name": "Violet Sash",
+   "quality": 2,
+   "id": 251962,
+   "subType": "Cloth",
+   "stats": {
+    "Intellect": 9,
+    "Spell Power": 6,
+    "Armor": 27
+   }
+  },
+  "leg": {
+   "name": "Marshdweller's Pants",
+   "quality": 2,
+   "id": 279826,
+   "subType": "Cloth",
+   "stats": {
+    "Intellect": 8,
+    "Stamina": 13,
+    "Armor": 62,
+    "Spell Power": 11,
+    "Spirit": 10
+   }
+  },
+  "foot": {
+   "name": "Glinteye Slippers",
+   "quality": 3,
+   "id": 273024,
+   "subType": "Cloth",
+   "stats": {
+    "Armor": 33,
+    "Spirit": 6,
+    "Spell Power": 7,
+    "Stamina": 9
+   }
+  },
+  "wrist": {
+   "name": "Spidertank Oilrag",
+   "quality": 3,
+   "id": 9448,
+   "subType": "Cloth",
+   "stats": {
+    "Armor": 22,
+    "Spell Power": 9,
+    "Mana Regeneration per 5 sec": 3
+   }
+  },
+  "hand": {
+   "name": "Prisoner Handwraps",
+   "quality": 3,
+   "id": 275021,
+   "subType": "Cloth",
+   "stats": {
+    "Armor": 40,
+    "Spell Power": 15,
+    "Spirit": 12
+   }
+  },
+  "rightFinger": {
+   "name": "Snake Hoop",
+   "quality": 2,
+   "id": 6750,
+   "subType": "Miscellaneous",
+   "stats": {
+    "Intellect": 5,
+    "Spell Power": 6
+   }
+  },
+  "finger2": {
+   "name": "Ladimore Heirloom Ring",
+   "quality": 2,
+   "id": 270051,
+   "subType": "Miscellaneous",
+   "stats": {
+    "Intellect": 6,
+    "Spell Power": 5
+   }
+  },
+  "rightTrinket": {
+   "name": "Worgenbane Talisman",
+   "quality": 3,
+   "id": 273643,
+   "subType": "Miscellaneous",
+   "stats": {
+    "Mana Regeneration per 5 sec": 2
+   }
+  },
+  "trinket2": {
+   "name": "Theka's Last Breath",
+   "quality": 3,
+   "id": 274641,
+   "subType": "Miscellaneous",
+   "stats": {
+    "Mana Regeneration per 5 sec": 6
+   }
+  },
+  "back": {
+   "name": "Torn Cultist Cloak",
+   "quality": 2,
+   "id": 279855,
+   "subType": "Cloth",
+   "stats": {
+    "Intellect": 7,
+    "Mana Regeneration per 5 sec": 3,
+    "Armor": 30
+   }
+  },
+  "weapon": {
+   "name": "Zum'rah's Vexing Cane",
+   "quality": 3,
+   "id": 18082,
+   "subType": "Staves",
+   "stats": {
+    "Intellect": 10,
+    "Stamina": 10,
+    "Spell Power": 54,
+    "damage per second": 31.1
+   }
+  },
+  "ranged": {
+   "name": "Noxious Shooter",
+   "quality": 3,
+   "id": 17745,
+   "subType": "Wands",
+   "stats": {
+    "damage per second": 50,
+    "Stamina": 5,
+    "ITEM_MOD_NATURE_RESISTANCE_SHORT": 5,
+    "Spell Power": 5,
+    "Nature Resistance": 5
+   }
+  },
+  "tabard": {
+   "name": "Farholde Keep Tabard",
+   "quality": 1,
+   "id": 275042,
+   "subType": "Miscellaneous"
+  }
+ },
+ "identity": {
+  "class": "Mage",
+  "faction": "Alliance",
+  "guild": "Chosen",
+  "isOutdated": false,
+  "lastUpdated": "2026-12-02T22:31:31Z",
+  "level": 50,
+  "name": "Douglas Falcon",
+  "givenName": "Douglas",
+  "surname": "Falcon",
+  "nameComplete": true,
+  "race": "Human",
+  "region": "us",
+  "ruleset": "Normal",
+  "slug": "douglas-falcon",
+  "specsByPoints": [
+   {
+    "name": "Arcane",
+    "points": 30
+   },
+   {
+    "name": "Fire",
+    "points": 12
+   },
+   {
+    "name": "Frost",
+    "points": 3
+   }
+  ]
+ },
+ "professions": {
+  "Alchemy": {
+   "skillID": 171,
+   "rank": 300,
+   "maxRank": 300,
+   "group": "primaries"
+  },
+  "Enchanting": {
+   "skillID": 333,
+   "rank": 187,
+   "maxRank": 225,
+   "group": "primaries"
+  },
+  "First Aid": {
+   "skillID": 129,
+   "rank": 183,
+   "maxRank": 225,
+   "group": "secondaries"
+  },
+  "Fishing": {
+   "skillID": 356,
+   "rank": 211,
+   "maxRank": 225,
+   "group": "secondaries"
+  },
+  "Cooking": {
+   "skillID": 185,
+   "rank": 250,
+   "maxRank": 300,
+   "group": "secondaries"
+  },
+  "Swords": {
+   "skillID": 43,
+   "rank": 1,
+   "maxRank": 250,
+   "group": "weapon"
+  },
+  "Daggers": {
+   "skillID": 173,
+   "rank": 113,
+   "maxRank": 250,
+   "group": "weapon"
+  },
+  "Staves": {
+   "skillID": 136,
+   "rank": 141,
+   "maxRank": 250,
+   "group": "weapon"
+  },
+  "Unarmed": {
+   "skillID": 162,
+   "rank": 1,
+   "maxRank": 250,
+   "group": "weapon"
+  },
+  "Defense": {
+   "skillID": 95,
+   "rank": 232,
+   "maxRank": 250,
+   "group": "weapon"
+  }
+ },
+ "source": "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/douglas-falcon",
+ "specs": [
+  {
+   "blizzardActiveFlag": true,
+   "name": "Arcane",
+   "points": 30,
+   "talents": []
+  },
+  {
+   "blizzardActiveFlag": true,
+   "name": "Fire",
+   "points": 12,
+   "talents": []
+  },
+  {
+   "blizzardActiveFlag": true,
+   "name": "Frost",
+   "points": 3,
+   "talents": []
+  }
+ ]
+}

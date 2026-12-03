@@ -1,0 +1,177 @@
+{
+ "captured_at_et": "2026-12-02T16:12:34-05:00",
+ "gear": {
+  "shirt": {
+   "name": "id 271669 (name unresolved)",
+   "quality": null,
+   "id": 271669
+  },
+  "chest": {
+   "name": "id 263410 (name unresolved)",
+   "quality": null,
+   "id": 263410
+  },
+  "leg": {
+   "name": "id 271672 (name unresolved)",
+   "quality": null,
+   "id": 271672
+  },
+  "foot": {
+   "name": "id 257257 (name unresolved)",
+   "quality": null,
+   "id": 257257
+  },
+  "rightFinger": {
+   "name": "id 264908 (name unresolved)",
+   "quality": null,
+   "id": 264908
+  },
+  "back": {
+   "name": "id 257277 (name unresolved)",
+   "quality": null,
+   "id": 257277
+  },
+  "weapon": {
+   "name": "id 258882 (name unresolved)",
+   "quality": null,
+   "id": 258882
+  }
+ },
+ "identity": {
+  "class": "Warrior",
+  "faction": "Alliance",
+  "guild": null,
+  "isOutdated": false,
+  "lastUpdated": "2026-12-02T21:12:34Z",
+  "level": 6,
+  "name": "Money Bananastand",
+  "givenName": "Money",
+  "surname": "Bananastand",
+  "nameComplete": true,
+  "race": "High Order Skyborne",
+  "region": "us",
+  "ruleset": "Normal",
+  "slug": "money-bananastand",
+  "specsByPoints": [
+   {
+    "name": "Arms",
+    "points": 0
+   },
+   {
+    "name": "Fury",
+    "points": 0
+   },
+   {
+    "name": "Protection",
+    "points": 0
+   }
+  ]
+ },
+ "professions": {
+  "Herbalism": {
+   "skillID": 182,
+   "rank": 3,
+   "maxRank": 75,
+   "group": "primaries"
+  },
+  "Mining": {
+   "skillID": 186,
+   "rank": 11,
+   "maxRank": 75,
+   "group": "primaries"
+  },
+  "First Aid": {
+   "skillID": 129,
+   "rank": 1,
+   "maxRank": 75,
+   "group": "secondaries"
+  },
+  "Fishing": {
+   "skillID": 356,
+   "rank": 4,
+   "maxRank": 75,
+   "group": "secondaries"
+  },
+  "Cooking": {
+   "skillID": 185,
+   "rank": 1,
+   "maxRank": 75,
+   "group": "secondaries"
+  },
+  "Swords": {
+   "skillID": 43,
+   "rank": 19,
+   "maxRank": 30,
+   "group": "weapon"
+  },
+  "Two-Handed Swords": {
+   "skillID": 55,
+   "rank": 1,
+   "maxRank": 30,
+   "group": "weapon"
+  },
+  "Maces": {
+   "skillID": 54,
+   "rank": 1,
+   "maxRank": 30,
+   "group": "weapon"
+  },
+  "Two-Handed Maces": {
+   "skillID": 160,
+   "rank": 1,
+   "maxRank": 30,
+   "group": "weapon"
+  },
+  "Daggers": {
+   "skillID": 173,
+   "rank": 1,
+   "maxRank": 30,
+   "group": "weapon"
+  },
+  "Bows": {
+   "skillID": 45,
+   "rank": 1,
+   "maxRank": 30,
+   "group": "weapon"
+  },
+  "Thrown": {
+   "skillID": 176,
+   "rank": 1,
+   "maxRank": 30,
+   "group": "weapon"
+  },
+  "Unarmed": {
+   "skillID": 162,
+   "rank": 1,
+   "maxRank": 30,
+   "group": "weapon"
+  },
+  "Defense": {
+   "skillID": 95,
+   "rank": 21,
+   "maxRank": 30,
+   "group": "weapon"
+  }
+ },
+ "source": "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/money-bananastand",
+ "specs": [
+  {
+   "blizzardActiveFlag": true,
+   "name": "Arms",
+   "points": 0,
+   "talents": []
+  },
+  {
+   "blizzardActiveFlag": true,
+   "name": "Fury",
+   "points": 0,
+   "talents": []
+  },
+  {
+   "blizzardActiveFlag": true,
+   "name": "Protection",
+   "points": 0,
+   "talents": []
+  }
+ ]
+}
