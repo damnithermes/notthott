@@ -40,7 +40,7 @@
  "identity": {
   "class": "Warrior",
   "faction": "Alliance",
-  "guild": null,
+  "guild": "Chosen",
   "isOutdated": false,
   "lastUpdated": "2026-12-02T21:12:34Z",
   "level": 6,

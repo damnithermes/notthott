@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-02T22:36:51Z",
+  "generated": "2026-12-03T03:29:13Z",
   "source": "wow-sync/router/scripts/wow_character_sync.py",
   "note": "Generated from wow-character/<slug>/ (armory identity + completed-quests). Do not hand-edit: re-run the importer, or `--roster` to rebuild from disk.",
   "count": 6,
@@ -19,14 +19,14 @@
       "region": "us",
       "ruleset": "Normal",
       "quests_source": "hermesaddon",
-      "completed": 624,
-      "resolved": 622,
+      "completed": 632,
+      "resolved": 630,
       "unresolved": [
         98289,
         99582
       ],
       "folder": "wow-character/douglas-falcon",
-      "lastsynced": "2026-12-02T22:36:51Z"
+      "lastsynced": "2026-12-03T03:29:13Z"
     },
     {
       "slug": "elan-sleazebagano",
@@ -47,7 +47,7 @@
       "resolved": 0,
       "unresolved": [],
       "folder": "wow-character/elan-sleazebagano",
-      "lastsynced": "2026-12-02T22:36:51Z"
+      "lastsynced": "2026-12-03T03:29:13Z"
     },
     {
       "slug": "internal-cooldown",
@@ -68,7 +68,7 @@
       "resolved": 3,
       "unresolved": [],
       "folder": "wow-character/internal-cooldown",
-      "lastsynced": "2026-12-02T22:36:51Z"
+      "lastsynced": "2026-12-03T03:29:13Z"
     },
     {
       "slug": "money-bananastand",
@@ -81,7 +81,7 @@
       "race": "High Order Skyborne",
       "level": 6,
       "faction": "Alliance",
-      "guild": null,
+      "guild": "Chosen",
       "region": "us",
       "ruleset": "Normal",
       "quests_source": "hermesaddon",
@@ -93,7 +93,7 @@
         99582
       ],
       "folder": "wow-character/money-bananastand",
-      "lastsynced": "2026-12-02T22:36:51Z"
+      "lastsynced": "2026-12-03T03:29:13Z"
     },
     {
       "slug": "saint-durgen",
@@ -135,7 +135,7 @@
       "resolved": 0,
       "unresolved": [],
       "folder": "wow-character/say-vandelay",
-      "lastsynced": "2026-12-02T22:36:51Z"
+      "lastsynced": "2026-12-03T03:29:13Z"
     }
   ]
 }

@@ -1,9 +1,9 @@
 {
  "character": "Douglas-6796",
  "captured_from": "HermesAddon.lua dump",
- "completed_count": 622,
+ "completed_count": 624,
  "ignored_values": 0,
- "resolved": 620,
+ "resolved": 622,
  "unresolved_ids": [
   98289,
   99582
@@ -2070,6 +2070,20 @@
   {
    "id": 3844,
    "name": "It's a Secret to Everybody",
+   "level": 52,
+   "zone": 1449,
+   "route_note": ""
+  },
+  {
+   "id": 3881,
+   "name": "Expedition Salvation",
+   "level": 53,
+   "zone": 1449,
+   "route_note": ""
+  },
+  {
+   "id": 3883,
+   "name": "Alien Ecology",
    "level": 52,
    "zone": 1449,
    "route_note": ""

@@ -1,6 +1,6 @@
 # Say Vandelay — character-state availability report
 
-Retrieved 2026-12-02 from `HermesAddon-36.lua` (dump block `Say-6796`), captured 2026-12-02 20:55:41Z. All timestamps below are UTC; ET = UTC−5. Character slug: `say-vandelay`, US Forever, Normal ruleset.
+Retrieved 2026-12-03 from `HermesAddon-37.lua` (dump block `Say-6796`), captured 2026-12-02 20:55:41Z. All timestamps below are UTC; ET = UTC−5. Character slug: `say-vandelay`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |

@@ -1,9 +1,9 @@
 {
  "character": "Douglas-6796",
  "captured_from": "HermesAddon.lua dump",
- "completed_count": 624,
+ "completed_count": 632,
  "ignored_values": 0,
- "resolved": 622,
+ "resolved": 630,
  "unresolved_ids": [
   98289,
   99582
@@ -2145,8 +2145,36 @@
    "route_note": ""
   },
   {
+   "id": 4243,
+   "name": "Chasing A-Me 01",
+   "level": 53,
+   "zone": 1449,
+   "route_note": ""
+  },
+  {
    "id": 4284,
    "name": "Crystals of Power",
+   "level": 53,
+   "zone": 1449,
+   "route_note": ""
+  },
+  {
+   "id": 4285,
+   "name": "The Northern Pylon",
+   "level": 53,
+   "zone": 1449,
+   "route_note": ""
+  },
+  {
+   "id": 4287,
+   "name": "The Eastern Pylon",
+   "level": 53,
+   "zone": 1449,
+   "route_note": ""
+  },
+  {
+   "id": 4288,
+   "name": "The Western Pylon",
    "level": 53,
    "zone": 1449,
    "route_note": ""
@@ -2170,6 +2198,20 @@
    "name": "The Scent of Lar'korwi",
    "level": 53,
    "zone": 1446,
+   "route_note": ""
+  },
+  {
+   "id": 4301,
+   "name": "The Mighty U'cha",
+   "level": 55,
+   "zone": 1446,
+   "route_note": ""
+  },
+  {
+   "id": 4321,
+   "name": "Making Sense of It",
+   "level": 53,
+   "zone": 1449,
    "route_note": ""
   },
   {
@@ -2198,6 +2240,20 @@
    "name": "March of the Silithid",
    "level": 53,
    "zone": 1438,
+   "route_note": ""
+  },
+  {
+   "id": 4496,
+   "name": "Bungle in the Jungle",
+   "level": 53,
+   "zone": 1446,
+   "route_note": ""
+  },
+  {
+   "id": 4501,
+   "name": "Beware of Pterrordax",
+   "level": 55,
+   "zone": 1449,
    "route_note": ""
   },
   {

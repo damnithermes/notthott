@@ -28,6 +28,9 @@ jobs:
       - name: Golden draft passes the checker
         run: python wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/tests/golden/douglas-falcon
 
+      - name: Turn-in zones resolve (regression for trusting quest.zone)
+        run: python wow-leveling/router/scripts/quest_endpoints.py --self-test
+
   # Known red: 13 scripts still carry literal /home/ paths. The sweep that fixes
   # them is the next task; until it lands this job reports without blocking, so a
   # real regression in the pipeline job above stays visible.
