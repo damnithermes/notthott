@@ -50,6 +50,10 @@ An unknown schema id or block kind raises. Dumping raw JSON is not a fallback.
 
 ## Routes and refusals (phases 0-2)
 
+`CAPABILITIES.md` in this directory is the authoritative inventory of what a
+visit can reach, shipped or not. The table below is the route grammar for the
+shipped ones; it does not claim to be complete.
+
 | Route | Status | Shape |
 |---|---|---|
 | `GET /` | 200 | `search-results` with no term |

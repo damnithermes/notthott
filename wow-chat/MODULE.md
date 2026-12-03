@@ -18,6 +18,8 @@ in this module yet.
 - `view.py` — `(schema_id, document)` → blocks. An unmapped schema id raises.
 - `render/html.py` — blocks → HTML. An unmapped block kind raises.
 - `server.py` — the only file that knows a URL. Stdlib `http.server`.
+- `CAPABILITIES.md` — every capability a visit can reach, with its schema id,
+  route and honest status. `testing/capability_gate.py` is why it stays true.
 - `static/` — CSS and the hover tooltip.
 - `lab/chat/DESIGN.md` (repository root) is the design.
 
@@ -66,6 +68,17 @@ python3 testing/chat_gates.py                 # all cases, then the fingerprint
 python3 testing/chat_gates.py --self-test     # plants four defects; each must fail
 python3 testing/chat_gates.py --live          # additionally searches the live DB
 python3 testing/chat_gates.py --write-golden  # deliberate golden change only
+```
+
+`testing/capability_gate.py` is the module's coverage gate and a separate file
+from `chat_gates.py` on purpose: chat_gates exercises this module against its
+fixture, while capability coverage is a repository-level claim that spans
+modules and discovers `wow-*` directories at the root. Different input,
+different owner, one green line in CI.
+
+```bash
+python3 testing/capability_gate.py              # manifest rows → schema id + route
+python3 testing/capability_gate.py --self-test  # five planted defects must fail
 ```
 
 `testing/portability.py` scans this directory like any pipeline module; the

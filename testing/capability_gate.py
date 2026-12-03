@@ -1,0 +1,423 @@
+#!/usr/bin/env python3
+"""capability_gate.py — the manifest gate for what a visit can reach.
+
+`wow-chat/CAPABILITIES.md` is the only enumeration of the capabilities the site
+serves. This gate is why it stays true:
+
+  manifest-parses    the six-column capability matrix exists with a real row in it
+  module-coverage    every wow-* directory at the repository root is a matrix row
+                     or a declared non-capability, and every module named exists
+  entry-points       every .py path a row names exists in this tree
+  shipped-coverage   a `shipped` row names a schema id in view.SCHEMAS, and its
+                     route answers 200 with that schema id (probed, not trusted)
+  schema-orphans     every non-infrastructure schema id in SCHEMAS is claimed by
+                     a shipped row, so a page cannot appear with no capability
+  not-yet-cards      a `not-yet` row names the card id that will build it
+
+A row that is neither shipped nor `not-yet` with a card id is the defect this
+file exists to catch: that is how wow-leveling dropped out of a roadmap while
+its four capabilities stayed reachable from the CLI.
+
+`--self-test` plants five defects in a throwaway tree — a schema id SCHEMAS does
+not have, a route that 404s, a `not-yet` row with no card, a whole module
+dropped from the matrix, and a schema with no capability row — and requires each
+to turn the gate red. A gate that cannot be shown to fail guards nothing.
+
+Exit 0 clean, 1 on any failure.
+
+Run: python3 testing/capability_gate.py
+     python3 testing/capability_gate.py --self-test
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import parse_qs
+
+ROOT = Path(__file__).resolve().parents[1]
+MATRIX_HEADER = ("capability", "module", "entry point", "schema id", "route", "status")
+REGISTRY_HEADER = ("module", "why it is not a capability")
+INFRASTRUCTURE_SCHEMAS = {"not-found", "unavailable"}
+MINIMUM_ROWS = 9
+CARD_ID = re.compile(r"\bt_[0-9a-f]{8}\b")
+PY_PATH = re.compile(r"[A-Za-z0-9_./-]+\.py")
+PLACEHOLDER = re.compile(r"\{(\w+)\}")
+# Fixture values the probe substitutes for route templates. They resolve against
+# the committed chat-read-model fixture, which is what CI has.
+PROBES = {"id": "868", "q": "thunder"}
+
+
+# ---------------------------------------------------------------- parsing
+
+def _cells(line):
+    return [cell.strip().strip("`").strip() for cell in line.strip().strip("|").split("|")]
+
+
+def parse_tables(text):
+    """Every markdown table in the file, as (header, rows)."""
+    tables = []
+    lines = text.splitlines()
+    index = 0
+    while index < len(lines):
+        if not lines[index].strip().startswith("|"):
+            index += 1
+            continue
+        block = []
+        while index < len(lines) and lines[index].strip().startswith("|"):
+            block.append(lines[index])
+            index += 1
+        if len(block) < 2 or not set(block[1].replace("|", "").replace(" ", "")) <= {"-", ":"}:
+            continue
+        tables.append((_cells(block[0]), [_cells(row) for row in block[2:]]))
+    return tables
+
+
+def find_table(tables, header, kind):
+    for candidate, rows in tables:
+        if tuple(candidate) == header:
+            return rows
+    raise SystemExit(
+        f"FAIL manifest-parses: no {kind} table with header "
+        f"{' | '.join(header)!r}"
+    )
+
+
+# ---------------------------------------------------------------- probing
+
+def probe_route(server, view, route, read_db):
+    """Substitute probe values, call the real router, record the schema used."""
+    unknown = sorted({name for name in PLACEHOLDER.findall(route) if name not in PROBES})
+    if unknown:
+        return {"error": f"unknown route placeholder(s) {unknown}"}
+    path, _, query_text = route.partition("?")
+    for name, value in PROBES.items():
+        path = path.replace("{" + name + "}", value)
+        query_text = query_text.replace("{" + name + "}", value)
+    seen = []
+    original = view.blocks
+
+    def recorder(schema_id, document):
+        seen.append(schema_id)
+        return original(schema_id, document)
+
+    view.blocks = recorder
+    try:
+        status, _, body, _ = server.respond(path, parse_qs(query_text, keep_blank_values=True),
+                                            read_db, read_db)
+    finally:
+        view.blocks = original
+    return {"status": status, "schemas": seen, "body": body}
+
+
+# ---------------------------------------------------------------- checks
+
+def check_manifest_parses(ctx, matrix):
+    failures = []
+    if len(matrix) < MINIMUM_ROWS:
+        failures.append(f"{len(matrix)} row(s); the manifest documents at least "
+                        f"{MINIMUM_ROWS} reachable capabilities")
+    for row in matrix:
+        if len(row) != len(MATRIX_HEADER):
+            failures.append(f"row {row[:2]!r} has {len(row)} cells, expected "
+                            f"{len(MATRIX_HEADER)}")
+            continue
+        if not all(row):
+            failures.append(f"row {row[0]!r} has an empty cell")
+    return failures
+
+
+def _gitignored(root, name):
+    """True when `name` is excluded by .gitignore, so a checkout will not have it.
+
+    `wow-client/` is a local copy of the game client's data folder: it exists on
+    the operator's machine and never in CI. A manifest that documents it is
+    correct; a manifest that names a typo is not, and a typo is not gitignored.
+    """
+    # A pattern written `wow-client/` only matches a *directory*, and git cannot
+    # tell that a path which is absent from this checkout is one. Probe both forms.
+    for candidate in (name, name + "/"):
+        try:
+            done = subprocess.run(["git", "check-ignore", "-q", candidate],
+                                  cwd=str(root), capture_output=True)
+        except OSError:
+            return False
+        if done.returncode == 0:
+            return True
+    return False
+
+
+def check_module_coverage(ctx, matrix, registry):
+    failures = []
+    modules = {row[1] for row in matrix if len(row) == len(MATRIX_HEADER)}
+    modules |= {row[0] for row in registry if row}
+    on_disk = sorted(path.name for path in ctx["root"].iterdir()
+                     if path.is_dir() and path.name.startswith("wow-"))
+    for name in on_disk:
+        if name not in modules:
+            failures.append(f"{name}/ is reachable from nothing: it is neither a "
+                            "capability row nor a declared non-capability")
+    for name in sorted(modules):
+        if (ctx["root"] / name).is_dir():
+            continue
+        if _gitignored(ctx["root"], name):
+            continue          # declared, and legitimately absent from a checkout
+        failures.append(f"manifest names {name!r}, which does not exist at the root "
+                        "and is not gitignored (a typo, or a module that was deleted)")
+    return failures
+
+
+def check_entry_points(ctx, matrix):
+    failures = []
+    for row in matrix:
+        if len(row) != len(MATRIX_HEADER):
+            continue
+        for token in PY_PATH.findall(row[2]):
+            if not (ctx["root"] / token).is_file():
+                failures.append(f"{row[0]!r} names {token!r}, which is not a file")
+    return failures
+
+
+def check_not_yet_cards(matrix):
+    failures = []
+    for row in matrix:
+        if len(row) != len(MATRIX_HEADER):
+            continue
+        status = row[5]
+        if status == "shipped" or status.startswith("not-yet"):
+            if status.startswith("not-yet") and not CARD_ID.search(status):
+                failures.append(f"{row[0]!r} is not-yet with no card id")
+            continue
+        failures.append(f"{row[0]!r} status {status!r} is neither shipped nor not-yet")
+    return failures
+
+
+def check_shipped_coverage(ctx, matrix):
+    failures = []
+    for row in matrix:
+        if len(row) != len(MATRIX_HEADER) or row[5] != "shipped":
+            continue
+        capability, _module, _entry, schema_id, route, _status = row
+        if schema_id not in ctx["view"].SCHEMAS:
+            failures.append(f"{capability!r} names schema {schema_id!r}, which "
+                            "view.SCHEMAS does not have")
+            continue
+        result = probe_route(ctx["server"], ctx["view"], route, ctx["read_db"])
+        if "error" in result:
+            failures.append(f"{capability!r} route {route!r}: {result['error']}")
+            continue
+        if result["status"] != 200:
+            failures.append(f"{capability!r} route {route!r} answers "
+                            f"{result['status']}, not 200")
+            continue
+        if schema_id not in result["schemas"]:
+            failures.append(f"{capability!r} route {route!r} renders "
+                            f"{result['schemas']}, not {schema_id!r}")
+    return failures
+
+
+def check_schema_orphans(ctx, matrix):
+    failures = []
+    shipped = {row[3] for row in matrix
+               if len(row) == len(MATRIX_HEADER) and row[5] == "shipped"}
+    orphans = sorted(set(ctx["view"].SCHEMAS) - INFRASTRUCTURE_SCHEMAS - shipped)
+    for schema_id in orphans:
+        failures.append(f"schema {schema_id!r} is in SCHEMAS with no shipped row")
+    return failures
+
+
+def run_checks(ctx):
+    text = ctx["manifest"].read_text(encoding="utf-8")
+    tables = parse_tables(text)
+    matrix = find_table(tables, MATRIX_HEADER, "capability matrix")
+    registry = find_table(tables, REGISTRY_HEADER, "non-capability registry")
+    return (
+        ("manifest-parses", check_manifest_parses(ctx, matrix)),
+        ("module-coverage", check_module_coverage(ctx, matrix, registry)),
+        ("entry-points", check_entry_points(ctx, matrix)),
+        ("not-yet-cards", check_not_yet_cards(matrix)),
+        ("shipped-coverage", check_shipped_coverage(ctx, matrix)),
+        ("schema-orphans", check_schema_orphans(ctx, matrix)),
+    )
+
+
+def load_context(root, manifest, module_dir, fixture):
+    root = Path(root).resolve()
+    module_dir = Path(module_dir).resolve()
+    sys.path.insert(0, str(module_dir))
+    import server  # noqa: E402
+    import view  # noqa: E402
+    return {
+        "root": root,
+        "manifest": Path(manifest).resolve(),
+        "fixture": Path(fixture).resolve(),
+        "read_db": Path(fixture).resolve() / "read.db",
+        "server": server,
+        "view": view,
+    }
+
+
+# ---------------------------------------------------------------- self-test
+
+OTHER_MODULES = ("wow-sync", "wow-leveling", "wow-auction", "wow-character",
+                 "wow-assistant", "wow-client")
+
+
+def _build_tree(base):
+    """A throwaway root: a copy of wow-chat and the manifest, neighbours linked."""
+    root = base / "root"
+    root.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(ROOT / "wow-chat", root / "wow-chat",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copyfile(ROOT / "wow-chat" / "CAPABILITIES.md",
+                    root / "wow-chat" / "CAPABILITIES.md")
+    for name in OTHER_MODULES:
+        if (ROOT / name).is_dir():
+            (root / name).symlink_to(ROOT / name, target_is_directory=True)
+    (root / "testing").symlink_to(ROOT / "testing", target_is_directory=True)
+    # The gate asks git whether a declared-but-absent module is gitignored, so a
+    # fixture root has to answer that question the way the real checkout does.
+    shutil.copyfile(ROOT / ".gitignore", root / ".gitignore")
+    subprocess.run(["git", "init", "-q"], cwd=str(root), capture_output=True)
+    return root
+
+
+def _plant(root, filename, old, new):
+    path = root / filename
+    text = path.read_text(encoding="utf-8")
+    if old not in text:
+        raise SystemExit(f"self-test: cannot plant defect, {filename} changed: {old!r}")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8", newline="")
+
+
+def _drop_rows(root, filename, needle):
+    path = root / filename
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    kept = [line for line in lines if needle not in line]
+    if len(kept) == len(lines):
+        raise SystemExit(f"self-test: cannot plant defect, no row matching {needle!r}")
+    path.write_text("".join(kept), encoding="utf-8", newline="")
+
+
+def _run_child(root):
+    command = [sys.executable, str(Path(__file__).resolve()), "--root", str(root)]
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+    return result.returncode, result.stdout + result.stderr
+
+
+def _expect_red(label, root, case):
+    code, output = _run_child(root)
+    if code == 0:
+        print(f"FAIL {label}: exit 0, the gate did not catch it")
+        print(output.strip()[:800])
+        return 1
+    if f"FAIL {case}" not in output:
+        print(f"FAIL {label}: red for the wrong reason, {case!r} did not fail")
+        print(output.strip()[:800])
+        return 1
+    print(f"PASS {label}: {case} went red")
+    return 0
+
+
+def self_test():
+    failures = 0
+    with tempfile.TemporaryDirectory(prefix="capability-gate-selftest-") as tmp:
+        tmp = Path(tmp)
+
+        clean = _build_tree(tmp / "clean")
+        code, output = _run_child(clean)
+        if code != 0:
+            print("FAIL clean-tree: the unmodified manifest does not pass")
+            print(output.strip()[:800])
+            failures += 1
+        else:
+            print("PASS clean-tree: the unmodified manifest passes")
+
+        # 1. A schema id SCHEMAS does not have.
+        root = _build_tree(tmp / "schema")
+        _plant(root, "wow-chat/CAPABILITIES.md", "| `item-page` |", "| `item-page-typo` |")
+        failures += _expect_red("schema-id-canary", root, "shipped-coverage")
+
+        # 2. A shipped route that does not answer with its schema.
+        root = _build_tree(tmp / "route")
+        _plant(root, "wow-chat/CAPABILITIES.md", "| `/item/{id}` | shipped |",
+               "| `/item/{id}/nope` | shipped |")
+        failures += _expect_red("route-canary", root, "shipped-coverage")
+
+        # 3. A not-yet row with no card id.
+        root = _build_tree(tmp / "card")
+        _plant(root, "wow-chat/CAPABILITIES.md",
+               "| — | — | not-yet (t_33a40b9a) |", "| — | — | not-yet |")
+        failures += _expect_red("card-canary", root, "not-yet-cards")
+
+        # 4. A whole module dropped: the wow-leveling rows are gone.
+        root = _build_tree(tmp / "module")
+        _drop_rows(root, "wow-chat/CAPABILITIES.md", "| wow-leveling |")
+        failures += _expect_red("module-canary", root, "module-coverage")
+
+        # 4b. A declared module that does not exist and is not gitignored: a typo,
+        #     or a module someone deleted. Only gitignored trees (`wow-client/`) may
+        #     be declared while absent from a checkout, so this must not pass.
+        root = _build_tree(tmp / "typo")
+        _plant(root, "wow-chat/CAPABILITIES.md",
+               "| wow-assistant |",
+               "| wow-typo-probe | Not a module at all. |\n| wow-assistant |")
+        failures += _expect_red("typo-canary", root, "module-coverage")
+
+        # 5. A schema with no shipped capability row.
+        root = _build_tree(tmp / "orphan")
+        _plant(root, "wow-chat/view.py", '    "unavailable": unavailable,\n',
+               '    "unavailable": unavailable,\n    "orphan-page": unavailable,\n')
+        failures += _expect_red("orphan-canary", root, "schema-orphans")
+
+    if failures:
+        print(f"FAIL self-test: {failures} canary/canaries not caught")
+        return 1
+    print("PASS self-test: every planted defect turned the gate red")
+    return 0
+
+
+# ---------------------------------------------------------------- runner
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description="Gate the wow-chat capability manifest.")
+    parser.add_argument("--root", default=str(ROOT))
+    parser.add_argument("--manifest", default="", help="default: <root>/wow-chat/CAPABILITIES.md")
+    parser.add_argument("--module-dir", default="", help="default: <root>/wow-chat")
+    parser.add_argument("--fixture", default="", help="default: <root>/testing/fixtures/chat-read-model")
+    parser.add_argument("--self-test", action="store_true")
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    if args.self_test:
+        return self_test()
+    root = Path(args.root).resolve()
+    manifest = args.manifest or str(root / "wow-chat" / "CAPABILITIES.md")
+    module_dir = args.module_dir or str(root / "wow-chat")
+    fixture = args.fixture or str(root / "testing" / "fixtures" / "chat-read-model")
+    ctx = load_context(root, manifest, module_dir, fixture)
+
+    failures = 0
+    for case, problems in run_checks(ctx):
+        if problems:
+            failures += len(problems)
+            for problem in problems:
+                print(f"FAIL {case}: {problem}")
+        else:
+            print(f"PASS {case}")
+    if failures:
+        print(f"FAIL — {failures} capability manifest problem(s)")
+        return 1
+    print(f"PASS — every reachable capability resolves to a schema id and a route "
+          f"({ctx['manifest'].name})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

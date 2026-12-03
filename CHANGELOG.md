@@ -10,6 +10,17 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
 
 ### Added
 
+- Capability inventory: `wow-chat/CAPABILITIES.md` enumerates every
+  capability a visit can reach — the module that owns it, its entry point, the
+  schema id and route that answer it, and an honest `shipped` / `not-yet` status
+  with the card id for anything unbuilt. `testing/capability_gate.py` enforces
+  it in CI: every `wow-*` directory at the root must be a capability row or a
+  declared non-capability, every shipped row's route is probed for a 200 that
+  renders the named schema, every non-infrastructure schema needs a row, and a
+  `not-yet` row needs a card. The phase-2 roadmap had silently dropped
+  `wow-leveling`, which owns four of the ten rows; a new module now turns CI red
+  until it is accounted for. Five planted defects in `--self-test`, wired into
+  CI in 0.5 s.
 - `lab/auction/` — a torture harness for the auction module (#34). `forge.py`
   generates 14 seeded snapshots into fake install roots: empty reagent books,
   one-unit books, penny walls, doubling ladders, zero-quantity rows, zero-price

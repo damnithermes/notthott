@@ -1,0 +1,77 @@
+# CAPABILITIES — what a visit can reach
+
+This file is the enumeration the repository was missing. A phase-2 roadmap named
+the site, the auction and identity, and forgot `wow-leveling` — which owns four
+of the capabilities below. Nothing enumerated what a visit could reach, so every
+roadmap and every handler set was free to forget a module on its own.
+
+`testing/capability_gate.py` reads this file and fails CI when a row's schema id
+is not in `view.py` `SCHEMAS`, when a row's route does not answer with that
+schema, when a `not-yet` row carries no card id, and when a module at the
+repository root is accounted for nowhere in this file. The manifest is the
+source of truth; the gate is the reason it stays true.
+
+Columns:
+
+- `capability` — what a visitor asks for, in their words.
+- `module` — the module that owns the logic. Not the surface.
+- `entry point` — the script or seam the capability is reached through, as a
+  repo-relative path. `wow-chat` is the surface for every shipped row: the
+  `route` and `schema id` columns are its contract.
+- `schema id` — the `view.py` `SCHEMAS` key that draws the answer.
+- `route` — the `server.py` URL that reaches it. `{id}` and `{q}` are probes,
+  not literals; the gate substitutes a fixture value.
+- `status` — `shipped`, or `not-yet` plus the card that will build it. A
+  `not-yet` row has no schema id and no route, and says nothing else.
+
+## Capability matrix
+
+| capability | module | entry point | schema id | route | status |
+|---|---|---|---|---|---|
+| search items, quests and NPCs | wow-sync | `wow-sync/router/scripts/wow_read_build.py` builds the read model the search reads | `search-results` | `/search?q={q}` | shipped |
+| item detail — stats, drops, vendors, quests, crafted | wow-chat | `wow-chat/search.py` item() and item_sources() over wow_forever.db | `item-page` | `/item/{id}` | shipped |
+| item hover card | wow-chat | `wow-chat/view.py` item_tooltip() over the same item document | `item-tooltip` | `/item/{id}/tooltip` | shipped |
+| leveling chain, "what next at 43" | wow-leveling | `wow-leveling/router/scripts/char_guide.py` | — | — | not-yet (t_33a40b9a) |
+| turn-in locations | wow-leveling | `wow-leveling/router/scripts/quest_endpoints.py` | — | — | not-yet (t_33a40b9a) |
+| route and open quests by level | wow-leveling | `wow-leveling/router/scripts/gps/forge_plan.py`, `wow-leveling/router/scripts/gps/next_open_quests.py` | — | — | not-yet (t_33a40b9a) |
+| purse plan, "what should I craft with 500g" | wow-auction | `wow-auction/router/scripts/auction_plan.py` | — | — | not-yet (t_3ab11394) |
+| per-craft margins | wow-auction | `wow-auction/router/scripts/all_recipe_flips.py` | — | — | not-yet (t_dded53ac) |
+| flip scan and vendor watch | wow-auction | `wow-auction/router/scripts/wow_blizzard_flip_scan.py`, `wow-auction/router/scripts/wow_vendor_watch.py` | — | — | not-yet (t_dded53ac) |
+| professions, reputations, quest log | wow-sync | `wow-sync/router/scripts/wow_character_sync.py` writes the folder; `wow-character/STATE-CONTRACT.md` defines it | — | — | not-yet (t_77ef0db2) |
+
+## Modules that are not capabilities
+
+The gate requires every `wow-*` directory at the repository root to appear in
+the matrix above or in this table. This table is not padding — it is the answer
+to "why is this module missing", recorded once instead of re-litigated per
+roadmap.
+
+| module | why it is not a capability |
+|---|---|
+| wow-character | The state contract, not a surface. `STATE-CONTRACT.md` defines the files and the importer in wow-sync writes them. No CLI of its own, no page of its own; its rows are read through the professions row above. |
+| wow-assistant | Agent tooling. It routes the modules for an agent; a visitor never reaches it. |
+| wow-client | A copy of the game client's data folder. Input to other modules, not a service. It is **gitignored**, so a checkout has no such directory — the gate allows a declared module to be absent only when `.gitignore` excludes it, and still fails on a name that is merely a typo. |
+
+## Adding a capability
+
+1. Add the row with `not-yet` and the card id, or with the real schema id and
+   route if it ships in the same change.
+2. If the row is `shipped`, add the schema id to `view.py SCHEMAS` and the route
+   to `server.py` in the same commit. The gate probes the route rather than
+   trusting the table.
+3. A new `wow-*` module at the root turns CI red until it is either a capability
+   row or a line in the table above. That is deliberate.
+
+## Notes the rows cannot carry
+
+- The armory has no quest log. A folder imported with `--armory` carries
+  `.quests-source = armory` and no quest gate until a `--dump` import fills it.
+  Any leveling or quest-log page must say so rather than render an empty list
+  as if the character had no quests.
+- `char_guide.py` shells out to `node tools/polestar.js`, so dispatching leveling
+  means the host runs Node and has the polestar checkout. `quest_endpoints.py`
+  and `gps/next_open_quests.py` are the Python-only subset.
+- Alliance Normal house 111 is one operator's economy, not a constraint on the
+  tool. Route handlers must keep market identity in settings, never literals.
+- A capability is not shipped because a module's CLI can answer it. It is
+  shipped when a visitor's route returns the schema above.

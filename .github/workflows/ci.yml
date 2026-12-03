@@ -108,6 +108,18 @@ jobs:
           python testing/chat_gates.py --self-test
           python testing/chat_gates.py
 
+      # The capability manifest is the only enumeration of what a visit can
+      # reach, so the gate owns two claims chat_gates cannot: every wow-* module
+      # at the root is either a capability row or a declared non-capability
+      # (wow-leveling was silently dropped from a roadmap), and every shipped
+      # row's route is probed against view.SCHEMAS rather than trusted. Its
+      # self-test plants a schema id SCHEMAS lacks, a route that 404s, a
+      # not-yet row with no card, a dropped module and an orphaned schema.
+      - name: "Capability manifest: every reachable capability has a schema and a route"
+        run: |
+          python testing/capability_gate.py --self-test
+          python testing/capability_gate.py
+
   # Static hygiene scan of a tree that has to run where it lands. Blocking:
   # AGENTS.md makes it a release requirement, and a gate that reports without
   # failing guards nothing (#1). The self-test plants one defect per check and

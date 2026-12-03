@@ -29,12 +29,19 @@ repository root). Override with `--read-db` and `--db`.
 - **Tooltip** — `/item/<id>/tooltip` returns the card as an HTML fragment; the
   page's JavaScript fetches it on hover or focus. Same renderer as the page.
 
+What a visitor does *not* get yet is written down too: `CAPABILITIES.md` lists
+every capability the modules can already answer and marks the ones with no route
+as `not-yet` beside the card that will build them.
+
 ## Gate
 
 ```bash
 python3 testing/chat_gates.py --self-test   # four planted defects must fail
 python3 testing/chat_gates.py               # search join, view, golden item page
 python3 testing/chat_gates.py --live        # optional: search the live read model
+
+python3 testing/capability_gate.py --self-test  # five planted defects must fail
+python3 testing/capability_gate.py              # manifest → schema id + route
 ```
 
 The golden page is `testing/fixtures/chat-read-model/golden/item-868.html`.
