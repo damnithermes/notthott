@@ -5,7 +5,8 @@ under `wow-character/<slug>/`, and what a consumer may rely on. Written for the
 leveling pipeline (`wow-leveling/router/scripts/char_guide.py`) first; any other
 consumer reads the same rules.
 
-Applies from toolchain `0.2` (addon `0.23.1`). The dump's own schema is a
+Applies from toolchain `0.2` (addon `0.23.1`). Toolchain `0.4` adds the
+reputation document. The dump's own schema is a
 different contract and is not described here.
 
 **This document describes the exported files, not the storage behind them.**
@@ -27,6 +28,7 @@ The roster of every imported character is `wow-sync/router/characters.json`.
 | file | required | content |
 |---|---|---|
 | `<given>-completed-quests.json` | dump-backed only | quest document, below. Prefix is the slug's first token |
+| `<given>-reputations.json` | no | reputation document, below. Same prefix. Written when the dump carried a reputation table |
 | `<given>-completed-quests.json.prev` | no | previous quest document, written when the quest set changed |
 | `.unresolved-quests` | yes | one quest id per line, empty file when none |
 | `.quests-source` | no | `hermesaddon` or `armory`. Written by the import that wrote the quest file, so **absence means "unknown", not "armory"** |
@@ -35,8 +37,9 @@ The roster of every imported character is `wow-sync/router/characters.json`.
 | `wow-armory-<slug>.log` | yes | one provenance line: dump name, dump key, capture time |
 | `<SLUG>-STATE-REPORT.md` | yes | human-facing report. **Never parse it** |
 
-An armory-only character (no dump ever imported) has no quest document and no
-`.unresolved-quests`, and its `.quests-source` says `armory`.
+An armory-only character (no dump ever imported) has no quest document, no
+`.unresolved-quests` and no reputation document, and its `.quests-source` says
+`armory`.
 
 ## Quest document
 
@@ -57,6 +60,49 @@ Invariants:
 
 A character with an empty quest log is valid state, not a broken one: fresh
 characters have no completed quests.
+
+## Reputation document
+
+The dump's own reputation table, persisted so a consumer never has to parse the
+state report. A mapping keyed by faction name; each value is the dump's record:
+
+```json
+{
+ "Ironforge": {"name": "Ironforge", "standing": "Friendly", "value": 8888, "ceiling": 9000, "floor": 3000},
+ "Stormwind": {"name": "Stormwind", "standing": "Honored", "value": 16913, "ceiling": 21000, "floor": 9000}
+}
+```
+
+`name` repeats the key because a consumer accepts this table dict-keyed or as a
+list of the same records. `floor` is copied when the capture has it; no other
+key is written.
+
+Invariants:
+
+- `standing` is one of `Hated`, `Hostile`, `Unfriendly`, `Neutral`, `Friendly`,
+  `Honored`, `Revered`, `Exalted`. A standing outside that list is kept verbatim
+  rather than dropped: a newer client's tier is data, not a parse failure, and a
+  consumer sorts what it does not recognise last.
+- `value` and `ceiling` are the client's numbers, never clamped. `value <=
+  ceiling` holds on a real capture; a violation is written as captured, so a
+  client bug stays visible instead of turning into plausible progress.
+- Keys are ordered by faction name, case-insensitively, so re-importing the same
+  dump is byte-identical.
+- A row with no usable `name`, or an entry that is not a record at all, is
+  dropped and counted in the run manifest as `reputation_dropped`. Duplicate
+  factions collapse to the last record.
+- Only `--dump` writes this file. An armory import refreshes the armory document
+  and leaves the table alone.
+- The file follows the dump that wrote it: a later dump with no `reputation`
+  section removes it, because the older table was not reconfirmed by that
+  capture. Absence is missing data, not "no reputations". An empty table writes
+  no file at all.
+
+**Not required, deliberately.** An armory-only folder has no dump to take a
+table from, and an addon build can capture a dump with the section disabled.
+Requiring the file would turn those folders into contract violations when they
+are something else: state the producer does not have. A consumer treats absence
+as unknown and says so.
 
 ## Armory document
 

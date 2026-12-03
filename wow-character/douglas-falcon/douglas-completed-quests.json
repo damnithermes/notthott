@@ -1,9 +1,9 @@
 {
  "character": "Douglas-6796",
  "captured_from": "HermesAddon.lua dump",
- "completed_count": 632,
+ "completed_count": 633,
  "ignored_values": 0,
- "resolved": 630,
+ "resolved": 631,
  "unresolved_ids": [
   98289,
   99582
@@ -2093,6 +2093,13 @@
    "name": "Williden's Journal",
    "level": 50,
    "zone": 1449,
+   "route_note": ""
+  },
+  {
+   "id": 4128,
+   "name": "Ragnar Thunderbrew",
+   "level": 55,
+   "zone": 1419,
    "route_note": ""
   },
   {

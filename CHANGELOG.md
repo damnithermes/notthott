@@ -4,11 +4,26 @@ All notable changes to the WoW Forever assistant toolchain are recorded here.
 
 The toolchain version is separate from the addon's own TOC version. Toolchain
 `0.1` ships addon `0.21.4`; toolchain `0.2` ships addon `0.23.1`; toolchain
-`0.3` ships the same addon `0.23.1`.
+`0.3` ships the same addon `0.23.1`; toolchain `0.4` persists the dump's
+reputation table (a state-contract change).
 
 ## [Unreleased]
 
 ### Added
+
+- **The dump's reputation table is persisted.** `wow_character_sync.py --dump`
+  now writes `wow-character/<slug>/<given>-reputations.json`, so a consumer
+  reads standings from a file instead of the state report, which nothing may
+  parse. Content is the dump's own record shape (`name`, `standing`, `value`,
+  `ceiling`, plus `floor` when captured), keyed by faction and sorted
+  case-insensitively so a re-import is byte-identical. Only the dump import
+  writes it: an armory import leaves it alone, and a later dump with no
+  `reputation` section removes it rather than leaving an older table looking
+  current. `wow-chat/character.py` reads the file (the page schema did not
+  change — it already reported absence rather than zero), `STATE-CONTRACT.md`
+  gains a `Reputation document` section and says why the file is not required,
+  and `testing/import_stress.py` pins a table that lands with the right rows and
+  a dump without the section that writes no file.
 
 - Capability inventory: `wow-chat/CAPABILITIES.md` enumerates every
   capability a visit can reach — the module that owns it, its entry point, the

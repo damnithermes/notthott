@@ -1,0 +1,30 @@
+{
+ "Darkspear Trolls": {
+  "name": "Darkspear Trolls",
+  "standing": "Neutral",
+  "value": 2000,
+  "ceiling": 3000,
+  "floor": 0
+ },
+ "Orgrimmar": {
+  "name": "Orgrimmar",
+  "standing": "Neutral",
+  "value": 2000,
+  "ceiling": 3000,
+  "floor": 0
+ },
+ "Thunder Bluff": {
+  "name": "Thunder Bluff",
+  "standing": "Neutral",
+  "value": 500,
+  "ceiling": 3000,
+  "floor": 0
+ },
+ "Undercity": {
+  "name": "Undercity",
+  "standing": "Friendly",
+  "value": 4000,
+  "ceiling": 9000,
+  "floor": 3000
+ }
+}

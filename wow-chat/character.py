@@ -13,11 +13,12 @@ not off a guess about what the files happen to contain:
   no quest file is a caveat on the page, never a zero.
 * `<SLUG>-STATE-REPORT.md` is human-facing. This module never opens it.
 
-Reputations are the one field the contract does not persist today: they arrive
-in an addon dump and are rendered into that report, which nothing may parse. A
-`reputation` table on the armory document is read when a producer writes one,
-using the dump's own record shape (`name`, `standing`, `value`, `ceiling`); the
-absence is reported as missing data, never as a character with no reputations.
+Reputations are read from `<given>-reputations.json`, the dump's own table in the
+dump's own record shape (`name`, `standing`, `value`, `ceiling`). Only a dump
+writes it, so absence means "this folder carries no table" — never "this
+character has no reputations", and the page says so. A `reputation` key on the
+armory document is still read when a producer puts one there; the dedicated file
+wins when both exist.
 """
 from __future__ import annotations
 
@@ -173,8 +174,9 @@ def _reputation_value(entry):
 def reputation(armory):
     """Reputations as rows, or a stated absence.
 
-    Only a producer that persisted the dump's reputation table gives rows here;
-    today's importer does not.
+    Fed the dump's table from `<given>-reputations.json` when the folder has one,
+    else the armory document. Rows with no faction name are dropped: the page
+    cannot render them.
     """
     raw = armory.get("reputation")
     if raw is None:
@@ -291,6 +293,11 @@ def load(slug, root=None):
     if not folder.is_dir():
         return None
     armory = _json(folder / f"wow-armory-{slug}.json") or {}
+    # The dump's own table, when the folder has one. Only `--dump` writes it, so
+    # its absence means "no table recorded", never "zero reputations".
+    reputations = _json(folder / f"{slug.split('-')[0]}-reputations.json")
+    # `reputation()` takes a document; the persisted file *is* the table.
+    reputation_doc = {"reputation": reputations} if reputations is not None else armory
     identity = armory.get("identity")
     if not isinstance(identity, dict):
         identity = {}
@@ -318,6 +325,6 @@ def load(slug, root=None):
         "outdated": bool(identity.get("isOutdated")),
         "armory_url": armory.get("source") or "",
         "professions": professions(armory.get("professions")),
-        "reputation": reputation(armory),
+        "reputation": reputation(reputation_doc),
         "quests": quests(folder, slug, source),
     }

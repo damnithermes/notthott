@@ -1,6 +1,6 @@
 # Internal Cooldown — character-state availability report
 
-Retrieved 2026-12-03 from `HermesAddon-37.lua` (dump block `Internal-6796`), captured 2026-12-02 20:57:38Z. All timestamps below are UTC; ET = UTC−5. Character slug: `internal-cooldown`, US Forever, Normal ruleset.
+Retrieved 2026-12-03 from `HermesAddon-39.lua` (dump block `Internal-6796`), captured 2026-12-02 20:57:38Z. All timestamps below are UTC; ET = UTC−5. Character slug: `internal-cooldown`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
@@ -29,7 +29,7 @@ Retrieved 2026-12-03 from `HermesAddon-37.lua` (dump block `Internal-6796`), cap
 
 ## Persisted data
 Files in `wow-character/internal-cooldown/`: `internal-completed-quests.json`,
-`wow-armory-internal-cooldown.json`, `wow-armory-internal-cooldown.log`, this report, `.lastsynced`, `.unresolved-quests`.
+`internal-reputations.json`, `wow-armory-internal-cooldown.json`, `wow-armory-internal-cooldown.log`, this report, `.lastsynced`, `.unresolved-quests`.
 
 Gate: 3/3 completed quest ids resolve in
 `wow-sync/databases/polestar/data/forever/quests.json`; unresolved: none.

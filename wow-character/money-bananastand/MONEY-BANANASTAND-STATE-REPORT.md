@@ -1,6 +1,6 @@
 # Money Bananastand — character-state availability report
 
-Retrieved 2026-12-03 from `HermesAddon-37.lua` (dump block `Money-6796`), captured 2026-12-02 21:12:34Z. All timestamps below are UTC; ET = UTC−5. Character slug: `money-bananastand`, US Forever, Normal ruleset.
+Retrieved 2026-12-03 from `HermesAddon-39.lua` (dump block `Money-6796`), captured 2026-12-02 21:12:34Z. All timestamps below are UTC; ET = UTC−5. Character slug: `money-bananastand`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
@@ -29,7 +29,7 @@ Retrieved 2026-12-03 from `HermesAddon-37.lua` (dump block `Money-6796`), captur
 
 ## Persisted data
 Files in `wow-character/money-bananastand/`: `money-completed-quests.json`,
-`wow-armory-money-bananastand.json`, `wow-armory-money-bananastand.log`, this report, `.lastsynced`, `.unresolved-quests`.
+`money-reputations.json`, `wow-armory-money-bananastand.json`, `wow-armory-money-bananastand.log`, this report, `.lastsynced`, `.unresolved-quests`.
 
 Gate: 42/45 completed quest ids resolve in
 `wow-sync/databases/polestar/data/forever/quests.json`; unresolved: 93463, 98289, 99582.

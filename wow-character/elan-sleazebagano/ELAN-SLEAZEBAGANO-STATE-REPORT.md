@@ -1,6 +1,6 @@
 # Elan Sleazebagano — character-state availability report
 
-Retrieved 2026-12-03 from `HermesAddon-37.lua` (dump block `Elan-6796`), captured 2026-12-02 20:54:54Z. All timestamps below are UTC; ET = UTC−5. Character slug: `elan-sleazebagano`, US Forever, Normal ruleset.
+Retrieved 2026-12-03 from `HermesAddon-39.lua` (dump block `Elan-6796`), captured 2026-12-02 20:54:54Z. All timestamps below are UTC; ET = UTC−5. Character slug: `elan-sleazebagano`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
@@ -29,7 +29,7 @@ Retrieved 2026-12-03 from `HermesAddon-37.lua` (dump block `Elan-6796`), capture
 
 ## Persisted data
 Files in `wow-character/elan-sleazebagano/`: `elan-completed-quests.json`,
-`wow-armory-elan-sleazebagano.json`, `wow-armory-elan-sleazebagano.log`, this report, `.lastsynced`, `.unresolved-quests`.
+`elan-reputations.json`, `wow-armory-elan-sleazebagano.json`, `wow-armory-elan-sleazebagano.log`, this report, `.lastsynced`, `.unresolved-quests`.
 
 Gate: 0/0 completed quest ids resolve in
 `wow-sync/databases/polestar/data/forever/quests.json`; unresolved: none.

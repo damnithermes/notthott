@@ -56,11 +56,13 @@ def dump(chars):
 
 
 def char(name, members=None, quests=(), gear=(), profs=(), level=49,
-         cls="Mage", money: object = 123456, **identity):
+         cls="Mage", money: object = 123456, reps=None, **identity):
     ch = {"name": name, "class": cls, "level": level, "race": "Human",
           "faction": "Alliance", "zone": "Felwood", "moneyCopper": money}
     ch.update(identity)
     block: dict = {"character": ch, "completedQuests": {str(q): q for q in quests}}
+    if reps is not None:
+        block["reputation"] = reps
     if members is not None:
         block["guild"] = {"name": "Test Guild",
                           "members": {str(i + 1): {"name": m} for i, m in enumerate(members)}}
@@ -408,6 +410,71 @@ def main():
             and third == second and entry3.get("snapshot_changed") is False,
             f"moved={('Tanaris' in second, '99g 99s 0c' in second)} "
             f"stable={third == second} changed={entry3.get('snapshot_changed')}")
+
+    # 26. The dump's reputation table lands as its own file, with the dump's rows
+    reps = [
+        {"name": "Stormwind", "standing": "Honored", "value": 7505,
+         "ceiling": 12000, "floor": 6000},
+        {"name": "Ironforge", "standing": "Friendly", "value": 5198,
+         "ceiling": 6000, "floor": 3000},
+        # A stance this build does not know is data, not a parse failure.
+        {"name": "Gnomeregan Exiles", "standing": "Paragon", "value": 10, "ceiling": 20},
+        # value > ceiling is written as captured: an importer that clamped it
+        # would turn a client bug into plausible progress.
+        {"name": "booty bay", "standing": "Neutral", "value": 5, "ceiling": 3},
+        # No name: nothing to render, so it is counted and dropped.
+        {"standing": "Neutral", "value": 1, "ceiling": 2},
+        "not a table",
+    ]
+    r = h.run("reputations", dump({"Rep-6796": char(
+        "Rep", nameFull="Rep Table", quests=good, reps=reps)}))
+    path = r["root"] / "wow-character/rep-table/rep-reputations.json"
+    doc = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    e = entries_by_key(r["manifest"]).get("Rep-6796") or {}
+    h.check("reputations",
+            r["rc"] == 0 and r["manifest"]["ok"]
+            and list(doc) == ["booty bay", "Gnomeregan Exiles", "Ironforge", "Stormwind"]
+            and doc.get("Stormwind") == {"name": "Stormwind", "standing": "Honored",
+                                         "value": 7505, "ceiling": 12000, "floor": 6000}
+            and doc.get("Gnomeregan Exiles", {}).get("standing") == "Paragon"
+            and doc.get("booty bay", {}).get("value") == 5
+            and e.get("reputations") == 4 and e.get("reputation_dropped") == 2
+            and "rep-reputations.json" in (e.get("wrote") or []),
+            f"rc={r['rc']} keys={list(doc)} entry={e}")
+
+    # 27. A dump without a reputation section writes no file, so a consumer reads
+    # "no table recorded" instead of an empty table that means "no reputations".
+    r = h.run("reputations_absent", dump({"Norep-6796": char(
+        "Norep", nameFull="Norep Table", quests=good)}))
+    folder = r["root"] / "wow-character/norep-table"
+    files = sorted(p.name for p in folder.glob("*-reputations.json")) if folder.is_dir() else []
+    h.check("reputations_absent",
+            r["rc"] == 0 and r["manifest"]["ok"] and files == []
+            and (folder / "norep-completed-quests.json").exists(),
+            f"rc={r['rc']} files={files}")
+
+    # 28. A later dump whose reputation section is gone removes the older table:
+    # the old rows were not reconfirmed by this capture.
+    root = r["root"]
+    dump_path = SCRATCH / "harness/reputations_absent/dump.lua"
+    dump_path.write_text(dump({"Norep-6796": char(
+        "Norep", nameFull="Norep Table", quests=good, reps=[
+            {"name": "Stormwind", "standing": "Honored", "value": 7505,
+             "ceiling": 12000}])}), encoding="utf-8", newline="")
+    first = subprocess.run([sys.executable, str(IMPORTER), "--dump", str(dump_path),
+                            "--root", str(root), "--no-render", "--force"],
+                           capture_output=True, text=True)
+    seeded = (folder / "norep-reputations.json").exists()
+    dump_path.write_text(dump({"Norep-6796": char(
+        "Norep", nameFull="Norep Table", quests=good)}), encoding="utf-8", newline="")
+    second = subprocess.run([sys.executable, str(IMPORTER), "--dump", str(dump_path),
+                             "--root", str(root), "--no-render", "--force"],
+                            capture_output=True, text=True)
+    h.check("reputations_dropped_with_section",
+            first.returncode == 0 and seeded and second.returncode == 0
+            and not (folder / "norep-reputations.json").exists(),
+            f"seeded={seeded} removed={not (folder / 'norep-reputations.json').exists()} "
+            f"rc={second.returncode} stderr={second.stderr.strip()[:120]!r}")
 
     if not args.keep:
         shutil.rmtree(h.root, ignore_errors=True)

@@ -1,0 +1,51 @@
+{
+ "Darnassus": {
+  "name": "Darnassus",
+  "standing": "Neutral",
+  "value": 550,
+  "ceiling": 3000,
+  "floor": 0
+ },
+ "Gnomeregan Exiles": {
+  "name": "Gnomeregan Exiles",
+  "standing": "Neutral",
+  "value": 2050,
+  "ceiling": 3000,
+  "floor": 0
+ },
+ "High Order": {
+  "name": "High Order",
+  "standing": "Friendly",
+  "value": 3795,
+  "ceiling": 9000,
+  "floor": 3000
+ },
+ "Ironforge": {
+  "name": "Ironforge",
+  "standing": "Neutral",
+  "value": 2050,
+  "ceiling": 3000,
+  "floor": 0
+ },
+ "Kirin Tor": {
+  "name": "Kirin Tor",
+  "standing": "Friendly",
+  "value": 3000,
+  "ceiling": 9000,
+  "floor": 3000
+ },
+ "Nightclaw Druids": {
+  "name": "Nightclaw Druids",
+  "standing": "Neutral",
+  "value": 0,
+  "ceiling": 3000,
+  "floor": 0
+ },
+ "Stormwind": {
+  "name": "Stormwind",
+  "standing": "Friendly",
+  "value": 3300,
+  "ceiling": 9000,
+  "floor": 3000
+ }
+}

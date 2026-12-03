@@ -26,6 +26,8 @@ What this refuses:
   character-slug     an unknown, empty or non-slug character path is a 404
   character-reputation a persisted reputation table renders faction, standing
                      and value; its absence is named as missing data
+  character-reputation-file the dump's own `<given>-reputations.json` is read,
+                     and it wins over a `reputation` key on the armory document
   tooltip            the tooltip endpoint is a fragment; the item page is not
   http-smoke         routes answer on a real socket, static files included
   imports            wow-chat imports stdlib and itself, nothing else
@@ -500,6 +502,50 @@ def case_character_reputation(ctx):
 
 # ---------------------------------------------------------------- seams
 
+def case_character_reputation_file(ctx):
+    """`<given>-reputations.json` is the file a dump writes; the page reads it.
+
+    The armory document also carries a `reputation` key here with a different
+    faction, so this pins which of the two wins: the dedicated file.
+    """
+    slug = "ada-lovelace"
+    with tempfile.TemporaryDirectory(prefix="chat-gates-repfile-") as tmp:
+        copy = Path(tmp) / "state"
+        shutil.copytree(ctx.character_fixture, copy)
+        folder = copy / slug
+        (folder / "ada-reputations.json").write_text(json.dumps({
+            "Ironforge": {"name": "Ironforge", "standing": "Friendly",
+                          "value": 5198, "ceiling": 6000},
+            "Stormwind": {"name": "Stormwind", "standing": "Honored",
+                          "value": 7505, "ceiling": 12000},
+        }, indent=1) + "\n", encoding="utf-8", newline="")
+        armory_path = folder / f"wow-armory-{slug}.json"
+        armory = json.loads(armory_path.read_text(encoding="utf-8"))
+        armory["reputation"] = {"Darnassus": {"name": "Darnassus",
+                                             "standing": "Neutral", "value": 1}}
+        armory_path.write_text(json.dumps(armory, indent=1) + "\n",
+                               encoding="utf-8", newline="")
+        status, text = _character_page(ctx, slug, fixture=copy)
+        if status != 200:
+            _fail("character-reputation-file", "200 with a persisted table",
+                  f"{status}")
+        for needle in ("Reputations (2)", "Ironforge", "5198 / 6000",
+                       "Stormwind", "7505 / 12000"):
+            if needle not in text:
+                _fail("character-reputation-file", f"{needle!r} in the table",
+                      text[-1200:])
+        if "Darnassus" in text:
+            _fail("character-reputation-file",
+                  "the dump's file wins over the armory key", text[-1200:])
+        if "No reputation table is recorded" in text:
+            _fail("character-reputation-file", "no absence notice when rows exist",
+                  text[-800:])
+        if text.find("Ironforge") > text.find("Stormwind"):
+            _fail("character-reputation-file",
+                  "standing order: Friendly before Honored",
+                  "Honored sorted before Friendly")
+
+
 def case_view_completeness(ctx):
     for schema in EXPECTED_SCHEMAS:
         if schema not in ctx.view.SCHEMAS:
@@ -656,6 +702,7 @@ CASES = (
     ("character-unknown", case_character_unknown),
     ("character-slug", case_character_slug),
     ("character-reputation", case_character_reputation),
+    ("character-reputation-file", case_character_reputation_file),
     ("view-completeness", case_view_completeness),
     ("tooltip", case_tooltip),
     ("http-smoke", case_http_smoke),
@@ -871,10 +918,23 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += _expect_red("armory-caveat canary", code, output,
                                 "character-armory")
 
+        # 8. Ignore the dump's own reputation file: character-reputation-file
+        # must go red, or the page could show an armory key while the table the
+        # dump persisted sits unread beside it.
+        module_copy = tmp / "module-norepfile"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "character.py",
+               '    reputations = _json(folder / f"{slug.split(\'-\')[0]}-reputations.json")',
+               "    reputations = None")
+        code, output = _run_child(module_copy, fixture, "character-reputation-file",
+                                  character_fixture)
+        failures += _expect_red("reputation-file canary", code, output,
+                                "character-reputation-file")
+
     if failures:
         print(f"FAIL self-test: {failures} canary/canaries not caught")
         return 1
-    print("PASS self-test: every planted defect failed its case (7)")
+    print("PASS self-test: every planted defect failed its case (8)")
     return 0
 
 

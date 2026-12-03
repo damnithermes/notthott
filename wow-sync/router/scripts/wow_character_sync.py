@@ -5,7 +5,8 @@ dump or from the WoW Forever armory.
 One deterministic run replaces the manual chain:
   1. Parse the dump (pure stdlib; no lupa dependency), or fetch the armory page
   2. Iterate EVERY character in the file (dumps can hold several characters)
-  3. Extract quest log + armory snapshot + state report into wow-character/<slug>/
+  3. Extract quest log + reputation table + armory snapshot + state report into
+     wow-character/<slug>/
   4. Reflectance check: payloads verified against the dump before and after write
   5. Gate: completed quest ids vs the polestar canonical quest DB
   6. Render the router recipe; manifest the run under wow-sync/state/
@@ -427,6 +428,56 @@ def build_quest_doc(key, block, quest_db):
     }
 
 
+def build_reputation_doc(block):
+    """The dump's reputation table, keyed by faction, or ({}, dropped count).
+
+    The dump stores a list of `{name, standing, value, ceiling, floor}`. The
+    table is written as a mapping keyed by faction name, sorted case-insensitively
+    so re-importing the same dump is byte-identical. Two things are never
+    written: an entry with no usable name (it cannot be rendered) and an entry
+    that is not a record at all. Both are counted and reported, never guessed at.
+    Numbers are copied as the client reported
+    them -- clamping `value` to `ceiling` would hide a client bug behind a
+    plausible number. A standing this build does not recognise is kept verbatim:
+    a newer client's tier is data, not a parse failure.
+    """
+    raw = block.get("reputation")
+    entries, malformed = [], 0
+    if isinstance(raw, dict):
+        for key, value in raw.items():
+            if not isinstance(value, dict):
+                malformed += 1
+                continue
+            entry = dict(value)
+            entry.setdefault("name", key)
+            entries.append(entry)
+    elif isinstance(raw, list):
+        for entry in raw:
+            if isinstance(entry, dict):
+                entries.append(entry)
+            else:
+                malformed += 1
+
+    rows, dropped = {}, malformed
+    for entry in entries:
+        name = entry.get("name")
+        if not isinstance(name, str) or not name.strip():
+            dropped += 1
+            continue
+        name = " ".join(name.split())
+        standing = entry.get("standing")
+        standing = " ".join(standing.split()) if isinstance(standing, str) else ""
+        record: dict = {"name": name, "standing": standing or "Unknown"}
+        for field in ("value", "ceiling", "floor"):
+            number = entry.get(field)
+            if isinstance(number, bool) or not isinstance(number, (int, float)):
+                continue
+            record[field] = int(number) if float(number).is_integer() else number
+        rows[name] = record
+    ordered = {name: rows[name] for name in sorted(rows, key=str.casefold)}
+    return ordered, dropped
+
+
 def capture_datetime(block, fallback):
     """When the game state was read, in UTC.
 
@@ -566,6 +617,7 @@ def build_state_report(key, block, full_name, slug, quest_doc, now, captured):
     talents = block.get("talents") or {}
     dump_name = Path(block.get("_source", "HermesAddon.lua")).name
     realm = key.rsplit("-", 1)[-1]
+    rep_file = (f"`{slug.split('-')[0]}-reputations.json`, " if rep_lines else "")
 
     return f"""# {full_name} — character-state availability report
 
@@ -598,7 +650,7 @@ Retrieved {now.strftime('%Y-%m-%d')} from `{dump_name}` (dump block `{key}`), ca
 
 ## Persisted data
 Files in `wow-character/{slug}/`: `{slug.split('-')[0]}-completed-quests.json`,
-`wow-armory-{slug}.json`, `wow-armory-{slug}.log`, this report, `.lastsynced`, `.unresolved-quests`.
+{rep_file}`wow-armory-{slug}.json`, `wow-armory-{slug}.log`, this report, `.lastsynced`, `.unresolved-quests`.
 
 Gate: {quest_doc['resolved']}/{quest_doc['completed_count']} completed quest ids resolve in
 `wow-sync/databases/polestar/data/forever/quests.json`; unresolved: {', '.join(str(x) for x in unresolved) if unresolved else 'none'}.
@@ -607,7 +659,7 @@ Verification: every value above is read from the dump block for `{key}`; no cred
 """
 
 
-def payload_checks(key, block, quest_doc, armory_doc, unresolved_path_ids, ts):
+def payload_checks(key, block, quest_doc, reputation_doc, armory_doc, unresolved_path_ids, ts):
     checks = []
     ch = block.get("character") or {}
     checks.append(("identity name/class/level/faction",
@@ -623,6 +675,9 @@ def payload_checks(key, block, quest_doc, armory_doc, unresolved_path_ids, ts):
     checks.append(("unresolved matches doc", unresolved_path_ids == quest_doc["unresolved_ids"]))
     checks.append(("gear count matches dump",
                    len(armory_doc["gear"]) == len([i for i in _vals(block.get("equipment")) if i])))
+    checks.append(("reputation rows are keyed by their faction",
+                   all(row["name"] == name and row["standing"]
+                       for name, row in reputation_doc.items())))
     checks.append(("lastsynced present", bool(ts)))
     return checks
 
@@ -663,12 +718,14 @@ def write_character(key, block, quest_db, dump_path, dry_run):
     block["_source"] = str(dump_path)
 
     quest_doc = build_quest_doc(key, block, quest_db)
+    reputation_doc, reputation_dropped = build_reputation_doc(block)
     captured = capture_datetime(block, now)
     armory_doc = build_armory_doc(key, block, full_name, slug, captured)
     report = build_state_report(key, block, full_name, slug, quest_doc, now, captured)
     ts = now.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     quest_path = folder / f"{slug.split('-')[0]}-completed-quests.json"
+    rep_path = folder / f"{slug.split('-')[0]}-reputations.json"
     armory_path = folder / f"wow-armory-{slug}.json"
     log_path = folder / f"wow-armory-{slug}.log"
     report_path = folder / f"{slug.upper()}-STATE-REPORT.md"
@@ -692,7 +749,7 @@ def write_character(key, block, quest_db, dump_path, dry_run):
     else:
         mode = "unchanged"
 
-    checks = payload_checks(key, block, quest_doc, armory_doc,
+    checks = payload_checks(key, block, quest_doc, reputation_doc, armory_doc,
                             quest_doc["unresolved_ids"], ts)
     entry = {
         "character": key,
@@ -702,6 +759,8 @@ def write_character(key, block, quest_db, dump_path, dry_run):
         "resolved": quest_doc["resolved"],
         "ignored_values": quest_doc["ignored_values"],
         "unresolved": quest_doc["unresolved_ids"],
+        "reputations": len(reputation_doc),
+        "reputation_dropped": reputation_dropped,
         "added_ids": added,
         "removed_ids": removed,
         "lastsynced": ts,
@@ -723,7 +782,7 @@ def write_character(key, block, quest_db, dump_path, dry_run):
     if migrated_from:
         # The folder was renamed; anything still named for the old slug is a
         # stale duplicate of a file we are about to rewrite.
-        keep = {p.name for p in (quest_path, armory_path, log_path, report_path,
+        keep = {p.name for p in (quest_path, rep_path, armory_path, log_path, report_path,
                                  last_path, unres_path)}
         dropped = []
         for pattern in ("wow-armory-*.json", "wow-armory-*.log", "*-STATE-REPORT.md"):
@@ -742,6 +801,20 @@ def write_character(key, block, quest_db, dump_path, dry_run):
         entry["wrote"].append(quest_path.name)
         write_atomic(folder / ".quests-source", "hermesaddon\n")
         entry["wrote"].append(".quests-source")
+
+    # The reputation table follows the dump that wrote it. Written whenever its
+    # bytes differ rather than only when the quest set moved: a folder imported
+    # before this file existed gains it on the next dump even when its quests are
+    # unchanged. A dump with no reputation section removes it -- an older table
+    # was not reconfirmed by this capture, and absence reads as missing data.
+    if reputation_doc:
+        rep_text = json.dumps(reputation_doc, indent=1) + "\n"
+        if not rep_path.exists() or rep_path.read_text(encoding="utf-8") != rep_text:
+            write_atomic(rep_path, rep_text)
+            entry["wrote"].append(rep_path.name)
+    elif rep_path.exists():
+        rep_path.unlink()
+        entry.setdefault("removed_files", []).append(rep_path.name)
 
     # The quest set can be identical while the snapshot moved (zone, gold, XP,
     # gear, played time). Write each file only when its bytes differ, so an
@@ -770,6 +843,14 @@ def write_character(key, block, quest_db, dump_path, dry_run):
                and reloaded["resolved"] == quest_doc["resolved"])
     entry["checks"].append({"label": "post-write reload consistent", "ok": post_ok})
     checks.append(("post-write reload consistent", post_ok))
+
+    try:
+        reloaded_rep = json.loads(rep_path.read_text(encoding="utf-8")) if rep_path.exists() else {}
+    except (OSError, ValueError):
+        reloaded_rep = None
+    rep_ok = reloaded_rep == reputation_doc
+    entry["checks"].append({"label": "post-write reputation reload consistent", "ok": rep_ok})
+    checks.append(("post-write reputation reload consistent", rep_ok))
 
     if mode in ("new", "updated"):
         entry["rendered"] = False
