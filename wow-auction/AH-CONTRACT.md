@@ -12,13 +12,39 @@ whole module together:
    it. Prices are never taken from the TSM CSV (that path is deleted) or from
    the dated `api_cache` archive (provenance for the KB build, not a market).
 
+The product is the site. `wow-auction` is the plan engine behind it: a visitor
+asks the site what to craft, the server answers with a plan for that visitor.
+The CLIs are the harness the server and the operator drive that engine with,
+not the product.
+
+## Who supplies what
+
+The committed settings are one operator's convenience, not the product's
+identity: they name a character and a house so the harness runs out of the box.
+
+| supplied by | fields | why |
+|---|---|---|
+| visitor | `character`, `realm`, `faction` *or* `race`, `professions` | these describe the person asking, not the server |
+| server | `house`, `ruleset`, `cut` | one site prices one economy; a visitor does not pick an auction house |
+
+`realm` is a display label the visitor states; it does not select the book (the
+house does). `race` derives `faction` when the visitor gives no faction (#41),
+because a Tauren cannot shop the Alliance house. A handler must not fill a
+missing character from the committed default: that silently prices another
+player's recipes.
+
+**One market, one book.** A plan is computed against one house's snapshot for
+one character's known recipes. It is not a cross-market or cross-character
+figure. Two houses are two books, two characters are two recipe sets, and a
+number that spans either one is not a plan.
+
 ## Scope model
 
-| scope | fields | source of truth | changes what |
-|---|---|---|---|
-| market | `region`, `faction`, `ruleset`, `ruleset_name`, `house`, `realm`, `cut` | public AH data; the house id encodes the real ruleset | which auctions are read, and what the cut does to net |
-| player | `character`, `professions` | per-account OAuth (`/profile/wow/character/<slug>/professions`) | which recipes count as known |
-| spend | `budget_g` | operator input | how much a plan may spend |
+| scope | supplied by | fields | source of truth | changes what |
+|---|---|---|---|---|
+| market | server | `region`, `faction`, `ruleset`, `ruleset_name`, `house`, `realm`, `cut` | public AH data; the house id encodes the real ruleset | which auctions are read, and what the cut does to net |
+| player | visitor | `character`, `race`, `class`, `professions` | per-account OAuth (`/profile/wow/character/<slug>/professions`) | which recipes count as known |
+| spend | visitor | `budget_g` | the visitor's request | how much a plan may spend |
 
 `realm` is a label, not a filter: Forever auction houses are per faction and
 ruleset, so `market_key` is `region:faction:ruleset:house` (for example
@@ -82,8 +108,8 @@ Rules the loader enforces:
 - `market.house` and `market.ruleset` are positive integers; `market.cut` is in
   `[0, 0.5)`; `budget_g` is `>= 0`.
 - `market.faction` is `Alliance` or `Horde` (case-folded to canonical spelling).
-- `player.character` is a lowercase slug (`douglas-falcon`), never a display
-  name (`Douglas Falcon`).
+- `player.character` is a lowercase slug: `douglas-falcon` (operator default,
+  worked example), never a display name (`Douglas Falcon`).
 - `player.professions` is a JSON list; an empty list means "all professions" to
   the refresh job and "nothing to screen" to the flips screen. Names are
   case-folded to canonical spelling; an unknown one refuses `unknown_profession`.
@@ -270,7 +296,9 @@ WOW_AUCTION_SETTINGS=/path/to/horde.json python3 wow-auction/router/scripts/all_
 ```
 
 Nothing in the module derives from a persona. `defaults.json` is the operator's
-committed convenience, and every field in it is an override point.
+committed convenience — one worked example of a complete scope — and every field
+in it is an override point. On the site, the visitor's request supplies the
+player fields and the server supplies the market fields.
 
 ## Boundaries
 

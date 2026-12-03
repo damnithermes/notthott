@@ -85,6 +85,17 @@ jobs:
           python wow-auction/router/scripts/no_hardcode.py
           python wow-auction/router/scripts/ah_settings.py --scope --settings testing/fixtures/auction-settings/settings-canary.json
 
+      # The intent gate. The product is a site for any Forever player, and the
+      # committed character/market are one operator's defaults. A doc that reads
+      # as "the player is Douglas" is what makes a later session hardcode him,
+      # so the scan asserts the visitor/server split, the one-market-one-book
+      # caveat and the labelled `_comment` in defaults.json. Its self-test plants
+      # one violation per check (including a persona line) and requires the catch.
+      - name: "Docs: site-first, any-player intent"
+        run: |
+          python testing/docs_gate.py --self-test
+          python testing/docs_gate.py
+
       # The stress suite replays a pinned snapshot and a pinned recipe index
       # through the real report CLI: two runs must be byte-identical, every
       # refusal must exit 3 with a named code and no traceback, the document's

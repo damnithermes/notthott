@@ -1,5 +1,10 @@
 This folder is for keeping all of the WoW Forever auction house data, recipes, and scripts.
 
+- **A visitor supplies, the server owns.** The visitor supplies the character,
+  realm, faction-or-race and professions; the server owns the house, the ruleset
+  and the cut. A plan is one house's snapshot against one character's known
+  recipes — **one market, one book** — never a figure that spans economies.
+
 - **"What is the best N-gold play?" is `auction_plan.py --budget-g N`**, never a
   hand-rolled query. It carries the depth ledger (one mutable book per reagent,
   no stack spent twice) and the sales cap (a plan may only sell the book's fast

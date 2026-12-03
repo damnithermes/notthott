@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""docs_gate.py — keeps the site-first, any-player intent in the written rules.
+
+Static, no network. CI runs `--self-test` first, then the live scan.
+
+What it refuses:
+
+  * `wow-auction/router/settings/defaults.json` losing its `_comment`, or a
+    comment that stops saying what the file is: a default for one operator, not
+    the product's identity.
+  * `AGENTS.md` (root and `wow-auction/`) losing the word "visitor", which is
+    how each one states that character and market are per-request inputs. Delete
+    the statement and the gate goes red; that is the point.
+  * `AH-CONTRACT.md` losing the visitor/server split: one section must name who
+    supplies character, realm, faction, race and professions (the visitor) and
+    house, ruleset and cut (the server), and the contract must carry the
+    "one market, one book" caveat.
+  * any line in those docs that names the operator's character without saying
+    why. The slug may appear as an operator default, a worked example or a
+    fixture; a line that reads "Douglas's market" makes it the product's
+    identity, which is the framing this gate exists to stop. Fenced code blocks
+    are skipped: a sample JSON body is an illustration, not a claim.
+
+Why this is a separate file and not an extra check in `portability.py`: that
+gate scans Python source for home paths, line endings and cross-module imports.
+These are prose assertions over a different file set with their own allowlist,
+and folding them into the portability report would make one failure message mean
+two unrelated things.
+
+Exit 0 clean, 1 violations found. `--self-test` builds a throwaway doc tree with
+one planted violation per check and requires each to be caught, beside a clean
+tree that must pass.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+DOCS = ("AGENTS.md", "wow-auction/AGENTS.md", "wow-auction/AH-CONTRACT.md")
+CONTRACT = "wow-auction/AH-CONTRACT.md"
+SETTINGS = "wow-auction/router/settings/defaults.json"
+
+# A mention is allowed only beside one of these words, on the same line.
+PERSONAS = ("douglas",)
+CONTEXT_MARKERS = ("operator", "example", "sample", "worked", "fixture",
+                   "canary", "golden", "default", "deprecated")
+
+VISITOR_FIELDS = ("character", "realm", "faction", "race", "professions")
+SERVER_FIELDS = ("house", "ruleset", "cut")
+CAVEAT = "one market, one book"
+
+COMMENT_MIN_CHARS = 40
+COMMENT_WORDS = ("operator", "identity")
+
+
+def sections(text):
+    """Split markdown into (heading, body) pairs, ignoring fenced code."""
+    out = []
+    heading, body, fence = "", [], False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            fence = not fence
+        if not fence and line.startswith("#"):
+            out.append((heading, "\n".join(body)))
+            heading, body = line.lower(), []
+        else:
+            body.append(line)
+    out.append((heading, "\n".join(body)))
+    return [(h, b) for h, b in out if h or b.strip()]
+
+
+def read(root, rel):
+    path = root / rel
+    if not path.is_file():
+        return None
+    return path.read_text(encoding="utf-8")
+
+
+def check_persona_lines(violations, root, rel, text):
+    fence = False
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith("```"):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        lowered = line.lower()
+        hit = next((name for name in PERSONAS if name in lowered), None)
+        if hit and not any(marker in lowered for marker in CONTEXT_MARKERS):
+            violations.append(
+                f"{rel}:{lineno}: persona-no-context: names {hit!r} as the player "
+                f"with no operator/example/default marker on the line")
+
+
+def check_docs(violations, root):
+    texts = {}
+    for rel in DOCS:
+        text = read(root, rel)
+        if text is None:
+            violations.append(f"{rel}: missing-doc: the doc this gate asserts on is gone")
+            continue
+        texts[rel] = text
+        check_persona_lines(violations, root, rel, text)
+
+    for rel in ("AGENTS.md", "wow-auction/AGENTS.md"):
+        text = texts.get(rel)
+        if text is not None and "visitor" not in text.lower():
+            violations.append(
+                f"{rel}: intent-missing: no longer says what a visitor supplies")
+    return texts
+
+
+def check_settings(violations, root):
+    text = read(root, SETTINGS)
+    if text is None:
+        violations.append(f"{SETTINGS}: missing-doc: the committed defaults are gone")
+        return
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        violations.append(f"{SETTINGS}: settings-json: not JSON ({exc})")
+        return
+    comment = data.get("_comment")
+    if not isinstance(comment, str) or len(comment.strip()) < COMMENT_MIN_CHARS:
+        violations.append(
+            f"{SETTINGS}: settings-comment: `_comment` missing or too thin to state "
+            f"that this is one operator's default")
+        return
+    lowered = comment.lower()
+    missing = [word for word in COMMENT_WORDS if word not in lowered]
+    if missing:
+        violations.append(
+            f"{SETTINGS}: settings-comment: `_comment` no longer says "
+            f"{', '.join(missing)}; it is back to reading as the product's identity")
+
+
+def check_contract(violations, root, texts):
+    text = texts.get(CONTRACT)
+    if text is None:
+        return  # already reported as missing-doc
+
+    lowered = text.lower()
+    required = VISITOR_FIELDS + SERVER_FIELDS
+    candidates = []
+    for heading, body in sections(text):
+        body_lower = body.lower()
+        if "visitor" in body_lower and "server" in body_lower:
+            candidates.append(body_lower)
+
+    if not candidates:
+        violations.append(
+            f"{CONTRACT}: contract-split: no section says which fields the visitor "
+            f"supplies and which the server owns")
+    else:
+        # The split is the section that names the most fields; the intro prose
+        # mentions a visitor and a server without being the table of duties.
+        split = max(candidates, key=lambda body: sum(f in body for f in required))
+        missing = [f for f in required if f not in split]
+        if missing:
+            violations.append(
+                f"{CONTRACT}: contract-field: the visitor/server section no longer "
+                f"names {', '.join(missing)}")
+
+    if CAVEAT not in lowered:
+        violations.append(
+            f"{CONTRACT}: contract-caveat: {CAVEAT!r} is gone; a plan must never "
+            f"read as a cross-market or cross-character figure")
+
+
+def run_checks(root):
+    violations = []
+    texts = check_docs(violations, root)
+    check_settings(violations, root)
+    check_contract(violations, root, texts)
+    return violations
+
+
+def report(violations):
+    if violations:
+        print(f"FAIL - {len(violations)} docs violation(s)")
+        for line in violations:
+            print(f"  {line}")
+        return 1
+    print("PASS - site-first intent intact: visitor/server split, one market one "
+          "book, operator defaults labelled")
+    return 0
+
+
+# --- self-test -----------------------------------------------------------------
+
+CLEAN = {
+    "AGENTS.md": (
+        "# Workspace\n\n"
+        "The product is the site. A visitor supplies their own character.\n\n"
+        "The committed defaults name `douglas-falcon` as one operator's character.\n"
+        "```json\n"
+        '{"player": {"character": "douglas-falcon"}}\n'
+        "```\n"),
+    "wow-auction/AGENTS.md": (
+        "# Auction\n\n"
+        "A visitor supplies character, realm, faction or race, and professions.\n"),
+    CONTRACT: (
+        "# AH contract\n\n"
+        "## Who supplies what\n\n"
+        "| supplied by | fields |\n|---|---|\n"
+        "| visitor | `character`, `realm`, `faction` or `race`, `professions` |\n"
+        "| server | `house`, `ruleset`, `cut` |\n\n"
+        "**One market, one book.** A plan covers one house and one character.\n\n"
+        "## Later\n\n"
+        "The slug `douglas-falcon` is the operator default.\n"),
+    SETTINGS: json.dumps({
+        "schema": "wow-auction-settings/1",
+        "_comment": ("Operator defaults, not the product's identity: the visitor "
+                     "supplies the player, the server owns the market."),
+        "market": {"house": 111, "ruleset": 2, "cut": 0.05},
+        "player": {"character": "douglas-falcon", "professions": ["Alchemy"]},
+    }, indent=2) + "\n",
+}
+
+
+def _clean_tree(base):
+    for rel, text in CLEAN.items():
+        path = base / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+def _codes(violations):
+    out = []
+    for line in violations:
+        match = re.search(r": ([a-z-]+): ", line)
+        out.append((line.split(":", 1)[0], match.group(1) if match else "?"))
+    return out
+
+
+def self_test():
+    failures = 0
+    cases = [
+        # (name, file, mutation, expected code)
+        ("persona as the player", "AGENTS.md",
+         lambda t: t + "\nDouglas's market is the only market this tool serves.\n",
+         "persona-no-context"),
+        ("persona in a deep module doc", "wow-auction/AGENTS.md",
+         lambda t: t + "\nThe player is Douglas Falcon.\n",
+         "persona-no-context"),
+        ("settings comment removed", SETTINGS,
+         lambda t: json.dumps({k: v for k, v in json.loads(t).items()
+                               if k != "_comment"}, indent=2) + "\n",
+         "settings-comment"),
+        ("settings comment stops naming the operator", SETTINGS,
+         lambda t: json.dumps(dict(json.loads(t), _comment=(
+             "Market settings for the site. Every value is validated on load and "
+             "refused when it is outside the documented range.")), indent=2) + "\n",
+         "settings-comment"),
+        ("contract split removed", CONTRACT,
+         lambda t: t.replace("Who supplies what", "Notes").replace(
+             "visitor", "caller").replace("server", "host"),
+         "contract-split"),
+        ("visitor profession field dropped", CONTRACT,
+         lambda t: t.replace(", `professions`", ""),
+         "contract-field"),
+        ("one market, one book caveat dropped", CONTRACT,
+         lambda t: t.replace("**One market, one book.**", "**Scope.**"),
+         "contract-caveat"),
+        ("root doc stops naming the visitor", "AGENTS.md",
+         lambda t: t.replace("A visitor supplies their own character.",
+                             "The character is configured at deploy time."),
+         "intent-missing"),
+    ]
+
+    with tempfile.TemporaryDirectory(prefix="docs-gate-selftest-") as tmp:
+        base = Path(tmp)
+        clean = base / "clean"
+        clean.mkdir()
+        _clean_tree(clean)
+        clean_violations = run_checks(clean)
+        if clean_violations:
+            print(f"SELFTEST FAIL - clean tree not green: {clean_violations}")
+            failures += 1
+
+        for index, (name, rel, mutate, expected) in enumerate(cases):
+            case = base / f"case-{index}"
+            case.mkdir()
+            _clean_tree(case)
+            target = case / rel
+            target.write_text(mutate(target.read_text(encoding="utf-8")),
+                              encoding="utf-8")
+            found = _codes(run_checks(case))
+            hits = [code for path, code in found if path == rel]
+            if expected not in hits:
+                print(f"SELFTEST FAIL - {name}: expected {expected!r} on {rel}, "
+                      f"got {found}")
+                failures += 1
+            elif len(found) != 1:
+                print(f"SELFTEST FAIL - {name}: expected exactly one violation, "
+                      f"got {found}")
+                failures += 1
+
+    if failures:
+        print(f"FAIL - {failures} self-test failure(s)")
+        return 1
+    print(f"PASS - clean tree green, every planted violation caught ({len(cases)})")
+    return 0
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if "--self-test" in argv:
+        return self_test()
+    root = ROOT
+    if "--root" in argv:
+        root = Path(argv[argv.index("--root") + 1]).resolve()
+    return report(run_checks(root))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

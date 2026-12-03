@@ -1,6 +1,6 @@
 {
   "schema": "wow-auction-settings/1",
-  "_comment": "Committed operator defaults. Each value is an input, not a constant: CLI flags and WOW_AUCTION_* environment variables override every field. See wow-auction/AH-CONTRACT.md.",
+  "_comment": "Operator defaults, not the product's identity: the character, professions and house below exist so the CLI harness runs out of the box. On the site every visitor supplies character, realm, faction or race, and professions; the server owns house, ruleset and cut. Each value is an input, never a constant: CLI flags and WOW_AUCTION_* variables override every field. See wow-auction/AH-CONTRACT.md.",
   "market": {
     "region": "us",
     "faction": "Alliance",

@@ -48,7 +48,7 @@ as `not-yet` beside the card that will build them.
 ## Gate
 
 ```bash
-python3 testing/chat_gates.py --self-test   # eleven planted defects must fail
+python3 testing/chat_gates.py --self-test   # every planted defect must fail
 python3 testing/chat_gates.py               # search, view, item, character, upload
 python3 testing/chat_gates.py --live        # optional: search the live read model
 
