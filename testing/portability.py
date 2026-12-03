@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""portability.py — checks that keep this tree runnable off the author's machine.
+"""portability.py — checks that keep this tree honest about where it lives.
 
-Static only, no network. Run by CI on Linux, Windows and macOS; also safe to run
-by hand after touching a script.
+Static only, no network. Run by CI on Linux; safe to run by hand after touching
+a script. The name is older than the scope: this is not a cross-OS promise, it
+is a hygiene check on a tree that has to run from its own location on one host.
 
 What it refuses:
-  * a literal home path (a Unix home directory prefix, or a Windows user folder)
-    in a script that is part of the pipeline, because it cannot work on another
-    machine
-  * a write in text mode that would translate newlines (Windows writes CRLF,
-    which changes every hash we compare) — detected on the parsed AST, so a call
-    split across lines is caught the same as a one-liner
-  * CRLF line endings in a committed guide, plan or evidence file
+  * a literal home path (a Unix home directory prefix) in a script that is part
+    of the pipeline, because it pins the tree to one machine — which is what a
+    host move and a directory rename break
+  * CRLF line endings in a committed guide, plan or evidence file, because the
+    goldens are compared byte for byte
   * a module reaching into another module's router/ by path — the boundary rule
     in AGENTS.md, which says a neighbour is reached through its contract
 
@@ -23,7 +22,6 @@ tree that must pass. CI runs it before the live scan.
 """
 from __future__ import annotations
 
-import ast
 import re
 import sys
 import tempfile
@@ -40,9 +38,7 @@ PIPELINE = [
 # Built from parts so this file does not contain a literal it would flag.
 UNIX_HOME = "/" + "home/"
 USERS_HOME = "/" + "Users/"
-WINDOWS_HOME = "C:" + "\\\\" + "Users"
-HOME_PATHS = re.compile(
-    r"""["'](?:""" + UNIX_HOME + r"|" + USERS_HOME + r"|[A-Za-z]:" + r"\\\\" + r"Users)")
+HOME_PATHS = re.compile(r"""["'](?:""" + UNIX_HOME + r"|" + USERS_HOME + r")")
 MODULES = ("wow-sync", "wow-leveling", "wow-character", "wow-auction", "wow-assistant",
            "wow-chat")
 CROSS_MODULE = re.compile(
@@ -56,56 +52,11 @@ def python_files(root):
             yield from sorted(base.rglob("*.py"))
 
 
-def has_newline_kwarg(call):
-    return any(kw.arg == "newline" for kw in call.keywords)
-
-
-def text_write_mode(call):
-    """Mode string of an open() call when it opens for text writing, else None."""
-    mode = None
-    if len(call.args) > 1 and isinstance(call.args[1], ast.Constant):
-        mode = call.args[1].value
-    for kw in call.keywords:
-        if kw.arg == "mode" and isinstance(kw.value, ast.Constant):
-            mode = kw.value.value
-    if not isinstance(mode, str):
-        return None
-    if any(flag in mode for flag in "wax") and "b" not in mode:
-        return mode
-    return None
-
-
 def check_absolute_paths(violations, root):
     for path in python_files(root):
         for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if HOME_PATHS.search(line):
                 violations.append(f"{path.relative_to(root)}:{lineno}: literal home path")
-
-
-def check_text_writes(violations, root):
-    for path in python_files(root):
-        rel = path.relative_to(root)
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except SyntaxError as exc:
-            # A file the checker cannot read is a blind spot, not a pass.
-            violations.append(f"{rel}:{exc.lineno}: cannot parse ({exc.msg})")
-            continue
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            func = node.func
-            if (isinstance(func, ast.Attribute) and func.attr == "write_text"
-                    and not has_newline_kwarg(node)):
-                violations.append(
-                    f"{rel}:{node.lineno}: write_text without newline='' "
-                    "(Windows will write CRLF)")
-            elif isinstance(func, ast.Name) and func.id == "open":
-                mode = text_write_mode(node)
-                if mode is not None and not has_newline_kwarg(node):
-                    violations.append(
-                        f"{rel}:{node.lineno}: open({mode!r}) without newline='' "
-                        "(Windows will write CRLF)")
 
 
 def check_line_endings(violations, root):
@@ -142,7 +93,6 @@ def check_module_boundaries(violations, root):
 def run_checks(root):
     violations = []
     check_absolute_paths(violations, root)
-    check_text_writes(violations, root)
     check_line_endings(violations, root)
     check_module_boundaries(violations, root)
     return violations
@@ -154,7 +104,7 @@ def report(violations):
         for line in violations:
             print(f"  {line}")
         return 1
-    print("PASS - no literal home paths, no newline-translating writes, no CRLF guides")
+    print("PASS - no literal home paths, no CRLF artifacts, no cross-module router/ reaches")
     return 0
 
 
@@ -182,24 +132,13 @@ def _self_test_tree(base):
     # 1. A literal home path.
     plant("wow-leveling/router/scripts/leaky.py",
           'STATE = "' + UNIX_HOME + 'operator/state"\n', "literal home path")
-    # 2. write_text without newline='', split across lines (the old regex missed this).
-    plant("wow-leveling/router/scripts/crlf.py",
-          "def save(path, body):\n"
-          "    path.write_text(\n"
-          "        body,\n"
-          "        encoding='utf-8')\n", "write_text without newline")
-    # 3. open() in text write mode without newline=''.
-    plant("wow-leveling/router/scripts/openw.py",
-          "def save(path, body):\n"
-          "    with open(path, 'w', encoding='utf-8') as fh:\n"
-          "        fh.write(body)\n", "open('w') without newline")
-    # 4. A module reaching into a neighbour's router/.
+    # 2. A module reaching into a neighbour's router/.
     plant("wow-sync/router/scripts/cross.py",
           'PACK = "wow-leveling/router/polestar/polestar/data"\n', "reaches into wow-leveling/router")
-    # 5. CRLF in a committed guide.
+    # 3. CRLF in a committed guide.
     plant("wow-leveling/tests/golden/crlf.guide",
           b"# guide\r\nstep one\r\n", "CRLF line endings")
-    # 6. The module added in phases 0-2 is scanned too — otherwise "must pass
+    # 4. The module added in phases 0-2 is scanned too — otherwise "must pass
     # the portability gate" would be true by not looking.
     plant("wow-chat/search.py",
           'STATE = "' + UNIX_HOME + 'operator/state"\n', "literal home path")
@@ -212,8 +151,8 @@ def _self_test_tree(base):
     def split_violation(text):
         """("wow-leveling/router/.../f.py", "2: message") with '/' separators.
 
-        Windows reports backslashes; the cases are written with '/'. Normalise
-        both sides so the same self-test reads the same on every OS.
+        The cases are written with '/', so normalise the reported path to the
+        same shape before comparing.
         """
         path_part, _, rest = text.partition(":")
         return Path(path_part).as_posix(), rest

@@ -43,7 +43,8 @@ used; this file covers how the repository is run.
 
 ## Gates
 
-CI must pass all of these on Linux, Windows and macOS:
+CI must pass all of these on Linux. Windows and macOS are unsupported — the
+gates do not run there, so a change that breaks them is not caught.
 
 | Gate | Command | What it refuses |
 |---|---|---|
@@ -56,7 +57,7 @@ CI must pass all of these on Linux, Windows and macOS:
 | Auction report + stress | `testing/auction_stress.py` | a report that contradicts its own prices, a refusal that tracebacks, or an identity literal back in module code |
 | Chat read model | `testing/chat_gates.py` | a search that returns NULL names, a view schema with no blocks, or a drifting golden item page |
 | No hardcoded scope | `no_hardcode.py --self-test` and `no_hardcode.py` | a literal market/player value baked into a script |
-| Portability | `python3 testing/portability.py` | literal home paths, CRLF writes, cross-module paths |
+| Portability | `python3 testing/portability.py` | a literal home path, a CRLF artifact, a cross-module `router/` path |
 
 A new gate arrives with a canary that fails when the gate is blinded. A gate
 without a canary is decoration.

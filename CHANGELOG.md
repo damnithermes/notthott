@@ -152,6 +152,15 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
 
 ### Changed
 
+- CI runs on Linux only (#27). Both jobs drop the three-OS matrix: nothing here
+  builds an OS artifact, and no consumer runs the toolchain off Linux. Over 58
+  runs, macOS never failed a run that Linux passed, and 13 macOS jobs were
+  cancelled (one queued 22 minutes); Windows caught something Linux passed
+  twice, both times inside the portability checker's own self-test.
+  `testing/portability.py` keeps the checks that break this tree on its own host
+  (literal home paths, CRLF artifacts, cross-module `router/` reaches) and drops
+  the Windows newline-translation rule. `AGENTS.md` and `CONTRIBUTING.md` say
+  Windows and macOS are unsupported instead of implying support.
 - `all_recipe_flips.py`, `wow_blizzard_flip_scan.py` and `wow_vendor_watch.py`
   read prices through `ah_contract.read()` (#16). The screen no longer globs
   `api_cache/*_houses.json`: on 2026-12-03 it was pricing from the 2026-11-29/30
