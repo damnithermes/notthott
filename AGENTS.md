@@ -12,7 +12,7 @@ python3 wow-sync/router/scripts/wow_character_sync.py --dump <file> --force
 
 One dump holds several characters. Verify `wow-character/<slug>/`, `.lastsynced`, `.unresolved-quests`, `char-state-into-polestar-spf.md`, `wow-sync/router/characters.json`. Details: `wow-sync/NOTES-hermesaddon-dumps.md`, skill `wow-forever-import`.
 
-Workspace at `/home/ian/wow-forever` for WoW Forever (US, Alliance) assistant work. One git repository holds every module as a directory; CI runs on Linux, Windows and macOS (`.github/workflows/ci.yml`). Tools are external Python 3 / Node CLIs, so the commands below come from the recipe files rather than from a manifest. `WOW_FOREVER_HOME` overrides the root when a script runs outside this tree.
+Workspace at `/home/ian/wow-forever` for WoW Forever assistant work. One git repository holds every module as a directory; CI runs on Linux, Windows and macOS (`.github/workflows/ci.yml`). Tools are external Python 3 / Node CLIs, so the commands below come from the recipe files rather than from a manifest. `WOW_FOREVER_HOME` overrides the root when a script runs outside this tree.
 
 ## Modules
 
