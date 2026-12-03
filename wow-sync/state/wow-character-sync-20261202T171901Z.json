@@ -1,0 +1,220 @@
+{
+  "dump": "/home/ian/.hermes/attachments/HermesAddon-26.lua",
+  "sha256": "2be99f79af820a598b6932c890f4c2c8ff50cd39f69910d193887ed3b3d84751",
+  "finished": "2026-12-02T17:19:01Z",
+  "characters": [
+    {
+      "character": "Douglas-6796",
+      "slug": "douglas-falcon",
+      "mode": "updated",
+      "completed": 610,
+      "resolved": 608,
+      "ignored_values": 0,
+      "unresolved": [
+        98289,
+        99582
+      ],
+      "added_ids": [
+        3764,
+        3781,
+        4284,
+        4289,
+        4493,
+        4504,
+        8250,
+        92345,
+        92346
+      ],
+      "removed_ids": [],
+      "lastsynced": "2026-12-02T17:19:01Z",
+      "folder": "/home/ian/wow-forever/wow-character/douglas-falcon",
+      "wrote": [
+        "douglas-completed-quests.json",
+        ".quests-source",
+        "wow-armory-douglas-falcon.json",
+        "wow-armory-douglas-falcon.log",
+        "DOUGLAS-FALCON-STATE-REPORT.md",
+        ".unresolved-quests",
+        ".lastsynced"
+      ],
+      "checks": [
+        {
+          "label": "identity name/class/level/faction",
+          "ok": true
+        },
+        {
+          "label": "quest id set matches dump",
+          "ok": true
+        },
+        {
+          "label": "quest counts consistent",
+          "ok": true
+        },
+        {
+          "label": "unresolved matches doc",
+          "ok": true
+        },
+        {
+          "label": "gear count matches dump",
+          "ok": true
+        },
+        {
+          "label": "lastsynced present",
+          "ok": true
+        },
+        {
+          "label": "post-write reload consistent",
+          "ok": true
+        }
+      ],
+      "rendered": true
+    },
+    {
+      "character": "Elan-6796",
+      "slug": "elan",
+      "mode": "new",
+      "completed": 0,
+      "resolved": 0,
+      "ignored_values": 0,
+      "unresolved": [],
+      "added_ids": [],
+      "removed_ids": [],
+      "lastsynced": "2026-12-02T17:19:01Z",
+      "folder": "/home/ian/wow-forever/wow-character/elan",
+      "wrote": [
+        "elan-completed-quests.json",
+        ".quests-source",
+        "wow-armory-elan.json",
+        "wow-armory-elan.log",
+        "ELAN-STATE-REPORT.md",
+        ".unresolved-quests",
+        ".lastsynced"
+      ],
+      "checks": [
+        {
+          "label": "identity name/class/level/faction",
+          "ok": true
+        },
+        {
+          "label": "quest id set matches dump",
+          "ok": true
+        },
+        {
+          "label": "quest counts consistent",
+          "ok": true
+        },
+        {
+          "label": "unresolved matches doc",
+          "ok": true
+        },
+        {
+          "label": "gear count matches dump",
+          "ok": true
+        },
+        {
+          "label": "lastsynced present",
+          "ok": true
+        },
+        {
+          "label": "post-write reload consistent",
+          "ok": true
+        }
+      ],
+      "rendered": true
+    },
+    {
+      "character": "Internal-6796",
+      "slug": "internal-cooldown",
+      "mode": "unchanged",
+      "completed": 3,
+      "resolved": 3,
+      "ignored_values": 0,
+      "unresolved": [],
+      "added_ids": [],
+      "removed_ids": [],
+      "lastsynced": "2026-12-02T17:19:01Z",
+      "folder": "/home/ian/wow-forever/wow-character/internal-cooldown",
+      "wrote": [
+        ".lastsynced"
+      ],
+      "checks": [
+        {
+          "label": "identity name/class/level/faction",
+          "ok": true
+        },
+        {
+          "label": "quest id set matches dump",
+          "ok": true
+        },
+        {
+          "label": "quest counts consistent",
+          "ok": true
+        },
+        {
+          "label": "unresolved matches doc",
+          "ok": true
+        },
+        {
+          "label": "gear count matches dump",
+          "ok": true
+        },
+        {
+          "label": "lastsynced present",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "character": "Money-6796",
+      "slug": "money-bananastand",
+      "mode": "unchanged",
+      "completed": 45,
+      "resolved": 42,
+      "ignored_values": 0,
+      "unresolved": [
+        93463,
+        98289,
+        99582
+      ],
+      "added_ids": [],
+      "removed_ids": [],
+      "lastsynced": "2026-12-02T17:19:01Z",
+      "folder": "/home/ian/wow-forever/wow-character/money-bananastand",
+      "wrote": [
+        ".lastsynced"
+      ],
+      "checks": [
+        {
+          "label": "identity name/class/level/faction",
+          "ok": true
+        },
+        {
+          "label": "quest id set matches dump",
+          "ok": true
+        },
+        {
+          "label": "quest counts consistent",
+          "ok": true
+        },
+        {
+          "label": "unresolved matches doc",
+          "ok": true
+        },
+        {
+          "label": "gear count matches dump",
+          "ok": true
+        },
+        {
+          "label": "lastsynced present",
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "ok": true,
+  "roster": {
+    "path": "wow-sync/router/characters.json",
+    "characters": 5,
+    "ok": true
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "dump": "/home/ian/.hermes/cache/scratch/HermesAddon-test.lua",
+  "sha256": "906f14e0b60d9b7bdc56c27c9310c4f5cd0560fd8d42891fa0ac0e8164ec98f4",
+  "finished": "2026-12-02T06:00:53Z",
+  "characters": [
+    {
+      "character": "Money-6796",
+      "slug": "money-bananastand",
+      "mode": "updated",
+      "completed": 44,
+      "resolved": 41,
+      "unresolved": [
+        93463,
+        98289,
+        99582
+      ],
+      "added_ids": [],
+      "removed_ids": [
+        332
+      ],
+      "lastsynced": "2026-12-02T06:00:53Z",
+      "folder": "/home/ian/wow-forever/wow-character/money-bananastand",
+      "wrote": [
+        "money-completed-quests.json",
+        "wow-armory-money-bananastand.json",
+        "wow-armory-money-bananastand.log",
+        "MONEY-BANANASTAND-STATE-REPORT.md",
+        ".unresolved-quests",
+        ".lastsynced"
+      ],
+      "checks": [
+        {
+          "label": "identity name/class/level/faction",
+          "ok": true
+        },
+        {
+          "label": "quest id set matches dump",
+          "ok": true
+        },
+        {
+          "label": "quest counts consistent",
+          "ok": true
+        },
+        {
+          "label": "unresolved matches doc",
+          "ok": true
+        },
+        {
+          "label": "gear count matches dump",
+          "ok": true
+        },
+        {
+          "label": "lastsynced present",
+          "ok": true
+        },
+        {
+          "label": "post-write reload consistent",
+          "ok": true
+        }
+      ],
+      "rendered": true
+    }
+  ],
+  "ok": true
+}

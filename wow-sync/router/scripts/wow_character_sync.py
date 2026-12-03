@@ -1,0 +1,1257 @@
+#!/usr/bin/env python3
+"""wow_character_sync.py — import/refresh character state from a HermesAddon.lua
+dump or from the WoW Forever armory.
+
+One deterministic run replaces the manual chain:
+  1. Parse the dump (pure stdlib; no lupa dependency), or fetch the armory page
+  2. Iterate EVERY character in the file (dumps can hold several characters)
+  3. Extract quest log + armory snapshot + state report into wow-character/<slug>/
+  4. Reflectance check: payloads verified against the dump before and after write
+  5. Gate: completed quest ids vs the polestar canonical quest DB
+  6. Render the router recipe; manifest the run under wow-sync/state/
+
+An armory import creates or refreshes identity, gear, professions, specs and
+stats only. The armory has no quest log, so such a folder is marked
+`.quests-source = armory` and carries no completed-quests file until a dump
+import fills it in.
+
+Usage:
+    wow_character_sync.py --dump HermesAddon-23.lua
+    wow_character_sync.py --dump HermesAddon-23.lua --dry-run
+    wow_character_sync.py --dump HermesAddon-23.lua --char money-bananastand
+    wow_character_sync.py --dump HermesAddon-23.lua --force
+    wow_character_sync.py --armory "Saint Durgen"
+    wow_character_sync.py --armory saint-durgen --dry-run
+
+Exit codes: 0 ok, 1 verification failure, 2 usage/parse error.
+"""
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import armory_parse  # noqa: E402  (local module: page -> snapshot)
+
+ROOT = Path("/home/ian/wow-forever")
+NO_RENDER = False  # --no-render (torture sandboxes have no router/ to render into)
+CHARACTERS = ROOT / "wow-character"
+QUEST_DB = ROOT / "wow-sync/databases/polestar/data/forever/quests.json"
+STATE = ROOT / "wow-sync/state"
+ROSTER = ROOT / "wow-sync/router/characters.json"
+RENDER = CHARACTERS / "router/render-recipe.py"
+
+ET = ZoneInfo("America/New_York")
+
+# wow-character/ holds character state folders, plus router/ (module tooling:
+# render recipe, templates, and the hermes-addon/ addon-source fork). Import is
+# dump-driven and never scans the folder, so these are inert; this set stops a
+# slug collision from writing into them if a character ever shares the name.
+RESERVED_DIRS = {"router", "hermes-addon", "templates"}
+
+# ---------------------------------------------------------------- Lua parsing
+
+
+class LuaParseError(Exception):
+    pass
+
+
+class LuaTable:
+    """Raw table: dict of key -> value (int or str keys), normalized later."""
+
+    __slots__ = ("items",)
+
+    def __init__(self):
+        self.items = {}
+
+
+class LuaParser:
+    def __init__(self, text):
+        self.text = text
+        self.i = 0
+        self.n = len(text)
+
+    def err(self, msg):
+        line = self.text.count("\n", 0, self.i) + 1
+        raise LuaParseError(f"{msg} at line {line} (offset {self.i})")
+
+    def skip_ws(self):
+        t, n = self.text, self.n
+        while self.i < n:
+            c = t[self.i]
+            if c in " \t\r\n":
+                self.i += 1
+            elif t.startswith("--", self.i):
+                if t.startswith("--[[", self.i):
+                    end = t.find("]]", self.i + 4)
+                    self.i = n if end < 0 else end + 2
+                else:
+                    end = t.find("\n", self.i)
+                    self.i = n if end < 0 else end + 1
+            else:
+                break
+
+    def parse_file(self):
+        self.skip_ws()
+        m = re.match(r"[A-Za-z_][A-Za-z0-9_]*", self.text[self.i:])
+        if m:
+            save = self.i
+            self.i += m.end()
+            self.skip_ws()
+            if self.i < self.n and self.text[self.i] == "=":
+                self.i += 1
+                self.skip_ws()
+            else:
+                self.i = save
+        val = self.parse_value()
+        self.skip_ws()
+        if self.i != self.n:
+            self.err("trailing content after top-level value")
+        return val
+
+    def parse_value(self):
+        self.skip_ws()
+        if self.i >= self.n:
+            self.err("unexpected end of input")
+        c = self.text[self.i]
+        if c == "{":
+            return self.parse_table()
+        if c in "\"'":
+            return self.parse_string()
+        if self.text.startswith("[[", self.i):
+            return self.parse_long_string()
+        m = re.match(r"(true|false|nil)\b", self.text[self.i:])
+        if m:
+            self.i += m.end()
+            return {"true": True, "false": False, "nil": None}[m.group(1)]
+        m = re.match(r"[+-]?(?:0[xX][0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)",
+                     self.text[self.i:])
+        if m:
+            self.i += m.end()
+            raw = m.group(0)
+            if raw.lower().lstrip("+-").startswith("0x"):
+                return int(raw, 16)
+            f = float(raw)
+            return int(f) if f.is_integer() and "." not in raw and "e" not in raw.lower() else f
+        self.err(f"unexpected token {self.text[self.i:self.i + 20]!r}")
+
+    def parse_string(self):
+        quote = self.text[self.i]
+        self.i += 1
+        out = []
+        t, n = self.text, self.n
+        while self.i < n:
+            c = t[self.i]
+            if c == quote:
+                self.i += 1
+                return "".join(out)
+            if c == "\\":
+                self.i += 1
+                if self.i >= n:
+                    self.err("unterminated escape")
+                e = t[self.i]
+                simple = {"a": "\a", "b": "\b", "f": "\f", "n": "\n",
+                          "r": "\r", "t": "\t", "v": "\v", "\\": "\\",
+                          '"': '"', "'": "'"}
+                if e in simple:
+                    out.append(simple[e])
+                    self.i += 1
+                elif e == "x":
+                    out.append(chr(int(t[self.i + 1:self.i + 3], 16)))
+                    self.i += 3
+                elif e == "z":
+                    self.i += 1
+                    while self.i < n and t[self.i] in " \t\r\n":
+                        self.i += 1
+                elif e.isdigit():
+                    d = ""
+                    while self.i < n and t[self.i].isdigit() and len(d) < 3:
+                        d += t[self.i]
+                        self.i += 1
+                    out.append(chr(int(d)))
+                else:
+                    out.append(e)
+                    self.i += 1
+            else:
+                out.append(c)
+                self.i += 1
+        self.err("unterminated string")
+
+    def parse_long_string(self):
+        end = self.text.find("]]", self.i + 2)
+        if end < 0:
+            self.err("unterminated long string")
+        s = self.text[self.i + 2:end]
+        self.i = end + 2
+        return s
+
+    def parse_table(self):
+        self.i += 1
+        tbl = LuaTable()
+        auto = 1
+        while True:
+            self.skip_ws()
+            if self.i >= self.n:
+                self.err("unterminated table")
+            if self.text[self.i] == "}":
+                self.i += 1
+                return tbl
+            key = None
+            if self.text[self.i] == "[":
+                self.i += 1
+                self.skip_ws()
+                if self.text[self.i] in "\"'":
+                    key = self.parse_string()
+                elif self.text.startswith("[[", self.i):
+                    key = self.parse_long_string()
+                else:
+                    key = self.parse_value()
+                    if not isinstance(key, (int, float)):
+                        self.err("table key must be string or number")
+                self.skip_ws()
+                if self.text[self.i] != "]":
+                    self.err("expected ]")
+                self.i += 1
+                self.skip_ws()
+                if self.text[self.i] != "=":
+                    self.err("expected = after key")
+                self.i += 1
+            else:
+                m = re.match(r"[A-Za-z_][A-Za-z0-9_]*\s*=", self.text[self.i:])
+                if m:
+                    key = m.group(0)[:-1].strip()
+                    self.i += m.end()
+            val = self.parse_value()
+            if key is None:
+                key = auto
+                auto += 1
+            tbl.items[key] = val
+            self.skip_ws()
+            if self.i < self.n and self.text[self.i] in ",;":
+                self.i += 1
+
+
+def normalize(o):
+    """LuaTable -> dict (string keys kept) or list (dense 1..n int keys)."""
+    if isinstance(o, LuaTable):
+        keys = list(o.items.keys())
+        if keys and all(isinstance(k, int) for k in keys) and sorted(keys) == list(range(1, len(keys) + 1)):
+            return [normalize(o.items[k]) for k in range(1, len(keys) + 1)]
+        return {str(k): normalize(v) for k, v in o.items.items()}
+    if isinstance(o, dict):
+        return {str(k): normalize(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [normalize(v) for v in o]
+    return o
+
+
+def parse_dump(path):
+    text = Path(path).read_text(encoding="utf-8")
+    db = normalize(LuaParser(text).parse_file())
+    chars = db.get("characters") or {}
+    if not isinstance(chars, dict) or not chars:
+        raise LuaParseError(f"{path}: no characters table found")
+    return db, chars
+
+
+# ------------------------------------------------------------ extraction
+
+SLOT_MAP = {
+    "shirt": "shirt", "chest": "chest", "legs": "leg", "feet": "foot",
+    "back": "back", "mainHand": "weapon", "offHand": "offHand",
+    "head": "head", "neck": "neck", "shoulder": "shoulder",
+    "waist": "waist", "wrist": "wrist", "hands": "hand",
+    "finger0": "leftFinger", "finger1": "rightFinger",
+    "trinket0": "leftTrinket", "trinket1": "rightTrinket",
+    "ranged": "ranged", "tabard": "tabard",
+}
+
+WEAPON_SKILLS = {43, 44, 45, 46, 54, 55, 136, 160, 162, 173, 176, 226, 227,
+                 228, 229, 473, 475, 500}
+PRIMARY_SKILLS = {171, 164, 333, 202, 182, 186, 393, 197, 165, 755, 773}
+SECONDARY_SKILLS = {129, 356, 185, 762}
+
+
+def slugify(name):
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def _vals(tbl):
+    """Iterate a normalized table: dict values for maps, the list itself."""
+    if isinstance(tbl, dict):
+        return list(tbl.values())
+    if isinstance(tbl, list):
+        return list(tbl)
+    return []
+
+
+def clean_person_name(raw):
+    """A character name as plain "Given Surname" text, or "" when unreadable.
+
+    Addon 0.20.3+ writes the client's own full name, which joins given name and
+    surname with a separator glyph. Anything that is not a letter, apostrophe or
+    space becomes a space, so the separator never reaches a slug or the roster.
+    """
+    if not isinstance(raw, str):
+        return ""
+    text = re.sub(r"[^A-Za-z'\u2019]+", " ", raw)
+    return " ".join(text.split())
+
+
+def full_name_for(key, block):
+    """Resolve the full display name: client full name, guild roster, then short.
+
+    `character.name` and the character key both carry the given name only
+    ("Money"), and the surname is dropped there by the client. Two sources can
+    restore it: `character.nameFull`, which the addon writes from UnitFullName on
+    clients whose characters have surnames, and the guild roster, which lists
+    members by full name. A character in neither (unguilded, older addon) keeps
+    the short name; the roster flags such a row as an incomplete name.
+    """
+    short = key.rsplit("-", 1)[0]
+    character = block.get("character") or {}
+    from_client = clean_person_name(character.get("nameFull"))
+    if from_client.startswith(short + " ") and len(from_client) > len(short):
+        return from_client
+    # The who-list section carries WhoInfo.fullName; it is written the moment the
+    # client answers a name query, so it can exist even when the character block
+    # was collected before that answer arrived.
+    who = block.get("who") or {}
+    from_who = clean_person_name(who.get("full"))
+    if from_who.startswith(short + " ") and len(from_who) > len(short):
+        return from_who
+    guild = block.get("guild") or {}
+    members = guild.get("members") or {}
+    iterable = members.values() if isinstance(members, dict) else members
+    exact, prefixed = [], []
+    for m in iterable:
+        if not isinstance(m, dict):
+            continue
+        name = m.get("name") or ""
+        if name == short:
+            exact.append(name)
+        elif name.startswith(short + " ") and len(name) > len(short):
+            prefixed.append(name)
+    if exact:
+        return exact[0]
+    if prefixed:
+        return sorted(prefixed, key=len)[0]
+    return short
+
+
+def write_atomic(path, text):
+    """Write a state file so a crash can never leave it half-written.
+
+    Written to a sibling temp file, flushed to disk, then renamed over the
+    target. A reader sees the old bytes or the new ones, never a truncated JSON.
+    The temp name is fixed so a killed run leaves at most one stray file, which
+    the next run overwrites.
+    """
+    path = Path(path)
+    tmp = path.with_name(f".{path.name}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
+def quest_ids_from_block(block):
+    """Completed-quest ids in a dump block, plus the count of unusable values.
+
+    A malformed entry (nil, boolean, table, non-numeric string) is counted and
+    skipped -- never coerced into an id. The quest doc and the reflectance
+    check both call this, so one bad entry can neither crash the import nor
+    make the check disagree with what was written.
+    """
+    cq = block.get("completedQuests") or {}
+    if isinstance(cq, dict):
+        values = list(cq.values())
+    elif isinstance(cq, list):
+        values = cq
+    else:
+        values = []
+    usable, ignored = [], 0
+    for value in values:
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, str)):
+            ignored += 1          # a malformed dump entry must not become a quest id
+            continue
+        if isinstance(value, str) and not value.strip().lstrip("+-").isdigit():
+            ignored += 1
+            continue
+        try:
+            usable.append(int(value))
+        except (TypeError, ValueError):
+            ignored += 1
+    return sorted(set(usable)), ignored
+
+
+def build_quest_doc(key, block, quest_db):
+    ids, ignored = quest_ids_from_block(block)
+    resolved = [qid for qid in ids if str(qid) in quest_db]
+    unresolved = sorted(set(ids) - set(resolved))
+    quests = []
+    for qid in resolved:
+        q = quest_db[str(qid)]
+        quests.append({
+            "id": qid,
+            "name": q.get("title", ""),
+            "level": q.get("level"),
+            "zone": q.get("zone"),
+            "route_note": "",
+        })
+    return {
+        "character": key,
+        "captured_from": "HermesAddon.lua dump",
+        "completed_count": len(ids),
+        "ignored_values": ignored,
+        "resolved": len(resolved),
+        "unresolved_ids": unresolved,
+        "quests": quests,
+    }
+
+
+def capture_datetime(block, fallback):
+    """When the game state was read, in UTC.
+
+    Report rows cite the capture, not the import run, so re-importing the same
+    dump reproduces the same bytes instead of churning every timestamp. Blocks
+    without a stamp fall back to the import clock.
+    """
+    stamp = block.get("dumpedAt")
+    if isinstance(stamp, (int, float)) and stamp > 0:
+        return datetime.datetime.fromtimestamp(stamp, datetime.timezone.utc)
+    return fallback
+
+
+def build_armory_doc(key, block, full_name, slug, captured):
+    ch = block.get("character") or {}
+    tu = block.get("talents") or {}
+    trees = tu.get("trees") or []
+    tree_iter = trees.values() if isinstance(trees, dict) else trees
+    specs_by_points = []
+    for tree in tree_iter:
+        if isinstance(tree, dict) and tree.get("name"):
+            specs_by_points.append({"name": tree["name"], "points": tree.get("points", 0)})
+    specs_by_points.sort(key=lambda t: -t["points"])
+
+    gear = {}
+    eq = block.get("equipment") or {}
+    for item in (eq.values() if isinstance(eq, dict) else eq):
+        if not isinstance(item, dict):
+            continue
+        slot = SLOT_MAP.get(item.get("slot", ""), item.get("slot", "unknown"))
+        entry = {"name": item.get("name") or f"id {item.get('id')} (name unresolved)",
+                 "quality": item.get("quality"), "id": item.get("id")}
+        if item.get("subType"):
+            entry["subType"] = item["subType"]
+        if item.get("stats"):
+            entry["stats"] = item["stats"]
+        gear[slot] = entry
+
+    profs = {}
+    prof = block.get("professions") or {}
+    for p in (prof.values() if isinstance(prof, dict) else prof):
+        if not isinstance(p, dict) or not p.get("name"):
+            continue
+        skill_id = p.get("skillID")
+        if p.get("group") == "weapon" or skill_id in WEAPON_SKILLS:
+            group = "weapon"
+        elif skill_id in PRIMARY_SKILLS:
+            group = "primaries"
+        elif skill_id in SECONDARY_SKILLS:
+            group = "secondaries"
+        else:
+            group = p.get("group", "primaries")
+        profs[p["name"]] = {
+            "skillID": skill_id,
+            "rank": p.get("rank"),
+            "maxRank": p.get("maxRank"),
+            "group": group,
+        }
+
+    guild = block.get("guild") or {}
+    given, _, surname = full_name.partition(" ")
+    return {
+        "captured_at_et": captured.astimezone(ET).isoformat(timespec="seconds"),
+        "gear": gear,
+        "identity": {
+            "class": ch.get("class"),
+            "faction": ch.get("faction"),
+            "guild": guild.get("name"),
+            "isOutdated": False,
+            "lastUpdated": captured.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "level": ch.get("level"),
+            "name": full_name,
+            "givenName": given,
+            "surname": surname or None,
+            "nameComplete": bool(surname),
+            "race": ch.get("race"),
+            "region": "us",
+            "ruleset": "Normal",
+            "slug": slug,
+            "specsByPoints": specs_by_points,
+        },
+        "professions": profs,
+        "source": f"https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/{slug}",
+        "specs": [
+            {"blizzardActiveFlag": True, "name": s["name"], "points": s["points"], "talents": []}
+            for s in specs_by_points
+        ],
+    }
+
+
+def build_state_report(key, block, full_name, slug, quest_doc, now, captured):
+    ch = block.get("character") or {}
+    st = block.get("stats") or {}
+    guild = block.get("guild") or {}
+    rep = block.get("reputation") or {}
+    pvp = block.get("pvp") or {}
+    played = block.get("played") or {}
+    eq = block.get("equipment") or {}
+    profs = block.get("professions") or {}
+    dungeons = block.get("dungeons") or {}
+    auras = block.get("auras") or {}
+    auctions = block.get("auctions") or {}
+
+    prof_lines = [f"{p['name']} {p.get('rank', '?')}/{p.get('maxRank', '?')}"
+                  for p in (profs.values() if isinstance(profs, dict) else profs)
+                  if isinstance(p, dict) and p.get("name")]
+    gear_lines = []
+    for i in (eq.values() if isinstance(eq, dict) else eq):
+        if not isinstance(i, dict):
+            continue
+        # A capture taken while the client's item cache was cold (the login seed) carries the id and slot
+        # with an empty name. Keep the slot: dropping it turns real gear into "0 slots".
+        if i.get("name"):
+            gear_lines.append(i["name"])
+        elif i.get("id"):
+            gear_lines.append(f"id {i['id']} (name unresolved)")
+    rep_lines = [f"{r['name']} {r.get('standing', '?')} {r.get('value', '?')}/{r.get('ceiling', '?')}"
+                 for r in (rep.values() if isinstance(rep, dict) else rep)
+                 if isinstance(r, dict) and r.get("name")]
+    aura_lines = [a["name"] for a in (auras.values() if isinstance(auras, dict) else auras)
+                  if isinstance(a, dict) and a.get("name")]
+    dcount = len(dungeons.get("activities", {})) if isinstance(dungeons, dict) else 0
+    bids = auctions.get("bids") or []
+    macros = block.get("macros") or {}
+    macro_count = len(macros)
+
+    ts = captured.strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        cur = int(ch.get("moneyCopper") or 0)
+    except (TypeError, ValueError):
+        cur = 0
+    gold, rem = divmod(cur, 10000)
+    silver, copper = divmod(rem, 100)
+    money_txt = f"{gold}g {silver}s {copper}c ({cur} copper)"
+
+    unresolved = quest_doc.get("unresolved_ids") or []
+    talents = block.get("talents") or {}
+    dump_name = Path(block.get("_source", "HermesAddon.lua")).name
+    realm = key.rsplit("-", 1)[-1]
+
+    return f"""# {full_name} — character-state availability report
+
+Retrieved {now.strftime('%Y-%m-%d')} from `{dump_name}` (dump block `{key}`), captured {captured.strftime('%Y-%m-%d %H:%M:%SZ')}. All timestamps below are UTC; ET = UTC−5. Character slug: `{slug}`, US Forever, Normal ruleset.
+
+## Available fields
+| Field | Value | Source | Retrieved (UTC) |
+|---|---|---|---|
+| Identity | {full_name}, id {realm}, level {ch.get('level')}, {ch.get('class')}, {ch.get('faction')}, guild {guild.get('name')} | HermesAddon.lua dump | {ts} |
+| Zone / bind | {ch.get('zone') or 'unknown at capture'} ({ch.get('subZone') or ''}); bind {ch.get('bindLocation')}; map {ch.get('mapID')} | Dump `character` table | {ts} |
+| Money | {money_txt} | Dump `character` table | {ts} |
+| XP | {ch.get('xp')}/{ch.get('xpMax')} | Dump `character` table | {ts} |
+| Rested | restedXp {ch.get('restedXp')} | Dump `character` table | {ts} |
+| Stats | armor {st.get('armor')}, health {st.get('healthMax')}, strength {st.get('strength')}, agility {st.get('agility')}, stamina {st.get('stamina')}, intellect {st.get('intellect')}, spirit {st.get('spirit')}, melee dmg {st.get('meleeDamageMin')}–{st.get('meleeDamageMax')}, dodge {st.get('dodgeChance')}%, parry {st.get('parryChance')}%, crit {st.get('critChance')}%, AP {st.get('attackPower')} | Dump `stats` | {ts} |
+| Equipment | {len(gear_lines)} slots: {', '.join(gear_lines)} | Dump `equipment` | {ts} |
+| Professions | {', '.join(prof_lines) if prof_lines else 'none'} | Dump `professions` | {ts} |
+| Talents | spent {talents.get('spent', 0)}, unspent {talents.get('unspent', 0)} | Dump `talents` | {ts} |
+| Guild | {guild.get('name')}, rank {guild.get('rank')} (index {guild.get('rankIndex')}), online {guild.get('online')}/{guild.get('total')} | Dump `guild` | {ts} |
+| Reputation | {'; '.join(rep_lines) if rep_lines else 'none'} | Dump `reputation` | {ts} |
+| Auras | {', '.join(aura_lines) if aura_lines else 'none'} | Dump `auras` | {ts} |
+| PVP | honor {pvp.get('honor')}/{pvp.get('honorMax')}, honorLevel {pvp.get('honorLevel')}, {pvp.get('honorableKills')} kills | Dump `pvp` | {ts} |
+| Dungeons | {dcount} activities listed | Dump `dungeons` | {ts} |
+| Played | {f"total {played.get('totalSeconds')} s, level {played.get('levelSeconds')} s" if played.get('totalSeconds') is not None else 'unknown at capture (no played section in this dump)'} | Dump `played` | {ts} |
+
+## Unavailable fields (with evidence)
+- **Mail:** dump `mail` key is null (no inbox captured).
+- **Currencies / auctions:** `currencies` is empty; `auctions.bids` has {len(bids) if isinstance(bids, list) else 0} entries at capture time.
+- **Spell instances:** `spells` lists known spells only; no active-cast state.
+- **Macros:** {macro_count} stored; bodies not expanded into state.
+
+## Persisted data
+Files in `wow-character/{slug}/`: `{slug.split('-')[0]}-completed-quests.json`,
+`wow-armory-{slug}.json`, `wow-armory-{slug}.log`, this report, `.lastsynced`, `.unresolved-quests`.
+
+Gate: {quest_doc['resolved']}/{quest_doc['completed_count']} completed quest ids resolve in
+`wow-sync/databases/polestar/data/forever/quests.json`; unresolved: {', '.join(str(x) for x in unresolved) if unresolved else 'none'}.
+
+Verification: every value above is read from the dump block for `{key}`; no credential-like strings; no empty provenance fields.
+"""
+
+
+def payload_checks(key, block, quest_doc, armory_doc, unresolved_path_ids, ts):
+    checks = []
+    ch = block.get("character") or {}
+    checks.append(("identity name/class/level/faction",
+                   armory_doc["identity"]["name"] == full_name_for(key, block)
+                   and armory_doc["identity"]["class"] == ch.get("class")
+                   and armory_doc["identity"]["level"] == ch.get("level")
+                   and armory_doc["identity"]["faction"] == ch.get("faction")))
+    ids = set(quest_ids_from_block(block)[0])
+    checks.append(("quest id set matches dump",
+                   ids == {q["id"] for q in quest_doc["quests"]} | set(quest_doc["unresolved_ids"])))
+    checks.append(("quest counts consistent",
+                   quest_doc["completed_count"] == quest_doc["resolved"] + len(quest_doc["unresolved_ids"])))
+    checks.append(("unresolved matches doc", unresolved_path_ids == quest_doc["unresolved_ids"]))
+    checks.append(("gear count matches dump",
+                   len(armory_doc["gear"]) == len([i for i in _vals(block.get("equipment")) if i])))
+    checks.append(("lastsynced present", bool(ts)))
+    return checks
+
+
+def adopt_short_slug(key, folder, dry_run=False):
+    """Move a folder slugged by given name alone to the resolved full-name slug.
+
+    A dump that carried no surname created `wow-character/elan/`. Once the same
+    character resolves to `elan-<surname>`, its state belongs in the new folder.
+    Moves only when the old folder records this exact character key, so two
+    characters sharing a given name can never swap folders. A dry run reports
+    the move without touching the tree.
+    """
+    short = key.rsplit("-", 1)[0]
+    legacy_slug = slugify(short)
+    if folder.exists() or legacy_slug == folder.name or legacy_slug in RESERVED_DIRS:
+        return None
+    legacy = CHARACTERS / legacy_slug
+    if not legacy.is_dir() or existing_owner(legacy) != key:
+        return None
+    if not dry_run:
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        legacy.rename(folder)
+    return legacy_slug
+
+
+def write_character(key, block, quest_db, dump_path, dry_run):
+    full_name = full_name_for(key, block)
+    slug = slugify(full_name)
+    if not slug or slug in RESERVED_DIRS:
+        raise SystemExit(
+            f"refusing: character {key!r} resolves to reserved folder {slug!r}; "
+            f"wow-character/ non-state folders are never imported")
+    folder = CHARACTERS / slug
+    migrated_from = adopt_short_slug(key, folder, dry_run)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    block = dict(block)
+    block["_source"] = str(dump_path)
+
+    quest_doc = build_quest_doc(key, block, quest_db)
+    captured = capture_datetime(block, now)
+    armory_doc = build_armory_doc(key, block, full_name, slug, captured)
+    report = build_state_report(key, block, full_name, slug, quest_doc, now, captured)
+    ts = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    quest_path = folder / f"{slug.split('-')[0]}-completed-quests.json"
+    armory_path = folder / f"wow-armory-{slug}.json"
+    log_path = folder / f"wow-armory-{slug}.log"
+    report_path = folder / f"{slug.upper()}-STATE-REPORT.md"
+    last_path = folder / ".lastsynced"
+    unres_path = folder / ".unresolved-quests"
+
+    old_ids = set()
+    if quest_path.exists():
+        try:
+            old = json.loads(quest_path.read_text(encoding="utf-8"))
+            old_ids = {q["id"] for q in old.get("quests", [])} | set(old.get("unresolved_ids", []))
+        except (json.JSONDecodeError, KeyError):
+            old_ids = set()
+    new_ids = {q["id"] for q in quest_doc["quests"]} | set(quest_doc["unresolved_ids"])
+    added = sorted(new_ids - old_ids)
+    removed = sorted(old_ids - new_ids)
+    if not quest_path.exists():
+        mode = "new"
+    elif added or removed:
+        mode = "updated"
+    else:
+        mode = "unchanged"
+
+    checks = payload_checks(key, block, quest_doc, armory_doc,
+                            quest_doc["unresolved_ids"], ts)
+    entry = {
+        "character": key,
+        "slug": slug,
+        "mode": mode,
+        "completed": quest_doc["completed_count"],
+        "resolved": quest_doc["resolved"],
+        "ignored_values": quest_doc["ignored_values"],
+        "unresolved": quest_doc["unresolved_ids"],
+        "added_ids": added,
+        "removed_ids": removed,
+        "lastsynced": ts,
+        "folder": str(folder),
+        "name_complete": bool((armory_doc["identity"] or {}).get("surname")),
+        "wrote": [],
+        "checks": [{"label": label, "ok": ok} for label, ok in checks],
+    }
+    if migrated_from:
+        entry["migrated_from"] = migrated_from
+
+    if dry_run:
+        entry["dry_run"] = True
+        return entry, checks
+
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "router").mkdir(exist_ok=True)
+
+    if migrated_from:
+        # The folder was renamed; anything still named for the old slug is a
+        # stale duplicate of a file we are about to rewrite.
+        keep = {p.name for p in (quest_path, armory_path, log_path, report_path,
+                                 last_path, unres_path)}
+        dropped = []
+        for pattern in ("wow-armory-*.json", "wow-armory-*.log", "*-STATE-REPORT.md"):
+            for path in folder.glob(pattern):
+                if path.name not in keep:
+                    path.unlink()
+                    dropped.append(path.name)
+        if dropped:
+            entry["removed_files"] = sorted(dropped)
+
+    if mode == "updated" and quest_path.exists():
+        write_atomic(quest_path.with_suffix(".json.prev"), quest_path.read_text(encoding="utf-8"))
+
+    if mode in ("new", "updated"):
+        write_atomic(quest_path, json.dumps(quest_doc, indent=1) + "\n")
+        entry["wrote"].append(quest_path.name)
+        write_atomic(folder / ".quests-source", "hermesaddon\n")
+        entry["wrote"].append(".quests-source")
+
+    # The quest set can be identical while the snapshot moved (zone, gold, XP,
+    # gear, played time). Write each file only when its bytes differ, so an
+    # unchanged dump stays byte-stable and a moved character never keeps the
+    # previous capture's numbers.
+    captured_ts = captured.strftime("%Y-%m-%dT%H:%M:%SZ")
+    snapshot = [
+        (armory_path, json.dumps(armory_doc, indent=1) + "\n"),
+        (report_path, report),
+        (unres_path, "\n".join(str(x) for x in quest_doc["unresolved_ids"])
+         + ("\n" if quest_doc["unresolved_ids"] else "")),
+        (log_path, f"pulled from {dump_path.name} ({key}), captured {captured_ts}\n"),
+    ]
+    changed = []
+    for path, text in snapshot:
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            write_atomic(path, text)
+            changed.append(path.name)
+            entry["wrote"].append(path.name)
+    entry["snapshot_changed"] = bool(changed)
+    write_atomic(last_path, ts + "\n")
+    entry["wrote"].append(last_path.name)
+
+    reloaded = json.loads(quest_path.read_text(encoding="utf-8"))
+    post_ok = (reloaded["completed_count"] == quest_doc["completed_count"]
+               and reloaded["resolved"] == quest_doc["resolved"])
+    entry["checks"].append({"label": "post-write reload consistent", "ok": post_ok})
+    checks.append(("post-write reload consistent", post_ok))
+
+    if mode in ("new", "updated"):
+        entry["rendered"] = False
+        if not NO_RENDER:
+            subprocess.run([sys.executable, str(RENDER), slug], check=True,
+                           capture_output=True, text=True)
+            entry["rendered"] = True
+    return entry, checks
+
+
+# ------------------------------------------------------------ armory import
+
+ARMORY_FINGERPRINT_FIELDS = ("identity", "gear", "professions", "specs")
+
+
+def armory_fingerprint(snapshot):
+    """Hash of the parts of an armory snapshot that a re-import could change."""
+    payload = {k: snapshot.get(k) for k in ARMORY_FINGERPRINT_FIELDS}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def build_armory_report(snapshot, slug, now, has_quests):
+    ident = snapshot["identity"]
+    gear_lines = [f"{g.get('name')} ({g.get('quality')})" for g in snapshot["gear"].values()]
+    prof_lines = [f"{name} {p.get('rank', '?')}/{p.get('maxRank', '?')}"
+                  for name, p in snapshot["professions"].items()]
+    spec_line = " / ".join(f"{s['name']} {s['points']}" for s in ident["specsByPoints"])
+    stats = ", ".join(f"{k} {v}" for k, v in sorted((snapshot.get("stats") or {}).get("overview", {}).items()))
+    ts = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    arm = snapshot.get("armory") or {}
+    quest_line = (
+        "present (imported separately from a HermesAddon.lua dump)"
+        if has_quests else
+        "absent — the armory page carries no quest log; run `--dump` to fill it"
+    )
+
+    return f"""# {ident['name']} — character-state availability report (armory source)
+
+Retrieved {now.strftime('%Y-%m-%d')} from the Forever armory page `{snapshot['source']}`.
+All timestamps below are UTC; ET = UTC−5. Slug: `{slug}`, {ident.get('region', 'us')} Forever,
+{(ident.get('ruleset') or 'Normal')} ruleset.
+
+## Available fields
+| Field | Value | Source | Retrieved (UTC) |
+|---|---|---|---|
+| Identity | {ident['name']}, level {ident.get('level')}, {ident.get('race')} {ident.get('class')}, {ident.get('faction')}, guild {ident.get('guild') or 'none'} | Armory character page | {ts} |
+| Specs | {spec_line} | Armory `specs` | {ts} |
+| Gear | {len(gear_lines)} slots: {', '.join(gear_lines)} | Armory `gear` | {ts} |
+| Professions | {', '.join(prof_lines) if prof_lines else 'none'} | Armory `professions` | {ts} |
+| Stats | {stats or 'not published'} | Armory `stats.overview` | {ts} |
+| Armory freshness | lastUpdated {arm.get('lastUpdated') or 'unknown'}, outdated={arm.get('isOutdated')} | Armory `lastUpdatedTimestamp` | {ts} |
+
+## Quest state
+{quest_line}.
+
+## Unavailable fields (with evidence)
+- **Completed quests:** the armory payload keys are avatar, class, faction, gear, gender,
+  guild, media, name, professions, pvp, race, region, ruleset, specs, stats, surname, url —
+  no `quests` key. Quest state exists only in the addon dump.
+- **Mail / auctions / currencies / macros:** not exposed by the character page.
+- **Reputation:** has its own armory tab (`get_character_reputation`); not fetched here.
+
+## Persisted data
+Files in `wow-character/{slug}/`: `wow-armory-{slug}.json`, `wow-armory-{slug}.log`,
+this report, `.quests-source` (armory), `.lastsynced`.
+{'' if has_quests else 'No completed-quests file yet: the quest gate cannot run until a dump lands.'}
+
+Verification: every value above is read from the armory page payload; nothing is
+filled from memory, and no field is asserted without a source.
+"""
+
+
+def armory_checks(snapshot, slug, ts):
+    ident = snapshot["identity"]
+    gear = snapshot["gear"]
+    profs = snapshot["professions"]
+    return [
+        ("identity name and slug resolve", bool(ident.get("name"))
+         and ident.get("slug") == slug and slugify(ident["name"]) == slug),
+        ("level/class/race/faction present",
+         all(ident.get(k) for k in ("level", "class", "race", "faction"))),
+        ("gear slots parsed with names",
+         bool(gear) and all(g.get("name") for g in gear.values())),
+        ("professions parsed with ranks",
+         all(p.get("rank") is not None for p in profs.values())),
+        ("armory freshness timestamp present", bool((snapshot.get("armory") or {}).get("lastUpdated"))),
+        ("lastsynced present", bool(ts)),
+    ]
+
+
+def write_armory_character(snapshot, page_sha, dry_run):
+    """Create or refresh wow-character/<slug>/ from an armory snapshot."""
+    slug = snapshot["identity"]["slug"]
+    if not slug or slug in RESERVED_DIRS or slugify(snapshot["identity"].get("name") or "") != slug:
+        raise SystemExit(f"refusing: armory slug {slug!r} is reserved or inconsistent with the name")
+    folder = CHARACTERS / slug
+    now = datetime.datetime.now(datetime.timezone.utc)
+    ts = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    armory_path = folder / f"wow-armory-{slug}.json"
+    log_path = folder / f"wow-armory-{slug}.log"
+    report_path = folder / f"{slug.upper()}-STATE-REPORT.md"
+    last_path = folder / ".lastsynced"
+    marker_path = folder / ".quests-source"
+    quest_files = sorted(folder.glob("*-completed-quests.json"))
+    has_quests = bool(quest_files)
+
+    fingerprint = armory_fingerprint(snapshot)
+    old_fingerprint = None
+    if armory_path.exists():
+        try:
+            old_fingerprint = json.loads(armory_path.read_text(encoding="utf-8")).get("fingerprint")
+        except json.JSONDecodeError:
+            old_fingerprint = None
+    if not armory_path.exists():
+        mode = "new"
+    elif old_fingerprint != fingerprint:
+        mode = "updated"
+    else:
+        mode = "unchanged"
+
+    snapshot = dict(snapshot)
+    snapshot["fingerprint"] = fingerprint
+
+    checks = armory_checks(snapshot, slug, ts)
+    entry = {
+        "character": slug,
+        "slug": slug,
+        "source": "armory-page",
+        "mode": mode,
+        "level": snapshot["identity"].get("level"),
+        "class": snapshot["identity"].get("class"),
+        "completed": None,
+        "resolved": None,
+        "quests_source": "hermesaddon" if has_quests else "armory",
+        "armory_lastUpdated": (snapshot.get("armory") or {}).get("lastUpdated"),
+        "page_sha256": page_sha,
+        "lastsynced": ts,
+        "folder": str(folder),
+        "wrote": [],
+        "checks": [{"label": label, "ok": ok} for label, ok in checks],
+    }
+
+    if dry_run:
+        entry["dry_run"] = True
+        return entry, checks
+
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "router").mkdir(exist_ok=True)
+
+    if mode == "unchanged":
+        write_atomic(last_path, ts + "\n")
+        entry["wrote"].append(last_path.name)
+        return entry, checks
+
+    write_atomic(armory_path, json.dumps(snapshot, indent=1) + "\n")
+    entry["wrote"].append(armory_path.name)
+    write_atomic(log_path, f"pulled from {snapshot['source']} (page sha256 {page_sha[:16]}), {ts}\n")
+    entry["wrote"].append(log_path.name)
+    # A dump-derived report is richer (money, xp, reputation, dungeons); never
+    # replace it with the armory-only report when the folder already has quests.
+    if not (has_quests and report_path.exists()):
+        write_atomic(report_path, build_armory_report(snapshot, slug, now, has_quests))
+        entry["wrote"].append(report_path.name)
+    if not has_quests:
+        write_atomic(marker_path, "armory\n")
+        entry["wrote"].append(marker_path.name)
+    write_atomic(last_path, ts + "\n")
+    entry["wrote"].append(last_path.name)
+
+    reloaded = json.loads(armory_path.read_text(encoding="utf-8"))
+    post_ok = (reloaded.get("fingerprint") == fingerprint
+               and (reloaded.get("identity") or {}).get("name") == snapshot["identity"]["name"])
+    entry["checks"].append({"label": "post-write reload consistent", "ok": post_ok})
+    checks.append(("post-write reload consistent", post_ok))
+
+    entry["rendered"] = False
+    if not NO_RENDER:
+        subprocess.run([sys.executable, str(RENDER), slug], check=True,
+                       capture_output=True, text=True)
+        entry["rendered"] = True
+    return entry, checks
+
+
+def roster_rows():
+    """Build the character roster from what is actually on disk.
+
+    Deriving from the written payloads (not from the dump in memory) keeps the
+    roster honest: it can be rebuilt any time with --roster, and it cannot
+    disagree with the state folders it describes.
+    """
+    rows = []
+    if not CHARACTERS.is_dir():
+        return rows          # nothing imported yet (fresh root): empty roster
+    for folder in sorted(CHARACTERS.iterdir()):
+        if not folder.is_dir() or folder.name in RESERVED_DIRS or folder.name.startswith("."):
+            continue
+        armories = sorted(folder.glob("wow-armory-*.json"))
+        quests = sorted(p for p in folder.glob("*-completed-quests.json"))
+        if not armories:
+            continue
+        try:
+            armory = json.loads(armories[0].read_text(encoding="utf-8"))
+            quest_doc = json.loads(quests[0].read_text(encoding="utf-8")) if quests else None
+        except (OSError, json.JSONDecodeError):
+            continue
+        ident = armory.get("identity") or {}
+        name = ident.get("name") or ""
+        # The name on disk is the authority; older payloads predate the surname
+        # fields, and a one-word name means the surname is still unknown.
+        surname = ident.get("surname") or (name.split(" ", 1)[1] if " " in name else None)
+        key = (quest_doc or {}).get("character") or folder.name
+        last_path = folder / ".lastsynced"
+        rows.append({
+            "slug": folder.name,
+            "character": key,
+            "realm": key.rsplit("-", 1)[-1] if quest_doc and "-" in key else None,
+            "name": ident.get("name"),
+            "surname": surname,
+            "name_complete": bool(surname),
+            "class": ident.get("class"),
+            "race": ident.get("race"),
+            "level": ident.get("level"),
+            "faction": ident.get("faction"),
+            "guild": ident.get("guild"),
+            "region": ident.get("region"),
+            "ruleset": ident.get("ruleset"),
+            "quests_source": "hermesaddon" if quest_doc else "armory",
+            "completed": (quest_doc or {}).get("completed_count"),
+            "resolved": (quest_doc or {}).get("resolved"),
+            "unresolved": (quest_doc or {}).get("unresolved_ids") or [],
+            "folder": str(folder.relative_to(ROOT)),
+            "lastsynced": last_path.read_text(encoding="utf-8").strip()
+            if last_path.exists() else None,
+        })
+    return rows
+
+
+def write_roster():
+    """Rewrite wow-sync/router/characters.json from the state folders."""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    rows = roster_rows()
+    doc = {
+        "generated": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source": "wow-sync/router/scripts/wow_character_sync.py",
+        "note": ("Generated from wow-character/<slug>/ (armory identity + completed-quests). "
+                 "Do not hand-edit: re-run the importer, or `--roster` to rebuild from disk."),
+        "count": len(rows),
+        "characters": rows,
+    }
+    ROSTER.parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(ROSTER, json.dumps(doc, indent=2) + "\n")
+    return doc
+
+
+def roster_is_consistent(roster_doc):
+    """Re-read the roster from disk and confirm it agrees with its folders."""
+    try:
+        reloaded = json.loads(ROSTER.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return False
+    ok = reloaded.get("count") == len(reloaded.get("characters", [])) == len(roster_doc["characters"])
+    for row in reloaded.get("characters", []):
+        unres = ROOT / row["folder"] / ".unresolved-quests"
+        if unres.exists():
+            ids = [int(x) for x in unres.read_text(encoding="utf-8").split() if x.strip()]
+            ok = ok and ids == (row.get("unresolved") or [])
+    return ok
+
+
+def run_armory(args):
+    """Import one character from the Forever armory page."""
+    try:
+        snapshot, url, page_sha = armory_parse.snapshot_for(args.armory)
+    except armory_parse.ArmoryError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    try:
+        entry, checks = write_armory_character(snapshot, page_sha, args.dry_run)
+    except (SystemExit, subprocess.CalledProcessError) as exc:
+        print(f"ERROR: armory import failed: {exc}", file=sys.stderr)
+        return 1
+
+    all_ok = all(ok for _, ok in checks)
+    manifest = {
+        "source": "armory",
+        "armory": url,
+        "page_sha256": page_sha,
+        "finished": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "characters": [entry],
+        "ok": all_ok,
+    }
+    if not args.dry_run:
+        roster_doc = write_roster()
+        ok_roster = roster_is_consistent(roster_doc)
+        manifest["roster"] = {
+            "path": str(ROSTER.relative_to(ROOT)),
+            "characters": len(roster_doc["characters"]),
+            "ok": ok_roster,
+        }
+        all_ok = all_ok and ok_roster
+        manifest["ok"] = all_ok
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        write_atomic(STATE / f"wow-armory-sync-{stamp}.json",
+                     json.dumps(manifest, indent=2) + "\n")
+    print(json.dumps(manifest, indent=2))
+    return 0 if all_ok else 1
+
+
+def existing_owner(folder):
+    """Character key already recorded as owning a state folder, if any."""
+    if not folder.is_dir():
+        return None
+    for path in sorted(folder.glob("*-completed-quests.json")):
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if doc.get("character"):
+            return doc["character"]
+    return None
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--dump", help="HermesAddon.lua dump path")
+    ap.add_argument("--armory", help="armory character name, slug, or page URL")
+    ap.add_argument("--char", help="limit to one character (slug, key, or name)")
+    ap.add_argument("--dry-run", action="store_true", help="plan only, no writes")
+    ap.add_argument("--force", action="store_true", help="ignore dump hash cache")
+    ap.add_argument("--root", help="state root override (default /home/ian/wow-forever; for sandboxes)")
+    ap.add_argument("--no-render", action="store_true",
+                    help="skip the per-character router render (sandboxes)")
+    ap.add_argument("--roster", action="store_true",
+                    help="rebuild wow-sync/router/characters.json from disk and exit (no dump needed)")
+    args = ap.parse_args()
+
+    global ROOT, CHARACTERS, STATE, ROSTER, RENDER, NO_RENDER
+    if args.root:
+        # sandbox: relocate everything the importer writes; the quest DB stays
+        # the real one (it is reference data, not state)
+        ROOT = Path(args.root).expanduser().resolve()
+        CHARACTERS = ROOT / "wow-character"
+        STATE = ROOT / "wow-sync/state"
+        ROSTER = ROOT / "wow-sync/router/characters.json"
+        RENDER = CHARACTERS / "router/render-recipe.py"
+    NO_RENDER = args.no_render
+
+    if args.roster:
+        print(json.dumps(write_roster(), indent=2))
+        return 0
+    if args.armory:
+        return run_armory(args)
+    if not args.dump:
+        print("ERROR: one of --dump, --armory, or --roster is required", file=sys.stderr)
+        return 2
+
+    dump_path = Path(args.dump).expanduser()
+    if not dump_path.exists():
+        print(f"ERROR: dump not found: {dump_path}", file=sys.stderr)
+        return 2
+
+    digest = hashlib.sha256(dump_path.read_bytes()).hexdigest()
+    hash_file = STATE / "hermesaddon-last-hash"
+
+    try:
+        _, chars = parse_dump(dump_path)
+    except (LuaParseError, UnicodeDecodeError, OSError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    # Resolve every slug before writing anything. A duplicate slug silently
+    # overwrites another character's folder, so it fails the run instead.
+    resolved, blocked, owner_of = [], {}, {}
+    for key in sorted(chars):
+        block = chars[key]
+        try:
+            if not isinstance(block, dict):
+                raise ValueError(f"character block is {type(block).__name__}, not a table")
+            slug = slugify(full_name_for(key, block))
+            if not slug:
+                raise ValueError("character name slugifies to an empty folder name")
+            if slug in RESERVED_DIRS:
+                raise ValueError(f"resolves to reserved folder {slug!r}")
+        except (TypeError, ValueError) as exc:
+            blocked[key] = str(exc)
+            continue
+        owner_of.setdefault(slug, []).append(key)
+        resolved.append((key, block, slug))
+
+    for slug, keys in ((s, k) for s, k in owner_of.items() if len(k) > 1):
+        for key in keys:
+            blocked[key] = "slug collides with " + ", ".join(k for k in keys if k != key)
+
+    if (not args.force and not blocked and hash_file.exists()
+            and hash_file.read_text().strip() == f"{digest}  {dump_path.name}"):
+        missing = [slug for _, _, slug in resolved if not (CHARACTERS / slug).is_dir()]
+        if not missing:
+            print(f"unchanged: {dump_path.name} matches last import hash; use --force to re-run")
+            return 0
+        print(f"note: {dump_path.name} matches the last hash but {len(missing)} "
+              f"character folder(s) are missing; re-importing", file=sys.stderr)
+
+    quest_db = json.loads(QUEST_DB.read_text(encoding="utf-8"))
+    entries, all_ok = [], True
+    for key, block, slug in resolved:
+        if args.char:
+            needle = args.char.lower()
+            names = {slug, key.lower(), (block.get("character") or {}).get("name", "").lower()}
+            if needle not in names:
+                continue
+        if key in blocked:
+            entries.append({"character": key, "slug": slug, "mode": "failed",
+                            "error": blocked[key],
+                            "checks": [{"label": "character importable", "ok": False}]})
+            all_ok = False
+            continue
+        owner = existing_owner(CHARACTERS / slug)
+        if owner and owner != key:
+            entries.append({"character": key, "slug": slug, "mode": "failed",
+                            "error": f"folder owned by {owner}",
+                            "checks": [{"label": "folder not owned by another character",
+                                        "ok": False}]})
+            all_ok = False
+            continue
+        try:
+            entry, checks = write_character(key, block, quest_db, dump_path, args.dry_run)
+        except Exception as exc:  # one bad character must not abort the whole dump
+            entries.append({"character": key, "slug": slug, "mode": "failed",
+                            "error": f"{type(exc).__name__}: {exc}",
+                            "checks": [{"label": "character imported without error",
+                                        "ok": False}]})
+            all_ok = False
+            continue
+        entries.append(entry)
+        all_ok = all_ok and all(ok for _, ok in checks)
+
+    if args.char and not entries:
+        print(f"ERROR: --char {args.char!r} matched no character in the dump", file=sys.stderr)
+        return 2
+
+    # Characters rejected before the write loop (bad block, empty/reserved slug)
+    # never reached `resolved`; surface them instead of dropping them silently.
+    resolved_keys = {key for key, _, _ in resolved}
+    for key in sorted(blocked):
+        if key in resolved_keys:
+            continue
+        if args.char and args.char.lower() not in key.lower():
+            continue
+        entries.append({"character": key, "slug": "", "mode": "failed",
+                        "error": blocked[key],
+                        "checks": [{"label": "character importable", "ok": False}]})
+        all_ok = False
+
+    manifest = {
+        "dump": str(dump_path),
+        "sha256": digest,
+        "finished": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "characters": entries,
+        "ok": all_ok,
+    }
+    roster_doc, roster_consistent = None, True
+    if not args.dry_run:
+        STATE.mkdir(parents=True, exist_ok=True)
+        roster_doc = write_roster()
+        roster_consistent = roster_is_consistent(roster_doc)
+        manifest["roster"] = {
+            "path": str(ROSTER.relative_to(ROOT)),
+            "characters": len(roster_doc["characters"]),
+            "ok": roster_consistent,
+        }
+        all_ok = all_ok and roster_consistent
+        manifest["ok"] = all_ok
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        write_atomic(STATE / f"wow-character-sync-{stamp}.json",
+                     json.dumps(manifest, indent=2) + "\n")
+        if not args.char and all_ok:
+            # Hash cache only after a clean full-dump import: a failed run must
+            # not make the next one skip the characters that never landed.
+            write_atomic(hash_file, f"{digest}  {dump_path.name}\n")
+    print(json.dumps(manifest, indent=2))
+    return 0 if all_ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,16 @@
+.env
+.env.*
+*.db
+*.sqlite
+*.sqlite3
+__pycache__/
+*.pyc
+.DS_Store
+
+# Vendored https clone (own repo, 17 MB) and the 697 MB recipe/API-cache store.
+# Data assets are recorded in RELEASES/0.1.md, not versioned here.
+databases/wowhead-mcp/
+databases/recipes/
+
+# Run logs accumulate; state/ manifests are kept on purpose.
+logs/
