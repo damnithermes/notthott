@@ -12,7 +12,34 @@ python3 wow-sync/router/scripts/wow_character_sync.py --dump <file> --force
 
 One dump holds several characters. Verify `wow-character/<slug>/`, `.lastsynced`, `.unresolved-quests`, `char-state-into-polestar-spf.md`, `wow-sync/router/characters.json`. Details: `wow-sync/NOTES-hermesaddon-dumps.md`, skill `wow-forever-import`.
 
-Workspace at `/home/ian/wow-forever` for WoW Forever (US, Alliance) assistant work. The workspace root is a git repo of docs and the release manifest; each `wow-*` subdirectory is its own repo. There is no build system, package manager, or CI — tools are external Python 3 / Node CLIs called by absolute path, so the commands below come from the skill files rather than a manifest.
+Workspace at `/home/ian/wow-forever` for WoW Forever (US, Alliance) assistant work. One git repository holds every module as a directory; CI runs on Linux, Windows and macOS (`.github/workflows/ci.yml`). Tools are external Python 3 / Node CLIs, so the commands below come from the recipe files rather than from a manifest. `WOW_FOREVER_HOME` overrides the root when a script runs outside this tree.
+
+## Modules
+
+The repository is one tree, not one blob. Each module owns its code, its recipes
+and its tests, and the boundaries below are the contract — not a preference.
+
+| Module | Owns | May write |
+|---|---|---|
+| `wow-sync` | importing character state, data refresh jobs | `wow-character/`, `wow-sync/state/`, `data/` |
+| `wow-leveling` | guide drafting and its suites | `wow-leveling/out/` only |
+| `wow-character` | character state folders, `STATE-CONTRACT.md`, the addon fork | itself, via `wow-sync` |
+| `wow-auction` | prices, flips, vendor watch | its own databases and caches |
+| `wow-assistant` | skills that route the modules | nothing (read-only) |
+
+Rules:
+
+- A module never calls another module's script by path. If it needs behaviour
+  from a neighbour, that behaviour belongs to a documented contract: the state
+  folder (`STATE-CONTRACT.md`), the runner's JSON and exit codes, or a dataset
+  manifest. Import through the contract or don't import.
+- Shared surfaces are read-only unless the table above says otherwise: `data/`
+  (pinned datasets), `vendor/` (upstream code), `wow-character/` (state, written
+  only by the importer).
+- A new module means a new directory with its own `AGENTS.md`, an entry in the
+  table above, and a test that pins its contract. Adding code that violates the
+  table is a review failure, and `testing/portability.py` fails on a path that
+  reaches into another module's `router/`.
 
 ## Releases
 
@@ -24,7 +51,7 @@ Load the skills found within the wow-assistant folder here.
 
 ## Dev environment
 
-- No build system, package manager, test runner, or CI in this repo. Tools are external Python 3 / Node CLIs called by absolute path.
+- No build system or package manager. Tools are external Python 3 / Node CLIs; CI exists and runs the suites named under Build & test.
 - Skill scripts: `/home/ian/.hermes/skills/wow-forever/hud/scripts/` — `armory_parse.py`, `armory_card.py`, `tsm_prices.py`, `tsm_ah.py`, `tsm_query.py`, `copy_widget.py`.
 - Recipe & AH tools: `/home/ian/src/wow-tools/recipe-db/` — `recipe_tool.py`, `recipes.db`, `blizzard_forever.py`, `flips.py`, `sniper.py`, `fetch_alliance_ah.py`, `build_blizzard_index.py`, `xcheck_blizzard_api.py`, `vendor/wow_forever.db`.
 - Wowhead MCP: `/home/ian/src/wow-tools/wowhead-mcp/` — upstream clone plus uncommitted local patch; `LOCAL-CHANGES.md` lists what to reapply after a pull.

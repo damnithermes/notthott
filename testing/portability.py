@@ -10,6 +10,8 @@ What it refuses:
   * a write in text mode that would translate newlines (Windows writes CRLF,
     which changes every hash we compare)
   * CRLF line endings in a committed guide, plan or evidence file
+  * a module reaching into another module's router/ by path — the boundary rule
+    in AGENTS.md, which says a neighbour is reached through its contract
 
 Exit 0 clean, 1 violations found.
 """
@@ -29,6 +31,9 @@ PIPELINE = [
 HOME_PATHS = re.compile(r"""["'](?:/home/|/Users/|[A-Za-z]:\\\\Users)""")
 # write_text/open("w") without newline="" on a file we hash or diff.
 TEXT_WRITE = re.compile(r"""\.write_text\([^)]*encoding="utf-8"\)""")
+MODULES = ("wow-sync", "wow-leveling", "wow-character", "wow-auction", "wow-assistant")
+CROSS_MODULE = re.compile(
+    r"""["'][^"']*?(wow-(?:sync|leveling|character|auction|assistant))/router/""")
 
 
 def python_files():
@@ -63,11 +68,33 @@ def check_line_endings(violations):
                     violations.append(f"{path.relative_to(ROOT)}: CRLF line endings")
 
 
+def check_module_boundaries(violations):
+    """A module may not reach into another module's router/.
+
+    The harness (testing/) is exempt: invoking a module's CLI is its job, and the
+    path literals in this file describe where those CLIs live. Real violations
+    are module code embedding a neighbour's path, which is what the data/ move
+    is meant to remove.
+    """
+    for path in python_files():
+        if path.name == "portability.py":
+            continue
+        owner = next((m for m in MODULES if m in path.parts), None)
+        if owner is None:
+            continue
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            found = CROSS_MODULE.search(line)
+            if found and found.group(1) != owner:
+                violations.append(
+                    f"{path.relative_to(ROOT)}:{lineno}: reaches into {found.group(1)}/router")
+
+
 def main():
     violations = []
     check_absolute_paths(violations)
     check_text_writes(violations)
     check_line_endings(violations)
+    check_module_boundaries(violations)
     if violations:
         print(f"FAIL — {len(violations)} portability violation(s)")
         for line in violations:

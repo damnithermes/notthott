@@ -22,6 +22,10 @@ bytes for identical inputs and pinned data; the guardrails that prove it live in
 | `testing/` | importer mutation suite and the portability checks |
 | `RELEASES/` | what each toolchain snapshot pinned and verified |
 
+Module boundaries are a contract, not a convention — `AGENTS.md` → **Modules**
+lists what each one owns and may write, and `testing/portability.py` fails when a
+module reaches into a neighbour's `router/`.
+
 ## Run it
 
 ```bash
