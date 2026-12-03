@@ -69,11 +69,12 @@ roadmap.
   Any leveling or quest-log page must say so rather than render an empty list
   as if the character had no quests. The character page does: `armory` gets the
   caveat, an absent `.quests-source` reads as unknown, and neither is a zero.
-- Reputations are the one field the state contract does not persist. They arrive
-  in the addon dump and are rendered into `<SLUG>-STATE-REPORT.md`, which nothing
-  may parse, so a state folder carries no reputation table today. The character
-  page reads one if a producer ever writes it and otherwise says the data is
-  missing — it never renders "no reputations".
+- Reputations come from the addon dump, which persists them to
+  `<given>-reputations.json`; only `--dump` writes that file, so an armory-only
+  folder carries none. The character page reads it (falling back to a
+  `reputation` key on the armory document when a producer puts one there) and,
+  when neither exists, says the data is missing instead of rendering "no
+  reputations".
 - Character state is cached, never live. `identity.lastUpdated` is the capture
   time and `.lastsynced` is the import time; a page that dates the capture with
   `.lastsynced` calls a week-old dump fresh, which is why the gate asserts both

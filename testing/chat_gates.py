@@ -461,9 +461,9 @@ def case_character_slug(ctx):
 
 
 def case_character_reputation(ctx):
-    """Reputations are read when a producer persisted them, and their absence
-    is named. The contract does not persist them today, so the table is built
-    here rather than committed as fake state."""
+    """A `reputation` key on the armory document still renders, and its absence
+    is named. The dump writes its own file (see character-reputation-file), so
+    this covers the tolerated fallback instead of committing fake state."""
     slug = "ada-lovelace"
     with tempfile.TemporaryDirectory(prefix="chat-gates-reputation-") as tmp:
         copy = Path(tmp) / "state"

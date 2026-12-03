@@ -496,9 +496,9 @@ def _quest_prose(quests):
 
 REPUTATION_ABSENT = (
     "No reputation table is recorded in this state folder. Reputations arrive "
-    "in an addon dump, and the importer renders them into the state report, "
-    "which this site never parses; the state contract does not persist them "
-    "yet. That is missing data, not a character with no reputations."
+    "in an addon dump and only a dump import writes them, so there is no table "
+    "here to show: an armory-only import, or a dump captured with that section "
+    "off. That is missing data, not a character with no reputations."
 )
 
 
