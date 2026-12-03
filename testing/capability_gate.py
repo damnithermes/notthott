@@ -48,8 +48,9 @@ CARD_ID = re.compile(r"\bt_[0-9a-f]{8}\b")
 PY_PATH = re.compile(r"[A-Za-z0-9_./-]+\.py")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 # Fixture values the probe substitutes for route templates. They resolve against
-# the committed chat-read-model fixture, which is what CI has.
-PROBES = {"id": "868", "q": "thunder"}
+# the committed fixtures, which is what CI has: the chat read model for `id` and
+# `q`, a character state folder for `slug`.
+PROBES = {"id": "868", "q": "thunder", "slug": "ada-lovelace"}
 
 
 # ---------------------------------------------------------------- parsing
@@ -89,7 +90,7 @@ def find_table(tables, header, kind):
 
 # ---------------------------------------------------------------- probing
 
-def probe_route(server, view, route, read_db):
+def probe_route(server, view, route, read_db, character_dir=None):
     """Substitute probe values, call the real router, record the schema used."""
     unknown = sorted({name for name in PLACEHOLDER.findall(route) if name not in PROBES})
     if unknown:
@@ -108,7 +109,7 @@ def probe_route(server, view, route, read_db):
     view.blocks = recorder
     try:
         status, _, body, _ = server.respond(path, parse_qs(query_text, keep_blank_values=True),
-                                            read_db, read_db)
+                                           read_db, read_db, character_dir)
     finally:
         view.blocks = original
     return {"status": status, "schemas": seen, "body": body}
@@ -206,7 +207,8 @@ def check_shipped_coverage(ctx, matrix):
             failures.append(f"{capability!r} names schema {schema_id!r}, which "
                             "view.SCHEMAS does not have")
             continue
-        result = probe_route(ctx["server"], ctx["view"], route, ctx["read_db"])
+        result = probe_route(ctx["server"], ctx["view"], route, ctx["read_db"],
+                             ctx["character_dir"])
         if "error" in result:
             failures.append(f"{capability!r} route {route!r}: {result['error']}")
             continue
@@ -245,7 +247,7 @@ def run_checks(ctx):
     )
 
 
-def load_context(root, manifest, module_dir, fixture):
+def load_context(root, manifest, module_dir, fixture, character_fixture=None):
     root = Path(root).resolve()
     module_dir = Path(module_dir).resolve()
     sys.path.insert(0, str(module_dir))
@@ -256,6 +258,8 @@ def load_context(root, manifest, module_dir, fixture):
         "manifest": Path(manifest).resolve(),
         "fixture": Path(fixture).resolve(),
         "read_db": Path(fixture).resolve() / "read.db",
+        "character_dir": Path(character_fixture or
+                              Path(fixture).resolve().parent / "character-state").resolve(),
         "server": server,
         "view": view,
     }
@@ -389,6 +393,8 @@ def parse_args(argv):
     parser.add_argument("--manifest", default="", help="default: <root>/wow-chat/CAPABILITIES.md")
     parser.add_argument("--module-dir", default="", help="default: <root>/wow-chat")
     parser.add_argument("--fixture", default="", help="default: <root>/testing/fixtures/chat-read-model")
+    parser.add_argument("--character-fixture", default="",
+                        help="default: <root>/testing/fixtures/character-state")
     parser.add_argument("--self-test", action="store_true")
     return parser.parse_args(argv)
 
@@ -401,7 +407,9 @@ def main(argv=None):
     manifest = args.manifest or str(root / "wow-chat" / "CAPABILITIES.md")
     module_dir = args.module_dir or str(root / "wow-chat")
     fixture = args.fixture or str(root / "testing" / "fixtures" / "chat-read-model")
-    ctx = load_context(root, manifest, module_dir, fixture)
+    character_fixture = (args.character_fixture
+                         or str(root / "testing" / "fixtures" / "character-state"))
+    ctx = load_context(root, manifest, module_dir, fixture, character_fixture)
 
     failures = 0
     for case, problems in run_checks(ctx):

@@ -28,6 +28,13 @@ repository root). Override with `--read-db` and `--db`.
   crafts it.
 - **Tooltip** — `/item/<id>/tooltip` returns the card as an HTML fragment; the
   page's JavaScript fetches it on hover or focus. Same renderer as the page.
+- **Character page** — `/character/<slug>` reads one `wow-character/<slug>/`
+  state folder through `wow-character/STATE-CONTRACT.md`: professions and skills
+  with their tier, reputations when a producer persisted them, and the quest log
+  with the source that wrote it (`dump` or `armory`). It names the capture time
+  from the armory's `lastUpdated` and the import time from `.lastsynced`
+  separately, and says the state is cached. An armory-only folder says the
+  armory has no quest log instead of printing zero.
 
 What a visitor does *not* get yet is written down too: `CAPABILITIES.md` lists
 every capability the modules can already answer and marks the ones with no route
@@ -36,8 +43,8 @@ as `not-yet` beside the card that will build them.
 ## Gate
 
 ```bash
-python3 testing/chat_gates.py --self-test   # four planted defects must fail
-python3 testing/chat_gates.py               # search join, view, golden item page
+python3 testing/chat_gates.py --self-test   # seven planted defects must fail
+python3 testing/chat_gates.py               # search, view, item page, character page
 python3 testing/chat_gates.py --live        # optional: search the live read model
 
 python3 testing/capability_gate.py --self-test  # five planted defects must fail

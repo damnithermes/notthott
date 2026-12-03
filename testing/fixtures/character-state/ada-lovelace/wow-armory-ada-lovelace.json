@@ -1,0 +1,72 @@
+{
+ "captured_at_et": "2026-11-30T06:30:00-05:00",
+ "gear": {
+  "Head": {
+   "name": "Silk Headband",
+   "id": 3345,
+   "quality": 1
+  },
+  "MainHand": {
+   "name": "id 36 (name unresolved)",
+   "id": 36,
+   "quality": 1
+  }
+ },
+ "identity": {
+  "class": "Mage",
+  "faction": "Alliance",
+  "guild": null,
+  "isOutdated": false,
+  "lastUpdated": "2026-11-30T11:30:00Z",
+  "level": 12,
+  "name": "Ada Lovelace",
+  "givenName": "Ada",
+  "surname": "Lovelace",
+  "nameComplete": true,
+  "race": "Human",
+  "region": "us",
+  "ruleset": "Normal",
+  "slug": "ada-lovelace",
+  "specsByPoints": [
+   {
+    "name": "Arcane",
+    "points": 3
+   }
+  ]
+ },
+ "professions": {
+  "Tailoring": {
+   "skillID": 197,
+   "rank": 47,
+   "maxRank": 75,
+   "group": "primaries"
+  },
+  "Enchanting": {
+   "skillID": 333,
+   "rank": 12,
+   "maxRank": 75,
+   "group": "primaries"
+  },
+  "Cooking": {
+   "skillID": 185,
+   "rank": 8,
+   "maxRank": 75,
+   "group": "secondaries"
+  },
+  "Staves": {
+   "skillID": 136,
+   "rank": 33,
+   "maxRank": 75,
+   "group": "weapon"
+  }
+ },
+ "source": "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/ada-lovelace",
+ "specs": [
+  {
+   "blizzardActiveFlag": true,
+   "name": "Arcane",
+   "points": 3,
+   "talents": []
+  }
+ ]
+}

@@ -25,6 +25,7 @@ A document is a plain dict with a schema id. Shapes shipped now:
 | `search-results` | `server.search_response` | `term`, `short`, `items`, `quests`, `npcs`, `total`, `counts`, `built_at` |
 | `item-page` | `server.item_response` | `item`, `sources`, `counts`, `built_at` |
 | `item-tooltip` | `server.tooltip_response` | `item` |
+| `character-page` | `server.character_response` | `slug`, `name`, `identity`, `captured_at`, `captured_at_et`, `imported_at`, `outdated`, `armory_url`, `professions`, `reputation`, `quests` |
 | `not-found` | `server.*_response` on a miss | `what`, `id`, `counts`, `built_at` |
 | `unavailable` | `server.unavailable_response` | `notice`, `counts`, `built_at` |
 
@@ -60,6 +61,7 @@ shipped ones; it does not claim to be complete.
 | `GET /search?q=TERM` | 200 | `search-results`; a term under 3 chars is a notice, not an error |
 | `GET /item/<id>` | 200 / 404 | `item-page`, or `not-found` |
 | `GET /item/<id>/tooltip` | 200 / 404 | `item-tooltip` fragment, or a notice fragment |
+| `GET /character/<slug>` | 200 / 404 | `character-page`, or `not-found`; a slug that is not `first-last` is a 404, never a path |
 | `GET /static/<file>` | 200 / 404 | a whitelisted file only |
 | `GET /healthz` | 200 | `ok` |
 | anything else | 404 | `not-found` |

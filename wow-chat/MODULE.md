@@ -15,6 +15,11 @@ in this module yet.
 - `search.py` — read-model access. Owns the contentless-FTS rule: `items_fts`,
   `quests_fts` and `npcs_fts` are `content=''`, so every hit must join back on
   `rowid` to `r_items` / `r_quests` / `r_npcs`.
+- `character.py` — character state access. Reads one `wow-character/<slug>/`
+  folder through `wow-character/STATE-CONTRACT.md` (never the state report) and
+  keeps `.lastsynced` (the import) apart from `identity.lastUpdated` (the
+  capture). It never writes a state folder; the importer in `wow-sync` is the
+  only writer.
 - `view.py` — `(schema_id, document)` → blocks. An unmapped schema id raises.
 - `render/html.py` — blocks → HTML. An unmapped block kind raises.
 - `server.py` — the only file that knows a URL. Stdlib `http.server`.
@@ -27,8 +32,9 @@ in this module yet.
 
 Itself, and `testing/fixtures/chat-read-model/` through the committed fixture
 builder. It never writes to a neighbour module's `router/`, never writes to
-either database (both connections are `PRAGMA query_only`), and never writes a
-file at request time.
+either database (both connections are `PRAGMA query_only`), never writes a file
+at request time, and never writes a `wow-character/` folder — the importer in
+`wow-sync` is the only writer, and this module only reads it.
 
 ## Rules
 
@@ -45,7 +51,8 @@ file at request time.
   Search order is exact match, then prefix, then length, then name, then id.
   The golden item page is byte-compared on every run.
 - **Database paths resolve, never hardcode.** `NOTTHOTT_HOME` overrides the
-  repository root; `--read-db` / `--db` override the two files.
+  repository root; `--read-db` / `--db` override the two files and
+  `--character-dir` overrides the state folder.
 
 ## Run
 
@@ -54,6 +61,7 @@ cd /home/ian/notthott
 python3 wow-chat/server.py --port 8765
 # http://127.0.0.1:8765/search?q=thunderfury
 # http://127.0.0.1:8765/item/19019
+# http://127.0.0.1:8765/character/douglas-falcon
 ```
 
 No install step, no build system, no dependency file.

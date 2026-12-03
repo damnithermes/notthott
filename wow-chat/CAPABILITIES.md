@@ -37,7 +37,7 @@ Columns:
 | purse plan, "what should I craft with 500g" | wow-auction | `wow-auction/router/scripts/auction_plan.py` | — | — | not-yet (t_3ab11394) |
 | per-craft margins | wow-auction | `wow-auction/router/scripts/all_recipe_flips.py` | — | — | not-yet (t_dded53ac) |
 | flip scan and vendor watch | wow-auction | `wow-auction/router/scripts/wow_blizzard_flip_scan.py`, `wow-auction/router/scripts/wow_vendor_watch.py` | — | — | not-yet (t_dded53ac) |
-| professions, reputations, quest log | wow-sync | `wow-sync/router/scripts/wow_character_sync.py` writes the folder; `wow-character/STATE-CONTRACT.md` defines it | — | — | not-yet (t_77ef0db2) |
+| professions, reputations, quest log | wow-sync | `wow-sync/router/scripts/wow_character_sync.py` writes the folder; `wow-character/STATE-CONTRACT.md` defines it; `wow-chat/character.py` reads it | `character-page` | `/character/{slug}` | shipped |
 
 ## Modules that are not capabilities
 
@@ -67,7 +67,17 @@ roadmap.
 - The armory has no quest log. A folder imported with `--armory` carries
   `.quests-source = armory` and no quest gate until a `--dump` import fills it.
   Any leveling or quest-log page must say so rather than render an empty list
-  as if the character had no quests.
+  as if the character had no quests. The character page does: `armory` gets the
+  caveat, an absent `.quests-source` reads as unknown, and neither is a zero.
+- Reputations are the one field the state contract does not persist. They arrive
+  in the addon dump and are rendered into `<SLUG>-STATE-REPORT.md`, which nothing
+  may parse, so a state folder carries no reputation table today. The character
+  page reads one if a producer ever writes it and otherwise says the data is
+  missing — it never renders "no reputations".
+- Character state is cached, never live. `identity.lastUpdated` is the capture
+  time and `.lastsynced` is the import time; a page that dates the capture with
+  `.lastsynced` calls a week-old dump fresh, which is why the gate asserts both
+  labels separately.
 - `char_guide.py` shells out to `node tools/polestar.js`, so dispatching leveling
   means the host runs Node and has the polestar checkout. `quest_endpoints.py`
   and `gps/next_open_quests.py` are the Python-only subset.

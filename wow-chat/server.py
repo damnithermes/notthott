@@ -19,6 +19,8 @@ import search
 import view
 from render import html as html_render
 
+import character
+
 MODULE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = MODULE_DIR / "static"
 
@@ -118,6 +120,22 @@ def tooltip_response(item_id, read_db, kb_db):
                      _render("item-tooltip", document, fragment=True))
 
 
+def character_response(slug, character_dir=None):
+    """A character page needs the state folder, not either database.
+
+    Reading `wow-character/` is read-only; the importer in `wow-sync` stays the
+    only writer.
+    """
+    document = character.load(slug, character_dir)
+    if document is None:
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "character", "id": slug,
+                                  "counts": {}, "built_at": ""}),
+        )
+    return _html(HTTPStatus.OK, _render("character-page", document))
+
+
 def unavailable_response(kind="read model"):
     document = {
         "what": kind,
@@ -148,7 +166,7 @@ def _parse_item_id(raw):
     return value if value > 0 else None
 
 
-def _route(path, query, read_db, kb_db):
+def _route(path, query, read_db, kb_db, character_dir=None):
     if path in ("", "/"):
         return search_response("", read_db, kb_db)
     if path == "/search":
@@ -158,6 +176,19 @@ def _route(path, query, read_db, kb_db):
         return _plain(HTTPStatus.OK, "ok\n")
     if path.startswith("/static/"):
         return static_response(path[len("/static/"):])
+    if path == "/character" or path == "/character/":
+        return _html(HTTPStatus.NOT_FOUND,
+                     _render("not-found", {"what": "page", "id": None,
+                                           "counts": {}, "built_at": ""}))
+    if path.startswith("/character/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 2 and character.valid_slug(parts[1]):
+            return character_response(parts[1], character_dir)
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "page", "id": None,
+                                  "counts": {}, "built_at": ""}),
+        )
     if path == "/item" or path == "/item/":
         return _html(HTTPStatus.NOT_FOUND,
                      _render("not-found", {"what": "item", "id": None,
@@ -183,10 +214,10 @@ def _route(path, query, read_db, kb_db):
     )
 
 
-def respond(path, query, read_db, kb_db):
+def respond(path, query, read_db, kb_db, character_dir=None):
     """Route a request to a Response. Raises nothing a client should see."""
     try:
-        return _route(path, query, Path(read_db), Path(kb_db))
+        return _route(path, query, Path(read_db), Path(kb_db), character_dir)
     except FileNotFoundError:
         return unavailable_response("database")
     except sqlite3.Error:
@@ -198,6 +229,7 @@ class NotthottServer(ThreadingHTTPServer):
 
     read_db: str
     kb_db: str
+    character_dir: str
     quiet: bool
     daemon_threads = True
 
@@ -218,7 +250,7 @@ class Handler(BaseHTTPRequestHandler):
         config = self._config()
         try:
             response = respond(parsed.path, parse_qs(parsed.query, keep_blank_values=True),
-                               config.read_db, config.kb_db)
+                               config.read_db, config.kb_db, config.character_dir)
         except Exception as exc:  # no traceback to the client
             self.log_message("internal error: %s: %s", type(exc).__name__, exc)
             response = unavailable_response("page")
@@ -238,11 +270,13 @@ class Handler(BaseHTTPRequestHandler):
         self._send(head_only=True)
 
 
-def make_server(host="127.0.0.1", port=8765, read_db=None, kb_db=None, quiet=False):
+def make_server(host="127.0.0.1", port=8765, read_db=None, kb_db=None, quiet=False,
+                character_dir=None):
     default_read, default_kb = search.default_paths()
     server = NotthottServer((host, port), Handler)
     server.read_db = str(read_db or default_read)
     server.kb_db = str(kb_db or default_kb)
+    server.character_dir = str(character_dir or character.default_root())
     server.quiet = quiet
     return server
 
@@ -256,8 +290,11 @@ def main(argv=None):
                         help="wow_read.db (search read model)")
     parser.add_argument("--db", default=str(default_kb),
                         help="wow_forever.db (item detail and sources)")
+    parser.add_argument("--character-dir", default=str(character.default_root()),
+                        help="wow-character/ state folders (character pages)")
     args = parser.parse_args(argv)
-    server = make_server(args.host, args.port, args.read_db, args.db)
+    server = make_server(args.host, args.port, args.read_db, args.db,
+                         character_dir=args.character_dir)
     host, port = server.server_address[:2]
     print(f"Notthott on http://{host}:{port} (read model: {args.read_db})")
     try:

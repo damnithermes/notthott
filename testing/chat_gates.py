@@ -17,6 +17,15 @@ What this refuses:
                      a false "no source recorded" notice
   view-completeness  every schema id maps to blocks; unknown ids and unknown
                      block kinds raise instead of dumping raw JSON
+  character-panel    /character/{slug} renders professions, the quest log and
+                     its source, and never dates the capture with `.lastsynced`
+  character-armory   a folder imported from the armory says the armory has no
+                     quest log instead of printing a zero
+  character-unknown  no quest file and no `.quests-source` reads as unknown, not
+                     as armory, and an outdated capture is labelled
+  character-slug     an unknown, empty or non-slug character path is a 404
+  character-reputation a persisted reputation table renders faction, standing
+                     and value; its absence is named as missing data
   tooltip            the tooltip endpoint is a fragment; the item page is not
   http-smoke         routes answer on a real socket, static files included
   imports            wow-chat imports stdlib and itself, nothing else
@@ -34,6 +43,7 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
+import json
 import shutil
 import sqlite3
 import subprocess
@@ -48,11 +58,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODULE = ROOT / "wow-chat"
 DEFAULT_FIXTURE = ROOT / "testing" / "fixtures" / "chat-read-model"
+DEFAULT_CHARACTER_FIXTURE = ROOT / "testing" / "fixtures" / "character-state"
 GOLDEN_ITEM = 868
 ORDERING_ITEM = 4242
-EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "not-found",
-                    "unavailable")
-LOCAL_MODULES = {"search", "view", "render", "server"}
+EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip",
+                    "character-page", "not-found", "unavailable")
+LOCAL_MODULES = {"search", "view", "render", "server", "character"}
 
 
 class CaseFailure(Exception):
@@ -91,14 +102,17 @@ def _get(port, path):
 
 
 class Context:
-    def __init__(self, module_dir, fixture, server, view, search, html):
+    def __init__(self, module_dir, fixture, server, view, search, html,
+                 character_fixture=None, character=None):
         self.module_dir = module_dir
         self.fixture = fixture
         self.read_db = fixture / "read.db"
+        self.character_fixture = character_fixture or DEFAULT_CHARACTER_FIXTURE
         self.server = server
         self.view = view
         self.search = search
         self.html = html
+        self.character = character
 
 
 # ---------------------------------------------------------------- search
@@ -322,6 +336,168 @@ def case_unknown_source_kind(ctx):
                   "no false 'no source recorded' notice", text[:600])
 
 
+# ---------------------------------------------------------------- character
+
+def _character_page(ctx, slug, path=None, fixture=None):
+    status, _, body, _ = ctx.server.respond(
+        path or f"/character/{slug}", {}, ctx.read_db, ctx.read_db,
+        fixture or ctx.character_fixture)
+    return status, body.decode("utf-8")
+
+
+def case_character_panel(ctx):
+    status, text = _character_page(ctx, "ada-lovelace")
+    if status != 200:
+        _fail("character-panel", "200 for a dump-backed character", f"{status}")
+    for needle in ("Ada Lovelace", "Level 12", "Human Mage", "Alliance",
+                   "Tailoring", "47 / 75", "Primary", "Secondary"):
+        if needle not in text:
+            _fail("character-panel", f"{needle!r} on the page", text[:800])
+    for needle in ("A Threat Within", "Kobold Camp Cleanup",
+                   "Completed quests (2)", "3 completed", "1 unresolved id",
+                   "Source: an addon dump"):
+        if needle not in text:
+            _fail("character-panel", f"{needle!r} in the quest log", text[-1200:])
+    if "999" in text:
+        _fail("character-panel",
+              "the page reads the contracted JSON, never <SLUG>-STATE-REPORT.md",
+              "a report value (999) reached the page")
+    # Two timestamps, two labels: the capture is identity.lastUpdated, and
+    # `.lastsynced` is the import. Swapping them is the defect this catches.
+    if "Captured 2026-11-30T11:30:00Z" not in text:
+        _fail("character-panel", "the capture time, labelled as the capture",
+              text[:800])
+    if "imported 2026-11-30T12:00:00Z" not in text:
+        _fail("character-panel", "the import time, labelled as the import",
+              text[:800])
+    if "Captured 2026-11-30T12:00:00Z" in text:
+        _fail("character-panel",
+              "the import time is never presented as the capture time",
+              "`.lastsynced` was used as the capture")
+    if "Cached character state, not a live view" not in text:
+        _fail("character-panel", "an explicit cached-not-live label", text[:600])
+    if "None" in text:
+        _fail("character-panel", "no NULL leaked as text", "page contains 'None'")
+    # Determinism: the same folder renders the same bytes twice.
+    _, again = _character_page(ctx, "ada-lovelace")
+    if again != text:
+        _fail("character-panel", "a byte-identical second render",
+              "the page changed between renders")
+    # The page needs the state folder, not either database.
+    status, _, body, _ = ctx.server.respond(
+        "/character/ada-lovelace", {}, ctx.fixture / "missing.db",
+        ctx.fixture / "missing.db", ctx.character_fixture)
+    if status != 200:
+        _fail("character-panel",
+              "200 with no database: character state is not the read model",
+              f"{status} {body[:200]!r}")
+
+
+def case_character_armory(ctx):
+    status, text = _character_page(ctx, "grace-hopper")
+    if status != 200:
+        _fail("character-armory", "200 for an armory-only character", f"{status}")
+    if "The armory has no quest log" not in text:
+        _fail("character-armory", "the armory caveat", text[-1000:])
+    for lie in ("0 quests", "Completed quests (0)", "records no completed quests",
+                "has completed none of"):
+        if lie in text:
+            _fail("character-armory",
+                  "an empty quest list is never rendered as a count",
+                  f"the page says {lie!r}")
+    if "Grace Hopper" not in text or "Mining" not in text:
+        _fail("character-armory", "identity and professions still render",
+              text[:600])
+
+
+def case_character_unknown(ctx):
+    status, text = _character_page(ctx, "alan-turing")
+    if status != 200:
+        _fail("character-unknown", "200 for a character with no quest file",
+              f"{status}")
+    if "unrecorded" not in text:
+        _fail("character-unknown",
+              "an absent .quests-source reads as unknown", text[-1000:])
+    if "The armory has no quest log" in text:
+        _fail("character-unknown",
+              "absence of .quests-source is not reported as armory", text[-800:])
+    if "marked outdated" not in text:
+        _fail("character-unknown", "the outdated capture is labelled",
+              text[-800:])
+    # A quest file with no `.quests-source` is real state (the live tree has
+    # one): the quests render and the marker's absence is named, not guessed.
+    status, text = _character_page(ctx, "hedy-lamarr")
+    if status != 200:
+        _fail("character-unknown", "200 for a quest file with no marker",
+              f"{status}")
+    for needle in ("Completed quests (1)", "A Threat Within",
+                   "which import wrote it is unrecorded",
+                   "1 unresolved id", "1 quest-table value"):
+        if needle not in text:
+            _fail("character-unknown", f"{needle!r} on the page", text[-1200:])
+    if "Source: an addon dump" in text:
+        _fail("character-unknown",
+              "an unrecorded source is not claimed to be a dump", text[-800:])
+
+
+def case_character_slug(ctx):
+    for path in ("/character/", "/character", "/character/Ada-Lovelace",
+                 "/character/no-such-guy", "/character/../../etc/passwd",
+                 "/character/ada-lovelace/extra"):
+        status, _, body, _ = ctx.server.respond(
+            path, {}, ctx.read_db, ctx.read_db, ctx.character_fixture)
+        if status != 404:
+            _fail("character-slug", f"404 for {path!r}",
+                  f"{status} {body[:200]!r}")
+        if b"The read model" in body:
+            _fail("character-slug", f"a page-shaped 404 for {path!r}", body[:200])
+    status, _, body, _ = ctx.server.respond(
+        "/character/ada-lovelace/", {}, ctx.read_db, ctx.read_db,
+        ctx.character_fixture)
+    if status != 200:
+        _fail("character-slug", "200 for a trailing slash", f"{status}")
+
+
+def case_character_reputation(ctx):
+    """Reputations are read when a producer persisted them, and their absence
+    is named. The contract does not persist them today, so the table is built
+    here rather than committed as fake state."""
+    slug = "ada-lovelace"
+    with tempfile.TemporaryDirectory(prefix="chat-gates-reputation-") as tmp:
+        copy = Path(tmp) / "state"
+        shutil.copytree(ctx.character_fixture, copy)
+        armory_path = copy / slug / f"wow-armory-{slug}.json"
+        armory = json.loads(armory_path.read_text(encoding="utf-8"))
+        armory["reputation"] = {
+            "Stormwind": {"name": "Stormwind", "standing": "Honored",
+                          "value": 7505, "ceiling": 12000},
+            "Ironforge": {"name": "Ironforge", "standing": "Friendly",
+                          "value": 5198, "ceiling": 6000},
+        }
+        armory_path.write_text(json.dumps(armory, indent=1) + "\n",
+                               encoding="utf-8", newline="")
+        status, text = _character_page(ctx, slug, fixture=copy)
+        if status != 200:
+            _fail("character-reputation", "200 with a reputation table",
+                  f"{status}")
+        for needle in ("Reputations (2)", "Stormwind", "Honored",
+                       "7505 / 12000", "Ironforge", "Friendly", "5198 / 6000"):
+            if needle not in text:
+                _fail("character-reputation", f"{needle!r} in the table",
+                      text[-1400:])
+        if "No reputation table is recorded" in text:
+            _fail("character-reputation",
+                  "no absence notice when rows exist", text[-800:])
+        if text.find("Ironforge") > text.find("Stormwind"):
+            _fail("character-reputation",
+                  "standing order: Friendly before Honored",
+                  "Honored sorted before Friendly")
+    _, absent = _character_page(ctx, "ada-lovelace")
+    if "No reputation table is recorded" not in absent:
+        _fail("character-reputation", "a named absence, not a silent gap",
+              absent[-800:])
+
+
 # ---------------------------------------------------------------- seams
 
 def case_view_completeness(ctx):
@@ -341,6 +517,8 @@ def case_view_completeness(ctx):
         "item-page": {"item": item, "sources": sources, "counts": counts,
                       "built_at": ""},
         "item-tooltip": {"item": item},
+        "character-page": ctx.character.load("ada-lovelace",
+                                           ctx.character_fixture),
         "not-found": {"what": "item", "id": 999999, "counts": counts,
                       "built_at": ""},
         "unavailable": {"notice": "gone", "counts": {}, "built_at": ""},
@@ -390,7 +568,8 @@ def case_tooltip(ctx):
 
 def case_http_smoke(ctx):
     server = ctx.server.make_server("127.0.0.1", 0, ctx.read_db, ctx.read_db,
-                                    quiet=True)
+                                    quiet=True,
+                                    character_dir=ctx.character_fixture)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     port = server.server_address[1]
@@ -400,6 +579,9 @@ def case_http_smoke(ctx):
             ("/search?q=custodian", 200, b"Ardent Custodian"),
             ("/item/868", 200, b"Dropped by"),
             ("/item/868/tooltip", 200, b"wow-tooltip"),
+            ("/character/ada-lovelace", 200, b"Professions and skills"),
+            ("/character/grace-hopper", 200, b"The armory has no quest log"),
+            ("/character/nobody-here", 404, b"Not found"),
             ("/static/style.css", 200, b"--gold"),
             ("/static/tooltip.js", 200, b"data-item-id"),
             ("/healthz", 200, b"ok"),
@@ -469,6 +651,11 @@ CASES = (
     ("item-golden", case_item_golden),
     ("item-sources", case_item_sources),
     ("unknown-source-kind", case_unknown_source_kind),
+    ("character-panel", case_character_panel),
+    ("character-armory", case_character_armory),
+    ("character-unknown", case_character_unknown),
+    ("character-slug", case_character_slug),
+    ("character-reputation", case_character_reputation),
     ("view-completeness", case_view_completeness),
     ("tooltip", case_tooltip),
     ("http-smoke", case_http_smoke),
@@ -504,6 +691,8 @@ def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--module-dir", default=str(DEFAULT_MODULE))
     parser.add_argument("--fixture", default=str(DEFAULT_FIXTURE))
+    parser.add_argument("--character-fixture", default=str(DEFAULT_CHARACTER_FIXTURE),
+                        help="character state folders for the character panel")
     parser.add_argument("--only", default="", help="comma-separated case names")
     parser.add_argument("--write-golden", action="store_true")
     parser.add_argument("--live", action="store_true")
@@ -511,15 +700,19 @@ def parse_args(argv):
     return parser.parse_args(argv)
 
 
-def load_context(module_dir, fixture):
+def load_context(module_dir, fixture, character_fixture=None):
     module_dir = Path(module_dir).resolve()
     fixture = Path(fixture).resolve()
+    character_fixture = (Path(character_fixture).resolve() if character_fixture
+                         else DEFAULT_CHARACTER_FIXTURE)
     sys.path.insert(0, str(module_dir))
+    import character  # noqa: E402
     import server  # noqa: E402
     import view  # noqa: E402
     import search  # noqa: E402
     from render import html as html_render  # noqa: E402
-    return Context(module_dir, fixture, server, view, search, html_render)
+    return Context(module_dir, fixture, server, view, search, html_render,
+                   character_fixture=character_fixture, character=character)
 
 
 def write_golden(ctx):
@@ -580,10 +773,12 @@ def run_gate(module_dir, fixture, only):
 
 # ---------------------------------------------------------------- self-test
 
-def _run_child(module_dir, fixture, case):
+def _run_child(module_dir, fixture, case, character_fixture=None):
     command = [sys.executable, str(Path(__file__).resolve()),
                "--module-dir", str(module_dir), "--fixture", str(fixture),
                "--only", case]
+    if character_fixture:
+        command += ["--character-fixture", str(character_fixture)]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
     return result.returncode, result.stdout + result.stderr
 
@@ -596,7 +791,7 @@ def _plant(module_copy, filename, old, new):
     path.write_text(text.replace(old, new, 1), encoding="utf-8", newline="")
 
 
-def self_test(module_dir, fixture):
+def self_test(module_dir, fixture, character_fixture=None):
     """Copy the module, plant one defect per critical case, require a red case."""
     module_dir = Path(module_dir).resolve()
     fixture = Path(fixture).resolve()
@@ -664,10 +859,22 @@ def self_test(module_dir, fixture):
         failures += _expect_red("unlisted-kind canary", code, output,
                                 "unknown-source-kind")
 
+        # 7. Drop the armory caveat: an armory-only folder must stop reading as
+        # "unknown source" and the character-armory case must go red, because
+        # the page would then be free to render an empty quest list as a zero.
+        module_copy = tmp / "module-nocaveat"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "character.py",
+               '    if source == "armory":', '    if False:')
+        code, output = _run_child(module_copy, fixture, "character-armory",
+                                  character_fixture)
+        failures += _expect_red("armory-caveat canary", code, output,
+                                "character-armory")
+
     if failures:
         print(f"FAIL self-test: {failures} canary/canaries not caught")
         return 1
-    print("PASS self-test: every planted defect failed its case (6)")
+    print("PASS self-test: every planted defect failed its case (7)")
     return 0
 
 
@@ -687,8 +894,8 @@ def _expect_red(label, code, output, case):
 def main(argv=None):
     args = parse_args(argv)
     if args.self_test:
-        return self_test(args.module_dir, args.fixture)
-    ctx = load_context(args.module_dir, args.fixture)
+        return self_test(args.module_dir, args.fixture, args.character_fixture)
+    ctx = load_context(args.module_dir, args.fixture, args.character_fixture)
     if args.write_golden:
         return write_golden(ctx)
     failures = run_cases(ctx, args.only)

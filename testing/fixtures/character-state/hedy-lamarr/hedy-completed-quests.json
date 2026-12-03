@@ -1,0 +1,19 @@
+{
+ "character": "Hedy",
+ "captured_from": "HermesAddon.lua",
+ "completed_count": 2,
+ "resolved": 1,
+ "unresolved_ids": [
+  900002
+ ],
+ "quests": [
+  {
+   "id": 100,
+   "name": "A Threat Within",
+   "level": 1,
+   "zone": 12,
+   "route_note": null
+  }
+ ],
+ "ignored_values": 1
+}

@@ -387,6 +387,192 @@ def item_tooltip(document):
     return [_item_card(document["item"], compact=True)]
 
 
+def _identity_line(identity):
+    parts = []
+    if identity.get("level"):
+        parts.append(f"Level {identity['level']}")
+    race_class = " ".join(
+        part for part in (identity.get("race"), identity.get("class")) if part
+    )
+    if race_class:
+        parts.append(race_class)
+    if identity.get("faction"):
+        parts.append(identity["faction"])
+    if identity.get("ruleset"):
+        parts.append(f"{identity['ruleset']} ruleset")
+    if identity.get("guild"):
+        parts.append(f"Guild {identity['guild']}")
+    return " · ".join(parts)
+
+
+def _capture_line(document):
+    """Two timestamps, two labels. `.lastsynced` is the import, not the age."""
+    bits = []
+    if document.get("captured_at"):
+        bits.append(f"Captured {document['captured_at']}")
+        if document.get("captured_at_et"):
+            bits.append(f"({document['captured_at_et']})")
+    if document.get("imported_at"):
+        bits.append(f"imported {document['imported_at']}")
+    return " · ".join(bits)
+
+
+def _character_footer(document):
+    slug = document.get("slug") or ""
+    lines = [f"Character state: wow-character/{slug}/, read through "
+             "STATE-CONTRACT.md. This module never writes it."]
+    if document.get("outdated"):
+        lines.append("The capture is marked outdated by the armory itself.")
+    lines.append(
+        "Cached state, not a live view. Age is measured from the capture time "
+        "(the armory's lastUpdated), never from when the importer last ran."
+    )
+    if document.get("armory_url"):
+        lines.append("Capture source: " + document["armory_url"])
+    lines.append(
+        "Data from the WoW Forever armory and the HermesAddon dump. Not "
+        "affiliated with Blizzard Entertainment."
+    )
+    return {"kind": "footer", "lines": lines}
+
+
+def _profession_rows(document):
+    return [
+        [_cell(row["name"]), _cell(row["skill"]), _cell(row["tier"])]
+        for row in document.get("professions") or []
+    ]
+
+
+def _reputation_rows(document):
+    return [
+        [_cell(row["name"]), _cell(row["standing"]), _cell(row["value"])]
+        for row in (document.get("reputation") or {}).get("rows") or []
+    ]
+
+
+def _quest_rows(document):
+    rows = []
+    for entry in (document.get("quests") or {}).get("rows") or []:
+        rows.append([
+            _cell(entry["id"]),
+            _cell(entry.get("name") or "(name unresolved)"),
+            _cell(entry.get("level")),
+            _cell(entry.get("zone")),
+        ])
+    return rows
+
+
+def _quest_prose(quests):
+    if quests.get("state") != "recorded":
+        return None
+    bits = []
+    if isinstance(quests.get("completed"), int):
+        bits.append(f"{quests['completed']:,} completed")
+    if isinstance(quests.get("resolved"), int):
+        bits.append(f"{quests['resolved']:,} resolved against the quest database")
+    unresolved = quests.get("unresolved_ids") or []
+    if unresolved:
+        noun = "id" if len(unresolved) == 1 else "ids"
+        bits.append(f"{len(unresolved):,} unresolved {noun} kept and flagged "
+                    "rather than dropped")
+    if isinstance(quests.get("ignored_values"), int) and quests["ignored_values"]:
+        count = quests["ignored_values"]
+        noun = "value" if count == 1 else "values"
+        target = "an id" if count == 1 else "ids"
+        bits.append(f"{count:,} quest-table {noun} not usable as {target}")
+    source = quests.get("source") or "unrecorded"
+    if source in ("hermesaddon", "armory"):
+        where = {"hermesaddon": "an addon dump", "armory": "the armory page"}[source]
+        text = f"Source: {where}."
+    else:
+        text = ("Source: a quest file; the folder carries no .quests-source "
+                "marker, so which import wrote it is unrecorded.")
+    if bits:
+        text += " " + " · ".join(bits) + "."
+    text += (" The state folder records completed quests only; open quests are "
+             "not part of it.")
+    return {"kind": "prose", "title": "Quest log", "text": text}
+
+
+REPUTATION_ABSENT = (
+    "No reputation table is recorded in this state folder. Reputations arrive "
+    "in an addon dump, and the importer renders them into the state report, "
+    "which this site never parses; the state contract does not persist them "
+    "yet. That is missing data, not a character with no reputations."
+)
+
+
+def character_page(document):
+    identity = document.get("identity") or {}
+    blocks = [
+        {
+            "kind": "page",
+            "title": f"{document['name']} — Notthott",
+            "heading": document["name"],
+            "subhead": _identity_line(identity),
+        },
+        _search_block(""),
+        {
+            "kind": "notice",
+            "text": "Cached character state, not a live view. " + _capture_line(document),
+        },
+        {
+            "kind": "prose",
+            "title": "When this was captured",
+            "text": (
+                "The capture time is the armory's lastUpdated: when the game "
+                "state was read. The import time is when the importer last ran. "
+                "A week-old capture imported today has a fresh import time and "
+                "stale contents, so the age belongs to the capture."
+            ),
+        },
+    ]
+    professions = _profession_rows(document)
+    if professions:
+        blocks.append({
+            "kind": "section",
+            "title": f"Professions and skills ({len(professions)})",
+            "columns": ["Profession", "Skill", "Tier"],
+            "rows": professions,
+        })
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No profession or skill is recorded in this state folder."})
+    reputation = _reputation_rows(document)
+    if reputation:
+        blocks.append({
+            "kind": "section",
+            "title": f"Reputations ({len(reputation)})",
+            "columns": ["Faction", "Standing", "Value"],
+            "rows": reputation,
+        })
+    else:
+        blocks.append({"kind": "notice", "text": REPUTATION_ABSENT})
+    quests = document.get("quests") or {}
+    prose = _quest_prose(quests)
+    if prose:
+        blocks.append(prose)
+        rows = _quest_rows(document)
+        if rows:
+            blocks.append({
+                "kind": "section",
+                "title": f"Completed quests ({len(rows)})",
+                "columns": ["ID", "Quest", "Level", "Map id"],
+                "rows": rows,
+            })
+        else:
+            blocks.append({
+                "kind": "notice",
+                "text": ("The quest file records no completed quests. An empty "
+                         "log is valid state: a fresh character has none."),
+            })
+    else:
+        blocks.append({"kind": "notice", "text": quests.get("note") or
+                       "No quest state is recorded in this folder."})
+    blocks.append(_character_footer(document))
+    return blocks
+
+
 def not_found(document):
     what = document.get("what") or "page"
     ident = document.get("id")
@@ -423,6 +609,7 @@ SCHEMAS = {
     "search-results": search_results,
     "item-page": item_page,
     "item-tooltip": item_tooltip,
+    "character-page": character_page,
     "not-found": not_found,
     "unavailable": unavailable,
 }
