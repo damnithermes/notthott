@@ -41,7 +41,9 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import armory_parse  # noqa: E402  (local module: page -> snapshot)
 
-ROOT = Path("/home/ian/wow-forever")
+# The workspace root: an explicit override wins, else the directory this script
+# lives in decides. A hardcoded path breaks Windows and macOS installs.
+ROOT = Path(os.environ.get("WOW_FOREVER_HOME") or Path(__file__).resolve().parents[3])
 NO_RENDER = False  # --no-render (torture sandboxes have no router/ to render into)
 CHARACTERS = ROOT / "wow-character"
 QUEST_DB = ROOT / "wow-sync/databases/polestar/data/forever/quests.json"
@@ -49,7 +51,7 @@ STATE = ROOT / "wow-sync/state"
 ROSTER = ROOT / "wow-sync/router/characters.json"
 RENDER = CHARACTERS / "router/render-recipe.py"
 
-ET = ZoneInfo("America/New_York")
+ET = armory_parse.ET
 
 # wow-character/ holds character state folders, plus router/ (module tooling:
 # render recipe, templates, and the hermes-addon/ addon-source fork). Import is
@@ -358,7 +360,7 @@ def write_atomic(path, text):
     path = Path(path)
     tmp = path.with_name(f".{path.name}.tmp")
     try:
-        with open(tmp, "w", encoding="utf-8") as fh:
+        with open(tmp, "w", encoding="utf-8", newline="") as fh:
             fh.write(text)
             fh.flush()
             os.fsync(fh.fileno())
@@ -1099,7 +1101,7 @@ def main():
     ap.add_argument("--char", help="limit to one character (slug, key, or name)")
     ap.add_argument("--dry-run", action="store_true", help="plan only, no writes")
     ap.add_argument("--force", action="store_true", help="ignore dump hash cache")
-    ap.add_argument("--root", help="state root override (default /home/ian/wow-forever; for sandboxes)")
+    ap.add_argument("--root", help="state root override (default: the workspace containing this script)")
     ap.add_argument("--no-render", action="store_true",
                     help="skip the per-character router render (sandboxes)")
     ap.add_argument("--roster", action="store_true",

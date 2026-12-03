@@ -46,7 +46,7 @@ def main():
         f"{identity['name']} lvl {identity['level']} · {spec_line} · "
         f"outdated={identity['isOutdated']} · "
         f"armory {identity['lastUpdated']} · "
-        f"snapshot {datetime.now(ZoneInfo('America/New_York')).isoformat(timespec='seconds')}"
+        f"snapshot {datetime.now(armory_parse.ET).isoformat(timespec='seconds')}"
     )
     with LOG.open("a", encoding="utf-8") as handle:
         handle.write(line + "\n")

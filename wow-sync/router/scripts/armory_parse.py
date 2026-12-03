@@ -25,9 +25,25 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-ET = ZoneInfo("America/New_York")
+
+def et_zone():
+    """US Eastern, with a bundled tzfile for hosts that ship no zone database.
+
+    Windows has no /usr/share/zoneinfo and Python only reads the system one
+    unless the `tzdata` package is installed. Shipping the single zone we need
+    keeps the toolchain dependency-free on every platform, DST included.
+    """
+    try:
+        return ZoneInfo("America/New_York")
+    except ZoneInfoNotFoundError:
+        tzif = Path(__file__).resolve().parents[1] / "data/tzif/America_New_York"
+        return ZoneInfo.from_file(tzif.open("rb"), key="America/New_York")
+
+
+ET = et_zone()
 ARMORY_ROOT = "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")

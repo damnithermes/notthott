@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pipeline:
+    name: pipeline (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Importer mutation suite
+        run: python testing/import_stress.py
+
+      - name: Checker self-test (must fail on planted defects)
+        run: python wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/tests/golden/douglas-falcon --self-test
+
+      - name: Golden draft passes the checker
+        run: python wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/tests/golden/douglas-falcon
+
+  # Known red: 13 scripts still carry literal /home/ paths. The sweep that fixes
+  # them is the next task; until it lands this job reports without blocking, so a
+  # real regression in the pipeline job above stays visible.
+  portability:
+    name: portability (static)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python testing/portability.py

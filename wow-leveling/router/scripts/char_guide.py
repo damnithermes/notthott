@@ -29,13 +29,17 @@ import argparse
 import datetime
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-ROOT = Path("/home/ian/wow-forever")
+# The workspace root: an explicit override wins, else the directory this script
+# lives in decides. Never hardcode an absolute path; the same tree has to run on
+# Windows, macOS and Linux.
+ROOT = Path(os.environ.get("WOW_FOREVER_HOME") or Path(__file__).resolve().parents[3])
 CHARACTERS = ROOT / "wow-character"
 POLESTAR = ROOT / "wow-leveling/router/polestar/polestar"
 GUIDES = POLESTAR / "guides/forever"

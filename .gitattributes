@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.lua text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.guide text eol=lf
+*.sh text eol=lf
+*.tzif binary
+*.tar.gz binary
+*.png binary
