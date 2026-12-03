@@ -73,7 +73,7 @@ committed fixture, because the live databases are gitignored:
 
 ```bash
 python3 testing/chat_gates.py                 # all cases, then the fingerprint
-python3 testing/chat_gates.py --self-test     # plants four defects; each must fail
+python3 testing/chat_gates.py --self-test     # plants seven defects; each must fail
 python3 testing/chat_gates.py --live          # additionally searches the live DB
 python3 testing/chat_gates.py --write-golden  # deliberate golden change only
 ```
@@ -86,7 +86,7 @@ different owner, one green line in CI.
 
 ```bash
 python3 testing/capability_gate.py              # manifest rows → schema id + route
-python3 testing/capability_gate.py --self-test  # five planted defects must fail
+python3 testing/capability_gate.py --self-test  # six planted defects must fail
 ```
 
 `testing/portability.py` scans this directory like any pipeline module; the

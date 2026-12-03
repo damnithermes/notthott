@@ -1,8 +1,8 @@
 # CAPABILITIES — what a visit can reach
 
 This file is the enumeration the repository was missing. A phase-2 roadmap named
-the site, the auction and identity, and forgot `wow-leveling` — which owns four
-of the capabilities below. Nothing enumerated what a visit could reach, so every
+the site, the auction and identity, and forgot `wow-leveling` — which owns three
+of the rows below (four entry points). Nothing enumerated what a visit could reach, so every
 roadmap and every handler set was free to forget a module on its own.
 
 `testing/capability_gate.py` reads this file and fails CI when a row's schema id

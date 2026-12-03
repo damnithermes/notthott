@@ -16,12 +16,13 @@ serves. This gate is why it stays true:
 
 A row that is neither shipped nor `not-yet` with a card id is the defect this
 file exists to catch: that is how wow-leveling dropped out of a roadmap while
-its four capabilities stayed reachable from the CLI.
+its three rows (four entry points) stayed reachable from the CLI.
 
-`--self-test` plants five defects in a throwaway tree — a schema id SCHEMAS does
+`--self-test` plants six defects in a throwaway tree — a schema id SCHEMAS does
 not have, a route that 404s, a `not-yet` row with no card, a whole module
-dropped from the matrix, and a schema with no capability row — and requires each
-to turn the gate red. A gate that cannot be shown to fail guards nothing.
+dropped from the matrix, a declared module that is absent from the checkout and
+not gitignored, and a schema with no capability row — and requires each to turn
+the gate red. A gate that cannot be shown to fail guards nothing.
 
 Exit 0 clean, 1 on any failure.
 

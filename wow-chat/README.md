@@ -47,7 +47,7 @@ python3 testing/chat_gates.py --self-test   # seven planted defects must fail
 python3 testing/chat_gates.py               # search, view, item page, character page
 python3 testing/chat_gates.py --live        # optional: search the live read model
 
-python3 testing/capability_gate.py --self-test  # five planted defects must fail
+python3 testing/capability_gate.py --self-test  # six planted defects must fail
 python3 testing/capability_gate.py              # manifest → schema id + route
 ```
 

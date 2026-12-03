@@ -126,7 +126,8 @@ jobs:
       # (wow-leveling was silently dropped from a roadmap), and every shipped
       # row's route is probed against view.SCHEMAS rather than trusted. Its
       # self-test plants a schema id SCHEMAS lacks, a route that 404s, a
-      # not-yet row with no card, a dropped module and an orphaned schema.
+      # not-yet row with no card, a dropped module, an absent module that is not
+      # gitignored, and an orphaned schema.
       - name: "Capability manifest: every reachable capability has a schema and a route"
         run: |
           python testing/capability_gate.py --self-test

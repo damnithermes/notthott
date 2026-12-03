@@ -18,8 +18,9 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
   declared non-capability, every shipped row's route is probed for a 200 that
   renders the named schema, every non-infrastructure schema needs a row, and a
   `not-yet` row needs a card. The phase-2 roadmap had silently dropped
-  `wow-leveling`, which owns four of the ten rows; a new module now turns CI red
-  until it is accounted for. Five planted defects in `--self-test`, wired into
+  `wow-leveling`, which owns three of the ten rows (four entry points); a new
+  module now turns CI red until it is accounted for. Six planted defects in
+  `--self-test`, wired into
   CI in 0.5 s.
 - **Notthott.bot Addon** ships as a public release. The fork of Piekasz's
   `wow-mcp` addon keeps its `HermesAddon` folder and `HermesAddonDB`
