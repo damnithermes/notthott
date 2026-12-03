@@ -10,6 +10,14 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
 
 ### Added
 
+- `lab/auction/` — a torture harness for the auction module (#34). `forge.py`
+  generates 14 seeded snapshots into fake install roots: empty reagent books,
+  one-unit books, penny walls, doubling ladders, zero-quantity rows, zero-price
+  rows, duplicate listings across sources, a character who knows nothing, a
+  4,000-listing book and an unbeatable market. `invariants.py` checks purse
+  arithmetic, craft/unit totals, reagent sums, the sale band and the depth
+  ledger against the shipped CLI, with nine planted defects in `--self-test`.
+  Wired into CI (1.4 s).
 - `ah_money.py`: the canonical copper conversion for `wow-auction`
   (`1g = 10,000c`), with `format_copper` / `parse_money` / `to_copper` and a
   `--self-test` whose canary is a deliberately wrong `/100` formatter.
@@ -285,6 +293,14 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
 - `wow-auction/AGENTS.md` names `auction_plan.py --budget-g N` as the answer to
   "what is the best N-gold play", and `ah_money.py` as the only money formatter,
   so the question is not answered again by an ad-hoc query (#32).
+
+### Fixed
+
+- `auction_plan.py`: a snapshot whose listings all hold zero units produced a
+  `None` market price that `liquidity()` pushed through `int()`, dying with
+  `TypeError` instead of planning nothing. It now returns no sale block for
+  that item, the same answer as an empty book. Found by the lab's `zero_qty`
+  scenario on its first sweep (#34).
 
 ## [0.3] - 2026-12-02
 

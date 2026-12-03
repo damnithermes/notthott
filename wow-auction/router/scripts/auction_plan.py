@@ -75,6 +75,11 @@ def liquidity(offers, cut):
         return None
     units = sum(int(qty) for _unit, qty, *_ in offers)
     market = ah_contract.market_unit(offers, FAST_BAND)
+    if not units or market is None:
+        # Listings that hold no units are not a book: same answer as no listings.
+        # Without this the caller priced a None through int() and died with a
+        # TypeError instead of planning nothing (found by lab/auction).
+        return None
     curve, cumulative = [], 0
     for unit, qty, *_ in offers:
         cumulative += int(qty)
