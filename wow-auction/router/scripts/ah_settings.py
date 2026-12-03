@@ -38,6 +38,38 @@ CANARY_SETTINGS = ROOT / "testing/fixtures/auction-settings/settings-canary.json
 SCHEMA = "wow-auction-settings/1"
 
 FACTIONS = ("Alliance", "Horde")
+
+# Identity the plan can carry and derive from. Race fixes the faction -- a Tauren
+# cannot shop the Alliance house -- so a caller that knows only the race does not
+# have to also state the faction, and a caller that states both gets a refusal
+# when they disagree.
+RACE_FACTION = {
+    "Human": "Alliance", "Dwarf": "Alliance", "Night Elf": "Alliance",
+    "Gnome": "Alliance", "Orc": "Horde", "Undead": "Horde",
+    "Tauren": "Horde", "Troll": "Horde",
+}
+# Vanilla race/class matrix. A mismatch is a warning, never a refusal: this table
+# is a convenience, and a server that deviates must not lock a real character out
+# of its own plan.
+RACE_CLASSES = {
+    "Human": ("Warrior", "Paladin", "Rogue", "Priest", "Mage", "Warlock"),
+    "Dwarf": ("Warrior", "Paladin", "Hunter", "Rogue", "Priest"),
+    "Night Elf": ("Warrior", "Hunter", "Rogue", "Priest", "Druid"),
+    "Gnome": ("Warrior", "Rogue", "Mage", "Warlock"),
+    "Orc": ("Warrior", "Hunter", "Rogue", "Shaman", "Warlock"),
+    "Undead": ("Warrior", "Rogue", "Priest", "Mage", "Warlock"),
+    "Tauren": ("Warrior", "Hunter", "Shaman", "Druid"),
+    "Troll": ("Warrior", "Hunter", "Rogue", "Priest", "Shaman"),
+}
+CLASSES = tuple(sorted({name for names in RACE_CLASSES.values() for name in names}))
+# The legal profession vocabulary, not a scope default: this is the set
+# `player.professions` is validated against, and every entry is legal for any
+# player, so it cannot pin one economy the way a baked-in scope value would.
+LEGAL_PROFESSIONS = (
+    "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Herbalism",
+    "Leatherworking", "Mining", "Skinning", "Tailoring",
+    "Cooking", "Fishing", "First Aid",
+)
 CHARACTER_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
 # dotted field -> (primary env names, legacy env aliases)
@@ -51,13 +83,18 @@ FIELDS = {
     "market.cut": (("WOW_AUCTION_CUT",), ()),
     "player.character": (("WOW_AUCTION_CHARACTER",), ("WOW_API_CHARACTER",)),
     "player.professions": (("WOW_AUCTION_PROFESSIONS",), ("WOW_API_PROFESSIONS",)),
+    "player.race": (("WOW_AUCTION_RACE",), ()),
+    "player.class": (("WOW_AUCTION_CLASS",), ()),
     "budget_g": (("WOW_AUCTION_BUDGET_G",), ()),
 }
+# `market.faction` is deliberately absent: it is derived from `player.race` when
+# only the race is known, and validate() refuses when neither is supplied.
 REQUIRED_FIELDS = (
-    "market.region", "market.faction", "market.ruleset", "market.house",
+    "market.region", "market.ruleset", "market.house",
     "market.cut", "player.character", "player.professions", "budget_g",
 )
-OPTIONAL_FIELDS = ("market.ruleset_name", "market.realm")
+OPTIONAL_FIELDS = ("market.ruleset_name", "market.realm",
+                   "market.faction", "player.race", "player.class")
 
 # Columns the readers rely on. recipe_reagents carries item_name; a build that
 # renames it to name used to surface as an OperationalError traceback mid-run.
@@ -109,7 +146,7 @@ def load_file(settings_path):
     warnings = _unknown_keys(doc, {"schema", "market", "player", "budget_g"})
     for section, known in (("market", {"region", "faction", "ruleset", "ruleset_name",
                                        "house", "realm", "cut"}),
-                           ("player", {"character", "professions"})):
+                           ("player", {"character", "professions", "race", "class"})):
         value = doc.get(section)
         if not isinstance(value, dict):
             raise Refusal("settings_shape", f"{path}: {section} must be an object")
@@ -159,12 +196,47 @@ def _as_text(value, field):
     return value.strip()
 
 
+def _rank(source):
+    """Precedence of a resolved field's origin: cli > env > file > derived."""
+    if not source:
+        return 0
+    if source == "cli":
+        return 3
+    if source.startswith("env:"):
+        return 2
+    if source.startswith("derived:"):
+        return 0
+    return 1
+
+
+def _source_label(source):
+    """Readable origin for a warning: where the winning value came from."""
+    if not source:
+        return "unset"
+    if source == "cli":
+        return "on the command line"
+    if source.startswith("env:"):
+        return f"from {source[4:]}"
+    if source.startswith("derived:"):
+        return "derived"
+    return "in the settings file"
+
+
+def _canonical(value, known, field, code):
+    """Case-fold to the canonical name, or refuse with the list of legal values."""
+    text = _as_text(value, field)
+    match = next((name for name in known if name.casefold() == text.casefold()), None)
+    if match is None:
+        raise Refusal(code, f"{field} {text!r} is not one of {', '.join(known)}")
+    return match
+
+
 def _as_professions(value, field, origin):
     if isinstance(value, str) and origin != "file":
         value = [part.strip() for part in value.split(",")]
     if not isinstance(value, list) or not all(isinstance(v, str) and v.strip() for v in value):
         raise Refusal("bad_professions", f"{field} must be a list of profession names, got {value!r}")
-    return [v.strip() for v in value]
+    return [_canonical(v, LEGAL_PROFESSIONS, field, "unknown_profession") for v in value]
 
 
 def validate(values, sources):
@@ -178,12 +250,63 @@ def validate(values, sources):
               for field, src in sources.items()}
 
     cfg["market"]["region"] = _as_text(values["market.region"], "market.region").casefold()
-    faction = _as_text(values["market.faction"], "market.faction")
-    canonical = next((f for f in FACTIONS if f.casefold() == faction.casefold()), None)
-    if canonical is None:
-        raise Refusal("unknown_faction",
-                      f"market.faction {faction!r} is not one of {', '.join(FACTIONS)}")
-    cfg["market"]["faction"] = canonical
+
+    cfg["player"]["race"] = (
+        _canonical(values["player.race"], RACE_FACTION, "player.race", "unknown_race")
+        if values.get("player.race") else None)
+    cfg["player"]["class"] = (
+        _canonical(values["player.class"], CLASSES, "player.class", "unknown_class")
+        if values.get("player.class") else None)
+
+    faction = values.get("market.faction")
+    race = cfg["player"]["race"]
+    if faction in (None, ""):
+        if race is None:
+            raise Refusal(
+                "settings_incomplete",
+                "no value for market.faction, and no player.race to derive it from "
+                "(settings file, WOW_AUCTION_* env or CLI)")
+        cfg["market"]["faction"] = RACE_FACTION[race]
+        sources["market.faction"] = "derived:player.race"
+    else:
+        canonical = _canonical(faction, FACTIONS, "market.faction", "unknown_faction")
+        chosen = canonical
+        if race is not None and RACE_FACTION[race] != canonical:
+            # Precedence decides, exactly as it does for every other field: a
+            # race given on the command line overrides a faction sitting in the
+            # file. Only two inputs at the same level contradict each other.
+            race_source = sources.get("player.race")
+            faction_source = sources.get("market.faction")
+            race_rank, faction_rank = _rank(race_source), _rank(faction_source)
+            if race_rank > faction_rank:
+                chosen = RACE_FACTION[race]
+                sources["market.faction"] = "derived:player.race"
+                cfg.setdefault("warnings_added", []).append(
+                    f"player.race {race!r} ({RACE_FACTION[race]}) overrides "
+                    f"market.faction {canonical!r}: race is "
+                    f"{_source_label(race_source)}, faction is "
+                    f"{_source_label(faction_source)}")
+            elif faction_rank > race_rank:
+                cfg.setdefault("warnings_added", []).append(
+                    f"market.faction {canonical!r} overrides player.race {race!r} "
+                    f"({RACE_FACTION[race]}): faction is "
+                    f"{_source_label(faction_source)}, race is "
+                    f"{_source_label(race_source)}")
+            else:
+                raise Refusal(
+                    "faction_race_conflict",
+                    f"player.race {race!r} is {RACE_FACTION[race]}, but market.faction asks "
+                    f"for {canonical} at the same precedence; a character cannot shop the "
+                    "other faction's houses")
+        cfg["market"]["faction"] = chosen
+
+    klass = cfg["player"]["class"]
+    if race is not None and klass is not None:
+        legal = RACE_CLASSES.get(race, ())
+        if klass not in legal:
+            cfg.setdefault("warnings_added", []).append(
+                f"player.class {klass!r} is not a vanilla {race} class "
+                f"({', '.join(legal)}); carrying it anyway")
     cfg["market"]["ruleset"] = _as_int(values["market.ruleset"], "market.ruleset",
                                         origin["market.ruleset"])
     if cfg["market"]["ruleset"] <= 0:
@@ -250,7 +373,7 @@ def resolve(cli=None, env=None, settings_path=None):
     cfg["ok"] = True
     cfg["schema"] = SCHEMA
     cfg["sources"] = {field: sources.get(field) for field in FIELDS}
-    cfg["warnings"] = warnings
+    cfg["warnings"] = warnings + cfg.pop("warnings_added", [])
     cfg["settings_file"] = {
         "path": str(file_path),
         "sha256": hashlib.sha256(file_path.read_bytes()).hexdigest(),
@@ -373,6 +496,9 @@ def add_arguments(parser):
     group.add_argument("--character", help="player slug for profile scope")
     group.add_argument("--professions", nargs="+", metavar="PROF",
                        help="professions to screen (default from settings)")
+    group.add_argument("--race", help="character race (Human, Tauren, ...); derives --faction")
+    group.add_argument("--class", dest="klass",
+                       help="character class (Mage, Druid, ...); validated against the race")
     group.add_argument("--scope", action="store_true",
                        help="print the resolved scope with provenance and exit 0")
     return parser
@@ -389,6 +515,8 @@ def cli_overrides(args):
         "market.cut": args.cut,
         "player.character": args.character,
         "player.professions": getattr(args, "professions", None),
+        "player.race": getattr(args, "race", None),
+        "player.class": getattr(args, "klass", None),
         "budget_g": getattr(args, "budget_g", None),
     }
     return {field: value for field, value in mapping.items() if value is not None}
@@ -399,6 +527,15 @@ def resolve_from_args(args, env=None):
 
 
 # ------------------------------------------------------------------ testing
+def _with(doc, race=None, klass=None):
+    out = json.loads(json.dumps(doc))
+    if race is not None:
+        out["player"]["race"] = race
+    if klass is not None:
+        out["player"]["class"] = klass
+    return out
+
+
 def self_test():
     """Pure checks: precedence, provenance, every refusal, and the negative
     control that re-adds the old recipe_reagents.name shape (must refuse)."""
@@ -483,6 +620,68 @@ def self_test():
         check("corrupt settings refuses",
               refusal("settings_corrupt", lambda: resolve(settings_path=corrupt, env={})))
         base = json.loads(CANARY_SETTINGS.read_text(encoding="utf-8"))
+
+        # ---- identity: race derives faction, class is validated, professions
+        # canonicalise. A caller that knows the character's race must not have to
+        # restate its faction, and a caller that states both badly must be refused.
+        identity = json.loads(json.dumps(base))
+        identity["market"].pop("faction", None)
+        identity["player"].update({"race": "Tauren", "class": "Druid"})
+        path = write("identity.json", identity)
+        cfg = resolve(settings_path=path, env={})
+        check("race derives the faction when none is given",
+              cfg["market"]["faction"] == "Horde", cfg["market"]["faction"])
+        check("the derived faction says where it came from",
+              cfg["sources"]["market.faction"] == "derived:player.race",
+              str(cfg["sources"]["market.faction"]))
+        check("race and class survive into the scope",
+              cfg["player"]["race"] == "Tauren" and cfg["player"]["class"] == "Druid",
+              str(cfg["player"]))
+        check("a lowercase identity is canonicalised",
+              resolve(settings_path=write("lower.json", _with(identity, race="tauren",
+                                                              klass="druid")),
+                      env={})["player"]["race"] == "Tauren")
+
+        conflict = json.loads(json.dumps(base))
+        conflict["market"]["faction"] = "Alliance"
+        conflict["player"].update({"race": "Tauren"})
+        check("a race that cannot shop the stated faction refuses",
+              refusal("faction_race_conflict",
+                      lambda: resolve(settings_path=write("conflict.json", conflict),
+                                      env={})))
+
+        odd = json.loads(json.dumps(base))
+        odd["player"].update({"race": "Tauren", "class": "Paladin"})
+        odd["market"]["faction"] = "Horde"
+        warned = resolve(settings_path=write("odd.json", odd), env={})
+        check("an impossible race/class pair warns instead of refusing",
+              any("vanilla Tauren class" in w for w in warned["warnings"]),
+              str(warned["warnings"]))
+
+        stranger = json.loads(json.dumps(base))
+        stranger["player"]["race"] = "Pandaren"
+        check("an unknown race refuses",
+              refusal("unknown_race",
+                      lambda: resolve(settings_path=write("stranger.json", stranger),
+                                      env={})))
+
+        no_faction = json.loads(json.dumps(base))
+        no_faction["market"].pop("faction", None)
+        check("no faction and no race refuses settings_incomplete",
+              refusal("settings_incomplete",
+                      lambda: resolve(settings_path=write("nofaction.json", no_faction),
+                                      env={})))
+
+        prof = json.loads(json.dumps(base))
+        prof["player"]["professions"] = ["alchemy", "ENCHANTING"]
+        check("professions canonicalise case",
+              resolve(settings_path=write("prof.json", prof),
+                      env={})["player"]["professions"] == ["Alchemy", "Enchanting"])
+        prof["player"]["professions"] = ["Basketweaving"]
+        check("an unknown profession refuses",
+              refusal("unknown_profession",
+                      lambda: resolve(settings_path=write("prof2.json", prof), env={})))
+
         no_house = json.loads(json.dumps(base))
         del no_house["market"]["house"]
         path = write("no-house.json", no_house)

@@ -36,6 +36,17 @@ The toolchain version is separate from the addon's own TOC version. Toolchain
   twice and required byte-identical, with the invariants checked on every run and
   a 5 s per-plan ceiling so a depth loop going quadratic shows up here. 200 seeds
   run in 31 s (slowest plan 70 ms); CI runs 8 in 1.3 s.
+- Identity scope (#40): `player.race` and `player.class` are first-class settings
+  fields (`--race`, `--class`, `WOW_AUCTION_RACE`, `WOW_AUCTION_CLASS`). The race
+  derives `market.faction` when no faction is given, and precedence decides when
+  both are supplied — a `--race Orc` on the command line overrides an `Alliance`
+  faction sitting in the file, with a warning naming both origins; two inputs at
+  the same precedence and disagreeing refuse `faction_race_conflict`. Unknown
+  races and classes refuse `unknown_race` / `unknown_class`, a race/class pair
+  outside the vanilla matrix is a warning rather than a refusal, and profession
+  names are case-folded to canonical spelling with `unknown_profession` for the
+  rest. The committed defaults now carry the operator's real identity (Human
+  Mage, taken from the armory file, not guessed).
 - `ah_money.py`: the canonical copper conversion for `wow-auction`
   (`1g = 10,000c`), with `format_copper` / `parse_money` / `to_copper` and a
   `--self-test` whose canary is a deliberately wrong `/100` formatter.

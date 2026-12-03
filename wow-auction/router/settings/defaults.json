@@ -12,6 +12,8 @@
   },
   "player": {
     "character": "douglas-falcon",
+    "race": "Human",
+    "class": "Mage",
     "professions": [
       "Alchemy",
       "Enchanting"

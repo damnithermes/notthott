@@ -50,6 +50,8 @@ the resolved scope and exits 0; every script supports it.
 | cut | `--cut` | `WOW_AUCTION_CUT` | `market.cut` |
 | character | `--character` | `WOW_AUCTION_CHARACTER` | `player.character` |
 | professions | `--professions P...` | `WOW_AUCTION_PROFESSIONS` (comma-split) | `player.professions` |
+| race | `--race` | `WOW_AUCTION_RACE` | `player.race` |
+| class | `--class` | `WOW_AUCTION_CLASS` | `player.class` |
 | budget | `--budget-g` | `WOW_AUCTION_BUDGET_G` | `budget_g` |
 
 ## Settings file
@@ -83,7 +85,19 @@ Rules the loader enforces:
 - `player.character` is a lowercase slug (`douglas-falcon`), never a display
   name (`Douglas Falcon`).
 - `player.professions` is a JSON list; an empty list means "all professions" to
-  the refresh job and "nothing to screen" to the flips screen.
+  the refresh job and "nothing to screen" to the flips screen. Names are
+  case-folded to canonical spelling; an unknown one refuses `unknown_profession`.
+- `player.race` and `player.class` are optional identity, not plan inputs. The
+  race is the useful one: it **derives `market.faction`** when no faction is
+  given (a Tauren cannot shop the Alliance house), and `sources` records the
+  provenance as `derived:player.race`. Stating both a race and a faction that
+  disagree refuses `faction_race_conflict`; an unknown race refuses
+  `unknown_race`, an unknown class `unknown_class`.
+- A race/class pair outside the vanilla matrix (`Tauren Paladin`) is a
+  **warning**, never a refusal: the table is a convenience, and a server that
+  deviates must not lock a real character out of its own plan. Nothing in the
+  planner branches on class today — professions and the character's known
+  recipes decide what can be crafted.
 - Unknown keys are reported in `warnings[]`, not silently dropped: a typo such
   as `houseid` would otherwise leave the real `house` at its default.
 
