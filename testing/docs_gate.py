@@ -26,6 +26,11 @@ What it refuses:
     gates bullet got `No such file or directory`. A rule that names a file
     nobody can open is checked here now, not discovered by the next agent.
 
+  * `ATTRIBUTION.md` losing either of its two lists, gaining a row without a
+    link or with an empty cell, or leaving a `vendor/MANIFEST.json` entry
+    unnamed. A design we took and did not credit is a debt; this makes the debt
+    visible in a build instead of in an argument.
+
 Why this is a separate file and not an extra check in `portability.py`: that
 gate scans Python source for home paths, line endings and cross-module imports.
 These are prose assertions over a different file set with their own allowlist,
@@ -52,6 +57,10 @@ DOCS = ("AGENTS.md", "wow-auction/AGENTS.md", "wow-auction/AH-CONTRACT.md")
 RULE_DOCS = DOCS + (".hermes.md", "wow-chat/AGENTS.md")
 CONTRACT = "wow-auction/AH-CONTRACT.md"
 SETTINGS = "wow-auction/router/settings/defaults.json"
+ATTRIBUTION = "ATTRIBUTION.md"
+VENDOR = "vendor/MANIFEST.json"
+USES_HEADING = "what this project uses"
+LEARNED_HEADING = "what this project learned from"
 ARTIFACT = re.compile(r"`([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:py|json))`")
 
 # A mention is allowed only beside one of these words, on the same line.
@@ -181,6 +190,73 @@ def check_contract(violations, root, texts):
             f"read as a cross-market or cross-character figure")
 
 
+def table_rows(text, heading):
+    """Data rows of the first markdown table under a heading, as cell lists."""
+    rows, inside = [], False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            inside = heading in stripped.lower()
+            continue
+        if not inside or not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if all(cell and set(cell) <= set("-: ") for cell in cells):
+            continue  # the |---|---| rule under the header
+        rows.append(cells)
+    return rows
+
+
+def check_attribution(violations, root):
+    """The credit ledger: both sections, every row linked, nothing vendored in secret.
+
+    What this can check is shape: a section per list, four non-empty cells per row,
+    a link in the second cell, and every `vendor/MANIFEST.json` entry named here.
+    Whether a term is true is a person's job — a row that says "no licence file in
+    this tree" is a task this gate is meant to keep visible, not a pass.
+    """
+    text = read(root, ATTRIBUTION)
+    if text is None:
+        violations.append(
+            f"{ATTRIBUTION}: attribution-missing: the credit ledger is gone")
+        return
+
+    lowered = text.lower()
+    for heading in (USES_HEADING, LEARNED_HEADING):
+        if heading not in lowered:
+            violations.append(
+                f"{ATTRIBUTION}: attribution-section: no section headed {heading!r}")
+            continue
+        rows = table_rows(text, heading)[1:]
+        if not rows:
+            violations.append(
+                f"{ATTRIBUTION}: attribution-section: {heading!r} has no table")
+            continue
+        for row in rows:
+            thing = row[0] if row else "?"
+            if len(row) != 4 or not all(row):
+                violations.append(
+                    f"{ATTRIBUTION}: attribution-row: {thing!r} is {len(row)} "
+                    f"cell(s) with an empty one; a row is four cells")
+            elif not re.search(r"https?://", row[1]):
+                violations.append(
+                    f"{ATTRIBUTION}: attribution-row: {thing!r} has no link in "
+                    f"its second cell")
+
+    manifest = read(root, VENDOR)
+    if manifest is not None:
+        try:
+            entries = json.loads(manifest).get("entries") or []
+        except ValueError:
+            entries = []
+        for entry in entries:
+            name = str(entry.get("name", "")).strip()
+            if name and name.lower() not in lowered:
+                violations.append(
+                    f"{ATTRIBUTION}: attribution-vendor: {name!r} is in "
+                    f"{VENDOR} with no row here")
+
+
 def check_named_files(violations, root, texts):
     """A rule that names a file nobody can open is a rule nobody follows.
 
@@ -214,6 +290,7 @@ def run_checks(root):
     texts = check_docs(violations, root)
     check_settings(violations, root)
     check_contract(violations, root, texts)
+    check_attribution(violations, root)
     check_named_files(violations, root, texts)
     return violations
 
@@ -261,6 +338,21 @@ CLEAN = {
     ".hermes.md": (
         "# Hermes operating rules — fixture\n\n"
         "- **Gates.** Quote `testing/docs_gate.py` after touching a rule.\n"),
+    ATTRIBUTION: (
+        "# Attribution\n\n"
+        "## What this project uses\n\n"
+        "| Thing | Link | Terms | Where the credit appears |\n"
+        "|---|---|---|---|\n"
+        "| pfQuest | https://github.com/shagu/pfQuest | MIT | the LICENSE beside it |\n\n"
+        "## What this project learned from\n\n"
+        "| Reference | Link | What we take | How it is credited |\n"
+        "|---|---|---|---|\n"
+        "| StarCraft II balance timeline | https://p.migdal.pl/sc2-balance-timeline/ "
+        "| per-entity history | the page footer |\n"),
+    VENDOR: json.dumps(
+        {"entries": [{"name": "pfQuest", "version": "1.0", "licence": "MIT",
+                      "upstream": "https://github.com/shagu/pfQuest"}]},
+        indent=2) + "\n",
     "testing/docs_gate.py": "# stand-in for the real gate in the self-test tree\n",
 }
 
@@ -317,6 +409,18 @@ def self_test():
          lambda t: t.replace("`testing/docs_gate.py`",
                              "`testing/question_gate.py`"),
          "path-missing"),
+        ("credit ledger loses its inspiration section", ATTRIBUTION,
+         lambda t: t.replace("## What this project learned from", "## Notes"),
+         "attribution-section"),
+        ("a credit row loses its link", ATTRIBUTION,
+         lambda t: t.replace("https://p.migdal.pl/sc2-balance-timeline/",
+                             "the site"),
+         "attribution-row"),
+        ("a vendored file has no ledger row", ATTRIBUTION,
+         lambda t: t.replace(
+             "| pfQuest | https://github.com/shagu/pfQuest | MIT | the LICENSE beside it |",
+             "| quest data | https://example.com/questdata | MIT | the LICENSE beside it |"),
+         "attribution-vendor"),
     ]
 
     with tempfile.TemporaryDirectory(prefix="docs-gate-selftest-") as tmp:
