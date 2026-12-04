@@ -9,13 +9,42 @@ is not the maintainer.
 | Asset | Where | Notes |
 |---|---|---|
 | Source | `github.com/damnithermes/notthott` | Public. AGPL-3.0 (see `LICENSE`); the addon subdirectory stays GPL-3.0-or-later. |
-| Domain | `notthott.bot` | Registered at Namecheap. Nameservers not yet moved to Cloudflare. |
+| Domain | `notthott.bot` | Namecheap. Expires 2027-12-03. Transfer-locked until about 2027-02-01. Nameservers still Namecheap's, not Cloudflare. |
 | DNS and TLS | Cloudflare DNS → DDNS name → NPM `:443` → app port | Plan recorded in `lab/chat/DESIGN.md`. Only the app port is public-facing. |
 | Host | The maintainer's machine | `python3 wow-chat/server.py --port 8765`. No container, no cloud dependency. |
 | Read model | `wow-sync/databases/recipes/wow-forever-db/wow_read.db` | Rebuilt, not hand-edited. Build recipe in `wow-sync/`. |
 | Market cache | `wow-sync/databases/recipes/wow-forever-db/ah_cache.db` | Rebuilt from the AH sync; never the source of truth. |
 | Addon | `wow-character/router/hermes-addon/dist` | GPL-3.0-or-later upstream; `NOTICE` carries the attribution. Built by `testing/addon_release.py`. |
 | Character state | `wow-character/<slug>/` | Rebuilt from an armory pull or a `HermesAddon.lua` dump. |
+
+## Getting the domain
+
+The name is not covered by the licence, so it cannot be forked. Only the
+registrar account can move it, and only the maintainer holds that account.
+This is the one asset where an offer is not enough and a conversation is
+required.
+
+- Registrar: Namecheap. Registered 2026-12-03, expires **2027-12-03**.
+- Status today: `clientTransferProhibited` plus the 60-day post-registration
+  lock, so no registrar transfer before about **2027-02-01**. A same-registrar
+  account push is not blocked by that lock.
+- DNS: Namecheap's default nameservers. The Cloudflare move in
+  `lab/chat/DESIGN.md` has not happened yet, so DNS and the domain still live
+  in the same account.
+
+**If you need the domain, write to `ian@notthott.bot`** and say who you are,
+what you intend to run, and where the mirror lives. That mailbox is the contact
+address for this project. Expect a Namecheap account push (free, instant, both
+accounts only) or a transfer once the lock lifts.
+
+If there is no reply within 30 days and the site is dark, do not wait: mirror
+the repo, run it on another name, and keep the old address as a redirect if it
+is ever recovered. A lapsed name gets picked up by squatters, and a parked page
+is worse for players than a moved site.
+
+Never pay a broker or answer a "your domain is for sale" email. Nobody except
+the registrar account can transfer the name, and no payment to a third party
+grants it.
 
 ## What a successor needs that the repo does not contain
 
@@ -46,7 +75,7 @@ The read model is rebuilt from `wow-sync/`; nothing under `wow-chat/` writes.
    build recipe somewhere durable, and confirm the site still serves from a
    clean clone. A fork that cannot be built is not a fork.
 2. **Within 60 days** — transfer the registrar, DNS and host, or point them at
-   whoever is keeping it running. Name that person here.
+   whoever is keeping it running. *Getting the domain* above is the procedure.
 3. **Within 90 days** — the community fork either takes the domain or gets a
    permanent redirect from it, so the old address does not become a squat.
 
