@@ -107,6 +107,17 @@ card without it closes on a claim.
 template and refuses overlapping lanes and any card pointed at the primary
 checkout. `--self-test` proves the audit still catches planted violations.
 
+A card created since this section landed must carry all six lines or the audit
+fails; earlier cards are reported as debt. Triage is the deliberate exception: an
+idea arriving mid-flight has nothing but the idea, and specifying it is the act
+that writes the header. `--card <id>` checks one body before that happens.
+
+So an idea is never created straight into `todo` or `ready`. It is parked in
+triage, and `Existing capability:` is filled by grepping the tree for the nouns in
+the title — `ATTRIBUTION.md`, `wow-leveling/terms/*/NOTICE.md`, `data/sources/*`,
+and the module table in `AGENTS.md` — before the card can leave the column. A hit
+turns "build X" into "extend X"; a miss is written down as the terms searched.
+
 ## Gates
 
 CI must pass all of these on Linux. Windows and macOS are unsupported — the

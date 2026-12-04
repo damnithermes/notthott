@@ -8,6 +8,7 @@ path do not notice each other until one pushes. This script is the check.
 Three modes:
 
     python3 testing/card_contract.py --board      # audit the live kanban board
+    python3 testing/card_contract.py --card ID    # one card, whatever its status
     python3 testing/card_contract.py CARD.md      # audit one card body from a file
     python3 testing/card_contract.py --self-test   # canaries: prove the audit bites
 
@@ -18,9 +19,11 @@ Two findings are hard failures, because they cost a tree rather than a ticket:
 * **two live cards owning the same path** — a shared file is a split card, and
   the later card is what gets re-scoped.
 
-A card missing the template lines is reported as a warning, not a failure: the
-rules arrived after those cards did. They are warned so the board can be brought
-up to the contract instead of quietly exempting itself.
+A card created before `TEMPLATE_CUTOFF` is reported as a warning: the rules
+arrived after those cards did. A card created after it is a failure, because
+nothing else stands between a one-line idea and a worker building a second
+implementation of something the tree already has. Triage is exempt: a raw idea
+carries no template, and the act of specifying it is what writes the six lines.
 
 Standard library only, no network, no writes.
 """
@@ -41,6 +44,10 @@ LANES = ("analysis", "premise", "implementation", "docs", "integration")
 READ_ONLY_LANES = ("analysis", "premise")
 # Board columns where a worker may still be writing.
 LIVE_STATUSES = ("ready", "running", "todo", "blocked", "review")
+# Cards created at or after this moment must carry the template. Earlier ones are
+# audited as warnings; the epoch is the commit that introduced the contract, so
+# the boundary is a fact in the history rather than a date someone remembered.
+TEMPLATE_CUTOFF = 1796409360
 
 
 def parse_body(body: str) -> dict:
@@ -150,10 +157,14 @@ def audit(cards: list[dict], primary: Path | None = None) -> dict:
 
         absent = missing_fields(fields)
         if absent:
-            warn.append({
+            created = card.get("created_at")
+            # No timestamp means a body being promoted now: hold it to the contract.
+            strict = created is None or int(created) >= TEMPLATE_CUTOFF
+            entry = {
                 "kind": "untemplated", "id": cid,
                 "detail": f"{cid} is missing {', '.join(absent)}",
-            })
+            }
+            (fail if strict else warn).append(entry)
             continue
 
         if lane and lane not in LANES:
@@ -201,8 +212,31 @@ def card_row_from_file(path: Path) -> dict:
     return {
         "id": path.stem, "title": path.stem, "status": "ready",
         "body": path.read_text(encoding="utf-8"),
-        "workspace_kind": "", "workspace_path": "",
+        "workspace_kind": "", "workspace_path": "", "created_at": TEMPLATE_CUTOFF,
     }
+
+
+def card_row_by_id(task_id: str) -> list[dict]:
+    """One card by id, whatever its status — the pre-promotion read.
+
+    Specifying a triage card moves it to `todo`; this is the check to run on the
+    body that is about to make that trip.
+    """
+    db = os.environ.get("HERMES_KANBAN_DB") or str(Path.home() / ".hermes" / "kanban.db")
+    if not Path(db).exists():
+        raise SystemExit(f"no board at {db}; set HERMES_KANBAN_DB")
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        con.row_factory = sqlite3.Row
+        rows = con.execute(
+            "SELECT id, title, status, body, workspace_kind, workspace_path, created_at "
+            "FROM tasks WHERE id = ?", (task_id,),
+        ).fetchall()
+    finally:
+        con.close()
+    if not rows:
+        raise SystemExit(f"no card {task_id} on {db}")
+    return [dict(row) for row in rows]
 
 
 def board_rows() -> list[dict]:
@@ -214,7 +248,7 @@ def board_rows() -> list[dict]:
     try:
         con.row_factory = sqlite3.Row
         rows = con.execute(
-            "SELECT id, title, status, body, workspace_kind, workspace_path "
+            "SELECT id, title, status, body, workspace_kind, workspace_path, created_at "
             f"FROM tasks WHERE status IN ({placeholders})",
             LIVE_STATUSES,
         ).fetchall()
@@ -296,10 +330,19 @@ def self_test() -> int:
     cases.append(("shared-lane via prefix", nested,
                   lambda r: any(f["kind"] == "shared-lane" for f in r["fail"])))
 
+    # A card older than the contract is debt, not a failure.
     untemplated = [{"id": "t_bare", "status": "ready", "body": "do the thing",
-                    "workspace_kind": "scratch", "workspace_path": ""}]
-    cases.append(("untemplated", untemplated,
-                  lambda r: any(w["kind"] == "untemplated" for w in r["warn"])))
+                    "workspace_kind": "scratch", "workspace_path": "",
+                    "created_at": TEMPLATE_CUTOFF - 3600}]
+    cases.append(("untemplated-legacy warns", untemplated,
+                  lambda r: any(w["kind"] == "untemplated" for w in r["warn"])
+                  and not any(f["kind"] == "untemplated" for f in r["fail"])))
+
+    fresh = [{"id": "t_new", "status": "ready", "created_at": TEMPLATE_CUTOFF + 60,
+              "body": "An idea with no header at all.",
+              "workspace_kind": "scratch", "workspace_path": ""}]
+    cases.append(("untemplated-new-card fails", fresh,
+                  lambda r: any(f["kind"] == "untemplated" for f in r["fail"])))
 
     readonly = [{"id": "t_ro", "status": "ready",
                  "body": GOOD.replace("Lane: implementation", "Lane: analysis"),
@@ -356,6 +399,13 @@ def main(argv: list[str]) -> int:
         return self_test()
     if "--board" in argv:
         return report(audit(board_rows()), "the live board")
+    if "--card" in argv:
+        idx = argv.index("--card")
+        if idx + 1 >= len(argv):
+            print("--card needs a task id")
+            return 2
+        task_id = argv[idx + 1]
+        return report(audit(card_row_by_id(task_id)), f"card {task_id}")
     paths = [a for a in argv[1:] if not a.startswith("-")]
     if not paths:
         print(__doc__)

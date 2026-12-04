@@ -22,6 +22,12 @@ reputation table (a state-contract change).
   audits the live board (`--board`) for two live cards owning one path or a card
   pointed at the primary checkout, with nine canaries under `--self-test`. Its
   first run against the real board found two cards given the primary checkout.
+  The `Existing capability:` line is now a gate rather than a note: a card created
+  after the contract landed fails the audit without all six header lines, while
+  the cards that predate it are reported as debt (`--board`). `--card <id>` checks
+  one body, so the line can be verified before a triage card is promoted instead
+  of after a worker has already built the second implementation. Triage stays
+  exempt — a raw idea has no header, and specifying it is what writes one.
 - **The client build watcher: one GET decides, the diff decides promotion.**
   `wow-sync/router/scripts/client_build_probe.py` asks
   `https://us.version.battle.net/v2/products/wowf/versions` for the current
