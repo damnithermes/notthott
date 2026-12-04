@@ -13,6 +13,20 @@ from typing import NoReturn
 
 import search
 
+# The AGPL source offer lives in every footer, so it cannot drift from the
+# licence: §13 wants a visitor to be able to reach the Corresponding Source.
+SOURCE_URL = "https://github.com/damnithermes/notthott"
+SOURCE_TEXT = "Source, issues and suggestions: github.com/damnithermes/notthott"
+
+
+def _source_line():
+    return {"text": SOURCE_TEXT, "href": SOURCE_URL}
+
+
+def _footer_block(lines):
+    return {"kind": "footer", "lines": list(lines) + [_source_line()]}
+
+
 QUALITY_CLASS = {
     0: "poor", 1: "common", 2: "uncommon", 3: "rare", 4: "epic",
     5: "legendary", 6: "artifact", 7: "heirloom",
@@ -162,7 +176,7 @@ def _footer(document):
         "Data from the WoW Forever database. Not affiliated with Blizzard "
         "Entertainment."
     )
-    return {"kind": "footer", "lines": lines}
+    return _footer_block(lines)
 
 
 def _search_block(term):
@@ -433,7 +447,7 @@ def _character_footer(document):
         "Data from the WoW Forever armory and the HermesAddon dump. Not "
         "affiliated with Blizzard Entertainment."
     )
-    return {"kind": "footer", "lines": lines}
+    return _footer_block(lines)
 
 
 def _profession_rows(document):
@@ -649,7 +663,7 @@ def _dump_footer(document):
         lines.append(limits)
     lines.append("Data from the Notthott.bot Addon dump. Not affiliated with "
                  "Blizzard Entertainment.")
-    return {"kind": "footer", "lines": lines}
+    return _footer_block(lines)
 
 
 def dump_plan(document):
@@ -811,7 +825,7 @@ def _auction_footer(document, verb="Priced by", book="one character's known reci
     lines.append(f"One market, one book: one house's snapshot, {book}.")
     lines.append("Data from the WoW Forever auction house. Not affiliated with "
                  "Blizzard Entertainment.")
-    return {"kind": "footer", "lines": lines}
+    return _footer_block(lines)
 
 
 def _share_text(line, sales):
@@ -1409,7 +1423,7 @@ def leveling_plan(document):
                        "text": refusal.get("text"), "detail": refusal.get("detail")})
     blocks.extend(_route_blocks(document))
     blocks.extend(_quest_blocks(document))
-    blocks.append({"kind": "footer", "lines": [
+    blocks.append(_footer_block([
         "Route and quest work: wow-leveling's gps/forge_plan.py and "
         "gps/next_open_quests.py, read as JSON. The site runs them; it never "
         "imports them.",
@@ -1420,7 +1434,7 @@ def leveling_plan(document):
         "folder is written.",
         "Data from the WoW Forever database. Not affiliated with Blizzard "
         "Entertainment.",
-    ]})
+    ]))
     return blocks
 
 
@@ -1468,7 +1482,7 @@ def quest_endpoints(document):
     for row in document.get("unresolved") or []:
         blocks.append({"kind": "notice",
                        "text": f"Quest {row.get('id')} unresolved: {row.get('error')}"})
-    blocks.append({"kind": "footer", "lines": [
+    blocks.append(_footer_block([
         "Hand-in location comes from the quest's end NPC spawns, not from the "
         "quest's own zone: a quest granted in one zone can be handed in in "
         "another.",
@@ -1476,7 +1490,7 @@ def quest_endpoints(document):
         "state.",
         "Data from the WoW Forever polestar data pack. Not affiliated with "
         "Blizzard Entertainment.",
-    ]})
+    ]))
     return blocks
 
 

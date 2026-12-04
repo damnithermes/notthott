@@ -139,5 +139,18 @@ it is not tracked.
 
 ## License
 
-GPL-3.0. The addon fork under `wow-character/router/hermes-addon` derives from
-GPL-3.0 upstream; see `NOTICE` there for attribution.
+AGPL-3.0. Notthott is a network service, so the Affero clause is the point:
+anyone who runs a modified Notthott must offer its source to the people using
+it. That is why the repository is AGPL rather than GPL — a closed fork of the
+site would otherwise be legal and would never send improvements back.
+
+Two parts carry their own upstream licences and keep them:
+
+- `wow-character/router/hermes-addon` derives from a GPL-3.0-or-later addon;
+  see `NOTICE` there for attribution. Combining it with AGPL code is permitted
+  by GPLv3 §13, and the addon is still distributed under its own terms.
+- The polestar quest/NPC tables behind the leveling fixtures are GPL-3.0, with
+  their derived layer under CC BY 4.0; see the fixture README.
+
+Who can keep the site running if the maintainer stops, and what they would
+need, is written down in [`SUCCESSION.md`](SUCCESSION.md).

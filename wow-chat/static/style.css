@@ -204,6 +204,10 @@ footer.site {
 }
 
 footer.site p { margin: 4px 0; }
+footer.site a.source { color: #c9d2ff; text-decoration: none; }
+footer.site a.source:hover, footer.site a.source:focus-visible {
+  text-decoration: underline;
+}
 
 .q-poor { color: #9d9d9d; }
 .q-common { color: #ededed; }

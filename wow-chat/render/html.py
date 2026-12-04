@@ -149,7 +149,20 @@ def _refusal(block, out):
 def _footer(block, out):
     out.append('<footer class="site">')
     for line in block.get("lines") or []:
-        out.append(f"<p>{_esc(line)}</p>")
+        if isinstance(line, dict):
+            text = line.get("text")
+            href = line.get("href")
+            if not isinstance(text, str):
+                raise ValueError(f"footer line without text: {line!r}")
+            if href:
+                out.append(
+                    f'<p><a class="source" href="{_esc(href)}" '
+                    'rel="noopener noreferrer">' + _esc(text) + "</a></p>"
+                )
+            else:
+                out.append(f"<p>{_esc(text)}</p>")
+        else:
+            out.append(f"<p>{_esc(line)}</p>")
     out.append("</footer>")
 
 
