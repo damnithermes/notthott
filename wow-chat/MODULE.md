@@ -164,12 +164,14 @@ menu, as a form with a label and an answer region.
   order, so the page cannot drift from the procedure it names.
 - `/about` — `server.about_response()`. Who runs this and why: the operator's
   own words from `content/about.toml`, shown verbatim, beside the armory's
-  full-body render. The portrait is the cropped cache the hourly armory sync
-  writes (`wow-sync/router/scripts/character_render.py` crops the transparent
+  full-body render. The portrait is the cropped cache the armory sync writes
+  (`wow-sync/router/scripts/character_render.py` crops the transparent
   canvas, `renders.py` reads it); the nameplate's level, race and class come
   from the armory snapshot rather than the copy, so the plate cannot disagree
   with the render. No database is read, and a host with no cache says the
-  portrait is not cached instead of drawing a broken frame.
+  portrait is not cached instead of drawing a broken frame. The line under the
+  portrait is the cache's own `fetched_at` stamp, not a cadence: no job
+  refreshes it on a schedule.
 - `CAPABILITIES.md` — every capability a visit can reach, with its schema id,
   route and honest status. `testing/capability_gate.py` is why it stays true.
 - `static/` — CSS and the hover tooltip. `chat.js` is the column's whole script

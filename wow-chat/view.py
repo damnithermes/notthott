@@ -9,6 +9,7 @@ it is the bug this module exists to prevent.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import NoReturn
 
@@ -2216,6 +2217,34 @@ def _about_nameplate(content):
     return name, " · ".join(parts)
 
 
+# What the page says about a render whose sidecar carries no parsible stamp: a
+# cache copied here by hand, or a sidecar older than the stamp. It is an
+# absence, not an age, and the page says which.
+ABOUT_FETCH_UNKNOWN = "fetch time not recorded"
+
+
+def render_fetched(meta):
+    """The cached render's own fetch time, ready to print — or None.
+
+    `character_render.refresh` writes `fetched_at` on every refresh, so the
+    sidecar is the only thing on this host that knows when the portrait was
+    taken. The page repeats that stamp instead of a cadence: no job refreshes
+    this picture on a schedule, and a sentence claiming one would be the page
+    inventing a fact about itself. The stamp is read, never measured against a
+    clock, so the same cache draws the same page.
+    """
+    stamp = (meta or {}).get("fetched_at")
+    if not isinstance(stamp, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(stamp)
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+
 def about_page(document):
     """Who runs this and why: the render on the left, Ian's words on the right.
 
@@ -2223,14 +2252,25 @@ def about_page(document):
     verbatim; the only reading is the cached render, so a host whose armory sync
     has not run says the portrait is missing instead of showing a broken frame
     or someone else's stock photo.
+
+    The line under the portrait is a template in the content file: `{fetched}`
+    becomes the cache's own stamp, or `ABOUT_FETCH_UNKNOWN` when the sidecar has
+    none. That token is the whole point — the page cannot state an age it did
+    not read, and a content edit that drops it leaves the gate, not Python, to
+    say so.
     """
     content = about_content()
     name, detail = _about_nameplate(content)
     slug = content.get("character") or ""
     cached = renders.png(slug)
     portrait = None
+    sync_line = None
     if cached is not None:
         meta = renders.meta(slug) or {}
+        fetched = render_fetched(meta)
+        sync_line = str(content["sync"]).replace(
+            "{fetched}",
+            f"fetched {fetched}" if fetched else ABOUT_FETCH_UNKNOWN)
         portrait = {
             "src": "/about/portrait.png",
             "alt": name,
@@ -2250,10 +2290,10 @@ def about_page(document):
             "portrait": portrait,
             "nameplate": name,
             "nameplate_detail": detail,
-            "sync": content["sync"],
+            "sync": sync_line,
             "render_note": None if portrait else (
-                "The armory render is not cached on this host; the hourly "
-                "armory sync fills it."),
+                "The armory render is not cached on this host; importing the "
+                "character from the armory fills it."),
         },
         _footer_block(ABOUT_FOOTER),
     ]

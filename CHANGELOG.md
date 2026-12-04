@@ -804,6 +804,24 @@ reputation table (a state-contract change).
 
 ### Fixed
 
+- **`/about` states the portrait's age, not a cadence nothing keeps.** The page
+  said the render was "refreshed hourly"; no job on this host refreshed it, and
+  the `wow-sync/schedule/` directory that would have documented one did not
+  exist. The line under the portrait is now a template in
+  `wow-chat/content/about.toml` (`{fetched}`) filled from the cache sidecar's
+  own `fetched_at` by `view.render_fetched()`, so the page repeats the stamp
+  `character_render.refresh()` wrote and says `fetch time not recorded` when a
+  hand-copied cache carries none. No clock is read: the same cache draws the
+  same page. The cold-cache note names what fills the cache instead of an
+  interval, `chat_gates` (`about-page`) re-stamps the sidecar and fails if the
+  sentence does not move with it, and its self-test gains a canary that
+  hard-codes the stamp and must go red. `wow-sync/schedule/README.md` now lists
+  the one recurring entry point (`wow_kb_refresh.py`, installed as a cron job by
+  the operator; the client-build watcher and the hourly-gated hotfix sweep ride
+  that tick) and states plainly that the portrait and the character state have
+  no cadence. `wow-chat/README.md`, `wow-chat/MODULE.md`, `wow-sync/README.md`
+  and the render cache comment in `.gitignore` stop saying "hourly".
+
 - **The frozen timeline page was stale by one header line.** `chat_gates`
   case `timeline-page` was red on `main`, and the page was not at fault: the
   golden was frozen before the rename to *WoW: Forever*, so it still carried
@@ -812,6 +830,7 @@ reputation table (a state-contract change).
   since. Regenerating the fixture changed that one line and nothing else — every
   other golden came back byte-identical — so this is a stale golden, not a page
   fix.
+
 - **A loot aggregate is not a creature.** `item_sources` carries a synthesized
   `source_id = 0` row for items whose per-creature drops are unknown, and the
   item page drew it as "Dropped by (1)" — a table with one creature in it that

@@ -159,8 +159,10 @@ What this refuses:
   about-page         /about answers with no database: the prose is the one TOML
                      file verbatim, the portrait is the cropped render cache
                      (and a named 404 when this host has none), the nameplate
-                     agrees with the armory snapshot, and the stylesheet keeps
-                     the fade and the sub-900px stack
+                     agrees with the armory snapshot, the line under the
+                     portrait is the cache's own fetch stamp (and says so when
+                     the sidecar has none), and the stylesheet keeps the fade
+                     and the sub-900px stack
   http-smoke         routes answer on a real socket, static files included
   imports            wow-chat imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
@@ -3087,15 +3089,27 @@ def case_tooltip(ctx):
         _fail("tooltip", "404 for an unknown item", str(missing))
 
 
+ABOUT_SYNC = re.compile(r'<p class="about__sync">(.*?)</p>', re.S)
+
+
+def _about_sync_line(text):
+    """The statement the page makes about its portrait, or None."""
+    match = ABOUT_SYNC.search(text)
+    return None if match is None else match.group(1)
+
+
 def case_about_page(ctx):
     """/about: one editable source, a cached crop, and no database.
 
-    Four claims. The page answers with both databases absent. Its prose is the
+    Five claims. The page answers with both databases absent. Its prose is the
     TOML file verbatim, so the words cannot live in Python and cannot be
     generated at render time. The portrait is the cached crop and a named 404
     when this host has no cache (the page then says so instead of drawing a
     broken frame). The nameplate's level, race and class are the armory
-    snapshot's, so the plate cannot say 60 beside a level-51 character.
+    snapshot's, so the plate cannot say 60 beside a level-51 character. And the
+    one line about the render's age is the cache's own `fetched_at` stamp: the
+    case re-stamps the sidecar and reads the page again, so a sentence hardcoded
+    in Python or in the TOML fails here instead of ageing into a lie.
     """
     missing = ctx.fixture / "about-no-database.db"
     with tempfile.TemporaryDirectory(prefix="about-renders-") as tmp:
@@ -3117,6 +3131,12 @@ def case_about_page(ctx):
             if "not cached on this host" not in text:
                 _fail("about-page", "the missing cache is named, not drawn",
                       text[:600])
+            # The line under the portrait states the render's age, so a host
+            # with no render has nothing to state and must not state a cadence
+            # either: an interval here would promise a refresh no job performs.
+            if _about_sync_line(text) is not None:
+                _fail("about-page", "no portrait age before a cache exists",
+                      _about_sync_line(text))
             status, _, _, _ = ctx.server.respond("/about/portrait.png", {},
                                                  missing, missing)
             if status != 404:
@@ -3131,8 +3151,11 @@ def case_about_page(ctx):
 
             cache = Path(tmp)
             (cache / f"{content['character']}.png").write_bytes(ABOUT_TINY_PNG)
-            (cache / f"{content['character']}.json").write_text(
-                json.dumps({"width": 359, "height": 652}), encoding="utf-8")
+            sidecar = cache / f"{content['character']}.json"
+            sidecar.write_text(
+                json.dumps({"width": 359, "height": 652,
+                            "fetched_at": "2026-01-02T03:04:05+00:00"}),
+                encoding="utf-8")
             status, _, body, _ = ctx.server.respond("/about", {}, missing, missing)
             text = body.decode("utf-8")
             if status != 200:
@@ -3144,6 +3167,42 @@ def case_about_page(ctx):
             if "not cached on this host" in text:
                 _fail("about-page", "a cached render removes the missing note",
                       text[:600])
+            # The statement about the portrait is the sidecar's stamp: the cache
+            # is the only thing on this host that knows when the picture was
+            # taken, and `character_render.refresh` rewrites it on every fetch.
+            line = _about_sync_line(text)
+            if line is None or "2026-01-02 03:04 UTC" not in line:
+                _fail("about-page", "the portrait states its cache's fetch stamp",
+                      line or text[:600])
+            # Re-stamp the cache and the sentence must move with it. A statement
+            # that survives a new sidecar is a claim about this page, not about
+            # the render, and would be wrong the moment it was written.
+            sidecar.write_text(
+                json.dumps({"width": 359, "height": 652,
+                            "fetched_at": "2025-11-12T23:45:10+00:00"}),
+                encoding="utf-8")
+            status, _, body, _ = ctx.server.respond("/about", {}, missing, missing)
+            text = body.decode("utf-8")
+            line = _about_sync_line(text)
+            if line is None or "2025-11-12 23:45 UTC" not in line:
+                _fail("about-page", "the portrait line follows the cache's stamp",
+                      line or text[:600])
+            if "2026-01-02" in text:
+                _fail("about-page", "a re-stamped cache replaces the old stamp",
+                      text[:600])
+            cadence = re.search(r"\b(hourly|daily|weekly|nightly)\b", text, re.I)
+            if cadence:
+                _fail("about-page", "no cadence claim without a named job",
+                      cadence.group(0))
+            # A cache with no sidecar has no stamp to state. The page names that
+            # absence; borrowing a time would be the same lie in a new shape.
+            sidecar.unlink()
+            status, _, body, _ = ctx.server.respond("/about", {}, missing, missing)
+            text = body.decode("utf-8")
+            line = _about_sync_line(text)
+            if line is None or "fetch time not recorded" not in line:
+                _fail("about-page", "a cache with no stamp states no age",
+                      line or text[:600])
             status, content_type, body, _ = ctx.server.respond(
                 "/about/portrait.png", {}, missing, missing)
             if status != 200 or content_type != "image/png" or body != ABOUT_TINY_PNG:
@@ -4322,7 +4381,7 @@ ASK_ROWS = (
     {"intent": "about", "line": "who runs notthott",
      "schema": "about-page",
      "needles": ("About the webmaster",
-                 "render kept in sync with the armory"),
+                 "I got tired of a million Wowhead searches."),
      "same": ("/about", {})},
     {"intent": "dump_upload", "line": "upload my dump", "schema": "dump-plan",
      "needles": ("Your dump", 'action="/upload"'),
@@ -4744,6 +4803,7 @@ CANARY_LABELS = (
     "zero-vendor canary",
     "item-icon canary",
     "about-page canary",
+    "about-page-stamp canary",
     "comments-determinism canary",
     "comments-isolation canary",
     "commenter-provenance canary",
@@ -5493,6 +5553,19 @@ def self_test(module_dir, fixture, character_fixture=None):
                'if path == "/about-typo":')
         code, output = _run_child(module_copy, fixture, "about-page")
         failures += expect_red("about-page canary", code, output, "about-page")
+
+        # 30. Hard-code the portrait's stamp: the page would then state a fetch
+        #     time the cache never recorded, which is the same invented age the
+        #     card that added this case found in "refreshed hourly". The about
+        #     case must go red on the re-stamped sidecar.
+        module_copy = tmp / "module-aboutstamp"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'f"fetched {fetched}" if fetched else ABOUT_FETCH_UNKNOWN)',
+               '"fetched 2020-01-01 00:00 UTC")')
+        code, output = _run_child(module_copy, fixture, "about-page")
+        failures += expect_red("about-page-stamp canary", code, output,
+                               "about-page")
 
         # Plant a clock in the seed: the same page must stop being byte-identical
         # to itself, so comments-determinism goes red.

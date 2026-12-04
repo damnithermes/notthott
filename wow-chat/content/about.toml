@@ -10,7 +10,11 @@ kicker = "About the webmaster"
 headline = "I got tired of a million Wowhead searches."
 nameplate = "Douglas Falcon"
 realm_label = "US-Forever"
-sync = "render kept in sync with the armory · refreshed hourly"
+# `{fetched}` is the render cache's own sidecar stamp, filled in by view.py.
+# Do not replace it with a cadence: no job refreshes the portrait on a
+# schedule, and `testing/chat_gates.py` fails the page when the statement and
+# the cache disagree.
+sync = "portrait kept in step with the armory · {fetched}"
 
 paragraphs = [
   "My name is Ian. I'm a mage main, Human/US. I started this project as a way to answer WoW questions I had without having to run a million Wowhead searches.",

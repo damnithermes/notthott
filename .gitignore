@@ -35,7 +35,7 @@ wow-sync/router/scripts/icons/node_modules/
 # the ids are facts we can ship, the pictures are not ours to redistribute.
 wow-sync/databases/polestar/data/sources/client-tables/**/icons/
 
-# Character renders: Blizzard's CDN art, fetched hourly from the armory and
+# Character renders: Blizzard's CDN art, fetched from the armory on demand and
 # cropped for the about page's portrait. Display only, never committed — the
 # sync rewrites it from the snapshot's own render URL.
 wow-sync/databases/character-renders/

@@ -20,7 +20,8 @@ scripts/recipes/jobs that keep all of it current.
 - `databases/` — **the non-auction WoW data** (the majority): per-character
   state, polestar quest/overlay/client-table data, the recipe-vendor DB
   (wow_forever.db + api_cache), Wowhead enrichment DB.
-- `schedule/` — refresh jobs and cadence notes.
+- `schedule/` — cadence notes: each recurring entry point, or the statement that
+  it has none. `schedule/README.md` is the list; no scheduler ships in this tree.
 - `state/` — sync manifests + logs.
 - `logs/` — run logs (wow-ah-sync etc.).
 

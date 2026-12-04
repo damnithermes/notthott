@@ -41,9 +41,11 @@ repository root). Override with `--read-db` and `--db`.
   from. Asking "how do I install the addon" reaches it instead of the menu,
   because this is support for our tool and not a fact about the game.
 - **About** — `/about` says who runs this and why. The words live in one TOML
-  file a human edits; the portrait is the armory's own render, fetched hourly,
-  cropped to the model and cached (never committed). Asking who runs the site
-  reaches it instead of the menu.
+  file a human edits; the portrait is the armory's own render, fetched from the
+  snapshot's URL, cropped to the model and cached on the host that syncs it
+  (never committed). The line under it repeats the cache's own fetch stamp, so
+  the page states the render's age instead of a cadence nothing keeps. Asking
+  who runs the site reaches it instead of the menu.
 - **Dump upload** — `/upload` takes the `HermesAddon.lua` a player's addon
   wrote, reads it in memory and lists every character in it: level, race and
   class, realm, completed quests, capture time. Nothing is stored and no file is
