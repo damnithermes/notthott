@@ -43,6 +43,12 @@ page draws the document each prints. The intent layer (free-text to
   turn their JSON into documents. A tool's named refusal is a value here, never
   an exception. It never imports a neighbour and never drafts a guide: the
   drafter (`char_guide.py`) writes and needs Node, so the site does not run it.
+- `drafted.py` — the drafted guide, read from `wow-leveling/out/<slug>/`, the
+  folder `char_guide.py` writes as a batch job. It starts nothing, opens every
+  file read-only with a bound, and never serves `plan.md` or the evidence's
+  absolute `guide_files` paths. A missing folder refuses by the host dependency
+  that blocks a draft (`node_missing`, `polestar_missing`) before it says the
+  job has not run (`guide_not_drafted`).
 - `CAPABILITIES.md` — every capability a visit can reach, with its schema id,
   route and honest status. `testing/capability_gate.py` is why it stays true.
 - `static/` — CSS and the hover tooltip.

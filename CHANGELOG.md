@@ -22,12 +22,26 @@ reputation table (a state-contract change).
   refusal is a named code on a rendered page — `level_*`, `faction_*`,
   `character_invalid`, `route_faction_unsupported`, `no_route_levels`,
   `no_state_folder`, `quest_pack_unavailable`, `leveling_tool_*`, `ids_*` — and
-  a request-level refusal is a 400. `char_guide.py` stays out: it needs Node and
-  writes a guide folder, and the site's request path writes nothing.
-  `testing/chat_gates.py` grows five cases plus a second golden page
+  a request-level refusal is a 400. `char_guide.py` stays out of that slice: it
+  needs Node and writes a guide folder, and the site's request path writes
+  nothing. `testing/chat_gates.py` grows five cases plus a second golden page
   (`leveling-48-alliance.html`, rendered from the committed `gps-canary` slice)
   and two planted-defect canaries; `wow-chat/CAPABILITIES.md` moves three
   leveling rows from `not-yet` to `shipped`.
+- **A drafted guide, served read-only.** `/plan/guide/<slug>` (schema
+  `drafted-guide`) serves what `wow-leveling/router/scripts/char_guide.py`
+  wrote for that character: `evidence.json` and the `.guide` bodies from
+  `wow-leveling/out/<slug>/`, read-only and bounded, with `plan.md` and the
+  evidence's absolute `guide_files` paths deliberately withheld. The shape is
+  draft-ahead, because the drafter needs Node plus the vendored polestar
+  checkout (`wow-leveling/router/polestar/polestar`, gitignored) and writes a
+  folder. No request runs it and no request writes a file. A missing draft is a
+  named refusal that says which host dependency blocks it — `node_missing`,
+  `polestar_missing` — before `guide_not_drafted` says the batch job has not
+  run; a folder that already exists is served with neither Node nor the
+  checkout. `testing/chat_gates.py` grows the `leveling-drafted` case over a
+  committed `drafted-guide` canary and a planted-defect canary for the host
+  gate, and `CAPABILITIES.md` moves the drafted-guide row to `shipped`.
 - `testing/portability.py` now allows a module to name a neighbour's documented
   CLI when it is a pure dispatcher (`import subprocess`, `sys.executable`, and
   no file opened), and still fails a module that reads a neighbour's data by

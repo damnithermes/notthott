@@ -24,6 +24,7 @@ import view
 from render import html as html_render
 
 import character
+import drafted
 import dump
 import leveling
 import lua
@@ -476,6 +477,22 @@ def leveling_plan_response(query):
     return _html(HTTPStatus.OK, _render("leveling-plan", document))
 
 
+def drafted_guide_response(slug):
+    """The guide a batch draft wrote, read from its folder; never drafted here.
+
+    A bad slug is about the *request* (400). A missing folder, a host with no
+    Node or no polestar checkout, or a folder whose own validation failed is
+    about the *host*: still a rendered page, naming exactly what is missing.
+    """
+    if not character.valid_slug(slug):
+        return _html(HTTPStatus.BAD_REQUEST,
+                     _render("drafted-guide",
+                             drafted.refusal_document(
+                                 slug, drafted.Refusal("character_invalid",
+                                                       f"character {slug!r} is not a slug"))))
+    return _html(HTTPStatus.OK, _render("drafted-guide", drafted.guide(slug)))
+
+
 def _http_ids(raw):
     """(ids, None) or (None, refusal code)."""
     if raw is None:
@@ -573,6 +590,10 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         return leveling_plan_response(query)
     if path == "/plan/turnins":
         return turnins_response(query)
+    if path.startswith("/plan/guide/"):
+        # The drafted guide: a folder a batch job left behind. The slug is the
+        # whole request; no query string is read and nothing is written.
+        return drafted_guide_response(path[len("/plan/guide/"):].strip("/"))
     if path == "/character" or path == "/character/":
         return _html(HTTPStatus.NOT_FOUND,
                      _render("not-found", {"what": "page", "id": None,

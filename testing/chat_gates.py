@@ -126,12 +126,12 @@ ORDERING_ITEM = 4242
 PLAN_GOLDEN = "plan-canary.html"
 EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip",
                     "character-page", "dump-plan", "leveling-plan",
-                    "quest-endpoints", "wow-auction-plan/1",
+                    "quest-endpoints", "drafted-guide", "wow-auction-plan/1",
                     "wow-auction-report/1", "wow-auction-flips/1",
                     "wow-auction-flip-scan/1", "wow-auction-vendor-watch/1",
                     "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
-                 "lua", "leveling"}
+                 "lua", "leveling", "drafted"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -1636,6 +1636,131 @@ def case_leveling_turnins(ctx):
             _fail("leveling-turnins", "no traceback for a partial pack", text[:400])
 
 
+DRAFTED_CANARY = ROOT / "testing" / "fixtures" / "drafted-guide"
+
+
+def _drafted_page(ctx, slug="canary-drafted", home=None, **env):
+    with _env(NOTTHOTT_HOME=home if home is not None else DRAFTED_CANARY, **env):
+        status, _, body, _ = ctx.server.respond(f"/plan/guide/{slug}", {},
+                                                ctx.read_db, ctx.read_db)
+    return status, body.decode("utf-8")
+
+
+def _drafted_home(tmp, *, polestar=True, folder=False, source=DRAFTED_CANARY):
+    """A blank NOTTHOTT_HOME with the pieces a drafted route checks for."""
+    home = Path(tmp)
+    if polestar:
+        (home / "wow-leveling/router/polestar/polestar").mkdir(parents=True)
+    if folder:
+        target = home / "wow-leveling/out/canary-drafted"
+        shutil.copytree(Path(source) / "wow-leveling/out/canary-drafted", target)
+    return home
+
+
+def _refusal_code(text):
+    return [part.split(chr(34))[1] for part in text.split("data-refusal=")[1:]]
+
+
+def case_leveling_drafted(ctx):
+    """The drafted folder is served read-only; every missing piece is named."""
+    before = _tree_digest(DRAFTED_CANARY)
+    status, text = _drafted_page(ctx)
+    after = _tree_digest(DRAFTED_CANARY)
+    if status != 200:
+        _fail("leveling-drafted", "200 for a drafted guide",
+              f"{status} {text[:300]}")
+    for needle in ("Drafted leveling guide", "canary-drafted", "level 48 Human Mage",
+                   "Canary Zone", "Second Canary Zone", "accept 900011",
+                   "turnin 900013", "guide canary-drafted/00-canary-zone",
+                   "5 quests in 9 steps", "2 completed id(s), 2 known",
+                   "1 fail(s) across 2 guide(s)", "00-canary-zone.guide:57",
+                   "state carries 1 unresolved id"):
+        if needle not in text:
+            _fail("leveling-drafted", f"{needle!r} on the drafted page", text[:600])
+    # plan.md and evidence.guide_files both carry the operator's absolute paths;
+    # neither may reach the page. The paths are read from the fixture at run
+    # time, so this file holds no home path of its own.
+    evidence = json.loads(
+        (DRAFTED_CANARY / "wow-leveling/out/canary-drafted/evidence.json")
+        .read_text(encoding="utf-8"))
+    for leaked in evidence.get("guide_files") or []:
+        if leaked in text:
+            _fail("leveling-drafted", "no host path on the page",
+                  f"the evidence path {leaked!r} reached the visitor")
+    if "no model in the loop" in text:
+        _fail("leveling-drafted", "plan.md is not served",
+              "a sentence from plan.md reached the page")
+    if "Traceback" in text:
+        _fail("leveling-drafted", "no traceback", text[:400])
+    if before != after:
+        _fail("leveling-drafted", "the request writes nothing",
+              f"the fixture tree changed: {sorted(set(after) - set(before))}")
+
+    # A host that already holds the draft serves it with no Node at all: the
+    # dependency gate belongs to drafting, not to reading.
+    with tempfile.TemporaryDirectory(prefix="chat-gate-drafted-") as tmp:
+        home = _drafted_home(tmp, polestar=False, folder=True)
+        status, text = _drafted_page(ctx, home=home, PATH="")
+        if status != 200 or "accept 900011" not in text:
+            _fail("leveling-drafted", "a drafted folder serves on a host with "
+                                      "no Node and no polestar checkout",
+                  f"{status} {text[:300]}")
+        if "data-refusal=" in text:
+            _fail("leveling-drafted", "no refusal when the folder is present",
+                  text[:300])
+
+    # Each missing piece refuses by the code that names it, in the order the
+    # drafting path needs them: node, then the checkout, then a draft run.
+    scenarios = [
+        ("node_missing", dict(polestar=True, folder=False), {"PATH": ""}),
+        ("polestar_missing", dict(polestar=False, folder=False), {}),
+        ("guide_not_drafted", dict(polestar=True, folder=False), {}),
+    ]
+    for code, pieces, env in scenarios:
+        with tempfile.TemporaryDirectory(prefix=f"chat-gate-{code}-") as tmp:
+            home = _drafted_home(tmp, **pieces)
+            status, text = _drafted_page(ctx, home=home, **env)
+            if status != 200 or _refusal_code(text) != [code]:
+                _fail("leveling-drafted", f"200 and exactly {code}",
+                      f"{status} {_refusal_code(text)} {text[:300]}")
+            if "Traceback" in text:
+                _fail("leveling-drafted", f"no traceback for {code}", text[:400])
+
+    # A folder whose own validation failed, and one with no evidence at all.
+    with tempfile.TemporaryDirectory(prefix="chat-gate-failed-") as tmp:
+        home = _drafted_home(tmp, folder=True)
+        evidence = (home / "wow-leveling/out/canary-drafted/evidence.json")
+        document = json.loads(evidence.read_text(encoding="utf-8"))
+        document["ok"] = False
+        document["error"] = "unknown_quest_ids_in_guide"
+        evidence.write_text(json.dumps(document), encoding="utf-8", newline="")
+        status, text = _drafted_page(ctx, home=home)
+        if status != 200 or _refusal_code(text) != ["guide_failed"]:
+            _fail("leveling-drafted", "guide_failed for a failed draft",
+                  f"{status} {_refusal_code(text)}")
+        evidence.unlink()
+        status, text = _drafted_page(ctx, home=home)
+        if status != 200 or _refusal_code(text) != ["guide_unreadable"]:
+            _fail("leveling-drafted", "guide_unreadable for no evidence.json",
+                  f"{status} {_refusal_code(text)}")
+
+    status, text = _drafted_page(ctx, slug="Not A Slug")
+    if status != 400 or _refusal_code(text) != ["character_invalid"]:
+        _fail("leveling-drafted", "400 and character_invalid for a bad slug",
+              f"{status} {_refusal_code(text)}")
+
+    # A real slug with no folder answers `guide_not_drafted` only on a host that
+    # could draft: against the gate's own root there is no polestar checkout, so
+    # the honest answer is `polestar_missing`. Give it the same fixture the
+    # scenario above uses, or the case asserts the wrong code.
+    with tempfile.TemporaryDirectory(prefix="chat-gate-ghost-") as tmp:
+        home = _drafted_home(tmp, polestar=True, folder=False)
+        status, text = _drafted_page(ctx, slug="ghost", home=home)
+        if status != 200 or _refusal_code(text) != ["guide_not_drafted"]:
+            _fail("leveling-drafted", "200 and guide_not_drafted for 'ghost'",
+                  f"{status} {_refusal_code(text)}")
+
+
 def case_leveling_golden(ctx):
     """The frozen leveling page, byte for byte."""
     status, text = _leveling_page(
@@ -1676,6 +1801,8 @@ CANARY_LABELS = (
     "reputation-file canary",
     "leveling-refusal canary",
     "quest-id bound canary",
+    "drafted-host-gate canary",
+    "drafted-path-sanitiser canary",
     "doc-canary-count canary",
 )
 
@@ -1807,6 +1934,7 @@ CASES = (
     ("leveling-quests", case_leveling_quests),
     ("leveling-refusals", case_leveling_refusals),
     ("leveling-turnins", case_leveling_turnins),
+    ("leveling-drafted", case_leveling_drafted),
     ("leveling-golden", case_leveling_golden),
     ("view-completeness", case_view_completeness),
     ("tooltip", case_tooltip),
@@ -2147,7 +2275,32 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("quest-id bound canary", code, output,
                                "leveling-turnins")
 
-        # 15. Quote a stale count in a doc: doc-canary-count must go red and
+        # 15. Drop the host-dependency gate: leveling-drafted must go red. A
+        #     host with no Node that answers `guide_not_drafted` tells the
+        #     operator to run a batch job it cannot run, which is the exact
+        #     confusion the named dependency codes exist to prevent.
+        module_copy = tmp / "module-nonode"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "drafted.py",
+               '    if shutil.which("node") is None:', "    if False:")
+        code, output = _run_child(module_copy, fixture, "leveling-drafted",
+                                  character_fixture)
+        failures += expect_red("drafted-host-gate canary", code, output,
+                               "leveling-drafted")
+
+        # 16. Return servable text unsanitised: leveling-drafted must go red.
+        #     Playtest lines quote absolute guide paths, so a page that keeps
+        #     them leaks the operator's filesystem.
+        module_copy = tmp / "module-nosanitise"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "drafted.py",
+               '    return ABS_PREFIX.sub("", str(text))', "    return str(text)")
+        code, output = _run_child(module_copy, fixture, "leveling-drafted",
+                                  character_fixture)
+        failures += expect_red("drafted-path-sanitiser canary", code, output,
+                               "leveling-drafted")
+
+        # 17. Quote a stale count in a doc: doc-canary-count must go red and
         # name the stale file and line, or the contract keeping the prose true
         # is itself unproven.
         module_copy = tmp / "module-staledoc"

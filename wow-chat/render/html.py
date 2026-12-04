@@ -153,12 +153,22 @@ def _footer(block, out):
     out.append("</footer>")
 
 
+def _guide(block, out):
+    """A drafted .guide verbatim: its indentation is the step structure."""
+    out.append('<section class="prose">')
+    if block.get("title"):
+        out.append(f'<h2>{_esc(block["title"])}</h2>')
+    out.append(f'<pre class="guide">{_esc(block.get("text"))}</pre>')
+    out.append("</section>")
+
+
 RENDERERS = {
     "page": _page,
     "search": _search,
     "notice": _notice,
     "prose": _prose,
     "section": _section,
+    "guide": _guide,
     "item-tooltip": _item_tooltip,
     "upload-form": _upload_form,
     "refusal": _refusal,

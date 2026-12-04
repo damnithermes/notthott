@@ -34,7 +34,7 @@ Columns:
 | leveling chain, "what next at 43" | wow-leveling | `wow-leveling/router/scripts/gps/forge_plan.py` — the level-ordered chain and its exact XP cost | `leveling-plan` | `/plan/leveling?level={level}` | shipped |
 | turn-in locations | wow-leveling | `wow-leveling/router/scripts/quest_endpoints.py` | `quest-endpoints` | `/plan/turnins?ids={ids}` | shipped |
 | route and open quests by level | wow-leveling | `wow-leveling/router/scripts/gps/forge_plan.py`, `wow-leveling/router/scripts/gps/next_open_quests.py` | `leveling-plan` | `/plan/leveling?level={level}&character={slug}` | shipped |
-| a drafted guide from a character's state | wow-leveling | `wow-leveling/router/scripts/char_guide.py` — needs Node and writes a guide folder, so it is not on a request path | — | — | not-yet (t_c03c2586) |
+| a drafted guide from a character's state | wow-leveling | `wow-leveling/router/scripts/char_guide.py` writes `wow-leveling/out/<slug>/` as a batch job; `wow-chat/drafted.py` serves that folder read-only | `drafted-guide` | `/plan/guide/{slug}` | shipped |
 | purse plan, "what should I craft with 500g" | wow-auction | `wow-auction/router/scripts/auction_plan.py` prints `wow-auction-plan/1`; `wow-chat/server.py` dispatches it | `wow-auction-plan/1` | `/plan?character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
 | plan verdict, and the snapshot it stands on | wow-auction | `wow-auction/router/scripts/auction_report.py` prints `wow-auction-report/1`; the same route with `report=1` | `wow-auction-report/1` | `/plan?report=1&character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
 | per-craft margins | wow-auction | `wow-auction/router/scripts/all_recipe_flips.py --json` prints `wow-auction-flips/1`; `wow-chat/server.py` dispatches it | `wow-auction-flips/1` | `/flips?character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
@@ -88,10 +88,16 @@ roadmap.
   polestar checkout (`wow-leveling/router/polestar/polestar`, gitignored) for
   `data/route-levels.json`, the guides and `forever-db/data/quest.jsonl`. It
   does **not** need Node.
-- `char_guide.py` is the one leveling entry point with no route: it shells out
-  to `node tools/polestar.js` **and** writes `wow-leveling/out/<slug>/`, and a
-  request path that writes is outside this module's contract. It stays `not-yet`
-  on its own card rather than being smuggled in as a read.
+- `char_guide.py` is not on a request path. It shells out to `node
+  tools/polestar.js` and writes `wow-leveling/out/<slug>/`, and a request path
+  that writes is outside this module's contract. The shape is draft-ahead: an
+  operator runs `char_guide.py --char <slug>` as a batch job and `/plan/guide/{slug}`
+  serves the folder it leaves behind — `evidence.json` and the `.guide` bodies,
+  read-only and bounded. `plan.md` is deliberately not served: it repeats the
+  evidence and carries the operator's absolute paths. A missing folder refuses
+  by the host dependency that blocks a draft (`node_missing`,
+  `polestar_missing`) before it says the job has not run (`guide_not_drafted`),
+  and a folder that exists needs neither Node nor the checkout to be served.
 - A leveling page answers a level-only request with the route and a named
   `quest_state_required` refusal for the open-quest half. `next_open_quests.py`
   with no `--char` picks the host's most-progressed state folder; the site never

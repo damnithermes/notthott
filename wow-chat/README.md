@@ -45,6 +45,13 @@ repository root). Override with `--read-db` and `--db`.
   quest is accepted and where it is actually handed in, from end-NPC spawns.
   The hand-in zone can differ from the quest's own zone, which is the whole
   point: the quest's `zone` is where it is granted.
+- **Drafted guide** — `/plan/guide/<slug>` serves the guide
+  `char_guide.py --char <slug>` drafted as a batch job: `evidence.json` and each
+  `.guide` body from `wow-leveling/out/<slug>/`, read-only and bounded. No
+  request runs the drafter or writes a folder. No draft yet is a named refusal
+  that says which host dependency is missing — `node_missing`,
+  `polestar_missing` — or `guide_not_drafted` when the host could draft and the
+  job simply has not run.
 - **Character page** — `/character/<slug>` reads one `wow-character/<slug>/`
   state folder through `wow-character/STATE-CONTRACT.md`: professions and skills
   with their tier, reputations when a producer persisted them, and the quest log

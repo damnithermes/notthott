@@ -180,6 +180,20 @@ a.item-link:hover, a.item-link:focus-visible { text-decoration: underline; }
 
 section.prose p { margin: 0 0 14px; color: var(--paper); }
 
+/* A drafted .guide keeps its own indentation: step lines, then their actions. */
+pre.guide {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  background: rgba(12, 18, 46, 0.7);
+  border: 1px solid rgba(55, 71, 159, 0.5);
+  border-radius: 4px;
+  color: var(--paper);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  white-space: pre;
+}
+
 footer.site {
   max-width: 960px;
   margin: 0 auto;

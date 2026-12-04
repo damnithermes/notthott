@@ -12,11 +12,13 @@ What it refuses:
   * CRLF line endings in a committed guide, plan or evidence file, because the
     goldens are compared byte for byte
   * a module reaching into another module's router/ by path — the boundary rule
-    in AGENTS.md, which says a neighbour is reached through its contract. One
-    reach is named in `CROSS_MODULE_ALLOWED` below: `wow-chat/server.py` runs the
-    auction plan engine as a subprocess, because the same boundary forbids
-    importing it. The exception is written here, with its reason, rather than
-    split into path fragments in the module so the scan cannot see it.
+    in AGENTS.md, which says a neighbour is reached through its contract. Two
+    reaches are named in `CROSS_MODULE_ALLOWED` below: `wow-chat/server.py` runs
+    the auction plan engine as a subprocess, because the same boundary forbids
+    importing it, and `wow-chat/drafted.py` names the vendored polestar checkout
+    only to say which host dependency is missing. Each exception is written
+    here, with its reason, rather than split into path fragments in the module
+    so the scan cannot see it.
 
 Exit 0 clean, 1 violations found.
 
@@ -53,6 +55,13 @@ CROSS_MODULE = re.compile(
 # rule requires instead of an import, so the script path has to be somewhere.
 CROSS_MODULE_ALLOWED = {
     "wow-chat/server.py": {"wow-auction"},
+    # The drafted-guide route does not dispatch. It reads the folder
+    # `char_guide.py` wrote (`wow-leveling/out/<slug>/`, the drafter's documented
+    # output) and has to say which host dependency blocks a draft when that
+    # folder is absent. The only `router/` name is the vendored polestar
+    # checkout, and it is tested with `is_dir()` — named so the refusal can be
+    # exact, never read.
+    "wow-chat/drafted.py": {"wow-leveling"},
 }
 
 

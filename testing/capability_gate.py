@@ -322,19 +322,25 @@ def _drop_rows(root, filename, needle):
     path.write_text("".join(kept), encoding="utf-8", newline="")
 
 
-def _strip_card_ids(root, filename):
-    """Remove every `t_<8 hex>` from a copy of the manifest.
+def _plant_bare_not_yet(root, filename):
+    """Append a `not-yet` row that carries no card id.
 
-    Row-independent on purpose: a canary that plants a defect by matching one
-    row's exact text breaks the day that row ships, which is a test failing for
-    a reason unrelated to the gate.
+    Appending, not stripping: once every row in the manifest ships there is no
+    card id left to remove, and a canary that cannot plant its defect proves
+    nothing. The row goes after the last table line so it lands inside the matrix.
     """
     path = root / filename
-    text = path.read_text(encoding="utf-8")
-    stripped, count = CARD_ID.subn("", text)
-    if count == 0:
-        raise SystemExit("self-test: cannot plant defect, no card id in the manifest")
-    path.write_text(stripped, encoding="utf-8", newline="")
+    lines = path.read_text(encoding="utf-8").splitlines()
+    header = next((i for i, line in enumerate(lines)
+                   if line.startswith("|") and "capability" in line and "module" in line),
+                  None)
+    if header is None:
+        raise SystemExit("self-test: cannot plant defect, no matrix in the manifest")
+    end = header
+    while end + 1 < len(lines) and lines[end + 1].startswith("|"):
+        end += 1
+    lines.insert(end + 1, "| a capability nobody has built yet | wow-chat | — | — | — | not-yet |")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="")
 
 
 def _run_child(root):
@@ -398,7 +404,7 @@ def self_test():
 
         # 3. A not-yet row with no card id.
         root = _build_tree(tmp / "card")
-        _strip_card_ids(root, "wow-chat/CAPABILITIES.md")
+        _plant_bare_not_yet(root, "wow-chat/CAPABILITIES.md")
         failures += expect_red("card-canary", root, "not-yet-cards")
 
         # 4. A whole module dropped: the wow-leveling rows are gone.

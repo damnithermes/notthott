@@ -1480,6 +1480,115 @@ def quest_endpoints(document):
     return blocks
 
 
+def drafted_guide(document):
+    """The guide a batch draft produced, read from the folder it wrote."""
+    slug = document.get("character") or "character"
+    summary = document.get("summary") or {}
+    who = " ".join(str(part) for part in
+                   (f"level {summary['level']}" if summary.get("level") else None,
+                    summary.get("race"), summary.get("class"),
+                    f"({summary['faction']})" if summary.get("faction") else None)
+                   if part)
+    blocks = [{
+        "kind": "page",
+        "title": f"Drafted leveling guide — {slug} — Notthott",
+        "heading": "Drafted leveling guide",
+        "subhead": (f"{slug}" + (f" — {who}" if who else "")
+                    + " · drafted ahead of time by wow-leveling's drafter, "
+                      "served read-only"),
+    }]
+    for refusal in document.get("refusals") or []:
+        blocks.append({"kind": "refusal", "code": refusal.get("code"),
+                       "text": refusal.get("text"), "detail": refusal.get("detail")})
+    if document.get("status") != "ok":
+        blocks.append({"kind": "notice", "text":
+                       "No guide is written for a visitor. A draft is a batch "
+                       "job an operator runs; this page only reads the folder "
+                       "it leaves behind."})
+        return blocks + [_drafted_footer()]
+    blocks.append(_drafted_summary(summary))
+    playtest = summary.get("playtest") or {}
+    if playtest.get("fails"):
+        blocks.append({"kind": "notice", "text":
+                       f"playtest --honest reports {playtest['fails']} playable "
+                       "defect(s) in this draft. They are the drafter's output, "
+                       "not a reading error; review every step in game."})
+        for line in playtest.get("lines") or []:
+            blocks.append({"kind": "notice", "text": line})
+    for warning in summary.get("warnings") or []:
+        blocks.append({"kind": "notice", "text": warning})
+    guides = document.get("guides") or []
+    if guides:
+        blocks.append({
+            "kind": "section",
+            "title": "Guides in this draft",
+            "columns": ["Guide", "Zone", "Levels", "Quests", "Steps"],
+            "rows": [
+                [_cell(guide.get("id")), _cell(guide.get("zone") or "—"),
+                 _cell(guide.get("levels") or "—"),
+                 _cell(_num(guide.get("quests"))), _cell(_num(guide.get("steps")))]
+                for guide in guides
+            ],
+        })
+        for guide in guides:
+            blocks.append({
+                "kind": "guide",
+                "title": f"{guide.get('id')} — {guide.get('zone') or guide.get('title')}",
+                "text": "\n".join(guide.get("lines") or []),
+            })
+            if guide.get("truncated"):
+                blocks.append({"kind": "notice", "text":
+                               f"{guide.get('id')} is truncated on this page; the "
+                               "file holds more than the page reads."})
+    return blocks + [_drafted_footer()]
+
+
+def _drafted_summary(summary):
+    """The drafter's own verdict, as fields a visitor can check."""
+    rows = []
+
+    def add(label, value):
+        if value not in (None, "", []):
+            rows.append([_cell(label), _cell(str(value))])
+
+    add("Generated", summary.get("generated"))
+    add("State captured", summary.get("captured"))
+    add("State imported", summary.get("lastsynced"))
+    age = summary.get("age_days")
+    if isinstance(age, (int, float)):
+        add("State age at generation",
+            f"{age:g} d, aged from {summary.get('age_source') or 'an unrecorded source'}")
+    add("Quest source", summary.get("quests_source"))
+    completed, known = summary.get("completed"), summary.get("known")
+    if completed is not None:
+        text = f"{completed} completed id(s), {known} known"
+        if summary.get("unknown"):
+            text += f", {summary['unknown']} unknown and dropped"
+        add("Quest gate", text)
+    add("Drafted", f"{summary.get('distinct_quests')} quests in "
+                   f"{summary.get('steps')} steps")
+    playtest = summary.get("playtest") or {}
+    if playtest.get("fails") is not None:
+        verdict = "pass" if playtest.get("ok") else f"{playtest['fails']} fail(s)"
+        add("playtest --honest", f"{verdict} across {playtest.get('guides')} guide(s)")
+    add("Guide hash", summary.get("guide_sha256"))
+    return {"kind": "section", "title": "What this draft is",
+            "columns": ["Field", "Value"], "rows": rows}
+
+
+def _drafted_footer():
+    return {"kind": "footer", "lines": [
+        "Drafted by wow-leveling's char_guide.py, which runs Node and the "
+        "vendored polestar checkout; the site never runs it and never writes a "
+        "guide folder.",
+        "The folder is read-only here: evidence.json and the .guide files, "
+        "bounded and unmodified. plan.md is not served because it repeats these "
+        "numbers and carries the operator's host paths.",
+        "Data from the WoW Forever database and polestar data pack. Not "
+        "affiliated with Blizzard Entertainment.",
+    ]}
+
+
 SCHEMAS = {
     "search-results": search_results,
     "item-page": item_page,
@@ -1488,6 +1597,7 @@ SCHEMAS = {
     "dump-plan": dump_plan,
     "leveling-plan": leveling_plan,
     "quest-endpoints": quest_endpoints,
+    "drafted-guide": drafted_guide,
     "wow-auction-plan/1": auction_plan_page,
     "wow-auction-report/1": auction_report_page,
     "wow-auction-flips/1": auction_flips_page,
