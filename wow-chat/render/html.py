@@ -213,12 +213,16 @@ def _section(block, out):
     out.append('<section class="results-block">')
     out.append(f'<h2>{_esc(block.get("title"))}</h2>')
     columns = block.get("columns") or []
+    # Dense tables are the point of the site; on a phone they scroll in their
+    # own box instead of pushing the page sideways.
+    out.append('<div class="table-scroll">')
     out.append('<table class="results">')
     out.append("<thead><tr>" + "".join(f"<th>{_esc(c)}</th>" for c in columns) + "</tr></thead>")
     out.append("<tbody>")
     for row in block.get("rows") or []:
         out.append("<tr>" + "".join(f"<td>{_cell(cell)}</td>" for cell in row) + "</tr>")
     out.append("</tbody></table>")
+    out.append("</div>")
     out.append("</section>")
 
 
@@ -531,6 +535,7 @@ def render(blocks, fragment=False, announce=False):
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n',
         f"<title>{title}</title>\n",
         '<link rel="stylesheet" href="/static/style.css">\n',
+        '<link rel="stylesheet" href="/static/theme-2006.css">\n',
         '<link rel="stylesheet" href="/static/tooltip.css">\n',
         '<script src="/static/tooltip.js" defer></script>\n',
         scripts,

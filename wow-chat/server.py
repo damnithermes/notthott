@@ -75,6 +75,7 @@ ICON_PATH = re.compile(r"^(\d{1,10})\.png$")
 
 STATIC_TYPES = {
     "style.css": "text/css; charset=utf-8",
+    "theme-2006.css": "text/css; charset=utf-8",
     "tooltip.css": "text/css; charset=utf-8",
     "tooltip.js": "text/javascript; charset=utf-8",
     "chat.js": "text/javascript; charset=utf-8",

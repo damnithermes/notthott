@@ -2181,9 +2181,13 @@ def case_about_page(ctx):
 
     css = (ctx.module_dir / "static" / "style.css").read_text(encoding="utf-8")
     for needle, why in (
-        ("mask-image: linear-gradient(to bottom, #000 60%, transparent 100%)",
-         "the portrait fades at 60%"),
-        ("grid-template-columns: minmax(0, 40%) minmax(0, 1fr)",
+        # The approved dissolve (owner, 2026-12-04): the gradient starts at 42%
+        # and finishes at 82%, inside the transparent padding, so the bust
+        # dissolves into the paper instead of ending in a hard line.
+        ("mask-image: linear-gradient(to bottom, #000 42%",
+         "the portrait dissolves from 42%"),
+        ("transparent 82%)", "the fade finishes inside the padding"),
+        ("grid-template-columns: minmax(0, 44%) minmax(0, 1fr)",
          "the render/text split"),
         ("@media (max-width: 900px)", "the stack under 900px"),
     ):
