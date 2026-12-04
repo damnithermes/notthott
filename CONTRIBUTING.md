@@ -161,6 +161,7 @@ gates do not run there, so a change that breaks them is not caught.
 | Auction report + stress | `testing/auction_stress.py` | a report that contradicts its own prices, a refusal that tracebacks, or an identity literal back in module code |
 | Chat read model | `testing/chat_gates.py` | a search that returns NULL names, a view schema with no blocks, or a drifting golden item page |
 | Timeline ledger | `python3 wow-timeline/tests/test_ledger.py` | a ledger that is not the bytes its inputs produce |
+| Issue links | `python3 testing/issue_links.py --self-test` and `python3 testing/issue_links.py` | a merged pull request that names no issue, or an open issue a merge references with nothing recorded on it since |
 | No hardcoded scope | `no_hardcode.py --self-test` and `no_hardcode.py` | a literal market/player value baked into a script |
 | Portability | `python3 testing/portability.py` | a literal home path, a CRLF artifact, a cross-module `router/` path |
 | Vendoring | `python3 testing/vendor_gate.py` | a file under `vendor/` with no manifest entry, a wrong hash, or a licence this tree cannot carry |

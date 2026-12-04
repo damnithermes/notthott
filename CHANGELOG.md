@@ -11,6 +11,15 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The issue tracker is checked against the merges, offline.** `testing/issue_links.py`
+  refuses two shapes: a merged pull request whose body names no issue (no
+  `Closes #N`, no `Refs #N`, no `No issue: <why>`), and an open issue that a
+  merge or commit references with nothing recorded on it since — the shape that
+  let a fixed issue read as open work until someone went looking. The pipeline
+  runs its self-test and then the check, and `CONTRIBUTING.md`'s gate table
+  names it. Merges from before the rule sit in `baseline.json` as recorded
+  debt; a new merge gets no such excuse.
+
 - **The comment cast is drawn: a renderer that reads the look and chooses
   nothing.** `wow-sync/router/scripts/avatars/render_bust.js` (taken from the
   closed #88), `avatar_look.py` and `avatar_armour.py` turn one member's `look`

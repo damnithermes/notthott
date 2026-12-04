@@ -288,6 +288,16 @@ jobs:
           python testing/learning_gate.py
           python wow-learning/promote.py --self-test
 
+      # Offline only: five recorded `gh` shapes, no token, no network. A merged
+      # pull request that names no issue (no `Closes #N`, no `Refs #N`, no
+      # `No issue: <why>`) and an open issue a merge references with nothing
+      # recorded on it since both go red. Pre-rule merges sit in baseline.json as
+      # recorded debt, so the check starts honest rather than blind.
+      - name: "Issues: every merge has a home, every touched issue a record"
+        run: |
+          python testing/issue_links.py --self-test
+          python testing/issue_links.py
+
   # Static hygiene scan of a tree that has to run where it lands. Blocking:
   # AGENTS.md makes it a release requirement, and a gate that reports without
   # failing guards nothing (#1). The self-test plants one defect per check and
