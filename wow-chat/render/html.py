@@ -365,6 +365,71 @@ def _refusal(block, out):
     out.append("</div>")
 
 
+def _answer(blocks, out):
+    """The answer document's blocks, drawn inside a turn.
+
+    The answer's own `page` block is its title, so it is drawn as the turn's
+    heading rather than a second `<h1>` in the column; every other block is the
+    one renderer's, unchanged. A nested block kind that has no renderer still
+    raises, because `_render_block` is the only way a block becomes HTML.
+    """
+    for block in blocks:
+        if block.get("kind") == "page":
+            heading = block.get("heading")
+            if not heading:
+                continue
+            classes = "turn__title"
+            if block.get("quality") is not None:
+                classes += " " + _quality_class(block["quality"])
+            out.append(f'<h3 class="{classes}">{_esc(heading)}</h3>')
+            if block.get("subhead"):
+                out.append(f'<p class="turn__subhead">{_esc(block["subhead"])}</p>')
+            continue
+        out.append(_render_block(block))
+
+
+def _turn(block, out):
+    """One turn: the line a visitor typed, then the document it resolved to."""
+    line = block.get("line") or ""
+    out.append('<section class="turn" data-line="' + _esc(line) + '">')
+    out.append('<p class="turn__question"><span class="turn__who">You asked</span> '
+               f'<q>{_esc(line)}</q></p>')
+    out.append('<div class="turn__answer">')
+    _answer(block.get("blocks") or [], out)
+    out.append("</div>")
+    out.append("</section>")
+
+
+def _chat(block, out):
+    """The conversation column: turns, then the one box the page feeds.
+
+    The column is a live region, so a turn a script appends is announced once
+    and the turns already on the page are not re-read. The cap is data, not a
+    promise of this renderer: the server trims the history it is given and the
+    script trims the history it keeps, and the number travels so neither has to
+    know the other's.
+    """
+    turns = block.get("turns") or []
+    cap = int(block.get("cap") or 20)
+    out.append(f'<section class="chat" data-chat data-cap="{cap}">')
+    out.append('<div class="chat__head">')
+    out.append('<h2 class="chat__title">The conversation</h2>')
+    out.append('<p class="chat__note">Every turn is the page its line names. '
+               'Nothing here is fetched from another site.</p>')
+    out.append('<button type="button" class="chat__clear" data-chat-clear hidden>'
+               + _esc(block.get("clear") or "Clear history") + '</button>')
+    out.append('</div>')
+    out.append('<div class="chat__column" role="log" aria-live="polite" '
+               'aria-relevant="additions" data-chat-column>')
+    for turn in turns:
+        _turn(turn, out)
+    out.append('</div>')
+    out.append('<p class="chat__empty" data-chat-empty'
+               + (" hidden" if turns else "") + ">" + _esc(block.get("empty"))
+               + '</p>')
+    out.append('</section>')
+
+
 def _footer(block, out):
     out.append('<footer class="site">')
     for line in block.get("lines") or []:
@@ -404,6 +469,8 @@ RENDERERS = {
     "section": _section,
     "guide": _guide,
     "item-tooltip": _item_tooltip,
+    "chat": _chat,
+    "turn": _turn,
     "comments": _comments,
     "upload-form": _upload_form,
     "refusal": _refusal,
@@ -456,6 +523,8 @@ def render(blocks, fragment=False, announce=False):
     if aside:
         body += "\n" + aside
     title = _esc(page.get("title") or "Notthott")
+    scripts = "".join(f'<script src="{_esc(src)}" defer></script>\n'
+                      for src in page.get("scripts") or ())
     return "".join((
         "<!DOCTYPE html>\n",
         '<html lang="en">\n<head>\n<meta charset="utf-8">\n',
@@ -464,6 +533,7 @@ def render(blocks, fragment=False, announce=False):
         '<link rel="stylesheet" href="/static/style.css">\n',
         '<link rel="stylesheet" href="/static/tooltip.css">\n',
         '<script src="/static/tooltip.js" defer></script>\n',
+        scripts,
         "</head>\n<body>\n",
         '<header class="site">\n<a class="brand" href="/">'
         '<span class="wordmark">NOTTHOTT</span>'

@@ -98,6 +98,10 @@ class Intent:
 # order is not decoration: it is the order the menu offers and the order ties
 # inside one intent are broken in.
 INTENTS = (
+    Intent(name="chat", capability="hold a conversation with history",
+           route="/chat", slots=(), kind="query",
+           examples=("open the conversation", "start a chat",
+                     "show the chat history")),
     Intent(name="search", capability="search items, quests and NPCs",
            route="/search?q={q}", slots=("q",), kind="query",
            examples=("search for thunderfury", "look up arcanite",
@@ -199,6 +203,10 @@ def _rule(intent, pattern, priority):
 # flip. Declaration order breaks a tie inside one intent. Every template may
 # only capture slots its intent declares — rule_problems() holds that line.
 RULES = (
+    # the chat column is a door, not an answer: it takes no slot, so it only
+    # fires on lines that name it and would otherwise fall to the menu.
+    _rule("chat", r"\b(?:open|start|show)\s+(?:a\s+|the\s+)?(?:conversation|chat)\b", 80),
+    _rule("chat", r"\bchat\s+history\b", 80),
     # turn-in questions carve ids out of a sentence, so they outrank the
     # single-quest template that would read "quest 3371" on its own.
     _rule("turnins", r"\bturn[\s-]*ins?\b\s+(?:locations?\s+)?(?:for\s+|of\s+)?(?:quests?\s+)?"
@@ -988,6 +996,23 @@ def _reply_problems(carry=True):
     if resume(document, "flip scan").intent != "flip_scan":
         problems.append("a new question must outrank the carried intent")
 
+    # The same follow-up written as a sentence. A column's second line is "43";
+    # its third is "what about 44". The wrapper may only complete a pending
+    # question — with nothing pending the line is the menu — and a value the
+    # slot refuses is still refused, wrapper or not.
+    for line, want in (("what about 44", 44), ("and 44?", 44),
+                       ("what about at 45", 45), ("and what about 46", 46)):
+        completed = resume(document, line)
+        if (completed.status, completed.intent, completed.slots) != (
+                "matched", "leveling", {"level": want}):
+            problems.append(f"{line!r} after 'what next' must complete level "
+                            f"{want}, got {completed.status}/{completed.intent}/"
+                            f"{completed.slots}")
+    if resume(document, "what about 99").status == "matched":
+        problems.append("a wrapper around an out-of-range level was accepted")
+    if parse("what about 44").status != MENU:
+        problems.append("a follow-up wrapper with nothing pending must be the menu")
+
     ambiguous = to_document(_resolve("thunderfury", RULES))
     if [row["name"] for row in ambiguous["candidates"]] != ["item", "quest"]:
         problems.append(f"'thunderfury' must offer item and quest, got "
@@ -1158,6 +1183,36 @@ _FOLLOWUP = {
     "q": re.compile(r"^(?P<q>.+)$"),
 }
 
+# The conversational wrapper a follow-up arrives in, stripped only when a slot
+# is already pending: after "what next" a column's next line is "43", and the
+# line after that is usually "what about 44". The wrapper is removed from the
+# front only, and what remains must still be exactly one value for the slot the
+# page asked for, so a wrapper can complete a question and never start one.
+_FOLLOWUP_WRAPPER = re.compile(
+    r"^(?:and|but)\s+(?:what|how)\s+about\s+"
+    r"|^(?:what|how)\s+about\s+"
+    r"|^(?:and|so|ok|okay)\b[,:]?\s+",
+    re.IGNORECASE)
+_FOLLOWUP_TRAILING = " ?!.,;:"
+
+
+def _followup_forms(text):
+    """The line, then the line with a conversational wrapper taken off.
+
+    The exact line comes first, so "43" is never rewritten. A wrapper is
+    stripped at most twice, because that is how "and what about 44" arrives;
+    the remainder is still required to be one slot value, never a sentence.
+    """
+    yield text
+    trimmed = text.strip(_FOLLOWUP_TRAILING)
+    for _ in range(2):
+        stripped = _FOLLOWUP_WRAPPER.sub("", trimmed, count=1).strip(
+            _FOLLOWUP_TRAILING).strip()
+        if not stripped or stripped == trimmed:
+            break
+        trimmed = stripped
+        yield stripped
+
 
 def slot_label(slot):
     """`character` -> `Character`: the row label a page shows for a slot."""
@@ -1253,24 +1308,34 @@ def _carried(document):
 
 
 def _completion(pending, text):
-    """The carried intent completed by `text` as its next missing slot."""
+    """The carried intent completed by `text` as its next missing slot.
+
+    The line is tried as itself first, then with a conversational wrapper
+    removed ("what about 44", "and 43?"), because a column's follow-up arrives
+    in a sentence far more often than as a bare value. Every form still has to
+    be exactly one value for the slot the previous turn asked for: the wrapper
+    is a politeness, not a licence to read a sentence as a slot.
+    """
     if not pending.missing:
         return None
     slot = pending.missing[0]
     pattern = _FOLLOWUP.get(slot)
     if pattern is None:
         return None
-    if any(token in META_WORDS for token in re.split(r"[\s.,]+", text) if token):
-        return None
-    match = pattern.fullmatch(text)
-    if match is None:
-        return None
-    values = _clean_slots(match.groupdict())
-    if not values or set(values) != {slot}:
-        return None
-    slots = dict(pending.slots)
-    slots.update(values)
-    return Result("matched", pending.intent, slots, (), pending.text)
+    for candidate in _followup_forms(text):
+        if any(token in META_WORDS
+               for token in re.split(r"[\s.,]+", candidate) if token):
+            continue
+        match = pattern.fullmatch(candidate)
+        if match is None:
+            continue
+        values = _clean_slots(match.groupdict())
+        if not values or set(values) != {slot}:
+            continue
+        slots = dict(pending.slots)
+        slots.update(values)
+        return Result("matched", pending.intent, slots, (), pending.text)
+    return None
 
 
 def resume(document, line):

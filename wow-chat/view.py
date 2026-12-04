@@ -1990,14 +1990,19 @@ def addon_install(document):
     return blocks
 
 
-def _ask_form(value, placeholder="what next at 43", carried=None):
-    """The one box `/ask` is: a new line, or the answer to the line it asked.
+def _ask_form(value, placeholder="what next at 43", carried=None,
+              action="/ask"):
+    """The one box a question surface is: a new line, or the answer to the last.
 
     `label` is the box's accessible name — the placeholder is an example
     phrasing, not a name, and a form whose only name is a placeholder is a form
     that reads "what next at 43" to a screen reader.
+
+    `action` is the door the box submits to. `/ask` answers one line; `/chat`
+    keeps the column, and the box takes a two-character follow-up (`43`) there,
+    so it is never a search minimum.
     """
-    block = {"kind": "search", "action": "/ask", "name": "q", "value": value,
+    block = {"kind": "search", "action": action, "name": "q", "value": value,
              "placeholder": placeholder, "submit": "Ask",
              "label": "Ask a question"}
     if carried:
@@ -2006,7 +2011,11 @@ def _ask_form(value, placeholder="what next at 43", carried=None):
         # The answer to a reply is a value, not a search term: "43" is two
         # characters and the box must take it.
         block["minlength"] = 1
+    if action != "/ask":
+        # A column's follow-up is a value of its own ("43", "44"), not a word.
+        block["minlength"] = 1
     return block
+
 
 
 def ask_menu(document):
@@ -2103,6 +2112,56 @@ def ask_menu(document):
 
     blocks.append(_footer_block(ASK_FOOTER[status if status in ASK_FOOTER
                                            else "menu"]))
+    return blocks
+
+
+CHAT_SUBHEAD = "a conversation with the routes that already answer"
+CHAT_EMPTY = ("Nothing asked yet. Every answer is a page this site already "
+              "draws — a search, an item, a plan — and the column keeps the "
+              "ones you have asked for.")
+CHAT_FOOTER = (
+    "Each turn is the page its line names, drawn by the same renderer: nothing "
+    "in the column is a second answer, and no model remembers anything for you.",
+    "No clock, no network, no third party: the same conversation draws the same "
+    "blocks.",
+    "Data from the WoW Forever database. Not affiliated with Blizzard "
+    "Entertainment.",
+)
+
+
+def chat_page(document):
+    """`/chat`: the conversation column and the one box that feeds it.
+
+    A turn's blocks are the answer document's own blocks — the route `/ask`
+    re-routes to produced them, and the column nests them unchanged. Only the
+    answer's question box is dropped, because the column owns the one box; a
+    menu answer therefore arrives as the menu, not as a second form.
+
+    The clear control is drawn `hidden`: the history it clears lives in the
+    browser, so only a script can honour it, and a page with no JavaScript shows
+    no dead button. The server's own history is the URL, and `/chat` with no
+    `t` is the empty column.
+    """
+    turns = []
+    for index, turn in enumerate(document.get("turns") or [], 1):
+        turns.append({"number": index, "line": turn.get("line") or "",
+                      "blocks": list(turn.get("blocks") or [])})
+    blocks: list[dict] = [{
+        "kind": "page",
+        "title": "Chat — Notthott",
+        "heading": "Chat",
+        "subhead": CHAT_SUBHEAD,
+        "scripts": ["/static/chat.js"],
+    }]
+    blocks.append({
+        "kind": "chat",
+        "turns": turns,
+        "cap": int(document.get("cap") or 20),
+        "empty": CHAT_EMPTY,
+        "clear": "Clear history",
+    })
+    blocks.append(_ask_form("", placeholder="what next at 43", action="/chat"))
+    blocks.append(_footer_block(CHAT_FOOTER))
     return blocks
 
 
@@ -2460,6 +2519,7 @@ SCHEMAS = {
     "wow-auction-vendor-watch/1": auction_vendor_watch_page,
     "wow-auction-professions/1": auction_professions_page,
     "ask-menu": ask_menu,
+    "chat-page": chat_page,
     "addon-install": addon_install,
     "about-page": about_page,
     "not-found": not_found,

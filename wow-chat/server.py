@@ -77,6 +77,7 @@ STATIC_TYPES = {
     "style.css": "text/css; charset=utf-8",
     "tooltip.css": "text/css; charset=utf-8",
     "tooltip.js": "text/javascript; charset=utf-8",
+    "chat.js": "text/javascript; charset=utf-8",
 }
 
 HTML = "text/html; charset=utf-8"
@@ -139,6 +140,26 @@ def _answering():
         _ANNOUNCING.reset(token)
 
 
+# A chat turn is the document a route already draws, never a second rendering.
+# `/chat` runs the same `_route` the answer lives behind inside this capture:
+# `_render_page` records the schema id and the blocks the view layer produced —
+# before the Archive's fiction is appended — and hands back the answer as a
+# fragment instead of a page. A context, not a module global, because requests
+# are answered on threads.
+_CAPTURED: contextvars.ContextVar = contextvars.ContextVar(
+    "notthott_captured", default=None)
+
+
+@contextlib.contextmanager
+def _capturing():
+    record = []
+    token = _CAPTURED.set(record)
+    try:
+        yield record
+    finally:
+        _CAPTURED.reset(token)
+
+
 def _render(schema_id, document, fragment=False):
     return _render_page(schema_id, document, fragment=fragment)
 
@@ -152,6 +173,12 @@ def _render_page(schema_id, document, comment_block=None, fragment=False):
     block; no plan or ask document has one.
     """
     blocks = view.blocks(schema_id, document)
+    captured = _CAPTURED.get()
+    if captured is not None:
+        # A chat turn takes the answer document and nothing a page adds to it:
+        # the fixture below never reaches the column.
+        captured.append((schema_id, blocks))
+        return html_render.render(blocks, fragment=True)
     if comment_block:
         tail = blocks.pop() if blocks and blocks[-1].get("kind") == "footer" else None
         blocks.append(comment_block)
@@ -833,6 +860,113 @@ def ask_response(query, read_db, kb_db, character_dir=None, auction=None):
         return _html(HTTPStatus.OK, _render("ask-menu", ask_menu_document(result)))
 
 
+# ------------------------------------------------------------- conversation
+
+# The column's history is the questions, never the answers: the server derives
+# every answer from the lines it is given, so a shared link re-renders the same
+# conversation and no slot can travel in the URL. The cap is the column's, and
+# the oldest turn is what goes when it is reached.
+CHAT_TURN_CAP = 20
+CHAT_LINE_MAX = 240
+
+
+def chat_lines(query):
+    """The conversation a request names: `t`, one line per turn, then `q`.
+
+    `t` is the whole history — the questions only — so `/chat?t=` is a link
+    somebody can send, and the server answers it with the documents the lines
+    name. `q` is the newest line, which is how the form submits with no script:
+    one question in, one answer page out.
+    """
+    raw = _first(query, "t")
+    lines = [line.strip() for line in (raw or "").split("\n")]
+    lines = [line[:CHAT_LINE_MAX] for line in lines if line]
+    question = _first(query, "q")
+    if question:
+        lines.append(question.strip()[:CHAT_LINE_MAX])
+    return lines
+
+
+def _turn_carry(result):
+    """The previous turn as the document `ask.resume` reads, or None.
+
+    The carry is the triple the design names — intent and the slots already
+    given — and nothing else: the previous turn's answer is not context, so a
+    line can override a value but cannot inherit a fact the previous document
+    happened to contain.
+    """
+    if result is None or not result.matched or result.intent == ask.MENU:
+        return None
+    return ask.to_document(result)
+
+
+def chat_turn(line, previous, read_db, kb_db, character_dir=None, auction=None):
+    """One turn: the line, resolved against the previous turn, and its blocks.
+
+    `ask.resume` keeps only the previous intent's declared slots and drops a
+    value the route would refuse, so a turn boundary cannot smuggle a slot into
+    a turn that did not say it: the only thing that crosses is the intent the
+    last line named and the values the visitor typed for it.
+    """
+    result = ask.resume(_turn_carry(previous), line)
+    blocks = None
+    target = ask_target(result)
+    if target is not None:
+        path, pairs = target
+        with _capturing() as drawn:
+            _route(path, parse_qs(urlencode(pairs), keep_blank_values=True),
+                   read_db, kb_db, character_dir, auction=auction)
+        if drawn:
+            blocks = drawn[-1][1]
+    if blocks is None:
+        blocks = view.blocks("ask-menu", ask_menu_document(result))
+    # The column owns the one box. An answer that draws its own question box —
+    # the menu's, the reply page's — keeps everything else it says and loses
+    # that box, so a turn can never offer a second way to ask.
+    return result, [block for block in blocks if block.get("kind") != "search"]
+
+
+def chat_document(lines, read_db, kb_db, character_dir=None, auction=None):
+    """A conversation: every line answered in order, each against the last.
+
+    The cap lives here, on the conversation, not on one door: a link may carry
+    more lines than the column keeps, and the oldest turn is what goes. The
+    question is trimmed off the front, never the answer re-worded.
+    """
+    turns, previous = [], None
+    for line in list(lines)[-CHAT_TURN_CAP:]:
+        result, blocks = chat_turn(line, previous, read_db, kb_db,
+                                   character_dir, auction)
+        turns.append({"line": line, "blocks": blocks})
+        previous = result
+    return {"turns": turns, "cap": CHAT_TURN_CAP}
+
+
+def chat_response(query, read_db, kb_db, character_dir=None, auction=None):
+    """`/chat`: the column, or one turn of it as the fragment a script appends.
+
+    `fragment=1` answers with the newest turn alone, so the page's script can
+    append what the server drew instead of drawing anything itself. Both modes
+    run the same `chat_document`, so a turn appended live and the same turn
+    restored from a shared link are one document from one renderer.
+    """
+    lines = chat_lines(query)
+    if _wants_fragment(query):
+        if not lines:
+            return _plain(HTTPStatus.BAD_REQUEST, "no turn to answer\n")
+        document = chat_document(lines, read_db, kb_db, character_dir, auction)
+        turn = document["turns"][-1]
+        blocks = [{"kind": "turn", "number": len(document["turns"]),
+                   "line": turn["line"], "blocks": turn["blocks"]}]
+        return _html(HTTPStatus.OK, html_render.render(blocks, fragment=True))
+    document = chat_document(lines, read_db, kb_db, character_dir, auction)
+    return _html(HTTPStatus.OK, _render("chat-page", document))
+
+
+def _wants_fragment(query):
+    return _first(query, "fragment").lower() in ("1", "true", "yes", "on")
+
+
 def static_response(name):
     content_type = STATIC_TYPES.get(name)
     if content_type is None:
@@ -889,6 +1023,13 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         # this door cannot drift from the page behind it; only a line that
         # resolves to no single answer gets a document of its own.
         return ask_response(query, read_db, kb_db, character_dir, auction)
+    if path == "/chat":
+        # The same answers kept as a column: a turn is the document the route
+        # its line names already draws, so there is no second rendering. With
+        # no script the form submits `?q=` and this is one answer page; with a
+        # script, `fragment=1` appends the newest turn. The history is the
+        # question lines alone, so a shared link carries no slot to smuggle.
+        return chat_response(query, read_db, kb_db, character_dir, auction)
     if path == "/healthz":
         return _plain(HTTPStatus.OK, "ok\n")
     if path == "/plan":

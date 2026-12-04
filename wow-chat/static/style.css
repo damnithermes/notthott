@@ -553,3 +553,125 @@ span.comment__avatar b { font: 700 16px/1 Georgia, serif; }
   .comments__count { margin-left: 0; }
   .comment__rate { float: none; display: inline-block; margin: 0 0 6px; }
 }
+
+/* ---------------------------------------------------------------- chat */
+
+/* The conversation column: a turn is the question, then the page it named.
+   Dense and plain — a hairline between turns, no cards and no shadows — and the
+   composer is the one box, pinned to the bottom of the viewport on a phone so
+   the column scrolls under it. */
+[hidden] { display: none !important; }
+
+.chat { max-width: 960px; margin: 0 auto; }
+
+.chat__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: baseline;
+  padding: 0 0 6px;
+  border-bottom: 1px solid rgba(210, 160, 37, 0.35);
+}
+
+.chat__title {
+  margin: 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.chat__note { margin: 0; color: #8f9bc9; font-size: 0.82rem; }
+
+.chat__clear {
+  margin-left: auto;
+  padding: 4px 12px;
+  border: 1px solid var(--royal);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--periwinkle);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.chat__clear:hover, .chat__clear:focus-visible {
+  border-color: var(--gold);
+  color: var(--gold-light);
+}
+
+.chat__column { margin-top: 4px; }
+
+.turn {
+  padding: 16px 0 18px;
+  border-bottom: 1px solid rgba(55, 71, 159, 0.45);
+}
+
+.turn:last-child { border-bottom: 0; }
+
+.turn__question {
+  margin: 0 0 12px;
+  color: var(--paper);
+  font-size: 1.02rem;
+  overflow-wrap: anywhere;
+}
+
+.turn__who {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 7px;
+  border: 1px solid rgba(210, 160, 37, 0.5);
+  color: var(--gold);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+
+/* The answer is a page, demoted one heading level so the column has one h1. */
+.turn__answer h3.turn__title {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+  line-height: 1.25;
+}
+
+.turn__subhead {
+  margin: 0 0 12px;
+  color: var(--periwinkle);
+  font-size: 0.92rem;
+}
+
+/* A wide answer table scrolls inside the turn instead of pushing the page
+   sideways at 390px; a long unbreakable token wraps. */
+.turn__answer section.results-block { overflow-x: auto; }
+.turn__answer table.results th,
+.turn__answer table.results td { overflow-wrap: anywhere; }
+.turn__answer section.results-block h2 { margin-top: 18px; }
+.turn__answer footer.site { padding: 12px 0 0; border-top: 0; }
+
+.chat__empty {
+  margin: 22px 0;
+  padding: 14px 16px;
+  border-left: 3px solid var(--gold);
+  background: rgba(22, 33, 94, 0.55);
+  color: var(--periwinkle);
+}
+
+/* The composer is the only box, and it does not scroll away: the column moves
+   under it. The background is the shell's, so an answer's table cannot show
+   through the field while it is pinned. */
+form.search[action="/chat"] {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin: 24px 0 0;
+  padding: 12px 0 10px;
+  background: var(--ink);
+  border-top: 1px solid rgba(210, 160, 37, 0.35);
+}
+
+@media (max-width: 560px) {
+  .turn { padding: 14px 0 16px; }
+  .turn__answer h3.turn__title { font-size: 1.05rem; }
+  form.search[action="/chat"] { padding: 10px 0 8px; }
+}

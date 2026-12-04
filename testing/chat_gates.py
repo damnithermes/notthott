@@ -116,6 +116,21 @@ What this refuses:
                      the fields no phrasing carries
   ask-golden         the page /ask draws for itself is byte-identical to the
                      frozen copy, and two renders agree
+  chat-page          /chat with nothing asked draws the quoted column and one
+                     box: a plain GET to /chat, no hidden turn, and the clear
+                     control hidden because only a script can keep its promise
+  chat-turns         three lines produce three documents, each the blocks its
+                     own route draws less the box the column owns; `?q=` alone
+                     is exactly one turn, which is the page without a script
+  chat-share         a `?t=` link renders every turn in the server's own bytes,
+                     the fragment a live append receives is byte-identical to
+                     that turn on the page, and the same link twice agrees
+  chat-boundary      a turn boundary carries the question, never a slot of its
+                     own: "43" completes "what next" once and a second "43" is
+                     the three-way choice, a follow-up's level does not leak
+                     into the next turn, and the column keeps its last 20 turns
+  chat-media         the column fetches nothing from another host, its script
+                     names no remote host, and the page's weight is measured
   ask-addon          the install question, in three phrasings, reaches the
                      addon page, and that page is held to the addon's README:
                      every load-bearing fact on it, in the README's order, and
@@ -217,7 +232,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "wow-auction-report/1", "wow-auction-flips/1",
                     "wow-auction-flip-scan/1", "wow-auction-vendor-watch/1",
                     "wow-auction-professions/1",
-                    "ask-menu", "addon-install", "about-page",
+                    "ask-menu", "chat-page", "addon-install", "about-page",
                     "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots",
@@ -2043,6 +2058,9 @@ def case_view_completeness(ctx):
             ctx.server, ctx.auction, ctx.server.REPORT_SCRIPT),
         "addon-install": {},
         "about-page": {},
+        "chat-page": {"turns": [{"line": "item 868",
+                                 "blocks": [{"kind": "notice", "text": "gone"}]}],
+                      "cap": 20},
         "not-found": {"what": "item", "id": 999999, "counts": counts,
                       "built_at": ""},
         "unavailable": {"notice": "gone", "counts": {}, "built_at": ""},
@@ -2710,6 +2728,7 @@ def case_ask_slots(ctx):
 # the rows are compared to CAPABILITIES.md below, so a menu that gains, drops,
 # reorders or rewords a capability cannot pass by agreeing with itself.
 EXPECTED_MENU_ROWS = (
+    ("open the conversation", "hold a conversation with history", "/chat"),
     ("search for thunderfury", "search items, quests and NPCs", None),
     ("item 19019",
      "item detail \u2014 stats, drops, vendors, quests, crafted", None),
@@ -3286,6 +3305,259 @@ def case_ask_golden(ctx):
               "two renders in one process differ")
 
 
+# ---------------------------------------------------------------- conversation
+
+# A turn is the question as typed plus the document the existing renderer
+# produces. These cases hold the column to the two doors it borrows: the answer
+# is the document `/ask` re-routes to, block for block, and the history is the
+# question lines alone, so a shared link re-derives the same conversation and
+# carries no slot to smuggle across a turn boundary.
+CHAT_THREE = ("search for thunderfury", "item 19019",
+              "show character ada-lovelace")
+
+
+def _chat_page(ctx, query, env=None):
+    with _env(**(env or {})):
+        status, _content_type, body, _response = ctx.server.respond(
+            "/chat", query, ctx.read_db, ctx.read_db, ctx.character_fixture)
+    return status, body.decode("utf-8")
+
+
+def _chat_turns(ctx, lines, env=None):
+    with _env(**(env or {})):
+        document = ctx.server.chat_document(
+            list(lines), ctx.read_db, ctx.read_db, ctx.character_fixture)
+    return document["turns"]
+
+
+def _turn_heading(turn):
+    """The answer's own heading: the page block the route's document starts with."""
+    for block in turn["blocks"]:
+        if block.get("kind") == "page":
+            return block.get("heading") or ""
+    return ""
+
+
+def case_chat_page(ctx):
+    """`/chat` with nothing asked: the column, the one box, no dead control.
+
+    The blocks are quoted, because this page is the column's whole shape. The
+    box is a plain GET to `/chat` with no hidden turn in it — the history is the
+    URL, and a page with no script still submits one question — and the clear
+    control is drawn `hidden`, because the history it clears is the browser's
+    and only a script can honour it.
+    """
+    status, text = _chat_page(ctx, {})
+    if status != 200:
+        _fail("chat-page", "200 for an empty column", str(status))
+    blocks = ctx.view.blocks("chat-page", {"turns": [], "cap": 20})
+    expected = [
+        {"kind": "page", "title": "Chat \u2014 Notthott", "heading": "Chat",
+         "subhead": ctx.view.CHAT_SUBHEAD, "scripts": ["/static/chat.js"]},
+        {"kind": "chat", "turns": [], "cap": 20, "empty": ctx.view.CHAT_EMPTY,
+         "clear": "Clear history"},
+        {"kind": "search", "action": "/chat", "name": "q", "value": "",
+         "placeholder": "what next at 43", "submit": "Ask",
+         "label": "Ask a question", "minlength": 1},
+        {"kind": "footer", "lines": list(ctx.view.CHAT_FOOTER)
+         + [{"text": ctx.view.SOURCE_TEXT, "href": ctx.view.SOURCE_URL}]},
+    ]
+    if blocks != expected:
+        _fail("chat-page", "the quoted empty column", _block_diff(expected, blocks))
+    for needle in ('<script src="/static/chat.js" defer></script>',
+                   'action="/chat"', 'name="q"', "data-chat-column",
+                   "data-chat-empty", 'role="log"', 'minlength="1"'):
+        if needle not in text:
+            _fail("chat-page", f"{needle!r} on the page", text[:400])
+    if 'type="hidden"' in text:
+        _fail("chat-page", "the box carries no hidden turn",
+              "a hidden field was drawn; the history is the URL's")
+    if re.search(r'class="chat__clear"[^>]*\bhidden\b', text) is None:
+        _fail("chat-page", "the clear control is drawn hidden",
+              "a page with no script would show a button that does nothing")
+    if re.search(r'class="chat__empty"[^>]*\bhidden\b', text) is not None:
+        _fail("chat-page", "the empty hint is visible with no turns",
+              "an empty column drew nothing saying so")
+
+
+def case_chat_turns(ctx):
+    """Three lines, three documents, each the one its own route draws.
+
+    The identity this case exists for: a turn's blocks are the blocks `/ask`
+    re-routes to for the same line, less the answer's own question box (the
+    column owns the one box). Not similar blocks — the same list. And with no
+    history a submission is exactly one turn, which is what the page does when
+    the script never runs.
+    """
+    turns = _chat_turns(ctx, CHAT_THREE)
+    if [turn["line"] for turn in turns] != list(CHAT_THREE):
+        _fail("chat-turns", "one turn per line, in the order typed",
+              f"{[turn['line'] for turn in turns]}")
+    for turn in turns:
+        _status, _body, drawn = _captured(ctx, "/ask", {"q": [turn["line"]]})
+        if not drawn:
+            _fail("chat-turns", f"{turn['line']!r} draws a document", "none")
+        want = [block for block in drawn[-1]["blocks"]
+                if block.get("kind") not in ("search", "comments")]
+        if turn["blocks"] != want:
+            _fail("chat-turns",
+                  f"the blocks {turn['line']!r} draws at its own door",
+                  _block_diff(want, turn["blocks"]))
+    if any(block.get("kind") == "search" for turn in turns
+           for block in turn["blocks"]):
+        _fail("chat-turns", "no turn carries a second question box",
+              "a search block reached the column")
+
+    status, text = _chat_page(ctx, {"t": ["\n".join(CHAT_THREE)]})
+    if status != 200 or text.count('class="turn"') != 3:
+        _fail("chat-turns", "three turns on the page a link names",
+              f"{status}, {text.count(chr(34) + 'turn' + chr(34))} turn(s)")
+    for needle in ('data-line="item 19019"', "Thunderfury, Blessed Blade",
+                   "Ada Lovelace"):
+        if needle not in text:
+            _fail("chat-turns", f"{needle!r} on the shared page", text[:600])
+
+    # No history, one question: the /ask behaviour, unchanged.
+    status, text = _chat_page(ctx, {"q": ["item 19019"]})
+    if status != 200 or text.count('class="turn"') != 1:
+        _fail("chat-turns", "a lone ?q= is exactly one turn",
+              f"{status}, {text.count(chr(34) + 'turn' + chr(34))} turn(s)")
+
+
+def case_chat_share(ctx):
+    """A shared link is the conversation, server-rendered and identical.
+
+    Three claims. The `?t=` page answers every line with no script involved.
+    The fragment a live append receives for the newest turn is byte-identical to
+    that turn inside the shared page, so an appended turn and a restored turn
+    are one drawing from one renderer. And the same link draws the same bytes
+    twice, because nothing in the column reads a clock.
+    """
+    query = {"t": ["\n".join(CHAT_THREE)]}
+    status, text = _chat_page(ctx, query)
+    if status != 200:
+        _fail("chat-share", "200 for a conversation link", str(status))
+    newest = {"t": ["\n".join(CHAT_THREE[:-1])], "q": [CHAT_THREE[-1]],
+              "fragment": ["1"]}
+    status, fragment = _chat_page(ctx, newest)
+    if status != 200 or not fragment.lstrip().startswith('<section class="turn"'):
+        _fail("chat-share", "the newest turn as a fragment",
+              f"{status}, {fragment[:160]!r}")
+    if "<html" in fragment or "data-chat-column" in fragment:
+        _fail("chat-share", "the fragment is a turn, not a page", fragment[:200])
+    if fragment.strip() not in text:
+        _fail("chat-share", "the appended fragment is the turn the page draws",
+              f"differs at {_first_difference(fragment.strip(), text)}")
+    if text.count('class="turn"') != 3:
+        _fail("chat-share", "the link's three turns", f"{text.count('class=\"turn\"')}")
+    again = _chat_page(ctx, query)[1]
+    if again != text:
+        _fail("chat-share", "the same link draws the same bytes",
+              "two renders in one process differ")
+    status, _plain = _chat_page(ctx, {"fragment": ["1"]})
+    if status != 400:
+        _fail("chat-share", "400 for a fragment with no turn", str(status))
+
+
+def case_chat_boundary(ctx):
+    """A turn boundary carries the question, never a slot of its own.
+
+    `ask.resume` completes a pending question with the next line and drops a
+    value the route would refuse. Two consequences are asserted, because they
+    are what a column gets wrong: a value said once is not inherited by a later
+    turn ("43" completes "what next"; the same "43" two turns later is a bare
+    number that fits three pages, and the column has to ask), and a follow-up
+    value does not leak forward ("what about 44" answers level 44; the next
+    question is not a leveling question).
+    """
+    turns = _chat_turns(ctx, ["what next", "43", "43"])
+    if _turn_heading(turns[1]) != "Leveling plan":
+        _fail("chat-boundary", "'43' after 'what next' completes the leveling question",
+              _turn_heading(turns[1]))
+    if "level 43" not in _block_text(turns[1]["blocks"]).lower():
+        _fail("chat-boundary", "the level the carried line supplied",
+              _block_text(turns[1]["blocks"])[:200])
+    if _turn_heading(turns[2]) != "Ask":
+        _fail("chat-boundary", "a second '43' is the choice page, not a level",
+              f"it drew {_turn_heading(turns[2])!r} with the finished turn's level")
+    if "Which one?" not in _block_text(turns[2]["blocks"]):
+        _fail("chat-boundary", "the second '43' offers the three pages it fits",
+              _block_text(turns[2]["blocks"])[:300])
+
+    turns = _chat_turns(ctx, ["what next", "what about 44", "thunderfury"])
+    if _turn_heading(turns[1]) != "Leveling plan":
+        _fail("chat-boundary", "'what about 44' completes the leveling question",
+              _turn_heading(turns[1]))
+    if "level 44" not in _block_text(turns[1]["blocks"]).lower():
+        _fail("chat-boundary", "the level the follow-up named",
+              _block_text(turns[1]["blocks"])[:200])
+    later = _prose_text(_block_text(turns[2]["blocks"])).lower()
+    if "level 44" in later:
+        _fail("chat-boundary", "the follow-up's level does not leak forward",
+              later[:300])
+    if _turn_heading(turns[2]) != "Ask" or "which one?" not in later:
+        _fail("chat-boundary", "'thunderfury' after a plan is its own question",
+              _turn_heading(turns[2]))
+
+    # The cap is the server's too: a link can carry more lines than a column
+    # keeps, and the oldest is what goes.
+    lines = [f"search for item {number}" for number in range(1, 26)]
+    capped = _chat_turns(ctx, lines)
+    if len(capped) != ctx.server.CHAT_TURN_CAP:
+        _fail("chat-boundary", f"{ctx.server.CHAT_TURN_CAP} turns at most",
+              f"{len(capped)}")
+    if capped[0]["line"] != lines[-ctx.server.CHAT_TURN_CAP]:
+        _fail("chat-boundary", "the oldest turn is the one dropped",
+              f"kept from {capped[0]['line']!r}")
+    long_line = "x" * (ctx.server.CHAT_LINE_MAX + 260)
+    kept = _chat_page(ctx, {"q": [long_line]})[0]
+    if kept != 200:
+        _fail("chat-boundary", "200 for an over-long line", str(kept))
+    if len(ctx.server.chat_lines({"q": [long_line]})[0]) != ctx.server.CHAT_LINE_MAX:
+        _fail("chat-boundary",
+              f"a line is cut to {ctx.server.CHAT_LINE_MAX} characters",
+              str(len(ctx.server.chat_lines({"q": [long_line]})[0])))
+
+
+def case_chat_media(ctx):
+    """Nothing in the column is fetched from a third party; its weight is measured.
+
+    Every `src` and `href` the page loads is the site's own path, the script
+    names no other host, and the whole thing — page plus the four files the
+    shell loads — is small enough to print as a number and cap. A framework
+    bundle or an image in a turn would trip this.
+    """
+    status, text = _chat_page(ctx, {"t": ["\n".join(CHAT_THREE)]})
+    if status != 200:
+        _fail("chat-media", "200 for the measured conversation", str(status))
+    loaded = re.findall(r'<(?:script|link|img)\b[^>]*?\b(?:src|href)="([^"]+)"',
+                        text)
+    if not loaded:
+        _fail("chat-media", "the page loads its own stylesheet and scripts", "none")
+    foreign = [value for value in loaded
+               if value.startswith(("http:", "https:", "//"))]
+    if foreign:
+        _fail("chat-media", "every fetched asset is same-origin", str(foreign))
+    for value in loaded:
+        if not value.startswith("/"):
+            _fail("chat-media", "every fetched asset is a site path", value)
+    static = ("style.css", "tooltip.css", "tooltip.js", "chat.js")
+    script = ctx.module_dir / "static" / "chat.js"
+    if not script.is_file():
+        _fail("chat-media", "wow-chat/static/chat.js", "missing")
+    if re.search(r"https?://", script.read_text(encoding="utf-8")):
+        _fail("chat-media", "the column's script names no remote host",
+              "a URL is in chat.js")
+    page = len(text.encode("utf-8"))
+    assets = sum((ctx.module_dir / "static" / name).stat().st_size
+                 for name in static)
+    print(f"chat: {page:,} B page + {assets:,} B assets = {page + assets:,} B")
+    if page > 64_000:
+        _fail("chat-media", "a three-turn page under 64 KB", f"{page:,} B")
+    if assets > 64_000:
+        _fail("chat-media", "the shell's assets under 64 KB", f"{assets:,} B")
+
+
 # ---------------------------------------------------------------- doc contract
 
 # One entry per canary self_test plants, in the order it plants them. The count
@@ -3324,6 +3596,10 @@ CANARY_LABELS = (
     "about-page canary",
     "comments-determinism canary",
     "comments-isolation canary",
+    "chat-page canary",
+    "chat-boundary canary",
+    "chat-share canary",
+    "chat-media canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -3479,6 +3755,11 @@ CASES = (
     ("ask-addon", case_ask_addon),
     *ASK_CASES,
     ("ask-golden", case_ask_golden),
+    ("chat-page", case_chat_page),
+    ("chat-turns", case_chat_turns),
+    ("chat-share", case_chat_share),
+    ("chat-boundary", case_chat_boundary),
+    ("chat-media", case_chat_media),
     ("doc-canary-count", case_doc_canary_count),
 )
 
@@ -4038,6 +4319,50 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "comments-isolation")
         failures += expect_red("comments-isolation canary", code, output,
                                "comments-isolation")
+
+        # Point the composer at the one-shot door: /chat with no script would
+        # leave the column instead of answering in it, so chat-page goes red.
+        module_copy = tmp / "module-chatform"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'blocks.append(_ask_form("", placeholder="what next at 43", '
+               'action="/chat"))',
+               'blocks.append(_ask_form("", placeholder="what next at 43"))')
+        code, output = _run_child(module_copy, fixture, "chat-page")
+        failures += expect_red("chat-page canary", code, output, "chat-page")
+
+        # Carry a finished turn forward: a second "43" would answer with the
+        # first turn's level instead of asking, which is the slot smuggling the
+        # turn boundary exists to prevent. chat-boundary must go red.
+        module_copy = tmp / "module-chatreuse"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py",
+               "    result = ask.resume(_turn_carry(previous), line)",
+               "    result = ask.resume(_turn_carry(previous), line)\n"
+               "    if previous is not None and not result.matched:\n"
+               "        result = ask.Result(\"matched\", previous.intent,\n"
+               "                            dict(previous.slots), (), line)")
+        code, output = _run_child(module_copy, fixture, "chat-boundary")
+        failures += expect_red("chat-boundary canary", code, output,
+                               "chat-boundary")
+
+        # Keep only the newest line of a shared link: the conversation would
+        # then arrive as one turn, so chat-share must go red.
+        module_copy = tmp / "module-chattrim"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py",
+               "    return lines[-CHAT_TURN_CAP:]", "    return lines[-1:]")
+        code, output = _run_child(module_copy, fixture, "chat-share")
+        failures += expect_red("chat-share canary", code, output, "chat-share")
+
+        # Load one asset from another host: the column would fetch from a third
+        # party, so chat-media must go red.
+        module_copy = tmp / "module-chatcdn"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py", '"scripts": ["/static/chat.js"]',
+               '"scripts": ["https://cdn.example.com/chat.js"]')
+        code, output = _run_child(module_copy, fixture, "chat-media")
+        failures += expect_red("chat-media canary", code, output, "chat-media")
 
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")

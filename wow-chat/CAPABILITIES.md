@@ -29,6 +29,7 @@ Columns:
 | capability | module | entry point | schema id | route | status |
 |---|---|---|---|---|---|
 | ask a question in plain words | wow-chat | `wow-chat/ask.py` parse() names one intent and its slots; `wow-chat/server.py` re-routes the request through that intent's own route, so a matched answer is the dedicated page rather than a second rendering | `ask-menu` | `/ask?q={q}` | shipped |
+| hold a conversation with history | wow-chat | `wow-chat/server.py` renders the column, answers each turn with the same document its own route would serve, and `wow-chat/static/chat.js` appends it; history is `localStorage` plus the compact `?t=` form, so a shared link renders server-side with no script | `chat-page` | `/chat` | shipped |
 | search items, quests and NPCs | wow-sync | `wow-sync/router/scripts/wow_read_build.py` builds the read model the search reads | `search-results` | `/search?q={q}` | shipped |
 | item detail — stats, drops, vendors, quests, crafted | wow-chat | `wow-chat/search.py` item() and item_sources() over wow_forever.db, plus `wow-chat/clientdata.py` running `wow-sync/router/scripts/client_items.py` for the client's own quality, item level, vendor price and icon | `item-page` | `/item/{id}` | shipped |
 | item hover card | wow-chat | `wow-chat/view.py` item_tooltip() over the same item document | `item-tooltip` | `/item/{id}/tooltip` | shipped |
@@ -133,6 +134,13 @@ roadmap.
   the same renderer. A line that matches nothing, fits two intents, or names an
   intent without a slot its route takes is the menu — the missing field and an
   example that carries it, never a guessed value.
+- `/chat` is a second door, not a second answer, so it has no row of its own:
+  it draws `chat-page`, and every turn in that page is one of the documents
+  above, produced by the same route function `/ask` re-routes to. The history
+  is the question lines (`?t=`), so the page can be shared and still render
+  server-side; `testing/chat_gates.py` (`chat-turns`) compares a turn's blocks
+  to the blocks the line's own route draws, and `chat-boundary` proves a value
+  said in one turn is not inherited by a later one.
 - `/plan` names what one character owns and what it intends to buy. The route is
   not authenticated, and publishing a player's positions is a product decision
   rather than a technical one: decide who may ask before the URL is linked

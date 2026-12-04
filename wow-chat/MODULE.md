@@ -42,6 +42,19 @@ menu, as a form with a label and an answer region.
   the visitor's fields as a list argv, spends `--out` on the null device for the
   plan engines, dispatches the screens' `--json` mode with no `--out`, and turns
   the engine's exit 3 into a page naming the code.
+- `/chat` — `server.chat_response()`, with `chat_lines`, `chat_turn`,
+  `chat_document`. The conversation column: a turn is a line plus the document
+  the route that line names already draws, produced by running that same
+  `_route` inside `_capturing()` so the answer is not re-rendered a second way
+  (only the answer's own question box is dropped — the column owns the one box,
+  and no turn carries an interview). The history is the **question lines**,
+  never the answers: `?t=` is one line per turn, newline-separated, so a shared
+  link re-derives the conversation server-side and can carry no slot to
+  smuggle. `fragment=1` returns the newest turn alone for the page's script.
+  Each turn is resolved against the previous one through `ask.resume`, so the
+  only thing that crosses a turn boundary is the previous intent and the values
+  typed for its open slot; the cap (20) drops the oldest turn, and an over-long
+  line is cut before the parser sees it.
 - `lua.py` — the bounded Lua table-literal reader behind `/upload`: no `eval`,
   no interpreter, every cap enforced while reading.
 - `clientdata.py` — what the game client itself answers about one item: quality,
@@ -106,6 +119,11 @@ menu, as a form with a label and an answer region.
   worse than a menu: it offers two pages, one of them invented, and dispatches
   on the visitor's answer. Quoting a line (`"the deadmines"`) is how a visitor
   says it is a name, and overrules the opener but not a scaffolding word.
+  `resume`'s follow-up reads the value a reply asked for, and takes the two
+  conversational wrappers a column's next line arrives in ("what about 44",
+  "and 44?"): the wrapper is stripped only while a slot is pending, and what is
+  left must still be one value for that slot, so a wrapper can complete a
+  question and never start one.
 - `slots.py` — what a slot value means. `ask.py` decides which capability a line
   names; this decides what its slots hold, which is where a chat surface starts
   lying. A level needs a cue (`at`, `level`, `lvl`), is 1-60, and is never a gold
@@ -149,7 +167,10 @@ menu, as a form with a label and an answer region.
   portrait is not cached instead of drawing a broken frame.
 - `CAPABILITIES.md` — every capability a visit can reach, with its schema id,
   route and honest status. `testing/capability_gate.py` is why it stays true.
-- `static/` — CSS and the hover tooltip.
+- `static/` — CSS and the hover tooltip. `chat.js` is the column's whole script
+  (vanilla, same-origin, no build): it appends the `fragment=1` response, keeps
+  the conversations in `localStorage`, mirrors them into `?t=`, and clears both
+  on one control. With no script the page is the one-shot form it always was.
 - `lab/chat/DESIGN.md` (repository root) is the design.
 
 ## What it may write
@@ -207,6 +228,8 @@ python3 wow-chat/server.py --port 8765
 # http://127.0.0.1:8765/flip-scan
 # http://127.0.0.1:8765/vendor-watch
 # http://127.0.0.1:8765/ask?q=what next at 43
+# http://127.0.0.1:8765/chat
+# http://127.0.0.1:8765/chat?t=what%20next%0A43
 ```
 
 No install step, no build system, no dependency file.

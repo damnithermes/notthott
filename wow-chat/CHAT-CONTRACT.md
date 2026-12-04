@@ -18,6 +18,39 @@ dialogue state beyond the triple. `ask.py` maps text to `(intent, slots)`;
 downstream is deterministic. When nothing matches, the answer is the intent
 menu, never a guess.
 
+### A column of turns
+
+`/chat` keeps the turns a visitor has asked, and the turn model above is what it
+keeps — not a transcript. A turn is the line as typed plus the document the
+route that line names already draws, served by the same renderer; the page nests
+those blocks and drops only the answer's own question box, because the column
+owns the one box.
+
+`/chat?t=` is the conversation, one line per turn, newline-separated: the
+**questions only**. The server answers each line in order, re-deriving every
+answer, so a shared link needs no script and reconstructs the same conversation.
+Because no slot travels in the URL, a turn boundary cannot carry a value into a
+turn that did not say it. The one thing that crosses a boundary is the previous
+turn's intent and the values typed for its open slot (`ask.resume`), which is
+the same carry `/ask`'s reply form does:
+
+| turn | line | resolution |
+|---|---|---|
+| 1 | `what next` | leveling, level missing — the menu asks for it |
+| 2 | `43` | the carried leveling question, level 43 |
+| 3 | `43` | a bare number again: item, quest and level, so the choice page |
+| 4 | `what about 44` | after a pending level, level 44 |
+
+A value said in turn 2 is not inherited by turn 3, and a follow-up's value does
+not leak into turn 4's own question. `testing/chat_gates.py` (`chat-boundary`)
+holds both, and adds the cap: the column keeps its last 20 turns.
+
+With no script the composer is a plain GET, so `/chat?q=` answers one question
+with one document — the `/ask` behaviour the page falls back to. With the
+script, `fragment=1` returns the newest turn alone and the column appends it;
+`localStorage` keeps the conversation across a refresh, `?t=` mirrors it for
+sharing, and one control clears both.
+
 ### Slot values
 
 `ask.py` picks the intent; `wow-chat/slots.py` decides what each slot holds, and
@@ -61,6 +94,7 @@ A document is a plain dict with a schema id. Shapes shipped now:
 | `wow-auction-flip-scan/1` | `server.flip_scan_response` — `wow_blizzard_flip_scan.py --json`, unmodified | `matches`, `names`, `freshness`, `market`, `scope`, `sources`, `floor`; a refusal is `ok: false`, `refused`, `detail` |
 | `wow-auction-vendor-watch/1` | `server.vendor_response` — `wow_vendor_watch.py --json`, unmodified | `rows`, `freshness`, `market`, `scope`, `cut`, `vendor.source`, `vendor.age`, `vendor.observed_at`, `limits`, `sources`; a refusal is `ok: false`, `refused`, `detail` |
 | `ask-menu` | `server.ask_menu_document` over `ask.to_document` when no single answer fits | `line`, `status` (`menu`/`ambiguous`/`matched`), `intent`, `slots`, `missing` (each `slot`, `label`, `takes`, `say`), `candidates`, `intents`, `search` |
+| `chat-page` | `server.chat_response` over `server.chat_document` | `turns` (each `line` and the answer document's own blocks, less the question box the column owns), `cap`. A turn's blocks are `view.blocks(schema, document)` for the line's route; the column adds no block of its own except the question and the one composer |
 | `addon-install` | `server.addon_install_response` | no fields: the page is fixed text, so the document is `{}` and nothing on the request path is read |
 | `about-page` | `server.about_response` | no fields: the prose is `wow-chat/content/about.toml` verbatim and the portrait is the cached render; no database and no query string are read |
 | `not-found` | `server.*_response` on a miss | `what`, `id`, `counts`, `built_at` |
