@@ -74,7 +74,8 @@ What this refuses:
                      named refusal and an unreadable pack is a page, not a crash
   leveling-golden    the leveling page is byte-identical to the frozen page
   http-smoke         routes answer on a real socket, static files included
-  imports            wow-chat imports stdlib and itself, nothing else
+  imports            wow-chat imports stdlib, itself, and the packages the
+                     vendoring manifest names — nothing installed, ever
   unavailable        a missing read model is a 503, not a traceback
   doc-canary-count   the docs that document these two gates — the three
                      wow-chat docs and capability_gate's own docstring — quote
@@ -1506,8 +1507,25 @@ def case_unavailable(ctx):
             _fail("unavailable", f"{path} does not need the database", str(status))
 
 
+def _vendored_modules(ctx):
+    """The import names the vendoring manifest allows. Nothing installed."""
+    manifest_path = ctx.module_dir.parent / "vendor" / "MANIFEST.json"
+    if not manifest_path.is_file():
+        return set()
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return set()
+    names = set()
+    for entry in manifest.get("entries") or []:
+        module = str(entry.get("python_module") or "").strip()
+        if module:
+            names.add(module.split(".")[0])
+    return names
+
+
 def case_imports(ctx):
-    allowed = set(sys.stdlib_module_names) | LOCAL_MODULES
+    allowed = set(sys.stdlib_module_names) | LOCAL_MODULES | _vendored_modules(ctx)
     violations = []
     for path in sorted(ctx.module_dir.rglob("*.py")):
         try:
@@ -1524,7 +1542,8 @@ def case_imports(ctx):
                 if name not in allowed:
                     violations.append(f"{path.relative_to(ctx.module_dir)}:{node.lineno}: {name}")
     if violations:
-        _fail("imports", "stdlib and local modules only", "; ".join(violations))
+        _fail("imports", "stdlib, local modules and the vendored manifest only",
+              "; ".join(violations))
 
 
 # ---------------------------------------------------------------- leveling
@@ -2026,6 +2045,9 @@ def load_context(module_dir, fixture, character_fixture=None):
     character_fixture = (Path(character_fixture).resolve() if character_fixture
                          else DEFAULT_CHARACTER_FIXTURE)
     sys.path.insert(0, str(module_dir))
+    vendor_dir = module_dir.parent / "vendor"
+    if vendor_dir.is_dir():
+        sys.path.insert(0, str(vendor_dir))
     import character  # noqa: E402
     import dump  # noqa: E402
     import lua  # noqa: E402

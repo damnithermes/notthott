@@ -25,9 +25,10 @@ used; this file covers how the repository is run.
 - The body says **why**, and names the evidence. "Verified by X" only if X ran.
 - Every commit leaves the tree runnable: `python3 testing/import_stress.py`, the
   guide checker, and the turn-in canaries pass before the commit exists.
-- Never commit secrets, the game client, vendored upstream trees, generated
-  guides, or the dump corpus. `.gitignore` is the enforcement; a commit that
-  needs an exception is a bug in the ignore file.
+- Never commit secrets, the game client, a wholesale upstream checkout (polestar
+  and its fixtures are fetched), generated guides, or the dump corpus. `.gitignore`
+  is the enforcement; a commit that needs an exception is a bug in the ignore file.
+  A single file carried inside the repository is not that — see *Vendoring*.
 
 ## Branches and review
 
@@ -40,6 +41,10 @@ used; this file covers how the repository is run.
 - Two maintainers means the second person reviews. A solo change waits for CI
   and the author merges with the PR checklist ticked; the checklist is what
   substitutes for a reviewer, so it is not optional.
+- A contribution from outside is reviewed on the same terms and needs no
+  invitation: an issue for the change, a PR that passes CI, the checklist. If a
+  green PR sits unanswered for a week, that is a bug in this project, not in the
+  contribution.
 
 ## Gates
 
@@ -58,9 +63,41 @@ gates do not run there, so a change that breaks them is not caught.
 | Chat read model | `testing/chat_gates.py` | a search that returns NULL names, a view schema with no blocks, or a drifting golden item page |
 | No hardcoded scope | `no_hardcode.py --self-test` and `no_hardcode.py` | a literal market/player value baked into a script |
 | Portability | `python3 testing/portability.py` | a literal home path, a CRLF artifact, a cross-module `router/` path |
+| Vendoring | `python3 testing/vendor_gate.py` | a file under `vendor/` with no manifest entry, a wrong hash, or a licence this tree cannot carry |
 
 A new gate arrives with a canary that fails when the gate is blinded. A gate
 without a canary is decoration.
+
+## Vendoring
+
+Nothing is installed here, but not everything is written here. The site may
+import a third-party package, and only in one way:
+
+1. Copy the file(s) into `vendor/<name>/`, keeping the upstream licence file.
+2. Add an entry to `vendor/MANIFEST.json`: `name`, `version`, `licence`,
+   `upstream` (a URL), `files` with a sha256 each, and `python_module` when the
+   copy is importable.
+3. `python3 testing/vendor_gate.py` and `python3 testing/chat_gates.py` must pass.
+
+`vendor/README.md` has the detail, including what does not belong there. A
+dependency with a native build step is out: a clone has to run with Python and
+nothing else. Blizzard assets are out for a different reason — display only,
+never committed.
+
+## Adding a capability
+
+The path through the site, in order, so a new answer is not a scavenger hunt:
+
+1. `wow-chat/CAPABILITIES.md` — a row: what a visit can reach, its schema id,
+   its route, and a card id while it is still `not-yet`.
+2. `wow-chat/view.py` — the schema in `SCHEMAS` and the document it builds.
+3. `wow-chat/server.py` — the route. This file is the only place that knows a URL.
+4. `testing/fixtures/chat-intent-corpus/cases.json` — the line a player would
+   type, the outcome expected, and `why`. Verbatim player text gets a `source`.
+5. `python3 testing/capability_gate.py` and `python3 testing/ask_eval.py`.
+
+If a question cannot be answered yet, say so in the corpus rather than leaving
+it out: the case is the issue's acceptance criterion and the roadmap at once.
 
 ## Data rule
 

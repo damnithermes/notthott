@@ -18,6 +18,9 @@ in this module yet.
 - `dump.py` — a visitor's dump read as data: body cap, form part, character
   plan. It writes nothing and keeps nothing.
 - `static/` — CSS and the hover tooltip.
+- `../vendor/` — third-party copies, importable only when `vendor/MANIFEST.json`
+  names them. No install step exists; adding a package is a manifest entry and a
+  copied file, and `testing/vendor_gate.py` is why the bytes stay honest.
 - `lab/chat/DESIGN.md` (repository root) is the design.
 
 ## What it may write

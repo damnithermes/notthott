@@ -1,0 +1,4 @@
+{
+  "about": "Every third-party file carried inside this repository. testing/vendor_gate.py fails when a file under vendor/ is missing from here, when a sha256 does not match, when an entry names no version, licence or upstream, or when the licence is not one this project can carry inside an AGPL tree. python_module is what makes a vendored package importable from wow-chat: the site's imports case allows stdlib, its own modules, and the names listed here.",
+  "entries": []
+}

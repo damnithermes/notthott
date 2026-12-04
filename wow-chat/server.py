@@ -1,4 +1,4 @@
-"""server.py — the Notthott web surface. Standard library only.
+"""server.py — the Notthott web surface. Standard library, plus vendor/.
 
 Routes are thin: each one builds a document, `view.py` maps it to blocks and
 `render/html.py` draws them. This file is the only place that knows a URL.
@@ -32,6 +32,13 @@ import quest
 
 MODULE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = MODULE_DIR / "static"
+
+# Third-party copies live in the repository, not in site-packages. Putting the
+# directory on the path is the whole install: `vendor/MANIFEST.json` names what
+# may be imported and `testing/vendor_gate.py` keeps the bytes honest.
+_VENDOR_DIR = MODULE_DIR.parent / "vendor"
+if _VENDOR_DIR.is_dir() and str(_VENDOR_DIR) not in sys.path:
+    sys.path.insert(0, str(_VENDOR_DIR))
 
 # The plan engine lives in another module. This file reaches it the way the
 # repository allows: it runs the documented CLI and reads its JSON and exit

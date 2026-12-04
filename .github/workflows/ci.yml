@@ -96,6 +96,16 @@ jobs:
           python testing/docs_gate.py --self-test
           python testing/docs_gate.py
 
+      # Vendoring: a third-party copy is allowed in the tree, but only pinned.
+      # Every file under vendor/ must be claimed by MANIFEST.json with a
+      # matching sha256, a version, a licence and an upstream URL; the self-test
+      # plants a tampered byte, an unlisted file, a missing field and a licence
+      # the tree cannot carry, and requires each to go red.
+      - name: "Vendoring: pinned, licensed, counted"
+        run: |
+          python testing/vendor_gate.py --self-test
+          python testing/vendor_gate.py
+
       # The stress suite replays a pinned snapshot and a pinned recipe index
       # through the real report CLI: two runs must be byte-identical, every
       # refusal must exit 3 with a named code and no traceback, the document's

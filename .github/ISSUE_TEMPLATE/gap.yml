@@ -1,0 +1,57 @@
+name: A question the site cannot answer
+description: A question a player asked, in the player's own words, that Notthott answers with the menu or gets wrong.
+title: "gap: "
+labels: ["data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The most useful thing you can file here is a real question from a real
+        player — not a feature idea. Paste the words exactly as they were asked
+        and link where you saw them. A verbatim line with a source becomes a test
+        case, and a test case is what makes the fix finishable.
+
+  - type: textarea
+    id: question
+    attributes:
+      label: The question, exactly as it was asked
+      description: Verbatim. Typos, capitalisation and all.
+      placeholder: "do respec costs drop weekly"
+    validations:
+      required: true
+
+  - type: input
+    id: source
+    attributes:
+      label: Where you saw it
+      description: A forum thread, a Discord message permalink, a Reddit post, or "I asked in game".
+      placeholder: "https://us.forums.blizzard.com/en/wow/t/..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What a good answer would look like
+      description: A page, a number, a route, or "we should not answer this, here is why". A refusal is a valid answer.
+    validations:
+      required: true
+
+  - type: textarea
+    id: today
+    attributes:
+      label: What the site does today
+      description: Paste what it replied, or say "the menu" if it offered the list of things it can do.
+      placeholder: "It offered the menu."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Before filing
+      options:
+        - label: This is a player's question, not a feature request. (Feature ideas belong in Discussions.)
+          required: true
+        - label: I have not included anyone's personal information.
+          required: true

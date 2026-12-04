@@ -52,13 +52,14 @@ recipes and its tests.
 
 | Module | Owns |
 |---|---|
-| `wow-chat/` | **the site** — search, item pages, character pages, the dump upload. Stdlib HTTP and SQLite FTS5: no install step, no third-party imports |
+| `wow-chat/` | **the site** — search, item pages, character pages, the dump upload. Stdlib HTTP and SQLite FTS5: no install step; a third-party copy is allowed only through `vendor/` |
 | `wow-sync/` | importing character state from a dump or the armory, building the read model, and the data-refresh recipes |
 | `wow-character/` | the state folders and `STATE-CONTRACT.md`, the interface every consumer reads |
 | `wow-leveling/` | guide drafting, quest endpoints, the open-quest walk |
 | `wow-auction/` | prices, flips, purse plans, vendor watch |
 | `wow-assistant/` | skills that route the modules for an agent; a visitor never reaches it |
 | `testing/` | the gates that keep the above honest |
+| `vendor/` | third-party copies carried in-tree, pinned and licensed in `vendor/MANIFEST.json` |
 
 Module boundaries are a contract, not a convention: `testing/portability.py`
 fails when a module reaches into a neighbour's `router/`.
@@ -119,6 +120,9 @@ because a gate that cannot be shown to fail guards nothing.
   and refuses them with named codes instead of partial state.
 - `testing/portability.py` — no literal home paths, no CRLF artifacts, no module
   reaching into a neighbour's `router/`.
+- `testing/vendor_gate.py` — every file under `vendor/` is claimed by a manifest
+  entry, hashes to its recorded sha256, and names a version, a licence and an
+  upstream URL.
 - `testing/addon_release.py` — the addon TOC, its packaging and its attribution.
 
 Gate counts are deliberately not written down here; they move with every canary.
