@@ -50,6 +50,28 @@ reputation table (a state-contract change).
   spurious full rebuild, and the hash is the same question the promotion gate
   asks.
 
+- **A hotfix has its own clock, and it says what it breaks.** A hotfix changes
+  the server's numbers with no client build behind it, so nothing watched for
+  one: the build id does not move and every page kept quoting the shipped table.
+  `wow-sync/router/scripts/hotfix_sweep.py` sweeps ItemSparse, QuestXP, QuestV2,
+  Spell and Creature, compares every `forge gamedata hotfix` row with the
+  install, and writes a stamped report only when something differs — a silent
+  run writes nothing and exits 0. Each row carries one of three verdicts that
+  never merge: `server_wins`, `install_only`, `unreadable` (a withheld row is
+  never a zero). Every changed field carries its cascade — the read-model tables
+  and capability rows that read it — from `wow-sync/router/data/hotfix-cascade.json`,
+  with unread fields reported as `unmapped_fields`. Downstream, the
+  install-derived copy is marked stale, the read model records the fact, and
+  only the affected groups are rebuilt through `wow_read_build.py --tables`.
+  Cadence is the existing tick: `--if-due 3600` gates one sweep an hour inside a
+  tick that may call every minute. Verified against the real forge and client on
+  1.60.1.71139 (2.6 s for five tables) and by
+  `wow-sync/router/scripts/test_hotfix_sweep.py`: a clean table writes nothing,
+  a doctored cache produces a `server_wins` row plus a stale ledger row, status
+  `not public` lands in `unreadable`, and a second run over the same cache is
+  byte-identical. `wow_read_build.py --tables` rebuilds one group and leaves the
+  rest stamped with the evidence they were built from.
+
 - **NPC pages (`/npc/<id>`, schema `npc-page`).** The other half of every drop
   and quest link: identity from `r_npcs` plus the KB's `npcs` row (level, title,
   elite flag, faction, friendly side, zone), loot and vendor stock read from

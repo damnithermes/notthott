@@ -215,6 +215,17 @@ jobs:
           test "$rc" -eq 10
           test -f "$RUNNER_TEMP/client-build/builds/1.60.1.71140/change-report.md"
 
+      # A hotfix has no client build behind it, so nothing else in this file can
+      # see one. The fixture suite pins the three verdicts apart, the silent
+      # write, byte stability across a re-read, the cascade map's evidence, and
+      # a partial read-model rebuild over the committed fixture database. The
+      # real forge/client run is opt-in (HOTFIX_REAL_FORGE, HOTFIX_WOW_CLIENT)
+      # because neither the 49 GB client nor the binary is on a CI runner.
+      - name: "Hotfix sweep: verdicts, cascade, partial rebuild"
+        run: |
+          python wow-sync/router/scripts/hotfix_sweep.py --self-test
+          python wow-sync/router/scripts/test_hotfix_sweep.py
+
       # The capability manifest is the only enumeration of what a visit can
       # reach, so the gate owns two claims chat_gates cannot: every wow-* module
       # at the root is either a capability row or a declared non-capability

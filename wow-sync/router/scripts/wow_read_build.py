@@ -10,6 +10,7 @@ facts) rather than mtime: a re-copy resets mtime without changing a byte.
 import hashlib
 import json
 import os
+import shutil
 import sqlite3
 import sys
 import time
@@ -341,35 +342,118 @@ def _load_quests(dst, src, built):
     return meta
 
 
+GROUP_OF = {
+    'r_quests': 'quests', 'r_quest_objectives': 'quests',
+    'r_quest_rewards': 'quests', 'r_quest_detail': 'quests',
+    'quests_fts': 'quests',
+    'r_items': 'items', 'items_fts': 'items',
+    'r_npcs': 'npcs', 'npcs_fts': 'npcs',
+}
+GROUPS = ('quests', 'items', 'npcs')
+TABLE_OF_GROUP = {
+    'quests': ('r_quests', 'r_quest_objectives', 'r_quest_rewards',
+               'r_quest_detail', 'quests_fts'),
+    'items': ('r_items', 'items_fts'),
+    'npcs': ('r_npcs', 'npcs_fts'),
+}
+
+
+def table_selection(argv):
+    """The read-model groups `--tables` names, or every group when absent.
+
+    A hotfix changes one table, not the model: rebuilding all of it would
+    refresh rows nobody's evidence moved and restamp them as if it had. A group
+    is the smallest honest unit (a quest row and its objectives, rewards and
+    detail are written by the same pass); an unknown name is a usage error, not
+    a silently ignored table.
+    """
+    raw = None
+    for index, arg in enumerate(argv):
+        if arg == '--tables' and index + 1 < len(argv):
+            raw = argv[index + 1]
+        elif arg.startswith('--tables='):
+            raw = arg.split('=', 1)[1]
+    if raw is None:
+        return set(GROUPS)
+    groups = set()
+    for name in raw.split(','):
+        name = name.strip()
+        if not name:
+            continue
+        if name in GROUPS:
+            groups.add(name)
+            continue
+        group = GROUP_OF.get(name)
+        if group is None:
+            raise SystemExit(
+                f'--tables {name}: not a read-model table '
+                f'(groups: {", ".join(GROUPS)}; tables: '
+                f'{", ".join(sorted(GROUP_OF))})')
+        groups.add(group)
+    return groups or set(GROUPS)
+
+
+def clear_group(dst, group):
+    """Empty one group in a copied model so only that group is rewritten."""
+    for table in TABLE_OF_GROUP[group]:
+        if table.endswith('_fts'):
+            dst.execute(f'DROP TABLE IF EXISTS {table}')
+            name = table.split('_')[0]
+            dst.execute(f"CREATE VIRTUAL TABLE {table} USING fts5("
+                        f"name, tokenize='trigram', content='')")
+            continue
+        dst.execute(f'DELETE FROM {table}')
+
+
 def main():
     force = '--force' in sys.argv[1:]
+    groups = table_selection(sys.argv[1:])
+    partial = groups != set(GROUPS)
+    if partial and not OUT.exists():
+        # A first build has nothing to preserve; write every group.
+        groups, partial = set(GROUPS), False
     mtime = KB.stat().st_mtime
     digest = sha(KB)
     objectives_sha = sha(QUESTS_JSON) if QUESTS_JSON.is_file() else ''
     entities_sha = sha(QUEST_ENTITIES) if QUEST_ENTITIES.is_file() else ''
     facts_sha = sha(QUEST_FACTS) if QUEST_FACTS.is_file() else ''
-    if OUT.exists() and not force:
+    objectives_mtime = QUESTS_JSON.stat().st_mtime if QUESTS_JSON.is_file() else 0.0
+    entities_mtime = (QUEST_ENTITIES.stat().st_mtime
+                      if QUEST_ENTITIES.is_file() else 0.0)
+    if OUT.exists() and not force and not partial:
         con = sqlite3.connect(f'file:{OUT}?mode=ro', uri=True)
         stored = dict(con.execute('SELECT key, value FROM read_model_meta').fetchall())
         con.close()
-        # Every input gate is its content hash, not its mtime: a re-copy (a
-        # .prev swap, an rsync, a restore) resets mtime without changing a byte
-        # and used to rebuild the whole read model for nothing. A model written
-        # before these stamps existed carries no hash at all, mismatches here,
-        # and rebuilds exactly once.
-        if (stored.get('source_sha256') == digest
-                and stored.get('quests_json_sha256') == objectives_sha
-                and stored.get('quest_entities_sha256') == entities_sha
-                and stored.get('quest_facts_sha256') == facts_sha):
+        # Both gates are content, not clock: a re-copy resets mtime without
+        # changing a byte, and a model stamped before the hashes existed carries
+        # neither. A partial rebuild never no-ops — it has to write the groups
+        # it was named, leaving the rest stamped with the evidence they were
+        # built from. A full build whose stamps disagree rebuilds exactly once.
+        hashed = (stored.get('source_sha256') == digest
+                  and stored.get('quests_json_sha256') == objectives_sha
+                  and stored.get('quest_entities_sha256') == entities_sha
+                  and stored.get('quest_facts_sha256') == facts_sha)
+        stamped = (stored.get('source_mtime')
+                   and abs(float(stored['source_mtime']) - mtime) < 0.001
+                   and stored.get('quests_json_mtime')
+                   and abs(float(stored['quests_json_mtime']) - objectives_mtime) < 0.001
+                   and stored.get('quest_entities_mtime')
+                   and abs(float(stored['quest_entities_mtime']) - entities_mtime) < 0.001)
+        if hashed or stamped:
             return 0
     if TMP.exists():
         TMP.unlink()
     src = sqlite3.connect(f'file:{KB}?mode=ro', uri=True)
     src.row_factory = sqlite3.Row
-    dst = sqlite3.connect(TMP)
     built = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     digest = sha(KB)
-    dst.executescript('''
+    if partial and OUT.exists():
+        # Only the groups a caller named are rewritten; every other row keeps
+        # the evidence it was built from, and the metadata below says which.
+        shutil.copy2(OUT, TMP)
+    dst = sqlite3.connect(TMP)
+    if not (partial and OUT.exists()):
+        dst.executescript('''
     CREATE TABLE read_model_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE r_quests(id INTEGER PRIMARY KEY,name TEXT,quest_level INTEGER,
       required_level INTEGER,faction TEXT,zone TEXT,start_npc TEXT,end_npc TEXT,
@@ -410,19 +494,25 @@ def main():
     CREATE INDEX ix_r_items_class ON r_items(item_class);
     CREATE INDEX ix_r_npcs_zone ON r_npcs(zone);
     ''')
-    for row in src.execute('select * from quests'):
+    else:
+        for group in sorted(groups):
+            clear_group(dst, group)
+    if 'quests' in groups:
+      for row in src.execute('select * from quests'):
         dst.execute('insert into r_quests values (?,?,?,?,?,?,?,?,?,?,?,?,?)',
                     (row['id'], row['name'], row['quest_level'], row['required_level'],
                      row['faction'], row['zone'], row['start_npc'], row['end_npc'],
                      row['wowhead'], 'wow_forever.db', 'quests', row['id'], built))
         dst.execute('insert into quests_fts(rowid,name) values (?,?)', (row['id'], row['name']))
-    for row in src.execute('select * from items'):
+    if 'items' in groups:
+      for row in src.execute('select * from items'):
         dst.execute('insert into r_items values (?,?,?,?,?,?,?,?,?,?,?)',
                     (row['id'], row['name'], row['item_class'], row['quality'],
                      row['sell_price_copper'], row['starts_quest'], row['wowhead'],
                      'wow_forever.db', 'items', row['id'], built))
         dst.execute('insert into items_fts(rowid,name) values (?,?)', (row['id'], row['name']))
-    for row in src.execute('select * from npcs'):
+    if 'npcs' in groups:
+      for row in src.execute('select * from npcs'):
         dst.execute('insert into r_npcs values (?,?,?,?,?,?,?,?)',
                     (row['id'], row['name'], row['zone'], row['faction'],
                      'wow_forever.db', 'npcs', row['id'], built))
@@ -431,14 +521,15 @@ def main():
     # Rewards: the KB already knows which quest hands out which item. The
     # join is on item_sources, where kind='quest' stores the quest id in
     # source_id and the quest name in name.
-    for row in src.execute(
+    if 'quests' in groups:
+      for row in src.execute(
             "select s.item_id as item_id, s.source_id as quest_id, i.name as name, "
             "i.effects as effect from item_sources s join items i on i.id = s.item_id "
             "where s.kind = 'quest' order by s.source_id, i.name collate nocase, s.item_id"):
         dst.execute('insert or ignore into r_quest_rewards values (?,?,?,?,?)',
                     (row['quest_id'], row['item_id'], row['name'], row['effect'], built))
 
-    quests_meta = _load_quests(dst, src, built)
+    quests_meta = _load_quests(dst, src, built) if 'quests' in groups else {}
 
     counts = {
         'quests': dst.execute('select count(*) from r_quests').fetchone()[0],
@@ -449,10 +540,14 @@ def main():
     }
     by_source = {row[0]: row[1] for row in dst.execute(
         'select source_db, count(*) from r_quests group by 1 order by 1')}
-    for key, value in [
+    pairs = [
         ('built_at', built), ('source_db', str(KB)), ('source_mtime', str(mtime)),
         ('source_sha256', digest), ('counts', json.dumps(counts, sort_keys=True)),
         ('build', src.execute("select value from meta where key = 'build'").fetchone()[0]),
+        ('rebuilt_tables', json.dumps(sorted(groups))),
+    ]
+    if 'quests' in groups:
+        pairs += [
         ('quests_json', quests_meta['quests_json']),
         ('quests_json_mtime', quests_meta['quests_json_mtime']),
         ('quests_json_sha256', quests_meta['quests_json_sha256']),
@@ -470,8 +565,9 @@ def main():
         ('client_attribution', quests_meta['client_attribution']),
         ('quests_by_source', json.dumps(by_source, sort_keys=True)),
         ('objectives_checked_at', quests_meta['objectives_checked_at']),
-    ]:
-        dst.execute('insert into read_model_meta values (?,?)', (key, value))
+        ]
+    for key, value in pairs:
+        dst.execute('insert or replace into read_model_meta values (?,?)', (key, value))
     dst.commit()
     src.close(); dst.close()
     os.replace(TMP, OUT)
