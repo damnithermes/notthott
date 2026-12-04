@@ -129,9 +129,12 @@ pairs; count landmarks in the DOM.
   the criterion today; `nav` in section 4 is the fix, and it is the implementation
   card's, not this one's.
 - Contrast: the four required pairs pass (ink on page 14.59, ink on zebra 15.24,
-  `#369` on page 5.31, focus ring on page 5.31). Six small-text pairs in the
-  shipped stylesheet fail 4.5:1 — enumerated with their replacements in 3.6. The
-  document's pair table is the target; the defects are named rather than hidden.
+  `#369` on page 5.31, focus ring on page 5.31). The audit found six small-text
+  pairs in the shipped stylesheet, the input border, and the quality names the
+  tooltip draws on its own navy, all under their minimum. `t_e2f2eb63` fixed
+  every one against every surface it lands on; 3.6 carries the pairs and the
+  arithmetic, and the table is now 30 rows rather than 23 because the tooltip's
+  background joined it.
 
 ### 2.3 390px is first class and measured
 
@@ -214,14 +217,16 @@ the rest are a live fixture server):
 | `/plan` | 3,496 (golden) |
 | six market routes and `/character/{slug}` | not recorded: they need a configured market or a character folder; record on the first card that serves them from a fixture |
 
-The per-page constant, shared by all of them: three stylesheets 23,610 B raw /
-7,173 B gzip (`style.css` 10,551, `theme-2006.css` 10,409, `tooltip.css` 2,650)
+The per-page constant, shared by all of them: three stylesheets 24,218 B raw /
+7,409 B gzip (`style.css` 10,551, `theme-2006.css` 10,398, `tooltip.css` 3,269)
 and three scripts 10,473 B raw / 4,151 B gzip (`tooltip.js` 3,121, `chat.js`
-4,915, `timeline.js` 2,437) — 34,083 B raw / 11,324 B gzip for all six.
+4,915, `timeline.js` 2,437) — 34,691 B raw / 11,560 B gzip for all six. The AA
+pass in `t_e2f2eb63` added 608 B of CSS: the tooltip's quality block is 619 B
+and `theme-2006.css` lost 11.
 
 `chat_gates.py`'s own number is smaller on purpose and is not a second opinion:
 its `chat-media` case counts the four files a chat page loads directly
-(`style.css`, `tooltip.css`, `tooltip.js`, `chat.js` = 21,237 B) and not
+(`style.css`, `tooltip.css`, `tooltip.js`, `chat.js` = 21,856 B) and not
 `theme-2006.css` or `timeline.js`, because it is answering "what does this page
 pull", not "what does the skin cost". A migration card reports the full constant
 and the page.
@@ -301,7 +306,9 @@ One scale, in px, no step larger than the next by more than a factor of two:
 
 The quality colours are the game's own hues, darkened until they pass AA on
 cream. They are canon at the hue, ours at the lightness — that is the whole
-concession the joke needs.
+concession the joke needs. The tooltip is the one surface that cannot take that
+lightness (its card is `#080e28`), so it repeats each hue lighter and audits the
+result rather than inheriting a colour it cannot show.
 
 ### 3.4 Borders, focus, density
 
@@ -404,25 +411,54 @@ boundaries, which are non-text.
 | focus ring on panel | `#336699` | `#fbfaf4` | 3.0 |
 | focus ring on control fill | `#336699` | `#ffffff` | 3.0 |
 | control boundary on page | `#767676` | `#f4f1e8` | 3.0 |
+| common name on tooltip | `#e6eafb` | `#080e28` | 4.5 |
+| uncommon name on tooltip | `#3fae3f` | `#080e28` | 4.5 |
+| rare name on tooltip | `#4a9eff` | `#080e28` | 4.5 |
+| epic name on tooltip | `#bd7bff` | `#080e28` | 4.5 |
+| poor name on tooltip | `#9d9d9d` | `#080e28` | 4.5 |
+| artifact name on tooltip | `#d68a00` | `#080e28` | 4.5 |
+| heirloom name on tooltip | `#2f9fd0` | `#080e28` | 4.5 |
 
-Computed, in order: 14.59, 15.24, 12.98, 15.76, 5.31, 6.77, 7.69, 5.08, 7.67,
-5.61, 5.75, 6.78, 12.47, 5.04, 5.14, 5.34, 4.72, 4.68, 4.86, 5.31, 5.74, 6.00,
-4.02. Every one clears its minimum.
+Computed, in order: 14.59, 15.24, 12.98, 15.76, 5.31, 6.77, 7.69, 5.08, 7.67, 5.61, 5.75,
+6.78, 12.47, 5.04, 5.14, 5.34, 4.72, 4.68, 4.86, 5.31, 5.74, 6.00, 4.02,
+15.88, 6.65, 6.91, 6.74, 7.02, 6.79, 6.33. Every one clears its minimum.
 
-**What the shipped stylesheet does today, and the six it fails.** These are
-defects in `wow-chat/static/theme-2006.css` at `2891f26`, recorded here so the
-implementation card inherits a list rather than a surprise. The token values in
-3.3 are the replacements; the shipped ones are not.
+Why the tooltip is in this table. A quality class paints in three places: the
+item page's `h1.page-title`, a chat turn's `h3.turn__title`, and the name line
+inside the card — the first two on cream. In a table it rides on
+`<a class="q-x item-link">`, and `a.item-link { color: inherit }` out-specifies
+it, so a result row shows ink and a separate quality column carries the word —
+which is why the recorded `#6b6b6b` and `#966000` still hold (4.72, 4.68 on the
+page) and why no hover row darkens under them. The card is
+the hard case: on `#080e28` the ink quality is 1.15:1 and every cream value is
+between 3.16 and 3.60, and no hex clears 4.5 against both `#f4f1e8` and
+`#080e28` — a value would need luminance ≥0.206 for the card and ≤0.158 for the
+paper, so the window is empty. The card carries its own lightness per hue, and
+those seven pairs are in this table instead of an exception being written
+around them.
 
-| token | shipped | computed | needs | replacement |
-|---|---|---|---|---|
-| `--faint` | `#8a8a8a` | 3.06 | 4.5 | removed as a text colour; `--nt-ink-muted` carries small print, and `--nt-hair`/`--nt-cell` carry the faint tint |
-| `--uncommon` | `#1e8f1e` | 3.72 | 4.5 | `--nt-q-uncommon` `#177717` |
-| `--rare` | `#0070dd` | 4.26 | 4.5 | `--nt-q-rare` `#0064c4` |
-| `--epic` / `--legendary` | `#a335ee` | 4.32 | 4.5 | `--nt-q-epic` `#8f2bd6` |
-| `.q-poor` | `#9d9d9d` | 2.40 | 4.5 | `--nt-q-poor` `#6b6b6b` |
-| `.q-artifact` | `#b06a00` | 3.79 | 4.5 | `--nt-q-artifact` `#966000` |
-| input border | `#8f8f8f` | 2.86 | 3.0 | `--nt-control-border` `#767676` |
+**What the stylesheet shipped, and what `t_e2f2eb63` changed.** The left columns
+are the defects in `wow-chat/static/theme-2006.css` at `2891f26`; the right
+columns are what the CSS carries now. Every literal below is a colour value and
+nothing else moved in the three stylesheets; the pre-fix numbers are the reason
+each row exists.
+
+| token or rule | was | computed | needs | now | computed |
+|---|---|---|---|---|---|
+| `--faint` | `#8a8a8a` | 3.06 | 4.5 | removed as a text colour; `var(--muted)` `#666666` carries the five rules that used it, in `theme-2006.css` and `style.css` | 5.08 |
+| `--uncommon` | `#1e8f1e` | 3.72 | 4.5 | `#177717` | 5.04 |
+| `--rare` | `#0070dd` | 4.26 | 4.5 | `#0064c4` | 5.14 |
+| `--epic` / `--legendary` | `#a335ee` | 4.32 | 4.5 | `#8f2bd6` | 5.34 |
+| `.q-poor` | `#9d9d9d` | 2.40 | 4.5 | `#6b6b6b` | 4.72 |
+| `.q-artifact` | `#b06a00` | 3.79 | 4.5 | `#966000` | 4.68 |
+| input and button border | `#8f8f8f` | 2.86 | 3.0 | `#767676` | 4.02 page, 4.54 field fill, 3.00 pressed button |
+
+`--legendary` was a second literal tuned to the same hue as `--epic`; it now
+reads `var(--legendary)` in the rule and the token, which is the same colour
+with one place to change it. The tooltip's seven quality colours are new rules in
+`tooltip.css` rather than values on a token, because that file owns the card's
+inside: they are the only selectors this card added, and 3.6 lists each one as a
+pair so the gate checks them like any other.
 
 Decorative rules — the table cell grid `#d4cdbb` (1.40) and the block rule
 `#b5ad99` (1.98) — are **not** in that list and must not be: WCAG 1.4.11 applies

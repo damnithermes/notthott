@@ -876,6 +876,20 @@ reputation table (a state-contract change).
 
 ### Fixed
 
+- **The six AA failures the design system found are fixed, and the tooltip gets
+  its own palette.** `wow-chat/static/theme-2006.css` carried `--uncommon`
+  `#1e8f1e`, `--rare` `#0070dd`, `--epic`/`--legendary` `#a335ee`, `.q-poor`
+  `#9d9d9d` and `.q-artifact` `#b06a00`, all computing 2.40-4.32:1 on cream, and
+  the input and button edge was `#8f8f8f` at 2.86:1. They now carry `#177717`,
+  `#0064c4`, `#8f2bd6`, `#6b6b6b`, `#966000` and `#767676`; `--faint` is gone
+  and the five rules that used it read `var(--muted)`. The item card's `#080e28`
+  cannot share a value with cream at all — no hex clears 4.5 against both — so
+  `tooltip.css` repeats each quality hue lightened, which is also the first time
+  `.q-common` has been readable there (1.15:1 before, i.e. invisible, and
+  `.q-epic` at 3.90). `docs/design-system.md` 3.6 audits 30 pairs instead of 23,
+  the tooltip's seven among them, and `testing/design_gate.py` recomputes every
+  one.
+
 - **`/about` states the portrait's age, not a cadence nothing keeps.** The page
   said the render was "refreshed hourly"; no job on this host refreshed it, and
   the `wow-sync/schedule/` directory that would have documented one did not

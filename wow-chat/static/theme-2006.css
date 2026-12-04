@@ -19,17 +19,16 @@
   --cell: #d4cdbb;
   --ink: #1f1f1f;
   --muted: #666;
-  --faint: #8a8a8a;
   --link: #336699;
   --link-visited: #664488;
   --link-hover: #1a4d80;
   --gold: #8a5a2b;         /* the nameplate brown from /about */
   --good: #2f6b2f;
   --bad: #a03030;
-  --legendary: #a335ee;
-  --epic: #a335ee;
-  --rare: #0070dd;
-  --uncommon: #1e8f1e;
+  --legendary: #8f2bd6;
+  --epic: #8f2bd6;
+  --rare: #0064c4;
+  --uncommon: #177717;
   --page: 1080px;
 }
 
@@ -118,7 +117,7 @@ input[type="search"], input[type="text"], input[type="file"], textarea, select {
   width: 100%;
   max-width: 100%;
   background: #fff;
-  border: 1px solid #8f8f8f;
+  border: 1px solid #767676;
   border-radius: 0;
   padding: 3px 5px;
 }
@@ -130,7 +129,7 @@ input[type="submit"],
 input[type="button"],
 input[type="reset"] {
   background: #e9e9e9;
-  border: 1px solid #8f8f8f;
+  border: 1px solid #767676;
   border-radius: 0;
   padding: 3px 12px;
   cursor: pointer;
@@ -264,13 +263,13 @@ ol.steps pre.command { margin-bottom: 6px; }
 
 /* ------------------------------------------------------------- quality names */
 
-.q-poor { color: #9d9d9d; }
+.q-poor { color: #6b6b6b; }
 .q-common { color: var(--ink); }
 .q-uncommon { color: var(--uncommon); }
 .q-rare { color: var(--rare); }
 .q-epic { color: var(--epic); }
-.q-legendary { color: #a335ee; }
-.q-artifact { color: #b06a00; }
+.q-legendary { color: var(--legendary); }
+.q-artifact { color: #966000; }
 .q-heirloom { color: #0070a0; }
 a.item-link { color: inherit; }
 a.item-link:hover, a.item-link:focus { text-decoration: underline; }
@@ -354,7 +353,7 @@ span.comment__avatar b { font: 700 16px/1 Verdana, sans-serif; }
 .comment__ident { display: flex; flex-direction: column; min-width: 0; }
 .comment__author { color: var(--link); font-weight: 700; }
 .comment__meta { color: var(--muted); font-size: 10.5px; line-height: 1.35; }
-.comment__meta--dim { color: var(--faint); }
+.comment__meta--dim { color: var(--muted); }
 
 .comment__body { position: relative; min-width: 0; }
 
@@ -369,7 +368,7 @@ span.comment__avatar b { font: 700 16px/1 Verdana, sans-serif; }
 .comment__score { display: block; color: var(--good); font-size: 14px; font-weight: 700; line-height: 1.2; }
 .comment__label { font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .comment__text { margin: 2px 0 6px; }
-.comment__meta--footer { color: var(--faint); }
+.comment__meta--footer { color: var(--muted); }
 .comment__action { color: var(--muted); }
 
 /* ----------------------------------------------------------------- 390px */

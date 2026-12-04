@@ -59,6 +59,19 @@
   line-height: 1.25;
 }
 
+/* The quality colours are the 2006 ones on cream, and they fail here: the
+   theme's darkest ink on this navy is 1.15:1, and every hue would need a
+   lightness that cream cannot take. Same game hue, lightened until each name
+   clears AA on the card's own background (7.02 to 6.33:1). */
+.wow-tooltip .q-common { color: #e6eafb; }
+.wow-tooltip .q-uncommon { color: #3fae3f; }
+.wow-tooltip .q-rare { color: #4a9eff; }
+.wow-tooltip .q-epic,
+.wow-tooltip .q-legendary { color: #bd7bff; }
+.wow-tooltip .q-poor { color: #9d9d9d; }
+.wow-tooltip .q-artifact { color: #d68a00; }
+.wow-tooltip .q-heirloom { color: #2f9fd0; }
+
 .wow-tooltip--page .wow-tooltip__name { font-size: 1.5em; }
 
 .wow-tooltip__meta {

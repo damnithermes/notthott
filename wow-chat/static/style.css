@@ -230,7 +230,7 @@ section.credits h2 {
 .timeline__readout-note {
   margin: 0 0 0 auto;
   font-size: 11px;
-  color: var(--faint);
+  color: var(--muted);
   max-width: 52ch;
 }
 
@@ -414,7 +414,7 @@ section.credits h2 {
 .timeline__row-id {
   font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace;
   font-size: 11px;
-  color: var(--faint);
+  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -436,7 +436,7 @@ section.credits h2 {
 }
 
 .timeline__arrow {
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .timeline__card {
