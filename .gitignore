@@ -48,3 +48,10 @@ wow-sync/state/*-*.json
 # our own client by `archive_avatars.py`. Display only, never committed; a
 # checkout without them draws the class-coloured disc instead.
 wow-sync/databases/comment-avatars/
+
+# wow-timeline's inputs are per-build client-table exports fetched from a
+# mirror, and the hotfix sweep's snapshots. Both are caches: the committed
+# ledger records the URL, the fetch stamp and a sha256 per table, so a checkout
+# can prove what a ledger read without carrying 11 MB of CSVs it did not write.
+wow-timeline/client-tables/
+wow-timeline/hotfixes/

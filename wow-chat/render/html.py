@@ -495,6 +495,162 @@ def _guide(block, out):
     out.append("</section>")
 
 
+def _number(value):
+    return f"{value:,}" if isinstance(value, int) else f"{_esc(value)}"
+
+
+def _timeline_row(row, out):
+    kind = row.get("kind")
+    classes = f"timeline__row timeline__row--{_esc(kind)}"
+    out.append(f'<li class="{classes}" data-timeline-row tabindex="0">')
+    if row.get("href"):
+        out.append(f'<a class="timeline__row-id" href="{_esc(row["href"])}" '
+                   'rel="noopener noreferrer">' + _esc(row.get("what")) + "</a>")
+    else:
+        out.append(f'<span class="timeline__row-id">{_esc(row.get("what"))}</span>')
+    if kind == "changed" and row.get("rename"):
+        out.append('<span class="timeline__row-change">'
+                   f'<span class="timeline__before">{_esc(row.get("before"))}</span>'
+                   '<span class="timeline__arrow"> → </span>'
+                   f'<span class="timeline__after">{_esc(row.get("after"))}</span></span>')
+    else:
+        out.append('<span class="timeline__row-change">'
+                   f'{_esc(row.get("summary"))}</span>')
+    out.append('<div class="timeline__card">')
+    out.append(f'<h4>{_esc(row.get("title"))}</h4>')
+    out.append('<table class="timeline__card-table">')
+    out.append(f'<tr><th>table</th><td>{_esc(row.get("table"))}</td></tr>')
+    if row.get("label"):
+        out.append(f'<tr><th>name</th><td>{_esc(row.get("label"))}</td></tr>')
+    for column in row.get("columns") or []:
+        out.append(f'<tr><th>{_esc(column.get("column"))}</th>'
+                   f'<td><span class="timeline__before">{_esc(column.get("before"))}</span>'
+                   ' → '
+                   f'<span class="timeline__after">{_esc(column.get("after"))}</span></td></tr>')
+    if kind == "changed":
+        out.append(f'<tr><th>columns moved</th><td>{_number(row.get("columns_moved"))}</td></tr>')
+    out.append(f'<tr><th>source</th><td>{_esc(row.get("source"))}</td></tr>')
+    out.append("</table>")
+    if row.get("href"):
+        out.append('<p class="timeline__card-more">'
+                   f'<a href="{_esc(row["href"])}" rel="noopener noreferrer">'
+                   'open the item page →</a></p>')
+    out.append("</div>")
+    out.append("</li>")
+
+
+def _timeline_node(node, out):
+    kind = node.get("kind") or "patch"
+    out.append(f'<li class="timeline__node timeline__node--{_esc(kind)}" '
+               f'id="{_esc(node.get("id"))}" data-timeline-node '
+               f'data-version="{_esc(node.get("version"))}" '
+               f'data-build="{_esc(node.get("build_id"))}" '
+               f'data-stamp="{_esc(node.get("stamp"))}" '
+               f'data-stamp-iso="{_esc(node.get("stamp_iso"))}" '
+               f'data-when="{_esc(node.get("when"))}">')
+    out.append('<span class="timeline__mark" aria-hidden="true"></span>')
+    out.append('<div class="timeline__body">')
+    out.append(f'<p class="timeline__when">{_esc(node.get("when"))}</p>')
+    headline = _esc(node.get("headline"))
+    tagline = node.get("tagline")
+    out.append(f'<h2 class="timeline__headline">{headline}'
+               + (f' <small>{_esc(tagline)}</small>' if tagline else "") + "</h2>")
+    if node.get("mark"):
+        out.append(f'<p class="timeline__mark-tag" data-mark="{_esc(node["mark"])}">'
+                   f'{_esc(node["mark"])}'
+                   + (f' · {_esc(node["source"])}' if node.get("source") else "")
+                   + "</p>")
+    if node.get("lede"):
+        out.append(f'<p class="timeline__lede">{_esc(node.get("lede"))}</p>')
+    if node.get("measured"):
+        out.append(f'<p class="timeline__measured">{_esc(node.get("measured"))}</p>')
+    if node.get("reason"):
+        out.append(f'<p class="timeline__reason">{_esc(node.get("reason"))}</p>')
+    if node.get("aggregates"):
+        out.append('<table class="timeline__table timeline__aggregates">')
+        out.append('<caption>What moved, by table</caption>')
+        out.append("<thead><tr><th>table</th><th>added</th><th>removed</th>"
+                   "<th>changed</th></tr></thead><tbody>")
+        for row in node["aggregates"]:
+            out.append(f'<tr><td>{_esc(row["table"])}</td>'
+                       f'<td class="timeline__num">{_number(row["added"])}</td>'
+                       f'<td class="timeline__num">{_number(row["removed"])}</td>'
+                       f'<td class="timeline__num">{_number(row["changed"])}</td></tr>')
+        out.append("</tbody></table>")
+    for group in node.get("groups") or []:
+        out.append('<section class="timeline__group">')
+        out.append(f'<h3 class="timeline__group-title">{_esc(group.get("table"))}</h3>')
+        out.append(f'<p class="timeline__cap">{_esc(group.get("cap_line"))}</p>')
+        if group.get("columns_added"):
+            out.append('<p class="timeline__columns">columns added in this build: '
+                       + _esc(", ".join(group["columns_added"])) + "</p>")
+        if group.get("columns_removed"):
+            out.append('<p class="timeline__columns">columns removed in this build: '
+                       + _esc(", ".join(group["columns_removed"])) + "</p>")
+        if group.get("rows"):
+            out.append('<ol class="timeline__rows">')
+            for row in group["rows"]:
+                _timeline_row(row, out)
+            out.append("</ol>")
+        out.append("</section>")
+    if node.get("changes"):
+        out.append('<ul class="timeline__hotfix-rows">')
+        for change in node["changes"]:
+            if isinstance(change, dict):
+                text = change.get("text") or change.get("summary") or ""
+                if not text:
+                    text = " · ".join(f"{key}: {value}" for key, value in sorted(change.items()))
+            else:
+                text = str(change)
+            out.append(f"<li>{_esc(text)}</li>")
+        out.append("</ul>")
+    for note in node.get("notes") or []:
+        out.append(f'<p class="timeline__note">{_esc(note)}</p>')
+    out.append("</div>")
+    out.append("</li>")
+
+
+def _timeline(block, out):
+    """The patch ledger's page: one spine, three densities, no script required.
+
+    Everything a reader needs is in this HTML: the event line, the aggregate
+    table, every listed row with its before → after, and each row's card. The
+    enhancement script (`static/timeline.js`) only dims, reveals and moves the
+    readout — the gate renders this function with no script and requires every
+    row to be present.
+    """
+    nodes = block.get("nodes") or []
+    readout = block.get("readout") or {}
+    meta = " · ".join(bit for bit in (
+        f"build {readout['build']}" if readout.get("build") else "",
+        f"export fetched {readout['stamp']}" if readout.get("stamp") else "",
+    ) if bit)
+    out.append('<section class="timeline" data-timeline aria-labelledby="timeline-readout">')
+    out.append('<div class="timeline__bar">')
+    out.append('<p class="timeline__readout" id="timeline-readout">'
+               '<span class="timeline__readout-label">showing</span> '
+               f'<b class="timeline__readout-version" data-timeline-version>{_esc(readout.get("version"))}</b> '
+               f'<span class="timeline__readout-meta" data-timeline-meta>{_esc(meta)}</span></p>')
+    out.append('<p class="timeline__readout-note">The readout follows the patch '
+               'nearest the middle of the frame. With scripting off it names the '
+               'newest build, and every row below is still on this page.</p>')
+    out.append("</div>")
+    if block.get("empty"):
+        out.append(f'<p class="timeline__empty">{_esc(block["empty"])}</p>')
+    if nodes:
+        out.append('<ol class="timeline__spine" data-timeline-spine>')
+        for node in nodes:
+            _timeline_node(node, out)
+        out.append("</ol>")
+    if block.get("hotfix_note"):
+        out.append(f'<p class="timeline__note timeline__note--hotfix">'
+                   f'{_esc(block["hotfix_note"])}</p>')
+    if block.get("prehistory_note"):
+        out.append(f'<p class="timeline__note timeline__note--prehistory">'
+                   f'{_esc(block["prehistory_note"])}</p>')
+    out.append("</section>")
+
+
 RENDERERS = {
     "page": _page,
     "about": _about,
@@ -509,6 +665,7 @@ RENDERERS = {
     "chat": _chat,
     "turn": _turn,
     "comments": _comments,
+    "timeline": _timeline,
     "upload-form": _upload_form,
     "refusal": _refusal,
     "footer": _footer,

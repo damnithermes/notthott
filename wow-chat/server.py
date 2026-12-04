@@ -43,6 +43,11 @@ import renders
 
 MODULE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = MODULE_DIR / "static"
+# The patch ledger is a neighbour module's committed dataset, read-only, through
+# its documented contract: `wow-timeline/data/timeline.json`, whose shape is in
+# `wow-timeline/MODULE.md`. No script is imported and no query learns what a
+# page looks like; this file only hands the document to the view layer.
+TIMELINE_DOCUMENT = MODULE_DIR.parent / "wow-timeline/data/timeline.json"
 
 # Third-party copies live in the repository, not in site-packages. Putting the
 # directory on the path is the whole install: `vendor/MANIFEST.json` names what
@@ -82,6 +87,7 @@ STATIC_TYPES = {
     "tooltip.css": "text/css; charset=utf-8",
     "tooltip.js": "text/javascript; charset=utf-8",
     "chat.js": "text/javascript; charset=utf-8",
+    "timeline.js": "text/javascript; charset=utf-8",
 }
 
 HTML = "text/html; charset=utf-8"
@@ -684,6 +690,36 @@ def thanks_response():
             "The credits projection this page renders is not on this host. "
             "Nothing is listed here rather than a list that is not the ledger's.")
     return _html(HTTPStatus.OK, _render("thanks-page", document))
+def timeline_response():
+    """`/timeline`: the committed patch ledger, drawn by the one renderer.
+
+    The document belongs to `wow-timeline`; this route reads it and nothing
+    else. A tree with the module but no committed ledger answers 503 naming the
+    missing file, because a timeline guessed from the read model would be a
+    different thing wearing the same name.
+    """
+    if not TIMELINE_DOCUMENT.is_file():
+        return _html(HTTPStatus.SERVICE_UNAVAILABLE, _render("unavailable", {
+            "what": "patch timeline",
+            "notice": "No timeline document is committed in this tree: "
+                      "wow-timeline/data/timeline.json is absent, so there is no "
+                      "ledger to draw.",
+            "counts": {}, "built_at": ""}))
+    try:
+        document = json.loads(TIMELINE_DOCUMENT.read_text(encoding="utf-8"))
+    except ValueError as error:
+        return _html(HTTPStatus.SERVICE_UNAVAILABLE, _render("unavailable", {
+            "what": "patch timeline",
+            "notice": f"wow-timeline/data/timeline.json is not JSON ({error}), so "
+                      "there is no ledger to draw.",
+            "counts": {}, "built_at": ""}))
+    if not isinstance(document, dict) or document.get("kind") != "timeline":
+        return _html(HTTPStatus.SERVICE_UNAVAILABLE, _render("unavailable", {
+            "what": "patch timeline",
+            "notice": "wow-timeline/data/timeline.json is not a timeline document, "
+                      "so there is no ledger to draw.",
+            "counts": {}, "built_at": ""}))
+    return _html(HTTPStatus.OK, _render("timeline-page", document))
 
 
 def about_response():
@@ -1208,6 +1244,9 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         # The credit ledger's human face: the committed projection of
         # ATTRIBUTION.md, never the ledger at request time.
         return thanks_response()
+    if path == "/timeline":
+        # What changed, when: wow-timeline's committed ledger, read-only.
+        return timeline_response()
     if path == "/about/portrait.png":
         return about_portrait_response()
     if path.startswith("/static/"):

@@ -1,0 +1,599 @@
+{
+  "baseline": false,
+  "build": "1.60.1.71139",
+  "build_id": 71139,
+  "diff_from": "1.60.1.71091",
+  "kind": "ledger",
+  "notes": [
+    "stamp is the export's own fetch date, recorded in source.json; this build records no release date",
+    "a change row lists at most 8 rows per kind per table and 6 columns per row; each table's counts are the full totals"
+  ],
+  "source": {
+    "fetched": "2026-12-04",
+    "kind": "export",
+    "product": "wowf",
+    "tables": {
+      "Item": "0f3a75bdd765a2138181e771f68a93be8a0f5124468164c40615b1e664582744",
+      "ItemSparse": "04ef3ef49aed8f98b0ffe357f980b08afd6e32b62ef592afe03e620ab95e6648",
+      "QuestXP": "1513f3f2646ae0b33b79de6219614792f0dbc050bb5bd76c1c4f0fce668a86fd",
+      "SpellEffect": "970158fb0ea34695b1d59837a8a612d72b76592f941324372095e1566ea461f2",
+      "SpellName": "02128e7f52b8741d2bd144f273cad5e29da384636096087f567db8734a939934",
+      "SpellReagents": "be6e987755f7097348eb072073ae3175b3d56016f43f90615a081d33d6affff6"
+    },
+    "url": "https://wago.tools/db2/{table}/csv?build=1.60.1.71139"
+  },
+  "stamp": "2026-12-04",
+  "tables": [
+    {
+      "cap": {
+        "columns_per_row": 6,
+        "per_kind": 8
+      },
+      "columns_added": [],
+      "columns_compared": 17,
+      "columns_removed": [],
+      "counts": {
+        "added": 1,
+        "changed": 4,
+        "removed": 0
+      },
+      "listed": {
+        "added": 1,
+        "changed": 4,
+        "removed": 0
+      },
+      "renamed": 0,
+      "rows": [
+        {
+          "columns": [
+            "IconFileDataID",
+            "ItemGroupSoundsID"
+          ],
+          "columns_moved": 2,
+          "delta": {
+            "IconFileDataID": [
+              "666950",
+              "1045105"
+            ],
+            "ItemGroupSoundsID": [
+              "13",
+              "24"
+            ]
+          },
+          "id": "278487",
+          "kind": "changed",
+          "label": "4"
+        },
+        {
+          "columns": [
+            "IconFileDataID"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "IconFileDataID": [
+              "134884",
+              "7699043"
+            ]
+          },
+          "id": "278917",
+          "kind": "changed",
+          "label": "4"
+        },
+        {
+          "columns": [
+            "IconFileDataID"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "IconFileDataID": [
+              "132744",
+              "132743"
+            ]
+          },
+          "id": "278956",
+          "kind": "changed",
+          "label": "4"
+        },
+        {
+          "columns": [
+            "IconFileDataID"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "IconFileDataID": [
+              "0",
+              "132639"
+            ]
+          },
+          "id": "278973",
+          "kind": "changed",
+          "label": "4"
+        },
+        {
+          "id": "291869",
+          "kind": "added",
+          "label": "4"
+        }
+      ],
+      "table": "Item"
+    },
+    {
+      "cap": {
+        "columns_per_row": 6,
+        "per_kind": 8
+      },
+      "columns_added": [],
+      "columns_compared": 104,
+      "columns_removed": [],
+      "counts": {
+        "added": 2,
+        "changed": 82,
+        "removed": 0
+      },
+      "listed": {
+        "added": 2,
+        "changed": 8,
+        "removed": 0
+      },
+      "renamed": 1,
+      "rows": [
+        {
+          "columns": [
+            "SellPrice",
+            "Bonding"
+          ],
+          "columns_moved": 2,
+          "delta": {
+            "Bonding": [
+              "0",
+              "1"
+            ],
+            "SellPrice": [
+              "30",
+              "0"
+            ]
+          },
+          "id": "2892",
+          "kind": "changed",
+          "label": "Deadly Poison"
+        },
+        {
+          "columns": [
+            "SellPrice",
+            "Bonding"
+          ],
+          "columns_moved": 2,
+          "delta": {
+            "Bonding": [
+              "0",
+              "1"
+            ],
+            "SellPrice": [
+              "55",
+              "0"
+            ]
+          },
+          "id": "2893",
+          "kind": "changed",
+          "label": "Deadly Poison II"
+        },
+        {
+          "columns": [
+            "SellPrice",
+            "Bonding"
+          ],
+          "columns_moved": 2,
+          "delta": {
+            "Bonding": [
+              "0",
+              "1"
+            ],
+            "SellPrice": [
+              "13",
+              "0"
+            ]
+          },
+          "id": "3775",
+          "kind": "changed",
+          "label": "Crippling Poison"
+        },
+        {
+          "columns": [
+            "SellPrice",
+            "Bonding"
+          ],
+          "columns_moved": 2,
+          "delta": {
+            "Bonding": [
+              "0",
+              "1"
+            ],
+            "SellPrice": [
+              "175",
+              "0"
+            ]
+          },
+          "id": "3776",
+          "kind": "changed",
+          "label": "Crippling Poison II"
+        },
+        {
+          "columns": [
+            "Flags_2"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "Flags_2": [
+              "0",
+              "131072"
+            ]
+          },
+          "id": "4632",
+          "kind": "changed",
+          "label": "Ornate Bronze Lockbox"
+        },
+        {
+          "columns": [
+            "Flags_2"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "Flags_2": [
+              "0",
+              "131072"
+            ]
+          },
+          "id": "4633",
+          "kind": "changed",
+          "label": "Heavy Bronze Lockbox"
+        },
+        {
+          "columns": [
+            "Flags_2"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "Flags_2": [
+              "0",
+              "131072"
+            ]
+          },
+          "id": "4634",
+          "kind": "changed",
+          "label": "Iron Lockbox"
+        },
+        {
+          "columns": [
+            "Flags_2"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "Flags_2": [
+              "0",
+              "131072"
+            ]
+          },
+          "id": "4636",
+          "kind": "changed",
+          "label": "Strong Iron Lockbox"
+        },
+        {
+          "id": "11422",
+          "kind": "added",
+          "label": "Goblin Engineer's Renewal Gift"
+        },
+        {
+          "id": "11423",
+          "kind": "added",
+          "label": "Gnome Engineer's Renewal Gift"
+        }
+      ],
+      "table": "ItemSparse"
+    },
+    {
+      "cap": {
+        "columns_per_row": 6,
+        "per_kind": 8
+      },
+      "columns_added": [],
+      "columns_compared": 11,
+      "columns_removed": [],
+      "counts": {
+        "added": 0,
+        "changed": 0,
+        "removed": 0
+      },
+      "listed": {
+        "added": 0,
+        "changed": 0,
+        "removed": 0
+      },
+      "renamed": 0,
+      "rows": [],
+      "table": "QuestXP"
+    },
+    {
+      "cap": {
+        "columns_per_row": 6,
+        "per_kind": 8
+      },
+      "columns_added": [],
+      "columns_compared": 37,
+      "columns_removed": [],
+      "counts": {
+        "added": 3,
+        "changed": 23,
+        "removed": 0
+      },
+      "listed": {
+        "added": 3,
+        "changed": 8,
+        "removed": 0
+      },
+      "renamed": 0,
+      "rows": [
+        {
+          "columns": [
+            "ImplicitTarget_0"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "ImplicitTarget_0": [
+              "6",
+              "25"
+            ]
+          },
+          "id": "684163",
+          "kind": "changed",
+          "label": "12"
+        },
+        {
+          "columns": [
+            "EffectAura",
+            "EffectMiscValue_0"
+          ],
+          "columns_moved": 2,
+          "delta": {
+            "EffectAura": [
+              "80",
+              "4"
+            ],
+            "EffectMiscValue_0": [
+              "3",
+              "0"
+            ]
+          },
+          "id": "692746",
+          "kind": "changed",
+          "label": "4"
+        },
+        {
+          "columns": [
+            "ImplicitTarget_0"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "ImplicitTarget_0": [
+              "1",
+              "27"
+            ]
+          },
+          "id": "693406",
+          "kind": "changed",
+          "label": "319"
+        },
+        {
+          "columns": [
+            "EffectAura",
+            "EffectMiscValue_0"
+          ],
+          "columns_moved": 2,
+          "delta": {
+            "EffectAura": [
+              "101",
+              "4"
+            ],
+            "EffectMiscValue_0": [
+              "1",
+              "0"
+            ]
+          },
+          "id": "696517",
+          "kind": "changed",
+          "label": "4"
+        },
+        {
+          "columns": [
+            "EffectAura",
+            "EffectMiscValue_0"
+          ],
+          "columns_moved": 2,
+          "delta": {
+            "EffectAura": [
+              "79",
+              "4"
+            ],
+            "EffectMiscValue_0": [
+              "127",
+              "0"
+            ]
+          },
+          "id": "696766",
+          "kind": "changed",
+          "label": "4"
+        },
+        {
+          "columns": [
+            "EffectAura"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "EffectAura": [
+              "80",
+              "4"
+            ]
+          },
+          "id": "699935",
+          "kind": "changed",
+          "label": "4"
+        },
+        {
+          "columns": [
+            "EffectAura",
+            "EffectMiscValue_0"
+          ],
+          "columns_moved": 2,
+          "delta": {
+            "EffectAura": [
+              "80",
+              "4"
+            ],
+            "EffectMiscValue_0": [
+              "4",
+              "0"
+            ]
+          },
+          "id": "699970",
+          "kind": "changed",
+          "label": "4"
+        },
+        {
+          "columns": [
+            "EffectAura",
+            "EffectMiscValue_0"
+          ],
+          "columns_moved": 2,
+          "delta": {
+            "EffectAura": [
+              "22",
+              "4"
+            ],
+            "EffectMiscValue_0": [
+              "126",
+              "0"
+            ]
+          },
+          "id": "700187",
+          "kind": "changed",
+          "label": "4"
+        },
+        {
+          "id": "1375507",
+          "kind": "added",
+          "label": "0"
+        },
+        {
+          "id": "1375508",
+          "kind": "added",
+          "label": "0"
+        },
+        {
+          "id": "1375509",
+          "kind": "added",
+          "label": "0"
+        }
+      ],
+      "table": "SpellEffect"
+    },
+    {
+      "cap": {
+        "columns_per_row": 6,
+        "per_kind": 8
+      },
+      "columns_added": [],
+      "columns_compared": 2,
+      "columns_removed": [],
+      "counts": {
+        "added": 0,
+        "changed": 3,
+        "removed": 0
+      },
+      "listed": {
+        "added": 0,
+        "changed": 3,
+        "removed": 0
+      },
+      "renamed": 0,
+      "rows": [
+        {
+          "columns": [
+            "Name_lang"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "Name_lang": [
+              "Might of Bedrock",
+              "Pauldrons of Shattered Summits"
+            ]
+          },
+          "id": "1308764",
+          "kind": "changed",
+          "label": "Pauldrons of Shattered Summits"
+        },
+        {
+          "columns": [
+            "Name_lang"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "Name_lang": [
+              "Legwraps of Suspended Time",
+              "Legwraps of Gathering Flame"
+            ]
+          },
+          "id": "1309241",
+          "kind": "changed",
+          "label": "Legwraps of Gathering Flame"
+        },
+        {
+          "columns": [
+            "Name_lang"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "Name_lang": [
+              "Legwraps of Suspended Time",
+              "Legwraps of Gathering Flame"
+            ]
+          },
+          "id": "1309243",
+          "kind": "changed",
+          "label": "Legwraps of Gathering Flame"
+        }
+      ],
+      "table": "SpellName"
+    },
+    {
+      "cap": {
+        "columns_per_row": 6,
+        "per_kind": 8
+      },
+      "columns_added": [],
+      "columns_compared": 34,
+      "columns_removed": [],
+      "counts": {
+        "added": 0,
+        "changed": 0,
+        "removed": 0
+      },
+      "listed": {
+        "added": 0,
+        "changed": 0,
+        "removed": 0
+      },
+      "renamed": 0,
+      "rows": [],
+      "table": "SpellReagents"
+    }
+  ],
+  "tables_not_compared": [],
+  "tables_present": [
+    "Item",
+    "ItemSparse",
+    "QuestXP",
+    "SpellEffect",
+    "SpellName",
+    "SpellReagents"
+  ],
+  "version": "1.60.1"
+}

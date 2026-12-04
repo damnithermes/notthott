@@ -27,6 +27,7 @@ and its tests, and the boundaries below are the contract — not a preference.
 | `wow-auction` | prices, flips, vendor watch | its own databases and caches |
 | `wow-chat` | the Notthott site: search, item pages, view layer | nothing (read-only over the databases) |
 | `wow-learning` | the gap ledger: record schema, promoter, committed mirror | `wow-learning/snapshot/` only |
+| `wow-timeline` | the per-build change ledger and the timeline document | `wow-timeline/data/` only |
 | `wow-assistant` | skills that route the modules | nothing (read-only) |
 
 Rules:

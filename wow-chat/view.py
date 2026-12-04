@@ -3074,6 +3074,328 @@ def npc_page(document):
     return blocks
 
 
+TIMELINE_MONTHS = ("January", "February", "March", "April", "May", "June", "July",
+                   "August", "September", "October", "November", "December")
+# What a table's rows are called in a sentence, and how one row is named. The
+# page's sentences are templates over the ledger's counts: `40 items renamed` is
+# arithmetic, and the noun it is arithmetic over lives here, once.
+TIMELINE_TABLES = {
+    "Item": {"noun": "Item rows", "row": "item", "route": "/item/{id}"},
+    "ItemSparse": {"noun": "items", "row": "item", "route": "/item/{id}"},
+    "QuestXP": {"noun": "quest XP rows", "row": "QuestXP row", "route": None},
+    "SpellEffect": {"noun": "spell effects", "row": "SpellEffect row", "route": None},
+    "SpellName": {"noun": "spells", "row": "spell", "route": None},
+    "SpellReagents": {"noun": "reagent rows", "row": "SpellReagents row", "route": None},
+}
+TIMELINE_LEDE_PARTS = 5
+TIMELINE_NODE_MARKS = ("measured here", "reported by", "no data")
+
+
+def _timeline_date(iso):
+    """`2026-12-04` -> `4 December 2026`, from the string the export wrote.
+
+    No `datetime`, no locale, no clock: the month names are a fixed tuple so the
+    same ledger prints the same sentence on every host.
+    """
+    if not iso:
+        return None
+    try:
+        year, month, day = str(iso).split("-")
+        return f"{int(day)} {TIMELINE_MONTHS[int(month) - 1]} {int(year)}"
+    except (ValueError, IndexError):
+        return str(iso)
+
+
+def _timeline_when(kind, version, build_id, stamp):
+    bits = [kind]
+    if version:
+        bits.append(version)
+    bits.append(f"build {build_id}" if build_id else "no client build")
+    bits.append(f"export fetched {_timeline_date(stamp)}" if stamp
+                else "export carries no date")
+    return " · ".join(bits)
+
+
+def _timeline_lede(tables, baseline, diff_from):
+    """The one-line event summary, a fixed vocabulary over the diff's counts."""
+    if baseline:
+        return ("Baseline: the first export this tree holds. Nothing here is a "
+                "change — it is the state the next diff is measured from.")
+    buckets = {"renamed": [], "changed": [], "added": [], "removed": []}
+    for table in tables:
+        facts = TIMELINE_TABLES.get(table["table"], {"noun": table["table"]})
+        noun = facts["noun"]
+        counts = table["counts"]
+        renamed = int(table.get("renamed") or 0)
+        if renamed:
+            buckets["renamed"].append(f"{renamed:,} {noun} renamed")
+        changed = counts["changed"] - renamed
+        if changed:
+            buckets["changed"].append(f"{changed:,} {noun} changed")
+        if counts["added"]:
+            buckets["added"].append(f"{counts['added']:,} {noun} added")
+        if counts["removed"]:
+            buckets["removed"].append(f"{counts['removed']:,} {noun} removed")
+    parts = [part for kind in ("renamed", "changed", "added", "removed")
+             for part in buckets[kind]]
+    if not parts:
+        return ("No row in the compared tables moved between "
+                f"{diff_from} and this build.")
+    more = len(parts) - TIMELINE_LEDE_PARTS
+    if more > 0:
+        parts = parts[:TIMELINE_LEDE_PARTS] + [f"plus {more} more count(s) below"]
+    return "; ".join(parts) + "."
+
+
+def _timeline_cap_line(table, diff_from, build):
+    """How many rows of each kind are drawn, out of how many, against which cap."""
+    cap = (table.get("cap") or {}).get("per_kind", 0)
+    bits = []
+    for kind in ("changed", "removed", "added"):
+        total = table["counts"][kind]
+        if not total:
+            continue
+        shown = table["listed"].get(kind, 0)
+        bits.append(f"{total:,} {kind}" if shown == total
+                    else f"{shown} of {total:,} {kind}")
+    if not bits:
+        return (f"No row in {table['table']} differs between {diff_from} and "
+                f"{build}; that is a result, not a missing comparison.")
+    line = "row diff: " + ", ".join(bits)
+    if any(table["listed"].get(kind, 0) < table["counts"][kind]
+           for kind in ("changed", "removed", "added")):
+        line += f" (the cap is {cap} rows per kind per table)"
+    return line + "."
+
+
+def _timeline_row(table_name, row, build, diff_from):
+    """One listed change as the page draws it: a line, and its own card."""
+    facts = TIMELINE_TABLES.get(table_name, {"row": table_name, "route": None})
+    href = facts["route"].format(id=row["id"]) if facts.get("route") else None
+    entry = {
+        "kind": row["kind"],
+        "id": row["id"],
+        "what": f"{facts['row']} {row['id']}",
+        "href": href,
+        "table": table_name,
+        "build": build,
+        "diff_from": diff_from,
+        "label": row.get("label") or "",
+        "source": f"{table_name}, build {build}",
+    }
+    if row["kind"] == "changed":
+        columns = row.get("columns") or []
+        delta = row.get("delta") or {}
+        entry["columns"] = [{"column": column,
+                             "before": (delta.get(column) or ["", ""])[0],
+                             "after": (delta.get(column) or ["", ""])[1]}
+                            for column in columns]
+        entry["columns_moved"] = int(row.get("columns_moved") or len(columns))
+        if columns == ["Display_lang"]:
+            entry["before"], entry["after"] = delta["Display_lang"][0], delta["Display_lang"][1]
+            entry["rename"] = True
+            entry["summary"] = f"renamed: {delta['Display_lang'][0]} → {delta['Display_lang'][1]}"
+            entry["title"] = f"{entry['what']} · renamed"
+        else:
+            first = columns[0] if columns else None
+            before, after = (delta.get(first) or ["", ""])[:2] if first else ("", "")
+            entry["before"], entry["after"] = before, after
+            extra = len(columns) - 1
+            entry["summary"] = (f"{first}: {before} → {after}"
+                               + (f" (+{extra} more column{'s' if extra != 1 else ''})"
+                                  if extra > 0 else ""))
+            entry["title"] = f"{entry['what']} · {entry['columns_moved']} column(s) changed"
+    elif row["kind"] == "added":
+        entry["summary"] = f"added in this build: {row.get('label') or entry['what']}"
+        entry["title"] = f"{entry['what']} · added"
+    else:
+        entry["summary"] = f"removed in this build: {row.get('label') or entry['what']}"
+        entry["title"] = f"{entry['what']} · removed"
+    return entry
+
+
+def _timeline_groups(ledger):
+    build, diff_from = ledger["build"], ledger.get("diff_from")
+    groups = []
+    for table in ledger["tables"]:
+        groups.append({
+            "table": table["table"],
+            "cap_line": _timeline_cap_line(table, diff_from, build),
+            "columns_added": table.get("columns_added") or [],
+            "columns_removed": table.get("columns_removed") or [],
+            "rows": [_timeline_row(table["table"], row, build, diff_from)
+                     for row in table["rows"]],
+        })
+    return groups
+
+
+def _timeline_build_node(ledger, latest):
+    version = ledger.get("version") or ledger["build"]
+    node = {
+        "id": "build-" + ledger["build"].replace(".", "-"),
+        "kind": "patch",
+        "version": version,
+        "build": ledger["build"],
+        "build_id": str(ledger.get("build_id") or ""),
+        "stamp": _timeline_date(ledger.get("stamp")),
+        "stamp_iso": ledger.get("stamp"),
+        "when": _timeline_when("patch", version, str(ledger.get("build_id") or ""),
+                               ledger.get("stamp")),
+        "headline": version,
+        "tagline": "newest build this tree can read" if ledger is latest else "",
+        "lede": _timeline_lede(ledger.get("tables") or [], ledger.get("baseline"),
+                               ledger.get("diff_from")),
+        "baseline": bool(ledger.get("baseline")),
+        "diff_from": ledger.get("diff_from"),
+        "aggregates": [{"table": table["table"],
+                        "added": table["counts"]["added"],
+                        "removed": table["counts"]["removed"],
+                        "changed": table["counts"]["changed"]}
+                       for table in ledger.get("tables") or []],
+        "groups": _timeline_groups(ledger) if ledger.get("tables") else [],
+        "notes": ledger.get("notes") or [],
+        "href": None,
+    }
+    return node
+
+
+def _timeline_hotfix_node(node):
+    changes = node.get("changes") or []
+    label = node.get("title") or (f"{len(changes)} server-side change"
+                                 + ("s" if len(changes) != 1 else ""))
+    when = _timeline_when("hotfix", "", node.get("build") or "", node.get("stamp"))
+    return {
+        "id": "hotfix-" + str(node.get("id")),
+        "kind": "hotfix",
+        "version": "",
+        "build": node.get("build") or "",
+        "build_id": "",
+        "stamp": _timeline_date(node.get("stamp")),
+        "stamp_iso": node.get("stamp"),
+        "when": when,
+        "headline": label,
+        "tagline": "server override, no client build",
+        "lede": " ".join(node.get("notes") or []) or
+                ("The server overrode its own shipped table; the client build "
+                 "did not move."),
+        "baseline": False,
+        "diff_from": None,
+        "aggregates": [],
+        "groups": [],
+        "notes": node.get("notes") or [],
+        "changes": changes,
+        "source": node.get("source"),
+        "href": None,
+    }
+
+
+def _timeline_prehistory_node(node):
+    mark = node.get("mark") or "no data"
+    return {
+        "id": "pre-" + str(node.get("id")),
+        "kind": "prehistory",
+        "version": node.get("version") or "",
+        "build": node.get("build") or "",
+        "build_id": "",
+        "stamp": _timeline_date(node.get("date")),
+        "stamp_iso": node.get("date"),
+        "when": " · ".join(bit for bit in ("before the first export",
+                                           _timeline_date(node.get("date")),
+                                           node.get("version") or "") if bit),
+        "headline": node.get("label") or node.get("version") or "unrecorded build",
+        "tagline": "",
+        "lede": node.get("text") or "",
+        "mark": mark,
+        "reason": node.get("reason") or "",
+        "measured": node.get("measured") or "",
+        "source": node.get("source") or "",
+        "baseline": False,
+        "diff_from": None,
+        "aggregates": [],
+        "groups": [],
+        "notes": [],
+        "href": node.get("href"),
+    }
+
+
+# The design this page took, credited where the attribution ledger says it is
+# credited: the timeline's own footer. No script, no external asset — a link.
+TIMELINE_CREDITS = (
+    ("Timeline design after the StarCraft II balance timeline ", "https://p.migdal.pl/sc2-balance-timeline/"),
+    ("its scroll source ", "https://github.com/stared/sc2-balance-timeline"),
+    ("Dota 2 patch tracker ", "https://dota2protracker.com"),
+    ("Baldur's Gate 3 patch timeline ", "https://gamewatcher.com/baldurs-gate-3-patch-notes-timeline"),
+    ("Project 1999 patch history ", "http://wiki.project1999.com/Patch_history"),
+    ("Scrollama ", "https://github.com/russellsamora/scrollama"),
+    ("The Pudding ", "https://pudding.cool"),
+)
+
+
+def _timeline_footer(document):
+    lines = ["Ledgers are computed from per-build client exports; each ledger's "
+             "source names its URL and the sha256 of every table it read."]
+    for text, href in TIMELINE_CREDITS:
+        lines.append({"text": text.strip(), "href": href})
+    return _footer_block(lines)
+
+
+def timeline_page(document):
+    """The patch timeline: builds, hotfixes and pre-history on one spine.
+
+    The document is `wow-timeline`'s committed dataset. This function only maps
+    it: which node sits where, what a node's sentence says, and which row of a
+    diff links to a page. The renderer draws it, and the enhancement script may
+    dim and reveal — never add a row.
+    """
+    builds = list(document.get("builds") or [])
+    hotfixes = (document.get("hotfixes") or {}).get("nodes") or []
+    hotfix_note = (document.get("hotfixes") or {}).get("note") or ""
+    prehistory = list(document.get("prehistory") or [])
+
+    nodes = [_timeline_prehistory_node(node) for node in prehistory]
+    latest = builds[-1] if builds else None
+    placed = set()
+    for ledger in builds:
+        nodes.append(_timeline_build_node(ledger, latest))
+        for node in hotfixes:
+            if node.get("build") == ledger["build"]:
+                nodes.append(_timeline_hotfix_node(node))
+                placed.add(str(node.get("id")))
+    if not builds:
+        for node in hotfixes:
+            nodes.append(_timeline_hotfix_node(node))
+            placed.add(str(node.get("id")))
+    for node in hotfixes:
+        if str(node.get("id")) not in placed:
+            nodes.append(_timeline_hotfix_node(node))
+
+    readout = {"version": latest.get("version") if latest else "",
+               "build": str(latest.get("build_id") or "") if latest else "",
+               "stamp": _timeline_date(latest.get("stamp")) if latest else ""}
+    blocks = [{
+        "kind": "page",
+        "title": "Patch timeline — Notthott",
+        "heading": "Patch timeline",
+        "subhead": ("Every client build this tree holds a ledger for, what moved "
+                    "between it and the one before it, and what the server "
+                    "overrode afterwards. No sentence here was written by a model; "
+                    "each is a template over the diff's own counts."),
+        "scripts": ["/static/timeline.js"],
+    }, {
+        "kind": "timeline",
+        "nodes": nodes,
+        "readout": readout,
+        "hotfix_note": hotfix_note,
+        "hotfix_snapshots": int((document.get("hotfixes") or {}).get("snapshots") or 0),
+        "prehistory_note": ("No node before the first export is recorded yet."
+                            if not prehistory else ""),
+        "empty": "" if nodes else ("No ledger is committed yet, so there is nothing "
+                                   "on the spine. The module builds one from two "
+                                   "exports; until then this page is empty on purpose."),
+    }, _timeline_footer(document)]
+    return blocks
+
+
 SCHEMAS = {
     "search-results": search_results,
     "item-page": item_page,
@@ -3096,6 +3418,7 @@ SCHEMAS = {
     "addon-install": addon_install,
     "thanks-page": thanks_page,
     "about-page": about_page,
+    "timeline-page": timeline_page,
     "not-found": not_found,
     "unavailable": unavailable,
 }

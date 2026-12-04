@@ -1,0 +1,9 @@
+{
+  "product": "wowf",
+  "build": "1.60.1.1010",
+  "kind": "synthetic fixture",
+  "url": "https://example.invalid/db2/{table}/csv?build=1.60.1.1010",
+  "fetched": "2026-02-03",
+  "tables": ["Item", "ItemSparse", "QuestXP"],
+  "notes": ["a hand-written fixture for wow-timeline's contract test; not a client build"]
+}

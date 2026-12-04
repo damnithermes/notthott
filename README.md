@@ -53,6 +53,7 @@ recipes and its tests.
 | Module | Owns |
 |---|---|
 | `wow-chat/` | **the site** — search, item pages, character pages, the dump upload. Stdlib HTTP and SQLite FTS5: no install step; a third-party copy is allowed only through `vendor/` |
+| `wow-timeline/` | the patch ledger: per-build change records diffed from client exports, and the timeline document the site draws |
 | `wow-sync/` | importing character state from a dump or the armory, building the read model, and the data-refresh recipes |
 | `wow-character/` | the state folders and `STATE-CONTRACT.md`, the interface every consumer reads |
 | `wow-leveling/` | guide drafting, quest endpoints, the open-quest walk |

@@ -292,7 +292,7 @@ def load_context(root, manifest, module_dir, fixture, character_fixture=None):
 # ---------------------------------------------------------------- self-test
 
 OTHER_MODULES = ("wow-sync", "wow-leveling", "wow-auction", "wow-character",
-                 "wow-assistant", "wow-client", "wow-learning")
+                 "wow-assistant", "wow-client", "wow-learning", "wow-timeline")
 
 
 def _build_tree(base):

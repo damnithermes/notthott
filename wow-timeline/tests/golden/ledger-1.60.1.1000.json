@@ -1,0 +1,31 @@
+{
+  "baseline": true,
+  "build": "1.60.1.1000",
+  "build_id": 1000,
+  "diff_from": null,
+  "kind": "ledger",
+  "notes": [
+    "stamp is the export's own fetch date, recorded in source.json; this build records no release date",
+    "no earlier export is cached: this build is the baseline, not a patch with no changes"
+  ],
+  "source": {
+    "fetched": "2026-01-02",
+    "kind": "export",
+    "product": "wowf",
+    "tables": {
+      "Item": "de10471c48cb9c894baaded0683fe1e0588779b8ac9aa55677db635b44d0a202",
+      "ItemSparse": "68fad27395bd70dcfbc571fdd82abd031f251550e595e7bf7a4afbe85815325d",
+      "QuestXP": "fd63318ffd0d85d82cbe187a27b06e41aa5437b2757e40e357c9f316ef522e96"
+    },
+    "url": "https://example.invalid/db2/{table}/csv?build=1.60.1.1000"
+  },
+  "stamp": "2026-01-02",
+  "tables": [],
+  "tables_not_compared": [],
+  "tables_present": [
+    "Item",
+    "ItemSparse",
+    "QuestXP"
+  ],
+  "version": "1.60.1"
+}

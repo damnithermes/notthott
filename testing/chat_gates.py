@@ -219,6 +219,7 @@ ZERO_PRICE_ITEM = 264908
 PAID_PRICE_ITEM = 258882
 PLAN_GOLDEN = "plan-canary.html"
 THANKS_GOLDEN = "thanks.html"
+TIMELINE_GOLDEN = "timeline.html"
 # A 1x1 transparent PNG: the gate needs bytes with the right signature and
 # content type, not a character portrait. The real crop is exercised by the
 # wow-sync render script's own checks.
@@ -244,7 +245,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "wow-auction-flip-scan/1", "wow-auction-vendor-watch/1",
                     "wow-auction-professions/1",
                     "ask-menu", "chat-page", "addon-install", "about-page",
-                    "thanks-page", "not-found", "unavailable")
+                    "thanks-page", "timeline-page", "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots",
                  "clientdata", "icons", "renders", "comments", "avatars",
@@ -2561,6 +2562,84 @@ def case_npc_page(ctx):
               f"got item ids {[row['item_id'] for row in rows]}")
 
 
+def case_timeline_page(ctx):
+    """The patch timeline: every listed row in the static HTML, no script needed.
+
+    The page is `wow-timeline`'s committed document drawn by this module's one
+    renderer. The assertions are the card's claims, not a screenshot: every
+    build's version and stamp is named, every listed row carries its label and
+    (for a change) its before and after, the row cap is stated, a hotfix's zero
+    says which zero it is, the bytes are the golden, and the same document
+    drawn twice is the same bytes. A row that only appears after a script runs
+    is a row this case would not find, which is the point of checking the bytes.
+    """
+    status, content_type, body, _ = ctx.server.respond(
+        "/timeline", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("timeline-page", "200 for /timeline", f"{status} {body[:200]!r}")
+    if content_type != "text/html; charset=utf-8":
+        _fail("timeline-page", "text/html; charset=utf-8", content_type)
+    path = Path(ctx.module_dir).resolve().parent / "wow-timeline" / "data" / "timeline.json"
+    if not path.is_file():
+        _fail("timeline-page", "the committed ledger document", f"missing at {path}")
+    document = json.loads(path.read_text(encoding="utf-8"))
+    text = body.decode("utf-8")
+
+    if "/static/timeline.js" in text and "</script>" not in text:
+        _fail("timeline-page", "the enhancement is a defer script tag", "unterminated tag")
+    for marker in ('src="http://', 'src="https://', "src=\"//"):
+        if marker in text:
+            _fail("timeline-page", "no asset from another host", marker)
+
+    for build in document["builds"]:
+        version = build["version"]
+        if f">{version} " not in text and f">{version}<" not in text:
+            _fail("timeline-page", f"{version} is the headline", "not on the page")
+        if f"build {build['build_id']}" not in text:
+            _fail("timeline-page", f"the build id {build['build_id']} above the headline",
+                  "not on the page")
+        if build.get("stamp") and f'data-stamp-iso="{build["stamp"]}"' not in text:
+            _fail("timeline-page", f"the export stamp {build['stamp']} on the node",
+                  "not on the page")
+        for table in build.get("tables") or []:
+            for row in table["rows"]:
+                label = row.get("label") or ""
+                if label and escape_text(label) not in text:
+                    _fail("timeline-page", f"row {row['id']}'s label in the static HTML",
+                          f"{label!r} missing")
+                if row["kind"] == "changed":
+                    for column in row.get("columns") or []:
+                        before, after = row["delta"][column]
+                        for value in (before, after):
+                            if value and escape_text(value) not in text:
+                                _fail("timeline-page", f"row {row['id']} shows {value!r}",
+                                      "missing from the static HTML")
+            cap = (table.get("cap") or {}).get("per_kind")
+            if any(table["listed"].get(kind, 0) < table["counts"][kind]
+                   for kind in ("changed", "removed", "added")):
+                if f"the cap is {cap} rows per kind per table" not in text:
+                    _fail("timeline-page", "a capped table states its cap",
+                          f"{table['table']} is capped and says nothing")
+
+    hotfixes = document.get("hotfixes") or {}
+    if hotfixes.get("note") and escape_text(hotfixes["note"]) not in text:
+        _fail("timeline-page", "the hotfix count says which zero it is",
+              hotfixes.get("note"))
+    if document.get("prehistory") == [] and "No node before the first export" not in text:
+        _fail("timeline-page", "an empty pre-history says so", "silent")
+
+    golden_path = ctx.fixture / "golden" / TIMELINE_GOLDEN
+    if not golden_path.is_file():
+        _fail("timeline-page", f"a frozen page at {golden_path.name}", "missing")
+    if golden_path.read_bytes() != body:
+        _fail("timeline-page", "byte-identical to the frozen timeline page",
+              f"sha256 {sha256(body)} != {sha256(golden_path.read_bytes())}")
+    again = ctx.server.respond("/timeline", {}, ctx.read_db, ctx.read_db)
+    if again[2] != body:
+        _fail("timeline-page", "the same document draws the same bytes twice",
+              "the second render differs")
+
+
 def case_view_completeness(ctx):
     for schema in EXPECTED_SCHEMAS:
         if schema not in ctx.view.SCHEMAS:
@@ -3461,6 +3540,8 @@ EXPECTED_MENU_ROWS = (
     ("flip scan", "flip scan", "/flip-scan"),
     ("vendor watch", "vendor watch", "/vendor-watch"),
     ("how do i install the addon", "install the Notthott.bot Addon", "/addon"),
+    ("what changed in the patch",
+     "what changed between two client builds, and when", "/timeline"),
     ("who made this", "who runs this, and why", "/about"),
     ("who made this possible",
      "who made this possible, and how does something get on that list",
@@ -3886,6 +3967,9 @@ ASK_ROWS = (
                  "World of Warcraft/_forever_/Interface/AddOns/HermesAddon",
                  "/notthott"),
      "same": ("/addon", {})},
+    {"intent": "timeline", "line": "what changed in the patch",
+     "schema": "timeline-page", "needles": ("Patch timeline", "1.60.1"),
+     "same": ("/timeline", {})},
     {"intent": "about", "line": "who runs notthott",
      "schema": "about-page",
      "needles": ("About the webmaster",
@@ -4322,6 +4406,7 @@ CANARY_LABELS = (
     "possession-leak canary",
     "thanks-ledger canary",
     "thanks-copy canary",
+    "timeline-page canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -4469,6 +4554,7 @@ CASES = (
     ("leveling-turnins", case_leveling_turnins),
     ("leveling-drafted", case_leveling_drafted),
     ("leveling-golden", case_leveling_golden),
+    ("timeline-page", case_timeline_page),
     ("view-completeness", case_view_completeness),
     ("tooltip", case_tooltip),
     ("about-page", case_about_page),
@@ -4613,6 +4699,15 @@ def write_golden(ctx):
     path = golden_dir / THANKS_GOLDEN
     path.write_bytes(body)
     print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
+    # The timeline golden is the committed ledger document drawn by the one
+    # renderer: no live database, no query, no script.
+    response = ctx.server.respond("/timeline", {}, ctx.read_db, ctx.read_db)
+    if response.status != 200:
+        print(f"FAIL write-golden: timeline status {response.status}")
+        return 1
+    path = golden_dir / TIMELINE_GOLDEN
+    path.write_bytes(response.body)
+    print(f"wrote {path} ({len(response.body)} bytes, sha256 {sha256(response.body)})")
     return 0
 
 
@@ -4696,6 +4791,12 @@ def self_test(module_dir, fixture, character_fixture=None):
 
     with tempfile.TemporaryDirectory(prefix="chat-gates-selftest-") as tmp:
         tmp = Path(tmp)
+        # The timeline route reads the committed ledger beside the module. Every
+        # copy in this test lives in this temp root, so one plant serves them all.
+        timeline_source = ROOT / "wow-timeline" / "data" / "timeline.json"
+        planted_timeline = tmp / "wow-timeline" / "data" / "timeline.json"
+        planted_timeline.parent.mkdir(parents=True, exist_ok=True)
+        planted_timeline.write_bytes(timeline_source.read_bytes())
 
         # 1. Drop the rowid join's name: search-join must go red.
         module_copy = tmp / "module-nojoin"
@@ -5161,6 +5262,17 @@ def self_test(module_dir, fixture, character_fixture=None):
                '"rows": [{"name": "pfQuest", "href": "https://github.com/shagu/pfQuest",')
         code, output = _run_child(module_copy, fixture, "thanks-page")
         failures += expect_red("thanks-copy canary", code, output, "thanks-page")
+
+        # Draw only the first row of every table: the page would still be a
+        # timeline, and every row the card promised would be missing from the
+        # static HTML. timeline-page must go red.
+        module_copy = tmp / "module-timelinerows"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "render/html.py",
+               '            for row in group["rows"]:',
+               '            for row in group["rows"][:1]:')
+        code, output = _run_child(module_copy, fixture, "timeline-page")
+        failures += expect_red("timeline-page canary", code, output, "timeline-page")
 
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")

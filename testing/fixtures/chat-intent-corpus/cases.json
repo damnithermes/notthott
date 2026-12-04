@@ -995,6 +995,28 @@
         "slots": {}
       },
       "why": "Same door, phrased as the page's own heading. Both phrasings must reach /chat rather than the menu."
+    },
+    {
+      "id": "route-timeline-what-changed",
+      "q": "what changed in the patch",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "timeline",
+        "slots": {}
+      },
+      "why": "The patch ledger is a question about the client, not about an item or quest, so it reaches /timeline. The page is the whole answer and the line carries no slot."
+    },
+    {
+      "id": "route-timeline-page-name",
+      "q": "the patch timeline",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "timeline",
+        "slots": {}
+      },
+      "why": "The page's own name, said plainly. It must win over the game-entity routes rather than becoming a bare-name ambiguity."
     }
   ]
 }

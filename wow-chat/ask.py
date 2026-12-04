@@ -171,6 +171,10 @@ INTENTS = (
            examples=("how do i install the addon",
                      "where do i download the addon",
                      "the addon isn't showing up")),
+    Intent(name="timeline", capability="what changed between two client builds, and when",
+           route="/timeline", slots=(), kind="query",
+           examples=("what changed in the patch", "patch notes",
+                     "what changed between builds", "the patch timeline")),
     Intent(name="about", capability="who runs this, and why",
            route="/about", slots=(), kind="query",
            examples=("who made this", "who runs notthott",
@@ -280,6 +284,11 @@ RULES = (
     # Who runs the place is our own tool's question, like the install page: it
     # has a page and the phrasings name the site, not a game entity. The object
     # is explicit so "who made thunderfury" never lands here.
+    # The patch ledger: a question about what moved between client builds. The
+    # timeline page is the whole answer, so nothing is parsed out of the line.
+    _rule("timeline", r"\b(?:patch|build|client)\s+(?:notes|timeline|history|changes)\b", 90),
+    _rule("timeline", r"\bwhat\s+changed\b", 88),
+    _rule("timeline", r"\b(?:patch|build)\s+timeline\b", 86),
     _rule("about", r"\bwho\s+(?:made|built|runs|owns|maintains|wrote)\s+"
                    r"(?:this|the\s+site|notthott(?:\.?bot)?|it)\b", 86),
     _rule("about", r"\bwho(?:'s|\s+is)\s+behind\s+"

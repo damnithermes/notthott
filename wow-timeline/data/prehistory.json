@@ -1,0 +1,41 @@
+{
+  "kind": "prehistory",
+  "notes": [
+    "Nodes before the first export this tree holds (1.60.1.69913). Each node carries one mark: `measured here` when this tree can re-derive the fact, `reported by <source>` when a named source states it and this tree cannot, or `no data` with a reason when no source states it at all.",
+    "A reported date is the source's own wording — ForeverDiff names the day it first pulled a build from Blizzard's CDN, because Blizzard publishes no release date for these clients. It is printed as reported, never as this tree's measurement.",
+    "No node here is a diff. A build this tree did not export has no table to compare, so it can be dated and described but not measured."
+  ],
+  "nodes": [
+    {
+      "id": "branch-before-69407",
+      "date": null,
+      "version": "1.60.1",
+      "label": "Before 69407: unrecorded",
+      "mark": "no data",
+      "source": "",
+      "reason": "No source this tree reads dates a 1.60.1 build before 1.60.1.69407, and the 1.60 branch's earlier builds were never listed with identifiers. A node here would be invention, so this one states the gap instead.",
+      "text": "The 1.60.1 branch existed before 69407 — the encrypted development builds were already being tracked — but none of them can be placed on this spine with a date that a source states."
+    },
+    {
+      "id": "69407",
+      "date": "2026-08-20",
+      "version": "1.60.1.69407",
+      "label": "1.60.1.69407 appears, then is withdrawn",
+      "mark": "reported by Icy Veins",
+      "source": "https://icy-veins.com/wow-classic/news/wow-classics-camelot-build-hit-a-china-only-product-then-vanished",
+      "text": "Build 69407 appeared on the vendor product wowdev2 on 20 August 2026 and, two hours later, became the first publicly recorded version for wownev12, a product aimed at China. Roughly fifteen hours after it first appeared it was removed from wownev12; the TACT product and its CDN routes stayed registered, and wowdev2 still carried the build.",
+      "measured": "This tree checked wago.tools on 2026-12-04: it answers HTTP 400 for an export of 1.60.1.69407, and 200 for 1.60.1.69876. So there is no table export here to diff, and the node rests on the report, not on our own measurement.",
+      "reason": "The build's table bodies were never publicly exported — its encryption was never broken for a per-build export this tree could read — so no diff can be claimed. It stays on the spine because a build that appeared and was withdrawn is part of 'what changed, when'."
+    },
+    {
+      "id": "69876",
+      "date": "2026-09-16",
+      "version": "1.60.1.69876",
+      "label": "The earliest build any source dates",
+      "mark": "reported by ForeverDiff",
+      "source": "https://foreverdiff.com/builds/1.60.1.69876/",
+      "text": "ForeverDiff's build list begins at 1.60.1.69876, first seen on 16 September 2026. No export of it is cached here, and ForeverDiff's own comparison is against the build before it, not against anything this tree holds.",
+      "reason": "No export of 69876 is cached, so it is dated and named, and nothing about its contents is claimed."
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "baseline": true,
+  "build": "1.60.1.69913",
+  "build_id": 69913,
+  "diff_from": null,
+  "kind": "ledger",
+  "notes": [
+    "stamp is the export's own fetch date, recorded in source.json; this build records no release date",
+    "no earlier export is cached: this build is the baseline, not a patch with no changes"
+  ],
+  "source": {
+    "fetched": "2026-12-04",
+    "kind": "export",
+    "product": "wowf",
+    "tables": {
+      "Item": "569fba47e2a8b088e30781007ce48012e3aa7e63969827f4e812d5a74e4e435a",
+      "ItemSparse": "4c55ab1bc0c00da8211418be367d7a9d7e2df98344668ac4d6dd86e021df0819",
+      "QuestXP": "1513f3f2646ae0b33b79de6219614792f0dbc050bb5bd76c1c4f0fce668a86fd",
+      "SpellEffect": "f08c0780f920f41f84b6d6d13ada78db59a4c5ae8ca369c8bee3ab7642af41c1",
+      "SpellName": "ede393ee7dd2d8a7e9bacbf4f14a32a88ded7f67ba08b33d564e931a352773ab",
+      "SpellReagents": "7cf4e681e62d8ac5e4514b7411587fec98b940e2d6b365645c1da198a2c3ce1b"
+    },
+    "url": "https://wago.tools/db2/{table}/csv?build=1.60.1.69913"
+  },
+  "stamp": "2026-12-04",
+  "tables": [],
+  "tables_not_compared": [],
+  "tables_present": [
+    "Item",
+    "ItemSparse",
+    "QuestXP",
+    "SpellEffect",
+    "SpellName",
+    "SpellReagents"
+  ],
+  "version": "1.60.1"
+}

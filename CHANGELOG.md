@@ -71,7 +71,15 @@ reputation table (a state-contract change).
   `not public` lands in `unreadable`, and a second run over the same cache is
   byte-identical. `wow_read_build.py --tables` rebuilds one group and leaves the
   rest stamped with the evidence they were built from.
-
+- **Patch timeline module (`wow-timeline`) and its page (`/timeline`, schema
+  `timeline-page`).** A build's ledger is computed from two per-build client
+  exports — rows added, removed and changed with the columns that moved, capped
+  per kind with the cap and the full counts travelling together — and the
+  document assembles every committed ledger, the hand-written pre-history and the
+  hotfix snapshots. No model call and no clock: every date is the export's own
+  stamp, every sentence is a template over the counts, and `--check` rebuilds in
+  a temp dir and compares bytes. The page carries all of it with JavaScript off;
+  `static/timeline.js` only dims far nodes and moves the readout.
 - **NPC pages (`/npc/<id>`, schema `npc-page`).** The other half of every drop
   and quest link: identity from `r_npcs` plus the KB's `npcs` row (level, title,
   elite flag, faction, friendly side, zone), loot and vendor stock read from

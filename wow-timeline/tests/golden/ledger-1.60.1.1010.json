@@ -1,0 +1,278 @@
+{
+  "baseline": false,
+  "build": "1.60.1.1010",
+  "build_id": 1010,
+  "diff_from": "1.60.1.1000",
+  "kind": "ledger",
+  "notes": [
+    "stamp is the export's own fetch date, recorded in source.json; this build records no release date",
+    "a change row lists at most 8 rows per kind per table and 6 columns per row; each table's counts are the full totals"
+  ],
+  "source": {
+    "fetched": "2026-02-03",
+    "kind": "export",
+    "product": "wowf",
+    "tables": {
+      "Item": "ce04a02caf084143755009a3457c4742bd89400dbcb94f94c43bed25e58b06e4",
+      "ItemSparse": "0b0027613d755f382ad7519c7f01fc3716f6496ea108ba9c1765b308b936e65a",
+      "QuestXP": "a93b636e20bee6e2820d3c264a1b30e616baf218bd0f2f4e6fd8b848fa3ff97a"
+    },
+    "url": "https://example.invalid/db2/{table}/csv?build=1.60.1.1010"
+  },
+  "stamp": "2026-02-03",
+  "tables": [
+    {
+      "cap": {
+        "columns_per_row": 6,
+        "per_kind": 8
+      },
+      "columns_added": [
+        "Bonding"
+      ],
+      "columns_compared": 3,
+      "columns_removed": [],
+      "counts": {
+        "added": 1,
+        "changed": 1,
+        "removed": 1
+      },
+      "listed": {
+        "added": 1,
+        "changed": 1,
+        "removed": 1
+      },
+      "renamed": 0,
+      "rows": [
+        {
+          "columns": [
+            "IconFileDataID"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "IconFileDataID": [
+              "200",
+              "250"
+            ]
+          },
+          "id": "20",
+          "kind": "changed",
+          "label": "4"
+        },
+        {
+          "id": "30",
+          "kind": "removed",
+          "label": "4"
+        },
+        {
+          "id": "50",
+          "kind": "added",
+          "label": "4"
+        }
+      ],
+      "table": "Item"
+    },
+    {
+      "cap": {
+        "columns_per_row": 6,
+        "per_kind": 8
+      },
+      "columns_added": [],
+      "columns_compared": 4,
+      "columns_removed": [],
+      "counts": {
+        "added": 1,
+        "changed": 11,
+        "removed": 1
+      },
+      "listed": {
+        "added": 1,
+        "changed": 8,
+        "removed": 1
+      },
+      "renamed": 1,
+      "rows": [
+        {
+          "columns": [
+            "Display_lang"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "Display_lang": [
+              "Ardent Custodian",
+              "Ardent Custodian of the Vale"
+            ]
+          },
+          "id": "100",
+          "kind": "changed",
+          "label": "Ardent Custodian of the Vale"
+        },
+        {
+          "columns": [
+            "OverallQualityID"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "OverallQualityID": [
+              "1",
+              "2"
+            ]
+          },
+          "id": "101",
+          "kind": "changed",
+          "label": "Copper Cog"
+        },
+        {
+          "columns": [
+            "OverallQualityID"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "OverallQualityID": [
+              "2",
+              "3"
+            ]
+          },
+          "id": "102",
+          "kind": "changed",
+          "label": "Silver Spring"
+        },
+        {
+          "columns": [
+            "OverallQualityID"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "OverallQualityID": [
+              "1",
+              "2"
+            ]
+          },
+          "id": "103",
+          "kind": "changed",
+          "label": "Bronze Buckle"
+        },
+        {
+          "columns": [
+            "OverallQualityID"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "OverallQualityID": [
+              "1",
+              "2"
+            ]
+          },
+          "id": "104",
+          "kind": "changed",
+          "label": "Iron Ingot"
+        },
+        {
+          "columns": [
+            "OverallQualityID"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "OverallQualityID": [
+              "1",
+              "2"
+            ]
+          },
+          "id": "105",
+          "kind": "changed",
+          "label": "Steel Rivet"
+        },
+        {
+          "columns": [
+            "OverallQualityID"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "OverallQualityID": [
+              "1",
+              "2"
+            ]
+          },
+          "id": "106",
+          "kind": "changed",
+          "label": "Tin Whisker"
+        },
+        {
+          "columns": [
+            "OverallQualityID"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "OverallQualityID": [
+              "1",
+              "2"
+            ]
+          },
+          "id": "107",
+          "kind": "changed",
+          "label": "Lead Weight"
+        },
+        {
+          "id": "111",
+          "kind": "removed",
+          "label": "Cobalt Ring"
+        },
+        {
+          "id": "112",
+          "kind": "added",
+          "label": "Épée brisée"
+        }
+      ],
+      "table": "ItemSparse"
+    },
+    {
+      "cap": {
+        "columns_per_row": 6,
+        "per_kind": 8
+      },
+      "columns_added": [],
+      "columns_compared": 3,
+      "columns_removed": [],
+      "counts": {
+        "added": 1,
+        "changed": 1,
+        "removed": 0
+      },
+      "listed": {
+        "added": 1,
+        "changed": 1,
+        "removed": 0
+      },
+      "renamed": 0,
+      "rows": [
+        {
+          "columns": [
+            "Difficulty_1"
+          ],
+          "columns_moved": 1,
+          "delta": {
+            "Difficulty_1": [
+              "45",
+              "50"
+            ]
+          },
+          "id": "2",
+          "kind": "changed",
+          "label": "15"
+        },
+        {
+          "id": "3",
+          "kind": "added",
+          "label": "20"
+        }
+      ],
+      "table": "QuestXP"
+    }
+  ],
+  "tables_not_compared": [],
+  "tables_present": [
+    "Item",
+    "ItemSparse",
+    "QuestXP"
+  ],
+  "version": "1.60.1"
+}
