@@ -1,0 +1,55 @@
+# The thanks page's words. The names, links and what we owe each one are
+# ATTRIBUTION.md's; this file only holds the prose around them, so the page is
+# never a second place to maintain a credit. Section ids are the ledger's page
+# sections, in the order the ledger names them.
+
+title = "Thanks"
+subhead = "the people and projects this site is built on"
+
+intro_title = "What this page owes"
+intro = """
+Every number this site shows came from somebody else's work: a client file, a
+community table, a page somebody took the time to write. Some of it we are
+licensed to use. Some of it we only learned from. The ledger is
+ATTRIBUTION.md; this page is the ledger's human face, rendered from it at build
+time so the two cannot drift apart.
+"""
+
+closing_title = "How to get on it"
+closing = """
+This list is not closed, and getting on it does not take a licence. Three things
+put a name on it. File a gap: something the site answers wrongly, or cannot
+answer at all. Send a real question, one you would actually ask, because the site
+is built from the questions people bring it. Contribute a case: an item, a quest,
+a character state that makes an answer better than it was.
+
+A refusal is a valid outcome. If someone would rather not be credited, the row
+changes and the thanks stand. Being thanked for a refusal is not a contradiction
+— it is the ledger working.
+"""
+
+[[sections]]
+id = "data"
+title = "The data"
+intro = """
+Tables, mirrors and pages. Each is somebody's weekend or somebody's job, and
+every number here that did not come out of the installed game came through one of
+them.
+"""
+
+[[sections]]
+id = "tools"
+title = "The tools"
+intro = """
+Code that reads Blizzard's formats, so nobody here had to invent the reading.
+Some of it is vendored and shipped in this tree; some of it was only read.
+"""
+
+[[sections]]
+id = "design"
+title = "The design debts"
+intro = """
+Not licences. Designs we took and did not invent: the shape of a page, the habit
+of a scroll, the tone of a history. Credited by hand, because nobody obliged us
+to.
+"""
