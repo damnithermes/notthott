@@ -175,6 +175,11 @@ INTENTS = (
            route="/about", slots=(), kind="query",
            examples=("who made this", "who runs notthott",
                      "who runs this site", "who's behind this")),
+    Intent(name="thanks",
+           capability="who made this possible, and how does something get on that list",
+           route="/thanks", slots=(), kind="query",
+           examples=("who made this possible", "thanks", "credits",
+                     "how does something get on that list")),
     Intent(name="dump_upload", capability="upload a Notthott.bot Addon dump, see your characters",
            route="/upload", slots=(), kind="action",
            examples=("upload my dump", "import my addon dump")),
@@ -281,6 +286,16 @@ RULES = (
                    r"(?:this|it|the\s+site|notthott(?:\.?bot)?)\b", 86),
     _rule("about", r"\babout\s+(?:this\s+site|the\s+site|notthott(?:\.?bot)?)\b", 86),
     _rule("about", r"^about$", 86),
+    # The ledger's page is a courtesy question about the site's debts, not about
+    # the person running it. "who made this possible" also fits `about`'s
+    # "who made this" template, so this phrasing has to outrank it: the visitor
+    # asked who is owed, and the operator's page is not the answer to that.
+    _rule("thanks", r"\bwho\s+made\s+this\s+possible\b", 88),
+    _rule("thanks", r"\bwho\s+(?:do|should)\s+(?:i|we)\s+thank\b", 88),
+    _rule("thanks", r"\bhow\s+does\s+(?:something|a\s+project|someone)\s+get\s+"
+                    r"(?:on|onto|into)\s+(?:that|this|the)\s+list\b", 88),
+    _rule("thanks", r"\bthank[-\s]?you\s+page\b", 86),
+    _rule("thanks", r"^(?:thanks|credits|acknowledgements?)$", 86),
     # Installing the addon is support for our own tool, not a fact about the
     # game, so it is the one ask that has a page instead of the menu. The cue
     # has to be the addon itself: "import my addon dump" is still the upload,

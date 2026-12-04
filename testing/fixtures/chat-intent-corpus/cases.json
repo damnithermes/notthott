@@ -647,6 +647,28 @@
       "why": "The named-site phrasing the about page exists for. It must not fall through to a bare-name ambiguity between an item and a quest."
     },
     {
+      "id": "route-thanks-who-made-this-possible",
+      "q": "who made this possible",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "thanks",
+        "slots": {}
+      },
+      "why": "`who made this` is the operator's page; `who made this possible` is the ledger's. Both fit the same words, so the longer phrasing has to outrank the shorter one or the visitor asking who is owed lands on the about page."
+    },
+    {
+      "id": "route-thanks-credits",
+      "q": "credits",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "thanks",
+        "slots": {}
+      },
+      "why": "The page's own name is the whole question. A bare `credits` must reach /thanks, not the menu."
+    },
+    {
       "id": "state-ambiguous-item-vs-quest",
       "q": "thunderfury",
       "group": "failure-state",
