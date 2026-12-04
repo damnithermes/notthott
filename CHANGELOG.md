@@ -11,6 +11,17 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The worker-lane contract, and a check that reads the board.**
+  `CONTRIBUTING.md` states how parallel cards share one repository: one card,
+  one branch, one worktree cut from the base the card names; a declared `Owns:`
+  set; no branch stacked on another lane's branch; no worker merging to `main`;
+  and the primary checkout is never a worker's workspace. Every new card body
+  carries six header lines — lane, base, paths owned, the capability it extends,
+  the gates, the evidence — so a card that duplicates existing work is visible
+  before it is dispatched rather than after it is rebuilt. `testing/card_contract.py`
+  audits the live board (`--board`) for two live cards owning one path or a card
+  pointed at the primary checkout, with nine canaries under `--self-test`. Its
+  first run against the real board found two cards given the primary checkout.
 - **The client build watcher: one GET decides, the diff decides promotion.**
   `wow-sync/router/scripts/client_build_probe.py` asks
   `https://us.version.battle.net/v2/products/wowf/versions` for the current

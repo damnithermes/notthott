@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""card_contract.py — the worker-lane contract, checked instead of remembered.
+
+`CONTRIBUTING.md` says every card declares its lane, its base, the paths it owns
+and the capability it extends. Prose does not enforce that; two workers on one
+path do not notice each other until one pushes. This script is the check.
+
+Three modes:
+
+    python3 testing/card_contract.py --board      # audit the live kanban board
+    python3 testing/card_contract.py CARD.md      # audit one card body from a file
+    python3 testing/card_contract.py --self-test   # canaries: prove the audit bites
+
+Two findings are hard failures, because they cost a tree rather than a ticket:
+
+* **a card pointed at the primary checkout** — the dispatcher can hand a card the
+  working copy the owner is reading, and two lanes then interleave edits in it;
+* **two live cards owning the same path** — a shared file is a split card, and
+  the later card is what gets re-scoped.
+
+A card missing the template lines is reported as a warning, not a failure: the
+rules arrived after those cards did. They are warned so the board can be brought
+up to the contract instead of quietly exempting itself.
+
+Standard library only, no network, no writes.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+# The lines a card body must carry. `Lane` decides whether the rest are mandatory.
+TEMPLATE_FIELDS = ("Lane", "Base", "Owns", "Existing capability", "Gates", "Evidence")
+LANES = ("analysis", "premise", "implementation", "docs", "integration")
+READ_ONLY_LANES = ("analysis", "premise")
+# Board columns where a worker may still be writing.
+LIVE_STATUSES = ("ready", "running", "todo", "blocked", "review")
+
+
+def parse_body(body: str) -> dict:
+    """The template lines at the top of a card body, by name.
+
+    Only the first occurrence counts: a body that quotes the template later (a
+    card explaining this very contract) must not shadow its own header.
+    """
+    fields: dict[str, str] = {}
+    for line in (body or "").splitlines():
+        stripped = line.strip()
+        if not stripped or ":" not in stripped:
+            continue
+        name, _, value = stripped.partition(":")
+        name = name.strip()
+        if name in TEMPLATE_FIELDS and name not in fields:
+            fields[name] = value.strip()
+    return fields
+
+
+def missing_fields(fields: dict) -> list[str]:
+    return [name for name in TEMPLATE_FIELDS if name not in fields]
+
+
+def normalize_owns(value: str) -> list[str]:
+    """`Owns:` as a list of path prefixes. "-" means the lane owns nothing."""
+    value = (value or "").strip()
+    if value in ("", "-"):
+        return []
+    return [part.strip().rstrip("/") for part in value.split(",") if part.strip()]
+
+
+def paths_overlap(a: str, b: str) -> bool:
+    """Two owned paths collide when either contains the other, or either glob
+    matches the other literally. A directory prefix is the usual case."""
+    a, b = a.strip("/"), b.strip("/")
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if a.startswith(b + "/") or b.startswith(a + "/"):
+        return True
+    if ("*" in a or "?" in a) and fnmatch.fnmatch(b, a):
+        return True
+    if ("*" in b or "?" in b) and fnmatch.fnmatch(a, b):
+        return True
+    return False
+
+
+def repo_root() -> Path:
+    """The primary checkout, as git lists it.
+
+    Run from a lane worktree, `--show-toplevel` names the worktree; the primary
+    checkout is the first entry in `git worktree list --porcelain`, which is the
+    one a card must never be handed. Falls back to this file's tree.
+    """
+    here = Path(__file__).resolve().parent
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(here), "worktree", "list", "--porcelain"],
+            capture_output=True, text=True, check=True,
+        )
+        for line in out.stdout.splitlines():
+            if line.startswith("worktree "):
+                return Path(line[len("worktree "):].strip()).resolve()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        pass
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(here), "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True, check=True,
+        )
+        return Path(out.stdout.strip()).resolve()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return here.parent.resolve()
+
+
+def audit(cards: list[dict], primary: Path | None = None) -> dict:
+    """Audit card rows. Returns {"fail": [...], "warn": [...]}.
+
+    A card row is `{id, title, status, body, workspace_kind, workspace_path}`.
+    Pure: no database, no filesystem beyond resolving `primary`.
+    """
+    primary = (primary or repo_root()).resolve()
+    fail: list[dict] = []
+    warn: list[dict] = []
+    live = [c for c in cards if (c.get("status") or "") in LIVE_STATUSES]
+
+    for card in live:
+        cid = card.get("id") or "?"
+        fields = parse_body(card.get("body") or "")
+        lane = (fields.get("Lane") or "").split("|")[0].split()[0].lower() if fields.get("Lane") else ""
+
+        # A worker handed the primary checkout edits the tree the owner reads.
+        kind = (card.get("workspace_kind") or "").strip()
+        path = (card.get("workspace_path") or "").strip()
+        if kind == "dir" and path:
+            try:
+                resolved = Path(os.path.expanduser(path)).resolve()
+            except OSError:
+                resolved = None
+            if resolved is not None and resolved == primary:
+                fail.append({
+                    "kind": "primary-checkout", "id": cid,
+                    "detail": f"{cid} is given the primary checkout as its workspace",
+                })
+
+        absent = missing_fields(fields)
+        if absent:
+            warn.append({
+                "kind": "untemplated", "id": cid,
+                "detail": f"{cid} is missing {', '.join(absent)}",
+            })
+            continue
+
+        if lane and lane not in LANES:
+            fail.append({
+                "kind": "bad-lane", "id": cid,
+                "detail": f"{cid} declares Lane: {lane}, which is not one of {', '.join(LANES)}",
+            })
+            continue
+
+        owns = normalize_owns(fields.get("Owns", ""))
+        if lane in READ_ONLY_LANES and owns:
+            fail.append({
+                "kind": "readonly-writes", "id": cid,
+                "detail": f"{cid} is a {lane} lane but owns {', '.join(owns)}",
+            })
+        if lane == "implementation" and not owns:
+            fail.append({
+                "kind": "unowned-implementation", "id": cid,
+                "detail": f"{cid} is an implementation lane with no owned path",
+            })
+
+    # Shared lanes: compare every live card that declares ownership.
+    owned = [
+        (c.get("id") or "?", normalize_owns(parse_body(c.get("body") or "").get("Owns", "")))
+        for c in live
+    ]
+    owned = [(cid, paths) for cid, paths in owned if paths]
+    for i in range(len(owned)):
+        for j in range(i + 1, len(owned)):
+            (a_id, a_paths), (b_id, b_paths) = owned[i], owned[j]
+            shared = sorted({
+                f"{a} with {b}"
+                for a in a_paths for b in b_paths if paths_overlap(a, b)
+            })
+            if shared:
+                fail.append({
+                    "kind": "shared-lane", "ids": [a_id, b_id],
+                    "detail": f"{a_id} and {b_id} both own {shared[0]}",
+                })
+
+    return {"fail": fail, "warn": warn}
+
+
+def card_row_from_file(path: Path) -> dict:
+    return {
+        "id": path.stem, "title": path.stem, "status": "ready",
+        "body": path.read_text(encoding="utf-8"),
+        "workspace_kind": "", "workspace_path": "",
+    }
+
+
+def board_rows() -> list[dict]:
+    db = os.environ.get("HERMES_KANBAN_DB") or str(Path.home() / ".hermes" / "kanban.db")
+    if not Path(db).exists():
+        raise SystemExit(f"no board at {db}; set HERMES_KANBAN_DB")
+    placeholders = ",".join("?" for _ in LIVE_STATUSES)
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        con.row_factory = sqlite3.Row
+        rows = con.execute(
+            "SELECT id, title, status, body, workspace_kind, workspace_path "
+            f"FROM tasks WHERE status IN ({placeholders})",
+            LIVE_STATUSES,
+        ).fetchall()
+    finally:
+        con.close()
+    return [dict(row) for row in rows]
+
+
+def report(result: dict, source: str) -> int:
+    for item in result["fail"]:
+        print(f"FAIL {item['kind']}: {item['detail']}")
+    for item in result["warn"]:
+        print(f"warn {item['kind']}: {item['detail']}")
+    if not result["fail"] and not result["warn"]:
+        print(f"PASS — every live card on {source} follows the lane contract")
+    elif not result["fail"]:
+        print(f"PASS with {len(result['warn'])} untemplated card(s) — no lane collision")
+    else:
+        print(f"FAIL — {len(result['fail'])} contract failure(s)")
+    return 1 if result["fail"] else 0
+
+
+GOOD = """Lane: implementation
+Base: origin/main @ 01c525e
+Owns: wow-chat/view.py, testing/fixtures/chat-intent-corpus/
+Existing capability: wow-chat/view.py (the item block) — grepped item, SCHEMAS, CAPABILITIES
+Gates: python3 testing/chat_gates.py, python3 testing/capability_gate.py
+Evidence: the rendered /item/868 page and chat_gates output
+"""
+
+CLEAN_SECOND = """Lane: docs
+Base: origin/main @ 01c525e
+Owns: CONTRIBUTING.md
+Existing capability: none — grepped worker, lane, worktree
+Gates: python3 testing/docs_gate.py
+Evidence: the section in CONTRIBUTING.md
+"""
+
+
+def self_test() -> int:
+    """Canaries: each check must fire on a planted violation, and a clean pair
+    must produce nothing. A check that stops firing fails here before it stops
+    protecting a tree."""
+    primary = Path("/srv/primary")  # synthetic: never resolved against the host
+    clean = [
+        {"id": "t_clean1", "status": "running", "body": GOOD,
+         "workspace_kind": "dir", "workspace_path": str(primary / ".worktrees" / "t_clean1")},
+        {"id": "t_clean2", "status": "ready", "body": CLEAN_SECOND,
+         "workspace_kind": "dir", "workspace_path": str(primary / ".worktrees" / "t_clean2")},
+    ]
+    result = audit(clean, primary=primary)
+    assert result["fail"] == [], f"clean pair reported failures: {result['fail']}"
+    assert result["warn"] == [], f"clean pair reported warnings: {result['warn']}"
+
+    cases = []
+
+    at_root = [{"id": "t_root", "status": "running", "body": GOOD,
+                "workspace_kind": "dir", "workspace_path": str(primary)}]
+    cases.append(("primary-checkout", at_root,
+                  lambda r: any(f["kind"] == "primary-checkout" for f in r["fail"])))
+
+    shared = [
+        {"id": "t_a", "status": "running", "body": GOOD,
+         "workspace_kind": "dir", "workspace_path": "/elsewhere/a"},
+        {"id": "t_b", "status": "ready",
+         "body": GOOD.replace("wow-chat/view.py", "wow-chat/view.py"),
+         "workspace_kind": "dir", "workspace_path": "/elsewhere/b"},
+    ]
+    cases.append(("shared-lane", shared,
+                  lambda r: any(f["kind"] == "shared-lane" for f in r["fail"])))
+
+    nested = [
+        {"id": "t_c", "status": "running", "body": GOOD,
+         "workspace_kind": "dir", "workspace_path": "/elsewhere/c"},
+        {"id": "t_d", "status": "ready",
+         "body": GOOD.replace("wow-chat/view.py", "wow-chat/"),
+         "workspace_kind": "dir", "workspace_path": "/elsewhere/d"},
+    ]
+    cases.append(("shared-lane via prefix", nested,
+                  lambda r: any(f["kind"] == "shared-lane" for f in r["fail"])))
+
+    untemplated = [{"id": "t_bare", "status": "ready", "body": "do the thing",
+                    "workspace_kind": "scratch", "workspace_path": ""}]
+    cases.append(("untemplated", untemplated,
+                  lambda r: any(w["kind"] == "untemplated" for w in r["warn"])))
+
+    readonly = [{"id": "t_ro", "status": "ready",
+                 "body": GOOD.replace("Lane: implementation", "Lane: analysis"),
+                 "workspace_kind": "scratch", "workspace_path": ""}]
+    cases.append(("readonly-writes", readonly,
+                  lambda r: any(f["kind"] == "readonly-writes" for f in r["fail"])))
+
+    unowned = [{"id": "t_no", "status": "ready",
+                "body": GOOD.replace("Owns: wow-chat/view.py, testing/fixtures/chat-intent-corpus/",
+                                     "Owns: -"),
+                "workspace_kind": "scratch", "workspace_path": ""}]
+    cases.append(("unowned-implementation", unowned,
+                  lambda r: any(f["kind"] == "unowned-implementation" for f in r["fail"])))
+
+    bad_lane = [{"id": "t_lane", "status": "ready",
+                 "body": GOOD.replace("Lane: implementation", "Lane: whatever"),
+                 "workspace_kind": "scratch", "workspace_path": ""}]
+    cases.append(("bad-lane", bad_lane,
+                  lambda r: any(f["kind"] == "bad-lane" for f in r["fail"])))
+
+    # A done card is history, not a lane: it must not fail the audit.
+    closed = [{"id": "t_done", "status": "done", "body": "no template at all",
+               "workspace_kind": "dir", "workspace_path": str(primary)}]
+    cases.append(("closed cards are exempt", closed, lambda r: r["fail"] == [] and r["warn"] == []))
+
+    for name, cards, predicate in cases:
+        result = audit(cards, primary=primary)
+        if not predicate(result):
+            print(f"FAIL canary {name!r} did not fire: {json.dumps(result)}")
+            return 1
+        print(f"ok   canary {name}")
+
+    # Two non-overlapping implementation cards must not be reported as sharing.
+    separate = [
+        {"id": "t_x", "status": "running", "body": GOOD,
+         "workspace_kind": "scratch", "workspace_path": ""},
+        {"id": "t_y", "status": "running",
+         "body": GOOD.replace("Owns: wow-chat/view.py, testing/fixtures/chat-intent-corpus/",
+                              "Owns: wow-sync/databases/"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+    ]
+    result = audit(separate, primary=primary)
+    if result["fail"]:
+        print(f"FAIL canary separate lanes: {json.dumps(result)}")
+        return 1
+    print("ok   canary separate lanes")
+
+    print(f"PASS — {len(cases) + 1} canaries")
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if "--self-test" in argv:
+        return self_test()
+    if "--board" in argv:
+        return report(audit(board_rows()), "the live board")
+    paths = [a for a in argv[1:] if not a.startswith("-")]
+    if not paths:
+        print(__doc__)
+        return 2
+    worst = 0
+    for name in paths:
+        worst |= report(audit([card_row_from_file(Path(name))]), name)
+    return worst
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

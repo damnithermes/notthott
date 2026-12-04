@@ -106,6 +106,15 @@ jobs:
           python testing/vendor_gate.py --self-test
           python testing/vendor_gate.py
 
+      # Worker lanes: a card declares its lane, base and owned paths, and no two
+      # live cards may own the same one. CI cannot see a kanban board, so it runs
+      # the canaries: each planted violation (a card pointed at the primary
+      # checkout, two cards sharing a path, a read-only lane that owns files)
+      # must be caught, or the audit has stopped protecting a tree.
+      - name: "Card contract: one lane per path"
+        run: |
+          python testing/card_contract.py --self-test
+
       # The stress suite replays a pinned snapshot and a pinned recipe index
       # through the real report CLI: two runs must be byte-identical, every
       # refusal must exit 3 with a named code and no traceback, the document's

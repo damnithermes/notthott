@@ -46,6 +46,67 @@ used; this file covers how the repository is run.
   green PR sits unanswered for a week, that is a bug in this project, not in the
   contribution.
 
+## Worker lanes
+
+Cards run in parallel on one machine against one repository. A lane is the set of
+paths one worker owns while it works. These rules exist because parallel lanes
+without them produce one thing reliably: a tree nobody can explain. Stale
+branches, two workers interleaving edits in one checkout, a fix rebuilt hours
+after it merged.
+
+- **One card, one branch, one worktree.** A worker cuts a worktree
+  (`.worktrees/<card-id>`, or a scratch dir outside the tree) from the base its
+  card names, fetches, and confirms `git log -1` before touching anything. The
+  primary checkout is never a worker's workspace: it belongs to the owner and to
+  whatever they are reading, and it is frequently parked on a stale branch. A
+  grep against it answers a question about last week.
+- **Every card declares what it owns.** One `Owns:` line: comma-separated paths
+  or directory prefixes. Read-only lanes declare `Owns: -`. Two live cards with
+  overlapping ownership is a collision, not a coincidence — the later one is
+  re-scoped or gated behind the earlier one. A shared file is the signal to split
+  the card, not to take turns.
+- **A lane never walks on another lane's branch.** No rebasing, force-pushing or
+  resetting a branch this card did not create. If a card needs an unmerged
+  change, it is gated by a parent card link, never by stacking on that branch.
+  Stacked branches also die at the squash merge: rebasing three of them through
+  one merge is where conflicts get resolved by whoever pushes last.
+- **`main` takes squash merges, so branches are disposable.** A branch older than
+  one merge is behind by construction. Rebase onto `origin/main`, re-run the
+  gates, push with `--force-with-lease`, then open the PR. A branch that cannot
+  rebase cleanly is re-cut, not patched through conflicts.
+- **One integrator.** Workers open PRs. They do not merge, not even a green one,
+  and they do not push to `main`. Merging is the owner's job, or one named
+  integration card's: a single writer on the trunk.
+- **Before building, find the wheel.** A card that proposes a new module, script,
+  gate or data source names the thing that already does that job, or the greps
+  that found nothing. Reinvention is not caught by review, because a second
+  implementation looks correct on its own; it is caught before the card exists.
+
+## The card template
+
+Every card body carries these lines once, at the top, before any prose:
+
+```
+Lane: analysis | premise | implementation | docs | integration
+Base: origin/main @ <sha>
+Owns: wow-chat/view.py, testing/fixtures/    (or "-" for read-only lanes)
+Existing capability: <path this extends> | none — grepped <terms>
+Gates: <exact commands the handoff must show green>
+Evidence: <the one artefact that proves it: PR, page, gate output>
+```
+
+`Lane` says whether the card may write at all: `analysis` and `premise` are
+read-only, `implementation` writes inside its `Owns` set, `docs` writes documents
+only, `integration` merges. `Base` is the revision the worker must confirm it
+materialised from — the dispatcher cuts a worktree from the repo's current HEAD,
+not from the base the card names. `Existing capability` is the line that stops a
+card from paying for work twice. `Evidence` is what the handoff must contain; a
+card without it closes on a claim.
+
+`python3 testing/card_contract.py --board` audits the live board against this
+template and refuses overlapping lanes and any card pointed at the primary
+checkout. `--self-test` proves the audit still catches planted violations.
+
 ## Gates
 
 CI must pass all of these on Linux. Windows and macOS are unsupported — the
@@ -64,6 +125,7 @@ gates do not run there, so a change that breaks them is not caught.
 | No hardcoded scope | `no_hardcode.py --self-test` and `no_hardcode.py` | a literal market/player value baked into a script |
 | Portability | `python3 testing/portability.py` | a literal home path, a CRLF artifact, a cross-module `router/` path |
 | Vendoring | `python3 testing/vendor_gate.py` | a file under `vendor/` with no manifest entry, a wrong hash, or a licence this tree cannot carry |
+| Card contract | `python3 testing/card_contract.py --self-test` | a card audit that stops catching a shared lane or a card pointed at the primary checkout |
 
 A new gate arrives with a canary that fails when the gate is blinded. A gate
 without a canary is decoration.
