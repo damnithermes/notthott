@@ -1,0 +1,58 @@
+/* Pico 2.1.1 -> the 2006 theme. Everything here exists because Pico is under
+   the page: element rules that out-specify the theme, spacing the theme does
+   not want, and the search control's icon chrome. Nothing here adds a look of
+   its own. */
+
+/* Pico pads <main> by --pico-block-spacing-vertical; the layout owns spacing. */
+.page { padding: 0; }
+
+/* Pico reads role=search as a pill *group*: radius on the container and both
+   ends, a 40px icon gutter, and 2rem horizontal padding on the button. */
+[role="search"] { --pico-border-radius: 0; }
+[role="search"] > :first-child {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+[role="search"] > :last-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+/* Pico pads every li and turns every link into a block nav item inside an
+   aside — its sidebar pattern. The chat is a column, not a nav. */
+.msg--answer { padding: 0; }
+.chat a { display: inline; margin: 0; padding: 0; }
+
+/* Pico's block spacing: sections and forms carry a bottom margin the layout
+   does not want, and figcaption/footer have their own padding and margins. */
+.results-block { margin-bottom: 0; }
+.comments { margin-bottom: 0; }
+.composer { margin-bottom: 0; }
+.zone-map figcaption { padding: 0; }
+.comment header { margin-top: 0; padding-top: 0; }
+.comment footer { margin: 0; padding: 0; }
+.composer button { font-size: 13px; margin-bottom: 0; width: auto; }
+
+/* Pico hardcodes an input height from its own 1rem/0.75rem spacing scale, and
+   pads textarea margins. A 13px dense theme has to put both back. */
+input[type="search"] {
+  height: auto;
+  padding: 3px 5px;
+  padding-inline-start: 5px !important;
+  border-radius: 0;
+  background-image: none !important;
+}
+textarea { margin-bottom: 0; }
+
+/* Pico's submit button is a pill with primary colours at higher specificity. */
+form.search button[type="submit"] {
+  font-size: 13px;
+  border-radius: 0;
+  background-color: #e9e9e9;
+  border-color: #8f8f8f;
+  color: var(--ink);
+}
+form.search button[type="submit"]:hover {
+  background-color: #dedede;
+  border-color: #8f8f8f;
+  color: var(--ink);
+}
