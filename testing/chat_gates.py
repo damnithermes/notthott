@@ -4351,7 +4351,8 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-chattrim"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "server.py",
-               "    return lines[-CHAT_TURN_CAP:]", "    return lines[-1:]")
+               "    for line in list(lines)[-CHAT_TURN_CAP:]:",
+               "    for line in list(lines)[-1:]:")
         code, output = _run_child(module_copy, fixture, "chat-share")
         failures += expect_red("chat-share canary", code, output, "chat-share")
 
