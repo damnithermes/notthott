@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import NoReturn
 
 import json
+import re
 import tomllib
 
 import character as character_state
@@ -770,9 +771,20 @@ def _quest_gains(document):
     return blocks
 
 
+# The client's own markup inside quest prose: `$B` is a line break, and `$n`,
+# `$c`, `$r` and `$g` stand for the reader's name, class, race and gender. The
+# page is one paragraph, so a line break becomes a space and the reader tokens
+# become the second person rather than a class or race this visitor may not be.
+CLIENT_TOKENS = {"b": " ", "n": "you", "c": "your class", "r": "your race",
+                 "g": "you"}
+_TOKEN = re.compile(r"\$([A-Za-z])")
+
+
 def _quest_text(text):
-    """Quest prose as one paragraph: the client's `$B$` is its line break."""
-    return " ".join((text or "").replace("$B$", " ").split())
+    """Quest prose as one paragraph, with the client's own markup resolved."""
+    def _sub(match):
+        return CLIENT_TOKENS.get(match.group(1).lower(), "")
+    return " ".join(_TOKEN.sub(_sub, text or "").split())
 
 
 def _quest_facts(document):
@@ -891,6 +903,12 @@ def quest_page(document):
             "The campaign merge words this objective differently. The client's "
             "wording is shown, and the merge's is recorded as stale rather than "
             "kept: \u201c" + _quest_text(stale["objective_text"]) + "\u201d")})
+    if stale.get("description") and str(facts.get("source") or "").startswith(
+            ("client/", "snapshot/")):
+        blocks.append({"kind": "notice", "text": (
+            "A lower-ranking source words this description differently. It is "
+            "not drawn, because the client's cache outranks it: \u201c"
+            + _quest_text(stale["description"]) + "\u201d")})
     blocks.extend(_quest_client_prose(document))
     objectives = document.get("objectives") or []
     if objectives:
@@ -974,21 +992,40 @@ def _quest_footer(document):
     lines.append("A turn-in fee in money is not recorded in either dataset, so "
                  "this page states no price.")
     facts = document.get("facts") or {}
-    if facts.get("client_build"):
-        attribution = header.get("client_attribution") \
-            or "Efficient Games, CC BY 4.0"
-        lines.append("Quest text, quest flags and the provided items come from "
-                     f"the client quest cache, build {facts['client_build']} "
-                     f"({attribution}). The client outranks the campaign merge; "
-                     "a merge objective wording it displaced is recorded as "
-                     "stale on the row, and the page quotes it in a notice.")
-        lines.append("A quest item the client marks as provided is an objective "
-                     "item the quest also hands over; a quest's difficulty "
-                     "bands follow the client's own level thresholds.")
+    source = facts.get("source") or ""
+    if source.startswith("client/"):
+        lines.append(
+            "Quest text, quest flags and the provided items come from the "
+            f"installed client's own quest cache, build "
+            f"{facts.get('client_build')}. The client outranks the campaign "
+            "merge; a merge objective wording it displaced is recorded as "
+            "stale on the row, and the page quotes it in a notice.")
+    elif source.startswith("snapshot/"):
+        # Every snapshot in the index is an Efficient Games export; the header's
+        # attribution describes the installed client and would be a wrong credit.
+        lines.append(
+            "Quest text, quest flags and the provided items come from a client "
+            f"quest-cache snapshot, build {facts.get('client_build')} "
+            "(Efficient Games, CC BY 4.0). It outranks the campaign merge; a "
+            "merge wording "
+            "it displaced is recorded as stale on the row and quoted in a "
+            "notice.")
+    elif source.startswith("server/"):
+        dump = source.split("/", 1)[1]
+        lines.append(
+            f"Quest text, quest flags and the provided items come from the "
+            f"Forever world database dump ({dump}), a third-party export of "
+            "the server's own table. It ranks below the client's cache, so "
+            "where they disagreed the client's text is drawn and the dump's "
+            "is recorded as stale.")
     else:
         lines.append("The client quest cache has no record for this quest, so "
                      "this page draws no description, completion text, quest "
                      "flags or provided items, and no sharable fact.")
+    if source:
+        lines.append("A quest item the client marks as provided is an objective "
+                     "item the quest also hands over; a quest's difficulty "
+                     "bands follow the client's own level thresholds.")
     if (document.get("requirements") or {}).get("items"):
         lines.append("A quest item is what the campaign merge records as "
                      "required to turn in.")

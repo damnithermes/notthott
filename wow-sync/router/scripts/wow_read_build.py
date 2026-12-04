@@ -85,15 +85,36 @@ def _load_client_facts():
     A missing index is an absence the build meta names, not a failed build: CI
     has no client cache and the read model must still serve every quest the KB
     and the merge hold.
+
+    Format 2 ranks sources (installed client, then snapshots, then the server
+    dump) and picks per field, so each record names the source that supplied it
+    and may carry the loser of a disagreement in `stale`. Format 1 had one
+    source for the whole file; it is still read so an older index does not
+    break a build.
     """
     if not QUEST_FACTS.is_file():
         return {}, {}
     document = json.loads(QUEST_FACTS.read_text(encoding='utf-8'))
     facts = {int(quest_id): entry
              for quest_id, entry in (document.get('quests') or {}).items()}
-    source = (document.get('sources') or {}).get('quests') or {}
-    return facts, {'build': source.get('build') or '',
-                   'attribution': source.get('attribution') or ''}
+    sources = document.get('sources') or {}
+    if not isinstance(sources, dict):
+        return facts, {}
+    # The file's own "client of record": the newest client/snapshot source,
+    # used only for the meta line. Each row carries its own source.
+    builds = [meta.get('build') or '' for name, meta in sources.items()
+              if name.startswith(('client/', 'snapshot/')) and meta.get('build')]
+    installed = [meta.get('build') or '' for name, meta in sources.items()
+                 if name.startswith('client/') and meta.get('build')]
+    attribution = ''
+    for name, meta in sources.items():
+        if name.startswith('client/'):
+            attribution = meta.get('attribution') or ''
+            break
+    return facts, {'build': (installed or builds or [''])[0],
+                   'attribution': attribution or 'Efficient Games, CC BY 4.0',
+                   'sources': sources,
+                   'scope': document.get('scope') or {}}
 
 
 def _words(text):
@@ -287,8 +308,18 @@ def _load_quests(dst, src, built):
                     and _words(objective_text) != _words(facts['objectives_text'])):
                 stale['objective_text'] = objective_text
             objective_text = facts['objectives_text']
+        # A disagreement the index resolved is carried too: the page quotes the
+        # loser beside the winner rather than dropping it.
+        for field, value in (facts.get('stale') or {}).items():
+            stale.setdefault(field, value)
+        source_id = facts.get('source') or ''
+        source_meta = (client_meta.get('sources') or {}).get(source_id) or {}
+        # `client_build` is only for a client/snapshot record; the world dump is
+        # a third-party export and never claims to be the client.
+        source_build = (source_meta.get('build')
+                        if source_id.startswith(('client/', 'snapshot/')) else None)
         dst.execute('insert or replace into r_quest_detail values '
-                    '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                    '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                     (quest_id, row.get('xp'), 1 if row.get('repeatable') else 0,
                      objective_text,
                      json.dumps(required, sort_keys=True),
@@ -301,8 +332,9 @@ def _load_quests(dst, src, built):
                      facts.get('completion_text'),
                      facts.get('flags'),
                      json.dumps(facts.get('provided') or [], sort_keys=True),
-                     client_meta.get('build') if facts else None,
-                     json.dumps(stale, sort_keys=True) if stale else None))
+                     source_build if facts else None,
+                     json.dumps(stale, sort_keys=True) if stale else None,
+                     source_id or None))
     meta['quests_objectives'] = str(written)
     return meta
 
@@ -357,7 +389,11 @@ def main():
       -- are the objective items the quest also hands over, and stale holds a
       -- merge value the client's record displaced.
       description TEXT,completion_text TEXT,flags INTEGER,provided_items TEXT,
-      client_build TEXT,stale TEXT);
+      client_build TEXT,stale TEXT,
+      -- facts_source names the ranked source that supplied this row's record:
+      -- client/<build>, snapshot/<build>, or server/<dump file>. client_build
+      -- is set only for the first two; the world dump is a third-party export.
+      facts_source TEXT);
     CREATE VIRTUAL TABLE quests_fts USING fts5(name, tokenize='trigram', content='');
     CREATE VIRTUAL TABLE items_fts USING fts5(name, tokenize='trigram', content='');
     CREATE VIRTUAL TABLE npcs_fts USING fts5(name, tokenize='trigram', content='');

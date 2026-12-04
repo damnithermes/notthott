@@ -37,7 +37,7 @@ CREATE TABLE r_quest_detail(quest_id INTEGER PRIMARY KEY,xp INTEGER,repeatable I
       objective_text TEXT,required_items TEXT,reputation TEXT,pre TEXT,next TEXT,
       source TEXT,built_at TEXT,
       description TEXT,completion_text TEXT,flags INTEGER,provided_items TEXT,
-      client_build TEXT,stale TEXT);
+      client_build TEXT,stale TEXT,facts_source TEXT);
 CREATE TABLE read_model_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE VIEW v_items AS SELECT id,name,item_class,quality,sell_price_copper,
       starts_quest,wowhead,source_db,source_table,source_id,built_at FROM r_items;
@@ -224,7 +224,29 @@ QUEST_DETAILS = [
         "flags": 0,
         "provided_items": [{"id": 117, "count": 3}],
         "client_build": "1.60.1.71139",
-        "stale": {"objective_text": "Bring the jerkies to Brontus, three of them."},
+        "facts_source": "client/1.60.1.71139",
+        "stale": {
+            "objective_text": "Bring the jerkies to Brontus, three of them.",
+            # The world dump's wording, displaced by the client's. Proves the
+            # page quotes a fact-level loser rather than dropping it.
+            "description": "The dump says Brontus ate the kodos and wants payback.",
+        },
+    },
+    {
+        # A record the client cache never held: the world dump is the only
+        # source. Its footer names the dump and carries no client build.
+        "quest_id": 100, "xp": 0, "repeatable": 0,
+        "objective_text": None,
+        "required_items": [], "reputation": [], "pre": [], "next": [],
+        "source": ["fixture"],
+        # Carries the client's own markup so the page proves it resolves it.
+        "description": "The Thunderbrew lager went missing.$B$BFind it, $n.",
+        "completion_text": None,
+        "flags": 8,
+        "provided_items": [],
+        "client_build": None,
+        "facts_source": "server/TDB_full_world_forever_2026_10_14.sql",
+        "stale": {},
     },
 ]
 
@@ -334,8 +356,9 @@ def build(path=DB):
         conn.executemany(
             "INSERT INTO r_quest_detail (quest_id, xp, repeatable, objective_text, "
             "required_items, reputation, pre, next, source, built_at, description, "
-            "completion_text, flags, provided_items, client_build, stale) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "completion_text, flags, provided_items, client_build, stale, "
+            "facts_source) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [[row["quest_id"], row["xp"], row["repeatable"], row["objective_text"],
               json.dumps(row["required_items"], sort_keys=True),
               json.dumps(row["reputation"], sort_keys=True),
@@ -345,7 +368,8 @@ def build(path=DB):
               row.get("description"), row.get("completion_text"), row.get("flags"),
               json.dumps(row.get("provided_items") or [], sort_keys=True),
               row.get("client_build"),
-              json.dumps(row["stale"], sort_keys=True) if row.get("stale") else None]
+              json.dumps(row["stale"], sort_keys=True) if row.get("stale") else None,
+              row.get("facts_source")]
              for row in QUEST_DETAILS],
         )
         # Rewards are derived from the quest-kind source rows, exactly as the

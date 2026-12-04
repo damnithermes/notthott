@@ -1138,6 +1138,65 @@ def _character_page(ctx, slug, path=None, fixture=None):
     return status, body.decode("utf-8")
 
 
+def case_quest_facts_source(ctx):
+    """A fact's source is named, and the loser of a disagreement is quoted.
+
+    Three records, one page each: the installed client's own cache (which wins
+    and carries a displaced dump wording), the world dump alone (which is named
+    as the third-party export it is, with no client build), and a quest no
+    source reaches (which keeps saying so).
+    """
+    status, _, body, _ = ctx.server.respond(f"/quest/{GOLDEN_ITEM}", {},
+                                            ctx.read_db, ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200:
+        _fail("quest-facts-source", "200 for the client-record quest", str(status))
+    # The page escapes apostrophes, so every needle below avoids one.
+    for needle in ("own quest cache, build 1.60.1.71139",
+                   "A lower-ranking source words this description differently",
+                   "The dump says Brontus ate the kodos and wants payback."):
+        if needle not in text:
+            _fail("quest-facts-source", f"{needle!r} on the page", text[-1600:])
+    # The client's prose is the description; the dump's wording is only quoted.
+    description = text.split("<h2>Description</h2>", 1)
+    if len(description) != 2:
+        _fail("quest-facts-source", "a Description block", text[:1200])
+    section = description[1].split("</section>", 1)[0]
+    if "Brontus has chewed his way through the Barrens" not in section:
+        _fail("quest-facts-source", "the client's description is drawn",
+              section[:600])
+    if "The dump says" in section:
+        _fail("quest-facts-source", "the loser is not drawn as the description",
+              section[:600])
+
+    status, _, body, _ = ctx.server.respond("/quest/100", {}, ctx.read_db,
+                                            ctx.read_db)
+    dump_text = body.decode("utf-8")
+    if status != 200:
+        _fail("quest-facts-source", "200 for the dump-only quest", str(status))
+    if ("Forever world database dump (TDB_full_world_forever_2026_10_14.sql)"
+            not in dump_text):
+        _fail("quest-facts-source", "the dump is named", dump_text[-1600:])
+    if "own quest cache, build" in dump_text:
+        _fail("quest-facts-source", "a dump record claims no client build",
+              dump_text[-1200:])
+    if "The Thunderbrew lager went missing" not in dump_text:
+        _fail("quest-facts-source", "the dump's description is drawn",
+              dump_text[:1200])
+    if "Find it, you." not in dump_text:
+        _fail("quest-facts-source", "the client's $n markup is resolved",
+              dump_text[:1200])
+    if "$B" in dump_text or "$n" in dump_text:
+        _fail("quest-facts-source", "no raw client markup reaches the page",
+              dump_text[:1200])
+
+    status, _, body, _ = ctx.server.respond("/quest/7787", {}, ctx.read_db,
+                                            ctx.read_db)
+    absent = body.decode("utf-8")
+    if "no record for this quest" not in absent:
+        _fail("quest-facts-source", "an unreached quest says so", absent[-1200:])
+
+
 def case_character_panel(ctx):
     status, text = _character_page(ctx, "ada-lovelace")
     if status != 200:
@@ -3844,6 +3903,7 @@ CANARY_LABELS = (
     "chat-boundary canary",
     "chat-share canary",
     "chat-media canary",
+    "quest-facts-source canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -3957,6 +4017,7 @@ CASES = (
     ("item-icon", case_item_icon),
     ("unknown-source-kind", case_unknown_source_kind),
     ("quest-detail", case_quest_detail),
+    ("quest-facts-source", case_quest_facts_source),
     ("character-panel", case_character_panel),
     ("character-armory", case_character_armory),
     ("character-unknown", case_character_unknown),
@@ -4610,6 +4671,18 @@ def self_test(module_dir, fixture, character_fixture=None):
                '"scripts": ["https://cdn.example.com/chat.js"]')
         code, output = _run_child(module_copy, fixture, "chat-media")
         failures += expect_red("chat-media canary", code, output, "chat-media")
+
+        # Stop naming the record's source: the footer would fall back to "no
+        # record for this quest" while the prose is still drawn, so
+        # quest-facts-source must go red.
+        module_copy = tmp / "module-factssource"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'if source.startswith("client/"):',
+               'if source.startswith("client-nope/"):')
+        code, output = _run_child(module_copy, fixture, "quest-facts-source")
+        failures += expect_red("quest-facts-source canary", code, output,
+                               "quest-facts-source")
 
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")

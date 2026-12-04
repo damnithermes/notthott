@@ -86,10 +86,34 @@ provided items, flags on all of them — and `wow_read_build.py` puts them on
 `r_quest_detail`. Where the client's `objectivesText` disagrees with the merge's
 wording the client wins and the loser is kept in `stale`, which the page names.
 
-Completion text stays sparse for an honest reason: the cache carries the NPC's
-speech only when it is separate from the objective, and it records no turn-in NPC,
-so 9 quests out of 2,966 is the whole truth available. The page draws the block
-only where the column is set.
+Completion text stays sparse for an honest reason: a client cache carries the
+NPC's speech only when it is separate from the objective, and it records no
+turn-in NPC, so 218 quests out of 6,268 is the whole truth available. The page
+draws the block only where the column is set.
+
+**Coverage, measured (2026-12-04).** The index ranks three kinds of source and
+picks per field. `client/1.60.1.71139` is the installed game client's own
+`questcache.wdb` (620 records, all decodable); `snapshot/*` are twelve Efficient
+Games quest-cache captures (the largest, 1.60.1.70450, is 2,966 records; the
+whole union adds 30 rows beyond it); `server/TDB_full_world_forever_2026_10_14.sql`
+is the Forever world database dump, a third-party export of the server's table.
+
+| stage | rows of 6,268 |
+|---|---|
+| EG 70450 alone (what shipped first) | 2,928 — 46.7% |
+| + the installed client | 3,367 |
+| + all twelve snapshots | 3,397 |
+| + the world dump | **4,735 — 75.6%** |
+
+The installed client outranks every snapshot and the dump; the dump outranks
+nothing and is named on the page as the third-party export it is. Where they
+disagree the winner is drawn and the loser goes to `stale`, which the page
+quotes. After all three, 1,533 quests still have no record anywhere — 618 are in
+the dump with every text column empty (the game itself holds no prose for them)
+and 915 are not in it at all (custom and removed ids).
+
+Questie cannot help: `Types/Quest.t.lua` declares `objectivesText` and
+`questFlags` but no description field, so the merge dropped nothing.
 
 ## Page types we do not have
 

@@ -11,6 +11,19 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The quest facts index ranks three sources and names the one it used.**
+  `quest_client_facts.py` is format 2: the installed client's own
+  `questcache.wdb` (1.60.1.71139, 620 records) first, then twelve Efficient
+  Games snapshots, then the Forever world database dump
+  (`TDB_full_world_forever_2026_10_14.sql`, a third-party export). Fields are
+  chosen per field rather than per record, so a client description sits beside a
+  dump flag when that is the best either has. Coverage rises from 2,928 to
+  **4,735 of 6,268** quest rows (46.7% → 75.6%). `r_quest_detail.facts_source`
+  names the winner, `client_build` is set only for a client or snapshot record
+  (the dump never claims to be the client), and a displaced value is kept in
+  `stale`, which the page quotes in a notice. Quest prose now resolves the
+  client's own markup (`$B` line breaks, `$n`/`$c`/`$r`/`$g` reader tokens)
+  instead of printing it.
 - **Client quest facts reach the page: description, completion text, flags and
   the "(Provided)" marker.** `wow-sync/router/scripts/quest_client_facts.py`
   mines the polestar 1.60.1.70450 client cache (Efficient Games, CC BY 4.0) into

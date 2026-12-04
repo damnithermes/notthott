@@ -119,7 +119,7 @@ def _detail(conn, quest_id):
     row = conn.execute(
         "SELECT xp, repeatable, objective_text, required_items, reputation, pre, "
         "next, source, description, completion_text, flags, provided_items, "
-        "client_build, stale FROM r_quest_detail WHERE quest_id = ?", (quest_id,)
+        "client_build, stale, facts_source FROM r_quest_detail WHERE quest_id = ?", (quest_id,)
     ).fetchone()
     return dict(row) if row else None
 
@@ -206,6 +206,7 @@ def answer(read_db, quest_id):
                          else bool(detail["flags"] & SHARABLE_FLAG)),
             "provided_items": provided,
             "client_build": detail.get("client_build"),
+            "source": detail.get("facts_source"),
             "stale": _json(detail.get("stale"), {}),
             "difficulty": difficulty_bands(stub.get("quest_level"),
                                            stub.get("required_level")),
