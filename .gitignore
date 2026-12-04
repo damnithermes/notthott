@@ -49,6 +49,16 @@ wow-sync/state/*-*.json
 # checkout without them draws the class-coloured disc instead.
 wow-sync/databases/comment-avatars/
 
+# Worker worktrees and the two display-material caches the renderers write.
+# `hermes kanban` cuts one worktree per card under `.worktrees/<id>/` and keeps
+# it after completion; a checkout must never carry them. The avatar directories
+# below are the extractor's output — 483 MB on this host after one run — and
+# carry the same "display only, never committed" rule as `comment-avatars/`.
+.worktrees/
+wow-sync/databases/comment-avatars*/
+wow-sync/databases/polestar/data/sources/client-tables/**/avatars/
+
+
 # wow-timeline's inputs are per-build client-table exports fetched from a
 # mirror, and the hotfix sweep's snapshots. Both are caches: the committed
 # ledger records the URL, the fetch stamp and a sha256 per table, so a checkout
