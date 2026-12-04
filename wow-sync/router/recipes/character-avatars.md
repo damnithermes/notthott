@@ -1,5 +1,13 @@
 # recipe: a character bust, headless, from our client — what works and where it stops
 
+> **Before changing anything here, read
+> [`model-geometry.md`](model-geometry.md).** It documents the M2/`.skin` layout,
+> the full geoset-group table (including `1703` = Death Knight eye glow and `19xx`
+> = undead bones/jaw), how customization choices resolve to geometry and pixels,
+> how the body page is composited from per-section layers, and which blend and
+> combiner modes make a material look flat or glowing. Every one of those has cost
+> a debugging round in this repo; do not re-derive them from a render.
+
 Answer to the spike: **the mechanics work headless, the pixels do not.** A 640 px
 bust renders in about a second with no GUI, but what comes out is every
 customisation geoset stacked on one head with a single body atlas, not a face.
