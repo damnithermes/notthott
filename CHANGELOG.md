@@ -676,6 +676,13 @@ reputation table (a state-contract change).
 
 ### Changed
 
+- **The timeline ledger's contract test runs in CI.** `wow-timeline/tests/test_ledger.py`
+  merged with #113 and no step ran it, so the module's own claim — the same
+  exports built twice are the same bytes — was pinned by nothing. The `pipeline`
+  job now runs its self-test (a planted clock, an unordered ledger and a lying
+  cap must each go red) and then the test itself, and `CONTRIBUTING.md`'s gate
+  table names it beside the other module gates.
+
 - **The card contract knows an append-only ledger when it sees one.**
   `CHANGELOG.md` is required of every user-visible change, so every
   implementation card touches it, so any two live implementation cards collided:
@@ -694,6 +701,7 @@ reputation table (a state-contract change).
   design and claimed by no card. `--board` is green with the declarations left
   alone, proven against a copy of the live board carrying two cards that declare
   it.
+
 - **Vendor facts come from wow-sync's CLI, not an import of its directory.**
   `ah_contract.py` put `wow-sync/router/scripts` on `sys.path` and imported
   `client_items`, which is why `testing/portability.py` needed a

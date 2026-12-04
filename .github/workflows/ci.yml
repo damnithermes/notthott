@@ -150,6 +150,18 @@ jobs:
           python testing/chat_gates.py --self-test
           python testing/chat_gates.py
 
+      # The timeline module's one determinism claim: the same exports built
+      # twice are the same bytes, the committed document is what the committed
+      # ledgers assemble to, and every bad input is refused by name. #113 merged
+      # the test with no step running it, which is how `timeline-page` went red
+      # on main. `--self-test` plants a clock read, an unordered ledger and a
+      # lying cap in a throwaway copy and requires each to go red; the module
+      # has no other canary form.
+      - name: "Timeline ledger: deterministic bytes, assembly, named refusals"
+        run: |
+          python wow-timeline/tests/test_ledger.py --self-test
+          python wow-timeline/tests/test_ledger.py
+
       # The client-build watcher. One unauthenticated GET says whether a new
       # build exists; a promotion is refused unless the change report is clean,
       # the knowledge base is on the new build, and the staged read model passes
