@@ -14,23 +14,55 @@ Compared 2026-12-04 against
 |---|---|---|---|
 | tooltip: quality, binds, slot, ilvl, damage/speed/dps, armour, durability, req level, equip line, sell price | yes | — | client `Item` table + KB |
 | **icon** | yes — but only when the server can see the cache | **was my preview, not the site** | client, already in hand |
-| **repair cost** (65s 62c) | nothing | missing | **client `DurabilityCosts`** with ItemClass/SubClass and item level — computable, no borrowing |
+| **repair cost** (65s 62c) | nothing | **blocked — the cost tables ship with the client, the durability does not** | client `DurabilityCosts` × `DurabilityQuality` × per-item max durability; the first two are ours, the third is not in this build |
 | world drop band ("Level 40–46") | shows "191 creatures, lvl 39–47" | partly | KB |
-| **drop table: per NPC, level, zone, kills seen, %, Forever New/Unchanged** | one synthetic row (`World drop`, source_id 0) | **the real gap** | community data — see below |
+| **drop table: per NPC, level, zone, kills seen, %, Forever New/Unchanged** | the summary sentence, plus a notice that only a synthesized aggregate exists | **coverage, not shape** — the fake single-row table is gone | community data — see below |
 | **disenchant results** | nothing | missing | server-side in vanilla; community data |
-| **"same models as"** | nothing | missing | **client `ItemDisplayInfo`** — group items sharing the display id |
-| added in patch (`1.60.1`) | nothing | missing | KB meta / patch tables |
+| **"same models as"** | **yes** — "Same model as (N)", capped at 12 and narrowed to KB-known items | — | client `ItemModifiedAppearance` → `ItemAppearance` → `ItemDisplayInfo` |
+| added in patch (`1.60.1`) | nothing | not provable from one build | KB meta carries one build and no per-item provenance |
 | screenshots, videos | nothing | out of scope for now | community |
 
-Two of these are ours to fix with data already in hand: the **icon** (a bug) and
-**repair cost** (DurabilityCosts). "Same model as" is also client-derived. Only the
-drop percentages and disenchant tables need an outside source.
+The **icon** was a bug and is fixed. **"Same model as"** is client-derived and now
+ships: `ItemModifiedAppearance` → `ItemAppearance` → `ItemDisplayInfo`, grouped per
+display id, capped at 12, narrowed to items the KB knows. **Repair cost** turned out
+to need a column this build does not carry; see below. Only the drop percentages and
+disenchant tables need an outside source.
 
 **Drop-table coverage is uneven, not absent.** `item_sources` holds **28,651** drop
 rows across the KB, but item 868 carries exactly one synthetic row with
 `source_id = 0`. So the page is not failing to render data we have — for this item we
-never had it. Any plan has to say both things: fix the synthetic fallback so a page
-does not claim a drop table it lacks, and improve coverage.
+never had it. The page no longer draws that row as a table: a `source_id = 0` row is
+counted and named as a synthesized aggregate, and the same rule keeps it out of the
+Archive's `drop_npc` fact, where it had been turning a category ("World drop") into a
+creature that comments could kill. Any plan still has to improve coverage.
+
+## Repair cost: the formula is known, one input is missing
+
+The cost is computable from the client — almost:
+
+```
+repair = floor(DurabilityCosts[min(item_level, 100)][class/subclass]
+               × max_durability
+               × DurabilityQuality[2 × quality + 2])
+```
+
+`DurabilityCosts` (100 rows, `WeaponSubClassCost_0..20`, `ArmorSubClassCost_0..7`) and
+`DurabilityQuality` (18 rows; the quality factor is `Data[2q+2]`, 0.6 poor to 3.0
+legendary) are both in build 1.60.1.71139 and both export cleanly. The formula is
+verified against five live Forever pages, exact to the copper: 868 (25 × 105 × 2.5 =
+6,562), Thunderfury (37,125), Lucky Fishing Hat (720), Thorium Leggings (4,675), Worn
+Greatsword (28), and Bloodsail Admiral's Hat, where subclass 0 has no row and the page
+shows nothing — which is the behaviour we want anyway.
+
+**`max_durability` is not in this build.** `Item` (layout 9A2A4834) and `ItemSparse`
+(6FCC3191) carry no such column, `gamedata list` shows only the two durability tables,
+the KB has no durability field, and durability is per item rather than a rule of
+(class, subclass, inventory type, quality) — from 43 addon dumps, (4,1,7) alone yields
+{25, 50, 55}. It is server-side item data, the same bucket as the loot percentages.
+
+So repair cost stays out until one of these is chosen: a licensed server-side item
+dump, first-party durability from the addon (equipped items only, and never 868), or
+dropping the row from parity. The page must not print a number it cannot prove.
 
 ## Quest pages
 
@@ -95,6 +127,7 @@ installed game files come first — the client's own DB2 tables, or a value an a
 dump proves from the running game — ahead of the API, Wowhead, saved pages, the KB and
 any dated snapshot. Quest XP, item stats, vendor prices and icons have each been
 corrected from client tables or dumps after the KB disagreed. Where they conflict the
-client wins and the loser is recorded as stale. That is why repair cost and same-model
-items are listed above as ours to fix rather than ours to borrow: the client already
-knows them.
+client wins and the loser is recorded as stale. That is why same-model items and the
+appearance tables are listed above as ours to fix rather than ours to borrow: the
+client already knows them. Repair cost is the exception — the client knows the price
+side of it and not the durability, so it stays unrendered rather than estimated.

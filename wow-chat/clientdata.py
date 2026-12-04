@@ -107,6 +107,12 @@ def facts(item_id):
     row = rows[0] if rows and isinstance(rows[0], dict) else None
     icons = document.get("icons") or []
     icon = icons[0] if icons and isinstance(icons[0], dict) else None
+    # The model an item wears comes from the appearance tables, not from
+    # ItemSparse, so it can be known for an id whose ItemSparse row is
+    # encrypted away — item 868 is exactly that case.
+    models = document.get("models") or []
+    same_model = models[0] if models and isinstance(models[0], dict) else None
     if not row or not row.get("resolved"):
-        return _answer(UNKNOWN, build=build, icon=icon)
-    return _answer(RESOLVED, build=build, row=row, icon=icon)
+        return _answer(UNKNOWN, build=build, icon=icon, same_model=same_model)
+    return _answer(RESOLVED, build=build, row=row, icon=icon,
+                   same_model=same_model)

@@ -558,6 +558,68 @@ def _client_blocks(item, client):
     }]
 
 
+# Mirrors `server.SAME_MODEL_LIMIT`: the server decides how many rows to send
+# (it owns the knowledge-base lookup), and the view never draws more than it
+# was handed. Kept as a constant so a future caller with a bigger document
+# still cannot turn the block into a dump.
+SAME_MODEL_SHOWN = 12
+
+
+def _same_model_blocks(models):
+    """What else wears this item's model — client appearance data, KB links.
+
+    The display id is the client's own join (`ItemModifiedAppearance` ->
+    `ItemAppearance`); the knowledge base supplies the names and links. Both
+    counts are said out loud: how many the client reports, and how many of
+    those this site can show.
+    """
+    if not isinstance(models, dict):
+        return []
+    status = models.get("status")
+    if status == "unavailable":
+        detail = str(models.get("detail") or "").strip()
+        return [{"kind": "notice",
+                 "text": ("The game client's appearance tables could not be read"
+                          + (f" ({detail})" if detail else "")
+                          + ", so this page cannot say what else shares this "
+                          "item's model.")}]
+    if status != "resolved":
+        return []
+    total = models.get("total") or 0
+    known = models.get("known") or 0
+    shown = list(models.get("shown") or [])[:SAME_MODEL_SHOWN]
+    if not total:
+        return []
+    if not shown:
+        return [{"kind": "notice",
+                 "text": (f"No other item sharing this model is in the "
+                          f"knowledge base: the client names {total} "
+                          f"item{'s' if total != 1 else ''} with it and none "
+                          "has a page here.")}]
+    rows = []
+    for row in shown:
+        level = row.get("item_level")
+        rows.append([
+            _cell(row.get("name"), href=f"/item/{row['id']}",
+                  quality=row.get("quality"), item_id=row["id"]),
+            _cell(quality_name(row.get("quality")) or ""),
+            _cell(f"Item level {level}" if level else ""),
+        ])
+    blocks = [{
+        "kind": "section",
+        "title": f"Same model as ({total})",
+        "columns": ["Item", "Quality", "Item level"],
+        "rows": rows,
+    }]
+    if len(shown) < known or known < total:
+        blocks.append({
+            "kind": "notice",
+            "text": (f"Showing {len(shown)} of the {known} items with this "
+                     f"model the knowledge base holds; the client names {total}."),
+        })
+    return blocks
+
+
 def item_page(document):
     item = document["item"]
     client = document.get("client")
@@ -585,13 +647,24 @@ def item_page(document):
                        "text": item["source_summary"]})
     known_kinds = {kind for kind, _, _ in SOURCE_SECTIONS}
     unlisted = {}
+    aggregates = {}
     for entry in sources:
         kind = entry.get("kind")
+        # `source_id = 0` is the knowledge base's marker for a synthesized row:
+        # one aggregate standing in for sources nobody recorded one by one
+        # ("World drop: 191 creatures, lvl 39-47, up to 0.0012% each"). It has
+        # no source to name, so it is never a row: a one-row "Dropped by" table
+        # reads like a single creature that was actually seen, and this row is
+        # a summary of creatures that were not.
+        if kind in known_kinds and entry.get("source_id") == 0:
+            aggregates[kind] = aggregates.get(kind, 0) + 1
+            continue
         if kind not in known_kinds:
             unlisted[kind] = unlisted.get(kind, 0) + 1
     rendered = False
     for kind, heading, columns in SOURCE_SECTIONS:
-        entries = [entry for entry in sources if entry.get("kind") == kind]
+        entries = [entry for entry in sources
+                   if entry.get("kind") == kind and entry.get("source_id") != 0]
         if not entries:
             continue
         blocks.append({
@@ -601,6 +674,19 @@ def item_page(document):
             "rows": _source_rows(kind, entries),
         })
         rendered = True
+    if aggregates:
+        parts = []
+        for kind, count in sorted(aggregates.items(), key=lambda pair: str(pair[0])):
+            noun = "row" if count == 1 else "rows"
+            parts.append(f"{str(kind)!r} ({count} {noun})")
+        blocks.append({
+            "kind": "notice",
+            "text": ("No per-source record is held for this item: "
+                     + ", ".join(parts) + " in the knowledge base is one "
+                     "synthesized aggregate, not a list of the creatures or "
+                     "vendors behind it, so it is not drawn as a table. The "
+                     "summary above is all of it."),
+        })
     if unlisted:
         # An unlisted kind is a fact about the item, not the absence of one:
         # saying "no source is recorded" here would be false.
@@ -613,9 +699,10 @@ def item_page(document):
             "text": ("Source kind not displayed on this page: "
                      + ", ".join(parts) + "."),
         })
-    elif not rendered:
+    elif not rendered and not aggregates:
         blocks.append({"kind": "notice",
                        "text": "No drop, vendor or other source is recorded for this item."})
+    blocks.extend(_same_model_blocks(document.get("models")))
     blocks.append(_footer(document))
     return blocks
 

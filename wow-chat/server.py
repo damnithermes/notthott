@@ -123,6 +123,52 @@ def _item_document(read_conn, kb_conn, item_id):
     }
 
 
+# How many same-model rows the page draws. A display id can cover dozens of
+# items (the largest group in this build is 67); the page names the total and
+# shows this many, so the block stays a discovery path instead of a dump.
+SAME_MODEL_LIMIT = 12
+
+
+def _same_model_document(kb_conn, item_id, client):
+    """The client's "what else wears this model", narrowed to what the KB names.
+
+    The client answer lists item ids; the page can only link the ones the
+    knowledge base holds a row for. Both counts are kept: `total` is what the
+    client says shares the model (minus this item), `known` is how many of them
+    this site can show.
+    """
+    answer = (client or {}).get("same_model") or {}
+    if answer.get("refused"):
+        return {"status": "unavailable",
+                "detail": str(answer.get("detail") or answer.get("refused"))[:200]}
+    if not answer.get("resolved"):
+        return {"status": "unknown"}
+    siblings = [int(sid) for sid in answer.get("items") or []
+                if _is_other_item(sid, item_id)]
+    known = []
+    for sibling_id in siblings:
+        row = search.item(kb_conn, sibling_id)
+        if row and row.get("name"):
+            known.append({"id": sibling_id, "name": row["name"],
+                          "quality": row.get("quality"),
+                          "item_level": row.get("item_level")})
+    known.sort(key=lambda row: (row["name"].casefold(), row["id"]))
+    return {
+        "status": "resolved",
+        "display_id": answer.get("display_id"),
+        "total": len(siblings),
+        "known": len(known),
+        "shown": known[:SAME_MODEL_LIMIT],
+    }
+
+
+def _is_other_item(sibling, item_id):
+    try:
+        return int(sibling) != int(item_id)
+    except (TypeError, ValueError):
+        return False
+
+
 # The answer region is a property of the request, not of a document: `/ask?q=what
 # next at 43` is answered by the leveling route, and that route draws the same
 # page whoever asked. The ask door sets this for the length of one response, so
@@ -490,6 +536,8 @@ def item_response(item_id, read_db, kb_db):
         # the knowledge base's row, or says why it cannot: a tooltip is a hover
         # card and does not carry it, so only the page pays for the lookup.
         document["client"] = clientdata.facts(item_id)
+        document["models"] = _same_model_document(kb_conn, item_id,
+                                                  document["client"])
         return _html(HTTPStatus.OK,
                      _render_page("item-page", document,
                                   comment_block=comments.for_item(document)))

@@ -79,6 +79,18 @@ ITEMS = [
         "level_hint": 38,
     },
     {
+        "id": 13349, "name": "Scepter of the Unholy", "hidden": 0, "junk": 0,
+        "quality": 3, "quality_name": "Rare", "item_level": 63, "required_level": 58,
+        "item_class": "Weapon", "subclass": "One-Handed Mace", "slot": "Main Hand",
+        "inventory_type": 21, "class_mask": -1, "bonding": "Binds when picked up",
+        "speed": 2.4, "min_damage": 61, "max_damage": 114, "dps": 36.46,
+        "sell_price_copper": 41386, "buy_price_copper": 206934,
+        "wowhead": "https://www.wowhead.com/forever/item=13349",
+        "estimated": 1, "source_types": "drop",
+        "source_summary": "Drop: Stratholme rares.",
+        "level_hint": 58,
+    },
+    {
         "id": 117, "name": "Tough Jerky", "hidden": 0, "junk": 0, "quality": 1,
         "quality_name": "Common", "item_level": 5, "required_level": 1,
         "item_class": "Consumable", "subclass": "Food & Drink",
@@ -207,6 +219,9 @@ QUEST_DETAILS = [
 SOURCES = [
     (868, "drop", 5827, "Brontus", 27, 27, "The Barrens", "rare elite", 1.282),
     (868, "drop", 99, "Morgaine the Sly", 10, 10, "Elwynn Forest", "rare", 3.5),
+    # A synthesized aggregate, exactly as the live KB stores one (`source_id = 0`):
+    # it is not a creature and must never become a row in a "Dropped by" table.
+    (868, "drop", 0, "World drop", 39, 47, None, "191 creatures", 0.0012),
     (868, "vendor", 2113, "Archibald Kava", None, None, "Tirisfal Glades",
      "Cloth & Leather Armor Merchant", None),
     (868, "vendor", 3074, "Varia Hardhide", None, None, "Mulgore",

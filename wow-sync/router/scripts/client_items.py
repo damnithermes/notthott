@@ -101,6 +101,18 @@ REQUIRED_COLUMNS = ("ID", "Display_lang", "OverallQualityID", "ItemLevel")
 OPTIONAL_COLUMNS = ("InventoryType", "Stackable", "AllowableClass", "SellPrice", "BuyPrice")
 ITEM_COLUMNS = ("ID", "ClassID", "SubclassID", "IconFileDataID")
 
+# Item -> appearance -> display. `ItemSparse` carries no display id in this
+# build, so the model an item wears is only reachable through these two tables:
+# `ItemModifiedAppearance.ItemID -> ItemAppearanceID`, then
+# `ItemAppearance.ID -> ItemDisplayInfoID`. Items that share the last value
+# share a model, which is a fact the client holds and the knowledge base does
+# not. Both tables are small enough to sit beside `Item.csv`.
+APPEARANCE_TABLES = ("ItemModifiedAppearance", "ItemAppearance")
+APPEARANCE_COLUMNS = {
+    "ItemModifiedAppearance": ("ID", "ItemID", "ItemAppearanceID", "OrderIndex"),
+    "ItemAppearance": ("ID", "ItemDisplayInfoID"),
+}
+
 UINT = re.compile(r"\d+$")
 
 
@@ -229,6 +241,10 @@ def export_table(table: str, build_dir: Path, forge=None, defs=None) -> Path:
 
 
 def _int(value):
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
     try:
         text = (value or "").strip()
         if not text or not UINT.match(text):
@@ -330,6 +346,100 @@ def _encrypted_notes(build_dir: Path, table: str) -> tuple:
     skipped = sum(int(m.group(1)) for n in notes
                   for m in [re.search(r"(\d+) records? skipped", str(n))] if m)
     return notes, skipped
+
+
+class AppearanceIndex:
+    """Which display id an item wears, and which items wear it.
+
+    The item page asks one question of this: *what else shares this model?*
+    The join is `ItemModifiedAppearance` (item -> appearance, per modifier and
+    order) then `ItemAppearance` (appearance -> display id). An item with
+    several appearance rows wears its base one: the lowest `OrderIndex`, then
+    the lowest appearance id, so the answer never depends on row order.
+
+    A missing table is `refused`, not "no siblings": the two answers are
+    different sentences and only one of them is about the item.
+    """
+
+    def __init__(self, item_display=None, display_items=None,
+                 refused=None, detail="", stats=None):
+        self._item_display = dict(item_display or {})
+        self._display_items = dict(display_items or {})
+        self.refused = refused
+        self.detail = detail
+        self._stats = dict(stats or {})
+
+    @classmethod
+    def load(cls, build_dir) -> "AppearanceIndex":
+        build_dir = Path(build_dir)
+        paths = {table: build_dir / f"{table}.csv" for table in APPEARANCE_TABLES}
+        for table, path in paths.items():
+            if not path.is_file():
+                return cls(refused=f"{table}_missing",
+                           detail=f"no {path.name} beside Item.csv in {build_dir}")
+        appearances = {}
+        with paths["ItemAppearance"].open(encoding="utf-8", errors="replace",
+                                          newline="") as fh:
+            reader = csv.DictReader(fh)
+            header = reader.fieldnames or []
+            missing = [c for c in APPEARANCE_COLUMNS["ItemAppearance"] if c not in header]
+            if missing:
+                return cls(refused="ItemAppearance_unreadable",
+                           detail=f"columns {', '.join(missing)} missing; header is {header}")
+            for row in reader:
+                appearance_id = _int(row.get("ID"))
+                display_id = _int(row.get("ItemDisplayInfoID"))
+                if appearance_id is not None and display_id:
+                    appearances[appearance_id] = display_id
+        chosen = {}
+        with paths["ItemModifiedAppearance"].open(
+                encoding="utf-8", errors="replace", newline="") as fh:
+            reader = csv.DictReader(fh)
+            header = reader.fieldnames or []
+            missing = [c for c in APPEARANCE_COLUMNS["ItemModifiedAppearance"]
+                       if c not in header]
+            if missing:
+                return cls(refused="ItemModifiedAppearance_unreadable",
+                           detail=f"columns {', '.join(missing)} missing; header is {header}")
+            for row in reader:
+                item_id = _int(row.get("ItemID"))
+                appearance_id = _int(row.get("ItemAppearanceID"))
+                if item_id is None or appearance_id is None:
+                    continue
+                order = _int(row.get("OrderIndex"))
+                key = (order if order is not None else 1 << 30, appearance_id)
+                if item_id not in chosen or key < chosen[item_id]:
+                    chosen[item_id] = key
+        item_display = {}
+        display_items = {}
+        for item_id, (_, appearance_id) in chosen.items():
+            display_id = appearances.get(appearance_id)
+            if not display_id:
+                continue
+            item_display[item_id] = display_id
+            display_items.setdefault(display_id, []).append(item_id)
+        for ids in display_items.values():
+            ids.sort()
+        return cls(item_display, display_items,
+                   stats={"items": len(item_display), "displays": len(display_items),
+                          "appearances": len(appearances)})
+
+    def same_model(self, item_id) -> dict:
+        """The display id this item wears and every item id that wears it."""
+        key = _int(item_id)
+        if self.refused:
+            return {"id": item_id, "resolved": False,
+                    "refused": self.refused, "detail": self.detail}
+        display_id = self._item_display.get(key) if key is not None else None
+        if not display_id:
+            return {"id": item_id, "resolved": False, "refused": "no_display_id",
+                    "detail": "the appearance tables hold no display id for this item"}
+        siblings = self._display_items.get(display_id) or []
+        return {"id": item_id, "resolved": True, "display_id": display_id,
+                "items": list(siblings), "total": len(siblings)}
+
+    def stats(self) -> dict:
+        return dict(self._stats)
 
 
 class ItemResolver:
@@ -488,6 +598,11 @@ def main(argv=None) -> int:
             export_table("ItemSparse", build_dir, args.forge, args.defs)
             if (build_dir / "Item.csv").is_file() or args.export:
                 export_table("Item", build_dir, args.forge, args.defs)
+            # The model an item wears lives only in these two tables; export
+            # them with the rest so a fresh checkout can answer "same model".
+            for table in APPEARANCE_TABLES:
+                if args.export or (build_dir / f"{table}.csv").is_file():
+                    export_table(table, build_dir, args.forge, args.defs)
         resolver = ItemResolver.load(build=args.build, refresh=False,
                                      tables_root=tables_root, forge=args.forge,
                                      defs=args.defs)
@@ -503,6 +618,7 @@ def main(argv=None) -> int:
         return 2
 
     if args.document:
+        appearances = AppearanceIndex.load(resolver.build_dir)
         print(json.dumps({
             "ok": True,
             "build": resolver.build,
@@ -510,6 +626,7 @@ def main(argv=None) -> int:
             "rows": len(resolver),
             "items": [resolver.describe(item_id) for item_id in args.id],
             "icons": [resolver.icon(item_id) for item_id in args.id],
+            "models": [appearances.same_model(item_id) for item_id in args.id],
         }, ensure_ascii=False))
         return 0
 

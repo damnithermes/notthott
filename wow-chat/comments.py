@@ -292,14 +292,21 @@ def item_facts(document):
         "effect": re.sub(r"^(Equip|Use|Hit|Chance on hit):\s*", "",
                          item.get("effects") or "").strip(),
     }
+    # Only a row with a real source id is an entity a commenter can meet. A
+    # `source_id = 0` drop row is the knowledge base's synthesized aggregate
+    # ("World drop: 191 creatures"); it names a category, and naming it in a
+    # slot the templates treat as a creature produced "I have killed World
+    # drop more times than the archive has rows".
     drop = next((entry for entry in sources
-                 if entry.get("kind") == "drop" and entry.get("name")), None)
+                 if entry.get("kind") == "drop" and entry.get("name")
+                 and entry.get("source_id")), None)
     if drop:
         facts["drop_npc"] = drop["name"]
         facts["drop_type"] = drop.get("extra") or ""
         facts["drop_zone"] = drop.get("zone") or ""
     vendor = next((entry for entry in sources
-                   if entry.get("kind") == "vendor" and entry.get("name")), None)
+                   if entry.get("kind") == "vendor" and entry.get("name")
+                   and entry.get("source_id")), None)
     if vendor:
         facts["vendor_npc"] = vendor["name"]
         facts["vendor_zone"] = vendor.get("zone") or ""

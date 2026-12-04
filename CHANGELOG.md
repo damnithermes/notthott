@@ -11,6 +11,16 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **"Same model as" on item pages, from the client's appearance tables.** Items
+  that share a model are a real discovery path and the client already answers
+  it: `ItemModifiedAppearance` → `ItemAppearance` → `ItemDisplayInfo`
+  (build 1.60.1.71139, both tables committed under
+  `wow-sync/databases/polestar/data/sources/client-tables/`) group 16,898 items
+  into 8,583 displays. `client_items.py` carries them as `models`,
+  `server.py` narrows the group to items the KB knows and caps it at 12, and
+  `view.py` draws "Same model as (N)" with the client total, so a capped list
+  says what it is hiding. It works for items whose `ItemSparse` row is
+  encrypted, because the join is appearance-side.
 - **Quest gains.** `/quest/{id}` now draws what the quest pays: a Gains table
   with experience and reputation read from `r_quest_detail.xp` and `.reputation`,
   thousands separated like the rest of the site. A gain the campaign merge did
@@ -514,6 +524,14 @@ reputation table (a state-contract change).
 
 ### Fixed
 
+- **A loot aggregate is not a creature.** `item_sources` carries a synthesized
+  `source_id = 0` row for items whose per-creature drops are unknown, and the
+  item page drew it as "Dropped by (1)" — a table with one creature in it that
+  was really one category. Such a row is now counted and named as a
+  synthesized aggregate instead of listed, and `comments.py` no longer lets it
+  fill the Archive's `drop_npc` fact, which had turned "World drop" into a
+  creature the simulated commenters could kill, time or resent.
+  `chat_gates` pins both (`item-models`, `item-aggregate-comments`).
 - A level range fills no level, whichever part of the grammar read it (#73). The
   cue reader already refused to promote the low end of `level 40 to 45`, but a
   template like `what next at 40 to 45` captured `40` itself and answered for a

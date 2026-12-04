@@ -676,6 +676,126 @@ def case_item_sources(ctx):
     in_order(section(ordering_page, "Sold by"),
              ["alpha vendor", "Alpha Vendor", "zeta Vendor"], "item 4242 vendors")
 
+    # A `source_id = 0` row is the knowledge base's synthesized aggregate — one
+    # line standing in for sources it never recorded one by one. It has no
+    # source to name, so it is never a row of a "Dropped by" table: a one-row
+    # table reads as a creature that was actually seen, and this is a summary of
+    # creatures that were not. When it is the only drop row, no table is drawn.
+    dropped = section(custodian, "Dropped by")
+    if "World drop" in dropped:
+        _fail("item-sources", "no synthesized aggregate row in the drop table",
+              dropped[:600])
+    if "synthesized aggregate" not in custodian:
+        _fail("item-sources",
+              "a note naming the synthesized aggregate row", custodian[:600])
+    only_aggregate = ctx.view.item_page({
+        "item": {"id": 1, "name": "Aggregate Only", "quality": 2,
+                 "source_summary": "World drop: 191 creatures, lvl 39-47"},
+        "sources": [{"kind": "drop", "source_id": 0, "name": "World drop",
+                     "min_level": 39, "max_level": 47, "chance": 0.0012}],
+    })
+    headings = [block.get("title") or "" for block in only_aggregate
+                if block.get("kind") == "section"]
+    notices = " ".join(block.get("text") or "" for block in only_aggregate
+                       if block.get("kind") == "notice")
+    if any(heading.startswith("Dropped by") for heading in headings):
+        _fail("item-sources", "no drop table for an item with only an aggregate",
+              str(headings))
+    if "synthesized aggregate" not in notices:
+        _fail("item-sources", "the aggregate note on an aggregate-only item",
+              notices[:400])
+    if "No drop, vendor or other source is recorded" in notices:
+        _fail("item-sources", "no false 'no source recorded' notice",
+              notices[:400])
+
+
+def case_item_models(ctx):
+    """A shared model is client data, shown only where the KB can link it.
+
+    Item 868 and 13349 share display 19713 in the client's appearance tables.
+    The block names the client's count, lists the KB's rows, and stops at the
+    cap — a display group can hold 67 items and the page must stay a discovery
+    path rather than a dump.
+    """
+    status, _, body, _ = ctx.server.respond("/item/868", {}, ctx.read_db, ctx.read_db)
+    page = body.decode("utf-8")
+    if status != 200:
+        _fail("item-models", "200 for item 868", str(status))
+    if "Same model as (1)" not in page:
+        _fail("item-models", "the client's same-model count on 868", page[:600])
+    if "/item/13349" not in page or "Scepter of the Unholy" not in page:
+        _fail("item-models", "the KB's sibling rendered as a link", page[:600])
+
+    cap = ctx.view.SAME_MODEL_SHOWN
+    many = [{"id": 1000 + index, "name": f"Model Twin {index:02d}",
+             "quality": 2, "item_level": 10} for index in range(cap + 8)]
+    blocks = ctx.view.item_page({
+        "item": {"id": 999, "name": "Capped", "quality": 4},
+        "models": {"status": "resolved", "display_id": 5, "total": len(many) + 6,
+                   "known": len(many), "shown": many},
+    })
+    sections = [block for block in blocks if block.get("kind") == "section"
+                and (block.get("title") or "").startswith("Same model as")]
+    if not sections:
+        _fail("item-models", "a same-model section", str(blocks)[:600])
+    rows = sections[0].get("rows") or []
+    if len(rows) != cap:
+        _fail("item-models", f"{cap} rows, the cap", f"{len(rows)} rows")
+    text = " ".join(block.get("text") or "" for block in blocks
+                    if block.get("kind") == "notice")
+    if "Showing" not in text or str(len(many) + 6) not in text:
+        _fail("item-models", "a note naming the client's total", text[:400])
+    unknown = ctx.view.item_page({
+        "item": {"id": 998, "name": "No Model", "quality": 1},
+        "models": {"status": "unknown"},
+    })
+    if any((block.get("title") or "").startswith("Same model as") for block in unknown):
+        _fail("item-models", "no same-model block when the client has no row",
+              str(unknown)[:400])
+    cold = ctx.view.item_page({
+        "item": {"id": 997, "name": "Cold Tables", "quality": 1},
+        "models": {"status": "unavailable", "detail": "ItemAppearance_missing"},
+    })
+    cold_text = " ".join(block.get("text") or "" for block in cold
+                         if block.get("kind") == "notice")
+    if "appearance tables could not be read" not in cold_text:
+        _fail("item-models", "a named unreadable-table notice", cold_text[:400])
+
+
+def case_item_aggregate_comments(ctx):
+    """The Archive may only name an entity the page can link.
+
+    A `source_id = 0` drop row is a count of creatures nobody recorded; in a
+    slot the templates treat as a creature it produced "I have killed World
+    drop more times than the archive has rows". The fact must be absent, and
+    the paragraph text must never carry the category name.
+    """
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "chat_comments", Path(ctx.module_dir) / "comments.py")
+    if spec is None or spec.loader is None:
+        _fail("item-aggregate-comments", "comments.py importable", "no spec")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    item = {"id": 1, "name": "Aggregate Only", "quality": 2}
+    aggregate = {"kind": "drop", "source_id": 0, "name": "World drop",
+                 "extra": "191 creatures", "chance": 0.0012}
+    facts = module.item_facts({"item": item, "sources": [aggregate]})
+    if "drop_npc" in facts:
+        _fail("item-aggregate-comments", "no drop_npc for an aggregate-only item",
+              str(facts.get("drop_npc")))
+    block = module.for_item({"item": item, "sources": [aggregate]})
+    text = json.dumps(block)
+    if "World drop" in text:
+        _fail("item-aggregate-comments",
+              "no template names the aggregate category",
+              text[:600])
+    real = dict(aggregate, source_id=5827, name="Brontus")
+    facts = module.item_facts({"item": item, "sources": [real]})
+    if facts.get("drop_npc") != "Brontus":
+        _fail("item-aggregate-comments", "a real source id is still a creature",
+              str(facts.get("drop_npc")))
+
 
 def _item_page_text(ctx, item_id, read_db=None):
     status, _, body, _ = ctx.server.respond(f"/item/{item_id}", {},
@@ -3742,6 +3862,8 @@ CASES = (
     ("comments-determinism", case_comments_determinism),
     ("comments-isolation", case_comments_isolation),
     ("item-sources", case_item_sources),
+    ("item-models", case_item_models),
+    ("item-aggregate-comments", case_item_aggregate_comments),
     ("item-client", case_item_client),
     ("item-client-unavailable", case_item_client_unavailable),
     ("item-zero-vendor", case_item_zero_vendor),
