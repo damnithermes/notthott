@@ -136,6 +136,35 @@ function Store.settings()
     return HermesAddonDB.settings
 end
 
+-- One random 128-bit id per installation, written on the first login this account runs the addon and never
+-- changed afterwards. It names the *installation*, not the player: nothing in the game keys on it and the
+-- addon itself never reads it back for behaviour. The importer copies it into each character folder as
+-- `install_id`, which is how the site tells "your character" from a public profile. A build of the addon
+-- older than 0.25.0 wrote none, so absence is normal state, never an error.
+local function isInstallId(value)
+    return type(value) == "string" and #value == 32 and value:match("^%x+$") ~= nil
+end
+
+function Store.installId()
+    local saved = HermesAddonDB.NotthottInstall
+    if isInstallId(saved) then
+        local lower = saved:lower()
+        -- Canonical lowercase only; the value itself is never rewritten.
+        if lower ~= saved then HermesAddonDB.NotthottInstall = lower end
+        return lower
+    end
+    -- Seeded once, from the wall clock and the client's uptime, so two installations that first run at
+    -- different instants cannot start from the same sequence even on a client whose RNG is deterministic.
+    local seconds = type(time) == "function" and time() or 0
+    local uptime = type(GetTime) == "function" and GetTime() or 0
+    math.randomseed(math.floor(seconds) * 1000 + math.floor((uptime % 1) * 1000))
+    local id = string.format("%04x%04x%04x%04x%04x%04x%04x%04x",
+        math.random(0, 0xffff), math.random(0, 0xffff), math.random(0, 0xffff), math.random(0, 0xffff),
+        math.random(0, 0xffff), math.random(0, 0xffff), math.random(0, 0xffff), math.random(0, 0xffff))
+    HermesAddonDB.NotthottInstall = id
+    return id
+end
+
 -- Whether the section is disabled by /mcp off. Creates nothing in settings.
 function Store.isSectionDisabled(name)
     local disabled = Store.settings().disabledSections

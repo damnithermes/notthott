@@ -1,6 +1,6 @@
 # Notthott — wow-chat
 
-A searchable World of Warcraft database with a chat skin planned on top, and no
+A searchable World of Warcraft: Forever database with a chat skin planned on top, and no
 model in the loop. This module is the site itself: stdlib HTTP, SQLite FTS5, no
 install step.
 

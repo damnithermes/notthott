@@ -542,7 +542,7 @@ def render(blocks, fragment=False, announce=False):
         "</head>\n<body>\n",
         '<header class="site">\n<a class="brand" href="/">'
         '<span class="wordmark">NOTTHOTT</span>'
-        '<span class="tagline">World of Warcraft Database</span></a>\n</header>\n',
+        '<span class="tagline">World of Warcraft: Forever Database</span></a>\n</header>\n',
         '<main class="page">\n',
         _render_block(page) + "\n" if page.get("heading") else "",
         body,

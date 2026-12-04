@@ -8,6 +8,9 @@ local Snapshot, Panel, Played, Store = ns.Snapshot, ns.Panel, ns.Played, ns.Stor
 
 local function onLogin()
     pcall(Store.adoptRealmlessDump)
+    -- One per installation, written once and never changed: the importer records it so the site can tell
+    -- the folders this installation's own dump wrote from everybody else's.
+    pcall(Store.installId)
     if not Store.settings().panelHidden then pcall(Panel.create) end
     pcall(ns.MinimapButton.create)
     pcall(Played.request)

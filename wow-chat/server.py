@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import contextvars
+import http.cookies
 import json
 import os
 import re
@@ -35,6 +36,7 @@ import dump
 import icons
 import leveling
 import lua
+import possession
 import quest
 import renders
 
@@ -603,13 +605,14 @@ def tooltip_response(item_id, read_db, kb_db):
                      _render("item-tooltip", document, fragment=True))
 
 
-def character_response(slug, character_dir=None):
+def character_response(slug, character_dir=None, claim=None):
     """A character page needs the state folder, not either database.
 
     Reading `wow-character/` is read-only; the importer in `wow-sync` stays the
-    only writer.
+    only writer. `claim` is the possession digest the browser holds, if any; the
+    folder's install id is compared to it and never rendered.
     """
-    document = character.load(slug, character_dir)
+    document = character.load(slug, character_dir, claim)
     if document is None:
         return _html(
             HTTPStatus.NOT_FOUND,
@@ -619,9 +622,11 @@ def character_response(slug, character_dir=None):
     return _html(HTTPStatus.OK, _render("character-page", document))
 
 
-def document_response(document, close=False):
-    headers = {"Connection": "close"} if close else None
-    return _html(dump.status(document), _render("dump-plan", document), headers)
+def document_response(document, close=False, headers=None):
+    extra = {"Connection": "close"} if close else None
+    if headers:
+        extra = {**(extra or {}), **headers}
+    return _html(dump.status(document), _render("dump-plan", document), extra)
 
 
 def upload_form_response():
@@ -630,8 +635,22 @@ def upload_form_response():
 
 
 def upload_response(body, content_type=""):
-    """A visitor's dump, read in memory. Writes nothing; returns a page."""
-    return document_response(dump.plan(body, content_type))
+    """A visitor's dump, read in memory. Writes nothing; returns a page.
+
+    The one thing that outlives the request is the visitor's own cookie: when
+    the dump names its installation, the response carries a claim — the sha256
+    of that id — so this browser can recognise the folders that installation
+    wrote. The id itself is not in the cookie, the page or any server state.
+    """
+    document = dump.plan(body, content_type)
+    held = document.pop("claim", "")
+    headers = None
+    if held:
+        headers = {"Set-Cookie": (
+            f"{possession.COOKIE}={held}; Path=/; "
+            f"Max-Age={possession.MAX_AGE}; HttpOnly; SameSite=Lax")}
+        document["claimed"] = True
+    return document_response(document, headers=headers)
 
 
 def addon_install_response():
@@ -1106,7 +1125,7 @@ def _parse_id(raw):
 
 
 def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
-           body=b"", content_type="", auction=None):
+           body=b"", content_type="", auction=None, claim=None):
     if path in ("", "/"):
         return search_response("", read_db, kb_db)
     if path == "/search":
@@ -1193,7 +1212,7 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
     if path.startswith("/character/"):
         parts = path.strip("/").split("/")
         if len(parts) == 2 and character.valid_slug(parts[1]):
-            return character_response(parts[1], character_dir)
+            return character_response(parts[1], character_dir, claim)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "page", "id": None,
@@ -1257,11 +1276,11 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
 
 
 def respond(path, query, read_db, kb_db, character_dir=None, *, method="GET",
-            body=b"", content_type="", auction=None):
+            body=b"", content_type="", auction=None, claim=None):
     """Route a request to a Response. Raises nothing a client should see."""
     try:
         return _route(path, query, Path(read_db), Path(kb_db), character_dir,
-                      method, body, content_type, auction)
+                      method, body, content_type, auction, claim)
     except FileNotFoundError:
         return unavailable_response("database")
     except sqlite3.Error:
@@ -1293,6 +1312,18 @@ class Handler(BaseHTTPRequestHandler):
         if not self._config().quiet:
             sys.stderr.write("notthott: " + (format % args) + "\n")
 
+    def _claim(self):
+        """The possession digest this browser holds, or "" — never the id."""
+        raw = self.headers.get("Cookie")
+        if not raw:
+            return ""
+        try:
+            jar = http.cookies.SimpleCookie(raw)
+        except http.cookies.CookieError:
+            return ""
+        morsel = jar.get(possession.COOKIE)
+        return possession.read_claim(morsel.value) if morsel else ""
+
     def _write(self, response, head_only=False, close=False):
         self.send_response(response.status)
         self.send_header("Content-Type", response.content_type)
@@ -1316,7 +1347,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             response = respond(parsed.path, parse_qs(parsed.query, keep_blank_values=True),
                                config.read_db, config.kb_db, config.character_dir,
-                               auction=config.auction)
+                               auction=config.auction, claim=self._claim())
         except Exception as exc:  # no traceback to the client
             self.log_message("internal error: %s: %s", type(exc).__name__, exc)
             response = unavailable_response("page")
@@ -1391,7 +1422,7 @@ def make_server(host="127.0.0.1", port=8765, read_db=None, kb_db=None, quiet=Fal
 
 def main(argv=None):
     default_read, default_kb = search.default_paths()
-    parser = argparse.ArgumentParser(description="Notthott — a WoW database website.")
+    parser = argparse.ArgumentParser(description="Notthott — a World of Warcraft: Forever database website.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--read-db", default=str(default_read),

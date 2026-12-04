@@ -48,10 +48,15 @@ and no state kept to build one from later.
   never reaches it. The gate hashes `wow-character/`, the module tree and a
   state fixture before and after a batch of requests and fails on any change,
   and it statically refuses an `open()` or a write call in `dump.py`/`lua.py`.
-- **Nothing is persisted.** Parse → plan → render → discard. There is no cache,
-  no session, no logged body, and no second request that can see the first one's
-  file. Storing a visitor's character is its own decision with its own privacy
-  question, and it has not been made.
+- **Nothing is persisted on the server.** Parse → plan → render → discard.
+  There is no cache, no logged body, and no second request that can see the
+  first one's file. The one thing that outlives the request is the visitor's
+  own cookie: when the dump names its installation (`NotthottInstall`, addon
+  `0.25.0` and later), the response sets `notthott_claim` to the **sha256 of
+  that id**, so this browser can recognise the character folders the same
+  installation wrote. The id itself never enters the cookie, the page or any
+  server state. The cookie is not a login and carries no identity; deleting it
+  costs a re-upload and nothing else.
 - **Nothing is executed.** The `upload-no-exec` case refuses `eval`, `exec`,
   `compile`, `__import__`, `os.system`, `os.popen`, `lupa` and `loadstring`
   anywhere under `wow-chat/`, and the same eval/exec/interpreter rule on the
@@ -111,6 +116,13 @@ would import it.
 - `upload-no-writes` — no write call or filesystem import in the reader, and the
   state/module trees are byte-identical across requests.
 - `upload-no-exec` — no eval/exec/interpreter in `wow-chat` or the importer.
+- `upload-claim` — a dump that names its installation sets `notthott_claim` to
+  its sha256 (HttpOnly, path `/`, one year); a dump with no key and one with a
+  malformed key set no cookie at all, and no page holds either value.
+- `possession-no-leak` — every rendered page (form, plan, public profile,
+  claimed profile, unrecorded folder, 404) and the importer's own manifest,
+  stderr and folder files are grepped for the installation id and its digest;
+  only `.install-id` may carry the id.
 
 `--self-test` plants an `eval`, a file write, a removed nesting bound and a
 removed character bound, and requires each to turn its case red.
