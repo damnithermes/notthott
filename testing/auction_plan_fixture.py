@@ -35,6 +35,14 @@ NOW = "2026-12-03T00:10:00Z"
 STALE_NOW = "2026-12-04T00:10:00Z"
 CHARACTER = "canary-player"
 PROFESSIONS = "Alchemy"
+# Dated vendor prices for the canary market. The page renders the source and
+# this age; the vendor watch refuses a file that dates nothing.
+VENDOR_PRICES = {
+    "schema": "wow-auction-vendor-prices/1",
+    "source": "a canary vendor price file",
+    "observed_at": "2026-12-03T00:00:00Z",
+    "items": {"5": 30},
+}
 _RENTED = []
 
 
@@ -66,12 +74,17 @@ def visitor_query(**overrides):
     return query
 
 
-def build(server, now=NOW, cache=True):
+def build(server, now=NOW, cache=True, listings=None, vendor=None):
     """Return the server's dispatch config for a pinned fixture market.
 
     `cache=False` leaves the data root without an AH cache, which is the
     `missing_snapshot` case: the engine, not the site, decides that a cache that
     was never written is not a market.
+
+    `listings` appends rows to the pinned snapshot (a caller that needs a
+    dislocation or a vendor flip to clear the floor). `vendor` replaces the
+    dated vendor-price file; the env var carries its path to the vendor watch,
+    the same way NOTTHOTT_HOME carries the data root.
     """
     root = Path(tempfile.mkdtemp(prefix="auction-plan-fixture-"))
     _RENTED.append(root)
@@ -87,8 +100,14 @@ def build(server, now=NOW, cache=True):
                                  root / "wow_forever.db")
     cache_path = root / "ah_cache.db"
     if cache:
-        ah_contract.build_fixture(_json(FIXTURES / "snapshot-canary.json"),
-                                  cache_path)
+        snapshot = _json(FIXTURES / "snapshot-canary.json")
+        if listings:
+            snapshot["listings"] = list(snapshot["listings"]) + list(listings)
+        ah_contract.build_fixture(snapshot, cache_path)
+    vendor_path = root / "vendor-prices.json"
+    vendor_path.write_text(
+        json.dumps(VENDOR_PRICES if vendor is None else vendor, indent=2) + "\n",
+        encoding="utf-8", newline="")
     # The engine resolves its data root from NOTTHOTT_HOME, exactly as a
     # relocated checkout does; no path is passed on the command line.
     (namespace / "db_paths.py").write_text(
@@ -97,7 +116,8 @@ def build(server, now=NOW, cache=True):
         f"AH_DB = Path({str(cache_path)!r})\n",
         encoding="utf-8", newline="")
     return server.Auction(scripts=SCRIPTS, settings=SETTINGS, now=now,
-                          env={"NOTTHOTT_HOME": str(root)})
+                          env={"NOTTHOTT_HOME": str(root),
+                               "WOW_AUCTION_VENDOR_JSON": str(vendor_path)})
 
 
 def document(server, auction, script=None, query=None):

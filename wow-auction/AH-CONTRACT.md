@@ -161,6 +161,35 @@ A refusal prints a JSON object with `ok: false`, `refused` and `detail`, and
 exits 3. A traceback is never the interface. Operational failures (network
 errors, disk errors) exit 1 with the error on stderr so cron still notifies.
 
+`vendor_undated` and `vendor_unreadable` are the vendor watch's own refusals: a
+vendor price file with no `observed_at`, a malformed timestamp, or a file that
+cannot be read.
+
+## Machine output (`--json`) for the site
+
+`auction_plan.py` and `auction_report.py` print their document on stdout. The
+three screens print human text by default, so each also has a document mode the
+site dispatches:
+
+| script | flag | schema | writes |
+|---|---|---|---|
+| `all_recipe_flips.py` | `--json` | `wow-auction-flips/1` | nothing (the human run writes `--out`) |
+| `wow_blizzard_flip_scan.py` | `--json` | `wow-auction-flip-scan/1` | nothing |
+| `wow_vendor_watch.py` | `--json` | `wow-auction-vendor-watch/1` | nothing: no report, log or alert state |
+
+`--now` on any of the three pins the freshness instant, so a gate can replay a
+snapshot's age instead of reading the clock. The vendor watch takes its prices
+from `--vendor-json PATH` or `$WOW_AUCTION_VENDOR_JSON` when TSM SavedVariables
+are not available:
+
+```json
+{"schema": "wow-auction-vendor-prices/1", "source": "a canary vendor price file",
+ "observed_at": "2026-12-03T00:00:00Z", "items": {"5": 30}}
+```
+
+`items` maps item id to integer copper; `observed_at` is required, because the
+page renders the vendor price's age and it may not come from the clock.
+
 ## Price source and the one reader
 
 - `wow-sync/databases/recipes/wow-forever-db/ah_cache.db` is the canonical

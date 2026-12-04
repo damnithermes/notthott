@@ -84,16 +84,27 @@ def build_kb(doc, path, reagent_name_column="item_name"):
             "CREATE TABLE recipes (spell_id INTEGER PRIMARY KEY, name TEXT, "
             "profession TEXT, output_item_id INTEGER, output_item_name TEXT, "
             "output_count INTEGER, cooldown_ms INTEGER, skill_tier INTEGER, "
-            "required_skill INTEGER, build TEXT, generated_at TEXT)")
+            "required_skill INTEGER, skill_source TEXT, build TEXT, "
+            "generated_at TEXT)")
         con.execute(
             "CREATE TABLE recipe_reagents (spell_id INTEGER, slot INTEGER, "
             "item_id INTEGER, %s TEXT, count INTEGER)" % reagent_name_column)
         con.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+        # The vendor watch reads item_sources; a fixture KB carries the table so
+        # a gate can plant a vendor row, empty or not.
+        con.execute("CREATE TABLE item_sources (item_id INTEGER, kind TEXT, "
+                    "name TEXT, zone TEXT, extra TEXT)")
+        con.executemany(
+            "INSERT INTO item_sources (item_id, kind, name, zone, extra) "
+            "VALUES (?, ?, ?, ?, ?)",
+            [(int(source["item_id"]), str(source.get("kind") or "vendor"),
+              source.get("name"), source.get("zone"), source.get("extra"))
+             for source in doc.get("item_sources") or []])
         con.executemany("INSERT INTO items (id, name) VALUES (?, ?)",
                         [(int(item_id), str(name)) for item_id, name in doc["items"]])
         columns = ("spell_id", "name", "profession", "output_item_id",
                    "output_item_name", "output_count", "cooldown_ms",
-                   "skill_tier", "required_skill")
+                   "skill_tier", "required_skill", "skill_source")
         con.executemany(
             "INSERT INTO recipes (" + ", ".join(columns) + ", build, generated_at) "
             "VALUES (" + ", ".join("?" * (len(columns) + 2)) + ")",

@@ -32,16 +32,21 @@ A document is a plain dict with a schema id. Shapes shipped now:
 | `dump-plan` | `server.upload_response`, `server.upload_form_response` | `state` (`empty`/`plan`/`refusal`), `code`, `detail`, `refusal`, `characters`, `levels`, `limits` |
 | `wow-auction-plan/1` | `server.plan_response` — the planner's own document, unmodified | `scope`, `snapshot.freshness`, `budget`, `totals`, `crafts`, `sales`, `depth`, `recipe_index`, `empty_reason`, `skipped`; a refusal is `ok: false`, `refused`, `detail` |
 | `wow-auction-report/1` | `server.report_response` — the report's own document, unmodified | `headline`, `as_of`, `scope`, `player`, `totals`, `sales`, `liquidity`, `plan_schema`; a refusal is `ok: false`, `refused`, `detail` |
+| `wow-auction-flips/1` | `server.flips_response` — `all_recipe_flips.py --json`, unmodified | `settings`, `snapshot.freshness`, `known_source`, `stats`, `budget`, `cut`, `learn_count`, `recipe_index`, `rows` (each with cost, both nets, the purse and market caps); a refusal is `ok: false`, `refused`, `detail` |
+| `wow-auction-flip-scan/1` | `server.flip_scan_response` — `wow_blizzard_flip_scan.py --json`, unmodified | `matches`, `names`, `freshness`, `market`, `scope`, `sources`, `floor`; a refusal is `ok: false`, `refused`, `detail` |
+| `wow-auction-vendor-watch/1` | `server.vendor_response` — `wow_vendor_watch.py --json`, unmodified | `rows`, `freshness`, `market`, `scope`, `cut`, `vendor.source`, `vendor.age`, `vendor.observed_at`, `limits`, `sources`; a refusal is `ok: false`, `refused`, `detail` |
 | `not-found` | `server.*_response` on a miss | `what`, `id`, `counts`, `built_at` |
 | `unavailable` | `server.unavailable_response` | `notice`, `counts`, `built_at` |
 
 `counts` and `built_at` come from `read_model_meta`, never from a live count or
 the clock. A page rendered twice from the same database is byte-identical.
 
-The two auction schemas are the *engine's* documents, drawn as they arrive. The
-site does not recompute a spend, a price or a share of a book; it dispatches
-`wow-auction/router/scripts/auction_plan.py` (or `auction_report.py`) as a
-subprocess and maps the JSON to blocks. Their schema ids belong to the
+The five auction schemas are the *engine's* documents, drawn as they arrive.
+The site does not recompute a spend, a price, a margin or a share of a book; it
+dispatches a script in `wow-auction/router/scripts/` (`auction_plan.py` or
+`auction_report.py` for the plan; `all_recipe_flips.py`,
+`wow_blizzard_flip_scan.py` and `wow_vendor_watch.py` for the screens beyond it)
+as a subprocess and maps the JSON to blocks. Their schema ids belong to the
 producers, which is why they carry a slash and the others do not.
 
 ## Blocks
@@ -80,6 +85,9 @@ shipped ones; it does not claim to be complete.
 | `GET /plan/turnins?ids=1,2` | 200 / 400 | `quest-endpoints`. Missing, non-numeric or over-25 ids are 400s (`ids_required`, `ids_invalid`, `ids_too_many`); an unreadable data pack is a 200 page naming `quest_pack_unavailable` |
 | `GET /plan?character=…&professions=…&race=…` (or `faction=…`) | 200 / 409 / 503 | `wow-auction-plan/1`; 409 is a named engine refusal, 503 is a failed dispatch |
 | `GET /plan?…&report=1` | 200 / 409 / 503 | `wow-auction-report/1`, same refusals |
+| `GET /flips?character=…&professions=…&race=…` (or `faction=…`) | 200 / 409 / 503 | `wow-auction-flips/1`, same refusals as `/plan` |
+| `GET /flip-scan` | 200 / 409 / 503 | `wow-auction-flip-scan/1`; no visitor fields, the market comes from settings |
+| `GET /vendor-watch` | 200 / 409 / 503 | `wow-auction-vendor-watch/1`; no visitor fields, the vendor source is dated |
 | `GET /static/<file>` | 200 / 404 | a whitelisted file only |
 | `GET /upload` | 200 | `dump-plan` with the form |
 | `POST /upload` | 200 / 400 / 408 / 413 / 422 | `dump-plan` with a plan, or a named refusal page; the body is capped from `Content-Length` |
@@ -113,8 +121,38 @@ browser.
 
 `server.py` runs the engine as a subprocess with a list argv (`--flag=value`
 tokens, no shell), because the module boundary forbids importing a neighbour's
-script. `--out` names the null device: the engine writes its document to a file
-as well as stdout, and a request must write nothing.
+script. `--out` names the null device: the plan engine writes its document to a
+file as well as stdout, and a request must write nothing.
+
+### The screens beyond the plan
+
+Three routes draw the other auction questions, each from the CLI's own `--json`
+document:
+
+| Route | Asks | Visitor fields |
+|---|---|---|
+| `/flips` | what every scoped recipe is worth per craft — cost, net at the floor and at the median, the purse cap, the reagent cap and the book's units | `character`, `professions`, `realm`, `faction` or `race`, optional `budget_g` |
+| `/flip-scan` | which listings in this book are far under their median | none |
+| `/vendor-watch` | which vendor-bought items resell on this book for a large net | none |
+
+`/flip-scan` and `/vendor-watch` take no visitor fields because they do not
+price a character's recipes: one reads a house's listings, the other compares
+that book to vendor prices. Both take `house`, `ruleset` and `cut` from the
+settings, so a visitor still cannot point a page at another house.
+
+Their machine mode is `--json` alone: those three engines print a document and
+write no file, so the dispatch passes no `--out`. The vendor watch reads a dated
+vendor source (TSM SavedVariables in production; `--vendor-json` or
+`$WOW_AUCTION_VENDOR_JSON` for a price file) and refuses `vendor_undated` rather
+than letting a page age a price with the clock. A dispatch runs with
+`PYTHONDONTWRITEBYTECODE=1`, so importing `db_paths` from the data root leaves
+no `__pycache__` either.
+
+Every refusal is the same shape as `/plan`: exit 3 with a named `refused` is a
+409 page carrying the code, and any other failure is a 503 page whose stderr
+stays in the host log. `stale_snapshot`, `market_mismatch`, `missing_snapshot`,
+`unknown_profession`, `settings_shape` and `vendor_undated` can all appear; the
+page never draws a table when the engine refused.
 
 ## Exit codes and fingerprints (gates)
 

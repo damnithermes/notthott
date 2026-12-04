@@ -59,9 +59,22 @@ repository root). Override with `--read-db` and `--db`.
   unknown profession, a character the market never cached) is a page naming the
   engine's own code. `report=1` on the same route renders the report document
   instead: verdict, headline numbers and the report's `as_of`.
+- **Per-craft margins** — `/flips` takes the same visitor fields and lists what
+  each scoped recipe is worth per craft: reagent cost, the cheapest and median
+  listing, the net at each after the cut, the crafts the purse allows, the
+  crafts the reagent book can fill, and the units the output book holds. The
+  three caps are printed side by side because they are not the same number.
+- **Flip scan** — `/flip-scan` ranks listings that sit far under their median,
+  and prints the floor it applied (five listings, 60% of the median, 1g net)
+  beside the matches. No visitor fields: it reads one house's book.
+- **Vendor watch** — `/vendor-watch` compares vendor prices to the same book and
+  shows each flip with its vendor NPC, the vendor price, both listing prices and
+  the net after the cut. The vendor source and its age are on the page, and an
+  undated price file is a refusal, not a guess.
 
-The site dispatches the planner; it does not price anything itself. Every
-number on `/plan` is the engine's, drawn as it printed it.
+The site dispatches the engines; it does not price anything itself. Every
+number on `/plan`, `/flips`, `/flip-scan` and `/vendor-watch` is the engine's,
+drawn as it printed it.
 
 What a visitor does *not* get yet is written down too: `CAPABILITIES.md` lists
 every capability the modules can already answer and marks the ones with no route

@@ -50,6 +50,16 @@ What this refuses:
   plan-readonly      the dispatch is a list with --out on the null device, the
                      data root is unchanged across requests, and both wow-chat
                      connections are PRAGMA query_only
+  flips-page         /flips draws the margin screen: cost, both nets, the purse
+                     and market caps, the age and the professions' stats
+  flips-refusals     a refused margin request is the engine's named code on a
+                     409, never a table of unpriced crafts
+  flip-scan-page     /flip-scan draws its matches and the floor it applied; an
+                     empty screen says the filter found nothing
+  vendor-watch-page  /vendor-watch draws the flips with the vendor source and
+                     its own age; an undated price file is a named refusal
+  screens-readonly   the three screens dispatch a list argv without --out and
+                     leave the data root byte-identical
   tooltip            the tooltip endpoint is a fragment; the item page is not
   leveling-route     a level alone reaches the route page; no other character's
                      quest log is borrowed to fill the open-quests half
@@ -117,7 +127,9 @@ PLAN_GOLDEN = "plan-canary.html"
 EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip",
                     "character-page", "dump-plan", "leveling-plan",
                     "quest-endpoints", "wow-auction-plan/1",
-                    "wow-auction-report/1", "not-found", "unavailable")
+                    "wow-auction-report/1", "wow-auction-flips/1",
+                    "wow-auction-flip-scan/1", "wow-auction-vendor-watch/1",
+                    "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
@@ -1134,6 +1146,185 @@ def case_plan_readonly(ctx):
                   f"query_only={mode}")
 
 
+# ------------------------------------------------- auction screens beyond the plan
+
+# A dislocation (five listings, one at 100c against a 5000g median) and a vendor
+# item (a 6000g book against a 10s vendor price): the two screens need rows that
+# clear their floors, and the pinned snapshot has none.
+SCREEN_LISTINGS = [
+    [6, 100, 1, "h"], [6, 500000, 10, "h"], [6, 500000, 10, "h"],
+    [6, 500000, 10, "h"], [6, 500000, 10, "h"],
+    [8, 600000, 4, "h"],
+]
+SCREEN_VENDOR = {
+    "schema": "wow-auction-vendor-prices/1",
+    "source": "a canary vendor price file",
+    "observed_at": "2026-12-03T00:00:00Z",
+    "items": {"5": 30, "8": 1000},
+}
+
+
+def _screen_auction(ctx):
+    """The canary market plus the two planted rows, built once per case."""
+    return plan_fixture.build(ctx.server, listings=SCREEN_LISTINGS,
+                              vendor=SCREEN_VENDOR)
+
+
+def _screen_response(ctx, path, query=None, auction=None, read_db=None):
+    response = ctx.server.respond(path, query or {}, read_db or ctx.read_db,
+                                  read_db or ctx.read_db,
+                                  auction=auction or _screen_auction(ctx))
+    return response.status, response.body.decode("utf-8")
+
+
+def case_flips_page(ctx):
+    """/flips draws the screen's own document: margins, caps and the age."""
+    status, text = _screen_response(ctx, "/flips", plan_fixture.visitor_query())
+    if status != 200:
+        _fail("flips-page", "200 for a valid visitor", f"{status} {text[:600]}")
+    for needle in ("Per-craft margins", "canary-player", "Troll", "Alchemy",
+                   "Canary Potion", "Widget", "Crafts by purse",
+                   "Crafts by reagents", "Units listed", "learn needed",
+                   "10 minutes old", "20261203T000000Z", "Screened —",
+                   "stress-canary-build", "What a margin is",
+                   "One market, one book"):
+        if needle not in text:
+            _fail("flips-page", f"{needle!r} on the margins page", text[:1800])
+    for leak in ("Traceback", "None"):
+        if leak in text:
+            _fail("flips-page", f"no {leak!r} on the page", "the page leaked it")
+    _, again = _screen_response(ctx, "/flips", plan_fixture.visitor_query())
+    if again != text:
+        _fail("flips-page", "a byte-identical second render", "the page changed")
+    # The screen reads the auction cache, never either wow-chat database.
+    missing = ctx.fixture / "no-such-read-model.db"
+    status, trade = _screen_response(ctx, "/flips", plan_fixture.visitor_query(),
+                                     read_db=missing)
+    if status != 200:
+        _fail("flips-page", "200 with neither wow-chat database",
+              f"{status} {trade[:300]}")
+    if missing.exists():
+        _fail("flips-page", "a missing database stays missing",
+              "the margins route created it")
+
+
+def case_flips_refusals(ctx):
+    """A refusal is the engine's code on a 409, never an unpriced table."""
+    cases = (
+        ("no character", plan_fixture.visitor_query(character=None),
+         "settings_incomplete"),
+        ("a profession outside the vocabulary",
+         plan_fixture.visitor_query(professions="Basketweaving"),
+         "unknown_profession"),
+        ("a budget that is not a number of gold",
+         plan_fixture.visitor_query(budget_g="lots"), "settings_shape"),
+    )
+    for label, query, code in cases:
+        status, text = _screen_response(ctx, "/flips", query)
+        if status != 409:
+            _fail("flips-refusals", f"409 for {label}", f"{status} {text[:400]}")
+        if f'data-refusal="{code}"' not in text:
+            _fail("flips-refusals", f"{code} rendered for {label}", text[:800])
+        if "<table" in text:
+            _fail("flips-refusals", f"no priced table for {label}",
+                  "a refused request rendered margins")
+
+
+def case_flip_scan_page(ctx):
+    """/flip-scan draws the ranked matches and the floor that produced them."""
+    status, text = _screen_response(ctx, "/flip-scan")
+    if status != 200:
+        _fail("flip-scan-page", "200 for the canary book", f"{status} {text[:600]}")
+    for needle in ("Flip scan", "Underpriced listings (1)", "Flask",
+                   "at least 5 live listings", "60% of the median",
+                   "1g left after the", "10 minutes old",
+                   "20261203T000000Z", "0.00x", "46g 48s 99c",
+                   "One market, one book"):
+        if needle not in text:
+            _fail("flip-scan-page", f"{needle!r} on the scan page", text[:1800])
+    for leak in ("Traceback", "None"):
+        if leak in text:
+            _fail("flip-scan-page", f"no {leak!r} on the page", "the page leaked it")
+    # An honest empty screen: the pinned snapshot has no dislocation, and the
+    # page says the filter found nothing rather than claiming none exists.
+    status, empty = _screen_response(ctx, "/flip-scan", auction=ctx.auction)
+    if status != 200:
+        _fail("flip-scan-page", "200 for a book with no match", f"{status} {empty[:400]}")
+    if "No item clears that floor" not in empty:
+        _fail("flip-scan-page", "an empty screen says so", empty[:1200])
+    missing = ctx.fixture / "no-such-read-model.db"
+    status, trade = _screen_response(ctx, "/flip-scan", read_db=missing)
+    if status != 200:
+        _fail("flip-scan-page", "200 with neither wow-chat database",
+              f"{status} {trade[:300]}")
+
+
+def case_vendor_watch_page(ctx):
+    """/vendor-watch draws the flips, the vendor source and its own age."""
+    status, text = _screen_response(ctx, "/vendor-watch")
+    if status != 200:
+        _fail("vendor-watch-page", "200 for the canary market",
+              f"{status} {text[:600]}")
+    for needle in ("Vendor watch", "Canary Widget", "10s",
+                   "55g 70s", "600x", "Canary Vendor", "Canary Vale",
+                   "Vendor prices: a canary vendor price file, observed "
+                   "2026-12-03T00:00:00Z (10m old)",
+                   "25 minutes", "10 minutes old", "One market, one book"):
+        if needle not in text:
+            _fail("vendor-watch-page", f"{needle!r} on the vendor page",
+                  text[:1800])
+    for leak in ("Traceback", "None"):
+        if leak in text:
+            _fail("vendor-watch-page", f"no {leak!r} on the page",
+                  "the page leaked it")
+    # A book with no vendor flip is a notice, not an invented row.
+    status, empty = _screen_response(ctx, "/vendor-watch", auction=ctx.auction)
+    if status != 200:
+        _fail("vendor-watch-page", "200 for a book with no flip",
+              f"{status} {empty[:400]}")
+    if "No vendor item clears that floor" not in empty:
+        _fail("vendor-watch-page", "an empty watch says so", empty[:1200])
+    # The page never ages vendor prices with the clock: a file that dates
+    # nothing is a named refusal, not a number aged at request time.
+    undated = {"schema": "wow-auction-vendor-prices/1", "items": {"8": 1000}}
+    status, refused = _screen_response(
+        ctx, "/vendor-watch",
+        auction=plan_fixture.build(ctx.server, listings=SCREEN_LISTINGS,
+                                   vendor=undated))
+    if status != 409 or 'data-refusal="vendor_undated"' not in refused:
+        _fail("vendor-watch-page", "409 vendor_undated for an undated file",
+              f"{status} {refused[:600]}")
+
+
+def case_screens_readonly(ctx):
+    """Each screen's machine mode writes no file and the dispatch is a list."""
+    auction = _screen_auction(ctx)
+    for script in (ctx.server.FLIPS_SCRIPT, ctx.server.FLIP_SCAN_SCRIPT,
+                   ctx.server.VENDOR_SCRIPT):
+        command = ctx.server.auction_command(script, [], auction, out=False)
+        if not isinstance(command, list) or not all(isinstance(p, str)
+                                                    for p in command):
+            _fail("screens-readonly", "argv as a list of strings", repr(command))
+        if "--json" not in command:
+            _fail("screens-readonly", f"{script} dispatched in its document mode",
+                  command)
+        if "--out" in command:
+            _fail("screens-readonly",
+                  f"no --out for {script}: its machine mode writes no file",
+                  command)
+    root = Path((auction.env or {}).get("NOTTHOTT_HOME") or ctx.fixture)
+    before = _tree_digest(root)
+    _screen_response(ctx, "/flips", plan_fixture.visitor_query(), auction)
+    _screen_response(ctx, "/flip-scan", auction=auction)
+    _screen_response(ctx, "/vendor-watch", auction=auction)
+    after = _tree_digest(root)
+    if before != after:
+        changed = sorted(set(before) ^ set(after)) or [
+            name for name in before if before[name] != after.get(name)]
+        _fail("screens-readonly", "the data root unchanged across requests",
+              f"changed: {changed[:4]}")
+
+
 def case_view_completeness(ctx):
     for schema in EXPECTED_SCHEMAS:
         if schema not in ctx.view.SCHEMAS:
@@ -1602,6 +1793,11 @@ CASES = (
     ("plan-report", case_plan_report),
     ("plan-crash", case_plan_crash),
     ("plan-readonly", case_plan_readonly),
+    ("flips-page", case_flips_page),
+    ("flips-refusals", case_flips_refusals),
+    ("flip-scan-page", case_flip_scan_page),
+    ("vendor-watch-page", case_vendor_watch_page),
+    ("screens-readonly", case_screens_readonly),
     ("upload-plan", case_upload_plan),
     ("upload-refusals", case_upload_refusals),
     ("upload-bounds", case_upload_bounds),
@@ -1987,9 +2183,9 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-leaktrace"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "server.py",
-               '        "The plan engine could not answer this request. Nothing is priced here "\n'
-               '        "rather than showing a stale or guessed plan.")',
-               '        "The plan engine could not answer this request: " + detail)')
+               '        notice or "The plan engine could not answer this request. Nothing is "\n'
+               '                  "priced here rather than showing a stale or guessed plan.")',
+               '        notice or ("The plan engine could not answer this request: " + detail))')
         code, output = _run_child(module_copy, fixture, "plan-crash")
         failures += expect_red("traceback canary", code, output, "plan-crash")
 
@@ -1998,10 +2194,22 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-writesout"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "server.py",
-               '"--json", "--out", os.devnull, *argv]',
-               '"--json", "--out", os.path.join(os.getcwd(), "plan.json"), *argv]')
+               '        command.extend(["--out", os.devnull])',
+               '        command.extend(["--out", os.path.join(os.getcwd(), "plan.json")])')
         code, output = _run_child(module_copy, fixture, "plan-readonly")
         failures += expect_red("plan-no-write canary", code, output, "plan-readonly")
+
+        # 16. Drop the machine mode from the dispatch: every screen beyond the
+        # plan must go red, because a text-mode engine answers something that
+        # is not the screen's schema.
+        module_copy = tmp / "module-nojson"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py",
+               '    command = [sys.executable, str(Path(auction.scripts) / script), "--json"]',
+               '    command = [sys.executable, str(Path(auction.scripts) / script), ""]')
+        code, output = _run_child(module_copy, fixture, "flip-scan-page")
+        failures += expect_red("screen-machine-mode canary", code, output,
+                                "flip-scan-page")
 
     if failures:
         print(f"FAIL self-test: {failures} canary/canaries not caught")

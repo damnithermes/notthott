@@ -12,7 +12,13 @@ Usage:
   python3 wow_blizzard_flip_scan.py
   python3 wow_blizzard_flip_scan.py --max-age-minutes 25
   python3 wow_blizzard_flip_scan.py --house 113 --cut 0.07
+  python3 wow_blizzard_flip_scan.py --json      # the scan document on stdout
   python3 wow_blizzard_flip_scan.py --self-test
+
+`--json` prints `wow-auction-flip-scan/1`: the ranked matches, the names it
+resolved, the snapshot's freshness and the floor the filter applied. A refusal
+is `{"ok": false, "refused": ...}` on stdout with exit 3. The site dispatches
+this mode.
 
 Exit codes: 0 ok, 2 usage, 3 refused (named code in JSON), 1 operational.
 """
@@ -27,6 +33,7 @@ import ah_settings
 MIN_LISTINGS = 5
 MAX_RATIO = 0.60  # cheapest listing at most 60% of the median
 MIN_NET = 10000   # 1g after the AH cut
+SCHEMA = "wow-auction-flip-scan/1"
 
 
 def money(c):
@@ -147,6 +154,11 @@ def main(argv=None):
     ah_settings.add_arguments(parser)
     parser.add_argument('--max-age-minutes', type=float, metavar='MIN',
                         help='refuse a stale snapshot (default $WOW_AUCTION_MAX_AGE_MIN or 180)')
+    parser.add_argument('--now', metavar='STAMP',
+                        help='replay instant for the freshness bound (a gate pins it)')
+    parser.add_argument('--json', action='store_true',
+                        help='print the scan document (wow-auction-flip-scan/1) on '
+                             'stdout; the site dispatches this mode')
     parser.add_argument('--self-test', action='store_true',
                         help='run the fixture-driven scan self-test and exit')
     args = parser.parse_args(argv)
@@ -155,16 +167,39 @@ def main(argv=None):
     try:
         cfg = ah_settings.resolve_from_args(args)
     except ah_settings.Refusal as exc:
-        print(f'REFUSED {exc.code}: {exc.detail}')
+        if args.json:
+            print(json.dumps({'ok': False, 'refused': exc.code,
+                              'detail': exc.detail}, indent=2))
+        else:
+            print(f'REFUSED {exc.code}: {exc.detail}')
         return 3
     if args.scope:
         sys.stdout.write(ah_settings.scope_json(cfg))
         return 0
     try:
-        out, names, snap = scan(cfg, max_age_minutes=args.max_age_minutes)
+        out, names, snap = scan(cfg, now=args.now, max_age_minutes=args.max_age_minutes)
     except ah_settings.Refusal as exc:
-        print(f'REFUSED {exc.code}: {exc.detail}')
+        if args.json:
+            print(json.dumps({'ok': False, 'refused': exc.code,
+                              'detail': exc.detail}, indent=2))
+        else:
+            print(f'REFUSED {exc.code}: {exc.detail}')
         return 3
+
+    if args.json:
+        # The document carries every match, not the text run's top 25, and the
+        # floor the filter applied: a page that showed matches without the floor
+        # would invite a reader to think the list was exhaustive.
+        document = {
+            'schema': SCHEMA, 'ok': True,
+            'matches': out, 'names': names,
+            'freshness': snap['freshness'], 'market': snap['market'],
+            'scope': snap['scope'], 'sources': snap['sources'],
+            'floor': {'min_listings': MIN_LISTINGS, 'max_ratio': MAX_RATIO,
+                      'min_net_copper': MIN_NET},
+        }
+        print(json.dumps(document, indent=2, sort_keys=True, default=str))
+        return 0
 
     for r in out[:25]:
         print(f"{r['itemID']:7d} {str(names.get(str(r['itemID']), r['itemID']))[:38]:38s} "

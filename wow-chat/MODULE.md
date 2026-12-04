@@ -2,10 +2,11 @@
 
 The Notthott proof of concept: a searchable World of Warcraft database with a
 chat skin planned on top, and no model anywhere in the loop. Search, item pages,
-the character panel and the dump upload ship. The plan route ships too, and it
-is a dispatcher rather than a planner: `/plan` runs the wow-auction engine and
-draws the document it prints. The intent layer (free-text to `(intent, slots)`)
-is still phase 3 and is not in this module yet.
+the character panel and the dump upload ship. The auction routes ship too, and
+they are a dispatcher rather than a planner: `/plan` runs the wow-auction
+planner, `/flips`, `/flip-scan` and `/vendor-watch` run its screens, and the
+page draws the document each prints. The intent layer (free-text to
+`(intent, slots)`) is still phase 3 and is not in this module yet.
 
 > Repository policy asks every module for an `AGENTS.md`. This file is that
 > contract under a non-protected name: the AGENTS.md write is blocked by the
@@ -25,13 +26,14 @@ is still phase 3 and is not in this module yet.
   capture). It never writes a state folder; the importer in `wow-sync` is the
   only writer.
 - `view.py` — `(schema_id, document)` → blocks. An unmapped schema id raises.
-  `wow-auction-plan/1` and `wow-auction-report/1` are the planner's and report's
-  own documents; the site draws them and recomputes nothing about a market.
+  The five `wow-auction-*` schemas are the planner's and the screens' own
+  documents; the site draws them and recomputes nothing about a market.
 - `render/html.py` — blocks → HTML. An unmapped block kind raises.
 - `server.py` — the only file that knows a URL, and the only file that runs the
-  plan engine (`/plan`). It passes the visitor's fields as a list argv, spends
-  `--out` on the null device, and turns the engine's exit 3 into a page naming
-  the code.
+  auction engines (`/plan`, `/flips`, `/flip-scan`, `/vendor-watch`). It passes
+  the visitor's fields as a list argv, spends `--out` on the null device for the
+  plan engines, dispatches the screens' `--json` mode with no `--out`, and turns
+  the engine's exit 3 into a page naming the code.
 - `lua.py` — the bounded Lua table-literal reader behind `/upload`: no `eval`,
   no interpreter, every cap enforced while reading.
 - `dump.py` — a visitor's dump read as data: body cap, form part, character
@@ -89,6 +91,9 @@ python3 wow-chat/server.py --port 8765
 # http://127.0.0.1:8765/item/19019
 # http://127.0.0.1:8765/character/douglas-falcon
 # http://127.0.0.1:8765/plan?character=douglas-falcon&race=Human&professions=Alchemy,Enchanting
+# http://127.0.0.1:8765/flips?character=douglas-falcon&race=Human&professions=Alchemy,Enchanting
+# http://127.0.0.1:8765/flip-scan
+# http://127.0.0.1:8765/vendor-watch
 ```
 
 No install step, no build system, no dependency file.
@@ -105,9 +110,10 @@ python3 testing/chat_gates.py --live          # additionally searches the live D
 python3 testing/chat_gates.py --write-golden  # deliberate golden change only
 ```
 
-The plan cases need no live auction cache: `testing/auction_plan_fixture.py`
-materialises a pinned snapshot and recipe index with the auction module's own
-fixture builders, then hands `server.py` the dispatch config for it.
+The plan and screen cases need no live auction cache or game client:
+`testing/auction_plan_fixture.py` materialises a pinned snapshot, a recipe index
+with vendor sources, and a dated vendor-price file, then hands `server.py` the
+dispatch config for it.
 
 `testing/capability_gate.py` is the module's coverage gate and a separate file
 from `chat_gates.py` on purpose: chat_gates exercises this module against its

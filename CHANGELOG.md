@@ -71,6 +71,29 @@ reputation table (a state-contract change).
   file and by target module, and its self-test proves a different reach from the
   same file still fails.
 
+- **The screens beyond the plan** (`/flips`, `/flip-scan`, `/vendor-watch`;
+  schemas `wow-auction-flips/1`, `wow-auction-flip-scan/1` and
+  `wow-auction-vendor-watch/1`): the three auction capabilities that were only
+  reachable from a CLI now have a page. `all_recipe_flips.py`,
+  `wow_blizzard_flip_scan.py` and `wow_vendor_watch.py` gain a `--json` mode
+  that prints the document and writes no file (the vendor watch's mode writes no
+  report, log or alert state), plus `--now` to pin the freshness instant; the
+  vendor watch also accepts a dated `--vendor-json` /
+  `$WOW_AUCTION_VENDOR_JSON` price file and refuses `vendor_undated` when a file
+  dates nothing. `wow-chat/server.py` dispatches them with no `--out` and
+  `PYTHONDONTWRITEBYTECODE=1`, so a request leaves the data root byte-identical;
+  `/flips` takes the visitor's fields, while `/flip-scan` and `/vendor-watch` are
+  market-wide and take the house, ruleset and cut from settings. Engine refusals
+  are 409 pages with the `AH-CONTRACT.md` code; a failed dispatch is 503.
+  `testing/chat_gates.py` gains `flips-page`, `flips-refusals`,
+  `flip-scan-page`, `vendor-watch-page` and `screens-readonly` (plus a canary
+  for the machine mode), `testing/capability_gate.py` flips the three manifest
+  rows to shipped, and the fixture grows a KB `item_sources` table and a dated
+  vendor-price file. The vendor watch's brief had called a `money()` helper that
+  does not exist and now formats copper through `ah_money.py` like every other
+  script; `auction_report.build_kb` builds the `skill_source` column and
+  `item_sources` table the flips screen and the vendor watch read.
+
 - **The dump's reputation table is persisted.** `wow_character_sync.py --dump`
   now writes `wow-character/<slug>/<given>-reputations.json`, so a consumer
   reads standings from a file instead of the state report, which nothing may

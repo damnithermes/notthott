@@ -773,15 +773,16 @@ def _auction_age_notice(freshness):
     return text + "."
 
 
-def _auction_refusal(document):
+def _auction_refusal(document, heading="Plan refused",
+                     subhead="The auction plan engine would not answer this request"):
     code = document.get("refused") or "refused"
     detail = document.get("detail") or ""
     return [
         {
             "kind": "page",
-            "title": "Plan refused — Notthott",
-            "heading": "Plan refused",
-            "subhead": "The auction plan engine would not answer this request",
+            "title": f"{heading} — Notthott",
+            "heading": heading,
+            "subhead": subhead,
         },
         _search_block(""),
         {
@@ -801,14 +802,13 @@ def _auction_refusal(document):
     ]
 
 
-def _auction_footer(document):
+def _auction_footer(document, verb="Priced by", book="one character's known recipes"):
     lines = []
     if document.get("schema"):
-        lines.append(f"Priced by wow-auction ({document['schema']}) over one "
+        lines.append(f"{verb} wow-auction ({document['schema']}) over one "
                      "house's snapshot. The site dispatches the engine; it holds "
                      "no market logic of its own.")
-    lines.append("One market, one book: one house's snapshot, one character's "
-                 "known recipes.")
+    lines.append(f"One market, one book: one house's snapshot, {book}.")
     lines.append("Data from the WoW Forever auction house. Not affiliated with "
                  "Blizzard Entertainment.")
     return {"kind": "footer", "lines": lines}
@@ -994,6 +994,281 @@ def auction_report_page(document):
         {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
         _auction_footer(document),
     ]
+
+
+BOOK_CAVEAT = (
+    "One market, one book: this figure is one auction house's snapshot of "
+    "listings. Another house is another book, and a number that spans two is "
+    "not this one. It is a snapshot, not a live auction: the age above is the "
+    "age of the prices, not when the page was drawn."
+)
+
+FLIP_ROW_LIMIT = 40
+
+FLIP_HOW = (
+    "Net is the listed price after the auction cut, minus the reagent cost at "
+    "the cheapest listings. Three caps sit beside it and they are not the same "
+    "number: crafts the purse allows, crafts the reagent book can fill, and the "
+    "units the output book is holding. Minimum and median are listing prices, "
+    "not sale prices."
+)
+
+FLIP_SCAN_HOW = (
+    "A candidate needs at least {listings} live listings, a cheapest listing at "
+    "no more than {ratio}% of the median, and at least {net} left after the "
+    "auction cut. Ratio is the cheapest listing over the median: lower is a "
+    "wider dislocation. This screen reads one house's snapshot and one cut; it "
+    "is not a cross-market comparison."
+)
+
+VENDOR_HOW = (
+    "A vendor flip needs at least {net} net per flip after the auction cut and a "
+    "listing at least {ratio}x the vendor price. The watch refuses a book older "
+    "than {age} minutes rather than reporting a stale flip, and vendor stock is "
+    "finite: confirm the vendor still sells it before buying."
+)
+
+
+def _flip_setting_scope(document):
+    """The flips report carries its scope under `settings`, not `snapshot`."""
+    settings = document.get("settings") or {}
+    return {"market": settings.get("market") or {},
+            "player": settings.get("player") or {},
+            "cut": document.get("cut")}
+
+
+def _flip_rows(document):
+    rows = []
+    for line in (document.get("rows") or [])[:FLIP_ROW_LIMIT]:
+        rows.append([
+            _cell(line.get("profession")),
+            _cell(line.get("name")),
+            _cell(line.get("output")),
+            _cell(_auction_money(line.get("cost"))),
+            _cell(_auction_money(line.get("ah_min"))),
+            _cell(_auction_money(line.get("ah_median"))),
+            _cell(_auction_money(line.get("net_min"))),
+            _cell(_auction_money(line.get("net_median"))),
+            _cell(line.get("max_crafts")),
+            _cell(line.get("depth_crafts")),
+            _cell(line.get("book_units")),
+            _cell("known" if line.get("known") else "learn needed"),
+        ])
+    return rows
+
+
+def _flip_stats_prose(document):
+    stats = document.get("stats") or {}
+    if not stats:
+        return "No profession was screened."
+    parts = []
+    for name in sorted(stats):
+        block = stats[name] or {}
+        parts.append(
+            f"{name}: {block.get('total', 0)} indexed, {block.get('priced', 0)} "
+            f"priced, {block.get('known', 0)} known, {block.get('unknown', 0)} "
+            f"learn-needed, {block.get('cooldown', 0)} on cooldown, "
+            f"{block.get('over_budget', 0)} over the purse, "
+            f"{block.get('no_price', 0)} without a price")
+    return "Screened — " + "; ".join(parts) + "."
+
+
+def _flip_known_prose(document):
+    known = document.get("known_source") or {}
+    bits = []
+    if isinstance(known.get("known_recipes"), int):
+        bits.append(f"{known['known_recipes']:,} known recipes")
+    if known.get("character"):
+        bits.append(f"for {known['character']}")
+    if known.get("retrieved_at"):
+        bits.append(f"from the profession cache at {known['retrieved_at']}")
+    learn = document.get("learn_count")
+    if isinstance(learn, int):
+        bits.append(f"{learn:,} learn-source records on file")
+    return "; ".join(bits) + "." if bits else ""
+
+
+def _flip_index_prose(document):
+    index = document.get("recipe_index") or {}
+    bits = []
+    if index.get("build"):
+        bits.append(f"recipe index build {index['build']}")
+    if index.get("generated_at"):
+        bits.append(f"generated {index['generated_at']}")
+    return "The screen stands on " + " · ".join(bits) + "." if bits else ""
+
+
+def auction_flips_page(document):
+    if document.get("ok") is False:
+        return _auction_refusal(document, "Margins refused",
+                                "The margin engine would not price this request")
+    scope = _flip_setting_scope(document)
+    blocks = [
+        {
+            "kind": "page",
+            "title": "Per-craft margins — Notthott",
+            "heading": "Per-craft margins",
+            "subhead": _auction_player_line(scope),
+        },
+        _search_block(""),
+        {"kind": "notice",
+         "text": _auction_age_notice((document.get("snapshot") or {}).get("freshness") or {})},
+        {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
+        {"kind": "prose", "title": "What a margin is", "text": FLIP_HOW},
+        {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
+    ]
+    rows = _flip_rows(document)
+    if rows:
+        total = len(document.get("rows") or [])
+        blocks.append({
+            "kind": "section",
+            "title": f"The screen ({len(rows)} of {total} priced recipes)",
+            "columns": ["Profession", "Recipe", "Output", "Reagent cost", "AH min",
+                        "AH median", "Net at min", "Net at median", "Crafts by purse",
+                        "Crafts by reagents", "Units listed", "Known"],
+            "rows": rows,
+        })
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No scoped recipe is priced at this snapshot: none of "
+                               "the character's known recipes in this book has both "
+                               "priced reagents and a priced output."})
+    blocks.append({"kind": "prose", "title": "The professions screened",
+                   "text": _flip_stats_prose(document)})
+    known = _flip_known_prose(document)
+    if known:
+        blocks.append({"kind": "prose", "title": "Known recipes", "text": known})
+    index = _flip_index_prose(document)
+    if index:
+        blocks.append({"kind": "prose", "title": "The recipe index", "text": index})
+    blocks.append(_auction_footer(document))
+    return blocks
+
+
+def _flip_scan_how(floor):
+    return FLIP_SCAN_HOW.format(
+        listings=floor.get("min_listings", 5),
+        ratio=round(float(floor.get("max_ratio") or 0) * 100),
+        net=_auction_money(floor.get("min_net_copper")) or "1g")
+
+
+def auction_flip_scan_page(document):
+    if document.get("ok") is False:
+        return _auction_refusal(document, "Flip scan refused",
+                                "The flip scanner would not read this book")
+    scope = document.get("scope") or {}
+    floor = document.get("floor") or {}
+    blocks = [
+        {
+            "kind": "page",
+            "title": "Flip scan — Notthott",
+            "heading": "Flip scan",
+            "subhead": _auction_market_line(scope) or "Market unrecorded",
+        },
+        _search_block(""),
+        {"kind": "notice", "text": _auction_age_notice(document.get("freshness") or {})},
+        {"kind": "prose", "title": "What the scan calls a flip",
+         "text": _flip_scan_how(floor)},
+        {"kind": "prose", "title": "One market, one book", "text": BOOK_CAVEAT},
+    ]
+    matches = document.get("matches") or []
+    names = document.get("names") or {}
+    if matches:
+        rows = []
+        for match in matches:
+            item = match.get("itemID")
+            rows.append([
+                _cell(item),
+                _cell(names.get(str(item)) or "(name unresolved)"),
+                _cell(match.get("source")),
+                _cell(_auction_money(match.get("low"))),
+                _cell(_auction_money(match.get("median"))),
+                _cell(f"{float(match.get('ratio') or 0):.2f}x"),
+                _cell(match.get("listings")),
+                _cell(_auction_money(match.get("net_after_cut"))),
+            ])
+        blocks.append({
+            "kind": "section",
+            "title": f"Underpriced listings ({len(matches)})",
+            "columns": ["Item", "Name", "Book", "Cheapest", "Median", "Ratio",
+                        "Listings", "Net after cut"],
+            "rows": rows,
+        })
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No item clears that floor in this snapshot. That is "
+                               "the filter's answer, not a claim that the book holds "
+                               "no mispricing."})
+    blocks.append(_auction_footer(document, verb="Screened by",
+                                  book="screened listings"))
+    return blocks
+
+
+def _vendor_how(limits):
+    age = limits.get("max_age_minutes")
+    return VENDOR_HOW.format(
+        net=_auction_money(limits.get("min_net")) or "5g",
+        ratio=f"{float(limits.get('min_ratio') or 0):g}",
+        age=f"{float(age):g}" if isinstance(age, (int, float)) else "25")
+
+
+def auction_vendor_watch_page(document):
+    if document.get("ok") is False:
+        return _auction_refusal(document, "Vendor watch refused",
+                                "The vendor watch would not read its prices")
+    scope = document.get("scope") or {}
+    vendor = document.get("vendor") or {}
+    limits = document.get("limits") or {}
+    vendor_line = "Vendor prices: " + str(vendor.get("source") or "unrecorded")
+    if vendor.get("observed_at"):
+        vendor_line += f", observed {vendor['observed_at']}"
+    if vendor.get("age"):
+        vendor_line += f" ({vendor['age']} old)"
+    blocks = [
+        {
+            "kind": "page",
+            "title": "Vendor watch — Notthott",
+            "heading": "Vendor watch",
+            "subhead": _auction_market_line(scope) or "Market unrecorded",
+        },
+        _search_block(""),
+        {"kind": "notice", "text": _auction_age_notice(document.get("freshness") or {})},
+        {"kind": "notice", "text": vendor_line},
+        {"kind": "prose", "title": "What the watch calls a flip",
+         "text": _vendor_how(limits)},
+        {"kind": "prose", "title": "One market, one book", "text": BOOK_CAVEAT},
+    ]
+    rows = []
+    for row in document.get("rows") or []:
+        where = ", ".join(part for part in (row.get("vendor_name"), row.get("zone"))
+                          if part)
+        rows.append([
+            _cell(row.get("itemID")),
+            _cell(row.get("name")),
+            _cell(_auction_money(row.get("vendor"))),
+            _cell(_auction_money(row.get("ah_min"))),
+            _cell(_auction_money(row.get("ah_median"))),
+            _cell(_auction_money(row.get("net"))),
+            _cell(f"{float(row.get('ratio') or 0):g}x"),
+            _cell(row.get("listings")),
+            _cell(where),
+        ])
+    if rows:
+        blocks.append({
+            "kind": "section",
+            "title": f"Vendor flips ({len(rows)})",
+            "columns": ["Item", "Name", "Vendor", "AH min", "AH median",
+                        "Net after cut", "Over vendor", "Listings", "Sold by"],
+            "rows": rows,
+        })
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No vendor item clears that floor in this snapshot. "
+                               "Vendor stock is finite: a flip on file yesterday is "
+                               "not a flip now."})
+    blocks.append(_auction_footer(document, verb="Read by",
+                                  book="vendor prices against one book"))
+    return blocks
 
 
 def not_found(document):
@@ -1215,6 +1490,9 @@ SCHEMAS = {
     "quest-endpoints": quest_endpoints,
     "wow-auction-plan/1": auction_plan_page,
     "wow-auction-report/1": auction_report_page,
+    "wow-auction-flips/1": auction_flips_page,
+    "wow-auction-flip-scan/1": auction_flip_scan_page,
+    "wow-auction-vendor-watch/1": auction_vendor_watch_page,
     "not-found": not_found,
     "unavailable": unavailable,
 }

@@ -5,6 +5,19 @@ Reads the current-state SQLite AH cache, TSM SavedVariables vendor prices, and
 the KB vendor-source table. Prints an executive brief only for new large wins.
 Scope (market label, cut, player) comes from ah_settings.py; nothing here names
 a player, house or cut.
+
+Usage:
+  python3 wow_vendor_watch.py --force          # the brief, without alert state
+  python3 wow_vendor_watch.py --json           # the watch document on stdout
+  python3 wow_vendor_watch.py --json --vendor-json PATH
+
+`--json` prints `wow-auction-vendor-watch/1` and writes nothing: no report, no
+log, no alert state. It is the mode the site dispatches, because a request must
+leave the host unchanged. `--vendor-json` (or `$WOW_AUCTION_VENDOR_JSON`) names
+vendor prices as `{"schema": ..., "source": ..., "observed_at": ...,
+"items": {"<item id>": <copper>}}`; without it the TSM SavedVariables are read.
+An undated price file refuses `vendor_undated`: a price with no age is not a
+price. Refusals are `{"ok": false, "refused": ...}` with exit 3.
 """
 import argparse
 import json
@@ -17,13 +30,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import ah_contract
+import ah_money
 import ah_settings
 
 for extra in (str(ah_settings.tools_dir()), str(Path.home() / ".hermes/scripts")):
     if extra not in sys.path:
         sys.path.insert(0, extra)
 
-import all_recipe_flips as af  # noqa: E402 - neighbour in this module, money() only
 
 DEPS_ERROR = None
 try:
@@ -42,6 +55,7 @@ MIN_RATIO = 2.0
 # This watcher wants a fresher book than the contract's default: refuse rather
 # than report a stale flip.
 MAX_CACHE_AGE_MIN = 25
+SCHEMA = 'wow-auction-vendor-watch/1'
 
 
 def utc_now():
@@ -54,8 +68,12 @@ def log(line):
         handle.write(line + '\n')
 
 
-def age_text(stamp):
-    seconds = max(0, int((datetime.now(timezone.utc) - stamp).total_seconds()))
+def age_text(stamp, now=None):
+    """Age of a price stamp; `now` lets a replay pin it (never the page's clock)."""
+    moment = now or datetime.now(timezone.utc)
+    if isinstance(moment, str):
+        moment = datetime.fromisoformat(moment.replace('Z', '+00:00'))
+    seconds = max(0, int((moment - stamp).total_seconds()))
     days, rem = divmod(seconds, 86400)
     hours, rem = divmod(rem, 3600)
     if days:
@@ -65,7 +83,46 @@ def age_text(stamp):
     return f'{rem // 60}m'
 
 
-def vendor_prices():
+def vendor_prices(path=None, now=None):
+    """(prices, age text, source label, observed stamp), from TSM or a price file.
+
+    The file form exists so the site can be gated without a game client: it is
+    the same shape the TSM reader produces, plus the `observed_at` the SavedVars
+    mtime supplies implicitly. A file that does not date its prices refuses
+    `vendor_undated` rather than letting the page age them with the clock.
+    """
+    if path:
+        file = Path(path)
+        try:
+            doc = json.loads(file.read_text(encoding='utf-8'))
+        except (OSError, ValueError) as exc:
+            raise ah_settings.Refusal(
+                'vendor_unreadable', f'vendor price file {file.name}: {exc}')
+        items = doc.get('items') if isinstance(doc, dict) else None
+        if not isinstance(items, dict) or not items:
+            raise ah_settings.Refusal(
+                'tsm_empty', f'vendor price file {file.name} holds no items')
+        observed = doc.get('observed_at')
+        if not observed:
+            raise ah_settings.Refusal(
+                'vendor_undated',
+                f'vendor price file {file.name} carries no observed_at; '
+                'an undated price is not a price')
+        try:
+            stamp = datetime.fromisoformat(str(observed).replace('Z', '+00:00'))
+        except ValueError:
+            raise ah_settings.Refusal(
+                'vendor_undated',
+                f'observed_at {observed!r} in {file.name} is not an ISO timestamp')
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        out = {}
+        for key, value in items.items():
+            price = int(float(value))
+            if price > 0:
+                out[int(key)] = price
+        return (out, age_text(stamp, now), str(doc.get('source') or 'a vendor price file'),
+                str(observed))
     text = tsm_query.read_text(tsm_query.TSM_LUA)
     body = tsm_query.block(text, 'g@ @internalData@vendorItems')
     out = {}
@@ -76,7 +133,56 @@ def vendor_prices():
     if not out:
         raise ah_settings.Refusal(
             'tsm_empty', 'no TSM vendorItems prices in SavedVariables')
-    return out, age_text(datetime.fromtimestamp(tsm_query.TSM_LUA.stat().st_mtime, timezone.utc))
+    stamp = datetime.fromtimestamp(tsm_query.TSM_LUA.stat().st_mtime, timezone.utc)
+    return (out, age_text(stamp, now), 'TSM SavedVariables',
+            stamp.isoformat(timespec='seconds'))
+
+
+def vendor_sources(kb):
+    """(item names, item id -> vendor source rows) from the read-only KB."""
+    con = sqlite3.connect(f'file:{kb}?mode=ro', uri=True)
+    con.row_factory = sqlite3.Row
+    try:
+        names = {r['id']: r['name'] for r in con.execute('SELECT id,name FROM items')}
+        sources = {}
+        for row in con.execute(
+                "SELECT item_id,name,zone,extra FROM item_sources WHERE kind='vendor'"):
+            sources.setdefault(row['item_id'], []).append(
+                {'name': row['name'], 'zone': row['zone'], 'extra': row['extra']})
+    finally:
+        con.close()
+    return names, sources
+
+
+def scan_rows(offers, vendors, sources, names, cut, min_net, min_ratio):
+    """The same filter the brief uses, split out so the JSON mode shares it."""
+    rows = []
+    for item_id, vendor in vendors.items():
+        where = sources.get(item_id)
+        if not where:
+            continue
+        listings = offers.get(item_id, [])
+        if not listings:
+            continue
+        units = [unit for unit, _qty, _source in listings]
+        ah_min = units[0]
+        net = int(ah_min * (1 - cut)) - vendor
+        ratio = ah_min / vendor if vendor else 0
+        if net < min_net or ratio < min_ratio:
+            continue
+        place = where[0]
+        rows.append({
+            'itemID': item_id, 'name': names.get(item_id, str(item_id)),
+            'vendor': vendor, 'vendorText': ah_money.format_copper(vendor),
+            'ah_min': ah_min, 'ahMinText': ah_money.format_copper(ah_min),
+            'ah_median': int(statistics.median(units)),
+            'ahMedianText': ah_money.format_copper(int(statistics.median(units))),
+            'net': net, 'netText': ah_money.format_copper(net), 'ratio': round(ratio, 2),
+            'listings': len(units), 'vendor_name': place['name'],
+            'zone': place['zone'], 'extra': place['extra'],
+        })
+    rows.sort(key=lambda r: r['net'], reverse=True)
+    return rows
 
 
 def main():
@@ -85,6 +191,14 @@ def main():
     ap.add_argument('--force', action='store_true')
     ap.add_argument('--min-net', type=int, default=MIN_NET)
     ap.add_argument('--min-ratio', type=float, default=MIN_RATIO)
+    ap.add_argument('--now', metavar='STAMP',
+                    help='replay instant for the freshness bound (a gate pins it)')
+    ap.add_argument('--json', action='store_true',
+                    help='print the watch document (wow-auction-vendor-watch/1) on '
+                         'stdout and write nothing; the site dispatches this mode')
+    ap.add_argument('--vendor-json', metavar='PATH', dest='vendor_json',
+                    help='dated vendor prices as JSON (default '
+                         '$WOW_AUCTION_VENDOR_JSON, else TSM SavedVariables)')
     args = ap.parse_args()
 
     try:
@@ -95,57 +209,68 @@ def main():
     if args.scope:
         sys.stdout.write(ah_settings.scope_json(cfg))
         return 0
+    cut = cfg['market']['cut']
+    market = ah_settings.label(cfg)
+    vendor_file = args.vendor_json or os.environ.get('WOW_AUCTION_VENDOR_JSON') or None
+
+    if args.json:
+        # A page request must leave the host unchanged: this mode reads the
+        # cache, the KB and a dated vendor file, and writes no report, log or
+        # alert state. It never renders the brief, so the HUD skill scripts are
+        # only needed when the vendor prices come from TSM.
+        try:
+            if vendor_file is None and DEPS_ERROR:
+                raise ah_settings.Refusal(
+                    'missing_dependency',
+                    f'vendor watch needs the HUD skill scripts or a dated vendor '
+                    f'price file: {DEPS_ERROR}')
+            snap = ah_contract.read(cfg, now=args.now,
+                                    max_age_minutes=MAX_CACHE_AGE_MIN,
+                                    with_offers=True)
+            vendors, vendor_age, vendor_source, vendor_observed = \
+                vendor_prices(vendor_file, now=snap['freshness']['now'])
+            names, sources = vendor_sources(ah_settings.kb_db())
+            rows = scan_rows(snap.offers, vendors, sources, names, cut,
+                             args.min_net, args.min_ratio)
+        except ah_settings.Refusal as exc:
+            print(json.dumps({'ok': False, 'refused': exc.code,
+                              'detail': exc.detail}, indent=2))
+            return 3
+        except Exception as exc:  # noqa: BLE001 - operational, never a traceback to a page
+            print(f'Vendor watch failed: {type(exc).__name__}: {exc}', file=sys.stderr)
+            return 1
+        document = {
+            'schema': SCHEMA, 'ok': True,
+            'rows': rows,
+            'freshness': snap['freshness'],
+            'market': snap['market'],
+            'scope': snap['scope'],
+            'cut': cut, 'market_key': ah_settings.market_key(cfg),
+            'vendor': {'source': vendor_source, 'age': vendor_age,
+                       'observed_at': vendor_observed},
+            'limits': {'min_net': args.min_net, 'min_ratio': args.min_ratio,
+                       'max_age_minutes': MAX_CACHE_AGE_MIN},
+            'sources': snap['sources'],
+        }
+        print(json.dumps(document, indent=2, sort_keys=True, default=str))
+        return 0
+
     if DEPS_ERROR:
         print(json.dumps({'ok': False, 'refused': 'missing_dependency',
                           'detail': f'vendor watch needs the HUD skill scripts: {DEPS_ERROR}'},
                          indent=2))
         return 3
-    cut = cfg['market']['cut']
-    market = ah_settings.label(cfg)
 
     try:
-        snap = ah_contract.read(cfg, max_age_minutes=MAX_CACHE_AGE_MIN, with_offers=True)
+        snap = ah_contract.read(cfg, now=args.now, max_age_minutes=MAX_CACHE_AGE_MIN,
+                                with_offers=True)
         offers = snap.offers
         freshness = snap['freshness']
         ah_age_min = freshness['age_seconds'] // 60
-        vendors, vendor_age = vendor_prices()
-
-        kb = ah_settings.kb_db()
-        con = sqlite3.connect(f'file:{kb}?mode=ro', uri=True)
-        con.row_factory = sqlite3.Row
-        names = {r['id']: r['name'] for r in con.execute('SELECT id,name FROM items')}
-        sources = {}
-        for row in con.execute("SELECT item_id,name,zone,extra FROM item_sources WHERE kind='vendor'"):
-            sources.setdefault(row['item_id'], []).append(
-                {'name': row['name'], 'zone': row['zone'], 'extra': row['extra']})
-        con.close()
-
-        rows = []
-        for item_id, vendor in vendors.items():
-            where = sources.get(item_id)
-            if not where:
-                continue
-            listings = offers.get(item_id, [])
-            if not listings:
-                continue
-            units = [unit for unit, _qty, _source in listings]
-            ah_min = units[0]
-            net = int(ah_min * (1 - cut)) - vendor
-            ratio = ah_min / vendor if vendor else 0
-            if net < args.min_net or ratio < args.min_ratio:
-                continue
-            place = where[0]
-            rows.append({
-                'itemID': item_id, 'name': names.get(item_id, str(item_id)),
-                'vendor': vendor, 'vendorText': af.money(vendor),
-                'ah_min': ah_min, 'ahMinText': af.money(ah_min),
-                'ah_median': int(statistics.median(units)),
-                'ahMedianText': af.money(int(statistics.median(units))),
-                'net': net, 'netText': af.money(net), 'ratio': round(ratio, 2),
-                'listings': len(units), 'vendor_name': place['name'],
-                'zone': place['zone'], 'extra': place['extra'],
-            })
-        rows.sort(key=lambda r: r['net'], reverse=True)
+        vendors, vendor_age, _vendor_source, _vendor_observed = vendor_prices(vendor_file)
+        names, sources = vendor_sources(ah_settings.kb_db())
+        rows = scan_rows(offers, vendors, sources, names, cut,
+                         args.min_net, args.min_ratio)
 
         context = [
             f"MARKET: {market} · snapshot {freshness['retrieved_at']} "

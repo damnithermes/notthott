@@ -37,8 +37,9 @@ Columns:
 | a drafted guide from a character's state | wow-leveling | `wow-leveling/router/scripts/char_guide.py` — needs Node and writes a guide folder, so it is not on a request path | — | — | not-yet (t_c03c2586) |
 | purse plan, "what should I craft with 500g" | wow-auction | `wow-auction/router/scripts/auction_plan.py` prints `wow-auction-plan/1`; `wow-chat/server.py` dispatches it | `wow-auction-plan/1` | `/plan?character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
 | plan verdict, and the snapshot it stands on | wow-auction | `wow-auction/router/scripts/auction_report.py` prints `wow-auction-report/1`; the same route with `report=1` | `wow-auction-report/1` | `/plan?report=1&character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
-| per-craft margins | wow-auction | `wow-auction/router/scripts/all_recipe_flips.py` | — | — | not-yet (t_dded53ac) |
-| flip scan and vendor watch | wow-auction | `wow-auction/router/scripts/wow_blizzard_flip_scan.py`, `wow-auction/router/scripts/wow_vendor_watch.py` | — | — | not-yet (t_dded53ac) |
+| per-craft margins | wow-auction | `wow-auction/router/scripts/all_recipe_flips.py --json` prints `wow-auction-flips/1`; `wow-chat/server.py` dispatches it | `wow-auction-flips/1` | `/flips?character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
+| flip scan | wow-auction | `wow-auction/router/scripts/wow_blizzard_flip_scan.py --json` prints `wow-auction-flip-scan/1`; the same dispatch | `wow-auction-flip-scan/1` | `/flip-scan` | shipped |
+| vendor watch | wow-auction | `wow-auction/router/scripts/wow_vendor_watch.py --json` prints `wow-auction-vendor-watch/1`; the same dispatch | `wow-auction-vendor-watch/1` | `/vendor-watch` | shipped |
 | upload a Notthott.bot Addon dump, see your characters | wow-chat | `wow-chat/dump.py` reads a dump as data; `wow-chat/lua.py` is the bounded reader; `wow-chat/DUMP-UPLOAD.md` is the contract | `dump-plan` | `/upload` | shipped |
 | professions, reputations, quest log | wow-sync | `wow-sync/router/scripts/wow_character_sync.py` writes the folder; `wow-character/STATE-CONTRACT.md` defines it; `wow-chat/character.py` reads it | `character-page` | `/character/{slug}` | shipped |
 
@@ -116,3 +117,28 @@ roadmap.
   `/plan` renders that refusal and never presents a stale plan as current; if
   the page ever needs a longer bound, that is a server-side decision
   (`--max-age-minutes` on the dispatch), not a visitor's.
+- The three screens beyond the plan dispatch the engines' own `--json` mode:
+  `all_recipe_flips.py`, `wow_blizzard_flip_scan.py` and `wow_vendor_watch.py`
+  print a document and write no file. The site passes no `--out` for them,
+  because there is nothing to spend; the plan engines still get `--out` on the
+  null device. No screen recomputes a price, a cut or a net — every number is
+  the engine's.
+- `/flips` prices the visitor's own recipes and takes the same fields as
+  `/plan`. `/flip-scan` and `/vendor-watch` are market-wide: they take no
+  character, because the flip scan reads one house's listings and the vendor
+  watch compares that book to vendor prices. Those two still name the market
+  from settings; a visitor never picks a house.
+- The flip scan's floor (five listings, cheapest at most 60% of the median, 1g
+  net after the cut) is printed on the page beside the matches. An empty screen
+  says the filter found nothing, not that the book holds no mispricing.
+- Vendor prices are dated, never aged by the page. The production source is the
+  TSM SavedVariables, whose mtime is the observation; `--vendor-json` (or
+  `$WOW_AUCTION_VENDOR_JSON`) names a dated price file instead, and a file with
+  no `observed_at` refuses `vendor_undated`. The vendor watch refuses a book
+  older than 25 minutes and its page renders that bound. Vendor stock is
+  finite, so a flip is a lead to confirm, not a holding.
+- The screens' canary market lives in `testing/auction_plan_fixture.py`: the
+  pinned snapshot, a KB with `item_sources`, and a dated vendor-price file in
+  the data root. The dispatches run with `PYTHONDONTWRITEBYTECODE=1`, so an
+  engine that imports `db_paths` from the data root leaves no `__pycache__`
+  behind either.

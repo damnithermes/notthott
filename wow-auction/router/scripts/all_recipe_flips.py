@@ -15,6 +15,11 @@ Usage:
   python3 all_recipe_flips.py --character another-player --house 113 --cut 0.07
   python3 all_recipe_flips.py --refresh-ah --no-cooldown --limit 20
   python3 all_recipe_flips.py --scope          # resolved scope + provenance
+  python3 all_recipe_flips.py --json           # the report document on stdout
+
+`--json` prints the same report the human run writes to `--out`, as
+`wow-auction-flips/1`, and writes no file. The site dispatches this mode; a
+refusal is the same `{"ok": false, "refused": ...}` object on exit 3.
 
 Exit codes: 0 ok, 2 usage, 3 refused (named code in JSON).
 """
@@ -30,6 +35,7 @@ import ah_money
 import ah_settings
 
 OUT_DEFAULT = Path.home() / ".hermes/cache/scratch/all-recipe-flips.json"
+FLIPS_SCHEMA = "wow-auction-flips/1"
 
 
 def learn_sources():
@@ -318,6 +324,11 @@ def main():
                     help="refuse a stale snapshot (default $WOW_AUCTION_MAX_AGE_MIN or 180)")
     ap.add_argument("--self-test", action="store_true",
                     help="run the pricing self-test and exit")
+    ap.add_argument("--json", action="store_true",
+                    help="print the report document (wow-auction-flips/1) on stdout "
+                         "and write nothing; the site dispatches this mode")
+    ap.add_argument("--now", metavar="STAMP",
+                    help="replay instant for the freshness bound (a gate pins it)")
     ap.add_argument("--out", default=str(OUT_DEFAULT))
     args = ap.parse_args()
     if args.self_test:
@@ -335,10 +346,17 @@ def main():
         if args.refresh_ah:
             import wow_ah_sync
             wow_ah_sync.run(cfg)
-        report, rows = build(cfg, args)
+        report, rows = build(cfg, args, now=args.now)
     except ah_settings.Refusal as exc:
         print(json.dumps({"ok": False, "refused": exc.code, "detail": exc.detail}, indent=2))
         return 3
+
+    if args.json:
+        # The document half of the contract, with no file written: a request
+        # that dispatches this mode leaves the data root unchanged.
+        document = dict(report, ok=True, schema=FLIPS_SCHEMA)
+        print(json.dumps(document, indent=2, default=str))
+        return 0
 
     snapshot = report["snapshot"]
     known_source = report["known_source"]

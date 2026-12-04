@@ -15,6 +15,11 @@ committed pair:
   a temp cache by `testing/auction_plan_fixture.py` with `--now` pinned ten
   minutes after the snapshot stamp, which is what makes the age on the page a
   constant. A diff means the plan page (or the planner's document) changed.
+- The screens beyond the plan (`/flips`, `/flip-scan`, `/vendor-watch`) use the
+  same materialised market, plus two rows `chat_gates.py` plants in the snapshot
+  (a dislocation and a vendor item) and the dated vendor-price file
+  `auction_plan_fixture.py` writes into the data root. They have no golden page:
+  their cases assert content and the refusal paths, not bytes.
 - `build.py` — rebuilds `read.db` with the same rows.
 
 Rows are synthetic but shaped like production. They deliberately include one

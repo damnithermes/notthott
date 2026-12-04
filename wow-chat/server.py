@@ -40,8 +40,14 @@ STATIC_DIR = MODULE_DIR / "static"
 AUCTION_SCRIPTS = MODULE_DIR.parent / "wow-auction/router/scripts"
 PLAN_SCRIPT = "auction_plan.py"
 REPORT_SCRIPT = "auction_report.py"
+FLIPS_SCRIPT = "all_recipe_flips.py"
+FLIP_SCAN_SCRIPT = "wow_blizzard_flip_scan.py"
+VENDOR_SCRIPT = "wow_vendor_watch.py"
 PLAN_SCHEMA = "wow-auction-plan/1"
 REPORT_SCHEMA = "wow-auction-report/1"
+FLIPS_SCHEMA = "wow-auction-flips/1"
+FLIP_SCAN_SCHEMA = "wow-auction-flip-scan/1"
+VENDOR_SCHEMA = "wow-auction-vendor-watch/1"
 DISPATCH_TIMEOUT = 60.0
 BUDGET = re.compile(r"^[0-9]+(\.[0-9]+)?$")
 
@@ -123,22 +129,32 @@ def default_auction():
     return Auction(scripts=AUCTION_SCRIPTS)
 
 
-def auction_command(script, argv, auction):
+def auction_command(script, argv, auction, out=True):
     """The exact argv of one engine call: a list, never a shell string.
 
-    `--out` names the null device deliberately. The engine writes its document
-    to a file as well as to stdout, and a request must write nothing, so the
-    file half of that contract is spent nowhere.
+    `--out` names the null device deliberately. The plan engine writes its
+    document to a file as well as stdout, and a request must write nothing, so
+    the file half of that contract is spent nowhere. The three screens beyond
+    the plan have no `--out`: their machine mode prints the document and writes
+    no file at all, so there is nothing to spend.
     """
-    return [sys.executable, str(Path(auction.scripts) / script),
-            "--json", "--out", os.devnull, *argv]
+    command = [sys.executable, str(Path(auction.scripts) / script), "--json"]
+    if out:
+        command.extend(["--out", os.devnull])
+    return command + list(argv)
 
 
-def auction_call(script, argv, auction):
-    """Run one engine call with the server's environment, never a shell."""
+def auction_call(script, argv, auction, out=True):
+    """Run one engine call with the server's environment, never a shell.
+
+    Bytecode is not written: the engine imports its `db_paths` from the data
+    root, and a request that leaves a `__pycache__` there has still written to
+    the host. `PYTHONDONTWRITEBYTECODE` is forced rather than defaulted.
+    """
     env = dict(os.environ)
     env.update(auction.env or {})
-    return subprocess.run(auction_command(script, argv, auction),
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return subprocess.run(auction_command(script, argv, auction, out=out),
                           capture_output=True, text=True, check=False,
                           timeout=auction.timeout, env=env)
 
@@ -228,7 +244,7 @@ def _json_object(text):
     return document if isinstance(document, dict) else None
 
 
-def _engine_failed(script, detail):
+def _engine_failed(script, detail, what="plan engine", notice=None):
     """A failed dispatch is a page, never a stack trace in the browser.
 
     The engine's stderr goes to this host's log, where an operator can read it.
@@ -237,9 +253,34 @@ def _engine_failed(script, detail):
     """
     sys.stderr.write(f"notthott: {script} failed: {detail}\n")
     return unavailable_response(
-        "plan engine",
-        "The plan engine could not answer this request. Nothing is priced here "
-        "rather than showing a stale or guessed plan.")
+        what,
+        notice or "The plan engine could not answer this request. Nothing is "
+                  "priced here rather than showing a stale or guessed plan.")
+
+
+def engine_response(script, schema, argv, auction, out=True, what="plan engine",
+                    notice=None):
+    """Dispatch one engine call and draw its own document.
+
+    The engine's exit 3 with a named `refused` is a 409 page in its vocabulary;
+    any other failure is a 503 page and its stderr stays in the host's log.
+    """
+    try:
+        completed = auction_call(script, argv, auction, out=out)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return _engine_failed(script, f"{type(exc).__name__}: {exc}", what, notice)
+    document = _json_object(completed.stdout)
+    if completed.returncode == 3 and document and document.get("refused"):
+        # The runner's named refusal, rendered as a page in its own vocabulary.
+        return _html(HTTPStatus.CONFLICT, _render(schema, document))
+    if completed.returncode != 0:
+        return _engine_failed(
+            script, f"exit {completed.returncode}: "
+                    + completed.stderr.strip()[-400:], what, notice)
+    if document is None or document.get("schema") != schema:
+        return _engine_failed(
+            script, "answered something that is not " + schema, what, notice)
+    return _html(HTTPStatus.OK, _render(schema, document))
 
 
 def plan_response(query, auction, script=None, schema=None):
@@ -249,26 +290,54 @@ def plan_response(query, auction, script=None, schema=None):
     argv, refusal = auction_argv(query, auction)
     if refusal is not None:
         return _html(HTTPStatus.CONFLICT, _render(schema, refusal))
-    try:
-        completed = auction_call(script, argv, auction)
-    except (OSError, subprocess.SubprocessError) as exc:
-        return _engine_failed(script, f"{type(exc).__name__}: {exc}")
-    document = _json_object(completed.stdout)
-    if completed.returncode == 3 and document and document.get("refused"):
-        # The runner's named refusal, rendered as a page in its own vocabulary.
-        return _html(HTTPStatus.CONFLICT, _render(schema, document))
-    if completed.returncode != 0:
-        return _engine_failed(
-            script, f"exit {completed.returncode}: "
-                    + completed.stderr.strip()[-400:])
-    if document is None or document.get("schema") != schema:
-        return _engine_failed(
-            script, "answered something that is not " + schema)
-    return _html(HTTPStatus.OK, _render(schema, document))
+    return engine_response(script, schema, argv, auction)
 
 
 def report_response(query, auction):
     return plan_response(query, auction, REPORT_SCRIPT, REPORT_SCHEMA)
+
+
+def flips_response(query, auction):
+    """`/flips`: per-craft margins for the visitor's own recipes."""
+    argv, refusal = auction_argv(query, auction)
+    if refusal is not None:
+        return _html(HTTPStatus.CONFLICT, _render(FLIPS_SCHEMA, refusal))
+    return engine_response(
+        FLIPS_SCRIPT, FLIPS_SCHEMA, argv, auction, out=False,
+        what="margin engine",
+        notice="The margin engine could not answer this request. No craft is "
+               "priced here rather than showing a stale or invented margin.")
+
+
+def market_argv(auction):
+    """The tokens a market-wide screen needs; no visitor fields apply.
+
+    A flip scan reads one house's listings and a vendor watch compares that
+    book to vendor prices. Neither prices a character's recipes, so neither
+    takes a character; `house`, `ruleset` and `cut` stay in the settings.
+    """
+    argv = []
+    if auction.settings:
+        argv.extend(["--settings", str(auction.settings)])
+    if auction.now:
+        argv.extend(["--now", auction.now])
+    return argv
+
+
+def flip_scan_response(auction):
+    return engine_response(
+        FLIP_SCAN_SCRIPT, FLIP_SCAN_SCHEMA, market_argv(auction), auction,
+        out=False, what="flip scanner",
+        notice="The flip scanner could not read this book. No dislocation is "
+               "reported here rather than a stale or guessed one.")
+
+
+def vendor_response(auction):
+    return engine_response(
+        VENDOR_SCRIPT, VENDOR_SCHEMA, market_argv(auction), auction,
+        out=False, what="vendor watch",
+        notice="The vendor watch could not read its prices. No vendor flip is "
+               "reported here rather than an undated or guessed one.")
 
 
 def _wants_report(query):
@@ -478,6 +547,17 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         if _wants_report(query):
             return report_response(query, auction)
         return plan_response(query, auction)
+    if path == "/flips":
+        # Margins for the visitor's own recipes: same visitor fields as /plan.
+        return flips_response(query, auction or default_auction())
+    if path == "/flip-scan":
+        # One house's book, screened: the visitor supplies no market and no
+        # character, so there is nothing here to read from a default.
+        return flip_scan_response(auction or default_auction())
+    if path == "/vendor-watch":
+        # The book against vendor prices. Vendor stock is finite and the price
+        # file carries its own age; the page refuses rather than guesses.
+        return vendor_response(auction or default_auction())
     if path == "/upload":
         # No database, no state folder: the dump is the whole request.
         if method == "POST":
