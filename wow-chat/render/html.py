@@ -285,6 +285,55 @@ def _item_tooltip(block, out):
     out.append("</div>")
 
 
+def _comments(block, out):
+    """The Moonbrook Archive: fiction, labelled at the block, drawn last.
+
+    Nothing here is an answer. The banner names the realm as simulation before a
+    visitor reads a single comment, and the date is the block's own fixed anchor
+    rather than the clock. `reply` and `report` are labels, not links: the site
+    stores no visitor content, so there is nowhere for them to go.
+    """
+    count = block.get("count") or 0
+    noun = "comment" if count == 1 else "comments"
+    out.append('<section class="comments" aria-labelledby="comments-title">')
+    out.append('<div class="comments__banner">')
+    out.append(f'<span class="comments__name" id="comments-title">{_esc(block.get("title"))}</span>')
+    out.append(f'<span class="comments__note">{_esc(block.get("fiction"))}</span>')
+    out.append(f'<span class="comments__count">{int(count)} {noun}'
+               + (f' · page last updated {_esc(block["anchor"])}' if block.get("anchor") else "")
+               + "</span>")
+    out.append("</div>")
+    out.append('<ol class="comments__list">')
+    for entry in block.get("items") or []:
+        out.append('<li class="comment">')
+        out.append('<div class="comment__top">')
+        out.append(
+            f'<span class="comment__avatar" style="background:{_esc(entry.get("colour"))};'
+            f'color:{_esc(entry.get("ink"))}"><b>{_esc(entry.get("initial"))}</b></span>')
+        out.append('<div class="comment__who">')
+        out.append(f'<span class="comment__author">{_esc(entry.get("name"))}</span>')
+        out.append('<span class="comment__meta">'
+                   + _esc(f'{entry.get("level")} {entry.get("race")} {entry.get("class")}'
+                          f' · {entry.get("realm")}') + "</span>")
+        extra = " · ".join(part for part in (
+            entry.get("guild"),
+            f'played since {entry["played_since"]}' if entry.get("played_since") else "",
+        ) if part)
+        if extra:
+            out.append(f'<span class="comment__meta comment__meta--dim">{_esc(extra)}</span>')
+        out.append("</div>")
+        out.append(f'<span class="comment__score"><b>+{int(entry.get("score"))}</b> helpful</span>')
+        out.append("</div>")
+        out.append(f'<p class="comment__body">{_esc(entry.get("body"))}</p>')
+        out.append('<p class="comment__meta comment__meta--footer">'
+                   + _esc(entry.get("age"))
+                   + ' · <span class="comment__action">reply</span>'
+                   ' · <span class="comment__action">report</span></p>')
+        out.append("</li>")
+    out.append("</ol>")
+    out.append("</section>")
+
+
 def _upload_form(block, out):
     out.append('<form class="upload" action="' + _esc(block.get("action")) +
                '" method="post" enctype="multipart/form-data">')
@@ -342,6 +391,7 @@ RENDERERS = {
     "section": _section,
     "guide": _guide,
     "item-tooltip": _item_tooltip,
+    "comments": _comments,
     "upload-form": _upload_form,
     "refusal": _refusal,
     "footer": _footer,
@@ -379,10 +429,19 @@ def render(blocks, fragment=False, announce=False):
     if rest and rest[-1].get("kind") == "footer":
         footer = _render_block(rest[-1])
         rest = rest[:-1]
+    # The comments block is fiction and sits below the answer. It is drawn
+    # outside the announced region on purpose: a screen reader that hears it
+    # after an `/ask` answer must hear it as an aside, never as the answer.
+    aside = ""
+    if rest and rest[-1].get("kind") == "comments":
+        aside = _render_block(rest[-1])
+        rest = rest[:-1]
     body = "\n".join(_render_block(block) for block in rest)
     if announce:
         body = ('<div class="answer" role="status" aria-live="polite" '
                 'aria-atomic="true">\n' + body + "\n</div>")
+    if aside:
+        body += "\n" + aside
     title = _esc(page.get("title") or "Notthott")
     return "".join((
         "<!DOCTYPE html>\n",

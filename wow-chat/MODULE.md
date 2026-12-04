@@ -62,6 +62,14 @@ menu, as a form with a label and an answer region.
   never lists it to a visitor and never falls back to another item's picture.
 - `dump.py` — a visitor's dump read as data: body cap, form part, character
   plan. It writes nothing and keeps nothing.
+- `comments.py` — the Moonbrook Archive: the fiction block below an item or
+  quest page, seeded on `(page_kind, page_id, comment_index)` with no clock and
+  no `random`. The cast and the templates are JSON under `data/comments/`; a
+  template declares the page facts it needs, so a comment can cite a drop NPC
+  or a zone but cannot invent one. The block is appended by the server between
+  the answer and the footer, never by `view.py`, and no tooltip, plan or `/ask`
+  document can read it. `reply` and `report` are labels, not links: the site
+  stores no visitor content.
 - `leveling.py` — dispatch to the `wow-leveling` CLIs (`gps/forge_plan.py`,
   `gps/next_open_quests.py`, `quest_endpoints.py`) by subprocess, argv only, and
   turn their JSON into documents. A tool's named refusal is a value here, never

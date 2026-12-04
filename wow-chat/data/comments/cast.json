@@ -1,0 +1,24 @@
+{
+  "realm": "Moonbrook",
+  "note": "A recurring cast. Class colours are the game's own; the avatar is a tinted disc with an initial, never Blizzard art.",
+  "members": [
+    {"name": "Grimmar", "race": "Tauren", "class": "Warrior", "level": 60, "colour": "#C79C6E", "guild": "The Moonbrook Nine", "played_since": "the open beta"},
+    {"name": "Alenya", "race": "Night Elf", "class": "Priest", "level": 58, "colour": "#FFFFFF", "guild": "Late Shift", "played_since": "launch day"},
+    {"name": "Thokk", "race": "Orc", "class": "Rogue", "level": 60, "colour": "#FFF569", "guild": "Guild Not Found", "played_since": "patch 1.3"},
+    {"name": "Brannick", "race": "Dwarf", "class": "Paladin", "level": 60, "colour": "#F58CBA", "guild": "Friendly Reminder", "played_since": "the open beta"},
+    {"name": "Sephra", "race": "Undead", "class": "Warlock", "level": 57, "colour": "#9482C9", "guild": "Late Shift", "played_since": "October 2004"},
+    {"name": "Marlow", "race": "Human", "class": "Mage", "level": 60, "colour": "#69CCF0", "guild": "The Archive Irregulars", "played_since": "launch day"},
+    {"name": "Tusk", "race": "Troll", "class": "Shaman", "level": 56, "colour": "#0070DE", "guild": "Casual Absurdity", "played_since": "patch 1.5"},
+    {"name": "Fen", "race": "Gnome", "class": "Rogue", "level": 60, "colour": "#FFF569", "guild": "Guild Not Found", "played_since": "patch 1.6"},
+    {"name": "Korrin", "race": "Human", "class": "Rogue", "level": 54, "colour": "#FFF569", "guild": "Raid Group B", "played_since": "the open beta"},
+    {"name": "Durn", "race": "Dwarf", "class": "Hunter", "level": 60, "colour": "#ABD473", "guild": "Definitely Real", "played_since": "launch day"},
+    {"name": "Nyx", "race": "Undead", "class": "Mage", "level": 58, "colour": "#69CCF0", "guild": "Late Shift", "played_since": "patch 1.2"},
+    {"name": "Halvor", "race": "Tauren", "class": "Druid", "level": 60, "colour": "#FF7D0A", "guild": "The Moonbrook Nine", "played_since": "the open beta"},
+    {"name": "Rilla", "race": "Night Elf", "class": "Hunter", "level": 55, "colour": "#ABD473", "guild": "Friendly Reminder", "played_since": "patch 1.4"},
+    {"name": "Ogg", "race": "Orc", "class": "Warrior", "level": 60, "colour": "#C79C6E", "guild": "Casual Absurdity", "played_since": "launch day"},
+    {"name": "Pim", "race": "Gnome", "class": "Mage", "level": 52, "colour": "#69CCF0", "guild": "Definitely Real", "played_since": "patch 1.7"},
+    {"name": "Cordelia", "race": "Human", "class": "Priest", "level": 60, "colour": "#FFFFFF", "guild": "The Archive Irregulars", "played_since": "the open beta"},
+    {"name": "Sable", "race": "Undead", "class": "Rogue", "level": 59, "colour": "#FFF569", "guild": "Raid Group B", "played_since": "patch 1.9"},
+    {"name": "Torvald", "race": "Dwarf", "class": "Warrior", "level": 44, "colour": "#C79C6E", "guild": "Guild Not Found", "played_since": "patch 1.8"}
+  ]
+}

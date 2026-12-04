@@ -11,6 +11,15 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The Moonbrook Archive.** Item and quest pages now close with a comment
+  block from players of a realm that does not exist. It is generated content, so
+  it is fenced off: `comments.py` seeds on `(page_kind, page_id, index)` with no
+  clock and no `random`, the cast and templates are JSON data files, and a
+  template only selects when the page already states the fact it cites. The
+  block is appended below the answer and above the footer; `view.py`, `ask.py`,
+  tooltips and plans never see it, and its `reply`/`report` labels store
+  nothing. `chat_gates.py` pins determinism, a read-model rebuild, the
+  visible-without-JavaScript label, and the tooltip/plan isolation.
 - **The open quest log is state.** The quest document now carries `log`: the
   quests the character is holding (accepted, part-done, or complete and awaiting
   a turn-in), with `complete` and the capture's objectives, plus `log_dropped`

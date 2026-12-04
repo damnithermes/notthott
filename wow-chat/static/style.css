@@ -442,3 +442,84 @@ form.upload button:hover { background: var(--gold-light); color: #10131f; }
   .about__headline { font-size: 1.7rem; }
   .about__art { height: 44vh; min-height: 230px; }
 }
+
+/* The Moonbrook Archive: fiction, below the answer, drawn without JavaScript. */
+.comments {
+  margin: 42px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid rgba(210, 160, 37, 0.35);
+}
+
+.comments__banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: baseline;
+  padding: 10px 14px;
+  border: 1px solid #3d5638;
+  border-left: 4px solid #6f8f5f;
+  background: linear-gradient(180deg, #243521, #1a2718);
+  color: #e7efe1;
+  font: 0.8rem/1.5 Verdana, Geneva, sans-serif;
+}
+
+.comments__name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f2dfa0;
+}
+
+.comments__note { color: #c9d8c2; }
+
+.comments__count { margin-left: auto; color: #a9bba3; }
+
+.comments__list { list-style: none; margin: 0; padding: 0; }
+
+.comment { padding: 16px 2px; border-bottom: 1px solid rgba(168, 182, 236, 0.16); }
+
+.comment__top { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+
+.comment__avatar {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(210, 160, 37, 0.25);
+  font: 700 15px/1 Georgia, serif;
+}
+
+.comment__who { display: flex; flex-direction: column; min-width: 0; }
+
+.comment__author { color: var(--gold-light); font-weight: 600; }
+
+.comment__meta {
+  color: #a9b4dd;
+  font: 0.76rem/1.45 Verdana, Geneva, sans-serif;
+}
+
+.comment__meta--dim { color: #7d88b2; }
+
+.comment__score {
+  margin-left: auto;
+  white-space: nowrap;
+  color: #8fbf7f;
+  font: 0.76rem/1.4 Verdana, Geneva, sans-serif;
+}
+
+.comment__score b { font-size: 0.95rem; }
+
+.comment__body { margin: 8px 0 6px; max-width: 70ch; }
+
+.comment__meta--footer { color: #8f9bc9; }
+
+.comment__action { color: #8f9bc9; }
+
+@media (max-width: 560px) {
+  .comments__count { margin-left: 0; }
+  .comment__score { margin-left: 50px; }
+}

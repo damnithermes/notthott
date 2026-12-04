@@ -1,0 +1,20 @@
+{
+  "page_kind": "item",
+  "note": "A template may only cite facts the item page already states. No drop chance and no price ever appears here.",
+  "templates": [
+    {"id": "drop-anecdote", "requires": ["drop_npc", "drop_zone"], "text": "Dropped on my second {drop_npc} kill in {drop_zone}. My guild has not spoken to me since."},
+    {"id": "drop-grudge", "requires": ["drop_npc"], "text": "I have killed {drop_npc} more times than the archive has rows. Neither of us can prove the other happened."},
+    {"id": "drop-timer", "requires": ["drop_npc", "drop_type"], "text": "Every {drop_type} in that zone is on a timer except {drop_npc}, who is on a grudge."},
+    {"id": "vendor-deadpan", "requires": ["vendor_npc", "vendor_zone"], "text": "{vendor_npc} in {vendor_zone} will sell you one. {vendor_npc} will also look at you like you asked for directions."},
+    {"id": "vendor-supply", "requires": ["vendor_npc"], "text": "{vendor_npc} stocks this because the shelf has to hold something. That is the entire supply chain."},
+    {"id": "subclass-opinions", "requires": ["subclass"], "text": "Every {subclass} main I have met has the same opinion of this item, and they are all correct on different days."},
+    {"id": "required-level", "requires": ["required_level"], "text": "Requires level {required_level}. The last person who linked it in trade was level 12 and very confident."},
+    {"id": "effect-is-the-item", "requires": ["effect"], "text": "The effect is the whole item. The rest is a handle for the effect."},
+    {"id": "slot-myth", "requires": ["slot"], "text": "A {slot} upgrade is a myth. I have seen two in four years, and one of them was this page."},
+    {"id": "simulated", "requires": [], "text": "I am a comment on a page for a game that does not exist. I still think the drop is fine."},
+    {"id": "quality-personality", "requires": ["quality_name"], "text": "It is {quality_name}. That is not a personality, but this archive keeps filing it under one."},
+    {"id": "bonding-argument", "requires": ["bonding", "item_level"], "text": "{bonding}, item level {item_level}, and still the most argued-about thing in the guild bank."},
+    {"id": "class-publicist", "requires": ["subclass", "item_class"], "text": "{subclass} is just {item_class} with a better publicist."},
+    {"id": "level-absurd", "requires": [], "text": "I have been level {level} since 2007. The realm has never had a patch day. Neither have I."}
+  ]
+}

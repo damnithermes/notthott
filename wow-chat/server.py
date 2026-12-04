@@ -28,6 +28,7 @@ from render import html as html_render
 import ask
 import character
 import clientdata
+import comments
 import drafted
 import dump
 import icons
@@ -138,7 +139,24 @@ def _answering():
 
 
 def _render(schema_id, document, fragment=False):
-    return html_render.render(view.blocks(schema_id, document), fragment=fragment,
+    return _render_page(schema_id, document, fragment=fragment)
+
+
+def _render_page(schema_id, document, comment_block=None, fragment=False):
+    """Render a page, with a fiction block appended below its answer.
+
+    The answer document is untouched: `view.blocks` maps exactly the document it
+    was given, and the comments block is appended at page level, between the
+    answer and the footer. Tooltips are fragments and never pass a comment
+    block; no plan or ask document has one.
+    """
+    blocks = view.blocks(schema_id, document)
+    if comment_block:
+        tail = blocks.pop() if blocks and blocks[-1].get("kind") == "footer" else None
+        blocks.append(comment_block)
+        if tail is not None:
+            blocks.append(tail)
+    return html_render.render(blocks, fragment=fragment,
                               announce=_ANNOUNCING.get() and not fragment)
 
 
@@ -443,7 +461,9 @@ def item_response(item_id, read_db, kb_db):
         # the knowledge base's row, or says why it cannot: a tooltip is a hover
         # card and does not carry it, so only the page pays for the lookup.
         document["client"] = clientdata.facts(item_id)
-        return _html(HTTPStatus.OK, _render("item-page", document))
+        return _html(HTTPStatus.OK,
+                     _render_page("item-page", document,
+                                  comment_block=comments.for_item(document)))
 
 
 def tooltip_response(item_id, read_db, kb_db):
@@ -545,7 +565,9 @@ def quest_response(quest_id, read_db):
             _render("not-found", {"what": "quest", "id": quest_id,
                                   "counts": {}, "built_at": ""}),
         )
-    return _html(HTTPStatus.OK, _render("quest-page", document))
+    return _html(HTTPStatus.OK,
+                 _render_page("quest-page", document,
+                              comment_block=comments.for_quest(document)))
 
 
 def unavailable_response(kind="read model", notice=None):

@@ -10,6 +10,14 @@ What this refuses:
   search-wire        /search renders one results list with item links
   search-nameless    a NULL-named row never reaches a page
   item-golden        /item/868 is byte-identical to the frozen page
+  comments-determinism the Archive is seeded, not sampled: the same page twice
+                     is identical bytes, 3-6 comments, the fiction label is in
+                     the HTML with no script, a comment cites the page's own
+                     facts, two ids draw different commenters, and no % or
+                     price appears in the fiction
+  comments-isolation a comment never becomes a fact: the tooltip and the plan
+                     carry no Archive, ask.py and view.py never import the
+                     generator, and the item page does carry it
   item-sources       every stored source kind is named in SOURCE_SECTIONS, and
                      drops/vendors render in the contract's order even though
                      the fixture stores them out of order
@@ -213,7 +221,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots",
-                 "clientdata", "icons", "renders"}
+                 "clientdata", "icons", "renders", "comments"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -388,6 +396,149 @@ def case_item_golden(ctx):
               artifact)
     if content_type != "text/html; charset=utf-8":
         _fail("item-golden", "text/html; charset=utf-8", content_type)
+
+
+def _comments_section(text, case):
+    """The Moonbrook Archive block's own HTML, from its banner to its close."""
+    start = text.find('<section class="comments"')
+    if start < 0:
+        _fail(case, "a comments block on the page", "none")
+    end = text.find("</section>", start)
+    return text[start:end]
+
+
+def case_comments_determinism(ctx):
+    """The fiction is seeded, not sampled: same id twice, different ids differ.
+
+    Five claims, all against the real route. The same page renders the same
+    bytes twice; it carries 3-6 comments; the block says it is fiction in the
+    clear without a script; at least one comment cites a name the page itself
+    states; two ids draw different commenters. No drop chance and no price may
+    appear in the block, because those numbers would read as data.
+    """
+    def page(item_id):
+        status, _, body, _ = ctx.server.respond(
+            f"/item/{item_id}", {}, ctx.read_db, ctx.read_db)
+        if status != 200:
+            _fail("comments-determinism", f"200 for item {item_id}",
+                  f"{status} {body[:200]!r}")
+        return body.decode("utf-8")
+
+    first = page(GOLDEN_ITEM)
+    second = page(GOLDEN_ITEM)
+    if first != second:
+        _fail("comments-determinism",
+              f"identical bytes for item {GOLDEN_ITEM} twice",
+              f"{sha256(first)} vs {sha256(second)}")
+    section = _comments_section(first, "comments-determinism")
+    count = section.count('<li class="comment">')
+    if not 3 <= count <= 6:
+        _fail("comments-determinism", "3-6 comments", str(count))
+    if "Simulated players from a realm that does not exist" not in section:
+        _fail("comments-determinism",
+              "the fiction label is visible in the HTML", "label missing")
+    if "<script" in section.lower():
+        _fail("comments-determinism", "a label that needs no JavaScript",
+              "the block carries a script")
+    if first.index('<section class="comments"') < first.index("wow-tooltip--page"):
+        _fail("comments-determinism", "comments below the answer",
+              "the block precedes the item card")
+    connection = ctx.search.connect(ctx.read_db)
+    try:
+        sources = ctx.search.item_sources(connection, GOLDEN_ITEM)
+    finally:
+        connection.close()
+    cited = {entry.get("name") for entry in sources if entry.get("name")}
+    cited |= {entry.get("zone") for entry in sources if entry.get("zone")}
+    if not any(fact in section for fact in cited):
+        _fail("comments-determinism",
+              "at least one comment cites the page's own facts",
+              "no source name or zone from the page appears in the block")
+    if re.search(r"\d+(?:\.\d+)?%", section) or re.search(r"\d+c\b", section):
+        _fail("comments-determinism",
+              "no percentage or price in the fiction (it would read as data)",
+              "the block quotes a number that looks like data")
+
+    def authors(body):
+        return re.findall(r'comment__author">([^<]+)',
+                          _comments_section(body, "comments-determinism"))
+
+    other = page(ORDERING_ITEM)
+    if authors(first) == authors(other):
+        _fail("comments-determinism",
+              f"different commenters for items {GOLDEN_ITEM} and {ORDERING_ITEM}",
+              f"both pages drew {authors(first)}")
+
+    # A rebuild moves the read model's own metadata, never the fiction. Change
+    # the recorded build time on a copy and require the block to be identical.
+    with tempfile.TemporaryDirectory(prefix="comments-rebuild-") as tmp:
+        rebuilt = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, rebuilt)
+        connection = sqlite3.connect(str(rebuilt))
+        try:
+            connection.execute(
+                "UPDATE read_model_meta SET value = ? WHERE key = 'built_at'",
+                ("1999-01-01T00:00:00Z",))
+            connection.commit()
+        finally:
+            connection.close()
+        status, _, body, _ = ctx.server.respond(
+            f"/item/{GOLDEN_ITEM}", {}, rebuilt, rebuilt)
+        if status != 200:
+            _fail("comments-determinism", "200 against a rebuilt read model",
+                  str(status))
+        if _comments_section(body.decode("utf-8"), "comments-determinism") != section:
+            _fail("comments-determinism",
+                  "the block survives a read-model rebuild byte for byte",
+                  "the rebuild changed the fiction")
+
+    # Quest pages carry the same block, with the same seed rule.
+    status, _, quest_body, _ = ctx.server.respond(
+        f"/quest/{GOLDEN_ITEM}", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("comments-determinism", "200 for the golden quest", str(status))
+    status, _, quest_again, _ = ctx.server.respond(
+        f"/quest/{GOLDEN_ITEM}", {}, ctx.read_db, ctx.read_db)
+    if quest_body != quest_again:
+        _fail("comments-determinism", "a byte-identical quest page twice",
+              "the quest fiction changed between renders")
+    _comments_section(quest_body.decode("utf-8"), "comments-determinism")
+
+
+def case_comments_isolation(ctx):
+    """A comment may not become a fact: the block is only ever a page aside.
+
+    The tooltip route is a fragment of the item's answer, the plan is another
+    document, and neither may carry the Archive. `ask.py` and `view.py` do not
+    import the generator at all, so no answer document can read it. The item
+    page still carries the block, so the absences are not a route that forgot to
+    render anything.
+    """
+    status, _, body, _ = ctx.server.respond(
+        f"/item/{GOLDEN_ITEM}", {}, ctx.read_db, ctx.read_db)
+    if status != 200 or b"The Moonbrook Archive" not in body:
+        _fail("comments-isolation", "the item page carries the fiction block",
+              f"{status}: the block is missing from its own page")
+    status, _, tooltip, _ = ctx.server.respond(
+        f"/item/{GOLDEN_ITEM}/tooltip", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("comments-isolation", "200 for the tooltip fragment", str(status))
+    if b"The Moonbrook Archive" in tooltip or b"comments__" in tooltip:
+        _fail("comments-isolation", "no Archive in the tooltip fragment",
+              "the tooltip carried the fiction block")
+    status, plan = _plan_response(ctx)
+    if status != 200:
+        _fail("comments-isolation", "200 for the plan page", str(status))
+    if "The Moonbrook Archive" in plan or "comments__" in plan:
+        _fail("comments-isolation", "no Archive in the plan",
+              "the plan carried the fiction block")
+    for name in ("ask.py", "view.py"):
+        source = (ctx.module_dir / name).read_text(encoding="utf-8")
+        if re.search(r"^\s*(?:import\s+comments|from\s+comments\s+import)",
+                     source, re.MULTILINE):
+            _fail("comments-isolation",
+                  f"{name} never reads the comment generator",
+                  f"{name} imports comments")
 
 
 def case_item_sources(ctx):
@@ -3128,6 +3279,8 @@ CANARY_LABELS = (
     "zero-vendor canary",
     "item-icon canary",
     "about-page canary",
+    "comments-determinism canary",
+    "comments-isolation canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -3230,6 +3383,8 @@ CASES = (
     ("search-nameless", case_search_nameless),
     ("search-wire", case_search_wire),
     ("item-golden", case_item_golden),
+    ("comments-determinism", case_comments_determinism),
+    ("comments-isolation", case_comments_isolation),
     ("item-sources", case_item_sources),
     ("item-client", case_item_client),
     ("item-client-unavailable", case_item_client_unavailable),
@@ -3814,6 +3969,32 @@ def self_test(module_dir, fixture, character_fixture=None):
                'if path == "/about-typo":')
         code, output = _run_child(module_copy, fixture, "about-page")
         failures += expect_red("about-page canary", code, output, "about-page")
+
+        # Plant a clock in the seed: the same page must stop being byte-identical
+        # to itself, so comments-determinism goes red.
+        module_copy = tmp / "module-commentclock"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "comments.py",
+               '    return int.from_bytes(digest[:8], "big")',
+               '    return int.from_bytes(digest[:8], "big")'
+               ' + __import__("time").time_ns() % 7')
+        code, output = _run_child(module_copy, fixture, "comments-determinism")
+        failures += expect_red("comments-determinism canary", code, output,
+                               "comments-determinism")
+
+        # Let the fiction into the answer fragment: the tooltip must stop being
+        # a document a comment can become a fact in, so isolation goes red.
+        module_copy = tmp / "module-commentleak"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'def item_tooltip(document):\n'
+               '    return [_item_card(document["item"], compact=True)]',
+               'def item_tooltip(document):\n'
+               '    return [{"kind": "notice", "text": "The Moonbrook Archive"},'
+               ' _item_card(document["item"], compact=True)]')
+        code, output = _run_child(module_copy, fixture, "comments-isolation")
+        failures += expect_red("comments-isolation canary", code, output,
+                               "comments-isolation")
 
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")

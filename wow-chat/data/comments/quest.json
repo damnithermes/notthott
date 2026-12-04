@@ -1,0 +1,18 @@
+{
+  "page_kind": "quest",
+  "note": "A template may only cite facts the quest page already states. No XP figure and no turn-in fee ever appears here.",
+  "templates": [
+    {"id": "start-npc", "requires": ["start_npc"], "text": "{start_npc} gives you this at the door and then pretends not to know you until it is done."},
+    {"id": "end-npc", "requires": ["end_npc"], "text": "Walked to {end_npc} twice because the first time I forgot the thing. The page did warn me. I did not read the page."},
+    {"id": "zone-walking", "requires": ["zone"], "text": "Every quest in {zone} is a walking quest with extra walking."},
+    {"id": "faction", "requires": ["faction"], "text": "Faction: {faction}. Half the people reading this cannot take it, and the other half will tell you it is easy."},
+    {"id": "reward", "requires": ["reward"], "text": "Took the {reward} and regretted it for three levels. Would take it again."},
+    {"id": "objective", "requires": ["objective"], "text": "The {objective} part is the part nobody mentions in the summary. It is always the {objective} part."},
+    {"id": "repeatable", "requires": ["repeatable"], "text": "It is repeatable, which is the politest way this game has ever said \u201cdo it again\u201d."},
+    {"id": "chain-next", "requires": ["chain_next"], "text": "Do not skip to {chain_next}. The archive will let you. {chain_next} will not."},
+    {"id": "levels-agree", "requires": ["quest_level", "required_level"], "text": "Level {quest_level} content with a required level of {required_level}. The numbers are the only part of this archive that has ever agreed with itself."},
+    {"id": "simulated", "requires": [], "text": "I accepted this quest in 2007 and I am still standing at the turn-in. The archive says I am doing fine."},
+    {"id": "chain-pre", "requires": ["chain_pre"], "text": "Do {chain_pre} first. Everyone says you can skip it. Everyone is wrong, and loudly so."},
+    {"id": "deadpan-review", "requires": ["name"], "text": "{name} is a good quest with a bad walk. That is the review. There is no second paragraph."}
+  ]
+}
