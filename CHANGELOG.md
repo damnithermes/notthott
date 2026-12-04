@@ -17,10 +17,20 @@ reputation table (a state-contract change).
   an appearance. It resolves each member's customisation choices from
   `ChrCustomizationOption` → `ChrCustomizationChoice` → `ChrCustomizationReq`
   (a choice is gated by its own requirement row, never by its index, so the
-  Death Knight-masked eye and skin choices cannot land on a priest), and its
-  armour through `ItemModifiedAppearance` → `ItemAppearance` →
-  `ItemDisplayInfoID` over real items legal at the member's level and inside the
-  class's proficiency. The seed is the one `make_cast.py` already publishes:
+  Death Knight-masked eye and skin choices cannot land on a priest; the row's
+  `ReqType` is read from the build's own `ChrCustomizationReqType` enum, so an
+  NPC-only or transmog-only choice is refused rather than taken last, and this
+  build's `eye_style` axis is named in `unresolved` on every member instead of
+  invented; every other gate the row carries — `ClassMask`, the two
+  `RaceMasks` halves, `RegionGroupMask` and `OverrideArchive` — is read as well,
+  so a choice only another race, another client region or the alternate-data
+  client has is refused too, which is what keeps the `Fresh` undead skins out of
+  a default client's pool), and its armour through `ItemModifiedAppearance` →
+  `ItemAppearance` → `ItemDisplayInfoID` over real items legal at the member's
+  level and inside the class's proficiency. Below 40 every non-cloth class wears
+  leather, never mail, plate or cloth: the game has not granted heavier armour
+  yet, and `SkillLineAbility` says leather is a proficiency, not a level award.
+  The seed is the one `make_cast.py` already publishes:
   `character_looks.json` rebuilt twice is byte-identical, and `looks.py --check`
   is that gate. A member the tables cannot resolve gets no look and a reason,
   never a stand-in. `make_cast.py` gains exactly one thing — it embeds the

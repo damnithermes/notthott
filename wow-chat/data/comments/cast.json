@@ -18,36 +18,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 64063,
-            "display": 4412,
-            "item": 2869,
-            "item_level": 26,
-            "name": "Silvered Bronze Breastplate",
-            "quality": 2,
-            "required_level": 21,
-            "subclass": "mail",
+            "appearance": 63614,
+            "display": 13181,
+            "item": 1810,
+            "item_level": 27,
+            "name": "Tough Leather Armor",
+            "quality": 0,
+            "required_level": 22,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 63774,
-            "display": 2986,
-            "item": 2149,
+            "appearance": 64641,
+            "display": 4493,
+            "item": 4195,
             "item_level": 27,
-            "name": "Polished Scale Boots",
+            "name": "Feathered Boots",
             "quality": 1,
             "required_level": 22,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 120469,
-            "display": 712825,
-            "item": 250523,
-            "item_level": 30,
-            "name": "Veteran's Silvered Chain Leggings",
-            "quality": 3,
-            "required_level": 25,
-            "subclass": "mail",
+            "appearance": 64835,
+            "display": 15766,
+            "item": 4832,
+            "item_level": 29,
+            "name": "Mystic Sarong",
+            "quality": 2,
+            "required_level": 24,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -58,14 +58,6 @@
             "option": 548,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54388,
-            "option": 8534,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -121,7 +113,10 @@
         "gender": "male",
         "level": 31,
         "model": 13,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -141,36 +136,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 120483,
-            "display": 712841,
-            "item": 250533,
-            "item_level": 34,
-            "name": "Hard Gold Cuirass",
-            "quality": 2,
-            "required_level": 29,
-            "subclass": "mail",
+            "appearance": 64453,
+            "display": 3278,
+            "item": 3807,
+            "item_level": 33,
+            "name": "Hardened Leather Tunic",
+            "quality": 0,
+            "required_level": 28,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 66704,
-            "display": 27829,
-            "item": 20210,
+            "appearance": 66953,
+            "display": 23354,
+            "item": 20157,
             "item_level": 33,
-            "name": "Defiler's Plate Greaves",
+            "name": "Defiler's Chain Greaves",
             "quality": 3,
             "required_level": 28,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 64465,
-            "display": 4744,
-            "item": 3843,
+            "appearance": 65058,
+            "display": 8160,
+            "item": 5963,
             "item_level": 34,
-            "name": "Golden Scale Leggings",
+            "name": "Barbaric Leggings",
             "quality": 2,
             "required_level": 29,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -181,14 +176,6 @@
             "option": 756,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54394,
-            "option": 8536,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -252,7 +239,10 @@
         "gender": "male",
         "level": 36,
         "model": 15,
-        "race": "Troll"
+        "race": "Troll",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -314,14 +304,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54366,
-            "option": 8527,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 10,
             "choice": 639,
@@ -367,7 +349,10 @@
         "gender": "female",
         "level": 11,
         "model": 6,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -437,14 +422,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54371,
-            "option": 8529,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 4,
             "choice": 8072,
@@ -506,7 +483,10 @@
         "gender": "female",
         "level": 21,
         "model": 8,
-        "race": "Night Elf"
+        "race": "Night Elf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -576,14 +556,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54350,
-            "option": 8522,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 12,
             "choice": 9924,
@@ -645,7 +617,10 @@
         "gender": "male",
         "level": 15,
         "model": 1,
-        "race": "Human"
+        "race": "Human",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -665,36 +640,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 64061,
-            "display": 4407,
-            "item": 2866,
-            "item_level": 23,
-            "name": "Rough Bronze Cuirass",
+            "appearance": 63872,
+            "display": 5655,
+            "item": 2314,
+            "item_level": 24,
+            "name": "Toughened Leather Armor",
             "quality": 2,
-            "required_level": 18,
-            "subclass": "mail",
+            "required_level": 19,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 63565,
-            "display": 233,
-            "item": 1755,
+            "appearance": 64641,
+            "display": 4493,
+            "item": 4195,
             "item_level": 27,
-            "name": "Reinforced Chain Boots",
-            "quality": 0,
+            "name": "Feathered Boots",
+            "quality": 1,
             "required_level": 22,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 64825,
-            "display": 3541,
-            "item": 4816,
+            "appearance": 63604,
+            "display": 5605,
+            "item": 1800,
             "item_level": 24,
-            "name": "Legionnaire's Leggings",
-            "quality": 2,
+            "name": "Rawhide Pants",
+            "quality": 0,
             "required_level": 19,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -705,14 +680,6 @@
             "option": 548,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54388,
-            "option": 8534,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -768,7 +735,10 @@
         "gender": "male",
         "level": 28,
         "model": 13,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -846,14 +816,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54389,
-            "option": 8535,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 7,
             "choice": 1246,
@@ -891,7 +853,10 @@
         "gender": "female",
         "level": 14,
         "model": 14,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -953,14 +918,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54376,
-            "option": 8530,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyesight": {
             "allowed": 1,
             "choice": 45118,
@@ -1010,7 +967,7 @@
             "table": "ChrCustomizationChoice"
           },
           "skin_color": {
-            "allowed": 12,
+            "allowed": 6,
             "choice": 918,
             "option": 58,
             "req": 61,
@@ -1018,10 +975,10 @@
             "table": "ChrCustomizationChoice"
           },
           "skin_type": {
-            "allowed": 2,
-            "choice": 6529,
+            "allowed": 1,
+            "choice": 6527,
             "option": 567,
-            "req": 4975,
+            "req": 55,
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           }
@@ -1030,7 +987,10 @@
         "gender": "male",
         "level": 22,
         "model": 9,
-        "race": "Undead"
+        "race": "Undead",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -1050,36 +1010,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 63592,
-            "display": 5729,
-            "item": 1786,
-            "item_level": 29,
-            "name": "Cross-stitched Vest",
-            "quality": 0,
-            "required_level": 24,
-            "subclass": "cloth",
+            "appearance": 64656,
+            "display": 8359,
+            "item": 4255,
+            "item_level": 31,
+            "name": "Green Leather Armor",
+            "quality": 2,
+            "required_level": 26,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 66176,
-            "display": 2496,
-            "item": 20096,
+            "appearance": 66953,
+            "display": 23354,
+            "item": 20157,
             "item_level": 33,
-            "name": "Highlander's Cloth Boots",
+            "name": "Defiler's Chain Greaves",
             "quality": 3,
             "required_level": 28,
-            "subclass": "cloth",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 65426,
-            "display": 12360,
-            "item": 7046,
+            "appearance": 64833,
+            "display": 6183,
+            "item": 4830,
             "item_level": 28,
-            "name": "Azure Silk Pants",
+            "name": "Saber Leggings",
             "quality": 2,
             "required_level": 23,
-            "subclass": "cloth",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -1090,14 +1050,6 @@
             "option": 545,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54365,
-            "option": 8527,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -1145,7 +1097,10 @@
         "gender": "female",
         "level": 33,
         "model": 6,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -1207,14 +1162,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54387,
-            "option": 8534,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 9,
             "choice": 8771,
@@ -1268,7 +1215,10 @@
         "gender": "male",
         "level": 14,
         "model": 13,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -1338,14 +1288,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54350,
-            "option": 8522,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 12,
             "choice": 9922,
@@ -1407,7 +1349,10 @@
         "gender": "male",
         "level": 10,
         "model": 1,
-        "race": "Human"
+        "race": "Human",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -1469,14 +1414,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54359,
-            "option": 8525,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 9,
             "choice": 477,
@@ -1522,7 +1459,10 @@
         "gender": "female",
         "level": 15,
         "model": 4,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -1542,36 +1482,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 120468,
-            "display": 712824,
-            "item": 250520,
+            "appearance": 121529,
+            "display": 714404,
+            "item": 252450,
             "item_level": 27,
-            "name": "Protector's Silvered Chain Shirt",
+            "name": "Defender's Leather Tunic",
             "quality": 3,
             "required_level": 22,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 64334,
-            "display": 9412,
-            "item": 3484,
-            "item_level": 29,
-            "name": "Green Iron Boots",
-            "quality": 2,
-            "required_level": 24,
-            "subclass": "mail",
+            "appearance": 64641,
+            "display": 4493,
+            "item": 4195,
+            "item_level": 27,
+            "name": "Feathered Boots",
+            "quality": 1,
+            "required_level": 22,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 120463,
-            "display": 712819,
-            "item": 250494,
+            "appearance": 121646,
+            "display": 714555,
+            "item": 252446,
             "item_level": 25,
-            "name": "Guard's Chain Leggings",
+            "name": "Totemic Leather Pants",
             "quality": 3,
             "required_level": 20,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -1582,14 +1522,6 @@
             "option": 548,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54386,
-            "option": 8534,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -1645,7 +1577,10 @@
         "gender": "male",
         "level": 30,
         "model": 13,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -1665,36 +1600,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 64814,
-            "display": 2577,
-            "item": 4781,
-            "item_level": 20,
-            "name": "Whispering Vest",
+            "appearance": 65345,
+            "display": 11487,
+            "item": 6709,
+            "item_level": 18,
+            "name": "Moonglow Vest",
             "quality": 2,
-            "required_level": 15,
-            "subclass": "cloth",
+            "required_level": 13,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 63575,
-            "display": 7578,
-            "item": 1764,
-            "item_level": 17,
-            "name": "Canvas Shoes",
-            "quality": 0,
-            "required_level": 12,
-            "subclass": "cloth",
+            "appearance": 63396,
+            "display": 4487,
+            "item": 4789,
+            "item_level": 18,
+            "name": "Stable Boots",
+            "quality": 2,
+            "required_level": 13,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 63317,
-            "display": 5731,
-            "item": 838,
-            "item_level": 17,
-            "name": "Heavy Weave Pants",
-            "quality": 1,
-            "required_level": 12,
-            "subclass": "cloth",
+            "appearance": 63598,
+            "display": 704,
+            "item": 1792,
+            "item_level": 18,
+            "name": "Patched Leather Pants",
+            "quality": 0,
+            "required_level": 13,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -1705,14 +1640,6 @@
             "option": 535,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54378,
-            "option": 8531,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyesight": {
@@ -1764,7 +1691,7 @@
             "table": "ChrCustomizationChoice"
           },
           "skin_color": {
-            "allowed": 12,
+            "allowed": 6,
             "choice": 989,
             "option": 63,
             "req": 66,
@@ -1772,7 +1699,7 @@
             "table": "ChrCustomizationChoice"
           },
           "skin_type": {
-            "allowed": 2,
+            "allowed": 1,
             "choice": 6524,
             "option": 568,
             "req": 55,
@@ -1784,7 +1711,10 @@
         "gender": "female",
         "level": 21,
         "model": 10,
-        "race": "Undead"
+        "race": "Undead",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -1852,14 +1782,6 @@
             "option": 464,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54355,
-            "option": 8523,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -1931,7 +1853,10 @@
         "gender": "female",
         "level": 15,
         "model": 2,
-        "race": "Human"
+        "race": "Human",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -1991,14 +1916,6 @@
             "option": 646,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54381,
-            "option": 8532,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -2078,7 +1995,10 @@
         "gender": "male",
         "level": 42,
         "model": 11,
-        "race": "Tauren"
+        "race": "Tauren",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -2140,14 +2060,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54356,
-            "option": 8524,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 9,
             "choice": 390,
@@ -2201,7 +2113,10 @@
         "gender": "male",
         "level": 44,
         "model": 3,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -2221,36 +2136,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 63974,
-            "display": 10708,
-            "item": 2568,
-            "item_level": 8,
-            "name": "Brown Linen Vest",
-            "quality": 1,
-            "required_level": 3,
-            "subclass": "cloth",
+            "appearance": 63481,
+            "display": 5558,
+            "item": 1425,
+            "item_level": 9,
+            "name": "Worn Leather Vest",
+            "quality": 0,
+            "required_level": 4,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 65447,
-            "display": 16026,
-            "item": 7095,
-            "item_level": 9,
-            "name": "Bog Boots",
+            "appearance": 63320,
+            "display": 3713,
+            "item": 2302,
+            "item_level": 8,
+            "name": "Handstitched Leather Boots",
             "quality": 1,
-            "required_level": 4,
-            "subclass": "cloth",
+            "required_level": 3,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 63880,
-            "display": 14159,
-            "item": 2366,
+            "appearance": 63885,
+            "display": 18452,
+            "item": 2372,
             "item_level": 10,
-            "name": "Woven Pants",
+            "name": "Battered Leather Pants",
             "quality": 1,
             "required_level": 5,
-            "subclass": "cloth",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -2261,14 +2176,6 @@
             "option": 548,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54388,
-            "option": 8534,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -2324,7 +2231,10 @@
         "gender": "male",
         "level": 13,
         "model": 13,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -2386,14 +2296,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54356,
-            "option": 8524,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 9,
             "choice": 389,
@@ -2447,7 +2349,10 @@
         "gender": "male",
         "level": 39,
         "model": 3,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -2489,14 +2394,14 @@
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 64443,
-            "display": 6189,
-            "item": 3797,
-            "item_level": 39,
-            "name": "Interlaced Pants",
-            "quality": 0,
-            "required_level": 34,
-            "subclass": "cloth",
+            "appearance": 65755,
+            "display": 5469,
+            "item": 8193,
+            "item_level": 46,
+            "name": "Nightscape Pants",
+            "quality": 2,
+            "required_level": 41,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -2515,14 +2420,6 @@
             "option": 683,
             "req": 658,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54373,
-            "option": 8529,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -2586,7 +2483,10 @@
         "gender": "female",
         "level": 43,
         "model": 8,
-        "race": "Night Elf"
+        "race": "Night Elf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -2606,36 +2506,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 63316,
-            "display": 5730,
-            "item": 837,
+            "appearance": 64645,
+            "display": 9511,
+            "item": 4243,
             "item_level": 17,
-            "name": "Heavy Weave Armor",
-            "quality": 1,
+            "name": "Fine Leather Tunic",
+            "quality": 2,
             "required_level": 12,
-            "subclass": "cloth",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 63975,
-            "display": 15682,
-            "item": 2569,
-            "item_level": 13,
-            "name": "Linen Boots",
-            "quality": 2,
-            "required_level": 8,
-            "subclass": "cloth",
+            "appearance": 64113,
+            "display": 8086,
+            "item": 2975,
+            "item_level": 14,
+            "name": "Hunting Boots",
+            "quality": 1,
+            "required_level": 9,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 66168,
-            "display": 10199,
-            "item": 10047,
-            "item_level": 15,
-            "name": "Simple Kilt",
-            "quality": 2,
-            "required_level": 10,
-            "subclass": "cloth",
+            "appearance": 133337,
+            "display": 743072,
+            "item": 277096,
+            "item_level": 14,
+            "name": "Zephrali Pants",
+            "quality": 1,
+            "required_level": 9,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -2654,14 +2554,6 @@
             "option": 683,
             "req": 658,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54373,
-            "option": 8529,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -2725,7 +2617,10 @@
         "gender": "female",
         "level": 18,
         "model": 8,
-        "race": "Night Elf"
+        "race": "Night Elf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -2795,14 +2690,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54363,
-            "option": 8526,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 1,
             "choice": 15451,
@@ -2856,7 +2743,10 @@
         "gender": "male",
         "level": 29,
         "model": 5,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -2876,36 +2766,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 120462,
-            "display": 712818,
-            "item": 250489,
+            "appearance": 64646,
+            "display": 1975,
+            "item": 4244,
             "item_level": 20,
-            "name": "Guard's Chain Shirt",
-            "quality": 3,
+            "name": "Hillman's Leather Vest",
+            "quality": 2,
             "required_level": 15,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 120465,
-            "display": 712848,
-            "item": 250504,
+            "appearance": 121650,
+            "display": 714559,
+            "item": 252440,
             "item_level": 22,
-            "name": "Guard's Boots",
+            "name": "Trapper's Leather Boots",
             "quality": 3,
             "required_level": 17,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 64825,
-            "display": 3541,
-            "item": 4816,
+            "appearance": 63604,
+            "display": 5605,
+            "item": 1800,
             "item_level": 24,
-            "name": "Legionnaire's Leggings",
-            "quality": 2,
+            "name": "Rawhide Pants",
+            "quality": 0,
             "required_level": 19,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -2916,14 +2806,6 @@
             "option": 534,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54375,
-            "option": 8530,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyesight": {
@@ -2975,7 +2857,7 @@
             "table": "ChrCustomizationChoice"
           },
           "skin_color": {
-            "allowed": 12,
+            "allowed": 6,
             "choice": 914,
             "option": 58,
             "req": 61,
@@ -2983,10 +2865,10 @@
             "table": "ChrCustomizationChoice"
           },
           "skin_type": {
-            "allowed": 2,
-            "choice": 6529,
+            "allowed": 1,
+            "choice": 6527,
             "option": 567,
-            "req": 4975,
+            "req": 55,
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           }
@@ -2995,7 +2877,10 @@
         "gender": "male",
         "level": 25,
         "model": 9,
-        "race": "Undead"
+        "race": "Undead",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -3015,36 +2900,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 64467,
-            "display": 9425,
-            "item": 3845,
-            "item_level": 40,
-            "name": "Golden Scale Cuirass",
+            "appearance": 65498,
+            "display": 8071,
+            "item": 7374,
+            "item_level": 35,
+            "name": "Dusky Leather Armor",
             "quality": 2,
-            "required_level": 35,
-            "subclass": "mail",
+            "required_level": 30,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 64469,
-            "display": 4153,
-            "item": 3847,
+            "appearance": 65548,
+            "display": 5875,
+            "item": 274490,
             "item_level": 40,
-            "name": "Golden Scale Boots",
+            "name": "Centaur Hoofwarmers",
             "quality": 2,
             "required_level": 35,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 63569,
-            "display": 687,
-            "item": 3813,
-            "item_level": 35,
-            "name": "Double Mail Pants",
-            "quality": 0,
-            "required_level": 30,
-            "subclass": "mail",
+            "appearance": 63921,
+            "display": 8416,
+            "item": 2465,
+            "item_level": 37,
+            "name": "Studded Pants",
+            "quality": 1,
+            "required_level": 32,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -3055,14 +2940,6 @@
             "option": 646,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54381,
-            "option": 8532,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -3142,7 +3019,10 @@
         "gender": "male",
         "level": 39,
         "model": 11,
-        "race": "Tauren"
+        "race": "Tauren",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -3184,13 +3064,13 @@
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 64515,
-            "display": 7011,
-            "item": 3966,
-            "item_level": 42,
-            "name": "Thick Leather Pants",
-            "quality": 0,
-            "required_level": 37,
+            "appearance": 64638,
+            "display": 743319,
+            "item": 277225,
+            "item_level": 45,
+            "name": "Feathered Leggings",
+            "quality": 2,
+            "required_level": 40,
             "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
@@ -3218,14 +3098,6 @@
             "option": 549,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54390,
-            "option": 8535,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -3265,7 +3137,10 @@
         "gender": "female",
         "level": 41,
         "model": 14,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -3325,14 +3200,6 @@
             "option": 646,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54382,
-            "option": 8532,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -3412,7 +3279,10 @@
         "gender": "male",
         "level": 19,
         "model": 11,
-        "race": "Tauren"
+        "race": "Tauren",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -3482,14 +3352,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54396,
-            "option": 8537,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 6,
             "choice": 1387,
@@ -3535,7 +3397,10 @@
         "gender": "female",
         "level": 14,
         "model": 16,
-        "race": "Troll"
+        "race": "Troll",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -3597,14 +3462,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54386,
-            "option": 8534,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 9,
             "choice": 8765,
@@ -3658,7 +3515,10 @@
         "gender": "male",
         "level": 17,
         "model": 13,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -3678,36 +3538,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 64814,
-            "display": 2577,
-            "item": 4781,
-            "item_level": 20,
-            "name": "Whispering Vest",
+            "appearance": 65345,
+            "display": 11487,
+            "item": 6709,
+            "item_level": 18,
+            "name": "Moonglow Vest",
             "quality": 2,
-            "required_level": 15,
-            "subclass": "cloth",
+            "required_level": 13,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 64680,
-            "display": 4301,
-            "item": 4320,
-            "item_level": 25,
-            "name": "Spidersilk Boots",
-            "quality": 3,
-            "required_level": 20,
-            "subclass": "cloth",
+            "appearance": 64487,
+            "display": 3749,
+            "item": 4788,
+            "item_level": 20,
+            "name": "Agile Boots",
+            "quality": 2,
+            "required_level": 15,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 63578,
-            "display": 1818,
-            "item": 1768,
-            "item_level": 20,
-            "name": "Canvas Pants",
-            "quality": 0,
-            "required_level": 15,
-            "subclass": "cloth",
+            "appearance": 65470,
+            "display": 3248,
+            "item": 7282,
+            "item_level": 19,
+            "name": "Light Leather Pants",
+            "quality": 2,
+            "required_level": 14,
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -3718,14 +3578,6 @@
             "option": 534,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54374,
-            "option": 8530,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyesight": {
@@ -3777,7 +3629,7 @@
             "table": "ChrCustomizationChoice"
           },
           "skin_color": {
-            "allowed": 12,
+            "allowed": 6,
             "choice": 917,
             "option": 58,
             "req": 61,
@@ -3785,7 +3637,7 @@
             "table": "ChrCustomizationChoice"
           },
           "skin_type": {
-            "allowed": 2,
+            "allowed": 1,
             "choice": 6527,
             "option": 567,
             "req": 55,
@@ -3797,7 +3649,10 @@
         "gender": "male",
         "level": 23,
         "model": 9,
-        "race": "Undead"
+        "race": "Undead",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -3817,36 +3672,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 63259,
-            "display": 7777,
-            "item": 193,
-            "item_level": 5,
-            "name": "Tattered Cloth Vest",
+            "appearance": 64353,
+            "display": 3843,
+            "item": 3547,
+            "item_level": 1,
+            "name": "White Leather D03 Breastplate",
             "quality": 1,
             "required_level": 1,
-            "subclass": "cloth",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 63261,
-            "display": 10052,
-            "item": 195,
-            "item_level": 5,
-            "name": "Tattered Cloth Boots",
-            "quality": 1,
+            "appearance": 134097,
+            "display": 744845,
+            "item": 279468,
+            "item_level": 1,
+            "name": "Monster Feet (DNT)",
+            "quality": 0,
             "required_level": 1,
-            "subclass": "cloth",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 63231,
-            "display": 1882,
-            "item": 44,
+            "appearance": 63557,
+            "display": 3826,
+            "item": 3532,
             "item_level": 1,
-            "name": "Squire's Pants",
-            "quality": 0,
+            "name": "Unused Red Leather C03 Pants",
+            "quality": 1,
             "required_level": 1,
-            "subclass": "cloth",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -3873,14 +3728,6 @@
             "option": 549,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54391,
-            "option": 8535,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -3920,7 +3767,10 @@
         "gender": "female",
         "level": 11,
         "model": 14,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -3982,14 +3832,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54365,
-            "option": 8527,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 10,
             "choice": 634,
@@ -4035,7 +3877,10 @@
         "gender": "female",
         "level": 9,
         "model": 6,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -4055,36 +3900,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 120411,
-            "display": 712756,
-            "item": 250491,
+            "appearance": 121523,
+            "display": 714398,
+            "item": 252434,
             "item_level": 20,
-            "name": "Acolyte's Chain Shirt",
+            "name": "Defender's Leather Armor",
             "quality": 3,
             "required_level": 15,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 63565,
-            "display": 233,
-            "item": 1739,
+            "appearance": 63873,
+            "display": 4956,
+            "item": 2315,
             "item_level": 20,
-            "name": "Laced Mail Boots",
-            "quality": 0,
+            "name": "Gray Leather Boots",
+            "quality": 2,
             "required_level": 15,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 64060,
-            "display": 4333,
-            "item": 2865,
+            "appearance": 63835,
+            "display": 2628,
+            "item": 5958,
             "item_level": 21,
-            "name": "Rough Bronze Leggings",
+            "name": "Fine Leather Pants",
             "quality": 2,
             "required_level": 16,
-            "subclass": "mail",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -4103,14 +3948,6 @@
             "option": 464,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54353,
-            "option": 8523,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -4182,7 +4019,10 @@
         "gender": "female",
         "level": 25,
         "model": 2,
-        "race": "Human"
+        "race": "Human",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -4202,14 +4042,14 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 63895,
-            "display": 2968,
-            "item": 2417,
-            "item_level": 37,
-            "name": "Augmented Chain Vest",
-            "quality": 1,
-            "required_level": 32,
-            "subclass": "mail",
+            "appearance": 65032,
+            "display": 4151,
+            "item": 7930,
+            "item_level": 46,
+            "name": "Heavy Mithril Breastplate",
+            "quality": 2,
+            "required_level": 41,
+            "subclass": "plate",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
@@ -4250,14 +4090,6 @@
             "option": 682,
             "req": 648,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54368,
-            "option": 8528,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -4313,7 +4145,10 @@
         "gender": "male",
         "level": 41,
         "model": 7,
-        "race": "Night Elf"
+        "race": "Night Elf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -4383,14 +4218,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54395,
-            "option": 8537,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 6,
             "choice": 1385,
@@ -4436,7 +4263,10 @@
         "gender": "female",
         "level": 26,
         "model": 16,
-        "race": "Troll"
+        "race": "Troll",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -4456,14 +4286,14 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 66150,
-            "display": 8161,
-            "item": 10020,
+            "appearance": 64517,
+            "display": 12755,
+            "item": 3968,
             "item_level": 45,
-            "name": "Stormcloth Vest",
-            "quality": 2,
+            "name": "Thick Leather Tunic",
+            "quality": 0,
             "required_level": 40,
-            "subclass": "cloth",
+            "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
@@ -4496,14 +4326,6 @@
             "option": 647,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54385,
-            "option": 8533,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -4567,7 +4389,10 @@
         "gender": "female",
         "level": 49,
         "model": 12,
-        "race": "Tauren"
+        "race": "Tauren",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -4627,14 +4452,6 @@
             "option": 646,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54381,
-            "option": 8532,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -4714,7 +4531,10 @@
         "gender": "male",
         "level": 52,
         "model": 11,
-        "race": "Tauren"
+        "race": "Tauren",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -4776,14 +4596,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54375,
-            "option": 8530,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyesight": {
             "allowed": 1,
             "choice": 45118,
@@ -4833,7 +4645,7 @@
             "table": "ChrCustomizationChoice"
           },
           "skin_color": {
-            "allowed": 12,
+            "allowed": 6,
             "choice": 918,
             "option": 58,
             "req": 61,
@@ -4841,10 +4653,10 @@
             "table": "ChrCustomizationChoice"
           },
           "skin_type": {
-            "allowed": 2,
-            "choice": 6529,
+            "allowed": 1,
+            "choice": 6527,
             "option": 567,
-            "req": 4975,
+            "req": 55,
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           }
@@ -4853,7 +4665,10 @@
         "gender": "male",
         "level": 48,
         "model": 9,
-        "race": "Undead"
+        "race": "Undead",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -4873,13 +4688,13 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 64637,
-            "display": 743317,
-            "item": 8349,
-            "item_level": 50,
-            "name": "Feathered Breastplate",
-            "quality": 3,
-            "required_level": 45,
+            "appearance": 64517,
+            "display": 12755,
+            "item": 3968,
+            "item_level": 45,
+            "name": "Thick Leather Tunic",
+            "quality": 0,
+            "required_level": 40,
             "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
@@ -4913,14 +4728,6 @@
             "option": 824,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54357,
-            "option": 8524,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -4976,7 +4783,10 @@
         "gender": "male",
         "level": 49,
         "model": 3,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -5036,14 +4846,6 @@
             "option": 756,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54393,
-            "option": 8536,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -5107,7 +4909,10 @@
         "gender": "male",
         "level": 54,
         "model": 15,
-        "race": "Troll"
+        "race": "Troll",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -5169,14 +4974,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54357,
-            "option": 8524,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 9,
             "choice": 389,
@@ -5230,7 +5027,10 @@
         "gender": "male",
         "level": 45,
         "model": 3,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -5290,14 +5090,6 @@
             "option": 646,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54381,
-            "option": 8532,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -5377,7 +5169,10 @@
         "gender": "male",
         "level": 49,
         "model": 11,
-        "race": "Tauren"
+        "race": "Tauren",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -5447,14 +5242,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54369,
-            "option": 8528,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 9,
             "choice": 8088,
@@ -5508,7 +5295,10 @@
         "gender": "male",
         "level": 46,
         "model": 7,
-        "race": "Night Elf"
+        "race": "Night Elf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -5570,14 +5360,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54360,
-            "option": 8525,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 9,
             "choice": 473,
@@ -5623,7 +5405,10 @@
         "gender": "female",
         "level": 46,
         "model": 4,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -5693,14 +5478,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54369,
-            "option": 8528,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 9,
             "choice": 8089,
@@ -5754,7 +5531,10 @@
         "gender": "male",
         "level": 50,
         "model": 7,
-        "race": "Night Elf"
+        "race": "Night Elf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -5816,14 +5596,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54357,
-            "option": 8524,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 9,
             "choice": 390,
@@ -5877,7 +5649,10 @@
         "gender": "male",
         "level": 54,
         "model": 3,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -5947,14 +5722,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54368,
-            "option": 8528,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 9,
             "choice": 8089,
@@ -6008,7 +5775,10 @@
         "gender": "male",
         "level": 54,
         "model": 7,
-        "race": "Night Elf"
+        "race": "Night Elf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -6078,14 +5848,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54395,
-            "option": 8537,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 6,
             "choice": 1384,
@@ -6131,7 +5893,10 @@
         "gender": "female",
         "level": 45,
         "model": 16,
-        "race": "Troll"
+        "race": "Troll",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -6193,14 +5958,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54365,
-            "option": 8527,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 10,
             "choice": 639,
@@ -6246,7 +6003,10 @@
         "gender": "female",
         "level": 46,
         "model": 6,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -6306,14 +6066,6 @@
             "option": 647,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54385,
-            "option": 8533,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -6377,7 +6129,10 @@
         "gender": "female",
         "level": 49,
         "model": 12,
-        "race": "Tauren"
+        "race": "Tauren",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -6419,13 +6174,13 @@
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 120491,
-            "display": 712973,
-            "item": 250544,
-            "item_level": 49,
-            "name": "Shining Mithril Pants",
-            "quality": 2,
-            "required_level": 44,
+            "appearance": 65696,
+            "display": 3414,
+            "item": 8093,
+            "item_level": 50,
+            "name": "Platemail Leggings",
+            "quality": 1,
+            "required_level": 45,
             "subclass": "plate",
             "table": "ItemModifiedAppearance"
           }
@@ -6445,14 +6200,6 @@
             "option": 544,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54363,
-            "option": 8526,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -6508,7 +6255,10 @@
         "gender": "male",
         "level": 52,
         "model": 5,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -6550,13 +6300,13 @@
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 120539,
-            "display": 712926,
-            "item": 250591,
-            "item_level": 59,
-            "name": "Blessed Plate Leggings",
+            "appearance": 120491,
+            "display": 712973,
+            "item": 250544,
+            "item_level": 49,
+            "name": "Shining Mithril Pants",
             "quality": 2,
-            "required_level": 54,
+            "required_level": 44,
             "subclass": "plate",
             "table": "ItemModifiedAppearance"
           }
@@ -6576,14 +6326,6 @@
             "option": 544,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54364,
-            "option": 8526,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -6639,7 +6381,10 @@
         "gender": "male",
         "level": 54,
         "model": 5,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -6701,14 +6446,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54361,
-            "option": 8525,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 9,
             "choice": 474,
@@ -6754,7 +6491,10 @@
         "gender": "female",
         "level": 50,
         "model": 4,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -6774,13 +6514,13 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 63925,
-            "display": 8331,
-            "item": 2470,
-            "item_level": 50,
-            "name": "Reinforced Leather Vest",
-            "quality": 1,
-            "required_level": 45,
+            "appearance": 65763,
+            "display": 9563,
+            "item": 8211,
+            "item_level": 45,
+            "name": "Wild Leather Vest",
+            "quality": 2,
+            "required_level": 40,
             "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
@@ -6814,14 +6554,6 @@
             "option": 545,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54366,
-            "option": 8527,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -6869,7 +6601,10 @@
         "gender": "female",
         "level": 47,
         "model": 6,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -6939,14 +6674,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54369,
-            "option": 8528,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 9,
             "choice": 8091,
@@ -7000,7 +6727,10 @@
         "gender": "male",
         "level": 51,
         "model": 7,
-        "race": "Night Elf"
+        "race": "Night Elf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -7060,14 +6790,6 @@
             "option": 646,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54381,
-            "option": 8532,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -7147,7 +6869,10 @@
         "gender": "male",
         "level": 45,
         "model": 11,
-        "race": "Tauren"
+        "race": "Tauren",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -7207,14 +6932,6 @@
             "option": 756,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54393,
-            "option": 8536,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -7278,7 +6995,10 @@
         "gender": "male",
         "level": 53,
         "model": 15,
-        "race": "Troll"
+        "race": "Troll",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -7346,14 +7066,6 @@
             "option": 464,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54354,
-            "option": 8523,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -7425,7 +7137,10 @@
         "gender": "female",
         "level": 47,
         "model": 2,
-        "race": "Human"
+        "race": "Human",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -7503,14 +7218,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54390,
-            "option": 8535,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 7,
             "choice": 1251,
@@ -7548,7 +7255,10 @@
         "gender": "female",
         "level": 50,
         "model": 14,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -7618,14 +7328,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54362,
-            "option": 8526,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 1,
             "choice": 15451,
@@ -7679,7 +7381,10 @@
         "gender": "male",
         "level": 49,
         "model": 5,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -7699,13 +7404,13 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 65763,
-            "display": 9563,
-            "item": 8211,
-            "item_level": 45,
-            "name": "Wild Leather Vest",
-            "quality": 2,
-            "required_level": 40,
+            "appearance": 63925,
+            "display": 8331,
+            "item": 2470,
+            "item_level": 50,
+            "name": "Reinforced Leather Vest",
+            "quality": 1,
+            "required_level": 45,
             "subclass": "leather",
             "table": "ItemModifiedAppearance"
           },
@@ -7739,14 +7444,6 @@
             "option": 548,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54388,
-            "option": 8534,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -7802,7 +7499,10 @@
         "gender": "male",
         "level": 49,
         "model": 13,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -7872,14 +7572,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54371,
-            "option": 8529,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 4,
             "choice": 8072,
@@ -7941,7 +7633,10 @@
         "gender": "female",
         "level": 60,
         "model": 8,
-        "race": "Night Elf"
+        "race": "Night Elf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -8003,14 +7698,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54361,
-            "option": 8525,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 9,
             "choice": 476,
@@ -8056,7 +7743,10 @@
         "gender": "female",
         "level": 58,
         "model": 4,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -8126,14 +7816,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54396,
-            "option": 8537,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 6,
             "choice": 1387,
@@ -8179,7 +7861,10 @@
         "gender": "female",
         "level": 60,
         "model": 16,
-        "race": "Troll"
+        "race": "Troll",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -8241,14 +7926,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54356,
-            "option": 8524,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 9,
             "choice": 391,
@@ -8302,7 +7979,10 @@
         "gender": "male",
         "level": 60,
         "model": 3,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -8380,14 +8060,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54390,
-            "option": 8535,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 7,
             "choice": 1250,
@@ -8425,7 +8097,10 @@
         "gender": "female",
         "level": 59,
         "model": 14,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -8485,14 +8160,6 @@
             "option": 646,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54381,
-            "option": 8532,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -8572,7 +8239,10 @@
         "gender": "male",
         "level": 60,
         "model": 11,
-        "race": "Tauren"
+        "race": "Tauren",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -8640,14 +8310,6 @@
             "option": 464,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54355,
-            "option": 8523,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -8719,7 +8381,10 @@
         "gender": "female",
         "level": 60,
         "model": 2,
-        "race": "Human"
+        "race": "Human",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -8781,14 +8446,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54374,
-            "option": 8530,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyesight": {
             "allowed": 1,
             "choice": 45118,
@@ -8838,7 +8495,7 @@
             "table": "ChrCustomizationChoice"
           },
           "skin_color": {
-            "allowed": 12,
+            "allowed": 6,
             "choice": 913,
             "option": 58,
             "req": 61,
@@ -8846,7 +8503,7 @@
             "table": "ChrCustomizationChoice"
           },
           "skin_type": {
-            "allowed": 2,
+            "allowed": 1,
             "choice": 6527,
             "option": 567,
             "req": 55,
@@ -8858,7 +8515,10 @@
         "gender": "male",
         "level": 60,
         "model": 9,
-        "race": "Undead"
+        "race": "Undead",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -8889,14 +8549,14 @@
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 68264,
-            "display": 5489,
-            "item": 16982,
-            "item_level": 59,
-            "name": "Corehound Boots",
-            "quality": 4,
-            "required_level": 54,
-            "subclass": "leather",
+            "appearance": 66671,
+            "display": 21181,
+            "item": 12419,
+            "item_level": 58,
+            "name": "Radiant Boots",
+            "quality": 2,
+            "required_level": 53,
+            "subclass": "mail",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
@@ -8926,14 +8586,6 @@
             "option": 682,
             "req": 648,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54369,
-            "option": 8528,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -8989,7 +8641,10 @@
         "gender": "male",
         "level": 55,
         "model": 7,
-        "race": "Night Elf"
+        "race": "Night Elf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -9059,14 +8714,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54363,
-            "option": 8526,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 1,
             "choice": 15451,
@@ -9120,7 +8767,10 @@
         "gender": "male",
         "level": 60,
         "model": 5,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -9190,14 +8840,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54351,
-            "option": 8522,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 12,
             "choice": 9918,
@@ -9259,7 +8901,10 @@
         "gender": "male",
         "level": 60,
         "model": 1,
-        "race": "Human"
+        "race": "Human",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -9319,14 +8964,6 @@
             "option": 756,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54393,
-            "option": 8536,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -9390,7 +9027,10 @@
         "gender": "male",
         "level": 60,
         "model": 15,
-        "race": "Troll"
+        "race": "Troll",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -9410,25 +9050,25 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 67482,
-            "display": 26912,
-            "item": 15141,
-            "item_level": 62,
-            "name": "Onyxia Scale Breastplate",
+            "appearance": 120553,
+            "display": 740637,
+            "item": 250601,
+            "item_level": 61,
+            "name": "Breastplate of Salvation",
             "quality": 4,
-            "required_level": 57,
-            "subclass": "mail",
+            "required_level": 56,
+            "subclass": "plate",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 68266,
-            "display": 28760,
-            "item": 16984,
-            "item_level": 61,
-            "name": "Black Dragonscale Boots",
-            "quality": 4,
-            "required_level": 56,
-            "subclass": "mail",
+            "appearance": 66704,
+            "display": 27829,
+            "item": 20049,
+            "item_level": 63,
+            "name": "Highlander's Lamellar Greaves",
+            "quality": 3,
+            "required_level": 58,
+            "subclass": "plate",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
@@ -9458,14 +9098,6 @@
             "option": 544,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54362,
-            "option": 8526,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -9521,7 +9153,10 @@
         "gender": "male",
         "level": 59,
         "model": 5,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -9591,14 +9226,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54350,
-            "option": 8522,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 12,
             "choice": 9920,
@@ -9660,7 +9287,10 @@
         "gender": "male",
         "level": 59,
         "model": 1,
-        "race": "Human"
+        "race": "Human",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -9728,14 +9358,6 @@
             "option": 464,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54354,
-            "option": 8523,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -9807,7 +9429,10 @@
         "gender": "female",
         "level": 56,
         "model": 2,
-        "race": "Human"
+        "race": "Human",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -9875,14 +9500,6 @@
             "option": 464,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54355,
-            "option": 8523,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -9954,7 +9571,10 @@
         "gender": "female",
         "level": 58,
         "model": 2,
-        "race": "Human"
+        "race": "Human",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -9974,14 +9594,14 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 121634,
-            "display": 714543,
-            "item": 252484,
-            "item_level": 61,
-            "name": "Timbermaw Tunic",
-            "quality": 4,
-            "required_level": 56,
-            "subclass": "leather",
+            "appearance": 67983,
+            "display": 27282,
+            "item": 272625,
+            "item_level": 60,
+            "name": "Premier Linked Hauberk",
+            "quality": 3,
+            "required_level": 55,
+            "subclass": "mail",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
@@ -9996,11 +9616,11 @@
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 121575,
-            "display": 714475,
-            "item": 252603,
+            "appearance": 121565,
+            "display": 714465,
+            "item": 252606,
             "item_level": 61,
-            "name": "Red Dragonscale Leggings",
+            "name": "Pristine Scorpid Leggings",
             "quality": 4,
             "required_level": 56,
             "subclass": "mail",
@@ -10014,14 +9634,6 @@
             "option": 756,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54392,
-            "option": 8536,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -10085,7 +9697,10 @@
         "gender": "male",
         "level": 56,
         "model": 15,
-        "race": "Troll"
+        "race": "Troll",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -10155,14 +9770,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54371,
-            "option": 8529,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 4,
             "choice": 8072,
@@ -10224,7 +9831,10 @@
         "gender": "female",
         "level": 58,
         "model": 8,
-        "race": "Night Elf"
+        "race": "Night Elf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -10255,14 +9865,14 @@
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 68264,
-            "display": 5489,
-            "item": 16982,
-            "item_level": 59,
-            "name": "Corehound Boots",
-            "quality": 4,
-            "required_level": 54,
-            "subclass": "leather",
+            "appearance": 67980,
+            "display": 29652,
+            "item": 272609,
+            "item_level": 60,
+            "name": "Premier Linked Greaves",
+            "quality": 3,
+            "required_level": 55,
+            "subclass": "mail",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
@@ -10284,14 +9894,6 @@
             "option": 824,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54358,
-            "option": 8524,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -10347,7 +9949,10 @@
         "gender": "male",
         "level": 55,
         "model": 3,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -10425,14 +10030,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54391,
-            "option": 8535,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 7,
             "choice": 1249,
@@ -10470,7 +10067,10 @@
         "gender": "female",
         "level": 60,
         "model": 14,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -10532,14 +10132,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54365,
-            "option": 8527,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 10,
             "choice": 636,
@@ -10585,7 +10177,10 @@
         "gender": "female",
         "level": 57,
         "model": 6,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -10645,14 +10240,6 @@
             "option": 756,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54392,
-            "option": 8536,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -10716,7 +10303,10 @@
         "gender": "male",
         "level": 57,
         "model": 15,
-        "race": "Troll"
+        "race": "Troll",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -10784,14 +10374,6 @@
             "option": 464,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54355,
-            "option": 8523,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -10863,7 +10445,10 @@
         "gender": "female",
         "level": 60,
         "model": 2,
-        "race": "Human"
+        "race": "Human",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -10925,14 +10510,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54357,
-            "option": 8524,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 9,
             "choice": 390,
@@ -10986,7 +10563,10 @@
         "gender": "male",
         "level": 57,
         "model": 3,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -11046,14 +10626,6 @@
             "option": 647,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54384,
-            "option": 8533,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -11117,7 +10689,10 @@
         "gender": "female",
         "level": 60,
         "model": 12,
-        "race": "Tauren"
+        "race": "Tauren",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -11137,25 +10712,25 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 67482,
-            "display": 26912,
-            "item": 15141,
-            "item_level": 62,
-            "name": "Onyxia Scale Breastplate",
+            "appearance": 120553,
+            "display": 740637,
+            "item": 250601,
+            "item_level": 61,
+            "name": "Breastplate of Salvation",
             "quality": 4,
-            "required_level": 57,
-            "subclass": "mail",
+            "required_level": 56,
+            "subclass": "plate",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 68264,
-            "display": 5489,
-            "item": 16982,
-            "item_level": 59,
-            "name": "Corehound Boots",
-            "quality": 4,
-            "required_level": 54,
-            "subclass": "leather",
+            "appearance": 67973,
+            "display": 27270,
+            "item": 16509,
+            "item_level": 63,
+            "name": "Blood Guard's Plate Boots",
+            "quality": 3,
+            "required_level": 58,
+            "subclass": "plate",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
@@ -11177,14 +10752,6 @@
             "option": 756,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54394,
-            "option": 8536,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -11248,7 +10815,10 @@
         "gender": "male",
         "level": 58,
         "model": 15,
-        "race": "Troll"
+        "race": "Troll",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -11308,14 +10878,6 @@
             "option": 756,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54394,
-            "option": 8536,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -11379,7 +10941,10 @@
         "gender": "male",
         "level": 60,
         "model": 15,
-        "race": "Troll"
+        "race": "Troll",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -11441,14 +11006,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54387,
-            "option": 8534,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 9,
             "choice": 8772,
@@ -11502,7 +11059,10 @@
         "gender": "male",
         "level": 57,
         "model": 13,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -11572,14 +11132,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54364,
-            "option": 8526,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 1,
             "choice": 15451,
@@ -11633,7 +11185,10 @@
         "gender": "male",
         "level": 58,
         "model": 5,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -11695,14 +11250,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54356,
-            "option": 8524,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 9,
             "choice": 384,
@@ -11756,7 +11303,10 @@
         "gender": "male",
         "level": 60,
         "model": 3,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -11816,14 +11366,6 @@
             "option": 646,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54380,
-            "option": 8532,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -11903,7 +11445,10 @@
         "gender": "male",
         "level": 60,
         "model": 11,
-        "race": "Tauren"
+        "race": "Tauren",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -11965,14 +11510,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54366,
-            "option": 8527,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 10,
             "choice": 641,
@@ -12018,7 +11555,10 @@
         "gender": "female",
         "level": 56,
         "model": 6,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -12080,14 +11620,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54388,
-            "option": 8534,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyebrows": {
             "allowed": 9,
             "choice": 8766,
@@ -12141,7 +11673,10 @@
         "gender": "male",
         "level": 60,
         "model": 13,
-        "race": "Gnome"
+        "race": "Gnome",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -12161,25 +11696,25 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 66740,
-            "display": 16726,
-            "item": 12641,
-            "item_level": 63,
-            "name": "Invulnerable Mail",
+            "appearance": 120553,
+            "display": 740637,
+            "item": 250601,
+            "item_level": 61,
+            "name": "Breastplate of Salvation",
             "quality": 4,
-            "required_level": 57,
-            "subclass": "mail",
+            "required_level": 56,
+            "subclass": "plate",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 68264,
-            "display": 5489,
-            "item": 16982,
-            "item_level": 59,
-            "name": "Corehound Boots",
-            "quality": 4,
-            "required_level": 54,
-            "subclass": "leather",
+            "appearance": 66704,
+            "display": 27829,
+            "item": 20048,
+            "item_level": 63,
+            "name": "Highlander's Plate Greaves",
+            "quality": 3,
+            "required_level": 58,
+            "subclass": "plate",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
@@ -12209,14 +11744,6 @@
             "option": 463,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54350,
-            "option": 8522,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "eyebrows": {
@@ -12280,7 +11807,10 @@
         "gender": "male",
         "level": 59,
         "model": 1,
-        "race": "Human"
+        "race": "Human",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -12342,14 +11872,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54356,
-            "option": 8524,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 9,
             "choice": 389,
@@ -12403,7 +11925,10 @@
         "gender": "male",
         "level": 55,
         "model": 3,
-        "race": "Orc"
+        "race": "Orc",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -12465,14 +11990,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54374,
-            "option": 8530,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "eyesight": {
             "allowed": 1,
             "choice": 45118,
@@ -12522,15 +12039,15 @@
             "table": "ChrCustomizationChoice"
           },
           "skin_color": {
-            "allowed": 12,
-            "choice": 6428,
+            "allowed": 6,
+            "choice": 916,
             "option": 58,
-            "req": 4976,
+            "req": 61,
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
           "skin_type": {
-            "allowed": 2,
+            "allowed": 1,
             "choice": 6527,
             "option": 567,
             "req": 55,
@@ -12542,7 +12059,10 @@
         "gender": "male",
         "level": 58,
         "model": 9,
-        "race": "Undead"
+        "race": "Undead",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -12562,14 +12082,14 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 121522,
-            "display": 714396,
-            "item": 252483,
-            "item_level": 61,
-            "name": "Dawn Armor",
+            "appearance": 66740,
+            "display": 16726,
+            "item": 12641,
+            "item_level": 63,
+            "name": "Invulnerable Mail",
             "quality": 4,
-            "required_level": 56,
-            "subclass": "leather",
+            "required_level": 57,
+            "subclass": "mail",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
@@ -12602,14 +12122,6 @@
             "option": 647,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54383,
-            "option": 8533,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -12673,7 +12185,10 @@
         "gender": "female",
         "level": 58,
         "model": 12,
-        "race": "Tauren"
+        "race": "Tauren",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -12733,14 +12248,6 @@
             "option": 647,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54384,
-            "option": 8533,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -12804,7 +12311,10 @@
         "gender": "female",
         "level": 59,
         "model": 12,
-        "race": "Tauren"
+        "race": "Tauren",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -12866,14 +12376,6 @@
             "req_type": 3,
             "table": "ChrCustomizationChoice"
           },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54365,
-            "option": 8527,
-            "req": 12,
-            "req_type": 2,
-            "table": "ChrCustomizationChoice"
-          },
           "face": {
             "allowed": 10,
             "choice": 640,
@@ -12919,7 +12421,10 @@
         "gender": "female",
         "level": 60,
         "model": 6,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     },
@@ -12939,36 +12444,36 @@
       "look": {
         "armour": {
           "chest": {
-            "appearance": 121522,
-            "display": 714396,
-            "item": 252483,
-            "item_level": 61,
-            "name": "Dawn Armor",
+            "appearance": 66740,
+            "display": 16726,
+            "item": 12641,
+            "item_level": 63,
+            "name": "Invulnerable Mail",
             "quality": 4,
-            "required_level": 56,
-            "subclass": "leather",
+            "required_level": 57,
+            "subclass": "mail",
             "table": "ItemModifiedAppearance"
           },
           "feet": {
-            "appearance": 68264,
-            "display": 5489,
-            "item": 16982,
-            "item_level": 59,
-            "name": "Corehound Boots",
+            "appearance": 68266,
+            "display": 28760,
+            "item": 16984,
+            "item_level": 61,
+            "name": "Black Dragonscale Boots",
             "quality": 4,
-            "required_level": 54,
-            "subclass": "leather",
+            "required_level": 56,
+            "subclass": "mail",
             "table": "ItemModifiedAppearance"
           },
           "legs": {
-            "appearance": 121532,
-            "display": 714420,
-            "item": 252486,
+            "appearance": 121565,
+            "display": 714465,
+            "item": 252606,
             "item_level": 61,
-            "name": "Ironfeather Leggings",
+            "name": "Pristine Scorpid Leggings",
             "quality": 4,
             "required_level": 56,
-            "subclass": "leather",
+            "subclass": "mail",
             "table": "ItemModifiedAppearance"
           }
         },
@@ -12979,14 +12484,6 @@
             "option": 545,
             "req": 146,
             "req_type": 3,
-            "table": "ChrCustomizationChoice"
-          },
-          "eye_style": {
-            "allowed": 3,
-            "choice": 54367,
-            "option": 8527,
-            "req": 12,
-            "req_type": 2,
             "table": "ChrCustomizationChoice"
           },
           "face": {
@@ -13034,7 +12531,10 @@
         "gender": "female",
         "level": 59,
         "model": 6,
-        "race": "Dwarf"
+        "race": "Dwarf",
+        "unresolved": [
+          "axis:eye_style"
+        ]
       },
       "look_reason": null
     }

@@ -23,15 +23,44 @@ and one sex, so no other race's or sex's options can even appear):
       -> ChrCustomizationChoice.ChrCustomizationReqID       who may take each one
       -> ChrCustomizationReq                                the gate
 
-A choice is takeable when its *own requirement row* permits this member: the
-class mask when `ReqType & 1` (the one flag WoWDBDefs documents), and no
-achievement, quest or appearance requirement, because a simulated commenter has
-none. This build's rows also carry a second, undocumented `ReqType` bit; it is
-recorded in each entry as `req_type` rather than interpreted, because guessing
-what it gates is how a look gets invented. Nothing here counts "the Nth option
-in the list": the pool is filtered first, then the seed picks from what is
-left, ordered by `UiOrderIndex` then id so the same tables always give the same
-order.
+A choice is takeable when its *own requirement row* permits this member. The
+requirement's kind is its `ReqType`, named by the checkout's own
+`wowdbdefs/meta/enums/ChrCustomizationReqType.dbde`: `1 ClassReq`, `2 NPC`,
+`3 ChrCustomizationReqChoice`, `4 Transmog`. A simulated commenter is a player:
+they hold no NPC flag and no transmog collection, so a choice whose requirement
+kind is 2 or 4 is refused, and so is one whose kind this build does not name.
+For the kinds it can evaluate (0, 1 and 3) every gate the row carries is read:
+
+    ClassMask        -1 or 0 = any class; otherwise the member's bit must be set
+    RaceMasks_0/_1   a 32-bit pair, low half first, so race 1..32 then 33..64.
+                     -1/-1 or 0/0 = any race; otherwise the race's bit is required
+    RegionGroupMask  nonzero = one client region (1 << (group - 1)); the cast
+                     holds no region, so the choice is refused
+    OverrideArchive  -1 or 0 = the ordinary client; 1 is the alternate-data CVar
+                     (the `Fresh` undead skins) and is refused
+    ReqAchievementID, ReqQuestID, ReqItemModifiedAppearanceID
+                     things a simulated player does not hold
+
+`ChrCustomizationReqOverrideArchive.dbde` names value 1 `CVar OverrideArchive=0`,
+which contradicts the column's own `.dbd` comment — `-1: allow any, otherwise
+must match OverrideArchive cvar` — and the data: the `Fresh` undead skin choices
+sit under `OverrideArchive 1` and are the alternate set, while the `Bony` ones
+sit under 0. The `.dbd` comment is what this script follows, so 1 is refused.
+
+The pool is filtered first, then the seed picks from what is
+left, ordered by `UiOrderIndex` then id, so the same tables always give the
+same order. Every entry records its raw `req_type` beside the ids it names.
+
+`ChrCustomizationReq.dbd` annotates the field `ReqType &1: Class required`, but
+this build's own enum names value 3 `ChrCustomizationReqChoice`, and value 3 is
+what the ordinary player options carry (requirement 141, 5629 choices,
+`ClassMask -1`). So `ReqType` is read as the enum's names, not as a bitfield,
+and the class mask is applied whenever the row carries one.
+
+In build 1.60.1.71139 every `eye_style` choice the player models offer sits
+under requirement 12, a ReqType-2 (NPC) row, so that axis is refused and named
+in `unresolved` on every member. That is the rule working: the tables define
+the axis for NPCs, not for the simulated players this cast is made of.
 
 Armour goes through the same join the item pages use — `ItemModifiedAppearance`
 -> `ItemAppearance` -> `ItemDisplayInfoID` — over the real items this build
@@ -42,7 +71,9 @@ Refusals, not fallbacks
 -----------------------
 A member the tables cannot resolve gets **no look** and a reason. There is no
 default appearance, no hand-written table and no second attempt from another
-source: a guessed face is the thing this script exists to prevent.
+source: a guessed face is the thing this script exists to prevent. An axis
+whose choices are all refused is named in `unresolved`, never filled from the
+next-best choice.
 
 The characters database, armory output and addon dumps are never read. The cast
 is simulated; a real player must never be presented as a commenter.
@@ -87,15 +118,22 @@ CUSTOMISATION_TABLES = (
 )
 ITEM_TABLES = ("Item", "ItemSparse", "ItemAppearance", "ItemModifiedAppearance")
 
-# `ReqType & 1` means "the class mask applies" (WoWDBDefs: `&1: Class required`).
-# Every other bit in this build's rows is undocumented, so a choice carrying one
-# is recorded by its raw `ReqType` rather than guessed at.
-REQ_CLASS_BIT = 1
-# The `ReqType` values whose requirement this producer can actually evaluate: no
-# requirement, the class bit alone, or the class bit with this build's extra flag
-# (which every class-gated choice in the export carries). Anything else — bare 2,
-# bare 4 — names a gate we cannot read, so it is the last choice, not the first.
-EVALUABLE = frozenset({0, 1, 3})
+# The gate columns `verdict()` reads on every requirement row. A table missing
+# one of them would silently drop that gate, which is how a look gets invented;
+# so a build whose export lacks one is an error, not a smaller check.
+REQ_GATE_COLUMNS = ("ReqType", "ClassMask", "RegionGroupMask", "OverrideArchive",
+                    "RaceMasks_0", "RaceMasks_1", "ReqAchievementID", "ReqQuestID",
+                    "ReqItemModifiedAppearanceID")
+
+# `ChrCustomizationReqType` as this build's own checkout names it
+# (`wowdbdefs/meta/enums/ChrCustomizationReqType.dbde`): 1 ClassReq, 2 NPC,
+# 3 ChrCustomizationReqChoice, 4 Transmog, 11 unnamed. A simulated commenter is
+# a player: no NPC flag, no transmog collection, so kinds 2 and 4 refuse a
+# choice, as does a kind the build does not name. The kinds evaluated below are
+# 0 (no requirement row), 1 and 3, from the row's own columns.
+REQ_TYPE_NAMES = {1: "ClassReq", 2: "NPC", 3: "ChrCustomizationReqChoice",
+                  4: "Transmog"}
+EVALUABLE_REQ_TYPES = frozenset({0, 1, 3})
 
 # Forever's nine classes as the client's own ClassMask bits. `ClassMask == -1`
 # means "any class". Death knight is bit 5 and is not in this set: a choice gated
@@ -113,8 +151,11 @@ SUBCLASS = {1: "cloth", 2: "leather", 3: "mail", 4: "plate"}
 # reads 32767 ("any class may wear it") because the token that grants it is
 # class-neutral, so a rogue with nothing but that mask would be dressed in plate.
 # Proficiency is a class fact of the game, the same kind of documented constant
-# `make_cast.py` already keeps for race/class pairing. Below 40 the game has not
-# granted mail or plate yet, so the cap drops one step.
+# `make_cast.py` already keeps for race/class pairing. Below 40 the game has
+# granted leather, not mail or plate: warrior/paladin 4->2, hunter/shaman 3->2,
+# rogue/druid stay 2, cloth stays 1. `SkillLineAbility` says the same from the
+# other side — spell 9077 "Leather", ClassMask 1103 (warrior, paladin, hunter,
+# rogue, shaman, druid) — and it is a proficiency, not a level-40 award.
 PROFICIENCY = {
     "warrior": 4, "paladin": 4, "hunter": 3, "shaman": 3,
     "rogue": 2, "druid": 2, "mage": 1, "priest": 1, "warlock": 1,
@@ -175,10 +216,17 @@ class Tables:
         if not self.root.is_dir():
             raise LookError(f"no client-table directory at {self.root}")
         self.build = self.root.name
-        rows = {}
+        rows, fields = {}, {}
         for name in CUSTOMISATION_TABLES + ITEM_TABLES:
-            _, rows[name] = read_table(self.root, name)
+            fields[name], rows[name] = read_table(self.root, name)
         self.rows = {name: len(table) for name, table in rows.items()}
+        missing = [c for c in REQ_GATE_COLUMNS if c not in fields["ChrCustomizationReq"]]
+        if missing:
+            raise LookError(
+                f"ChrCustomizationReq in {self.root} has no {', '.join(missing)}; "
+                f"the gate cannot be read from this export. Re-export it:\n"
+                f"  forge gamedata export --table ChrCustomizationReq --wow <install> "
+                f"--defs <wowdbdefs> --out {self.root / 'ChrCustomizationReq.csv'}")
 
         self.models = {_int(r["ID"]): r for r in rows["ChrModel"]}
         self.races = {_int(r["ID"]): r for r in rows["ChrRaces"]}
@@ -204,13 +252,18 @@ class Tables:
         self.sparse = {_int(r["ID"]): r for r in rows["ItemSparse"]}
 
     # ---------------------------------------------------------- customisation
-    def model_id(self, race: str, gender: str) -> int:
+    def race_id(self, race: str) -> int:
+        """`ChrRaces.ID` for a race name; a name the build does not ship is an error."""
         wanted = race.strip().lower().replace(" ", "")
         race_id = next((rid for rid, row in self.races.items()
                         if str(row.get("Name_lang", "")).strip().lower()
                         .replace(" ", "") == wanted), None)
         if race_id is None:
             raise LookError(f"no race called {race!r} in ChrRaces")
+        return race_id
+
+    def model_id(self, race: str, gender: str) -> int:
+        race_id = self.race_id(race)
         sex = SEX.get(gender.strip().lower())
         if sex is None:
             raise LookError(f"{gender!r} is not a sex this client numbers")
@@ -224,8 +277,8 @@ class Tables:
             raise LookError(f"ChrModel {model} is sex {row['Sex']}, not {gender}")
         return model
 
-    def verdict(self, choice: dict, klass: str) -> tuple[bool, str]:
-        """May a member of `klass` take this choice? The reason either way."""
+    def verdict(self, choice: dict, klass: str, race_id: int) -> tuple[bool, str]:
+        """May a member of `klass` and `race_id` take this choice? The reason either way."""
         req_id = _int(choice.get("ChrCustomizationReqID"), 0)
         if not req_id:
             return True, "free"
@@ -233,39 +286,61 @@ class Tables:
         if req is None:
             return False, f"req {req_id} missing from ChrCustomizationReq"
         req_type = _int(req.get("ReqType"), 0)
+        # The requirement's kind is a gate too: a simulated player holds no NPC
+        # flag (2) and no transmog collection (4), and an unnamed kind is not
+        # one this producer can evaluate. Refusing is the only honest answer.
+        if req_type not in EVALUABLE_REQ_TYPES:
+            name = REQ_TYPE_NAMES.get(req_type, "unnamed")
+            return False, f"ReqType {req_type} ({name}) gates a simulated player out"
+        # A client region is not something the cast has: `1 << (region group - 1)`
+        # (ChrCustomizationReq.dbd), so any nonzero value is a gate it fails.
+        region = _int(req.get("RegionGroupMask"), 0)
+        if region:
+            return False, f"RegionGroupMask {region} is a client region the cast does not hold"
+        # `-1: allow any, otherwise must match OverrideArchive cvar` (same .dbd).
+        # The cvar is off by default, so only -1 and 0 are the ordinary client;
+        # 1 is the alternate-data set (the `Fresh` undead skins).
+        archive = _int(req.get("OverrideArchive"), -1)
+        if archive not in (-1, 0):
+            return False, f"OverrideArchive {archive} needs the alternate client"
         # A simulated commenter holds no achievement, quest or transmog
-        # appearance, so a choice that requires one is not theirs to take.
-        for column in ("ReqAchievementID", "ReqQuestID", "ReqItemModifiedAppearanceID",
-                       "ReqItemAppearanceID"):
+        # appearance, so a choice that requires one is not theirs to take. This
+        # build's `ChrCustomizationReq` layout has no `ReqItemAppearanceID`, so
+        # there is nothing to check there.
+        for column in ("ReqAchievementID", "ReqQuestID", "ReqItemModifiedAppearanceID"):
             if _int(req.get(column), 0):
                 return False, f"{column} {req[column]}"
-        if req_type & REQ_CLASS_BIT:
-            mask = _int(req.get("ClassMask"), 0)
+        # `RaceMasks_0` is the low 32 bits and `_1` the high 32 (race 1 is bit 0),
+        # so together they are a 64-bit mask. 0/0 and -1/-1 are the client's two
+        # ways of saying "no race restriction"; anything else must hold the
+        # member's bit.
+        low = _int(req.get("RaceMasks_0"), 0) & 0xFFFFFFFF
+        high = _int(req.get("RaceMasks_1"), 0) & 0xFFFFFFFF
+        mask = (high << 32) | low
+        if mask not in (0, (1 << 64) - 1):
+            if not 1 <= race_id <= 64 or not (mask >> (race_id - 1)) & 1:
+                return False, f"RaceMasks {low}/{high} excludes race {race_id}"
+        # `ClassMask 0` and `-1` mean no class restriction; any other value is a
+        # real gate. (The client's own check tests the mask only when non-zero.)
+        mask = _int(req.get("ClassMask"), 0)
+        if mask not in (0, -1):
             bit = CLASS_BITS.get(klass)
             if bit is None:
                 return False, f"class {klass!r} has no ClassMask bit"
-            if mask != -1 and not mask & bit:
+            if not mask & bit:
                 return False, f"ClassMask {mask} excludes {klass}"
         return True, "requirement met"
 
-    def pool(self, option: dict, klass: str) -> list:
+    def pool(self, option: dict, klass: str, race_id: int) -> list:
         """The choices of one option this member may take, in UI order.
 
-        Choices carrying a requirement this producer cannot evaluate (no class
-        bit, no achievement, no quest — `ReqType` values 2 and 4 in this build)
-        are ranked after the ones it can, and only taken when a model offers
-        nothing else. They are not refused: the table still says this model has
-        them; they are just not the first thing a simulated player is given.
+        Every choice is judged by its own requirement row (`verdict`); nothing
+        is admitted because the model happens to list it. An axis's `allowed`
+        count is this pool's size — the choices this member may legally take,
+        not the option's raw choice count.
         """
-        choices = [choice for choice in self.choices_by_option.get(_int(option["ID"]), [])
-                   if self.verdict(choice, klass)[0]]
-        return ([choice for choice in choices if self.req_type(choice) in EVALUABLE]
-                or choices)
-
-    def req_type(self, choice: dict) -> int:
-        req_id = _int(choice.get("ChrCustomizationReqID"), 0)
-        req = self.reqs.get(req_id) if req_id else None
-        return _int(req.get("ReqType"), 0) if req else 0
+        return [choice for choice in self.choices_by_option.get(_int(option["ID"]), [])
+                if self.verdict(choice, klass, race_id)[0]]
 
     # ---------------------------------------------------------------- armour
     def armour_rows(self, klass: str, inventory: tuple, level: int,
@@ -273,16 +348,15 @@ class Tables:
         """Legal items of a slot, best wear first.
 
         What a class may wear is the item's own `AllowableClass` mask, not a
-        table of ours: a warrior is allowed mail below 40 and plate after it, and
-        this build's `Item` rows say so. The subclass is reported (`plate`,
-        `mail`, ...) because it is the visible thing, but it is not an input —
-        imposing "warriors wear plate" would leave every low-level warrior naked
-        on a client that ships no plate below 40.
+        table of ours. The subclass is reported (`plate`, `mail`, ...) because
+        it is the visible thing; the heaviest weight the member may wear comes
+        from `proficiency()` above, because a tier piece's mask reads 32767 and
+        would otherwise dress a low-level warrior in plate.
 
         Legal means the member may wear it: `RequiredLevel` at or below theirs
-        and inside the band, the class mask (or -1) permits them, and the row is
-        not a placeholder. Ordered by armour weight, then item level, then id, so
-        the same level always yields the same list.
+        and inside the band, the class mask (or 0/-1) permits them, and the row
+        is not a placeholder. Ordered by armour weight, then item level, then
+        id, so the same level always yields the same list.
         """
         bit = CLASS_BITS.get(klass)
         if bit is None:
@@ -358,10 +432,17 @@ def digest(seed: str, axis: str) -> int:
 
 
 def proficiency(klass: str, level: int) -> int:
-    """The heaviest armour subclass this class may wear at this level."""
+    """The heaviest armour subclass this class may wear at this level.
+
+    Below 40 the game has granted leather, not mail or plate: warrior and
+    paladin train plate at 40, hunter and shaman train mail at 40, and none of
+    them starts in cloth. Rogue and druid are leather at every level; the cloth
+    classes stay cloth. So the low-level cap is leather for every non-cloth
+    class, not one step down from its final weight.
+    """
     cap = PROFICIENCY[klass]
-    if level < PROFICIENCY_LEVEL and cap > 1:
-        cap -= 1
+    if level < PROFICIENCY_LEVEL and cap > 2:
+        cap = 2
     return cap
 
 
@@ -382,6 +463,12 @@ def resolve_armour(tables: Tables, appearance: ItemAppearance, member: dict) -> 
         lowest = level - BAND if member.get("gear") == "levelling" else 0
         rows = [row for row in tables.armour_rows(klass, inventory, level, lowest)
                 if row[0] <= cap]
+        # The heaviest weight the member has been granted is the one they wear:
+        # a warrior may legally put on cloth, but the client says leather is
+        # theirs below 40 and plate after it. The seed picks within that weight,
+        # never across it, so a rogue levels in leather, not a robe.
+        heaviest = max((row[0] for row in rows), default=0)
+        rows = [row for row in rows if row[0] == heaviest]
         # `gear: tier` means raid gear, which the item's own quality says; a
         # levelling character wears the ordinary end of the band. Both are
         # filters on the client's OverallQualityID, not a judgement about the
@@ -426,10 +513,11 @@ def resolve_armour(tables: Tables, appearance: ItemAppearance, member: dict) -> 
 def resolve_member(tables: Tables, appearance: ItemAppearance, member: dict) -> dict:
     """One member's look, or `None` and a reason when the tables cannot answer."""
     klass = member["class"].strip().lower()
+    race_id = tables.race_id(member["race"])
     model = tables.model_id(member["race"], member["gender"])
     axes, unresolved = {}, []
     for option in tables.options_by_model.get(model, []):
-        pool = tables.pool(option, klass)
+        pool = tables.pool(option, klass, race_id)
         name = slug(option.get("Name_lang", ""))
         if not name:
             continue

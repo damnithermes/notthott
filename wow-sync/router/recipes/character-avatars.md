@@ -61,10 +61,39 @@ ChrCustomizationOption(ChrModelID)
   -> ChrCustomizationChoice.ChrCustomizationReqID -> ChrCustomizationReq
 ```
 
-A choice is takeable when **its own requirement row** permits it: the class mask
-when `ReqType & 1` (the flag WoWDBDefs documents), and no achievement, quest or
-appearance requirement, because a simulated commenter has none. The seed then
-picks from the filtered pool, ordered by `UiOrderIndex` then id.
+A choice is takeable when **its own requirement row** permits it. The row's
+`ReqType` names the kind of gate, as this checkout's own
+`wowdbdefs/meta/enums/ChrCustomizationReqType.dbde` defines it: `1 ClassReq`,
+`2 NPC`, `3 ChrCustomizationReqChoice`, `4 Transmog`. A simulated commenter is
+a player, so a choice whose kind is 2 (NPC) or 4 (Transmog) is refused, as is a
+kind the build does not name; for kinds 0, 1 and 3 **every gate the row carries**
+is read:
+
+* `ClassMask` — `-1`/`0` is any class, otherwise the member's class bit;
+* `RaceMasks_0`/`RaceMasks_1` — one 64-bit mask in two 32-bit halves, low half
+  first (race 1 is bit 0). `-1`/`-1` and `0`/`0` are the client's two spellings
+  of "any race"; anything else requires the member's race bit;
+* `RegionGroupMask` — nonzero is one client region, `1 << (group - 1)`; the cast
+  holds no client region, so the choice is refused;
+* `OverrideArchive` — `-1` or `0` is the ordinary client; `1` is the
+  alternate-data CVar (the `Fresh` undead skins) and is refused;
+* `ReqAchievementID`, `ReqQuestID`, `ReqItemModifiedAppearanceID` — things a
+  simulated player does not hold.
+
+`ChrCustomizationReqOverrideArchive.dbde` names value 1 `CVar OverrideArchive=0`,
+which reads backwards. The column's own `.dbd` comment — `-1: allow any,
+otherwise must match OverrideArchive cvar` — plus the data settle it: the `Fresh`
+undead skin choices sit under `OverrideArchive 1` and are the alternate set, the
+`Bony` ones under 0. The `.dbd` is what the producer follows.
+
+The seed then picks from the filtered pool, ordered by `UiOrderIndex` then id.
+Each entry records its raw `req_type` so the kind is visible beside the ids it
+names.
+
+`ChrCustomizationReq.dbd` annotates the field `ReqType &1: Class required`, but
+the build's own enum names 3 `ChrCustomizationReqChoice`, and 3 is the kind the
+ordinary player options carry (requirement 141, 5629 choices, `ClassMask -1`).
+So `ReqType` is read as the enum's names, not as a bitfield.
 
 Two lessons from the first attempt are encoded here and must stay:
 
@@ -72,16 +101,26 @@ Two lessons from the first attempt are encoded here and must stay:
   first, then pick. The Death Knight eye colours are in a human's Eye Color list
   and are gated on `ClassMask 32`; counting "the Nth option" dressed a priest in
   a glow.
-* **This build's rows carry a second `ReqType` value that nothing documents.**
-  Each entry records its raw `req_type`, and choices that only carry an
-  unevaluable requirement are ranked last rather than guessed into a look.
+* **A gate the simulated player does not hold is refused, not taken last.** In
+  build 1.60.1.71139 every `eye_style` choice the player models offer sits under
+  requirement 12, a ReqType-2 (NPC) row, so that axis is named in `unresolved`
+  on every member and no eye style is invented for it. The same rule takes the
+  alternate-client choices out of the undead pools: `Fresh` skin types (choice
+  6529, requirement 4975, `OverrideArchive 1`) are not a default client's, so
+  those members wear `Bony` (6527), and the undead-male skin-colour pool is the
+  six ordinary swatches rather than twelve.
 
 Armour is real: `ItemModifiedAppearance` → `ItemAppearance` → `ItemDisplayInfoID`
 (the same join the item pages and icons use) over the items this build ships in
 the slot, legal at the member's level, permitted by `AllowableClass`, and inside
 the class's armour proficiency (`AllowableClass` on a tier piece reads 32767 —
-"any class may wear it" — so the mask alone would put a rogue in plate). `gear:
-tier` takes raid-quality pieces, `gear: levelling` the ordinary end of the band.
+"any class may wear it" — so the mask alone would put a rogue in plate). Below
+40 the game has granted leather, not mail or plate: warrior/paladin drop to
+leather, hunter/shaman to leather, rogue/druid stay leather, cloth stays cloth,
+and `SkillLineAbility` (spell 9077 "Leather", `ClassMask 1103`) agrees. The
+producer wears the heaviest weight the member has been granted and seeds within
+it, so a low-level warrior is not dressed in a robe. `gear: tier` takes
+raid-quality pieces, `gear: levelling` the ordinary end of the band.
 
 A member the tables cannot resolve gets **no look** and a reason in `refused`;
 `cast.json` carries `"look": null` and the reason. There is no default
