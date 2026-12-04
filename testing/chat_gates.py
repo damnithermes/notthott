@@ -18,6 +18,18 @@ What this refuses:
   comments-isolation a comment never becomes a fact: the tooltip and the plan
                      carry no Archive, ask.py and view.py never import the
                      generator, and the item page does carry it
+  cast-bytes         the roster and the looks are the bytes their producers
+                     emit: make_cast.py --check and wow-sync's looks.py --check
+                     both exit 0 on the committed cast.json and
+                     character_looks.json, with the producer named when they
+                     drift — a check nobody runs is the defect this closes
+  comment-vocabulary a template's `requires` names a fact its page kind
+                     publishes: the vocabulary is `item_facts`/`quest_facts`
+                     run over a maximal page, every committed template is read
+                     as data and validated against it, the keys the templates
+                     rely on must still be produced, and a planted
+                     `requires: ["item-nam"]` fails naming the template, the
+                     key and the known keys
   item-sources       every stored source kind is named in SOURCE_SECTIONS, and
                      drops/vendors render in the contract's order even though
                      the fixture stores them out of order
@@ -192,6 +204,7 @@ import urllib.request
 from contextlib import contextmanager
 from html import escape as escape_text, unescape
 from pathlib import Path
+from typing import NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODULE = ROOT / "wow-chat"
@@ -271,7 +284,7 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def _fail(case, expected, got, artifact=None):
+def _fail(case, expected, got, artifact=None) -> "NoReturn":
     raise CaseFailure(case, expected, got, artifact)
 
 
@@ -762,6 +775,192 @@ def case_commenter_provenance(ctx):
         _fail("commenter-provenance",
               "character-avatars.md states the product rule",
               "the rule sentence is missing from the recipe")
+
+
+# ------------------------------------------------------- committed comment data
+
+LOOKS_PRODUCER = ROOT / "wow-sync" / "router" / "scripts" / "avatars" / "looks.py"
+CLIENT_TABLES = (ROOT / "wow-sync" / "databases" / "polestar" / "data" / "sources"
+                 / "client-tables")
+
+
+def _producer_check(command):
+    """Run a producer's `--check` and hand back (exit code, its output)."""
+    result = subprocess.run([sys.executable] + [str(part) for part in command],
+                            cwd=ROOT, capture_output=True, text=True)
+    return result.returncode, (result.stdout + result.stderr).strip()
+
+
+def _newest_client_tables():
+    """The build directory looks.py would default to, named if it is absent."""
+    if not CLIENT_TABLES.is_dir():
+        _fail("cast-bytes", f"{_display(CLIENT_TABLES)} is committed",
+              "the client tables are missing, so the looks cannot be rebuilt")
+    builds = sorted((d for d in CLIENT_TABLES.iterdir() if d.is_dir()),
+                    key=lambda d: [int(p) for p in
+                                   d.name.replace(".", "-").split("-") if p.isdigit()])
+    if not builds:
+        _fail("cast-bytes", f"{_display(CLIENT_TABLES)} holds a build",
+              "no build directory")
+    return builds[-1]
+
+
+def case_cast_bytes(ctx):
+    """The roster and the looks are the bytes their producers emit.
+
+    Two committed data files are visible to a visitor and each has a producer
+    that can rebuild it in memory: `make_cast.py` for `cast.json`, wow-sync's
+    `looks.py` for `character_looks.json`. Both grew a `--check` and the defect
+    this case closes is a check nobody runs. It runs both against the files
+    committed in *this* module, so a hand edit is a red gate rather than a
+    promise in a docstring, and each reports the first member that disagrees.
+
+    The looks are rebuilt from the committed client-table export with `--cast`
+    and `--out` pointed at the module under test, because `looks.py`'s defaults
+    resolve from its own location and the self-test runs a copied tree.
+    """
+    data = ctx.module_dir / "data" / "comments"
+    for name in ("cast.json", "character_looks.json", "make_cast.py"):
+        if not (data / name).is_file():
+            _fail("cast-bytes", f"{name} is committed beside make_cast.py",
+                  f"missing {_display(data / name)}")
+    # make_cast.py reads character_looks.json from its own directory, so this
+    # runs the copy under test and compares the roster beside it.
+    code, output = _producer_check([data / "make_cast.py", "--check"])
+    if code != 0:
+        _fail("cast-bytes",
+              "make_cast.py --check exits 0 on the committed cast.json",
+              f"exit {code}: {output[:400]}")
+    if not LOOKS_PRODUCER.is_file():
+        _fail("cast-bytes", f"{_display(LOOKS_PRODUCER)} produces the looks",
+              "the producer the file claims is missing")
+    tables = _newest_client_tables()
+    code, output = _producer_check([
+        LOOKS_PRODUCER, "--check",
+        "--cast", data / "cast.json",
+        "--out", data / "character_looks.json",
+        "--tables", tables])
+    if code != 0:
+        _fail("cast-bytes",
+              "looks.py --check exits 0 on the committed character_looks.json",
+              f"exit {code}: {output[:400]}")
+
+
+# A maximal page per kind: every fact a producer can put on the page is present,
+# so the vocabulary is `comments.item_facts` / `comments.quest_facts` run, not a
+# second list to keep in step with them.
+_ITEM_PAGE = {
+    "item": {"id": 1, "name": "Thunderfury", "quality_name": "Legendary",
+             "item_class": "Weapon", "subclass": "Sword", "slot": "One-Hand",
+             "bonding": "Binds when picked up", "item_level": 80,
+             "required_level": 60, "effects": "Equip: Hits things"},
+    "sources": [
+        {"kind": "drop", "name": "Brontus", "extra": "Beast",
+         "zone": "The Barrens", "source_id": 1234},
+        {"kind": "vendor", "name": "Galamav the Marksman",
+         "zone": "Orgrimmar", "source_id": 6109},
+        {"kind": "quest", "name": "The Thunderfury Quest"},
+        {"kind": "crafted", "name": "Thunderfury, Blessed Blade",
+         "extra": "Blacksmithing"},
+    ],
+}
+_QUEST_PAGE = {
+    "quest": {"id": 2, "name": "The Boar Hunt", "zone": "Durotar",
+              "faction": "Horde", "quest_level": 5, "required_level": 1,
+              "start_npc": "Grunt X", "end_npc": "Grunt Y"},
+    "objectives": [{"target_name": "Bristleback Boar"}, {"text": "Another"}],
+    "rewards": [{"name": "Boar Slayer"}],
+    "chain": {"pre": [{"name": "Before"}], "next": [{"name": "After"}]},
+    "detail": {"repeatable": True},
+}
+# The other start: a quest taken from an item in the bag publishes `start_item`
+# where an NPC-started quest publishes `start_npc`.
+_QUEST_ITEM_PAGE = {
+    "quest": {"id": 3, "name": "An Item Quest", "zone": "Durotar",
+              "start_npc": "the item Sealed Letter", "end_npc": "Grunt Z"},
+}
+# The one fact the generator supplies for every comment rather than the page, so
+# a template may require it without the page carrying it.
+COMMENT_UNIVERSAL_FACTS = frozenset({"level"})
+# A synthetic page only guards what it exercises. These are the keys the
+# committed templates actually require, so the pages above must keep producing
+# them — the gate's own blind spot, named.
+_VOCABULARY_SENTINELS = {
+    "item": {"name", "drop_npc", "drop_zone", "vendor_zone", "craft_profession",
+             "item_level", "effect", "bonding"},
+    "quest": {"name", "reward", "objective", "chain_next", "start_npc",
+              "start_item", "repeatable", "faction"},
+}
+
+
+def _unknown_requires(document, vocabulary):
+    """Templates whose `requires` names a fact the page kind never publishes."""
+    kind = document.get("page_kind")
+    known = vocabulary.get(kind, set()) | set(COMMENT_UNIVERSAL_FACTS)
+    trouble = []
+    for entry in document.get("templates") or []:
+        unknown = set(entry.get("requires") or ()) - known
+        if unknown:
+            trouble.append((entry.get("id"), sorted(unknown)))
+    return trouble
+
+
+def case_comment_vocabulary(ctx):
+    """A template's `requires` names a fact its page kind publishes.
+
+    `comments.block` selects a template with `facts.get(name)`, so a misspelled
+    key does not fail: it removes that template from every page and every other
+    gate stays green. The vocabulary here is what the page kinds actually
+    publish — `comments.item_facts` and `comments.quest_facts` run over a
+    maximal page of each kind — and every committed template is read as data and
+    validated against it, naming the template, the key and the known keys.
+
+    The synthetic pages are the gate's blind spot, so the keys the committed
+    templates rely on are listed and must still be produced: a page that stops
+    exercising one is a red gate, not a vocabulary that quietly shrank.
+    """
+    import comments  # noqa: E402  (the module under test, from `module_dir`)
+
+    data = ctx.module_dir / "data" / "comments"
+    vocabulary = {
+        "item": set(comments.item_facts(_ITEM_PAGE)),
+        "quest": set(comments.quest_facts(_QUEST_PAGE))
+                 | set(comments.quest_facts(_QUEST_ITEM_PAGE)),
+    }
+    for kind, sentinels in sorted(_VOCABULARY_SENTINELS.items()):
+        missing = sentinels - vocabulary[kind]
+        if missing:
+            _fail("comment-vocabulary",
+                  f"the synthetic {kind} page exercises {sorted(sentinels)}",
+                  f"the producers no longer publish {sorted(missing)}; the "
+                  f"vocabulary would be missing them")
+    kinds = {}
+    for path in sorted(data.glob("*.json")):
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as exc:
+            _fail("comment-vocabulary", f"{_display(path)} is JSON", str(exc))
+        if not document.get("page_kind"):
+            continue
+        kind = document["page_kind"]
+        kinds[kind] = path
+        if kind not in vocabulary:
+            _fail("comment-vocabulary", f"{_display(path)} has a fact vocabulary",
+                  f"no facts builder in comments.py publishes a {kind!r} page")
+        if not document.get("templates"):
+            _fail("comment-vocabulary", f"{_display(path)} carries templates",
+                  "none")
+        trouble = _unknown_requires(document, vocabulary)
+        if trouble:
+            entry, unknown = trouble[0]
+            _fail("comment-vocabulary",
+                  f"{_display(path)} requires only facts its page publishes",
+                  f"template {entry!r} requires unknown fact(s) {unknown}; the "
+                  f"{kind} page publishes "
+                  f"{sorted(vocabulary[kind] | COMMENT_UNIVERSAL_FACTS)}")
+    if not kinds:
+        _fail("comment-vocabulary", "the template files are committed",
+              "no page_kind in any data/comments/*.json")
 
 
 def case_item_sources(ctx):
@@ -4548,6 +4747,9 @@ CANARY_LABELS = (
     "comments-determinism canary",
     "comments-isolation canary",
     "commenter-provenance canary",
+    "cast-bytes cast.json canary",
+    "cast-bytes looks canary",
+    "comment-vocabulary canary",
     "chat-page canary",
     "chat-boundary canary",
     "chat-share canary",
@@ -4663,6 +4865,8 @@ CASES = (
     ("comments-determinism", case_comments_determinism),
     ("comments-isolation", case_comments_isolation),
     ("commenter-provenance", case_commenter_provenance),
+    ("cast-bytes", case_cast_bytes),
+    ("comment-vocabulary", case_comment_vocabulary),
     ("item-sources", case_item_sources),
     ("item-models", case_item_models),
     ("item-aggregate-comments", case_item_aggregate_comments),
@@ -5344,6 +5548,37 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "commenter-provenance")
         failures += expect_red("commenter-provenance canary", code, output,
                                "commenter-provenance")
+
+        # Edit one member of the committed roster: it is no longer the bytes
+        # make_cast.py emits, so cast-bytes must go red naming the member.
+        module_copy = tmp / "module-castbyte"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "data/comments/cast.json",
+               '"gear": "levelling"', '"gear": "tier"     ')
+        code, output = _run_child(module_copy, fixture, "cast-bytes")
+        failures += expect_red("cast-bytes cast.json canary", code, output,
+                               "cast-bytes")
+
+        # Edit the looks' own source block — a field make_cast.py never embeds,
+        # so the roster check still passes in this copy and only looks.py
+        # --check can see the edit. Proves that half of the case is running.
+        module_copy = tmp / "module-looksbyte"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "data/comments/character_looks.json",
+               '"build": "1.60.1.71139"', '"build": "1.60.1.71140"')
+        code, output = _run_child(module_copy, fixture, "cast-bytes")
+        failures += expect_red("cast-bytes looks canary", code, output,
+                               "cast-bytes")
+
+        # Spell a fact wrong in one template: it would be filtered out of every
+        # page in silence, so comment-vocabulary must go red naming the typo.
+        module_copy = tmp / "module-vocabulary"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "data/comments/item.json",
+               '"requires": ["name"]', '"requires": ["item-nam"]')
+        code, output = _run_child(module_copy, fixture, "comment-vocabulary")
+        failures += expect_red("comment-vocabulary canary", code, output,
+                               "comment-vocabulary")
 
         # Point the composer at the one-shot door: /chat with no script would
         # leave the column instead of answering in it, so chat-page goes red.

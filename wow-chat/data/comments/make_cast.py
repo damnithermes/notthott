@@ -26,17 +26,33 @@ embeds it as `look` on each member; a member the tables could not resolve
 carries `"look": null` and the reason, and is never given a stand-in. The exact
 commands are in wow-sync's `character-avatars` recipe.
 
-Run: `python3 wow-chat/data/comments/make_cast.py`
+Run:
+
+    python3 wow-chat/data/comments/make_cast.py
+    python3 wow-chat/data/comments/make_cast.py --check
+
+`--check` rebuilds the roster in memory and compares it with the committed file
+instead of writing: exit 0 when the bytes agree, 1 when they do not (naming the
+first member that differs), 2 when the roster cannot be built. Same shape and
+exit codes as the look producer's `looks.py --check`, because both files make
+the same promise — a committed artefact is the bytes its script emits.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 LOOKS = HERE / "character_looks.json"
 SIZE = 100
+
+
+class CastError(Exception):
+    """The roster cannot be built — a missing producer file, a spent name pool."""
+
 
 CLASSES = ("Warrior", "Paladin", "Hunter", "Rogue", "Priest",
            "Shaman", "Mage", "Warlock", "Druid")
@@ -127,7 +143,7 @@ def load_looks(path=LOOKS):
     try:
         document = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        raise SystemExit(
+        raise CastError(
             f"cannot read {path}: {exc}\n"
             "Resolve the cast's looks first with wow-sync's avatars look "
             "producer (see its character-avatars recipe), then re-run this "
@@ -154,7 +170,7 @@ def build(looks=None):
         if name is None:
             # Pools are sized so this should not happen; fail loudly instead of
             # silently duplicating a name.
-            raise SystemExit(f"name pool exhausted at index {index} ({race} {gender})")
+            raise CastError(f"name pool exhausted at index {index} ({race} {gender})")
         used.add(name)
         level = _level(index)
         gear = "levelling"
@@ -192,12 +208,80 @@ def build(looks=None):
     }
 
 
-def main():
-    path = HERE / "cast.json"
-    path.write_text(json.dumps(build(), indent=2, ensure_ascii=False) + "\n",
-                    encoding="utf-8")
-    print(f"wrote {path} ({SIZE} members)")
+def render(document):
+    """The bytes of `cast.json`: two spaces, member order kept, one newline."""
+    return json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+
+
+def _first_difference(expected, actual):
+    """Name the first member that differs between the build and the file.
+
+    `expected` is the text the build produces, `actual` what is on disk. A
+    reader fixing a drifted file wants the person, not byte offsets, so the two
+    documents are compared as data and the first differing member is reported
+    with the fields that disagree.
+    """
+    try:
+        mine = json.loads(expected)
+    except ValueError:                                  # the build cannot produce this
+        return "the rebuild is not JSON"
+    try:
+        theirs = json.loads(actual)
+    except ValueError:
+        return "the committed file is not JSON"
+    mine_members = mine.get("members") or []
+    their_members = theirs.get("members") or []
+    for index, (left, right) in enumerate(zip(mine_members, their_members)):
+        if left == right:
+            continue
+        left = left if isinstance(left, dict) else {}
+        right = right if isinstance(right, dict) else {}
+        fields = sorted(key for key in set(left) | set(right)
+                        if left.get(key) != right.get(key))
+        who = left.get("id") or right.get("id") or f"index {index}"
+        return (f"member {index} ({who}) differs at "
+                f"{', '.join(fields) or 'the record itself'}")
+    if len(mine_members) != len(their_members):
+        return (f"the roster on disk has {len(their_members)} members, "
+                f"the build makes {len(mine_members)}")
+    fields = sorted(key for key in set(mine) | set(theirs)
+                    if mine.get(key) != theirs.get(key))
+    return f"the document differs at {', '.join(fields) or 'the top level'}"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Write cast.json, the Archive's roster, from fixed pools.")
+    parser.add_argument("--out", type=Path, default=HERE / "cast.json",
+                        help="the roster file (default: beside this script)")
+    parser.add_argument("--check", action="store_true",
+                        help="compare with --out instead of writing it")
+    parser.add_argument("--quiet", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        text = render(build())
+    except CastError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    if args.check:
+        try:
+            on_disk = args.out.read_text(encoding="utf-8")
+        except OSError as exc:
+            print(f"cannot read {args.out}: {exc}", file=sys.stderr)
+            return 2
+        if on_disk != text:
+            print(f"{args.out} is not what make_cast.py produces: "
+                  f"{_first_difference(text, on_disk)}; "
+                  f"re-run without --check", file=sys.stderr)
+            return 1
+        if not args.quiet:
+            print(json.dumps({"ok": True, "members": SIZE, "out": str(args.out)}))
+        return 0
+    args.out.write_text(text, encoding="utf-8")
+    if not args.quiet:
+        print(f"wrote {args.out} ({SIZE} members)")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

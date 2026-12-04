@@ -11,6 +11,22 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The committed comment data proves its own bytes, and a template's
+  `requires` names a fact that exists.** `make_cast.py` gains `--check`: it
+  rebuilds `cast.json` in memory and exits 1 naming the first member that
+  differs from the committed file, with the same shape and exit codes as
+  `looks.py --check`. `testing/chat_gates.py` gains `cast-bytes`, which runs
+  both checks against the files in the module under test — `looks.py --check`
+  existed and nothing called it, which is a promise, not a gate. It also gains
+  `comment-vocabulary`: the vocabulary is `comments.item_facts` and
+  `comments.quest_facts` run over a maximal page of each kind, every committed
+  template is read as data and validated against it, and a `requires` key
+  outside it fails naming the template, the key and the known keys. The old
+  filter read `facts.get(name)`, so a misspelled key removed that template from
+  every page and every gate stayed green. Both cases carry planted defects in
+  `--self-test`: one member of `cast.json`, one byte of the looks' source block,
+  and `requires: ["item-nam"]`. No page renders differently.
+
 - **A gate on the seam between the tracker and the merges: no unlinked merge,
   no unmarked fix.** `testing/issue_links.py` refuses two shapes. A merged pull
   request whose title and body carry no `Closes #N`, no `Refs #N` and no
