@@ -115,6 +115,10 @@ INTENTS = (
     Intent(name="quest", capability="quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
            route="/quest/{id}", slots=("id",), kind="query",
            examples=("quest 3371", "show quest 3371")),
+    Intent(name="npc", capability="NPC detail — level, faction, drops, vendor stock, quests",
+           route="/npc/{id}", slots=("id",), kind="query",
+           examples=("npc 14322", "npc #14322", "who is npc 14322",
+                     "creature 5827")),
     Intent(name="leveling", capability='leveling chain, "what next at 43"',
            route="/plan/leveling?level={level}", slots=("level",), kind="query",
            examples=("what should i quest next at 43", "where do i quest at 43",
@@ -338,6 +342,14 @@ RULES = (
     _rule("quest", r"^(?:show\s+|tell\s+me\s+about\s+)?(?:the\s+)?quest\s*:?\s*"
                    r"(?:id\s*|#)?(?P<id>\d{1,7})$", 65),
     _rule("quest", r"\bquest\s+(?:id\s*|#)(?P<id>\d{1,7})\b", 65),
+    # A creature is its own page, and the word `npc` or `creature` is the cue.
+    # It outranks the bare-number reading of `item`, which would otherwise take
+    # `npc 14322`'s id for an item id.
+    _rule("npc", r"^(?:show\s+|tell\s+me\s+about\s+)?(?:the\s+)?"
+                 r"(?:npc|creature)\s*:?\s*(?:id\s*|#)?(?P<id>\d{1,7})$", 66),
+    _rule("npc", r"\b(?:npc|creature)\s+(?:id\s*|#)(?P<id>\d{1,7})\b", 66),
+    _rule("npc", r"\bwho\s+is\s+(?:the\s+)?(?:npc|creature)\s*:?\s*"
+                 r"#?(?P<id>\d{1,7})\b", 66),
     _rule("item", r"\bitem\s*:?\s*(?:id\s*|#)?(?P<id>\d{1,7})"
                   r"(?!\s*(?:to|through|-)\s*\d)\b", 60),
     _rule("item", r"\bitem\s+(?:id\s*|#)(?P<id>\d{1,7})\b", 60),
@@ -356,6 +368,7 @@ RULES = (
 META_WORDS = frozenset((
     "help", "menu", "hello", "hi", "hey", "thanks", "thank", "yo", "ok", "okay",
     "please", "quest", "quests", "item", "items", "character", "characters",
+    "npc", "npcs", "creature", "creatures",
     "level", "levels", "leveling", "levelling", "route", "routes", "plan",
     "plans", "guide", "guides", "upload", "dump", "search", "tooltip", "flip",
     "flips", "vendor", "vendors", "auction", "margin", "margins", "report",

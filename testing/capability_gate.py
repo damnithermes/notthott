@@ -60,6 +60,11 @@ PROBES = {"id": "868", "q": "thunder", "slug": "ada-lovelace",
           "level": "48", "ids": "3371",
           "player": "canary-player", "race": "Troll",
           "professions": "Alchemy", "realm": "CanaryRealm"}
+# A row's `{id}` is the id of its own domain, and one probe value cannot be every
+# domain: item 868 and quest 868 are both in the fixture, but no fixture NPC has
+# id 868. A route family that needs its own probe names it here, so the manifest
+# can keep printing the real route (`/npc/{id}`) instead of a private spelling.
+ROUTE_PROBES = {"/npc/": {"id": "5827"}}
 
 
 # ---------------------------------------------------------------- parsing
@@ -101,11 +106,15 @@ def find_table(tables, header, kind):
 
 def probe_route(server, view, route, read_db, character_dir=None, auction=None):
     """Substitute probe values, call the real router, record the schema used."""
-    unknown = sorted({name for name in PLACEHOLDER.findall(route) if name not in PROBES})
+    probes = dict(PROBES)
+    for prefix, overlay in ROUTE_PROBES.items():
+        if route.startswith(prefix):
+            probes.update(overlay)
+    unknown = sorted({name for name in PLACEHOLDER.findall(route) if name not in probes})
     if unknown:
         return {"error": f"unknown route placeholder(s) {unknown}"}
     path, _, query_text = route.partition("?")
-    for name, value in PROBES.items():
+    for name, value in probes.items():
         path = path.replace("{" + name + "}", value)
         query_text = query_text.replace("{" + name + "}", value)
     seen = []

@@ -400,3 +400,135 @@ def item_sources(kb_conn, item_id):
         (item_id,),
     ).fetchall()
     return [dict(row) for row in rows]
+
+
+NPC_COLUMNS = (
+    "id", "name", "zone", "faction", "source_db", "source_table", "source_id",
+    "built_at",
+)
+
+NPC_DETAIL_COLUMNS = (
+    "id", "name", "title", "min_level", "max_level", "elite", "zone",
+    "friendly_to", "faction",
+)
+
+NPC_ITEM_COLUMNS = (
+    "s.item_id AS item_id", "s.chance AS chance", "s.extra AS extra",
+    "i.name AS name", "i.quality AS quality", "i.item_level AS item_level",
+    "i.required_level AS required_level", "i.slot AS slot",
+    "i.buy_price_copper AS buy_price_copper",
+)
+
+QUEST_GIVER_COLUMNS = (
+    "id", "name", "quest_level", "required_level", "faction", "zone",
+    "start_npc", "end_npc",
+)
+
+
+def npc(read_conn, npc_id):
+    """One named NPC from the read model, or None.
+
+    An unnamed row is not a visitor's NPC: the page would have no title, and
+    the same rule already keeps nameless items off their page.
+    """
+    row = read_conn.execute(
+        "SELECT " + ", ".join(NPC_COLUMNS) + " FROM r_npcs "
+        "WHERE id = ? AND name IS NOT NULL AND name <> ''", (npc_id,)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def npc_detail(kb_conn, npc_id):
+    """The KB's own creature row, or None when it holds none.
+
+    The read model carries name, zone and faction; the level band, title,
+    elite flag and reaction are the KB's `npcs` table. A missing row is a fact
+    the page states, not an error; a KB too old to have the table is the same
+    answer, because the read-model row alone still makes a page.
+    """
+    try:
+        row = kb_conn.execute(
+            "SELECT " + ", ".join(NPC_DETAIL_COLUMNS) + " FROM npcs WHERE id = ?",
+            (npc_id,)
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    return dict(row) if row else None
+
+
+def npc_items(kb_conn, npc_id, kind):
+    """The items one NPC drops or sells — `item_sources` read in reverse.
+
+    The item page reads the table forward (one item, its sources); this is the
+    same table and the same order, so the two pages cannot disagree. Drops keep
+    the item page's sequence: chance descending with an unknown chance last,
+    then item name, then item id. Vendor stock is by item name, then id.
+
+    `source_id = 0` is the synthesized world-drop band, not a creature. It is
+    excluded by the id guard as well as by the lookup, so a real NPC can never
+    inherit it as loot.
+    """
+    if kind not in ("drop", "vendor"):
+        raise ValueError(f"unknown NPC item kind: {kind!r}")
+    order = (
+        "CASE WHEN s.chance IS NOT NULL THEN 0 ELSE 1 END, s.chance DESC, "
+        "i.name COLLATE NOCASE, s.item_id"
+        if kind == "drop" else "i.name COLLATE NOCASE, s.item_id"
+    )
+    rows = kb_conn.execute(
+        "SELECT " + ", ".join(NPC_ITEM_COLUMNS) + " "
+        "FROM item_sources AS s LEFT JOIN items AS i ON i.id = s.item_id "
+        "WHERE s.kind = ? AND s.source_id = ? AND s.source_id > 0 "
+        "ORDER BY " + order, (kind, npc_id)
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def _names_include(value, name):
+    """True when a merged giver cell names exactly this NPC.
+
+    The campaign merge writes several givers into one cell as "A, B", so a
+    substring hit is not enough: `Hogger` must not match `Hogger's Pet`. The
+    whole-cell test comes first because an NPC's own name may contain a comma.
+    """
+    if not value:
+        return False
+    text = str(value)
+    if text.strip() == name:
+        return True
+    return any(part.strip() == name for part in text.split(","))
+
+
+def npc_quests(read_conn, name):
+    """Quests whose recorded giver or ender is this NPC, and which end.
+
+    The read model records a quest's giver and ender as resolved names
+    (`r_quests.start_npc` / `end_npc`), not ids, so the honest join is the
+    name. `role` is `start`, `end` or `both`; ordering is level, name, id so
+    every renderer sees the same rows.
+    """
+    rows = read_conn.execute(
+        "SELECT " + ", ".join(QUEST_GIVER_COLUMNS) + " FROM r_quests "
+        "WHERE start_npc = ? OR end_npc = ? "
+        "OR instr(start_npc, ?) > 0 OR instr(end_npc, ?) > 0 "
+        "ORDER BY quest_level, name COLLATE NOCASE, id",
+        (name, name, name, name),
+    ).fetchall()
+    found = []
+    for row in rows:
+        starts = _names_include(row["start_npc"], name)
+        ends = _names_include(row["end_npc"], name)
+        if not starts and not ends:
+            continue
+        entry = dict(row)
+        entry["role"] = "both" if starts and ends else ("start" if starts else "end")
+        found.append(entry)
+    return found
+
+
+def npc_name_count(read_conn, name):
+    """How many read-model NPCs carry this name; a name join needs the number."""
+    row = read_conn.execute(
+        "SELECT COUNT(*) FROM r_npcs WHERE name = ?", (name,)
+    ).fetchone()
+    return int(row[0]) if row else 0

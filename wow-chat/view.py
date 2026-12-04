@@ -2775,11 +2775,181 @@ def _drafted_footer():
     ]}
 
 
+FACTION_SIDES = {
+    "A": "Alliance",
+    "H": "Horde",
+    "AH": "Alliance and Horde",
+}
+
+# The community drop rows carry the creature's class in `extra`. Fixed order,
+# strongest claim first: an NPC is one of these, never a set of them.
+NPC_CLASSES = (
+    ("boss", "Boss"),
+    ("rare elite", "Rare Elite"),
+    ("rare", "Rare"),
+    ("elite", "Elite"),
+)
+
+QUEST_ROLES = {"start": "Starts", "end": "Ends", "both": "Starts and ends"}
+
+
+def _npc_classification(detail, loot):
+    """The one classification the data proves, or "".
+
+    The KB's `npcs.elite` proves "Elite" and nothing finer. The drop rows carry
+    a more specific class in `extra` (Rare, Rare Elite, Boss), so when the NPC
+    has drops that is the answer. A creature is never called both Elite and
+    Rare: the fixed order picks one claim, the same way on every render.
+    """
+    found = {str(entry.get("extra") or "").strip().lower() for entry in loot or []}
+    for key, label in NPC_CLASSES:
+        if key in found:
+            return label
+    return "Elite" if detail.get("elite") else ""
+
+
+def _npc_facts(npc, detail, level, classification):
+    """Identity and place: only the facts a dataset actually holds."""
+    rows = []
+    for label, value in (
+        ("Level", level),
+        ("Classification", classification),
+        ("Faction", detail.get("faction") or npc.get("faction")),
+        ("Friendly to", FACTION_SIDES.get(detail.get("friendly_to") or "", "")),
+        ("Zone", npc.get("zone") or detail.get("zone")),
+    ):
+        if value:
+            rows.append([_cell(label), _cell(value)])
+    return {"kind": "section", "title": "Place and standing",
+            "columns": ["Fact", "Value"], "rows": rows}
+
+
+def _npc_item_rows(entries, priced=False):
+    """One row per item, linked and quality-coloured like the item page.
+
+    The first cell is the item, because `item_sources` is being read in the
+    other direction. Everything else — the `/item/{id}` link, the quality
+    class, and `percent()` for a chance — is the item page's own shape, so a
+    drop reads the same on both pages.
+    """
+    rows = []
+    for entry in entries:
+        ident = entry.get("item_id")
+        name = entry.get("name") or f"item {ident} (not in this database)"
+        if ident:
+            first = _cell(name, href=f"/item/{ident}", quality=entry.get("quality"),
+                          item_id=ident)
+        else:
+            first = _cell(name)
+        slot = entry.get("slot") or ""
+        item_level = entry.get("item_level")
+        if priced:
+            price = _vendor_price(entry.get("buy_price_copper"))
+            rows.append([first, _cell(item_level or ""), _cell(slot),
+                         _cell(money(price) if price else "price not recorded")])
+        else:
+            rows.append([first, _cell(item_level or ""), _cell(slot),
+                         _cell(percent(entry.get("chance")))])
+    return rows
+
+
+def _npc_quest_rows(entries):
+    rows = []
+    for entry in entries:
+        rows.append([
+            _quest_cell(entry, "quest"),
+            _cell(entry.get("quest_level") or ""),
+            _cell(QUEST_ROLES.get(entry.get("role") or "", "")),
+            _cell(entry.get("zone") or ""),
+        ])
+    return rows
+
+
+def _npc_footer(document):
+    """The read model's age, plus the one join this page has to explain."""
+    block = _footer(document)
+    block["lines"].insert(
+        len(block["lines"]) - 1,
+        "Quest givers are matched by the name the read model records; no "
+        "quest-giver id is stored.",
+    )
+    return block
+
+
+def npc_page(document):
+    """One creature: who it is, what it drops, what it sells, what it asks.
+
+    Every section degrades by naming its absence: an NPC with no loot says so
+    instead of drawing an empty table, and a missing KB row names itself as
+    missing rather than hollowing out the page. The loot and vendor tables are
+    `item_sources` read in reverse — the same rows the item page shows from the
+    other end — and the synthesized `source_id = 0` world drop never appears
+    because `search.npc_items()` refuses it by id.
+    """
+    npc = document["npc"]
+    detail = document.get("detail") or {}
+    loot = document.get("loot") or []
+    vendor = document.get("vendor") or []
+    quests = document.get("quests") or []
+    name = npc["name"]
+    level = level_range(detail.get("min_level"), detail.get("max_level"))
+    classification = _npc_classification(detail, loot)
+    subhead = " · ".join(part for part in (
+        detail.get("title") or "",
+        f"Level {level}" if level else "",
+        classification,
+    ) if part)
+    blocks = [
+        {"kind": "page", "title": f"{name} — Notthott", "heading": name,
+         "subhead": subhead},
+        _search_block(""),
+        _npc_facts(npc, detail, level, classification),
+    ]
+    if not detail:
+        blocks.append({"kind": "notice", "text": (
+            "The knowledge base holds no creature row for this id, so its "
+            "level, classification and title are unknown. The name, zone and "
+            "faction above are the read model's.")})
+    if loot:
+        blocks.append({"kind": "section", "title": f"Drops ({len(loot)})",
+                       "columns": ["Item", "Item level", "Slot", "Chance"],
+                       "rows": _npc_item_rows(loot)})
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No drops recorded for this NPC."})
+    if quests:
+        blocks.append({"kind": "section", "title": f"Quests ({len(quests)})",
+                       "columns": ["Quest", "Level", "Role", "Zone"],
+                       "rows": _npc_quest_rows(quests)})
+        matches = int(document.get("name_matches") or 1)
+        if matches > 1:
+            other = matches - 1
+            blocks.append({"kind": "notice", "text": (
+                f"{other} other NPC{'s' if other != 1 else ''} "
+                f"{'share' if other != 1 else 'shares'} this name, and the read "
+                "model records a quest's giver by name rather than id, so a "
+                "quest listed here may belong to one of them.")})
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No quests are recorded for this NPC."})
+    if vendor:
+        blocks.append({"kind": "section",
+                       "title": f"Vendor stock ({len(vendor)})",
+                       "columns": ["Item", "Item level", "Slot", "Price"],
+                       "rows": _npc_item_rows(vendor, priced=True)})
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No vendor stock is recorded for this NPC."})
+    blocks.append(_npc_footer(document))
+    return blocks
+
+
 SCHEMAS = {
     "search-results": search_results,
     "item-page": item_page,
     "item-tooltip": item_tooltip,
     "quest-page": quest_page,
+    "npc-page": npc_page,
     "character-page": character_page,
     "dump-plan": dump_plan,
     "leveling-plan": leveling_plan,

@@ -83,6 +83,7 @@ A document is a plain dict with a schema id. Shapes shipped now:
 | `item-page` | `server.item_response` | `item`, `sources`, `counts`, `built_at` |
 | `item-tooltip` | `server.tooltip_response` | `item` |
 | `quest-page` | `server.quest_response` | `quest`, `objectives`, `rewards`, `requirements`, `chain`, `detail`, `header`, `counts`, `built_at` |
+| `npc-page` | `server.npc_response` | `npc`, `detail`, `loot`, `vendor`, `quests`, `name_matches`, `counts`, `built_at` |
 | `character-page` | `server.character_response` | `slug`, `name`, `identity`, `captured_at`, `captured_at_et`, `imported_at`, `outdated`, `armory_url`, `professions`, `reputation`, `quests` |
 | `leveling-plan` | `server.leveling_plan_response` over `leveling.plan()` | `level`, `faction`, `character`, `route` (`status`, `chain`, `xp_needed_to_60`, `confidence`, `hours_reason`), `quests` (`status`, `guides`, `cleared`, `missing_guides`), `refusals` |
 | `quest-endpoints` | `server.turnins_response` over `leveling.turnins()` | `ids`, `endpoints` (`id`, `title`, `level`, `accept`, `turnin`, `granted_in`, `zone_differs`), `unresolved`, `refusals` |
@@ -172,6 +173,7 @@ shipped ones; it does not claim to be complete.
 | `GET /item/<id>/tooltip` | 200 / 404 | `item-tooltip` fragment, or a notice fragment. It is drawn from the knowledge base's document, so it carries no icon |
 | `GET /icon/<fdid>.png` | 200 / 404 | the client's icon for one file data id, from the extraction cache: `image/png` with `X-Icon-Status: served`, or a named placeholder tile (`image/svg+xml`, `no-store`, `X-Icon-Status: missing`) when this host has not extracted it. One id per request: `/icon/` and anything that is not one id is a 404, and there is no listing, archive or bulk form |
 | `GET /quest/<id>` | 200 / 404 | `quest-page`, or `not-found`; objectives, rewards, requirements and the chain from the read model |
+| `GET /npc/<id>` | 200 / 404 | `npc-page` — identity from `r_npcs` plus the KB's `npcs` row, drops and vendor stock from `item_sources` read in reverse, and quests joined on the giver name the read model records — or `not-found`. A section with no rows says so instead of drawing an empty table; the synthesized `source_id = 0` world drop never appears as a creature's loot |
 | `GET /character/<slug>` | 200 / 404 | `character-page`, or `not-found`; a slug that is not `first-last` is a 404, never a path |
 | `GET /plan/leveling?level=N[&faction=F][&character=SLUG]` | 200 / 400 | `leveling-plan`. A missing or non-1-60 level, an unknown faction or a non-slug character is a 400 with a named code (`level_required`, `level_invalid`, `faction_invalid`, `character_invalid`). A refusal about the host — no route model, no quest log, no tool — is still a 200 page with the code rendered (`quest_state_required`, `route_faction_unsupported`, `no_route_levels`, `no_state_folder`, `leveling_tool_missing`, …) |
 | `GET /plan/turnins?ids=1,2` | 200 / 400 | `quest-endpoints`. Missing, non-numeric or over-25 ids are 400s (`ids_required`, `ids_invalid`, `ids_too_many`); an unreadable data pack is a 200 page naming `quest_pack_unavailable` |

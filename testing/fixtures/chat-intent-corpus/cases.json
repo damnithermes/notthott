@@ -142,6 +142,32 @@
       "why": "The polite form of the same request resolves the same way; 'show' is not a slot."
     },
     {
+      "id": "npc-pasted-id",
+      "q": "npc 14322",
+      "group": "npc",
+      "expect": {
+        "status": "matched",
+        "intent": "npc",
+        "slots": {
+          "id": 14322
+        }
+      },
+      "why": "A creature cue and an id reaches the NPC page without a search hop; without the cue the number would read as an item id."
+    },
+    {
+      "id": "npc-who-is",
+      "q": "who is npc 14322",
+      "group": "npc",
+      "expect": {
+        "status": "matched",
+        "intent": "npc",
+        "slots": {
+          "id": 14322
+        }
+      },
+      "why": "The question a visitor asks about a creature behind a drop link resolves to the creature's own page."
+    },
+    {
       "id": "leveling-boundary-33-34",
       "q": "Where do I go at 33/34 to quest?",
       "group": "leveling",

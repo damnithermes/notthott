@@ -11,6 +11,16 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **NPC pages (`/npc/<id>`, schema `npc-page`).** The other half of every drop
+  and quest link: identity from `r_npcs` plus the KB's `npcs` row (level, title,
+  elite flag, faction, friendly side, zone), loot and vendor stock read from
+  `item_sources` in reverse — the same rows and order the item page shows from
+  the other end, with the synthesized `source_id = 0` world drop excluded — and
+  quests joined on the giver name the read model records. An absent section is
+  named in words instead of drawn as an empty table, and an unknown id is a 404
+  that says which NPC is missing. `wow-chat/search.py` owns the queries,
+  `view.py` the page, `CAPABILITIES.md` the row, and `chat_gates.py` a case for
+  both the populated and the empty page.
 - **The quest facts index ranks three sources and names the one it used.**
   `quest_client_facts.py` is format 2: the installed client's own
   `questcache.wdb` (1.60.1.71139, 620 records) first, then twelve Efficient

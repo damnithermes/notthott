@@ -45,6 +45,11 @@ What this refuses:
                      order, names an absent gain instead of drawing a zero, and
                      names the turn-in fee it cannot know instead of inventing
                      one; each client fact is proved by blanking its column
+  npc-page           /npc/{id} draws identity, loot, vendor stock and quests
+                     from the read model and the KB, links both directions,
+                     names an absent section instead of drawing an empty table,
+                     never lends a creature the synthesized `source_id = 0`
+                     world drop, and 404s an unknown or non-numeric id
   view-completeness  every schema id maps to blocks; unknown ids and unknown
                      block kinds raise instead of dumping raw JSON
   character-panel    /character/{slug} renders professions, the quest log and
@@ -231,6 +236,7 @@ SLOT_CASE_IDS = (
     "slot-gold-with-space", "slot-gold-is-not-a-level", "slot-faction-optional",
 )
 EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
+                    "npc-page",
                     "character-page", "dump-plan", "leveling-plan",
                     "quest-endpoints", "drafted-guide", "wow-auction-plan/1",
                     "wow-auction-report/1", "wow-auction-flips/1",
@@ -2320,6 +2326,87 @@ def case_quest_detail(ctx):
               f"{missing} {missing_body[:160]!r}")
 
 
+def case_npc_page(ctx):
+    """A creature page: identity, loot, stock, quests, and its honest absences.
+
+    Brontus carries three drops and one quest that both starts and ends with
+    him; Archibald Kava carries vendor stock and nothing else. Those two are
+    the page in both directions: a section with rows, and a section that names
+    its absence instead of drawing an empty table. An unknown id and a
+    non-numeric id are 404s that say which NPC is missing. The world-drop
+    fixture is built in memory, because the committed read model must not gain
+    a row just to prove the guard: `source_id = 0` is never a creature's loot.
+    """
+    status, _, body, _ = ctx.server.respond("/npc/5827", {}, ctx.read_db,
+                                            ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200:
+        _fail("npc-page", "200 for the fixture creature", f"{status} {text[:300]}")
+    for needle in ("Brontus", "Rare Elite", "Drops (3)", "Quests (1)",
+                   "The Ardent Errand", "Starts and ends",
+                   "No vendor stock is recorded for this NPC."):
+        if needle not in text:
+            _fail("npc-page", f"{needle!r} on the creature page", text[:1600])
+    if 'href="/item/868"' not in text or 'href="/quest/868"' not in text:
+        _fail("npc-page", "the drop and quest link to their own pages",
+              "a /item/868 or /quest/868 href is missing")
+    if "World drop" in text or "Dropped by" in text or "Sold by" in text:
+        _fail("npc-page", "loot read in the creature's direction only",
+              "the page carries a source table or a synthesized world drop")
+    status, _, body, _ = ctx.server.respond("/npc/2113", {}, ctx.read_db,
+                                            ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200 or "Archibald Kava" not in text:
+        _fail("npc-page", "200 for the vendor fixture", f"{status} {text[:300]}")
+    for needle in ("No drops recorded for this NPC.", "Vendor stock (2)",
+                   "No quests are recorded for this NPC."):
+        if needle not in text:
+            _fail("npc-page", f"{needle!r} on the vendor page", text[:1600])
+    if "Drops (" in text:
+        _fail("npc-page", "no empty drop table on a creature without loot",
+              "Drops ( heading drawn")
+    status, _, body, _ = ctx.server.respond("/npc/999999", {}, ctx.read_db,
+                                            ctx.read_db)
+    if status != 404 or b"No NPC 999999" not in body:
+        _fail("npc-page", "404 'No NPC 999999' for an unknown id",
+              f"{status} {body[:200]!r}")
+    status, _, body, _ = ctx.server.respond("/npc/brontus", {}, ctx.read_db,
+                                            ctx.read_db)
+    if status != 404:
+        _fail("npc-page", "404 for a non-numeric id", str(status))
+    # The join is a whole-cell name match, not a substring.
+    if not ctx.search._names_include("Alpha, Brontus", "Brontus"):
+        _fail("npc-page", "a merged giver list matches its member",
+              "_names_include said no")
+    if ctx.search._names_include("Brontus's Pet", "Brontus"):
+        _fail("npc-page", "a longer name is not the same giver",
+              "_names_include matched a substring")
+    # `source_id = 0` is the world-drop band: it must never become loot.
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("CREATE TABLE item_sources (item_id INTEGER, kind TEXT, "
+                     "source_id INTEGER, name TEXT, min_level INTEGER, "
+                     "max_level INTEGER, zone TEXT, extra TEXT, chance REAL)")
+        conn.execute("CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT, "
+                     "quality INTEGER, item_level INTEGER, required_level INTEGER, "
+                     "slot TEXT, buy_price_copper INTEGER)")
+        conn.execute("INSERT INTO items VALUES (1, 'Real Drop', 2, 40, 30, "
+                     "'Head', 0)")
+        conn.execute("INSERT INTO items VALUES (2, 'World Drop', 1, 10, 1, "
+                     "'Head', 0)")
+        conn.execute("INSERT INTO item_sources VALUES (1, 'drop', 7, 'Brontus', "
+                     "27, 27, 'The Barrens', 'rare elite', 5.0)")
+        conn.execute("INSERT INTO item_sources VALUES (2, 'drop', 0, "
+                     "'World drop', 20, 30, NULL, NULL, 1.0)")
+        rows = ctx.search.npc_items(conn, 7, "drop")
+    finally:
+        conn.close()
+    if [row["item_id"] for row in rows] != [1]:
+        _fail("npc-page", "only the creature's own drop row",
+              f"got item ids {[row['item_id'] for row in rows]}")
+
+
 def case_view_completeness(ctx):
     for schema in EXPECTED_SCHEMAS:
         if schema not in ctx.view.SCHEMAS:
@@ -2328,6 +2415,7 @@ def case_view_completeness(ctx):
     try:
         item = ctx.search.item(conn, GOLDEN_ITEM)
         sources = ctx.search.item_sources(conn, GOLDEN_ITEM)
+        npc = ctx.search.npc(conn, 5827)
         counts = ctx.search.counts(conn)
     finally:
         conn.close()
@@ -2338,6 +2426,9 @@ def case_view_completeness(ctx):
                       "built_at": ""},
         "item-tooltip": {"item": item},
         "quest-page": ctx.quest.answer(ctx.read_db, GOLDEN_ITEM),
+        "npc-page": {"npc": npc, "detail": None, "loot": [], "vendor": [],
+                     "quests": [], "name_matches": 1, "counts": counts,
+                     "built_at": ""},
         "character-page": ctx.character.load("ada-lovelace",
                                            ctx.character_fixture),
         "leveling-plan": {"level": 48, "faction": "Alliance", "character": None,
@@ -3038,6 +3129,8 @@ EXPECTED_MENU_ROWS = (
     ("tooltip for 19019", "item hover card", None),
     ("quest 3371", "quest detail \u2014 objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
      None),
+    ("npc 14322", "NPC detail \u2014 level, faction, drops, vendor stock, quests",
+     None),
     ("what should i quest next at 43", "leveling chain, \"what next at 43\"", None),
     ("turn in 3371", "turn-in locations", None),
     ("open quests at 43 for ada-lovelace", "route and open quests by level", None),
@@ -3420,6 +3513,9 @@ ASK_ROWS = (
     {"intent": "quest", "line": "quest 868", "schema": "quest-page",
      "needles": ("The Ardent Errand", "Objectives (2)"),
      "same": ("/quest/868", {})},
+    {"intent": "npc", "line": "npc 5827", "schema": "npc-page",
+     "needles": ("Brontus", "Drops (3)"),
+     "same": ("/npc/5827", {})},
     {"intent": "leveling", "line": "what next at 43", "schema": "leveling-plan",
      "needles": ("Leveling plan", 'data-refusal="quest_state_required"'),
      "env": {"NOTTHOTT_HOME": GPS_CANARY},
@@ -4018,6 +4114,7 @@ CASES = (
     ("unknown-source-kind", case_unknown_source_kind),
     ("quest-detail", case_quest_detail),
     ("quest-facts-source", case_quest_facts_source),
+    ("npc-page", case_npc_page),
     ("character-panel", case_character_panel),
     ("character-armory", case_character_armory),
     ("character-unknown", case_character_unknown),

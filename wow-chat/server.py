@@ -167,6 +167,51 @@ def _is_other_item(sibling, item_id):
         return int(sibling) != int(item_id)
     except (TypeError, ValueError):
         return False
+def _npc_document(read_conn, kb_conn, npc_id):
+    """One creature's page document, or None when the id names no NPC.
+
+    The read model owns the identity a visitor clicked (name, zone, faction);
+    the KB's own `npcs` row supplies the level band, title and elite flag; and
+    `item_sources` is read in reverse for loot and vendor stock. The quest join
+    is by the giver name the read model records, so the page carries how many
+    NPCs share that name.
+    """
+    npc = search.npc(read_conn, npc_id)
+    if npc is None:
+        return None
+    return {
+        "npc": npc,
+        "detail": search.npc_detail(kb_conn, npc_id),
+        "loot": search.npc_items(kb_conn, npc_id, "drop"),
+        "vendor": search.npc_items(kb_conn, npc_id, "vendor"),
+        "quests": search.npc_quests(read_conn, npc["name"]),
+        "name_matches": search.npc_name_count(read_conn, npc["name"]),
+        "counts": search.counts(read_conn),
+        "built_at": search.built_at(read_conn),
+    }
+
+
+def npc_response(npc_id, read_db, kb_db):
+    """`/npc/{id}`: identity, loot, vendor stock and quests for one creature.
+
+    A named read-model row is the page even when the KB has no creature row for
+    it: the missing facts are named on the page rather than the page missing.
+    An id with no named row is a 404 that says which NPC is absent.
+    """
+    if _missing(read_db, kb_db):
+        return unavailable_response("database")
+    with closing(search.connect(read_db)) as read_conn, \
+            closing(search.connect(kb_db)) as kb_conn:
+        document = _npc_document(read_conn, kb_conn, npc_id)
+        counts = search.counts(read_conn)
+        built_at = search.built_at(read_conn)
+    if document is None:
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "NPC", "id": npc_id,
+                                  "counts": counts, "built_at": built_at}),
+        )
+    return _html(HTTPStatus.OK, _render("npc-page", document))
 
 
 # The answer region is a property of the request, not of a document: `/ask?q=what
@@ -1185,6 +1230,23 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "page", "id": None,
+                                  "counts": {}, "built_at": ""}),
+        )
+    if path == "/npc" or path == "/npc/":
+        # A creature: the other half of every drop and quest-giver link. The
+        # id is the whole request; nothing else is read from the URL.
+        return _html(HTTPStatus.NOT_FOUND,
+                     _render("not-found", {"what": "NPC", "id": None,
+                                           "counts": {}, "built_at": ""}))
+    if path.startswith("/npc/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 2:
+            npc_id = _parse_id(parts[1])
+            if npc_id is not None:
+                return npc_response(npc_id, read_db, kb_db)
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "NPC", "id": None,
                                   "counts": {}, "built_at": ""}),
         )
     return _html(
