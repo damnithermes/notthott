@@ -11,6 +11,27 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The comment cast's looks have one producer, in `wow-sync`.** A second
+  randomiser beside `make_cast.py` was the fault on the first avatars attempt;
+  `wow-sync/router/scripts/avatars/looks.py` is now the only thing that decides
+  an appearance. It resolves each member's customisation choices from
+  `ChrCustomizationOption` → `ChrCustomizationChoice` → `ChrCustomizationReq`
+  (a choice is gated by its own requirement row, never by its index, so the
+  Death Knight-masked eye and skin choices cannot land on a priest), and its
+  armour through `ItemModifiedAppearance` → `ItemAppearance` →
+  `ItemDisplayInfoID` over real items legal at the member's level and inside the
+  class's proficiency. The seed is the one `make_cast.py` already publishes:
+  `character_looks.json` rebuilt twice is byte-identical, and `looks.py --check`
+  is that gate. A member the tables cannot resolve gets no look and a reason,
+  never a stand-in. `make_cast.py` gains exactly one thing — it embeds the
+  record as `look` on each member of `cast.json` — and `wow-chat/avatars.py`
+  reads it, so the day a renderer exists there is nothing left to resolve. No
+  look is drawn yet: that is issue #86, and the site keeps drawing the class
+  disc until it merges. `testing/chat_gates.py` gains `commenter-provenance`,
+  which fails the build if a module on the commenter path names the characters
+  database, armory output or an addon dump, or if a look stops naming the
+  client row it came from.
+
 - **The worker-lane contract, and a check that reads the board.**
   `CONTRIBUTING.md` states how parallel cards share one repository: one card,
   one branch, one worktree cut from the base the card names; a declared `Owns:`
@@ -28,6 +49,7 @@ reputation table (a state-contract change).
   one body, so the line can be verified before a triage card is promoted instead
   of after a worker has already built the second implementation. Triage stays
   exempt — a raw idea has no header, and specifying it is what writes one.
+
 - **The client build watcher: one GET decides, the diff decides promotion.**
   `wow-sync/router/scripts/client_build_probe.py` asks
   `https://us.version.battle.net/v2/products/wowf/versions` for the current

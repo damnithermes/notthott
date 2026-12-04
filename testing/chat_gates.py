@@ -614,6 +614,156 @@ def case_comments_isolation(ctx):
               "the page kept pointing at a render it does not hold")
 
 
+def _docstring_nodes(tree):
+    """Every node that is a module, class or function docstring."""
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef,
+                             ast.ClassDef)):
+            body = getattr(node, "body", None) or []
+            if body and isinstance(body[0], ast.Expr):
+                value = body[0].value
+                if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    found.add(id(value))
+    return found
+
+
+def case_commenter_provenance(ctx):
+    """A commenter is simulated, and the code that builds one says so by path.
+
+    The Archive's cast is a hundred invented players. A real player's character
+    — a dump, an armory pull, the `wow-character/` folder the character page
+    reads — must never become a commenter, and a docstring promising that is
+    not an enforcement. Three mechanical checks:
+
+    * the modules that build or read a commenter (`comments.py`, `avatars.py`,
+      the wow-sync producer) name no real-character source in code — no path
+      string, no import — so the data cannot arrive by accident;
+    * no module under `wow-chat/` names the characters database path at all;
+    * the committed data says where every look came from: each axis and armour
+      piece names a client table, and the producer's own `source` block names
+      those tables and nothing else;
+    * the recipe carries the rule as a sentence, because a rule that lives only
+      in this file is a rule no reader meets.
+    """
+    repo = ctx.module_dir.parent
+    producer = repo / "wow-sync" / "router" / "scripts" / "avatars"
+    commenter_paths = [ctx.module_dir / "comments.py", ctx.module_dir / "avatars.py"]
+    commenter_paths += sorted(producer.glob("*.py"))
+    banned_strings = ("databases/characters", "wow-character", "SavedVariables",
+                      "armory", "wow_character_sync", "armory_parse",
+                      "wow_armory_snapshot")
+    banned_imports = {"character", "wow_character_sync", "armory_parse",
+                      "wow_armory_snapshot", "wow_chat.character"}
+    violations = []
+    for path in commenter_paths:
+        if not path.is_file():
+            _fail("commenter-provenance", f"{path} is part of the commenter path",
+                  "the file the gate must read is missing")
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except SyntaxError as exc:
+            _fail("commenter-provenance", f"{path.name} parses", repr(exc))
+        skip = _docstring_nodes(tree)
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Constant) and isinstance(node.value, str)
+                    and id(node) not in skip):
+                for token in banned_strings:
+                    if token in node.value:
+                        violations.append(f"{path.name}:{node.lineno}: {token!r}")
+            names = []
+            if isinstance(node, ast.Import):
+                names = [alias.name.split(".")[0] for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                names = [node.module.split(".")[0]]
+            for name in names:
+                if name in banned_imports:
+                    violations.append(f"{path.name}:{node.lineno}: imports {name}")
+    for path in sorted(ctx.module_dir.rglob("*.py")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if "databases/characters" in text:
+            violations.append(f"{path.relative_to(ctx.module_dir)}: the characters database")
+    if violations:
+        _fail("commenter-provenance",
+              "no commenter is built from a real character's data",
+              "; ".join(violations))
+
+    # The evidence trail in the data itself: a look is client tables all the way
+    # down, and it says which ones.
+    cast_path = ctx.module_dir / "data" / "comments" / "cast.json"
+    looks_path = ctx.module_dir / "data" / "comments" / "character_looks.json"
+    for path in (cast_path, looks_path):
+        if not path.is_file():
+            _fail("commenter-provenance", f"{path.name} exists", f"missing {path}")
+    cast = json.loads(cast_path.read_text(encoding="utf-8"))
+    document = json.loads(looks_path.read_text(encoding="utf-8"))
+    client_tables = {"ChrCustomizationOption", "ChrCustomizationChoice",
+                     "ChrCustomizationElement", "ChrCustomizationGeoset",
+                     "ChrCustomizationReq", "ChrModel", "ChrRaces", "Item",
+                     "ItemSparse", "ItemAppearance", "ItemModifiedAppearance"}
+    named = set((document.get("source") or {}).get("tables") or {})
+    if not named or not named <= client_tables:
+        _fail("commenter-provenance",
+              "the producer names only client tables as its source",
+              f"named {sorted(named - client_tables)}")
+    traced = 0
+    sample = None
+    for member in cast.get("members") or []:
+        look = member.get("look")
+        if not look:
+            if not member.get("look_reason"):
+                _fail("commenter-provenance",
+                      "a member without a look says why",
+                      f"{member.get('id')} has neither")
+            continue
+        traced += 1
+        if sample is None:
+            sample = (member["id"], look)
+        for field in ("race", "gender", "class", "level", "model"):
+            if look.get(field) in (None, ""):
+                _fail("commenter-provenance", f"{member['id']} names its {field}",
+                      f"missing {field}")
+        for axis, entry in (look.get("axes") or {}).items():
+            if entry.get("table") != "ChrCustomizationChoice":
+                _fail("commenter-provenance",
+                      f"{member['id']}.{axis} traces to ChrCustomizationChoice",
+                      f"names {entry.get('table')!r}")
+            if not entry.get("choice") or not entry.get("option"):
+                _fail("commenter-provenance",
+                      f"{member['id']}.{axis} names a row id", "empty id")
+        for slot, entry in (look.get("armour") or {}).items():
+            if entry.get("table") != "ItemModifiedAppearance":
+                _fail("commenter-provenance",
+                      f"{member['id']}.{slot} traces to ItemModifiedAppearance",
+                      f"names {entry.get('table')!r}")
+            if not entry.get("item") or not entry.get("appearance"):
+                _fail("commenter-provenance",
+                      f"{member['id']}.{slot} names item and appearance", "empty id")
+    if not traced:
+        _fail("commenter-provenance", "the cast carries looks", "none traced")
+
+    # The read side is the same record, not a second path to it: `avatars.look`
+    # hands back exactly what `make_cast.py` embedded, and nothing for an id it
+    # does not know. A renderer that drew something else would not be this one.
+    import avatars  # noqa: E402  (the module under test, from `module_dir`)
+    if sample is not None:
+        slug, embedded = sample
+        if avatars.look(slug) != embedded:
+            _fail("commenter-provenance", f"avatars.look({slug!r}) is the embedded record",
+                  "the reader disagrees with cast.json")
+    if avatars.look("not-a-cast-member") is not None:
+        _fail("commenter-provenance", "avatars.look refuses an unknown id",
+              "returned a look for a slug nobody cast")
+
+    # The rule as a sentence a reader meets in the recipe, not only here.
+    recipe = repo / "wow-sync" / "router" / "recipes" / "character-avatars.md"
+    text = recipe.read_text(encoding="utf-8") if recipe.is_file() else ""
+    if "A real player's character is never presented as a commenter" not in text:
+        _fail("commenter-provenance",
+              "character-avatars.md states the product rule",
+              "the rule sentence is missing from the recipe")
+
+
 def case_item_sources(ctx):
     def page(item_id):
         status, _, body, _ = ctx.server.respond(f"/item/{item_id}", {},
@@ -4397,6 +4547,7 @@ CANARY_LABELS = (
     "about-page canary",
     "comments-determinism canary",
     "comments-isolation canary",
+    "commenter-provenance canary",
     "chat-page canary",
     "chat-boundary canary",
     "chat-share canary",
@@ -4511,6 +4662,7 @@ CASES = (
     ("item-golden", case_item_golden),
     ("comments-determinism", case_comments_determinism),
     ("comments-isolation", case_comments_isolation),
+    ("commenter-provenance", case_commenter_provenance),
     ("item-sources", case_item_sources),
     ("item-models", case_item_models),
     ("item-aggregate-comments", case_item_aggregate_comments),
@@ -5163,6 +5315,35 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "comments-isolation")
         failures += expect_red("comments-isolation canary", code, output,
                                "comments-isolation")
+
+        # A commenter built from a real player's character. The provenance case
+        # reads across modules, so this canary builds a tree shaped like the
+        # repository instead of copying one directory, proves the clean copy is
+        # green first (a copy that was red anyway would prove nothing), then puts
+        # the characters database in a commenter module's code and requires the
+        # case to name it.
+        provenance = tmp / "repo-provenance"
+        module_copy = provenance / "wow-chat"
+        shutil.copytree(module_dir, module_copy)
+        producer = provenance / "wow-sync" / "router" / "scripts" / "avatars"
+        producer.mkdir(parents=True)
+        shutil.copy2(ROOT / "wow-sync" / "router" / "scripts" / "avatars" / "looks.py",
+                     producer / "looks.py")
+        recipes = provenance / "wow-sync" / "router" / "recipes"
+        recipes.mkdir(parents=True)
+        shutil.copy2(ROOT / "wow-sync" / "router" / "recipes"
+                     / "character-avatars.md", recipes / "character-avatars.md")
+        code, output = _run_child(module_copy, fixture, "commenter-provenance")
+        if code != 0:
+            print("FAIL commenter-provenance canary: the clean copy is already red")
+            print((output or "").strip()[:600])
+            failures += 1
+        _plant(module_copy, "comments.py", "def _number(*parts):",
+               'CHARACTERS = "wow-sync/databases/characters"\n\n\n'
+               'def _number(*parts):')
+        code, output = _run_child(module_copy, fixture, "commenter-provenance")
+        failures += expect_red("commenter-provenance canary", code, output,
+                               "commenter-provenance")
 
         # Point the composer at the one-shot door: /chat with no script would
         # leave the column instead of answering in it, so chat-page goes red.

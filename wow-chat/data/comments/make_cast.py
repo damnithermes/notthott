@@ -18,6 +18,14 @@ Owner rules encoded here:
   * gear follows level: below 55 it is levelling greens, above it mostly tier,
     with the occasional capped raider still in greens because that is funny.
 
+This script does **not** decide what anyone looks like. `wow-sync` owns that:
+its avatars look producer resolves each member's skin, face, hair and class
+armour from the client's own tables and writes `character_looks.json` beside
+this file. One producer, one seed, one file. This script reads that file and
+embeds it as `look` on each member; a member the tables could not resolve
+carries `"look": null` and the reason, and is never given a stand-in. The exact
+commands are in wow-sync's `character-avatars` recipe.
+
 Run: `python3 wow-chat/data/comments/make_cast.py`
 """
 from __future__ import annotations
@@ -27,6 +35,7 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+LOOKS = HERE / "character_looks.json"
 SIZE = 100
 
 CLASSES = ("Warrior", "Paladin", "Hunter", "Rogue", "Priest",
@@ -113,7 +122,22 @@ def _level(index):
     return 55 + _n(index, "levelspread") % 5        # 55-59, nearly there
 
 
-def build():
+def load_looks(path=LOOKS):
+    """The producer's file, keyed by cast id. Missing is an error, not an empty set."""
+    try:
+        document = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit(
+            f"cannot read {path}: {exc}\n"
+            "Resolve the cast's looks first with wow-sync's avatars look "
+            "producer (see its character-avatars recipe), then re-run this "
+            "script.")
+    return document
+
+
+def build(looks=None):
+    looks = load_looks() if looks is None else looks
+    resolved, refused = looks.get("looks") or {}, looks.get("refused") or {}
     races = list(RACES)
     members = []
     used = set()
@@ -150,13 +174,20 @@ def build():
             "gear": gear,
             "seed": hashlib.sha256(f"moonbrook:cast:{index}".encode("utf-8"))
                             .hexdigest()[:16],
+            # Embedded as resolved, never rebuilt here: the producer is the only
+            # thing that decides an appearance (see the module docstring).
+            "look": resolved.get(name.lower()),
+            "look_reason": None if name.lower() in resolved else refused.get(
+                name.lower(), "no look was produced for this member"),
         })
     return {
         "realm": "Moonbrook",
         "note": ("A roster of a hundred simulated players. Built once by "
                  "make_cast.py from fixed pools; ids, seeds and identities are "
                  "stable across rebuilds. `colour` is the class colour used by "
-                 "the cold-cache disc; a warm cache draws the 3D render."),
+                 "the cold-cache disc. `look` is embedded from the client-table "
+                 "producer in wow-sync, and is null where the tables could not "
+                 "resolve a member: a substituted appearance would be invented."),
         "members": members,
     }
 

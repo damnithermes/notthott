@@ -1,4 +1,4 @@
-# recipe: a character bust, headless, from our client — what works and where it stops
+# recipe: the comment cast's appearances — one producer, one embedder, one renderer
 
 > **Before changing anything here, read
 > [`model-geometry.md`](model-geometry.md).** It documents the M2/`.skin` layout,
@@ -8,57 +8,129 @@
 > combiner modes make a material look flat or glowing. Every one of those has cost
 > a debugging round in this repo; do not re-derive them from a render.
 
-Answer to the spike: **the mechanics work headless, the pixels do not.** A 640 px
-bust renders in about a second with no GUI, but what comes out is every
-customisation geoset stacked on one head with a single body atlas, not a face.
-The wall is named at the bottom. Do not run this at scale until it is crossed.
+## Who decides what
 
-## Verdict on the renderers
+Three jobs, and only three. The split is the point of this file: an earlier
+attempt had two randomisers — `make_cast.py`'s roster and a second one beside it
+for faces — and a person's look could be drawn two ways. It is now one:
 
-| option | verdict |
-|---|---|
-| `wowmodelviewer/wowmodelviewer` (GPL-3.0) | **cannot run here.** Upstream README: Windows 10/11 x64 only, viewport is Unity with a DirectX 11/12 renderer, installed per-user, driven by menus (File > Load World of Warcraft, Character menu, Screenshot). No CLI, no headless mode. No `wine` on this host either, so not even a Wine + Xvfb detour. |
-| Blender + `ThatAsherGuy/WoWbjectImporter` (GPL-3.0) | not attempted: stale 2022, WotLK-era M2. These models are MD21 / M2 v272, which that importer predates. |
-| `Miorey/wow-model-viewer` (JS) | **no licence**, not used, not vendored. |
-| in-repo software rasteriser (`wow-sync/router/scripts/avatars/render_bust.js`) | runs headless, deterministic, ~1.1 s per 640 px bust. Incomplete: one texture per render, all geosets drawn. |
+| job | file | does |
+|---|---|---|
+| **producer** | `wow-sync/router/scripts/avatars/looks.py` → `character_looks.json` | resolves every member's skin, face, hair and class armour from the client's own tables, seeded from the `seed` `make_cast.py` already publishes |
+| **embedder** | `wow-chat/data/comments/make_cast.py` → `cast.json` | keeps the roster rules it already documented, and embeds the producer's record as `look` on each member; nothing else |
+| **renderer** | `wow-chat/avatars.py` (read side, on `main`) + `wow-sync/router/scripts/avatars/render_bust.js` (draws a job, on the #88 re-cut) | reads the look and draws it. It makes no choice and has no default of its own |
 
-## Commands (the path that runs today)
+**A real player's character is never presented as a commenter.** The cast is
+simulated; nothing in the commenter path reads `wow-sync/databases/characters/`,
+armory output or an addon dump, and `testing/chat_gates.py` fails the build if a
+module on that path so much as names one (`commenter-provenance`). That is a
+mechanism, not a promise in a docstring.
+
+## The producer
 
 ```bash
 cd ~/notthott
-export FORGE=wow-leveling/router/polestar/polestar/rust/target/release/forge
-export DEFS=wow-leveling/router/polestar/polestar/data/sources/wowdbdefs
+D=wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139
+F=wow-leveling/router/polestar/polestar/rust/target/release/forge
+DEFS=wow-leveling/router/polestar/polestar/data/sources/wowdbdefs
 
-# 1. the three files one look needs (0.3-0.8 s each, most of it opening the client)
-$FORGE gamedata file --wow wow-client --fdid 1011653 --out raw/1011653.m2   --defs $DEFS
-$FORGE gamedata file --wow wow-client --fdid 1012983 --out raw/1012983.skin --defs $DEFS
-$FORGE gamedata file --wow wow-client --fdid 1466454 --out raw/1466454.blp  --defs $DEFS
+# once per client build: the appearance tables beside Item.csv
+for t in ChrCustomizationOption ChrCustomizationChoice ChrCustomizationElement \
+         ChrCustomizationGeoset ChrCustomizationReq ChrModel; do
+  [ -s "$D/$t.csv" ] || $F gamedata export --table $t --wow wow-client \
+      --defs "$DEFS" --out "$D/$t.csv"
+done
 
-# 2. one bust, 640 px, transparent background
-node wow-sync/router/scripts/avatars/render_bust.js \
-  --m2 raw/1011653.m2 --skin raw/1012983.skin --atlas raw/1466454.blp \
-  --out bust.png --size 640 --tint 6E5B43
-
-# or, for many looks, the batch driver the cast exporter already uses
-node wow-sync/router/scripts/avatars/render_batch.js --manifest jobs.json
+# resolve, then embed: two commands, in this order, both deterministic
+python3 wow-sync/router/scripts/avatars/looks.py --tables "$D"
+python3 wow-chat/data/comments/make_cast.py
 ```
 
-The skin fileDataID is not guessed: read it from the model's own `SFID` chunk
-(`archive_avatars.sfid_of`). The `_hd00.skin` filename in the listfile is stale
-often enough to matter.
+`looks.py --check` rebuilds in memory and compares with the committed
+`character_looks.json`, exiting 1 on drift — that is what makes "rebuilt twice is
+byte-identical" a gate instead of a claim.
 
-## Assets for one human male (build 1.60.1.71139)
+### How a choice is made
 
-| asset | fdid | bytes |
-|---|---|---|
-| `character/human/male/humanmale_hd.m2` | 1011653 | 29.7 MB |
-| LOD0 skin, from SFID | 1012983 | 532 KB |
-| body atlas `humanmale_hd_skin_color_1.blp` | 1466454 | 351 KB |
-| face upper (needed, not yet composited) `humanmalefaceupper00_00_hd.blp` | 1027494 | 176 KB |
-| scalp hair texture `scalpupperhair00_00_hd.blp` | 1043094 | 351 KB |
+For each customisation slot the member's `ChrModel` offers (a `ChrModel` is one
+race and one sex, so another race's or sex's options cannot appear):
 
-Human male ships **1507 BLPs** in the listfile; a character is not one mesh with
-one atlas.
+```
+ChrCustomizationOption(ChrModelID)
+  -> ChrCustomizationChoice(ChrCustomizationOptionID)
+  -> ChrCustomizationChoice.ChrCustomizationReqID -> ChrCustomizationReq
+```
+
+A choice is takeable when **its own requirement row** permits it: the class mask
+when `ReqType & 1` (the flag WoWDBDefs documents), and no achievement, quest or
+appearance requirement, because a simulated commenter has none. The seed then
+picks from the filtered pool, ordered by `UiOrderIndex` then id.
+
+Two lessons from the first attempt are encoded here and must stay:
+
+* **A choice is gated by its own requirement row, not by its index.** Filter
+  first, then pick. The Death Knight eye colours are in a human's Eye Color list
+  and are gated on `ClassMask 32`; counting "the Nth option" dressed a priest in
+  a glow.
+* **This build's rows carry a second `ReqType` value that nothing documents.**
+  Each entry records its raw `req_type`, and choices that only carry an
+  unevaluable requirement are ranked last rather than guessed into a look.
+
+Armour is real: `ItemModifiedAppearance` → `ItemAppearance` → `ItemDisplayInfoID`
+(the same join the item pages and icons use) over the items this build ships in
+the slot, legal at the member's level, permitted by `AllowableClass`, and inside
+the class's armour proficiency (`AllowableClass` on a tier piece reads 32767 —
+"any class may wear it" — so the mask alone would put a rogue in plate). `gear:
+tier` takes raid-quality pieces, `gear: levelling` the ordinary end of the band.
+
+A member the tables cannot resolve gets **no look** and a reason in `refused`;
+`cast.json` carries `"look": null` and the reason. There is no default
+appearance and no hand-written table to fall back to.
+
+## The renderer, and the wall
+
+The renderer draws a job: an M2 + its `.skin` + the pages the look's choices
+name. Four rules that were each a bug before they were a rule:
+
+* **key sections by position, never by geoset id** — one hairstyle can be several
+  sections sharing an id and differing in index range and texture slot;
+* **alpha-test the eye decal at the client's `224/255`**, the value the alpha-key
+  materials use;
+* **bind the jaw to the page its mask samples** — the undead mandible is group
+  `19xx`, not the jaw option's `01xx`;
+* **accept size-suffixed names** (`foo_hd.blp`, `foo_HD.blp`, `foo.blp`) — the
+  listfile does not spell one way.
+
+Armour reaches the renderer as the item ids the look names, never as a class
+colour or a dyed garment.
+
+### Verdict on the renderers
+
+| option | verdict |
+|---|---|
+| `wowmodelviewer/wowmodelviewer` (GPL-3.0) | **cannot run here.** Upstream README: Windows 10/11 x64 only, viewport is Unity with a DirectX 11/12 renderer, installed per-user, driven by menus. No CLI, no headless mode, and no `wine` on this host. |
+| Blender + `ThatAsherGuy/WoWbjectImporter` (GPL-3.0) | not attempted: stale 2022, WotLK-era M2. These models are MD21 / M2 v272, which that importer predates. |
+| `Miorey/wow-model-viewer` (JS) | **no licence**, not used, not vendored. |
+| in-repo software rasteriser (`render_bust.js`) | runs headless, deterministic, ~1.1 s per 640 px bust. |
+
+### The trap, and the wall
+
+**Trap.** An HD character M2 contains *every* customisation variant as its own
+geoset: 27 body/head geosets here (hair styles, beards, moustaches, sideburns,
+brows, ear shapes) plus ~85 armour shells. Drawing them all from one atlas is a
+pile of every haircut at once with no face: the head is a shell whose front
+opening is covered by a face *texture layer*, not by geometry the atlas is
+sampled with.
+
+**The wall.** The face is a texture layer stack, not one atlas: each batch has
+its own texture and its own layer, and the body and hair pages are composites.
+`render_bust.js` binds one atlas for the whole mesh and ignores the second UV
+channel, so the face plane samples the wrong pixels. **Issue #86** (bind a
+texture per batch, composite the face and hair pages) is that fix.
+
+Until #86 merges, **no look is shipped**: the producer and `character_looks.json`
+land, `cast.json` carries the look, and the site keeps drawing the cold-cache
+class disc from `colour`. A look that is not drawn is a look nobody sees wrong.
 
 ## Measured cost (16-thread host, warm page cache)
 
@@ -67,70 +139,26 @@ one atlas.
 | cold, two characters at 640 px, extraction included | **4.62 s wall** |
 | of which forge extraction | 0.80 s + 0.81 s |
 | of which rasterising | 1.11 s per bust |
-| of which path/listfile scan + startup | ~0.8 s |
 | warm (raw cache present), two characters | **2.93 s wall**, 1.08 s per bust |
 | one 640 px RGBA PNG | 220-244 KB |
 | determinism | same sha256 across cold and warm runs, and across two separate raw caches |
 
-Extrapolated: a hundred cast members over 16 base models is a low-minute cold
-build, seconds warm. Cost is not the problem.
+A hundred cast members over 16 base models is a low-minute cold build, seconds
+warm. Cost is not the problem; the face is.
 
-## The trap, and the wall
-
-**Trap.** An HD character M2 contains *every* customisation variant as its own
-geoset: 27 body/head geosets here (hair styles, beards, moustaches, sideburns,
-brows, ear shapes) plus ~85 armour shells. `render_bust.js` draws all of them from
-one atlas. The result is a pile of every haircut at once, with no face: the head
-is a shell whose front opening is covered by a face *texture layer*, not by the
-geometry the atlas is sampled with. The committed 44 px cast cache is exactly
-this (`databases/comment-avatars-untextured-20261204/`).
-
-**The selection data is not missing.** It is in the client's own tables, and
-`forge gamedata export` reads them:
-
-```bash
-for t in ChrCustomizationOption ChrCustomizationChoice ChrCustomizationElement \
-         ChrCustomizationGeoset ChrModel; do
-  $FORGE gamedata export --table $t --wow wow-client --defs $DEFS --out $t.csv
-done
-```
-
-- `ChrModelID = 2 * (ChrRaces.ID - 1) + 1` for male, `+ 2` for female. Human male
-  is ChrModel 1; orc 3/4; dwarf 5/6; night elf 7/8; undead 9/10; tauren 11/12.
-- `ChrCustomizationOption` (per model: Skin Colour, Face, Hair Style, Facial
-  Hair, Eyebrows, Ears, Face Shape ...) → `ChrCustomizationChoice` (one per
-  variant) → `ChrCustomizationElement.ChrCustomizationGeosetID` →
-  `ChrCustomizationGeoset` (`GeosetType`, `GeosetID`).
-- Real geoset id in the M2 = `GeosetType * 100 + GeosetID` (type 0 stays as is).
-  Human male: hair styles 2..17, beards type 1/2/3 → 1xx/2xx/3xx, brows 34xx,
-  ears 7xx, face shape 32xx. Verified against per-geoset renders.
-
-**The wall.** Even with the right geosets selected (one hair, one beard, brows,
-ears), the head still has no face. The face is a *texture layer stack* on the
-head geometry: `humanmalefaceupper*`, `humanmalefacelower*`, the atlas, plus eye
-and hair textures — each batch has its own texture and its own layer, and the
-model carries a second UV channel for them. `render_bust.js` binds one atlas for
-the whole mesh and ignores UV2, so the face plane samples the wrong pixels. The
-same is true of hair: every hair geoset has its own `scalpupperhair*` BLP.
-
-## What "done" needs (scoped, not a spike)
-
-1. Parse `TXID` from the M2 (texture fileDataIDs); `@wowserhq/format` 0.28.0 does
-   not expose it - 44 ids, offset table at the end of the MD21 payload.
-2. Bind a texture per batch (`skin.batches[i].textures`) instead of one atlas.
-3. Composite layers in batch order with `UV2` where the layer wants it, alpha
-   test where the texture has alpha.
-4. Select geosets from the `ChrCustomization*` tables (mapping above).
-5. Then framing, which already works: `bustFrame` finds the shoulder line from the
-   body's width profile, with the `HUNCHED` set for orc/troll/tauren.
-
-That is a renderer, not a recipe. Estimate: a day for the texture/batch path,
-another for customisation selection and armour; WMV's own source (GPL-3.0) shows
-the batch/layer semantics and is licence-compatible reference reading.
+The skin fileDataID is not guessed: read it from the model's own `SFID` chunk.
+The `_hd00.skin` filename in the listfile is stale often enough to matter.
 
 ## Licence posture
 
 Unchanged: Blizzard art is display-only. Everything extracted sits under the
 gitignored client-table root; renders sit in a gitignored cache; nothing is
 committed, goldened or vendored. `testing/vendor_gate.py` fails the build if a
-`.blp` or extracted PNG enters version control.
+`.blp` or extracted PNG enters version control. `character_looks.json` is row
+ids — option, choice, item, appearance, display — not art, and it is the only
+client-derived file that is committed.
+
+The tables this recipe reads are the client's own DB2 exports (`forge gamedata
+export`), read through the local `WoWDBDefs` checkout that already carries the
+attribution in `ATTRIBUTION.md`; the community format documentation behind
+`model-geometry.md` is credited there. Nothing here adds a new source to credit.
