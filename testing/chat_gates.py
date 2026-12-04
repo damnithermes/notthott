@@ -39,10 +39,12 @@ What this refuses:
   unknown-source-kind an unlisted source kind is named on the page instead of
                      a false "no source recorded" notice
   quest-detail       /quest/{id} states objectives, rewards, the XP and
-                     reputation the read model pays, the items it asks for and
-                     the chain, keeps the stored objective order, names an
-                     absent gain instead of drawing a zero, and names the
-                     turn-in fee it cannot know instead of inventing one
+                     reputation the read model pays, the client's description,
+                     completion text, provided items and quest flags, the items
+                     it asks for and the chain, keeps the stored objective
+                     order, names an absent gain instead of drawing a zero, and
+                     names the turn-in fee it cannot know instead of inventing
+                     one; each client fact is proved by blanking its column
   view-completeness  every schema id maps to blocks; unknown ids and unknown
                      block kinds raise instead of dumping raw JSON
   character-panel    /character/{slug} renders professions, the quest log and
@@ -2162,11 +2164,96 @@ def case_quest_detail(ctx):
     if 'href="/item/868"' not in text:
         _fail("quest-detail", "an item link on the objective",
               "no /item/868 href")
-    if text.find("Ardent Custodian") > text.find("Tough Jerky"):
+    # Scoped to the objectives table: the quest-items block above it also names
+    # a fixtured item, and an unscoped find() would compare across sections.
+    objectives_at = text.find("Objectives (2)")
+    if (objectives_at < 0
+            or text.find("Ardent Custodian", objectives_at)
+            > text.find("Tough Jerky", objectives_at)):
         _fail("quest-detail", "objectives in stored order",
               "the fixture order was not kept")
     if "turn-in fee in money is not recorded" not in text:
         _fail("quest-detail", "the money absence is named", text[-900:])
+
+    # The client's own quest record is a second source, not a fixture ornament.
+    # `r_quest_detail` carries description, completion_text, flags,
+    # provided_items and stale, and each block below is proved by blanking that
+    # column in a copy and requiring the block to go with it.
+    for needle in ("Quick Facts", "Not sharable",
+                   "red at 38, orange at 39, yellow at 41, green at 46, "
+                   "gray at 53",
+                   "<h2>Description</h2>",
+                   "Brontus has chewed his way through the Barrens",
+                   "<h2>Completion</h2>",
+                   "Hand the jerky over before the kodo smell it.",
+                   "Quest items (1)", "(Provided)",
+                   "Bring the jerkies to Brontus, three of them."):
+        if needle not in text:
+            _fail("quest-detail", f"{needle!r} on the page", text[:1600])
+
+    with tempfile.TemporaryDirectory(prefix="quest-client-") as tmp:
+        def mutated(name, detail_sql=None, quest_sql=None):
+            """A fixture copy with one column changed; the fixture keeps its bytes."""
+            path = Path(tmp) / f"{name}.db"
+            shutil.copyfile(ctx.read_db, path)
+            connection = sqlite3.connect(str(path))
+            try:
+                if detail_sql:
+                    connection.execute("UPDATE r_quest_detail SET " + detail_sql +
+                                       " WHERE quest_id = ?", (GOLDEN_ITEM,))
+                if quest_sql:
+                    connection.execute("UPDATE r_quests SET " + quest_sql +
+                                       " WHERE id = ?", (GOLDEN_ITEM,))
+                connection.commit()
+            finally:
+                connection.close()
+            status, _, body, _ = ctx.server.respond(f"/quest/{GOLDEN_ITEM}", {},
+                                                    path, path)
+            if status != 200:
+                _fail("quest-detail", f"200 with {name} changed", str(status))
+            return body.decode("utf-8")
+
+        bare = mutated("no-prose", "description = NULL, completion_text = NULL")
+        for heading in ("<h2>Description</h2>", "<h2>Completion</h2>"):
+            if heading in bare:
+                _fail("quest-detail", "no prose block without its column", heading)
+        if ("Brontus has chewed his way through the Barrens" in bare
+                or "Hand the jerky over before the kodo smell it." in bare):
+            _fail("quest-detail", "the prose is the columns, not a fixture",
+                  bare[:900])
+
+        bare = mutated("no-items", "provided_items = '[]'")
+        if "<h2>Quest items (1)</h2>" in bare or "(Provided)" in bare:
+            _fail("quest-detail", "no provided item without its column",
+                  bare[:900])
+
+        bare = mutated("sharable", "flags = 8")
+        if "Not sharable" in bare or "<td>Sharable</td>" not in bare:
+            _fail("quest-detail", "the sharable row is the flags bit", bare[:900])
+
+        bare = mutated("no-flags", "flags = NULL")
+        if "<td>Sharable</td>" in bare or "<td>Not sharable</td>" in bare:
+            _fail("quest-detail", "no sharable row without flags", bare[:900])
+        if "<h2>Quick Facts</h2>" not in bare:
+            _fail("quest-detail", "the level bands outlive the flag", bare[:900])
+
+        bare = mutated("level", quest_sql="quest_level = 50")
+        if ("red at 38, orange at 46, yellow at 48, green at 53, gray at 61"
+                not in bare):
+            _fail("quest-detail", "the bands follow the quest level", bare[:1200])
+
+        bare = mutated("no-stale", "stale = NULL")
+        if "Bring the jerkies to Brontus" in bare:
+            _fail("quest-detail", "the stale wording is the column", bare[:1200])
+
+    status, _, absent_body, _ = ctx.server.respond("/quest/7787", {},
+                                                   ctx.read_db, ctx.read_db)
+    absent = absent_body.decode("utf-8")
+    if status != 200 or "no record for this quest" not in absent:
+        _fail("quest-detail", "a quest with no client record says so",
+              f"{status} {absent[:600]}")
+    if "<td>Sharable</td>" in absent:
+        _fail("quest-detail", "a sharable row is never invented", absent[:600])
     missing, _, missing_body, _ = ctx.server.respond("/quest/999999", {},
                                                      ctx.read_db, ctx.read_db)
     if missing != 404 or b"No quest" not in missing_body:
@@ -2890,7 +2977,7 @@ EXPECTED_MENU_ROWS = (
     ("item 19019",
      "item detail \u2014 stats, drops, vendors, quests, crafted", None),
     ("tooltip for 19019", "item hover card", None),
-    ("quest 3371", "quest detail \u2014 objectives, rewards, gains (XP and reputation), quest items, chain",
+    ("quest 3371", "quest detail \u2014 objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
      None),
     ("what should i quest next at 43", "leveling chain, \"what next at 43\"", None),
     ("turn in 3371", "turn-in locations", None),
@@ -3043,7 +3130,7 @@ def case_ask_choice(ctx):
          "rows": [
              [_ask_cell("item detail \u2014 stats, drops, vendors, quests, crafted"),
               _ask_cell("item <id>")],
-             [_ask_cell("quest detail \u2014 objectives, rewards, gains (XP and reputation), quest items, chain"),
+             [_ask_cell("quest detail \u2014 objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain"),
               _ask_cell("quest <id>")],
              [_ask_cell("search for \u201cthunderfury\u201d", "/search?q=thunderfury"),
               _ask_cell("search items, quests and NPCs")],

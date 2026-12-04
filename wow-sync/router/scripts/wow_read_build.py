@@ -40,6 +40,14 @@ QUESTS_JSON = REPO_ROOT / 'wow-sync/databases/polestar/data/forever/quests.json'
 # still comes from the KB or the merge, and both are stamped.
 QUEST_ENTITIES = (REPO_ROOT / 'wow-sync/databases/polestar/data/forever'
                   / 'quest-entities.json')
+# The client's own quest record: flavour text, completion log, flags and the
+# item a quest hands over. Neither the KB nor the merge carries any of them, so
+# `quest_client_facts.py` copies them out of the Efficient Games cache export
+# (CC BY 4.0) into this module's data folder. The client outranks both, per
+# AGENTS.md: where it disagrees with the merge, the client's value is stored and
+# the merge's is recorded as stale on the row.
+QUEST_FACTS = (REPO_ROOT / 'wow-sync/databases/polestar/data/forever'
+               / 'quest-facts.json')
 
 # A placeholder title is not content. The merge carries 126 of them; they must
 # never gain a page, because a page titled `<NYI> ...` would look like coverage.
@@ -69,6 +77,28 @@ def _load_entities():
     links = {int(quest_id): entry
              for quest_id, entry in (document.get('links') or {}).items()}
     return names, links
+
+
+def _load_client_facts():
+    """(facts by quest id, provenance) from the copied client index.
+
+    A missing index is an absence the build meta names, not a failed build: CI
+    has no client cache and the read model must still serve every quest the KB
+    and the merge hold.
+    """
+    if not QUEST_FACTS.is_file():
+        return {}, {}
+    document = json.loads(QUEST_FACTS.read_text(encoding='utf-8'))
+    facts = {int(quest_id): entry
+             for quest_id, entry in (document.get('quests') or {}).items()}
+    source = (document.get('sources') or {}).get('quests') or {}
+    return facts, {'build': source.get('build') or '',
+                   'attribution': source.get('attribution') or ''}
+
+
+def _words(text):
+    """Whitespace-normalised text, for deciding whether two sources conflict."""
+    return ' '.join((text or '').split())
 
 
 def _resolved_names(entries, kind, maps):
@@ -108,11 +138,21 @@ def _load_quests(dst, src, built):
             'quests_json_placeholders': '0', 'objectives_checked_at': '',
             'quests_objectives': '0', 'quest_entities': str(QUEST_ENTITIES),
             'quest_entities_mtime': '0', 'quest_entities_sha256': '',
-            'quest_entities_starters': '0'}
+            'quest_entities_starters': '0', 'quest_facts': str(QUEST_FACTS),
+            'quest_facts_mtime': '0', 'quest_facts_sha256': '',
+            'quest_facts_rows': '0', 'client_build': '',
+            'client_attribution': ''}
     if QUEST_ENTITIES.is_file():
         stamp = QUEST_ENTITIES.stat().st_mtime
         meta['quest_entities_mtime'] = repr(stamp)
         meta['quest_entities_sha256'] = sha(QUEST_ENTITIES)
+    client, client_meta = _load_client_facts()
+    if QUEST_FACTS.is_file():
+        meta['quest_facts_mtime'] = repr(QUEST_FACTS.stat().st_mtime)
+        meta['quest_facts_sha256'] = sha(QUEST_FACTS)
+    meta['quest_facts_rows'] = str(len(client))
+    meta['client_build'] = client_meta.get('build', '')
+    meta['client_attribution'] = client_meta.get('attribution', '')
     if not QUESTS_JSON.is_file():
         return meta
     mtime = QUESTS_JSON.stat().st_mtime
@@ -235,16 +275,34 @@ def _load_quests(dst, src, built):
         following = []
         if isinstance(row.get('next'), int):
             following = [{'id': row['next'], 'name': names.get(row['next']) or ''}]
+        # The client's quest record outranks the merge for the objective's
+        # wording (AGENTS.md: the installed game files come first). When both
+        # carry one and they say different things, the client's text is stored
+        # and the merge's is kept on the row as stale, not dropped.
+        facts = client.get(quest_id) or {}
+        objective_text = row.get('objectiveText')
+        stale = {}
+        if facts.get('objectives_text'):
+            if (objective_text
+                    and _words(objective_text) != _words(facts['objectives_text'])):
+                stale['objective_text'] = objective_text
+            objective_text = facts['objectives_text']
         dst.execute('insert or replace into r_quest_detail values '
-                    '(?,?,?,?,?,?,?,?,?,?)',
+                    '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                     (quest_id, row.get('xp'), 1 if row.get('repeatable') else 0,
-                     row.get('objectiveText'),
+                     objective_text,
                      json.dumps(required, sort_keys=True),
                      json.dumps(reputation, sort_keys=True),
                      json.dumps(pre, sort_keys=True),
                      json.dumps(following, sort_keys=True),
                      json.dumps(sorted(row.get('source') or []), sort_keys=True),
-                     built))
+                     built,
+                     facts.get('description'),
+                     facts.get('completion_text'),
+                     facts.get('flags'),
+                     json.dumps(facts.get('provided') or [], sort_keys=True),
+                     client_meta.get('build') if facts else None,
+                     json.dumps(stale, sort_keys=True) if stale else None))
     meta['quests_objectives'] = str(written)
     return meta
 
@@ -255,6 +313,7 @@ def main():
     objectives_mtime = QUESTS_JSON.stat().st_mtime if QUESTS_JSON.is_file() else 0.0
     entities_mtime = (QUEST_ENTITIES.stat().st_mtime
                       if QUEST_ENTITIES.is_file() else 0.0)
+    facts_mtime = QUEST_FACTS.stat().st_mtime if QUEST_FACTS.is_file() else 0.0
     if OUT.exists() and not force:
         con = sqlite3.connect(f'file:{OUT}?mode=ro', uri=True)
         stored = dict(con.execute('SELECT key, value FROM read_model_meta').fetchall())
@@ -264,7 +323,9 @@ def main():
                 and stored.get('quests_json_mtime')
                 and abs(float(stored['quests_json_mtime']) - objectives_mtime) < 0.001
                 and stored.get('quest_entities_mtime')
-                and abs(float(stored['quest_entities_mtime']) - entities_mtime) < 0.001):
+                and abs(float(stored['quest_entities_mtime']) - entities_mtime) < 0.001
+                and stored.get('quest_facts_mtime')
+                and abs(float(stored['quest_facts_mtime']) - facts_mtime) < 0.001):
             return 0
     if TMP.exists():
         TMP.unlink()
@@ -290,7 +351,13 @@ def main():
       name TEXT,effect TEXT,built_at TEXT,PRIMARY KEY(quest_id,item_id));
     CREATE TABLE r_quest_detail(quest_id INTEGER PRIMARY KEY,xp INTEGER,repeatable INTEGER,
       objective_text TEXT,required_items TEXT,reputation TEXT,pre TEXT,next TEXT,
-      source TEXT,built_at TEXT);
+      source TEXT,built_at TEXT,
+      -- The client's own quest record. description/completion_text are its
+      -- prose, flags is its quest flags (bit 3 is "sharable"), provided_items
+      -- are the objective items the quest also hands over, and stale holds a
+      -- merge value the client's record displaced.
+      description TEXT,completion_text TEXT,flags INTEGER,provided_items TEXT,
+      client_build TEXT,stale TEXT);
     CREATE VIRTUAL TABLE quests_fts USING fts5(name, tokenize='trigram', content='');
     CREATE VIRTUAL TABLE items_fts USING fts5(name, tokenize='trigram', content='');
     CREATE VIRTUAL TABLE npcs_fts USING fts5(name, tokenize='trigram', content='');
@@ -356,6 +423,12 @@ def main():
         ('quest_entities_mtime', quests_meta['quest_entities_mtime']),
         ('quest_entities_sha256', quests_meta['quest_entities_sha256']),
         ('quest_entities_starters', quests_meta['quest_entities_starters']),
+        ('quest_facts', quests_meta['quest_facts']),
+        ('quest_facts_mtime', quests_meta['quest_facts_mtime']),
+        ('quest_facts_sha256', quests_meta['quest_facts_sha256']),
+        ('quest_facts_rows', quests_meta['quest_facts_rows']),
+        ('client_build', quests_meta['client_build']),
+        ('client_attribution', quests_meta['client_attribution']),
         ('quests_by_source', json.dumps(by_source, sort_keys=True)),
         ('objectives_checked_at', quests_meta['objectives_checked_at']),
     ]:

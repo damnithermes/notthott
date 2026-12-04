@@ -71,21 +71,25 @@ dropping the row from parity. The page must not print a number it cannot prove.
 | level, requires level, side, zone | yes | — | KB |
 | start/end NPC, chain (Requires / Unlocks) | yes, and richer | — | KB |
 | objective text | yes | — | KB |
-| **description** (flavour) | nothing | missing — neither the KB nor the merge has the key; the client quest cache does | client quest cache (`quests.enUS.json`, CC BY 4.0) |
-| **completion text** (NPC speech) | nothing | missing | same |
+| **description** (flavour) | **yes** — when the client cache has one (2,740 of 2,966 quests) | — | client quest cache `quests.enUS.json` (CC BY 4.0), mined into `quest-facts.json` |
+| **completion text** (NPC speech) | only where it exists — 9 of 2,966 carry one | sparse data, not a missing column | same; who turned the quest in is nowhere in the cache |
 | **gains: XP, reputation** | **yes** — a Gains table; an absent gain is named, never a zero | — | read model `r_quest_detail.xp` / `.reputation` |
-| **provided items** (quest items in the log) | the turn-in items, linked, as "Quest item" | partly — the client's "(Provided)" marker is not in the read model | merge `requiredItems` |
-| sharable, difficulty bands | nothing | missing — not in the read model, and not guessed | client quest cache |
-| added in patch | nothing | missing | KB meta |
+| **provided items** (quest items in the log) | **yes** — the turn-in items as "Quest item", and the client's "(Provided)" marker on the ones the quest hands over | — | merge `requiredItems` + client `quest-facts.json` |
+| sharable, difficulty bands | **yes** — Quick Facts: Sharable from flag bit 3 (`0x8`), and the red/orange/yellow/green/gray band from the quest level | — | client `flags`, `quest_level` |
+| added in patch | nothing | not provable from one build | KB meta |
 
-The XP and reputation gap was the cheapest win on the whole site and it is closed
-(2026-12-04): the columns existed in the read model and the page did not draw them.
-What is left on this page is all read-model work, not render work. A client quest
-cache does exist on this install — the polestar 1.60.1.70450 snapshot's
-`quests.enUS.json` (Efficient Games, CC BY 4.0) carries `description` on 182 of its
-189 sample quests, `flags` on all 189, `rewards.reputation` on 120, `startItemId` on
-59 and `itemDrops` on 4 — and none of it reaches `r_quest_detail`. That is one build
-job for `wow-sync`, not a page edit.
+The page's render-side gap (XP and reputation) closed on 2026-12-04, and the
+read-model gap closed behind it the same day: `wow-sync/router/scripts/quest_client_facts.py`
+mines the polestar 1.60.1.70450 client cache (Efficient Games, CC BY 4.0) into
+`quest-facts.json` — 2,966 quests, 2,740 descriptions, 9 completion texts, 549 with
+provided items, flags on all of them — and `wow_read_build.py` puts them on
+`r_quest_detail`. Where the client's `objectivesText` disagrees with the merge's
+wording the client wins and the loser is kept in `stale`, which the page names.
+
+Completion text stays sparse for an honest reason: the cache carries the NPC's
+speech only when it is separate from the objective, and it records no turn-in NPC,
+so 9 quests out of 2,966 is the whole truth available. The page draws the block
+only where the column is set.
 
 ## Page types we do not have
 

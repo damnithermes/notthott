@@ -770,6 +770,81 @@ def _quest_gains(document):
     return blocks
 
 
+def _quest_text(text):
+    """Quest prose as one paragraph: the client's `$B$` is its line break."""
+    return " ".join((text or "").replace("$B$", " ").split())
+
+
+def _quest_facts(document):
+    """Quick Facts: the client's sharable flag and the level's difficulty bands.
+
+    Both facts are the client's, not the merge's: `flags` is its recorded quest
+    flags (bit 3 is sharable) and the bands are the quest level's, computed the
+    way Wowhead's Quick Facts prints them. A quest the client cache does not
+    cover draws the bands only — the sharable row is the flag, so it is absent
+    rather than guessed.
+    """
+    facts = document.get("facts") or {}
+    rows = []
+    if facts.get("flags") is not None:
+        rows.append([_cell("Sharable"),
+                     _cell("Sharable" if facts.get("sharable") else "Not sharable")])
+    bands = facts.get("difficulty") or []
+    if bands:
+        rows.append([_cell("Difficulty"),
+                     _cell(", ".join(f"{entry['band']} at {entry['at']}"
+                                     for entry in bands))])
+    if not rows:
+        return []
+    return [{
+        "kind": "section",
+        "title": "Quick Facts",
+        "columns": ["Fact", "Value"],
+        "rows": rows,
+    }]
+
+
+def _quest_client_prose(document):
+    """The client's own quest text: the description and the completion log.
+
+    Most quests have a description and almost none have a completion log, so a
+    missing one is drawn as nothing rather than as a page-sized absence; the
+    footer says which build the client record came from. A quest the client
+    cache does not cover gets neither block.
+    """
+    facts = document.get("facts") or {}
+    blocks = []
+    if facts.get("description"):
+        blocks.append({"kind": "prose", "title": "Description",
+                       "text": _quest_text(facts["description"])})
+    if facts.get("completion_text"):
+        blocks.append({"kind": "prose", "title": "Completion",
+                       "text": _quest_text(facts["completion_text"])})
+    return blocks
+
+
+def _quest_items(document):
+    """The client's "(Provided)" items: objectives the quest also hands over."""
+    facts = document.get("facts") or {}
+    provided = facts.get("provided_items") or []
+    if not provided:
+        return []
+    rows = []
+    for entry in provided:
+        ident = entry.get("id")
+        name = entry.get("name") or ""
+        cell = (_cell(name or f"item {ident}", href=f"/item/{ident}", item_id=ident)
+                if ident else _cell(name))
+        count = f"x{entry['count']}" if entry.get("count") else ""
+        rows.append([cell, _cell("(Provided)"), _cell(count)])
+    return [{
+        "kind": "section",
+        "title": f"Quest items ({len(rows)})",
+        "columns": ["Item", "Marker", "Count"],
+        "rows": rows,
+    }]
+
+
 def quest_page(document):
     """One quest: what it asks for, what it pays, and where it starts.
 
@@ -805,9 +880,18 @@ def quest_page(document):
             ),
         },
     ]
+    blocks.extend(_quest_facts(document))
     if detail.get("objective_text"):
         blocks.append({"kind": "prose", "title": "The objective",
                        "text": detail["objective_text"]})
+    facts = document.get("facts") or {}
+    stale = facts.get("stale") or {}
+    if stale.get("objective_text"):
+        blocks.append({"kind": "notice", "text": (
+            "The campaign merge words this objective differently. The client's "
+            "wording is shown, and the merge's is recorded as stale rather than "
+            "kept: \u201c" + _quest_text(stale["objective_text"]) + "\u201d")})
+    blocks.extend(_quest_client_prose(document))
     objectives = document.get("objectives") or []
     if objectives:
         rows = []
@@ -832,6 +916,7 @@ def quest_page(document):
         blocks.append({"kind": "notice", "text": (
             "No objective is recorded for this quest. The campaign merge does "
             "not cover it, and an objective is not guessed from Classic.")})
+    blocks.extend(_quest_items(document))
     rewards = document.get("rewards") or []
     if rewards:
         blocks.append({
@@ -888,11 +973,25 @@ def _quest_footer(document):
                      "the chain.")
     lines.append("A turn-in fee in money is not recorded in either dataset, so "
                  "this page states no price.")
+    facts = document.get("facts") or {}
+    if facts.get("client_build"):
+        attribution = header.get("client_attribution") \
+            or "Efficient Games, CC BY 4.0"
+        lines.append("Quest text, quest flags and the provided items come from "
+                     f"the client quest cache, build {facts['client_build']} "
+                     f"({attribution}). The client outranks the campaign merge; "
+                     "a merge objective wording it displaced is recorded as "
+                     "stale on the row, and the page quotes it in a notice.")
+        lines.append("A quest item the client marks as provided is an objective "
+                     "item the quest also hands over; a quest's difficulty "
+                     "bands follow the client's own level thresholds.")
+    else:
+        lines.append("The client quest cache has no record for this quest, so "
+                     "this page draws no description, completion text, quest "
+                     "flags or provided items, and no sharable fact.")
     if (document.get("requirements") or {}).get("items"):
         lines.append("A quest item is what the campaign merge records as "
-                     "required to turn in. The client's own \"(Provided)\" "
-                     "marker is not in that column, so this page does not "
-                     "claim the quest hands it to you.")
+                     "required to turn in.")
     if header.get("generated_at"):
         lines.append("Read model built " + header["generated_at"] + ".")
     lines.append("Data from the WoW Forever database. Not affiliated with "

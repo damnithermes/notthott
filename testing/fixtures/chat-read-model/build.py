@@ -35,7 +35,9 @@ CREATE TABLE r_quest_rewards(quest_id INTEGER NOT NULL,item_id INTEGER NOT NULL,
       name TEXT,effect TEXT,built_at TEXT,PRIMARY KEY(quest_id,item_id));
 CREATE TABLE r_quest_detail(quest_id INTEGER PRIMARY KEY,xp INTEGER,repeatable INTEGER,
       objective_text TEXT,required_items TEXT,reputation TEXT,pre TEXT,next TEXT,
-      source TEXT,built_at TEXT);
+      source TEXT,built_at TEXT,
+      description TEXT,completion_text TEXT,flags INTEGER,provided_items TEXT,
+      client_build TEXT,stale TEXT);
 CREATE TABLE read_model_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE VIEW v_items AS SELECT id,name,item_class,quality,sell_price_copper,
       starts_quest,wowhead,source_db,source_table,source_id,built_at FROM r_items;
@@ -213,6 +215,16 @@ QUEST_DETAILS = [
         "pre": [],
         "next": [{"id": 7787, "name": "Rise, Thunderfury!"}],
         "source": ["fixture"],
+        # The client's own quest record. The stale entry is the merge wording
+        # that record displaced, so the page proves it quotes the loser rather
+        # than dropping it.
+        "description": ("Brontus has chewed his way through the Barrens and "
+                        "wants three Tough Jerky before the kodo smell it."),
+        "completion_text": "Hand the jerky over before the kodo smell it.",
+        "flags": 0,
+        "provided_items": [{"id": 117, "count": 3}],
+        "client_build": "1.60.1.71139",
+        "stale": {"objective_text": "Bring the jerkies to Brontus, three of them."},
     },
 ]
 
@@ -321,14 +333,19 @@ def build(path=DB):
         )
         conn.executemany(
             "INSERT INTO r_quest_detail (quest_id, xp, repeatable, objective_text, "
-            "required_items, reputation, pre, next, source, built_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "required_items, reputation, pre, next, source, built_at, description, "
+            "completion_text, flags, provided_items, client_build, stale) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [[row["quest_id"], row["xp"], row["repeatable"], row["objective_text"],
               json.dumps(row["required_items"], sort_keys=True),
               json.dumps(row["reputation"], sort_keys=True),
               json.dumps(row["pre"], sort_keys=True),
               json.dumps(row["next"], sort_keys=True),
-              json.dumps(row["source"], sort_keys=True), BUILT_AT]
+              json.dumps(row["source"], sort_keys=True), BUILT_AT,
+              row.get("description"), row.get("completion_text"), row.get("flags"),
+              json.dumps(row.get("provided_items") or [], sort_keys=True),
+              row.get("client_build"),
+              json.dumps(row["stale"], sort_keys=True) if row.get("stale") else None]
              for row in QUEST_DETAILS],
         )
         # Rewards are derived from the quest-kind source rows, exactly as the
@@ -350,6 +367,9 @@ def build(path=DB):
             [("built_at", BUILT_AT), ("source_db", "fixture"),
              ("source_mtime", "0"), ("source_sha256", "fixture"),
              ("build", "1.60.1.71139"), ("objectives_checked_at", BUILT_AT),
+             ("client_build", "1.60.1.71139"),
+             ("client_attribution", "Data from Efficient Games "
+              "(https://efficient.games), licensed under CC BY 4.0."),
              ("counts", json.dumps(COUNTS, sort_keys=True))],
         )
         conn.commit()

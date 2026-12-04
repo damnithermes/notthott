@@ -38,6 +38,49 @@ OBJECTIVE_LABELS = {
     "event": "Event",
 }
 
+# The client's quest flags carry "sharable" in bit 3. Verified against Wowhead
+# Forever's Quick Facts for quest 2 (flags 0, "Not sharable"), 3373 (32, "Not
+# sharable") and 5501 (8, "Sharable"), 2026-12-04.
+SHARABLE_FLAG = 0x8
+
+# The client's green range: how many levels below the player a quest can be and
+# still con green. Derived from the Forever pages measured on 2026-12-04 — quest
+# 23 (gray at 31), 25 (33), 30 (38), 39 (48) and 55 (66) — and it grows with the
+# player's level, so the band is a function of it, not a constant.
+def _green_range(player_level):
+    return 4 + player_level // 10
+
+
+def difficulty_bands(level, required_level=None):
+    """The levels at which a quest turns red, orange, yellow, green and gray.
+
+    Wowhead prints this row in its Quick Facts from the quest level alone; the
+    colour names are WoWWiki's template (`Difficulty`): red is the earliest
+    level the quest can be taken (its required level), then it turns orange at
+    level-4, yellow at level-2 and green at level+3, and finally gray once the
+    quest is more than the client's green range below the player. Bands below
+    the required level are dropped, which is why a quest requiring 20 and
+    levelling at 23 shows no orange: 19 is unreachable.
+    """
+    if not isinstance(level, int) or level <= 0:
+        return []
+    red = required_level if isinstance(required_level, int) and required_level > 0 \
+        else max(1, level - 5)
+    bands = [("red", red)]
+    orange = level - 4
+    if orange >= red:
+        bands.append(("orange", orange))
+    yellow = level - 2
+    if yellow >= red and yellow > (bands[-1][1] if bands else 0):
+        bands.append(("yellow", yellow))
+    green = level + 3
+    bands.append(("green", green))
+    gray = green
+    while level >= gray - _green_range(gray):
+        gray += 1
+    bands.append(("gray", gray))
+    return [{"band": name, "at": at} for name, at in bands]
+
 
 def connect(path):
     conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
@@ -75,7 +118,8 @@ def _stub(conn, quest_id):
 def _detail(conn, quest_id):
     row = conn.execute(
         "SELECT xp, repeatable, objective_text, required_items, reputation, pre, "
-        "next, source FROM r_quest_detail WHERE quest_id = ?", (quest_id,)
+        "next, source, description, completion_text, flags, provided_items, "
+        "client_build, stale FROM r_quest_detail WHERE quest_id = ?", (quest_id,)
     ).fetchone()
     return dict(row) if row else None
 
@@ -95,6 +139,16 @@ def rewards(conn, quest_id):
     )]
 
 
+def item_names(conn, ids):
+    """id -> name for the read model's own item rows; a miss stays nameless."""
+    wanted = [ident for ident in ids if isinstance(ident, int)]
+    if not wanted:
+        return {}
+    marks = ",".join("?" * len(wanted))
+    return {row["id"]: row["name"] for row in conn.execute(
+        f"SELECT id, name FROM r_items WHERE id IN ({marks})", wanted) if row["name"]}
+
+
 def answer(read_db, quest_id):
     """The quest document, or None when this read model does not have it."""
     path = Path(read_db)
@@ -109,9 +163,13 @@ def answer(read_db, quest_id):
         meta = _meta(conn)
         objectives_rows = objectives(conn, int(quest_id))
         reward_rows = rewards(conn, int(quest_id))
+        provided = _json(detail.get("provided_items"), [])
+        provided_names = item_names(conn, [row.get("id") for row in provided])
         counts = search.counts(conn)
     finally:
         conn.close()
+    for row in provided:
+        row["name"] = provided_names.get(row.get("id")) or ""
     required = _json(detail.get("required_items"), [])
     reputation = _json(detail.get("reputation"), [])
     pre = _json(detail.get("pre"), [])
@@ -135,6 +193,23 @@ def answer(read_db, quest_id):
             "money_recorded": False,
         },
         "chain": {"pre": pre, "next": following},
+        # The client's own quest record. `flags` is the integer the client
+        # stores, `sharable` its bit 3, and `provided_items` the objective items
+        # the quest also hands over — the client's "(Provided)" marker, which
+        # neither the KB nor the merge carries. Every one of them is null or
+        # empty when the client cache has no record for this quest.
+        "facts": {
+            "description": detail.get("description"),
+            "completion_text": detail.get("completion_text"),
+            "flags": detail.get("flags"),
+            "sharable": (None if detail.get("flags") is None
+                         else bool(detail["flags"] & SHARABLE_FLAG)),
+            "provided_items": provided,
+            "client_build": detail.get("client_build"),
+            "stale": _json(detail.get("stale"), {}),
+            "difficulty": difficulty_bands(stub.get("quest_level"),
+                                           stub.get("required_level")),
+        },
         "detail": {
             "repeatable": bool(detail.get("repeatable")),
             "objective_text": detail.get("objective_text"),
@@ -143,6 +218,8 @@ def answer(read_db, quest_id):
         "header": {
             "db": str(path),
             "build": meta.get("build", ""),
+            "client_build": meta.get("client_build", ""),
+            "client_attribution": meta.get("client_attribution", ""),
             "generated_at": meta.get("built_at", ""),
             "content_checked_at": meta.get("objectives_checked_at", ""),
         },

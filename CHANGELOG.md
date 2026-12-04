@@ -11,6 +11,20 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **Client quest facts reach the page: description, completion text, flags and
+  the "(Provided)" marker.** `wow-sync/router/scripts/quest_client_facts.py`
+  mines the polestar 1.60.1.70450 client cache (Efficient Games, CC BY 4.0) into
+  `wow-sync/databases/polestar/data/forever/quest-facts.json` — 2,966 quests,
+  2,740 descriptions, 9 completion texts, 549 with provided items, and the
+  numeric `flags` on all of them — and `wow_read_build.py` puts them on
+  `r_quest_detail` with the client build and attribution in the read model's
+  meta. `quest.py` exposes them as `facts`; `view.py` draws a prose Description,
+  a Completion block only where the column is set, a "Quest items (N)" table
+  marking each provided item "(Provided)", and a Quick Facts table whose
+  Sharable row is flag bit `0x8` and whose red/orange/yellow/green/gray band is
+  computed from the quest level. Where the client's `objectivesText` disagrees
+  with the merge's wording the client wins and the loser is kept in `stale`,
+  which the page names instead of silently preferring one.
 - **"Same model as" on item pages, from the client's appearance tables.** Items
   that share a model are a real discovery path and the client already answers
   it: `ItemModifiedAppearance` → `ItemAppearance` → `ItemDisplayInfo`
