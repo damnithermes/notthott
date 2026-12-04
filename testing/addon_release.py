@@ -438,9 +438,18 @@ def self_test():
             encoding="utf-8")
 
     def drift_version(dst):
+        # Read the version the file actually declares instead of pinning a
+        # literal: a release bump used to make this mutation a no-op, so the
+        # canary silently stopped testing anything.
         p = dst / "HermesAddon" / "Core.lua"
-        p.write_text(re.sub(r'ADDON_VERSION = "[^"]+"', 'ADDON_VERSION = "9.9.9"',
-                            p.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+        text = p.read_text(encoding="utf-8")
+        current = re.search(r'ADDON_VERSION = "([^"]+)"', text)
+        if not current:
+            raise AssertionError("Core.lua no longer declares ADDON_VERSION")
+        bumped = "9.9.9" if current.group(1) != "9.9.9" else "9.9.8"
+        p.write_text(text.replace(current.group(0),
+                                  f'ADDON_VERSION = "{bumped}"', 1),
+                     encoding="utf-8")
 
     def lose_contract(dst):
         (dst / "DUMP-FORMAT.md").write_text("# todo\n", encoding="utf-8")

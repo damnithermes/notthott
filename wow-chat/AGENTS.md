@@ -1,6 +1,6 @@
 # wow-chat — module contract
 
-The Notthott proof of concept: a searchable World of Warcraft database with a
+The Notthott proof of concept: a searchable World of Warcraft: Forever database with a
 chat skin planned on top, and no model anywhere in the loop. Phases 0-2 ship
 the read model, the search page and the item page. Chat is phase 3 and is not
 in this module yet.

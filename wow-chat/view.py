@@ -17,6 +17,7 @@ import re
 import tomllib
 
 import character as character_state
+import credits
 import clientdata
 import renders
 import search
@@ -368,7 +369,7 @@ def search_results(document):
     blocks = [
         {
             "kind": "page",
-            "title": f"Search: {term} — Notthott" if term else "Notthott — World of Warcraft Database",
+            "title": f"Search: {term} — Notthott" if term else "Notthott — World of Warcraft: Forever Database",
             "heading": "",
             "subhead": "",
         },
@@ -2259,6 +2260,96 @@ def about_page(document):
     return blocks
 
 
+# ------------------------------------------------------------ thanks
+
+# The page's prose is Ian's, in a TOML beside the about page's; the names, links
+# and what we owe each one come from the credit ledger's committed projection.
+# Nothing here knows a credit by name — add a row to ATTRIBUTION.md, rebuild the
+# projection, and the page carries it.
+
+THANKS_CONTENT = Path(__file__).resolve().parent / "content" / "thanks.toml"
+
+THANKS_FOOTER = (
+    "Rendered from ATTRIBUTION.md at build time: there is no second copy of "
+    "this list to fall behind.",
+    "No tracking and no third-party script on this page; every link opens the "
+    "work it credits.",
+)
+
+
+def thanks_content(path=None):
+    """The one editable source for the page's prose, checked against the ledger."""
+    source = Path(path) if path is not None else THANKS_CONTENT
+    content = tomllib.loads(source.read_text(encoding="utf-8"))
+    for key in ("title", "subhead", "intro_title", "intro", "closing_title",
+                "closing", "sections"):
+        if key not in content:
+            raise KeyError(f"thanks content is missing {key!r}: {source}")
+    sections = content["sections"]
+    if not isinstance(sections, list) or not sections:
+        raise ValueError(f"thanks content needs a non-empty sections list: {source}")
+    named = tuple(str(section.get("id") or "") for section in sections)
+    if named != credits.SECTIONS:
+        raise ValueError(
+            f"thanks content sections are {named}; the ledger's page sections "
+            f"are {credits.SECTIONS} — the page draws the ledger's, in its order")
+    for section in sections:
+        for key in ("title", "intro"):
+            if not section.get(key):
+                raise KeyError(
+                    f"thanks content section {section.get('id')!r} has no {key}: "
+                    f"{source}")
+    return content
+
+
+def _paragraph(text):
+    """A TOML paragraph as one line: the file wraps, the page does not."""
+    return " ".join(str(text).split())
+
+
+def thanks_page(document):
+    """`/thanks`: the credit ledger, in three sections, with prose around it.
+
+    The document is the committed projection this module renders at build time;
+    the view adds no row, drops none and reorders none. A section the ledger has
+    no rows for is an error, not an empty heading: a credit list that quietly
+    lost a section would look exactly like a section nobody owed.
+    """
+    content = thanks_content()
+    prose = {str(section["id"]): section for section in content["sections"]}
+    sections = document.get("sections") or {}
+    if tuple(sections) != credits.SECTIONS:
+        raise ValueError(
+            f"credits projection sections are {tuple(sections)}; expected "
+            f"{credits.SECTIONS}")
+    blocks: list[dict] = [
+        {
+            "kind": "page",
+            "title": f"{content['title']} — Notthott",
+            "heading": content["title"],
+            "subhead": content["subhead"],
+        },
+        {"kind": "prose", "title": content["intro_title"],
+         "text": _paragraph(content["intro"])},
+    ]
+    for section_id in credits.SECTIONS:
+        rows = sections.get(section_id) or []
+        if not rows:
+            raise ValueError(f"credits projection has no rows for {section_id!r}")
+        blocks.append({
+            "kind": "credits",
+            "title": prose[section_id]["title"],
+            "intro": _paragraph(prose[section_id]["intro"]),
+            "rows": [{"name": row["name"], "href": row["href"],
+                      "note": row["note"], "where": row["where"]}
+                     for row in rows],
+        })
+    blocks.append({"kind": "prose", "title": content["closing_title"],
+                   "text": _paragraph(content["closing"])})
+    blocks.append(_footer_block(THANKS_FOOTER))
+    return blocks
+
+
 def addon_install(document):
     """How to install the addon: the one support question a visit can ask.
 
@@ -2486,7 +2577,7 @@ def not_found(document):
             "kind": "page",
             "title": "Not found — Notthott",
             "heading": "Not found",
-            "subhead": "World of Warcraft Database",
+            "subhead": "World of Warcraft: Forever Database",
         },
         _search_block(""),
         {"kind": "notice", "text": f"No {which} in this database."},
@@ -2500,7 +2591,7 @@ def unavailable(document):
             "kind": "page",
             "title": "Unavailable — Notthott",
             "heading": "Unavailable",
-            "subhead": "World of Warcraft Database",
+            "subhead": "World of Warcraft: Forever Database",
         },
         _search_block(""),
         {"kind": "notice",
@@ -3003,6 +3094,7 @@ SCHEMAS = {
     "ask-menu": ask_menu,
     "chat-page": chat_page,
     "addon-install": addon_install,
+    "thanks-page": thanks_page,
     "about-page": about_page,
     "not-found": not_found,
     "unavailable": unavailable,

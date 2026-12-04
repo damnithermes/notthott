@@ -454,6 +454,38 @@ def _footer(block, out):
     out.append("</footer>")
 
 
+def _credits(block, out):
+    """One section of the credit ledger: a name, what we owe it, where it shows.
+
+    A definition list, because a credit is a term and a debt, not a table row.
+    The names come from the committed projection of `ATTRIBUTION.md`, so this
+    renderer never learns one: it draws the rows it is given, in the order it is
+    given them, and an empty section is the view's error to raise, not a
+    heading this draws over nothing.
+    """
+    out.append('<section class="credits">')
+    out.append(f'<h2>{_esc(block.get("title"))}</h2>')
+    if block.get("intro"):
+        out.append(f'<p class="credits__intro">{_esc(block["intro"])}</p>')
+    out.append('<dl class="credits__list">')
+    for row in block.get("rows") or []:
+        name = _esc(row.get("name"))
+        href = row.get("href")
+        if href:
+            out.append(f'<dt><a href="{_esc(href)}" rel="noopener noreferrer">'
+                       f'{name}</a></dt>')
+        else:
+            out.append(f"<dt>{name}</dt>")
+        out.append("<dd>")
+        if row.get("note"):
+            out.append(f'<span class="credits__note">{_esc(row["note"])}</span>')
+        if row.get("where"):
+            out.append(f'<span class="credits__where">{_esc(row["where"])}</span>')
+        out.append("</dd>")
+    out.append("</dl>")
+    out.append("</section>")
+
+
 def _guide(block, out):
     """A drafted .guide verbatim: its indentation is the step structure."""
     out.append('<section class="prose">')
@@ -471,6 +503,7 @@ RENDERERS = {
     "prose": _prose,
     "steps": _steps,
     "section": _section,
+    "credits": _credits,
     "guide": _guide,
     "item-tooltip": _item_tooltip,
     "chat": _chat,
@@ -542,7 +575,7 @@ def render(blocks, fragment=False, announce=False):
         "</head>\n<body>\n",
         '<header class="site">\n<a class="brand" href="/">'
         '<span class="wordmark">NOTTHOTT</span>'
-        '<span class="tagline">World of Warcraft Database</span></a>\n</header>\n',
+        '<span class="tagline">World of Warcraft: Forever Database</span></a>\n</header>\n',
         '<main class="page">\n',
         _render_block(page) + "\n" if page.get("heading") else "",
         body,

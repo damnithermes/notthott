@@ -126,3 +126,69 @@ main.page {
   .about__headline { font-size: 1.7rem; }
   .about__art { max-width: 260px; }
 }
+
+/* --------------------------------------------------------------- credits */
+
+/* One section of the ledger: a name, the debt under it, and where that debt
+   shows. A definition list, so the name and its two lines stay one row when the
+   column is narrow and stay in the ledger's order at any width. */
+section.credits {
+  margin: 0 0 34px;
+  max-width: 78ch;
+}
+
+section.credits h2 {
+  margin: 0 0 6px;
+}
+
+.credits__intro {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.credits__list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.credits__list dt {
+  margin: 0;
+  padding: 12px 0 0;
+  font-weight: 700;
+}
+
+.credits__list dt a {
+  color: var(--link);
+}
+
+.credits__list dt a:hover,
+.credits__list dt a:focus-visible {
+  color: var(--link-hover);
+}
+
+.credits__list dd {
+  margin: 4px 0 0;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.credits__note,
+.credits__where {
+  display: block;
+  /* A licence terms cell can end in a repository path, and a path is one
+     unbreakable token. Without this the row pushes the page wider than the
+     phone it is read on instead of wrapping inside the column. */
+  overflow-wrap: anywhere;
+}
+
+.credits__note {
+  color: var(--ink);
+}
+
+.credits__where {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+

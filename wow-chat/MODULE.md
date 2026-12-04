@@ -1,6 +1,6 @@
 # wow-chat — module contract
 
-The Notthott proof of concept: a searchable World of Warcraft database with a
+The Notthott proof of concept: a searchable World of Warcraft: Forever database with a
 chat skin planned on top, and no model anywhere in the loop. Search, item pages,
 the character panel and the dump upload ship. The auction routes ship too, and
 they are a dispatcher rather than a planner: `/plan` runs the wow-auction

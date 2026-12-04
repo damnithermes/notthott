@@ -30,6 +30,7 @@ import ask
 import avatars
 import character
 import clientdata
+import credits
 import comments
 import drafted
 import dump
@@ -663,6 +664,28 @@ def addon_install_response():
     return _html(HTTPStatus.OK, _render("addon-install", {}))
 
 
+def thanks_response():
+    """`/thanks`: the credit ledger's human face. No database and no query.
+
+    The document is the projection committed under `data/`, written by
+    `credits.py` when the ledger changed. This route never opens
+    `ATTRIBUTION.md`: a request reads what the build wrote, so the page cannot
+    fail on a file outside this module and cannot disagree with the ledger
+    without the gate going red. A projection missing on a host says so in the
+    page's own vocabulary instead of falling back to the database notice.
+    """
+    try:
+        document = credits.load()
+    except (OSError, ValueError) as error:
+        sys.stderr.write(
+            f"notthott: credits projection unreadable: {type(error).__name__}\n")
+        return unavailable_response(
+            "credit ledger",
+            "The credits projection this page renders is not on this host. "
+            "Nothing is listed here rather than a list that is not the ledger's.")
+    return _html(HTTPStatus.OK, _render("thanks-page", document))
+
+
 def about_response():
     """`/about`: who runs this and why. No database and no request input.
 
@@ -1181,6 +1204,10 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         # Who runs this and why. No database, no query; the portrait is the
         # cache the armory sync fills and the words are one TOML file.
         return about_response()
+    if path == "/thanks":
+        # The credit ledger's human face: the committed projection of
+        # ATTRIBUTION.md, never the ledger at request time.
+        return thanks_response()
     if path == "/about/portrait.png":
         return about_portrait_response()
     if path.startswith("/static/"):
@@ -1422,7 +1449,7 @@ def make_server(host="127.0.0.1", port=8765, read_db=None, kb_db=None, quiet=Fal
 
 def main(argv=None):
     default_read, default_kb = search.default_paths()
-    parser = argparse.ArgumentParser(description="Notthott — a WoW database website.")
+    parser = argparse.ArgumentParser(description="Notthott — a World of Warcraft: Forever database website.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--read-db", default=str(default_read),

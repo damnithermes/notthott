@@ -190,7 +190,7 @@ import traceback
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
-from html import escape as escape_text
+from html import escape as escape_text, unescape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -218,6 +218,7 @@ NO_ICON_ITEM = 19972
 ZERO_PRICE_ITEM = 264908
 PAID_PRICE_ITEM = 258882
 PLAN_GOLDEN = "plan-canary.html"
+THANKS_GOLDEN = "thanks.html"
 # A 1x1 transparent PNG: the gate needs bytes with the right signature and
 # content type, not a character portrait. The real crop is exercised by the
 # wow-sync render script's own checks.
@@ -243,11 +244,11 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "wow-auction-flip-scan/1", "wow-auction-vendor-watch/1",
                     "wow-auction-professions/1",
                     "ask-menu", "chat-page", "addon-install", "about-page",
-                    "not-found", "unavailable")
+                    "thanks-page", "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots",
                  "clientdata", "icons", "renders", "comments", "avatars",
-                 "possession"}
+                 "possession", "credits"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -292,7 +293,8 @@ def _get(port, path):
 class Context:
     def __init__(self, module_dir, fixture, server, view, search, html,
                  character_fixture=None, character=None, dump=None, lua=None,
-                 dump_fixture=None, auction=None, quest=None, ask=None):
+                 dump_fixture=None, auction=None, quest=None, ask=None,
+                 credits=None):
         self.module_dir = module_dir
         self.fixture = fixture
         self.read_db = fixture / "read.db"
@@ -308,6 +310,7 @@ class Context:
         self.auction = auction
         self.quest = quest
         self.ask = ask
+        self.credits = credits
 
 
 # ---------------------------------------------------------------- search
@@ -2599,6 +2602,7 @@ def case_view_completeness(ctx):
             ctx.server, ctx.auction, ctx.server.REPORT_SCRIPT),
         "addon-install": {},
         "about-page": {},
+        "thanks-page": ctx.credits.load(),
         "chat-page": {"turns": [{"line": "item 868",
                                  "blocks": [{"kind": "notice", "text": "gone"}]}],
                       "cap": 20},
@@ -2736,6 +2740,165 @@ def case_about_page(ctx):
             _fail("about-page", why, "missing from static/style.css")
 
 
+# ---------------------------------------------------------------- thanks
+
+# A credit is drawn as `<dt><a href=... rel="noopener noreferrer">name</a></dt>`;
+# the gate reads the page back through that one shape so it compares names and
+# links, not the section's furniture.
+CREDIT_TERM = re.compile(
+    r'<dt><a href="([^"]+)" rel="noopener noreferrer">(.*?)</a></dt>')
+
+
+def _thanks_page_text(ctx):
+    """(status, body) for `/thanks` with both databases absent."""
+    missing = ctx.fixture / "thanks-no-database.db"
+    status, _, body, _ = ctx.server.respond("/thanks", {}, missing, missing)
+    return status, body, missing
+
+
+def _credit_sections(text):
+    """[[(href, name)]] — the page's credit sections, in the order it drew them."""
+    out = []
+    for chunk in text.split('<section class="credits">')[1:]:
+        body = chunk.split("</section>")[0]
+        out.append(CREDIT_TERM.findall(body))
+    return out
+
+
+def case_thanks_page(ctx):
+    """`/thanks`: the ledger's rows, in the ledger's order, from a projection.
+
+    The page needs no database, so it answers with both absent. The committed
+    projection is byte-for-byte what the ledger builds today, which is what
+    makes the page the ledger's human face instead of a second copy of it. The
+    three sections are the ledger's sections in the page's fixed order, and a
+    section's rows are that section's rows in file order: nothing is added,
+    dropped, reordered or said twice. Deleting a row from the ledger changes the
+    page and leaves the rest in order — the canary that gives the first claim
+    teeth. No digit on the page comes from anywhere but the ledger or the prose
+    file, so a count nobody can check cannot appear.
+    """
+    status, body, _missing = _thanks_page_text(ctx)
+    if status != 200:
+        _fail("thanks-page", "200 for /thanks with no database", str(status))
+    text = body.decode("utf-8")
+
+    ledger = ROOT / "ATTRIBUTION.md"
+    projection = ctx.module_dir / "data" / "credits.json"
+    ok, message = ctx.credits.check(projection, ledger)
+    if not ok:
+        _fail("thanks-page", "the committed projection is what the ledger builds",
+              message)
+    document = ctx.credits.load(projection)
+
+    drawn = _credit_sections(text)
+    if len(drawn) != len(ctx.credits.SECTIONS):
+        _fail("thanks-page", f"{len(ctx.credits.SECTIONS)} credit sections",
+              f"{len(drawn)} section(s) on the page")
+    for section_id, rows in zip(ctx.credits.SECTIONS, drawn):
+        expected = [(escape_text(row["href"], quote=True),
+                     escape_text(row["name"], quote=True))
+                    for row in document["sections"][section_id]]
+        if rows != expected:
+            _fail("thanks-page",
+                  f"{section_id!r} draws the ledger's rows in the ledger's order",
+                  f"{rows[:3]}... vs {expected[:3]}...")
+    shown = [name for section in drawn for _href, name in section]
+    if len(shown) != len(set(shown)):
+        _fail("thanks-page", "no credit is drawn twice", str(shown))
+    for name in document.get("not_shown") or []:
+        if escape_text(name, quote=True) in text:
+            _fail("thanks-page", f"{name!r} is ledger-only", "it is on the page")
+
+    # The page is the projection plus the prose file and nothing else: a second
+    # request is the same bytes, and every paragraph in that file is on it.
+    _again_status, again, _ = _thanks_page_text(ctx)
+    if again != body:
+        _fail("thanks-page", "two requests draw the same bytes",
+              "the page moved between requests")
+    content = ctx.view.thanks_content()
+    paragraphs = [content["intro"], content["closing"]]
+    paragraphs += [section["intro"] for section in content["sections"]]
+    for paragraph in paragraphs:
+        line = " ".join(str(paragraph).split())
+        if escape_text(line, quote=True) not in text:
+            _fail("thanks-page", "every paragraph is the prose file's verbatim",
+                  f"missing {line[:70]!r}")
+    closing = " ".join(str(content["closing"]).split()).lower()
+    for needle in ("gap", "question", "case", "refusal"):
+        if needle not in closing:
+            _fail("thanks-page", f"the closing says how to get on it ({needle})",
+                  closing[:200])
+
+    # A number on the page has to be a number the ledger or the prose gave us.
+    prose = " ".join(str(part) for part in
+                     [content["title"], content["subhead"], content["intro_title"],
+                      content["intro"], content["closing_title"], content["closing"]])
+    prose += " ".join(str(section[key]) for section in content["sections"]
+                      for key in ("id", "title", "intro"))
+    allowed = set(re.findall(r"\d+", ledger.read_text(encoding="utf-8")))
+    allowed |= set(re.findall(r"\d+", prose))
+    visible = unescape(re.sub(r"<[^>]+>", " ", text))
+    stray = sorted(set(re.findall(r"\d+", visible)) - allowed)
+    if stray:
+        _fail("thanks-page", "every number on the page is read from the ledger",
+              f"stray {stray}")
+
+    # The canary. Delete one row from a copy of the ledger, build the projection
+    # again, draw the page: the row is gone, the rest keep their order, and the
+    # bytes are not the page we just checked. A page that did not follow the
+    # ledger would be identical here.
+    ledger_text = ledger.read_text(encoding="utf-8")
+    victim = document["sections"]["data"][3]
+    lines = ledger_text.splitlines(keepends=True)
+    kept = [line for line in lines if victim["href"] not in line]
+    if len(kept) != len(lines) - 1:
+        _fail("thanks-page", f"exactly one ledger row names {victim['href']}",
+              f"{len(lines) - len(kept)} row(s)")
+    trimmed_text = "".join(kept)
+    trimmed = ctx.credits.build(trimmed_text)
+    trimmed_page = ctx.html.render(ctx.view.blocks("thanks-page", trimmed))
+    if trimmed_page == text:
+        _fail("thanks-page", "deleting a row from the ledger changes the page",
+              "the page is byte-identical")
+    if escape_text(victim["name"], quote=True) in trimmed_page:
+        _fail("thanks-page", "the deleted row leaves the page", victim["name"])
+    survivors = [row["name"] for row in trimmed["sections"]["data"]]
+    expected_survivors = [row["name"] for row in document["sections"]["data"]
+                          if row["name"] != victim["name"]]
+    if survivors != expected_survivors:
+        _fail("thanks-page", "the rows after the deleted one keep their order",
+              f"{survivors} vs {expected_survivors}")
+
+    # And a ledger edit that was not rebuilt is refused rather than served.
+    with tempfile.TemporaryDirectory(prefix="thanks-stale-") as tmp:
+        stale_ledger = Path(tmp) / "ATTRIBUTION.md"
+        stale_ledger.write_text(trimmed_text, encoding="utf-8")
+        stale_projection = Path(tmp) / "credits.json"
+        stale_projection.write_text(ctx.credits.projection_text(document),
+                                    encoding="utf-8")
+        ok, message = ctx.credits.check(stale_projection, stale_ledger)
+    if ok:
+        _fail("thanks-page", "a stale projection is refused",
+              f"check accepted it: {message}")
+
+
+def case_thanks_golden(ctx):
+    """The page is byte-compared: no clock, no order but the ledger's."""
+    status, body, _missing = _thanks_page_text(ctx)
+    if status != 200:
+        _fail("thanks-golden", "200 for /thanks", str(status))
+    golden_path = ctx.fixture / "golden" / THANKS_GOLDEN
+    if not golden_path.is_file():
+        _fail("thanks-golden", f"a frozen page at {golden_path.name}", "missing")
+    expected = golden_path.read_bytes()
+    if body != expected:
+        _fail("thanks-golden", "byte-identical to the frozen page",
+              f"{len(body)} bytes, sha256 {sha256(body)}; golden "
+              f"{len(expected)} bytes, sha256 {sha256(expected)}",
+              _artifact(body))
+
+
 def case_http_smoke(ctx):
     server = ctx.server.make_server("127.0.0.1", 0, ctx.read_db, ctx.read_db,
                                     quiet=True,
@@ -2748,6 +2911,7 @@ def case_http_smoke(ctx):
             ("/", 200, b"Search"),
             ("/search?q=custodian", 200, b"Ardent Custodian"),
             ("/about", 200, b"About the webmaster"),
+            ("/thanks", 200, b"The data"),
             ("/item/868", 200, b"Dropped by"),
             ("/item/868/tooltip", 200, b"wow-tooltip"),
             ("/quest/868", 200, b"Objectives"),
@@ -3298,6 +3462,9 @@ EXPECTED_MENU_ROWS = (
     ("vendor watch", "vendor watch", "/vendor-watch"),
     ("how do i install the addon", "install the Notthott.bot Addon", "/addon"),
     ("who made this", "who runs this, and why", "/about"),
+    ("who made this possible",
+     "who made this possible, and how does something get on that list",
+     "/thanks"),
     ("upload my dump", "upload a Notthott.bot Addon dump, see your characters",
      "/upload"),
     ("show character ada-lovelace", "professions, reputations, quest log", None),
@@ -4153,6 +4320,8 @@ CANARY_LABELS = (
     "quest-facts-source canary",
     "possession-claim canary",
     "possession-leak canary",
+    "thanks-ledger canary",
+    "thanks-copy canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -4303,6 +4472,8 @@ CASES = (
     ("view-completeness", case_view_completeness),
     ("tooltip", case_tooltip),
     ("about-page", case_about_page),
+    ("thanks-page", case_thanks_page),
+    ("thanks-golden", case_thanks_golden),
     ("http-smoke", case_http_smoke),
     ("unavailable", case_unavailable),
     ("imports", case_imports),
@@ -4371,6 +4542,7 @@ def load_context(module_dir, fixture, character_fixture=None):
         sys.path.insert(0, str(vendor_dir))
     import ask  # noqa: E402
     import character  # noqa: E402
+    import credits  # noqa: E402
     import dump  # noqa: E402
     import lua  # noqa: E402
     import quest  # noqa: E402
@@ -4384,7 +4556,8 @@ def load_context(module_dir, fixture, character_fixture=None):
     auction = plan_fixture.build(server)
     return Context(module_dir, fixture, server, view, search, html_render,
                    character_fixture=character_fixture, character=character,
-                   dump=dump, lua=lua, auction=auction, quest=quest, ask=ask)
+                   dump=dump, lua=lua, auction=auction, quest=quest, ask=ask,
+                   credits=credits)
 
 
 def write_golden(ctx):
@@ -4428,6 +4601,16 @@ def write_golden(ctx):
         print(f"FAIL write-golden: ask status {status}")
         return 1
     path = golden_dir / ASK_GOLDEN
+    path.write_bytes(body)
+    print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
+    # The thanks golden is the ledger's projection drawn as a page: the ledger is
+    # at the repository root and the projection is committed, so the page is the
+    # same bytes on every host.
+    status, body, _missing = _thanks_page_text(ctx)
+    if status != 200:
+        print(f"FAIL write-golden: thanks status {status}")
+        return 1
+    path = golden_dir / THANKS_GOLDEN
     path.write_bytes(body)
     print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
     return 0
@@ -4958,6 +5141,26 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "possession-no-leak")
         failures += expect_red("possession-leak canary", code, output,
                                "possession-no-leak")
+
+        # 33. Stop drawing one ledger section: /thanks must go red, because a
+        #     page that quietly lost the design debts still looks complete.
+        module_copy = tmp / "module-thanksections"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               "    for section_id in credits.SECTIONS:",
+               "    for section_id in credits.SECTIONS[:2]:")
+        code, output = _run_child(module_copy, fixture, "thanks-page")
+        failures += expect_red("thanks-ledger canary", code, output, "thanks-page")
+
+        # 34. Hardcode a name in the view instead of reading the projection: the
+        #     page would then be a second copy of the ledger, so it must go red.
+        module_copy = tmp / "module-thankstext"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '"rows": [{"name": row["name"], "href": row["href"],',
+               '"rows": [{"name": "pfQuest", "href": "https://github.com/shagu/pfQuest",')
+        code, output = _run_child(module_copy, fixture, "thanks-page")
+        failures += expect_red("thanks-copy canary", code, output, "thanks-page")
 
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")

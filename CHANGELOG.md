@@ -125,6 +125,22 @@ reputation table (a state-contract change).
   installs never collide / no key is fine", and `testing/addon_release.py` runs
   the SavedVariables contract in a real Lua interpreter.
 
+- **`/thanks`: the credit ledger with a face.** The new page renders
+  `ATTRIBUTION.md` in three sections — the data, the tools, the design debts —
+  in the order the ledger lists them, with a closing paragraph on how something
+  gets on the list. `wow-chat/credits.py` projects the ledger into the committed
+  `wow-chat/data/credits.json` at build time (`--write`) and refuses a stale
+  projection (`--check`), so `/thanks` reads no file outside the module and
+  cannot drift from the ledger it claims to render. The ledger gains a fifth
+  column naming each row's page section (`data`, `tools`, `design`, or `ledger`
+  for a row recorded and deliberately not shown), `testing/docs_gate.py` refuses
+  a row that names a section the page does not have, and `testing/chat_gates.py`
+  adds `thanks-page` (which rebuilds the projection from the ledger, requires a
+  deleted ledger row to change the page, and refuses a digit the ledger did not
+  give) and `thanks-golden` (byte-compare), plus two planted defects in the
+  self-test. CascLib and cascette-rs join the ledger as the CASC reader's two
+  reference implementations.
+
 - **The Moonbrook Archive.** Item and quest pages now close with a comment
   block from players of a realm that does not exist. It is generated content, so
   it is fenced off: `comments.py` seeds on `(page_kind, page_id, index)` with no

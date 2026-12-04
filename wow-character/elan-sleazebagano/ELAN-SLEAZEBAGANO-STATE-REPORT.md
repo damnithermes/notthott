@@ -1,6 +1,6 @@
 # Elan Sleazebagano — character-state availability report
 
-Retrieved 2026-12-04 from `HermesAddon-40.lua` (dump block `Elan-6796`), captured 2026-12-02 20:54:54Z. All timestamps below are UTC; ET = UTC−5. Character slug: `elan-sleazebagano`, US Forever, Normal ruleset.
+Retrieved 2026-12-04 from `HermesAddon-43.lua` (dump block `Elan-6796`), captured 2026-12-02 20:54:54Z. All timestamps below are UTC; ET = UTC−5. Character slug: `elan-sleazebagano`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
