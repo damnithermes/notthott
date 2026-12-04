@@ -154,6 +154,15 @@ jobs:
           python testing/capability_gate.py --self-test
           python testing/capability_gate.py
 
+      # Demand, not opinion: 62 real player questions, each with its source and
+      # the path an answer has to travel. Integrity and path classification are
+      # enforced here; the tier-1 retrieval score needs the gitignored read
+      # model, so on a fresh checkout it reports SKIP rather than passing.
+      - name: "Question corpus: provenance and a capability path per case"
+        run: |
+          python testing/question_gate.py --self-test
+          python testing/question_gate.py
+
   # Static hygiene scan of a tree that has to run where it lands. Blocking:
   # AGENTS.md makes it a release requirement, and a gate that reports without
   # failing guards nothing (#1). The self-test plants one defect per check and
@@ -172,3 +181,23 @@ jobs:
         run: python testing/portability.py --self-test
       - name: scan the tree
         run: python testing/portability.py
+
+  # The item icons are the game client's art, served for display and never
+  # distributed. They live in a gitignored cache on the server; a checkout has
+  # none. This gate is what keeps a `git add -A` from turning that cache into a
+  # redistribution: it fails on a tracked client-art file and on a checkout
+  # whose .gitignore no longer covers the cache. Its self-test plants one of
+  # each (and a clean tree that must pass), so a scanner that stopped looking
+  # cannot pass by finding nothing.
+  vendor:
+    name: vendor (no client art in version control)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: self-test (planted art must be caught)
+        run: python testing/vendor_gate.py --self-test
+      - name: scan the tracked tree
+        run: python testing/vendor_gate.py

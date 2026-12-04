@@ -34,9 +34,20 @@ DB_DIR = Path("wow-sync") / "databases" / "recipes" / "wow-forever-db"
 
 # Each query reads its text from the read model and its rowid from the
 # contentless index. The inner SELECT is the only thing FTS can answer.
-ITEM_SEARCH_SQL = """
-SELECT r.id AS id, r.name AS name, r.item_class AS item_class,
-       r.quality AS quality
+#
+# The column list is split out because a number typed into the box is not text:
+# the FTS tables index names, so "19019" is a phrase with no token and finds
+# nothing however the name tiers are ordered. An id hit is an exact identity
+# match — the row the player named by number — so it is resolved against the
+# table directly and sorted first inside its own kind, ahead of every name tier.
+# Kinds still rank independently, so an id two kinds share (868 is both an item
+# and a quest in the committed read model) tops both lists; neither kind picks
+# the other's row.
+ITEM_SEARCH_COLUMNS = """r.id AS id, r.name AS name, r.item_class AS item_class,
+       r.quality AS quality"""
+
+ITEM_SEARCH_SQL = ("""
+SELECT """ + ITEM_SEARCH_COLUMNS + """
   FROM (SELECT rowid AS id FROM items_fts
          WHERE items_fts MATCH :match LIMIT :inner_limit) AS hits
   JOIN r_items AS r ON r.id = hits.id
@@ -45,11 +56,19 @@ SELECT r.id AS id, r.name AS name, r.item_class AS item_class,
           (instr(lower(r.name), lower(:term)) = 1) DESC,
           length(r.name), r.name COLLATE NOCASE, r.id
  LIMIT :limit
-"""
+""")
 
-QUEST_SEARCH_SQL = """
-SELECT r.id AS id, r.name AS name, r.quest_level AS quest_level,
-       r.required_level AS required_level, r.faction AS faction, r.zone AS zone
+ITEM_ID_SQL = ("""
+SELECT """ + ITEM_SEARCH_COLUMNS + """
+  FROM r_items AS r
+ WHERE r.id = :id AND r.name IS NOT NULL AND r.name <> ''
+""")
+
+QUEST_SEARCH_COLUMNS = """r.id AS id, r.name AS name, r.quest_level AS quest_level,
+       r.required_level AS required_level, r.faction AS faction, r.zone AS zone"""
+
+QUEST_SEARCH_SQL = ("""
+SELECT """ + QUEST_SEARCH_COLUMNS + """
   FROM (SELECT rowid AS id FROM quests_fts
          WHERE quests_fts MATCH :match LIMIT :inner_limit) AS hits
   JOIN r_quests AS r ON r.id = hits.id
@@ -58,10 +77,18 @@ SELECT r.id AS id, r.name AS name, r.quest_level AS quest_level,
           (instr(lower(r.name), lower(:term)) = 1) DESC,
           length(r.name), r.name COLLATE NOCASE, r.id
  LIMIT :limit
-"""
+""")
 
-NPC_SEARCH_SQL = """
-SELECT r.id AS id, r.name AS name, r.zone AS zone, r.faction AS faction
+QUEST_ID_SQL = ("""
+SELECT """ + QUEST_SEARCH_COLUMNS + """
+  FROM r_quests AS r
+ WHERE r.id = :id AND r.name IS NOT NULL AND r.name <> ''
+""")
+
+NPC_SEARCH_COLUMNS = """r.id AS id, r.name AS name, r.zone AS zone, r.faction AS faction"""
+
+NPC_SEARCH_SQL = ("""
+SELECT """ + NPC_SEARCH_COLUMNS + """
   FROM (SELECT rowid AS id FROM npcs_fts
          WHERE npcs_fts MATCH :match LIMIT :inner_limit) AS hits
   JOIN r_npcs AS r ON r.id = hits.id
@@ -70,7 +97,13 @@ SELECT r.id AS id, r.name AS name, r.zone AS zone, r.faction AS faction
           (instr(lower(r.name), lower(:term)) = 1) DESC,
           length(r.name), r.name COLLATE NOCASE, r.id
  LIMIT :limit
-"""
+""")
+
+NPC_ID_SQL = ("""
+SELECT """ + NPC_SEARCH_COLUMNS + """
+  FROM r_npcs AS r
+ WHERE r.id = :id AND r.name IS NOT NULL AND r.name <> ''
+""")
 
 ITEM_COLUMNS = (
     "id", "name", "quality", "quality_name", "item_level", "required_level",
@@ -114,8 +147,101 @@ def connect(path):
     return conn
 
 
+# Sentences are not names, and FTS matches a phrase. The corpus
+# (lab/chat/question-corpus) measured the cost: "where does cruel barb drop"
+# returned 0 rows while "cruel barb" returned 1. So a query is tried as
+# written, then with the question scaffolding peeled off, then as the longest
+# windows of it — in a fixed order, stopping at the first variant with a hit.
+SCAFFOLD_HEAD = (
+    "where do i ", "where does ", "where can i ", "where is ", "where are ",
+    "where's ", "wheres ", "how do i ", "how do you ", "how much ",
+    "what level ", "what is ", "who sells ", "who drops ", "who has ",
+    "is there ", "can i ", "could i ", "do i ", "does ", "did ",
+    "why is ", "why does ", "tell me ", "i need ", "im looking for ",
+    "i'm looking for ", "anyone know ", "quick question ",
+)
+SCAFFOLD_TAIL = (
+    " drop", " drops", " dropped", " spawn", " spawns", " come from",
+    " comes from", " sell", " sells", " sold", " located", " please", " pls",
+    " thanks", " thank you",
+)
+# A window made only of these is noise ("find the"), not an entity.
+STOPWORDS = frozenset((
+    "a", "an", "and", "any", "are", "at", "be", "can", "come", "did", "do",
+    "does", "entry", "find", "for", "from", "get", "give", "go", "going",
+    "has", "have", "how", "i", "in", "is", "it", "its", "know", "look",
+    "looking", "me", "my", "need", "of", "on", "or", "take", "tell", "that",
+    "the", "this", "to", "turn", "want", "was", "what", "when", "where", "which",
+    "who", "why", "with", "you", "your",
+))
+MAX_WINDOW = 5
+MAX_VARIANTS = 12
+
+
 def normalise(term):
     return " ".join((term or "").split())
+
+
+def strip_scaffold(term):
+    """Peel question scaffolding off a sentence without guessing an entity.
+
+    Case is preserved: a capitalised token is the cheapest evidence that a word
+    is a name ("Sewing Machine"), and the window ranking uses it.
+    """
+    text = normalise(term).rstrip(" ?.!,")
+    changed = True
+    while changed and text:
+        changed = False
+        low = text.lower()
+        for head in SCAFFOLD_HEAD:
+            head = head.strip()
+            if low.startswith(head):
+                text = text[len(head):].strip()
+                changed = True
+                break
+        if changed:
+            continue
+        for tail in SCAFFOLD_TAIL:
+            tail = tail.strip()
+            if low.endswith(tail):
+                text = text[:-len(tail)].strip()
+                changed = True
+                break
+    return normalise(text)
+
+
+def query_variants(term):
+    """Deterministic search order: as written, scaffolding peeled, then windows."""
+    term = normalise(term)
+    seen, out = set(), []
+
+    def add(value):
+        value = normalise(value)
+        if value and value not in seen and len(value) >= MIN_TERM:
+            seen.add(value)
+            out.append(value)
+
+    add(term)
+    stripped = strip_scaffold(term)
+    if stripped.lower() != term.lower():
+        add(stripped)
+    words = stripped.split()
+    windows = []
+    for size in range(min(MAX_WINDOW, len(words)), 0, -1):
+        for start in range(0, len(words) - size + 1):
+            window = words[start:start + size]
+            if all(word.lower().strip(".,:;\'\"?") in STOPWORDS for word in window):
+                continue
+            # A capitalised token past the sentence's first word is a name.
+            caps = sum(1 for index, word in enumerate(window)
+                       if word[:1].isupper() and not (start == 0 and index == 0))
+            windows.append((-caps, -size, start, " ".join(window)))
+    windows.sort()
+    for *_rank, text in windows:
+        if len(out) >= MAX_VARIANTS:
+            break
+        add(text)
+    return out
 
 
 def _phrase(term):
@@ -142,6 +268,49 @@ def _rows(conn, sql, term, limit):
     return [dict(row) for row in cursor.fetchall()]
 
 
+def identity_id(term):
+    """The id a numeric query names, or None.
+
+    Two digits are below MIN_TERM like any other short query, so the box asks
+    for a third character instead of opening every row numbered under 100.
+    ASCII only: ``int()`` accepts other scripts' digits, and an id is a number
+    the game printed, not a codepoint.
+    """
+    if len(term) >= MIN_TERM and term.isascii() and term.isdigit():
+        value = int(term)
+        if value > 0:
+            return value
+    return None
+
+
+def _identity_rows(conn, sql, value):
+    try:
+        cursor = conn.execute(sql, {"id": value})
+    except sqlite3.OperationalError:
+        return []
+    return [dict(row) for row in cursor.fetchall()]
+
+
+def identity(read_conn, term):
+    """Rows addressed by id, one list per kind; empty lists for a text query."""
+    value = identity_id(term)
+    if value is None:
+        return {}
+    return {
+        "items": _identity_rows(read_conn, ITEM_ID_SQL, value),
+        "quests": _identity_rows(read_conn, QUEST_ID_SQL, value),
+        "npcs": _identity_rows(read_conn, NPC_ID_SQL, value),
+    }
+
+
+def _with_identity(address, rows, limit):
+    """The id row first, then every name hit that is a different row."""
+    if not address:
+        return rows[:limit]
+    seen = {row["id"] for row in address}
+    return (address + [row for row in rows if row["id"] not in seen])[:limit]
+
+
 def search(read_conn, term, limit=SEARCH_LIMIT):
     """Search items, quests and NPCs. Returns a document, not a page."""
     term = normalise(term)
@@ -151,12 +320,27 @@ def search(read_conn, term, limit=SEARCH_LIMIT):
         "items": [],
         "quests": [],
         "npcs": [],
+        "matched": "",
     }
     if document["short"]:
         return document
-    document["items"] = _rows(read_conn, ITEM_SEARCH_SQL, term, limit)
-    document["quests"] = _rows(read_conn, QUEST_SEARCH_SQL, term, limit)
-    document["npcs"] = _rows(read_conn, NPC_SEARCH_SQL, term, limit)
+    address = identity(read_conn, term)
+    for variant in query_variants(term):
+        items = _with_identity(address.get("items"),
+                               _rows(read_conn, ITEM_SEARCH_SQL, variant, limit),
+                               limit)
+        quests = _with_identity(address.get("quests"),
+                                _rows(read_conn, QUEST_SEARCH_SQL, variant, limit),
+                                limit)
+        npcs = _with_identity(address.get("npcs"),
+                              _rows(read_conn, NPC_SEARCH_SQL, variant, limit),
+                              limit)
+        if items or quests or npcs:
+            document["items"] = items
+            document["quests"] = quests
+            document["npcs"] = npcs
+            document["matched"] = variant
+            break
     document["total"] = (
         len(document["items"]) + len(document["quests"]) + len(document["npcs"])
     )

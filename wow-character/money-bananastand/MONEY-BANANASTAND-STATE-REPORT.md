@@ -1,6 +1,6 @@
 # Money Bananastand — character-state availability report
 
-Retrieved 2026-12-03 from `HermesAddon-39.lua` (dump block `Money-6796`), captured 2026-12-02 21:12:34Z. All timestamps below are UTC; ET = UTC−5. Character slug: `money-bananastand`, US Forever, Normal ruleset.
+Retrieved 2026-12-04 from `HermesAddon-40.lua` (dump block `Money-6796`), captured 2026-12-02 21:12:34Z. All timestamps below are UTC; ET = UTC−5. Character slug: `money-bananastand`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
@@ -10,6 +10,7 @@ Retrieved 2026-12-03 from `HermesAddon-39.lua` (dump block `Money-6796`), captur
 | Money | 0g 96s 2c (9602 copper) | Dump `character` table | 2026-12-02T21:12:34Z |
 | XP | 540/3600 | Dump `character` table | 2026-12-02T21:12:34Z |
 | Rested | restedXp 4960 | Dump `character` table | 2026-12-02T21:12:34Z |
+| Quest log | 7 open, 0 ready to turn in | Dump `quests` | 2026-12-02T21:12:34Z |
 | Stats | armor 270, health 520, strength 29, agility 31, stamina 29, intellect 28, spirit 21, melee dmg 18–22, dodge 6.1%, parry 4.6%, crit 5.3%, AP 56 | Dump `stats` | 2026-12-02T21:12:34Z |
 | Equipment | 7 slots: id 271669 (name unresolved), id 263410 (name unresolved), id 271672 (name unresolved), id 257257 (name unresolved), id 264908 (name unresolved), id 257277 (name unresolved), id 258882 (name unresolved) | Dump `equipment` | 2026-12-02T21:12:34Z |
 | Professions | Herbalism 3/75, Mining 11/75, First Aid 1/75, Fishing 4/75, Cooking 1/75, Swords 19/30, Two-Handed Swords 1/30, Maces 1/30, Two-Handed Maces 1/30, Daggers 1/30, Bows 1/30, Thrown 1/30, Unarmed 1/30, Defense 21/30 | Dump `professions` | 2026-12-02T21:12:34Z |

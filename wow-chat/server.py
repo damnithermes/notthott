@@ -6,6 +6,8 @@ Routes are thin: each one builds a document, `view.py` maps it to blocks and
 from __future__ import annotations
 
 import argparse
+import contextlib
+import contextvars
 import json
 import os
 import re
@@ -17,18 +19,22 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import NamedTuple
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 import search
 import view
 from render import html as html_render
 
+import ask
 import character
+import clientdata
 import drafted
 import dump
+import icons
 import leveling
 import lua
 import quest
+import renders
 
 MODULE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = MODULE_DIR / "static"
@@ -52,13 +58,18 @@ REPORT_SCRIPT = "auction_report.py"
 FLIPS_SCRIPT = "all_recipe_flips.py"
 FLIP_SCAN_SCRIPT = "wow_blizzard_flip_scan.py"
 VENDOR_SCRIPT = "wow_vendor_watch.py"
+PROFESSIONS_SCRIPT = "profession_economics.py"
 PLAN_SCHEMA = "wow-auction-plan/1"
 REPORT_SCHEMA = "wow-auction-report/1"
 FLIPS_SCHEMA = "wow-auction-flips/1"
 FLIP_SCAN_SCHEMA = "wow-auction-flip-scan/1"
 VENDOR_SCHEMA = "wow-auction-vendor-watch/1"
+PROFESSIONS_SCHEMA = "wow-auction-professions/1"
 DISPATCH_TIMEOUT = 60.0
 BUDGET = re.compile(r"^[0-9]+(\.[0-9]+)?$")
+# One icon per request, named by the client's own file data id. No listing, no
+# archive: the cache is display material, not a distribution channel.
+ICON_PATH = re.compile(r"^(\d{1,10})\.png$")
 
 STATIC_TYPES = {
     "style.css": "text/css; charset=utf-8",
@@ -108,8 +119,27 @@ def _item_document(read_conn, kb_conn, item_id):
     }
 
 
+# The answer region is a property of the request, not of a document: `/ask?q=what
+# next at 43` is answered by the leveling route, and that route draws the same
+# page whoever asked. The ask door sets this for the length of one response, so
+# the page it hands back announces its answer and no route function has to know
+# it was reached through `/ask`. A context, not a module global, because the
+# server answers requests on threads.
+_ANNOUNCING = contextvars.ContextVar("notthott_announcing", default=False)
+
+
+@contextlib.contextmanager
+def _answering():
+    token = _ANNOUNCING.set(True)
+    try:
+        yield
+    finally:
+        _ANNOUNCING.reset(token)
+
+
 def _render(schema_id, document, fragment=False):
-    return html_render.render(view.blocks(schema_id, document), fragment=fragment)
+    return html_render.render(view.blocks(schema_id, document), fragment=fragment,
+                              announce=_ANNOUNCING.get() and not fragment)
 
 
 def _missing(*paths):
@@ -349,6 +379,40 @@ def vendor_response(auction):
                "reported here rather than an undated or guessed one.")
 
 
+def professions_argv(auction, query):
+    """The tokens the profession screen needs: the market, and maybe a pair.
+
+    The visitor may name the professions they are weighing; with none named the
+    engine ranks every profession the recipe index carries. No character is
+    read: a visitor asking what to take has no recipes yet. A name that begins
+    with `-` would be read as an option by the engine's `--professions NAME...`,
+    so it is refused here as argv, not vocabulary.
+    """
+    names = _professions(query)
+    if any(name.startswith("-") for name in names):
+        return None, {
+            "ok": False,
+            "refused": "settings_shape",
+            "detail": "a profession name may not begin with '-': the engine "
+                      "would read it as an option rather than a profession",
+        }
+    argv = market_argv(auction)
+    if names:
+        argv.extend(["--professions", *names])
+    return argv, None
+
+
+def professions_response(query, auction):
+    argv, refusal = professions_argv(auction, query)
+    if refusal is not None:
+        return _html(HTTPStatus.CONFLICT, _render(PROFESSIONS_SCHEMA, refusal))
+    return engine_response(
+        PROFESSIONS_SCRIPT, PROFESSIONS_SCHEMA, argv, auction,
+        out=False, what="profession screen",
+        notice="The profession screen could not read this book. No profession "
+               "is ranked here rather than a stale or invented recommendation.")
+
+
 def _wants_report(query):
     return _first(query, "report").lower() in ("1", "true", "yes", "on")
 
@@ -375,6 +439,10 @@ def item_response(item_id, read_db, kb_db):
                 _render("not-found", {"what": "item", "id": item_id,
                                       "counts": counts, "built_at": built_at}),
             )
+        # What the install itself answers for this id. The page shows it beside
+        # the knowledge base's row, or says why it cannot: a tooltip is a hover
+        # card and does not carry it, so only the page pays for the lookup.
+        document["client"] = clientdata.facts(item_id)
         return _html(HTTPStatus.OK, _render("item-page", document))
 
 
@@ -422,6 +490,43 @@ def upload_form_response():
 def upload_response(body, content_type=""):
     """A visitor's dump, read in memory. Writes nothing; returns a page."""
     return document_response(dump.plan(body, content_type))
+
+
+def addon_install_response():
+    """`/addon`: how to install the addon. No database, no state, no input.
+
+    The page is the same bytes for every visitor, so it takes no query and
+    reads no file: the procedure is a copy of the addon's README held in
+    `view.py`, because this module may not read a neighbour's `router/`.
+    """
+    return _html(HTTPStatus.OK, _render("addon-install", {}))
+
+
+def about_response():
+    """`/about`: who runs this and why. No database and no request input.
+
+    The words are `wow-chat/content/about.toml`; the portrait is the cached
+    render the armory sync wrote. Neither is a query, so the page is the same
+    bytes for every visitor on a host whose sync has run.
+    """
+    return _html(HTTPStatus.OK, _render("about-page", {}))
+
+
+def about_portrait_response():
+    """The cached cropped render as a PNG, or a named 404.
+
+    The page only points at this route when the cache exists; the 404 is for a
+    stale link or a curious visitor, and it says what is missing rather than
+    drawing a broken box.
+    """
+    content = view.about_content()
+    slug = content.get("character") or ""
+    data = renders.png(slug)
+    if data is None:
+        return _plain(HTTPStatus.NOT_FOUND,
+                      f"no cached armory render for {slug or 'the about page'}\n")
+    return Response(HTTPStatus.OK, "image/png", data,
+                    {"Cache-Control": "public, max-age=300"})
 
 
 def quest_response(quest_id, read_db):
@@ -556,6 +661,136 @@ def turnins_response(query):
     return _html(HTTPStatus.OK, _render("quest-endpoints", document))
 
 
+PLACEHOLDER = re.compile(r"\{(\w+)\}")
+
+
+def _ask_href(entry, slots):
+    """The URL an intent entry names, or "" while a slot is still unknown."""
+    intent = ask.BY_NAME.get(entry.get("name") or "")
+    if intent is None:
+        return ""
+    probe = ask.Result("matched", intent.name,
+                       {key: value for key, value in slots.items()
+                        if key in intent.slots}, (), "")
+    target = ask_target(probe)
+    if target is None:
+        return ""
+    path, pairs = target
+    return path + (f"?{urlencode(pairs)}" if pairs else "")
+
+
+def ask_target(result):
+    """The route a matched line names, filled from its slots, or None.
+
+    `ask.py` owns the intent table and its route templates; this is where one
+    becomes a URL, because this file is the only file that knows a URL. A slot
+    the visitor did not say is neither filled nor guessed: a route whose path
+    needs it cannot be reached without inventing a value, so the target is None
+    and the menu asks for the field by name instead. A slot the route string
+    omits but the contract takes (`budget_g`, `faction`) travels as its own
+    query key when the visitor said it, because dropping it would price the
+    request against the operator's default purse.
+    """
+    intent = ask.BY_NAME.get(result.intent or "")
+    if intent is None or not intent.route or result.missing:
+        return None
+    values = {name: str(value) for name, value in result.slots.items()}
+
+    def fill(text):
+        return PLACEHOLDER.sub(
+            lambda match: quote(values[match.group(1)], safe=""), text)
+
+    path, _, query_text = intent.route.partition("?")
+    pairs = []
+    for part in (query_text.split("&") if query_text else ()):
+        key, _, value = part.partition("=")
+        placeholder = PLACEHOLDER.fullmatch(value or "")
+        if placeholder is not None:
+            # A placeholder-valued key is a slot, and the slot is named by the
+            # key the route reads: `?character={slug}` takes the character's
+            # slug, so the value comes from `character`, not from a key called
+            # `slug` that no intent declares. Reading the placeholder's own
+            # name dropped `open_quests` on the floor with a KeyError.
+            pairs.append((key, values[key]))
+        else:
+            pairs.append((key, value))
+    listed = {key for key, _ in pairs}
+    for name in intent.optional:
+        if name in values and name not in listed:
+            pairs.append((name, values[name]))
+    return fill(path), pairs
+
+
+def ask_menu_document(result):
+    """The reply document `/ask` draws, with the URLs only this file knows.
+
+    `ask.to_document` is the meaning: the table's own words, the field the
+    route is missing, the candidates a tie fits, the slots already given. This
+    adds the two things that need a URL — the route each entry names, and the
+    search that turns a name into an id — and nothing else.
+    """
+    document = ask.to_document(result)
+    for entry in ([document["intent"]] if document["intent"] else []
+                  ) + document["candidates"] + document["intents"]:
+        entry["href"] = _ask_href(entry, entry.get("slots") or {})
+    if result.ambiguous:
+        document["search"] = {
+            "text": f"search for \u201c{result.text}\u201d",
+            "href": "/search?q=" + quote(result.text, safe=""),
+            "capability": ask.BY_NAME["search"].capability,
+        }
+    return document
+
+
+def _carried_turn(query):
+    """The turn a reply page handed forward, as the document `ask.resume` reads.
+
+    The page is stateless, so the carry is two form fields — the intent the page
+    asked about and the slots already given — not a session. It is untrusted
+    input like everything else: `ask.resume` keeps only the intent's own slots
+    and drops a value the route would refuse.
+    """
+    name = _first(query, "intent")
+    if not name:
+        return None
+    slots = {}
+    raw = _first(query, "slots")
+    if raw:
+        try:
+            slots = json.loads(raw)
+        except ValueError:
+            return None
+    if not isinstance(slots, dict):
+        return None
+    return {"status": "matched", "intent": {"name": name}, "slots": slots}
+
+
+def ask_response(query, read_db, kb_db, character_dir=None, auction=None):
+    """`/ask`: a line of text, answered by the route that already answers it.
+
+    The dispatch is the answer. A matched line whose slots are all present is
+    re-routed through `_route` with the intent's own route and values, so
+    `/ask?q=what next at 43` and `/plan/leveling?level=43` are not two documents
+    that agree — they are one document, served through two doors. A line that
+    matches nothing, fits two intents, or names an intent without the field its
+    route takes is the `ask-menu` page; nothing is guessed to avoid it.
+
+    A reply page hands the turn forward in two hidden fields, so the second
+    line ("43") completes the question instead of starting over.
+
+    Both answers are drawn inside the page's status region: the line a visitor
+    typed is the question, and the page that comes back is the answer to it.
+    """
+    result = ask.resume(_carried_turn(query), _first(query, "q"))
+    target = ask_target(result)
+    with _answering():
+        if target is not None:
+            path, pairs = target
+            return _route(path, parse_qs(urlencode(pairs), keep_blank_values=True),
+                          read_db, kb_db, character_dir, auction=auction)
+        return _html(HTTPStatus.OK, _render("ask-menu", ask_menu_document(result)))
+
+
 def static_response(name):
     content_type = STATIC_TYPES.get(name)
     if content_type is None:
@@ -565,6 +800,31 @@ def static_response(name):
         return _plain(HTTPStatus.NOT_FOUND, "not found\n")
     return Response(HTTPStatus.OK, content_type, path.read_bytes(),
                     {"Cache-Control": "public, max-age=300"})
+
+
+def icon_response(name):
+    """One item icon from the client, or a named placeholder for one we lack.
+
+    The route is `/icon/<fdid>.png` and reads the extraction cache only. A
+    missing icon is a 200 with a placeholder tile, because a broken image in the
+    middle of an item card tells a visitor nothing; the tile says which file id
+    is missing and the page's own text says why. Served bytes are immutable —
+    the client's art for an fdid never changes — while a placeholder is
+    `no-store` so it upgrades the moment the extractor catches up.
+    """
+    match = ICON_PATH.match(name)
+    fdid = int(match.group(1)) if match else 0
+    if fdid <= 0:
+        # `/icon/`, `/icon/135349.png/extra`, a negative or a non-number: there
+        # is nothing here to serve, and no directory to list.
+        return _plain(HTTPStatus.NOT_FOUND, "not found\n")
+    data = icons.png(fdid)
+    if data is None:
+        return Response(HTTPStatus.OK, "image/svg+xml", icons.placeholder(fdid),
+                        {"Cache-Control": "no-store", "X-Icon-Status": "missing"})
+    return Response(HTTPStatus.OK, "image/png", data,
+                    {"Cache-Control": "public, max-age=31536000, immutable",
+                     "X-Icon-Status": "served"})
 
 
 def _parse_id(raw):
@@ -582,6 +842,11 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
     if path == "/search":
         terms = query.get("q") or [""]
         return search_response(terms[0], read_db, kb_db)
+    if path == "/ask":
+        # A line of text. The answer is the route that already answers it, so
+        # this door cannot drift from the page behind it; only a line that
+        # resolves to no single answer gets a document of its own.
+        return ask_response(query, read_db, kb_db, character_dir, auction)
     if path == "/healthz":
         return _plain(HTTPStatus.OK, "ok\n")
     if path == "/plan":
@@ -602,13 +867,32 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         # The book against vendor prices. Vendor stock is finite and the price
         # file carries its own age; the page refuses rather than guesses.
         return vendor_response(auction or default_auction())
+    if path == "/professions":
+        # Which professions the book pays, market-wide. The visitor may name
+        # the pair they are weighing; no character is read. The page states the
+        # power-ranking refusal on the same page as the gold table.
+        return professions_response(query, auction or default_auction())
     if path == "/upload":
         # No database, no state folder: the dump is the whole request.
         if method == "POST":
             return upload_response(body, content_type)
         return upload_form_response()
+    if path == "/addon":
+        # The one support question about our own tool: a fixed page, reached
+        # directly and through `/ask`, with no database behind it.
+        return addon_install_response()
+    if path == "/about":
+        # Who runs this and why. No database, no query; the portrait is the
+        # cache the armory sync fills and the words are one TOML file.
+        return about_response()
+    if path == "/about/portrait.png":
+        return about_portrait_response()
     if path.startswith("/static/"):
         return static_response(path[len("/static/"):])
+    if path.startswith("/icon/"):
+        # The client's item art by file data id. One id per request; the page
+        # links to it, nothing enumerates the cache.
+        return icon_response(path[len("/icon/"):])
     if path == "/plan" or path == "/plan/":
         return _html(HTTPStatus.NOT_FOUND,
                      _render("not-found", {"what": "page", "id": None,

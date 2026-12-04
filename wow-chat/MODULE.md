@@ -5,8 +5,11 @@ chat skin planned on top, and no model anywhere in the loop. Search, item pages,
 the character panel and the dump upload ship. The auction routes ship too, and
 they are a dispatcher rather than a planner: `/plan` runs the wow-auction
 planner, `/flips`, `/flip-scan` and `/vendor-watch` run its screens, and the
-page draws the document each prints. The intent layer (free-text to
-`(intent, slots)`) is still phase 3 and is not in this module yet.
+page draws the document each prints. The intent layer ships as `ask.py`
+(free-text to `(intent, slots)`), and `/ask` serves a line of text by re-routing
+it through the route that already answers it: a matched answer is that page's
+document and blocks, not a second rendering. What `/ask` draws itself is the
+menu, as a form with a label and an answer region.
 
 > Repository policy asks every module for an `AGENTS.md`. This file is that
 > contract under a non-protected name: the AGENTS.md write is blocked by the
@@ -41,6 +44,22 @@ page draws the document each prints. The intent layer (free-text to
   the engine's exit 3 into a page naming the code.
 - `lua.py` — the bounded Lua table-literal reader behind `/upload`: no `eval`,
   no interpreter, every cap enforced while reading.
+- `clientdata.py` — what the game client itself answers about one item: quality,
+  item level, vendor prices and the icon file id, read by running `wow-sync`'s
+  documented resolver CLI (`client_items.py --document`) as a subprocess, argv
+  only. Three answers stay apart — `resolved`, `unknown` (the table was read and
+  has no row for the id) and `unavailable` (this host could not read the table)
+  — because the last two are different facts and never share a sentence.
+  A zero vendor price is not a price: the table stores 0 for "a vendor will not
+  take this" (sell) and for "no vendor sells it" (buy), so the page omits the
+  vendor line instead of quoting `0c`, the same rule `ah_contract.vendor_block`
+  applies (`wow-auction/AH-CONTRACT.md`, "0 means no price").
+- `icons.py` — the client's item art, read from the extraction cache that
+  `wow-sync/router/scripts/client_icons.py` fills on the server. Standard
+  library only: it lists the newest build's `icons/` directory, answers one
+  `.png`'s bytes, and draws a named placeholder tile for an id the cache does
+  not hold. The cache is gitignored Blizzard art, served for display; this file
+  never lists it to a visitor and never falls back to another item's picture.
 - `dump.py` — a visitor's dump read as data: body cap, form part, character
   plan. It writes nothing and keeps nothing.
 - `leveling.py` — dispatch to the `wow-leveling` CLIs (`gps/forge_plan.py`,
@@ -54,6 +73,62 @@ page draws the document each prints. The intent layer (free-text to
   absolute `guide_files` paths. A missing folder refuses by the host dependency
   that blocks a draft (`node_missing`, `polestar_missing`) before it says the
   job has not run (`guide_not_drafted`).
+- `ask.py` — the intent layer: `parse(line)` gives one intent and its slots, an
+  explicit ambiguity, or the menu. The intent table is `CAPABILITIES.md`'s
+  shipped rows (name, slots, the route that answers each); templates are ordered
+  and deterministic, stdlib only, no model and no clock. `audit_manifest` fails
+  when the table and the manifest drift — including when the `/ask` surface row
+  is missing, because that row is the door and every answer travels through it.
+  `chat_gates.py` runs it. `to_document(result)` is the refusal page's meaning —
+  the table's words, the field a route still needs, the candidates a tie fits —
+  and `resume(document, line)` completes the intent a reply page carried, so a
+  second line is the value and not a fresh question.
+  A line is only an item/quest candidate when it reads as a name on its face: no
+  scaffolding word (`professions`, `respec`, `layer`, `install`, `addon`,
+  `quest`, `level` — the intent table's own vocabulary) and no question opener
+  (`do`, `how`, `can i`, `the`). Anything else is the menu. A false ambiguity is
+  worse than a menu: it offers two pages, one of them invented, and dispatches
+  on the visitor's answer. Quoting a line (`"the deadmines"`) is how a visitor
+  says it is a name, and overrules the opener but not a scaffolding word.
+- `slots.py` — what a slot value means. `ask.py` decides which capability a line
+  names; this decides what its slots hold, which is where a chat surface starts
+  lying. A level needs a cue (`at`, `level`, `lvl`), is 1-60, and is never a gold
+  amount; a character token is folded to the route's slug shape and may carry a
+  numeric discriminator; a realm may contain spaces when the line says the word;
+  a profession is one the recipe database carries (the list is recorded in
+  `testing/fixtures/chat-intent-corpus/professions.json` and checked against the
+  live `recipes` table) and a phrase that half-matches fills nothing. `budget_g`
+  and `faction` are optional slots `CHAT-CONTRACT.md` names and the route string
+  omits. `ask.py` fills them only for the slots the chosen intent declares.
+- `/ask` — `server.ask_response()`. A line that resolves to one intent with all
+  its slots is re-routed through `_route` with that intent's own route, so
+  `/ask?q=what next at 43` and `/plan/leveling?level=43` are one document served
+  through two doors. A line that matches nothing, fits two intents, or omits a
+  slot its route takes is the `ask-menu` document — the only page `/ask` draws,
+  and three states drawn apart: the menu is the manifest's shipped answers, a
+  tie is its candidates plus the search that turns a name into an id, and a
+  missing field is that field with the form carrying `intent` and `slots` so the
+  next line completes the question. That page is the form a visitor types
+  into: one visible label, a GET to `/ask` so the URL is the shareable state
+  and no JavaScript is involved, and an answer drawn inside a `role="status"`
+  region so it is announced. The search page links to it, so the menu is a
+  page a visit can choose, not only a place a miss lands.
+- `/addon` — `server.addon_install_response()`. The one ask that is support for
+  our own tool rather than a fact about the game: the page is the addon's README
+  install steps — close the game, copy `HermesAddon` to
+  `_forever_/Interface/AddOns/HermesAddon`, enable it at character select, run
+  `/notthott`, upload the SavedVariables file — copied into `view.py` because
+  the boundary forbids reading a neighbour's `router/` on a request.
+  `chat_gates.py` (`ask-addon`) holds the copy to the README's facts and their
+  order, so the page cannot drift from the procedure it names.
+- `/about` — `server.about_response()`. Who runs this and why: the operator's
+  own words from `content/about.toml`, shown verbatim, beside the armory's
+  full-body render. The portrait is the cropped cache the hourly armory sync
+  writes (`wow-sync/router/scripts/character_render.py` crops the transparent
+  canvas, `renders.py` reads it); the nameplate's level, race and class come
+  from the armory snapshot rather than the copy, so the plate cannot disagree
+  with the render. No database is read, and a host with no cache says the
+  portrait is not cached instead of drawing a broken frame.
 - `CAPABILITIES.md` — every capability a visit can reach, with its schema id,
   route and honest status. `testing/capability_gate.py` is why it stays true.
 - `static/` — CSS and the hover tooltip.
@@ -73,18 +148,26 @@ at request time, and never writes a `wow-character/` folder — the importer in
   `imports` gate parses every file and fails on anything outside the standard
   library and this module.
 - **No model in the loop.** An unmatched question is a menu, never a guess.
-  The search box and the plan form are the whole interaction; nothing here asks
-  a model what a page should say.
+  `/ask` picks one intent from an ordered template table or offers the menu;
+  nothing here asks a model what a page should say, and nothing invents a slot
+  value to reach a route.
 - **Presentation is renderer-neutral.** Search and jobs return documents; the
   view layer maps a schema id to blocks; a renderer draws blocks. No query
   learns what a page looks like.
 - **A neighbour is a contract, not an import.** `/plan` runs
   `wow-auction/router/scripts/auction_plan.py` as a subprocess and reads its
-  JSON and exit codes. It is the only cross-module reach in this tree, and
-  `testing/portability.py` allowlists exactly that file and exactly that module.
+  JSON and exit codes; the leveling routes run the `wow-leveling` tools the same
+  way; the item page runs `wow-sync`'s `client_items.py` for the client's own
+  answer. `testing/portability.py` allowlists the path literals that name those
+  entry points, and exempts a file that starts a process and opens nothing —
+  the contract is the runner's JSON and exit codes, never its files.
 - **Determinism.** Pages carry no clock, no random ordering, no set iteration.
-  Search order is exact match, then prefix, then length, then name, then id. The
-  golden item page and the golden plan page are byte-compared on every run.
+  Search order is exact match, then prefix, then length, then name, then id. A
+  pure number is tried as an id before those name tiers: an id hit is an exact
+  identity match, so it sorts first inside its own kind, and items, quests and
+  NPCs stay ranked independently — an id two kinds share (868 is an item and a
+  quest) is returned by both lists rather than one kind silently claiming it.
+  The golden item page and the golden plan page are byte-compared on every run.
 - **Untrusted input is data, never code.** A dump arrives from a stranger's
   browser. The reader has no `eval`/`compile`/`lupa`, the request path opens no
   file for writing, and every cap (body, characters, depth, values, time) is
@@ -105,6 +188,7 @@ python3 wow-chat/server.py --port 8765
 # http://127.0.0.1:8765/flips?character=douglas-falcon&race=Human&professions=Alchemy,Enchanting
 # http://127.0.0.1:8765/flip-scan
 # http://127.0.0.1:8765/vendor-watch
+# http://127.0.0.1:8765/ask?q=what next at 43
 ```
 
 No install step, no build system, no dependency file.
@@ -119,6 +203,7 @@ python3 testing/chat_gates.py                 # all cases, then the fingerprint
 python3 testing/chat_gates.py --self-test     # every planted defect must fail
 python3 testing/chat_gates.py --live          # additionally searches the live DB
 python3 testing/chat_gates.py --write-golden  # deliberate golden change only
+python3 wow-chat/ask.py --self-test           # intent table vs manifest, then its canaries
 ```
 
 The plan and screen cases need no live auction cache or game client:

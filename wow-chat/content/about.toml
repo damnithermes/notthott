@@ -1,0 +1,29 @@
+# The about page's words. Ian owns this file: edit the strings, not Python.
+#
+# The prose is shown verbatim. The nameplate's name and the "US-Forever" label
+# come from here too; its level, race and class are read from the armory
+# snapshot for `character`, because a hardcoded level beside a render that says
+# it is kept in sync is the one joke on the page that would not land.
+
+character = "douglas-falcon"
+kicker = "About the webmaster"
+headline = "I got tired of a million Wowhead searches."
+nameplate = "Douglas Falcon"
+realm_label = "US-Forever"
+sync = "render kept in sync with the armory · refreshed hourly"
+
+paragraphs = [
+  "My name is Ian. I'm a mage main, Human/US. I started this project as a way to answer WoW questions I had without having to run a million Wowhead searches.",
+  "I want this to be a tool for the community, so I welcome feedback and if I am no longer able to maintain the project, I hope that the mantle is taken up by someone else.",
+  "Every answer the site gives is deterministic. There is no model in the loop, which means when it tells you a sword drops from Baron Geddon, that came from a record you can check — not from something that sounded confident.",
+]
+
+signature = "— Ian"
+
+[[links]]
+text = "Douglas Falcon on the armory"
+href = "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/douglas-falcon"
+
+[[links]]
+text = "github.com/damnithermes/notthott"
+href = "https://github.com/damnithermes/notthott"

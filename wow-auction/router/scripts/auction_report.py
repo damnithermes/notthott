@@ -168,12 +168,18 @@ def compose(cfg, snap, plan_doc):
     professions = snap["sources"]["professions"]
     totals = plan_doc["totals"]
     liquidity = {}
+    # One client-table call for every sale row this report quotes a vendor price
+    # on, instead of one call per row.
+    ah_contract.vendor_prefetch({int(key) for key in plan_doc["sales"]})
     for key, sale in plan_doc["sales"].items():
         block = liquidity_window(snap.offers.get(int(key), []), cut)
         if block is None:
             continue
         block["item_id"] = int(key)
         block["name"] = sale["name"]
+        vendor = ah_contract.vendor_block(int(key))
+        if vendor is not None:
+            block["vendor"] = vendor
         liquidity[key] = block
 
     crafts = plan_doc["crafts"]

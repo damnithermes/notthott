@@ -1,6 +1,6 @@
 # Internal Cooldown — character-state availability report
 
-Retrieved 2026-12-03 from `HermesAddon-39.lua` (dump block `Internal-6796`), captured 2026-12-02 20:57:38Z. All timestamps below are UTC; ET = UTC−5. Character slug: `internal-cooldown`, US Forever, Normal ruleset.
+Retrieved 2026-12-04 from `HermesAddon-40.lua` (dump block `Internal-6796`), captured 2026-12-02 20:57:38Z. All timestamps below are UTC; ET = UTC−5. Character slug: `internal-cooldown`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
@@ -10,6 +10,7 @@ Retrieved 2026-12-03 from `HermesAddon-39.lua` (dump block `Internal-6796`), cap
 | Money | 0g 0s 0c (0 copper) | Dump `character` table | 2026-12-02T20:57:38Z |
 | XP | 180/900 | Dump `character` table | 2026-12-02T20:57:38Z |
 | Rested | restedXp 380 | Dump `character` table | 2026-12-02T20:57:38Z |
+| Quest log | 3 open, 0 ready to turn in | Dump `quests` | 2026-12-02T20:57:38Z |
 | Stats | armor 142, health 504, strength 35, agility 20, stamina 30, intellect 28, spirit 27, melee dmg 8.3–10.3, dodge 4.6%, parry 0%, crit 4.6%, AP 54 | Dump `stats` | 2026-12-02T20:57:38Z |
 | Equipment | 3 slots: Primitive Mantle, Primitive Kilt, Worn Mace | Dump `equipment` | 2026-12-02T20:57:38Z |
 | Professions | Maces 1/10, Staves 1/10, Unarmed 1/10, Defense 1/10 | Dump `professions` | 2026-12-02T20:57:38Z |

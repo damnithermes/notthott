@@ -26,7 +26,59 @@ TMP = OUT.with_suffix('.db.tmp')
 # Objectives, required items, reputation and the chain are not in the KB: they
 # come from the pfquest / questie-forever merge. It is a second dataset with its
 # own age, so it is stamped separately and named on the page.
+#
+# The merge also carries 2,024 quests the KB never had (the KB is a strict
+# subset: `wow-sync/router/recipes/quest-id-triage.md`). Those rows are added to
+# r_quests here, stamped `source_db = quests.json` — never as a KB row the KB
+# never held.
 QUESTS_JSON = REPO_ROOT / 'wow-sync/databases/polestar/data/forever/quests.json'
+# Polestar's Forever snapshot also carries the names behind a giver id, and the
+# addon DB carries the start/end links the merge leaves empty. Reading either
+# from wow-leveling would reach into a neighbour module, so `quest_entities.py`
+# copies exactly those facts into this module's polestar data folder, with each
+# input hashed. It is a name and giver authority only; the quest row itself
+# still comes from the KB or the merge, and both are stamped.
+QUEST_ENTITIES = (REPO_ROOT / 'wow-sync/databases/polestar/data/forever'
+                  / 'quest-entities.json')
+
+# A placeholder title is not content. The merge carries 126 of them; they must
+# never gain a page, because a page titled `<NYI> ...` would look like coverage.
+# `<TEST>` is the 126th: id 241, "<TEST> HEY MISTER WILSON!".
+PLACEHOLDER_MARKERS = ('<unused>', '<nyi>', '<txt>', '[deprecated]', '<test>')
+PLACEHOLDER_PHRASES = ('do not use',)
+
+
+def placeholder_title(title):
+    """True when the title is a marker, deprecated stub or test row.
+
+    Matching is on the marker anywhere in the title: the merge writes
+    `<NYI> <TXT> ...` and `<UNUSED>Infused Bandages` as well as bare markers.
+    """
+    low = (title or '').strip().lower()
+    return (any(marker in low for marker in PLACEHOLDER_MARKERS)
+            or any(phrase in low for phrase in PLACEHOLDER_PHRASES))
+
+
+def _load_entities():
+    """(names, links) from the committed index; empty when it is absent."""
+    if not QUEST_ENTITIES.is_file():
+        return {'npc': {}, 'object': {}, 'item': {}}, {}
+    document = json.loads(QUEST_ENTITIES.read_text(encoding='utf-8'))
+    names = {kind: {int(ident): name for ident, name in found.items()}
+             for kind, found in (document.get('names') or {}).items()}
+    links = {int(quest_id): entry
+             for quest_id, entry in (document.get('links') or {}).items()}
+    return names, links
+
+
+def _resolved_names(entries, kind, maps):
+    """Comma-joined names for one start/end kind, or None when none resolve."""
+    names = []
+    for entry in entries or []:
+        name = maps.get(kind, {}).get(int(entry))
+        if name and name not in names:
+            names.append(name)
+    return ', '.join(names) or None
 
 
 def sha(path):
@@ -38,30 +90,120 @@ def sha(path):
 
 
 def _load_quests(dst, src, built):
-    """Objectives, requirements and the chain from the addon merge.
+    """Union the campaign merge into r_quests, then its detail and objectives.
 
-    The campaign merge carries what the client export does not: objective
-    counts, required items, reputation, and the chain. Names are resolved
-    against the KB here so a page never prints a bare id. A missing file is a
-    named absence in the build meta, not a silent empty page.
+    The KB is a strict subset of the merge. A quest the KB never held keeps
+    `source_db = quests.json` on its r_quests row, so the page can say where it
+    came from; objectives, required items, reputation and the chain are stamped
+    with the merge's own age. Giver and ender names are resolved against the KB
+    first, then Polestar's Forever DB, because the custom-band ids are absent
+    from both the KB and the client export.
+
+    A missing file is a named absence in the build meta, not a silent empty
+    page. Placeholder titles (`<UNUSED>`, `<NYI>`, `<TXT>`, `[DEPRECATED]`,
+    `<TEST>`, "do not use") never become r_quests rows: they are not content.
     """
     meta = {'quests_json': str(QUESTS_JSON), 'quests_json_mtime': '0',
-            'objectives_checked_at': '', 'quests_objectives': '0'}
+            'quests_json_sha256': '', 'quests_json_rows': '0',
+            'quests_json_placeholders': '0', 'objectives_checked_at': '',
+            'quests_objectives': '0', 'quest_entities': str(QUEST_ENTITIES),
+            'quest_entities_mtime': '0', 'quest_entities_sha256': '',
+            'quest_entities_starters': '0'}
+    if QUEST_ENTITIES.is_file():
+        stamp = QUEST_ENTITIES.stat().st_mtime
+        meta['quest_entities_mtime'] = repr(stamp)
+        meta['quest_entities_sha256'] = sha(QUEST_ENTITIES)
     if not QUESTS_JSON.is_file():
         return meta
     mtime = QUESTS_JSON.stat().st_mtime
     meta['quests_json_mtime'] = repr(mtime)
+    meta['quests_json_sha256'] = sha(QUESTS_JSON)
     meta['objectives_checked_at'] = time.strftime('%Y-%m-%dT%H:%M:%SZ',
                                                   time.gmtime(mtime))
     data = json.loads(QUESTS_JSON.read_text(encoding='utf-8'))
-    items = {row['id']: row['name'] for row in src.execute('select id, name from items')}
-    npcs = {row['id']: row['name'] for row in src.execute('select id, name from npcs')}
-    quests = {row['id']: row['name'] for row in src.execute('select id, name from quests')}
+    maps, links = _load_entities()
+    for kind in ('npc', 'object', 'item'):
+        maps.setdefault(kind, {})
+    area_names = {row['area_id']: row['name']
+                  for row in src.execute('select area_id, name from db2_areas')}
+    maps['npc'] = {**maps['npc'],
+                   **{row['id']: row['name'] for row in
+                      src.execute('select id, name from npcs')}}
+    maps['item'] = {**maps['item'],
+                    **{row['id']: row['name'] for row in
+                       src.execute('select id, name from items')}}
+    kb_quests = {row['id']: row['name']
+                 for row in src.execute('select id, name from quests')}
     try:
         factions = {str(row['faction_id']): row['name']
                     for row in src.execute('select faction_id, name from db2_factions')}
     except sqlite3.Error:
         factions = {}
+
+    def zone_name(row):
+        for field in ('area', 'zone'):
+            value = row.get(field)
+            if value is not None and area_names.get(str(value)):
+                return area_names[str(value)]
+        return None
+
+    def giver(row, entity_links, field):
+        """Names from the merge's own start/end block, else the index links.
+
+        The merge leaves the block empty for some custom quests (96335) and
+        carries ids the KB and the client cannot name for others; the committed
+        entity index supplies both.
+        """
+        block = row.get(field) or {}
+        parts = []
+        for kind in ('npc', 'object', 'item'):
+            name = _resolved_names(block.get(kind), kind, maps)
+            if name:
+                parts.append(name)
+        if not parts:
+            ids = (entity_links.get(int(row.get('id') or 0)) or {}).get(field) or []
+            by_kind = {}
+            for kind, target in ids:
+                by_kind.setdefault(kind, []).append(target)
+            for kind in ('npc', 'object', 'item'):
+                name = _resolved_names(by_kind.get(kind), kind, maps)
+                if name:
+                    parts.append(name)
+        return ', '.join(parts) or None
+
+    # The union first: a quest name from either source resolves a chain link
+    # below, so an imported quest is not a bare id in someone else's page.
+    names = dict(kb_quests)
+    imported = placeholders = from_db_links = 0
+    for key in sorted(data, key=lambda k: int(k)):
+        row = data[key]
+        quest_id = int(row.get('id') or key)
+        title = row.get('title')
+        if not title:
+            continue
+        if quest_id in kb_quests:
+            continue
+        if placeholder_title(title):
+            placeholders += 1
+            continue
+        start_npc = giver(row, links, 'start')
+        end_npc = giver(row, links, 'end')
+        start_block = row.get('start') or {}
+        if (start_npc and not any(start_block.get(kind)
+                                  for kind in ('npc', 'object', 'item'))):
+            from_db_links += 1
+        dst.execute('insert into r_quests values (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                    (quest_id, title, row.get('level'), row.get('minLevel'),
+                     None, zone_name(row), start_npc, end_npc, None,
+                     'quests.json', 'quests', quest_id, built))
+        dst.execute('insert into quests_fts(rowid,name) values (?,?)',
+                    (quest_id, title))
+        names[quest_id] = title
+        imported += 1
+    meta['quests_json_rows'] = str(imported)
+    meta['quests_json_placeholders'] = str(placeholders)
+    meta['quest_entities_starters'] = str(from_db_links)
+
     written = 0
     for key in sorted(data, key=lambda k: int(k)):
         row = data[key]
@@ -70,16 +212,16 @@ def _load_quests(dst, src, built):
             kind = objective.get('type')
             target = objective.get('id')
             name = objective.get('text') or ''
-            if kind == 'item' and items.get(target):
-                name = items[target]
-            elif kind in ('kill', 'talk') and npcs.get(target):
-                name = npcs[target]
+            if kind == 'item' and maps['item'].get(target):
+                name = maps['item'][target]
+            elif kind in ('kill', 'talk') and maps['npc'].get(target):
+                name = maps['npc'][target]
             dst.execute('insert or replace into r_quest_objectives values '
                         '(?,?,?,?,?,?,?,?)',
                         (quest_id, ordinal, kind, target, name,
                          objective.get('count'), objective.get('text'), built))
             written += 1
-        required = [{'id': rid, 'name': items.get(rid) or ''}
+        required = [{'id': rid, 'name': maps['item'].get(rid) or ''}
                     for rid in (row.get('requiredItems') or [])]
         reputation = []
         gain = row.get('reputation')
@@ -88,11 +230,11 @@ def _load_quests(dst, src, built):
             reputation = [{'id': gain.get('faction'),
                            'faction': factions.get(fid) or f'faction {fid}',
                            'value': gain.get('value')}]
-        pre = [{'id': pid, 'name': quests.get(pid) or ''}
+        pre = [{'id': pid, 'name': names.get(pid) or ''}
                for pid in (row.get('pre') or [])]
         following = []
         if isinstance(row.get('next'), int):
-            following = [{'id': row['next'], 'name': quests.get(row['next']) or ''}]
+            following = [{'id': row['next'], 'name': names.get(row['next']) or ''}]
         dst.execute('insert or replace into r_quest_detail values '
                     '(?,?,?,?,?,?,?,?,?,?)',
                     (quest_id, row.get('xp'), 1 if row.get('repeatable') else 0,
@@ -111,6 +253,8 @@ def main():
     force = '--force' in sys.argv[1:]
     mtime = KB.stat().st_mtime
     objectives_mtime = QUESTS_JSON.stat().st_mtime if QUESTS_JSON.is_file() else 0.0
+    entities_mtime = (QUEST_ENTITIES.stat().st_mtime
+                      if QUEST_ENTITIES.is_file() else 0.0)
     if OUT.exists() and not force:
         con = sqlite3.connect(f'file:{OUT}?mode=ro', uri=True)
         stored = dict(con.execute('SELECT key, value FROM read_model_meta').fetchall())
@@ -118,7 +262,9 @@ def main():
         if (stored.get('source_mtime')
                 and abs(float(stored['source_mtime']) - mtime) < 0.001
                 and stored.get('quests_json_mtime')
-                and abs(float(stored['quests_json_mtime']) - objectives_mtime) < 0.001):
+                and abs(float(stored['quests_json_mtime']) - objectives_mtime) < 0.001
+                and stored.get('quest_entities_mtime')
+                and abs(float(stored['quest_entities_mtime']) - entities_mtime) < 0.001):
             return 0
     if TMP.exists():
         TMP.unlink()
@@ -195,19 +341,30 @@ def main():
         'objectives': dst.execute('select count(*) from r_quest_objectives').fetchone()[0],
         'rewards': dst.execute('select count(*) from r_quest_rewards').fetchone()[0],
     }
+    by_source = {row[0]: row[1] for row in dst.execute(
+        'select source_db, count(*) from r_quests group by 1 order by 1')}
     for key, value in [
         ('built_at', built), ('source_db', str(KB)), ('source_mtime', str(mtime)),
         ('source_sha256', digest), ('counts', json.dumps(counts, sort_keys=True)),
         ('build', src.execute("select value from meta where key = 'build'").fetchone()[0]),
         ('quests_json', quests_meta['quests_json']),
         ('quests_json_mtime', quests_meta['quests_json_mtime']),
+        ('quests_json_sha256', quests_meta['quests_json_sha256']),
+        ('quests_json_rows', quests_meta['quests_json_rows']),
+        ('quests_json_placeholders', quests_meta['quests_json_placeholders']),
+        ('quest_entities', quests_meta['quest_entities']),
+        ('quest_entities_mtime', quests_meta['quest_entities_mtime']),
+        ('quest_entities_sha256', quests_meta['quest_entities_sha256']),
+        ('quest_entities_starters', quests_meta['quest_entities_starters']),
+        ('quests_by_source', json.dumps(by_source, sort_keys=True)),
         ('objectives_checked_at', quests_meta['objectives_checked_at']),
     ]:
         dst.execute('insert into read_model_meta values (?,?)', (key, value))
     dst.commit()
     src.close(); dst.close()
     os.replace(TMP, OUT)
-    print(f'WOW_READ_BUILD OK built_at={built} counts={counts}')
+    print(f'WOW_READ_BUILD OK built_at={built} counts={counts} '
+          f'quests_by_source={by_source}')
     return 0
 
 

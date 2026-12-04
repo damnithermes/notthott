@@ -44,6 +44,7 @@ CHARACTERS = ROOT / "wow-character"
 POLESTAR = ROOT / "wow-leveling/router/polestar/polestar"
 GUIDES = POLESTAR / "guides/forever"
 DATA = POLESTAR / "data/forever"
+ZONES_DB = DATA / "zones.json"
 OUT = ROOT / "wow-leveling/out"
 
 STALE_WARN_DAYS = 1
@@ -121,6 +122,11 @@ def load_state(state_dir):
     quests = quest_doc.get("quests")
     if not isinstance(quests, list):
         raise Refusal("quest_state_shape", "completed-quests has no 'quests' list")
+    log_rows = quest_doc.get("log")
+    if log_rows is None:
+        log_rows = []          # an older addon build captures no open log
+    elif not isinstance(log_rows, list):
+        raise Refusal("quest_state_shape", "completed-quests 'log' is not a list")
 
     ids = []
     for row in quests:
@@ -162,6 +168,7 @@ def load_state(state_dir):
         "quest_file": quest_files[0],
         "quests_source": marker,
         "completed_ids": ids,
+        "log_rows": log_rows,
         "declared_completed": quest_doc.get("completed_count"),
         "unresolved_ids": quest_doc.get("unresolved_ids") or [],
         "lastsynced": lastsynced,
@@ -335,6 +342,134 @@ def forfeit_report(dropped, quest_db, completed):
     return {"guides": rows, "open_quests": total_open, "quest_xp": total_xp}
 
 
+# ---------------------------------------------------------------- hand sweep
+
+def load_zone_names():
+    """Map-id → zone name, for the numeric zones the quest database carries."""
+    try:
+        raw = json.loads(ZONES_DB.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    names = {}
+    for key, value in (raw.items() if isinstance(raw, dict) else []):
+        if isinstance(value, dict) and isinstance(value.get("name"), str):
+            try:
+                names[int(key)] = value["name"]
+            except (TypeError, ValueError):
+                continue
+    return names
+
+
+def _as_quest_id(value):
+    """A usable quest id, or None. Booleans and junk are not ids."""
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def hand_sweep(log_rows, quest_db, zone_names, drafted_ids, routed_zones, completed=()):
+    """What the player is holding, and where each held quest's chain goes next.
+
+    The drafter's input is a done-set and its unit of planning is one zone, so a
+    quest sitting in the log whose follow-on lives one zone over is invisible to
+    it — and the skip line it prints counts rows without naming them. Little
+    Pamela was complete in the log while Pamela's Doll, two minutes away, sat
+    outside every drafted zone. This sweep names that class instead of leaving
+    it in a number.
+
+    Verdicts per held quest: `chain_in_route` (a follow-on is drafted),
+    `outside_route` (the follow-on sits in a zone this plan did not route),
+    `not_routed` (same zone, still absent from the draft), `no_followon`
+    (nothing follows in the data). Only `outside_route` is a miss the plan can
+    fix by pointing at it, which is why it is the list the plan prints.
+    """
+    routed = {normalize_zone(zone) for zone in routed_zones if zone}
+    rows = []
+    for row in log_rows or []:
+        if not isinstance(row, dict):
+            continue
+        qid = _as_quest_id(row.get("id"))
+        if qid is None:
+            continue
+        entry = quest_db.get(str(qid)) or {}
+        level = entry.get("level")
+        if isinstance(level, bool) or not isinstance(level, int):
+            level = row.get("level") if isinstance(row.get("level"), int) else None
+        record = {
+            "id": qid,
+            "name": entry.get("title") or row.get("name") or "",
+            "level": level,
+            "zone": row.get("zone") or "",
+            "complete": bool(row.get("complete")),
+            "xp": entry.get("xp") if isinstance(entry.get("xp"), int)
+            and not isinstance(entry.get("xp"), bool) else None,
+            "next": [],
+            "verdict": "no_followon",
+        }
+        child_id = _as_quest_id(entry.get("next"))
+        if child_id is not None and child_id not in completed:
+            child = quest_db.get(str(child_id)) or {}
+            child_zone = zone_names.get(child.get("zone"), "")
+            xp = child.get("xp")
+            hop = {
+                "id": child_id,
+                "name": child.get("title") or "",
+                "level": child.get("level") if isinstance(child.get("level"), int) else None,
+                "xp": xp if isinstance(xp, int) and not isinstance(xp, bool) else None,
+                "zone": child_zone,
+                "in_route": child_id in drafted_ids,
+            }
+            record["next"].append(hop)
+            if hop["in_route"]:
+                record["verdict"] = "chain_in_route"
+            elif not child:
+                record["verdict"] = "no_followon"     # child is not in the quest DB
+            elif child_zone and normalize_zone(child_zone) not in routed:
+                record["verdict"] = "outside_route"
+            else:
+                record["verdict"] = "not_routed"
+        rows.append(record)
+    # Group the misses by the zone the player already has to stand in, so the
+    # plan can print them where the walk is instead of in a list at the bottom.
+    # Pamela's Doll was two hundred seconds of walking from a turn-in the route
+    # already sent him to; a global appendix is not where that gets noticed.
+    by_zone = {}
+    for row in rows:
+        if row["verdict"] != "outside_route":
+            continue
+        by_zone.setdefault(row["zone"] or "zone unknown", []).append(row)
+    # Errands that land in the same neighbouring zone are one flight, not three.
+    # A follow-on in the zone the quest came from is not a flight at all.
+    trips = {}
+    for row in rows:
+        if row["verdict"] != "outside_route" or not row["next"]:
+            continue
+        target = row["next"][0]["zone"] or "zone unknown"
+        if normalize_zone(target) and normalize_zone(target) == normalize_zone(row["zone"] or ""):
+            continue
+        trips.setdefault(target, []).append(row["id"])
+    # Anything already complete is money on the table right now, whatever its
+    # chain does next. Marshal Windsor (11,450 XP) had no follow-on at all, so
+    # the old sweep dropped it and the plan never mentioned it.
+    ready = [row for row in rows if row["complete"]]
+    return {
+        "held": len(rows),
+        "complete": len(ready),
+        "ready_xp": sum(row["xp"] or 0 for row in ready),
+        "ready": ready,
+        "chain_in_route": sum(1 for row in rows if row["verdict"] == "chain_in_route"),
+        "not_routed": sum(1 for row in rows if row["verdict"] == "not_routed"),
+        "no_followon": sum(1 for row in rows if row["verdict"] == "no_followon"),
+        "outside_route": [row for row in rows if row["verdict"] == "outside_route"],
+        "by_zone": by_zone,
+        "trips": {zone: ids for zone, ids in trips.items() if len(ids) > 1},
+        "rows": rows,
+    }
+
+
 # ---------------------------------------------------------------- gate + draft
 
 def gate_ids(ids, quest_db):
@@ -415,6 +550,7 @@ def state_line(source):
 
 
 def plan_markdown(evidence):
+    hand = evidence.get("hand") or {}
     lines = [
         f"# {evidence['character']} — on-demand leveling guide",
         "",
@@ -434,8 +570,62 @@ def plan_markdown(evidence):
            else f"{evidence['playtest']['fails']} fails ({evidence['playtest']['seconds']}s)"),
         "",
     ]
+    if hand:
+        lines.insert(len(lines) - 1,
+                     f"- in hand: {hand['held']} quests ({hand['complete']} ready to turn in, "
+                     f"{hand.get('ready_xp', 0):,} XP), "
+                     f"{len(hand.get('outside_route') or [])} follow-on(s) outside the route")
     if evidence["warnings"]:
         lines += ["## Warnings", ""] + [f"- {w}" for w in evidence["warnings"]] + [""]
+    ready = hand.get("ready") or []
+    if ready:
+        lines += ["## Ready to turn in", "",
+                  "Complete in the log at generation. Cash these before any new accept in the same "
+                  "zone: they cost one walk and pay now.", ""]
+        for row in sorted(ready, key=lambda r: -(r.get("xp") or 0)):
+            xp = f"{row['xp']:,} XP" if row.get("xp") else "XP unrecorded"
+            where = f", {row['zone']}" if row.get("zone") else ""
+            lines.append(f"- **{row['name']}** ({row['id']}{where}) — {xp}")
+        lines += ["", f"Total **{hand.get('ready_xp', 0):,} XP** held complete.", ""]
+    by_zone = hand.get("by_zone") or {}
+    held_zones = {normalize_zone(row.get("zone") or "") for row in hand.get("rows") or []}
+    if by_zone:
+        lines += [
+            "## Cash before you leave", "",
+            "Held quests whose follow-on sits outside every zone this plan routes, grouped by the "
+            "zone you already have to stand in: the turn-in is on the way and the hop is short. "
+            "The drafter never sees these because its input is a done-set and its unit of planning "
+            "is one zone, so they used to print as one undifferentiated appendix.", "",
+        ]
+        for zone in sorted(by_zone):
+            lines += [f"### {zone}", ""]
+            for row in by_zone[zone]:
+                hop = row["next"][0]
+                level = row["level"] if row["level"] is not None else "?"
+                xp = hop["xp"] if hop["xp"] is not None else "?"
+                ready = ", complete" if row["complete"] else ""
+                lines.append(
+                    f"- **{row['name']}** ({row['id']}, level {level}{ready}) → "
+                    f"{hop['name']} ({hop['id']}, {xp} XP, {hop['zone'] or 'zone unknown'})")
+            lines.append("")
+    trips = hand.get("trips") or {}
+    if trips:
+        lines += ["### One trip, several errands", "",
+                  "Rows above that land in the same zone are one flight, not one flight each.", ""]
+        for target in sorted(trips):
+            ids = ", ".join(str(i) for i in trips[target])
+            lines.append(f"- **{target}** — {len(trips[target])} follow-on(s): {ids}")
+        lines.append("")
+    gaps = [r for r in evidence["draft"]["guides"] if (r.get("gap") or 0) >= 1]
+    if gaps:
+        lines += ["## Level gaps", "",
+                  "Guides whose band starts above the character's level. The band is what the guide "
+                  "was drafted for, not a gate: those pulls run red-conned.", ""]
+        for record in gaps:
+            engaged = " — you already hold quests here" if normalize_zone(record.get("zone") or "") in held_zones else ""
+            lines.append(f"- `{record['id']}` bands {record['levels']}; character "
+                         f"{evidence['level']} — {record['gap']} under{engaged}")
+        lines.append("")
     lines += ["## Guides", ""]
     for record in evidence["draft"]["guides"]:
         lines.append(f"- `{record['id']}` ({record['zone']}, levels {record['levels']}, "
@@ -540,6 +730,7 @@ def build(args):
                            "forfeit": forfeit},
             "gate": {"completed": len(state["completed_ids"]), "known": len(known_ids),
                      "unknown": unknown_ids},
+            "log_rows": len(state.get("log_rows") or []),
             "captured": state["captured"],
             "lastsynced": state["lastsynced"],
             "age_days": age,
@@ -587,6 +778,7 @@ def build(args):
         quest_union.update(report["quest_ids"])
         records.append({"guide": guide["guide"], "id": guide_id, "file": str(out_file),
                         "levels": f"{low}-{guide['max']}", "zone": guide.get("zone"),
+                        "gap": low - level,
                         "next": next_id,
                         "steps": report["steps"], "quests": len(set(report["quest_ids"])),
                         "sha256": sha256(out_file)})
@@ -603,6 +795,29 @@ def build(args):
     report = {"steps": steps, "distinct_quests": distinct,
               "quest_ids": sorted(quest_union),
               "unknown": sorted(all_unknown), "completed_leaks": sorted(all_leaks)}
+
+    hand = hand_sweep(state.get("log_rows") or [], quest_db, load_zone_names(),
+                      quest_union, zones, completed=set(known_ids))
+    # A guide band two or more levels above a character who is already holding
+    # quests from that zone is the failure mode that cost 8 of 11 deaths in the
+    # reviewed session: the plan listed the zone, the player ran it early, and
+    # nothing said the pulls were red.
+    for record in records:
+        zone_key = normalize_zone(record.get("zone") or "")
+        if not zone_key or (record.get("gap") or 0) < 2:
+            continue
+        held_here = [row for row in hand["rows"]
+                     if normalize_zone(row.get("zone") or "") == zone_key]
+        if held_here:
+            warnings.append(
+                f"{record['zone']} is banded {record['levels']} and the character is level {level} "
+                f"({record['gap']} under) with {len(held_here)} quest(s) in hand there: expect red pulls")
+    if hand["outside_route"]:
+        named = ", ".join(f"{row['name']} ({row['id']})" for row in hand["outside_route"][:5])
+        warnings.append(
+            f"{len(hand['outside_route'])} quest(s) in hand unlock follow-ons outside the "
+            f"drafted zones (see 'Cash before you leave'): {named}"
+            + (" …" if len(hand["outside_route"]) > 5 else ""))
 
     evidence = {
         "character": slug,
@@ -628,6 +843,7 @@ def build(args):
                  "max_completed_quest_level": max_quest_level,
                  "declared_completed": state["declared_completed"]},
         "draft": {"seconds": seconds, "guides": records, **report},
+        "hand": hand,
         "playtest": playtest,
         "warnings": warnings,
         "guide_files": [r["file"] for r in records],
@@ -738,6 +954,84 @@ def self_test():
         check("forfeit skips completed ids", 101 not in report["guides"][0]["quest_ids"])
         check("forfeit ignores boolean xp", report["quest_xp"] == 4900,
               str(report["quest_xp"]))
+
+    # -- hand sweep: the Pamela case in miniature. A complete breadcrumb whose
+    # follow-on sits one zone over must be named, not folded into a count.
+    sweep_db = {
+        "5142": {"title": "Little Pamela", "level": 55, "next": 5149},
+        "5149": {"title": "Pamela's Doll", "level": 55, "xp": 2800, "zone": 1423},
+        "5060": {"title": "Locked Cabinet", "level": 55, "next": 5061},
+        "5061": {"title": "Diary In Route", "level": 55, "xp": 1200, "zone": 1422},
+        "5100": {"title": "Same Zone, Unrouted", "level": 55, "next": 5101},
+        "5101": {"title": "Same Zone Child", "level": 55, "xp": 900, "zone": 1422},
+    }
+    zone_names = {1422: "Western Plaguelands", 1423: "Eastern Plaguelands"}
+    held_log = [
+        {"id": 5142, "name": "Little Pamela", "level": 55, "zone": "Western Plaguelands", "complete": True},
+        {"id": 5060, "name": "Locked Cabinet", "level": 55, "zone": "Western Plaguelands"},
+        {"id": 4241, "name": "Marshal Windsor", "complete": True},
+        {"id": 5149, "name": "Pamela's Doll"},
+        {"id": 5100, "name": "Same Zone, Unrouted"},
+        {"name": "no id at all"},
+        {"id": True},
+    ]
+    sweep = hand_sweep(held_log, sweep_db, zone_names, {5061}, ["Western Plaguelands"])
+    check("hand sweep skips rows without a usable id", sweep["held"] == 5, str(sweep["held"]))
+    check("hand sweep counts ready turn-ins", sweep["complete"] == 2, str(sweep["complete"]))
+    outside = {row["id"]: row for row in sweep["outside_route"]}
+    hop = (outside.get(5142) or {}).get("next") or [{}]
+    check("a follow-on one zone over is named with its price",
+          list(outside) == [5142] and hop[0].get("id") == 5149
+          and hop[0].get("xp") == 2800 and hop[0].get("zone") == "Eastern Plaguelands",
+          str(outside.get(5142)))
+    check("a follow-on inside the route is not a miss",
+          5060 not in outside and sweep["chain_in_route"] == 1, str(sweep["chain_in_route"]))
+    check("same zone but undrafted is reported separately",
+          5100 not in outside and sweep["not_routed"] == 1, str(sweep["not_routed"]))
+    check("a quest with no follow-on is not a miss", 4241 not in outside)
+    check("a log row unknown to the quest DB does not crash",
+          any(row["id"] == 5149 for row in sweep["rows"]) and sweep["no_followon"] >= 1,
+          str(sweep["no_followon"]))
+    done_sweep = hand_sweep(held_log, sweep_db, zone_names, set(), ["Western Plaguelands"],
+                            completed={5149})
+    check("a follow-on already completed is not recommended",
+          done_sweep["outside_route"] == [] and done_sweep["no_followon"] >= 1,
+          str([row["id"] for row in done_sweep["outside_route"]]))
+    back_db = {"4492": {"title": "Lost!", "level": 55, "next": 4491},
+               "4491": {"title": "A Little Help From My Friends", "level": 55,
+                        "xp": 5650, "zone": 1422, "pre": [4492]}}
+    back = hand_sweep([{"id": 4492, "complete": True}], back_db, zone_names, set(), [])
+    check("a follow-on is reported with its resolved zone name",
+          len(back["outside_route"]) == 1
+          and back["outside_route"][0]["next"][0]["zone"] == "Western Plaguelands",
+          str(back["rows"]))
+
+    # -- grouping: the appendix becomes a per-zone list, and repeats become trips
+    trip_db = {"5200": {"title": "Second Errand", "level": 55, "next": 5201},
+               "5201": {"title": "Doll Two", "level": 55, "xp": 1000, "zone": 1423}}
+    trip_sweep = hand_sweep(
+        [{"id": 5142, "zone": "Western Plaguelands", "complete": True},
+         {"id": 5200, "zone": "Western Plaguelands"}],
+        {**sweep_db, **trip_db}, zone_names, set(), ["Western Plaguelands"])
+    check("cross-zone misses are grouped under the zone you stand in",
+          list(trip_sweep["by_zone"]) == ["Western Plaguelands"]
+          and len(trip_sweep["by_zone"]["Western Plaguelands"]) == 2,
+          str(trip_sweep["by_zone"]))
+    check("two errands into one zone collapse to a single trip",
+          trip_sweep["trips"] == {"Eastern Plaguelands": [5142, 5200]},
+          str(trip_sweep["trips"]))
+    check("a lone errand is not called a trip", sweep["trips"] == {}, str(sweep["trips"]))
+
+    # -- a complete quest is cash whether or not its chain continues
+    ready_db = {"6000": {"title": "Complete, No Follow-On", "level": 55, "xp": 11450}}
+    ready_sweep = hand_sweep([{"id": 6000, "zone": "Blackrock Depths", "complete": True}],
+                             ready_db, zone_names, set(), [])
+    check("a complete quest with no follow-on is still ready to cash",
+          len(ready_sweep["ready"]) == 1 and ready_sweep["ready_xp"] == 11450
+          and ready_sweep["outside_route"] == [],
+          str(ready_sweep["ready"]))
+    check("ready XP ignores a quest the database does not price",
+          hand_sweep([{"id": 9999, "complete": True}], {}, zone_names, set(), [])["ready_xp"] == 0)
 
     if failures:
         print(f"self-test FAILED: {len(failures)}")

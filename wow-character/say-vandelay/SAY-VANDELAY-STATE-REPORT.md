@@ -1,6 +1,6 @@
 # Say Vandelay — character-state availability report
 
-Retrieved 2026-12-03 from `HermesAddon-39.lua` (dump block `Say-6796`), captured 2026-12-02 20:55:41Z. All timestamps below are UTC; ET = UTC−5. Character slug: `say-vandelay`, US Forever, Normal ruleset.
+Retrieved 2026-12-04 from `HermesAddon-40.lua` (dump block `Say-6796`), captured 2026-12-02 20:55:41Z. All timestamps below are UTC; ET = UTC−5. Character slug: `say-vandelay`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
@@ -10,6 +10,7 @@ Retrieved 2026-12-03 from `HermesAddon-39.lua` (dump block `Say-6796`), captured
 | Money | 0g 0s 0c (0 copper) | Dump `character` table | 2026-12-02T20:55:41Z |
 | XP | 0/400 | Dump `character` table | 2026-12-02T20:55:41Z |
 | Rested | restedXp None | Dump `character` table | 2026-12-02T20:55:41Z |
+| Quest log | 0 open, 0 ready to turn in | Dump `quests` | 2026-12-02T20:55:41Z |
 | Stats | armor 44, health 91, strength 23, agility 20, stamina 23, intellect 17, spirit 24, melee dmg 4.6–6.6, dodge 8.5%, parry 0%, crit 4.2%, AP 25 | Dump `stats` | 2026-12-02T20:55:41Z |
 | Equipment | 5 slots: Trapper's Shirt, Trapper's Pants, Trapper's Boots, Worn Axe, Worn Shortbow | Dump `equipment` | 2026-12-02T20:55:41Z |
 | Professions | Axes 1/5, Daggers 1/5, Bows 1/5, Unarmed 1/5, Defense 1/5 | Dump `professions` | 2026-12-02T20:55:41Z |

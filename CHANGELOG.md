@@ -11,6 +11,45 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The open quest log is state.** The quest document now carries `log`: the
+  quests the character is holding (accepted, part-done, or complete and awaiting
+  a turn-in), with `complete` and the capture's objectives, plus `log_dropped`
+  for rows the parser refused. Until now only `completedQuests` was persisted, so
+  every consumer saw a done-set and nothing else — which is how a complete
+  breadcrumb (`Little Pamela`, 5142) sat in the log while the follow-on it
+  unlocks (`Pamela's Doll`, 5149, 2,800 XP, two minutes away) was invisible to
+  the planner. Additive optional key, so no toolchain bump: a folder written by
+  an older addon build has no `log` and consumers must read absence as
+  "not captured". `wow-character/STATE-CONTRACT.md` documents the invariants,
+  `testing/import_stress.py` asserts the capture→document round trip and that a
+  malformed log row is counted rather than coerced, and `char_guide.py`'s hand
+  sweep consumes it.
+- **The plan prints held quests where you stand.** `## On hand, not routed` was
+  one flat appendix, so a complete turn-in two hundred seconds away read the same
+  as a follow-on in a zone the character will not visit for six levels.
+  `char_guide.py` now groups those rows by the zone whose turn-in the route
+  already sends the character to, collapses several errands landing in the same
+  neighbouring zone into one line of one trip each, and stamps each guide with
+  its level gap against the character (`## Level gaps`, plus a warning when a
+  band sits two or more levels up over a zone where the character already holds
+  quests). The appendix heading becomes `## Cash before you leave`; the
+  `outside_route` key in `evidence.json` is unchanged, so the served leveling
+  page and its gate keep their wording. Three self-test cases cover the grouping,
+  the trip merge, and the lone errand that is not a trip.
+- **The client copy is a queryable quest source.** `wow-client/` ships the
+  Forever install plus the account's WDB caches, and `forge` already reads both,
+  so `wow-sync/router/recipes/client-data-mining.md` records the commands and
+  what each source yields on build 1.60.1.71139: 620 cached quest records,
+  6,614 QuestV2 ids, the 100-row QuestXP curve. `QuestXP[QuestLevel][Difficulty]
+  x Multiplier`, rounded, reproduces the game's own quest-log reward 20 of 20
+  times on the quests in hand, which makes it the authority over Questie's
+  `xpDB`: 147 of the 611 cached quests disagree with `quests.json`, and the
+  errors are dungeon and elite quests priced at open-world difficulty (Hurley
+  Blackbreath 5,650 against 14,800, Marshal Windsor 5,450 against 11,450). The
+  recipe also records the limits — 9.7% coverage, nine custom quests the WDB
+  decoder still fails on, QuestPOI nearly empty, some QuestV2 chunks encrypted —
+  and the order of work: fix the decoder, reconcile XP on import, correct proven
+  rows one at a time.
 - **Quest detail (`/quest/<id>`, schema `quest-page`).** What a quest asks for,
   what it pays, and where it starts and ends. The read model now carries
   `r_quest_objectives`, `r_quest_rewards` and `r_quest_detail`, built by
@@ -391,6 +430,19 @@ reputation table (a state-contract change).
 
 ### Changed
 
+- **Vendor facts come from wow-sync's CLI, not an import of its directory.**
+  `ah_contract.py` put `wow-sync/router/scripts` on `sys.path` and imported
+  `client_items`, which is why `testing/portability.py` needed a
+  `CROSS_MODULE_ALLOWED` entry for the auction read model. That entry is gone:
+  `router/scripts/client_table_cli.py` runs `client_items.py --document` as a
+  subprocess, one call per page and cached for the run, and the contract is the
+  JSON and the exit code. A moved or renamed `wow-sync/router/scripts` now fails
+  as a named `client_items_missing`, and an item read on a host without the
+  export gains a `client_table` block carrying `client_table_unavailable` instead
+  of silently losing the vendor keys. `client_items.py` grows the `--document`
+  mode this needs: a batch of ids in, one JSON object out, exit 3 with a named
+  refusal when the table cannot be read. Cost is one table load per run (about
+  0.65 s), the same order as the import it replaces.
 - Slash command: `/notthott` is the taught name; `/mcp`, `/wmcp` and `/hermes`
   remain aliases, so an existing macro still works. `/mcp` was kept because it
   is the upstream command and may already be in someone's setup.
@@ -522,6 +574,13 @@ reputation table (a state-contract change).
   `TypeError` instead of planning nothing. It now returns no sale block for
   that item, the same answer as an empty book. Found by the lab's `zero_qty`
   scenario on its first sweep (#34).
+- **One rule for a zero vendor price, on every surface.** `ItemSparse` stores 0
+  for "a vendor will not take this" and for "no vendor sells it", so the item
+  page was quoting "Vendor pays 0c" and "Sell Price: 0c" for the Ancient
+  Heirloom (264908) while `ah_contract.vendor_block` already omitted the key.
+  The page now drops the vendor line and the card's sell line instead of
+  printing a price of nothing, and `wow-chat/MODULE.md` states the rule once;
+  `chat_gates.py` pins both directions with a canary.
 
 ## [0.3] - 2026-12-02
 

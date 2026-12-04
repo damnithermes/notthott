@@ -23,11 +23,27 @@ repository root). Override with `--read-db` and `--db`.
 - **Search** — one form, one results list over items, quests and NPCs. Item
   rows link to item pages and carry hover tooltips.
 - **Item page** — the item card (quality, slot, damage, stats, effects, sell
-  price) plus every recorded source: who drops it, who sells it, the quest that
-  rewards it, objects and containers it comes from, and the profession that
-  crafts it.
+  price, and the client's own icon) plus every recorded source: who drops it,
+  who sells it, the quest that rewards it, objects and containers it comes from,
+  and the profession that crafts it. Beside the knowledge base the page carries
+  what the install itself answers — quality, item level, vendor prices and the
+  icon file id, with the build named — or says why it cannot: an id the client's
+  table has no row for is labelled unknown and none of its numbers appear, and
+  an unreadable table is named as unreadable, never as absence. An id the client
+  records no icon for draws a named placeholder instead of art.
 - **Tooltip** — `/item/<id>/tooltip` returns the card as an HTML fragment; the
   page's JavaScript fetches it on hover or focus. Same renderer as the page.
+- **Addon install** — `/addon` says how to install the addon, in the addon's own
+  steps: close the game, copy the `HermesAddon` folder into
+  `World of Warcraft/_forever_/Interface/AddOns/HermesAddon`, enable it at
+  character select, run `/notthott`, then upload the SavedVariables file. It
+  also names the two ways the install goes wrong and where the archive comes
+  from. Asking "how do I install the addon" reaches it instead of the menu,
+  because this is support for our tool and not a fact about the game.
+- **About** — `/about` says who runs this and why. The words live in one TOML
+  file a human edits; the portrait is the armory's own render, fetched hourly,
+  cropped to the model and cached (never committed). Asking who runs the site
+  reaches it instead of the menu.
 - **Dump upload** — `/upload` takes the `HermesAddon.lua` a player's addon
   wrote, reads it in memory and lists every character in it: level, race and
   class, realm, completed quests, capture time. Nothing is stored and no file is

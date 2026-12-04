@@ -256,6 +256,25 @@ shared `retrieved_at` was used — honest, not silent.
  "median_unit": 50, "market_unit": 49, "max_unit": 200000}
 ```
 
+When the client's item table answers for that id, the block also carries a
+**vendor** block. Vendor price is not market price: `market_unit` comes from
+`ah_listings`, `vendor.sell_copper` is what an NPC vendor pays for the item.
+
+```json
+{"item_id": 2589, "listings": 12, "units": 240, "min_unit": 400,
+ "median_unit": 400, "market_unit": 400, "max_unit": 400,
+ "vendor": {"table_build": "1.60.1.71139", "quality": 1, "sell_copper": 13,
+            "buy_copper": 55, "stackable": 20, "class_id": 7, "subclass_id": 5}}
+```
+
+A request for item rows also carries one `client_table` block saying where the
+vendor numbers came from, or naming the refusal: `{"ok": true, "build":
+"1.60.1.71139", "rows": 19377}` on a host that has the export, and `{"ok":
+false, "refused": "client_table_unavailable", "detail": "..."}` where it cannot
+read it. `ok: false` is a fact about the host; a missing `vendor` block on one
+item is a fact about the item. The block is absent from a read that asked for no
+item rows at all.
+
 `market_unit` is the unit price of the cheapest 15% of units, weighted, not the
 cheapest listing: one 1-copper posting does not set the price of a 9,115-unit
 book. `median_unit` is the median listing price. Both are integer copper.
@@ -270,6 +289,54 @@ replay and tests, not for pretending a cache is fresh.
 The canary is `testing/fixtures/ah-contract/snapshot-canary.json` — Horde, house
 113, `canary-player`, a fixed stamp. `--fixture-db PATH` materialises it as a
 SQLite cache for manual replay.
+
+## Vendor economics (client ItemSparse)
+
+The client carries what a vendor pays (`SellPrice`), what a vendor charges
+(`BuyPrice`), the item's `OverallQualityID`, its `Stackable`, and its class and
+subclass (joined from `Item.csv`). The auction module does not re-export that
+table and does not import it either: it runs wow-sync's resolver,
+`wow-sync/router/scripts/client_items.py`, as its documented command line, once
+per page, and shapes one `vendor` block per item row.
+
+That is the boundary rule, not a workaround. The contract between the two
+modules is the CLI's JSON document and its exit code — `client_items.py
+--document --id N` answers a batch in one object, and exit 3 with
+`{"ok": false, "refused": "client_table_unavailable"}` when the table cannot be
+read — so a moved or renamed `wow-sync/router/scripts` fails here as a named
+`client_items_missing` rather than as a `ModuleNotFoundError` from an import
+nobody can see. `router/scripts/client_table_cli.py` holds the one dispatch and
+the run's cache; it opens no file, so `testing/portability.py` exempts it as a
+dispatcher and no allowlist entry is needed. `client_items.py --self-test` and
+`router/scripts/client_table_cli.py --self-test` pin both ends, and
+`testing/auction_stress.py` proves the same three rows (a vendorable item, an
+item whose vendor price is 0, an id the client cannot name) against the real CLI.
+
+| key | meaning |
+|---|---|
+| `table_build` | the client build the answer came from |
+| `quality` | `OverallQualityID`: 0 grey, 1 white, 2 green, 3 blue, 4 epic |
+| `sell_copper` | what a vendor pays for the item |
+| `buy_copper` | what a vendor charges for it |
+| `stackable` | stack size, present only when the item stacks (`> 1`) |
+| `class_id`, `subclass_id` | the client's item class and subclass |
+
+Rules the block obeys:
+
+- **0 means "no price".** The table stores 0 for "a vendor will not take this"
+  and for "no vendor sells it", so a 0 is never a quote: the vendor block omits
+  the key and a page omits the line (`0c` is not a price a vendor pays).
+  `quality` can still be present: the item's colour is a fact even when its
+  vendor price is not.
+- **A miss is absent.** An id the table does not hold — including the 89 rows in
+  the build's 15 TACT-encrypted chunks — gets no `vendor` block. Nothing is
+  reconstructed from another source (`wow-sync/AGENTS.md`).
+- **Missing reference data is not a market failure.** A checkout without the
+  client-table export loses the vendor keys, never a plan or a snapshot.
+- **It is labelled vendor everywhere it surfaces.** The plan document's `sales`,
+  `depth` and craft-line `reagents` rows carry the same block, and the plan's
+  text summary prints `vendor sell 1s 3c`, never a bare number that could be
+  mistaken for the book's `market_unit`.
 
 ## Player scope
 
@@ -333,7 +400,10 @@ player fields and the server supplies the market fields.
 
 - A module never calls another module's script by path. Auction code imports the
   shared DB namespace (`db_paths`, `ah_store`, `blizzard_forever`) under
-  `wow-sync/databases/`, which is data/tooling, not another router.
+  `wow-sync/databases/`, which is data/tooling, not another router. The one
+  router reach is deliberate and named in `testing/portability.py`: the read
+  model imports wow-sync's client-item resolver rather than duplicating the
+  ItemSparse loader, and it imports a module, not a script it shells out to.
 - No AI anywhere in this module: outputs are deterministic JSON, sorted keys,
   stable exit codes.
 - Sell-price estimates are floor plus a liquidity curve (depth), never the floor

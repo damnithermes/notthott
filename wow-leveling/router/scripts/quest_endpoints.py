@@ -24,7 +24,7 @@ import os
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(os.environ.get("NOTTHOTT_HOME") or Path(__file__).resolve().parents[3])
 DATA_CANDIDATES = (
     Path(os.environ.get("WOW_FOREVER_POLESTAR_DATA", "")) if os.environ.get("WOW_FOREVER_POLESTAR_DATA") else None,
     ROOT / "vendor/polestar/data/forever",

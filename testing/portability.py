@@ -12,13 +12,20 @@ What it refuses:
   * CRLF line endings in a committed guide, plan or evidence file, because the
     goldens are compared byte for byte
   * a module reaching into another module's router/ by path — the boundary rule
-    in AGENTS.md, which says a neighbour is reached through its contract. Two
-    reaches are named in `CROSS_MODULE_ALLOWED` below: `wow-chat/server.py` runs
-    the auction plan engine as a subprocess, because the same boundary forbids
-    importing it, and `wow-chat/drafted.py` names the vendored polestar checkout
-    only to say which host dependency is missing. Each exception is written
-    here, with its reason, rather than split into path fragments in the module
-    so the scan cannot see it.
+    in AGENTS.md, which says a neighbour is reached through its contract. One
+    shape is allowed without an entry here: a file that starts a process
+    (`import subprocess`, `sys.executable`) and reads nothing (`DISPATCH_TOKENS`
+    below) runs a neighbour's documented CLI, and the contract is the JSON and
+    the exit code. `wow-chat/leveling.py` and
+    `wow-auction/router/scripts/client_table_cli.py` are the worked examples,
+    and the self-test plants one that must pass. Two reaches still need a named
+    entry in `CROSS_MODULE_ALLOWED`, because each also opens files and so cannot
+    be a dispatcher: `wow-chat/server.py` runs the auction plan engine as a
+    subprocess, and `wow-chat/drafted.py` checks `is_dir()` on the vendored
+    polestar checkout to say which host dependency is missing. Each exception is
+    written there with its reason, rather than split into path fragments in the
+    module so the scan cannot see it. Importing a neighbour's module is never on
+    that list: an import reaches the directory layout, which a CLI does not.
 
 Exit 0 clean, 1 violations found.
 
@@ -209,6 +216,24 @@ def _self_test_tree(base):
           'ENGINE = "wow-auction/router/scripts"\n'
           'QUEUE = "wow-leveling/router/scripts/next.py"\n',
           "reaches into wow-leveling/router")
+    # 6. The auction module reaches wow-sync's client-item resolver the same way
+    #    the site reaches the plan engine: as a documented CLI. A planted
+    #    dispatcher naming that entry point must pass, and the same owner file
+    #    naming a neighbour's router/ without dispatching is still a violation —
+    #    the exemption is behavioural, not per module.
+    plant("wow-auction/router/scripts/client_table_cli.py",
+          "import subprocess\n"
+          "import sys\n"
+          "ENTRY = 'wow-sync/router/scripts/client_items.py'\n"
+          "def run(ids):\n"
+          "    return subprocess.run([sys.executable, ENTRY, '--document', *ids])\n",
+          None)
+    plant("wow-auction/router/scripts/peek.py",
+          "ENTRY = 'wow-sync/router/scripts/client_items.py'\n"
+          "def read():\n"
+          "    with open(ENTRY, encoding='utf-8') as fh:\n"
+          "        return fh.read()\n",
+          "reaches into wow-sync/router")
 
     violations = run_checks(base)
     print(f"self-test: {len(violations)} violation(s) in the planted tree")

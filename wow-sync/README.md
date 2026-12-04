@@ -10,10 +10,13 @@ scripts/recipes/jobs that keep all of it current.
     database updates, scheduling).
   - `scripts/` — sync tools: `wow_character_sync.py --dump <HermesAddon.lua>`
     (parses every character in the dump, reflectance-checks, gates completed
-    quests vs polestar, writes `wow-character/<char>/`, renders the router
-    recipe, manifests the run), plus the WoW-data and database-update scripts
-    from the existing toolchain. Auction/market scripts (AH sync, flips, TSM)
-    live in `wow-auction/router/scripts/`.
+    quests vs polestar, names login-seed gear ids from the client's ItemSparse
+    table, writes `wow-character/<char>/`, renders the router recipe, manifests
+    the run), `client_items.py` (item id -> name, quality, item level from the
+    build-keyed client table cache, importable by other wow-sync tools), plus the
+    WoW-data and database-update scripts from the existing toolchain.
+    Auction/market scripts (AH sync, flips, TSM) live in
+    `wow-auction/router/scripts/`.
 - `databases/` — **the non-auction WoW data** (the majority): per-character
   state, polestar quest/overlay/client-table data, the recipe-vendor DB
   (wow_forever.db + api_cache), Wowhead enrichment DB.

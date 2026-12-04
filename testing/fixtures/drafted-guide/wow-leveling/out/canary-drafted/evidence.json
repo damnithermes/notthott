@@ -19,12 +19,22 @@
     "forever/alliance/40-50/01-canary-zone",
     "forever/alliance/40-50/02-second-canary-zone"
   ],
-  "zones": ["Canary Zone", "Second Canary Zone"],
-  "exclusions": {"zones": [], "hard": false, "dropped_guides": [], "forfeit": null},
+  "zones": [
+    "Canary Zone",
+    "Second Canary Zone"
+  ],
+  "exclusions": {
+    "zones": [],
+    "hard": false,
+    "dropped_guides": [],
+    "forfeit": null
+  },
   "gate": {
     "completed": 2,
     "known": 2,
-    "unknown": [111],
+    "unknown": [
+      111
+    ],
     "max_completed_quest_level": 47,
     "declared_completed": 3
   },
@@ -56,12 +66,57 @@
     ],
     "steps": 9,
     "distinct_quests": 5,
-    "quest_ids": [900011, 900012, 900013, 900014, 900015],
+    "quest_ids": [
+      900011,
+      900012,
+      900013,
+      900014,
+      900015
+    ],
     "unknown": [],
     "completed_leaks": []
   },
-  "playtest": {"ok": false, "guides": 2, "fails": 1, "seconds": 0.4, "lines": ["R5 fail /home/operator/wow-forever/wow-leveling/out/canary-drafted/guides/00-canary-zone.guide:57 (Human Mage) step 3 \"Canary Keeper\": turn in 900012 has no turn-in line"], "tail": ""},
-  "warnings": ["state carries 1 unresolved id (flagged by the importer, not used here)"],
+  "playtest": {
+    "ok": false,
+    "guides": 2,
+    "fails": 1,
+    "seconds": 0.4,
+    "lines": [
+      "R5 fail /home/operator/wow-forever/wow-leveling/out/canary-drafted/guides/00-canary-zone.guide:57 (Human Mage) step 3 \"Canary Keeper\": turn in 900012 has no turn-in line"
+    ],
+    "tail": ""
+  },
+  "warnings": [
+    "state carries 1 unresolved id (flagged by the importer, not used here)"
+  ],
+  "hand": {
+    "held": 3,
+    "complete": 1,
+    "not_routed": 1,
+    "no_followon": 0,
+    "chain_in_route": 1,
+    "outside_route": [
+      {
+        "id": 900014,
+        "name": "Canary Breadcrumb",
+        "level": 47,
+        "zone": "Canary Zone",
+        "complete": true,
+        "next": [
+          {
+            "id": 900015,
+            "name": "Canary Follow-On",
+            "level": 48,
+            "xp": 2800,
+            "zone": "Third Canary Zone",
+            "in_route": false
+          }
+        ],
+        "verdict": "outside_route"
+      }
+    ],
+    "rows": []
+  },
   "guide_files": [
     "/home/operator/wow-forever/wow-leveling/out/canary-drafted/guides/00-canary-zone.guide",
     "/home/operator/wow-forever/wow-leveling/out/canary-drafted/guides/01-second-canary-zone.guide"

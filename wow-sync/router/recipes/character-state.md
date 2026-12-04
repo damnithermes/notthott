@@ -36,7 +36,20 @@ The importer does the whole chain deterministically — no hand-assembly:
    Unresolved ids are carried forward and flagged, never silently dropped.
 5. **Render** `router/char-state-into-polestar-spf.md` (level band derived from
    the character's level unless `--level-range` is passed).
-6. **Manifest** the run in `wow-sync/state/wow-character-sync-<UTC>.json`, then
+6. **Reconcile quest XP** — every `questTurnedIn` event in the dump records the
+   XP the game actually paid. Each is compared with the quest DB's base reward
+   and the result is written beside the run manifest to
+   `wow-sync/state/quest-xp-reconciliation-<UTC>.json`, listing every quest off
+   by more than 5% (with its awarded, DB and delta values) and every quest the
+   DB cannot price. The game pays 1-3% above the base at runtime, so that band
+   is agreement, not drift. A mismatch is a **finding**: it never fails the
+   import and never rewrites a DB row — one dump proves one quest, see
+   `client-data-mining.md`. A delta the client cannot arbitrate is filed in
+   `wow-sync/databases/polestar/data/forever/quest-xp-exceptions.json` and is
+   counted under `accepted` instead of `mismatches` while its recorded award and
+   row value still match; that file never rewrites a row either.
+7. **Manifest** the run in `wow-sync/state/wow-character-sync-<UTC>.json` (which
+   names the reconciliation file and its mismatch and accepted counts), then
    rebuild the roster (below).
 
 ## Armory-only import

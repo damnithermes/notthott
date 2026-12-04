@@ -194,6 +194,27 @@ def _professions(character):
     return profs
 
 
+# `character.render` is the armory's own 3D render: `foreground` is the
+# full-body canvas (1600x1200 on Forever, mostly transparent), `foregroundSd`
+# the small one. Older payloads carried the same files under `media`; read both
+# so a payload shape change does not silently drop the render. The site fetches
+# from this URL at import time and caches the cropped PNG; the URL is a fact
+# about the snapshot, not something the page hardcodes.
+def _render(character):
+    render = character.get("render") or {}
+    media = character.get("media") or {}
+
+    def url(block, fallback):
+        return ((block or {}).get("url") or (media.get(fallback) or {}).get("url"))
+
+    return {
+        "main": url(render.get("foreground"), "main-raw"),
+        "small": url(render.get("foregroundSd"), "main-sd-raw"),
+        "avatar": ((character.get("avatar") or {}).get("url")
+                   or (media.get("avatar") or {}).get("url")),
+    }
+
+
 def build_snapshot(state, slug, now=None):
     """Map the armory payload onto the importer's armory-doc shape."""
     now = now or datetime.now(timezone.utc)
@@ -249,6 +270,7 @@ def build_snapshot(state, slug, now=None):
         "gear": _gear(character),
         "professions": _professions(character),
         "stats": _stats(character),
+        "render": _render(character),
     }
 
 

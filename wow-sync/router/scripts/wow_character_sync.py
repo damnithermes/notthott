@@ -42,6 +42,8 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import armory_parse  # noqa: E402  (local module: page -> snapshot)
+import character_render  # noqa: E402  (local module: render URL -> cropped cache)
+import client_items  # noqa: E402  (local module: item id -> name from the client table)
 
 # The workspace root: an explicit override wins, else the directory this script
 # lives in decides. A hardcoded path breaks Windows and macOS installs.
@@ -507,6 +509,206 @@ def quest_ids_from_block(block):
     return sorted(set(usable)), ignored
 
 
+def open_log_from_block(block):
+    """The open quest log as the dump recorded it, plus the count of dropped rows.
+
+    `completedQuests` says what the character has finished. `quests` is what it
+    is *holding*: accepted, part-done, or complete and waiting on a turn-in, and
+    that second set is where cheap XP lives. Persisting only the first made a
+    complete breadcrumb one zone over invisible to every consumer -- the planner
+    takes a done-set as input, so it could not recommend a quest the player had
+    already done the work for.
+
+    A row without a usable integer id is counted and skipped, never coerced: a
+    malformed dump entry must not become a quest. Objectives keep the dump's
+    order and only the fields a consumer can rely on.
+    """
+    raw = block.get("quests")
+    entries = raw.values() if isinstance(raw, dict) else raw
+    if not isinstance(entries, (list, tuple)) and not hasattr(entries, "__iter__"):
+        entries = []
+    rows, dropped = {}, 0
+    for entry in entries:
+        if not isinstance(entry, dict):
+            dropped += 1
+            continue
+        qid = entry.get("id")
+        if isinstance(qid, bool) or not isinstance(qid, (int, str)):
+            dropped += 1
+            continue
+        try:
+            qid = int(qid)
+        except (TypeError, ValueError):
+            dropped += 1
+            continue
+        level = entry.get("level")
+        record = {
+            "id": qid,
+            "name": str(entry.get("title") or ""),
+            "level": level if isinstance(level, int) and not isinstance(level, bool) else None,
+            "zone": str(entry.get("zone") or ""),
+            "complete": bool(entry.get("complete")),
+            "objectives": [],
+        }
+        for objective in entry.get("objectives") or []:
+            if not isinstance(objective, dict):
+                continue
+            row = {"text": str(objective.get("text") or ""), "done": bool(objective.get("done"))}
+            for field in ("have", "need"):
+                number = objective.get(field)
+                if isinstance(number, int) and not isinstance(number, bool):
+                    row[field] = number
+            record["objectives"].append(row)
+        rows[qid] = record
+    return [rows[qid] for qid in sorted(rows)], dropped
+
+
+# ------------------------------------------------------- quest xp reconciliation
+
+# The game pays 1-3% above a quest's base reward at runtime (a bonus the client
+# cache does not carry), so a comparison narrower than this would flag every
+# turn-in. See `recipes/client-data-mining.md`.
+QUEST_XP_THRESHOLD_PCT = 5.0
+
+# Accepted deltas live beside the quest DB: one row per quest, carrying the
+# award and row value it was accepted for, the witnesses that were checked and
+# the reason. A delta the client cannot arbitrate is recorded here instead of
+# being fixed from memory or left as a permanent warning (same recipe file,
+# "Accepted deltas").
+QUEST_XP_EXCEPTIONS = ROOT / "wow-sync/databases/polestar/data/forever/quest-xp-exceptions.json"
+
+
+def load_quest_xp_exceptions(path=None):
+    """Accepted quest-XP deltas keyed by quest id, or {} when none are filed.
+
+    A malformed file raises rather than reading as "no exceptions": dropping one
+    on the floor would turn a documented delta back into an unexplained one,
+    which is the failure this file exists to prevent.
+    """
+    path = Path(path) if path is not None else QUEST_XP_EXCEPTIONS
+    if not path.is_file():
+        return {}
+    with path.open(encoding="utf-8") as fh:
+        doc = json.load(fh)
+    rows = doc.get("exceptions") if isinstance(doc, dict) else None
+    if not isinstance(rows, list):
+        raise ValueError(f"{path}: expected an object with an 'exceptions' list")
+    out = {}
+    for row in rows:
+        qid = row.get("id") if isinstance(row, dict) else None
+        if isinstance(qid, bool) or not isinstance(qid, int):
+            raise ValueError(f"{path}: every exception needs an integer 'id'")
+        out[qid] = row
+    return out
+
+
+def quest_xp_observations(block):
+    """Turned-in quests with the XP the client says it paid, one row per quest.
+
+    `eventLog.entries` holds a `questTurnedIn` row per turn-in carrying the
+    awarded `xp` (the third argument of QUEST_TURNED_IN) and the copper. The same
+    quest can appear more than once -- a repeatable, or the same event captured
+    again by a later dump -- so rows are grouped by id, the latest award (`at`)
+    is the one reported, and `variants` names the distinct values when they
+    disagree.
+
+    Returns (rows, dropped). A `questTurnedIn` row without an integer questID or
+    a numeric xp is counted in `dropped`, never coerced. Every other event kind
+    is skipped without counting: the log is mostly zone, money and accepted
+    rows, and counting them as bad would make `dropped` meaningless.
+    """
+    raw = block.get("eventLog")
+    entries = raw.get("entries") if isinstance(raw, dict) else raw
+    if isinstance(entries, dict):
+        entries = list(entries.values())
+    if not isinstance(entries, (list, tuple)):
+        return [], 0
+    rows, dropped = {}, 0
+    for entry in entries:
+        if not isinstance(entry, dict) or entry.get("kind") != "questTurnedIn":
+            continue
+        qid, xp = entry.get("questID"), entry.get("xp")
+        if isinstance(qid, bool) or not isinstance(qid, int):
+            dropped += 1
+            continue
+        if isinstance(xp, bool) or not isinstance(xp, (int, float)):
+            dropped += 1
+            continue
+        at = entry.get("at")
+        at = at if isinstance(at, (int, float)) and not isinstance(at, bool) else 0
+        row = rows.setdefault(qid, {"id": qid, "awards": {}, "at": None})
+        row["awards"][int(xp)] = row["awards"].get(int(xp), 0) + 1
+        if row["at"] is None or at >= row["at"]:
+            row["at"] = at
+            row["xp_awarded"] = int(xp)
+    out = []
+    for qid in sorted(rows):
+        row = rows[qid]
+        record = {"id": qid, "xp_awarded": row["xp_awarded"],
+                  "observations": sum(row["awards"].values())}
+        if len(row["awards"]) > 1:
+            record["variants"] = sorted(row["awards"])
+        out.append(record)
+    return out, dropped
+
+
+def reconcile_quest_xp(key, block, quest_db, exceptions=None):
+    """Compare each turned-in quest's awarded XP with the DB's base reward.
+
+    A finding, never a failure: the import does not fail on a mismatch and the
+    DB row is not rewritten from one dump (`recipes/client-data-mining.md`, "one
+    observation per row"). A quest the DB does not price, or one whose turn-in
+    paid nothing (level cap, or a repeatable already paid at this level), is
+    listed under `unpriced` -- it is not evidence of a wrong reward.
+
+    A delta filed in `quest-xp-exceptions.json` is honoured only while both
+    recorded numbers still match, the award and the row's value: correct the row,
+    or let a later build pay a different amount, and the delta comes back as a
+    mismatch for review.
+    """
+    if exceptions is None:
+        exceptions = load_quest_xp_exceptions()
+    rows, dropped = quest_xp_observations(block)
+    within, mismatches, unpriced, accepted = 0, [], [], []
+    for row in rows:
+        quest = quest_db.get(str(row["id"]))
+        base = quest.get("xp") if isinstance(quest, dict) else None
+        if isinstance(base, bool) or not isinstance(base, (int, float)) or base <= 0:
+            unpriced.append({"id": row["id"], "xp_awarded": row["xp_awarded"],
+                             "reason": "no xp in db" if quest else "id not in db"})
+            continue
+        awarded = row["xp_awarded"]
+        if awarded <= 0:
+            unpriced.append({"id": row["id"], "xp_awarded": awarded,
+                             "reason": "turn-in paid no xp"})
+            continue
+        delta = (awarded - base) / base * 100.0
+        record = {"id": row["id"], "title": quest.get("title") or "",
+                  "xp_awarded": awarded, "xp_db": base,
+                  "delta_pct": round(delta, 1), "observations": row["observations"]}
+        if "variants" in row:
+            record["variants"] = row["variants"]
+        if abs(delta) > QUEST_XP_THRESHOLD_PCT:
+            exception = exceptions.get(row["id"])
+            if exception and exception.get("xp_awarded") == awarded \
+                    and exception.get("xp_db") == base:
+                accepted.append(dict(record, reason=exception.get("reason", "")))
+            else:
+                mismatches.append(record)
+        else:
+            within += 1
+    return {
+        "character": key,
+        "threshold_pct": QUEST_XP_THRESHOLD_PCT,
+        "observations": len(rows),
+        "within_threshold": within,
+        "mismatches": mismatches,
+        "accepted_exceptions": accepted,
+        "unpriced": unpriced,
+        "dropped": dropped,
+    }
+
+
 def build_quest_doc(key, block, quest_db):
     ids, ignored = quest_ids_from_block(block)
     resolved = [qid for qid in ids if str(qid) in quest_db]
@@ -521,6 +723,7 @@ def build_quest_doc(key, block, quest_db):
             "zone": q.get("zone"),
             "route_note": "",
         })
+    log_rows, log_dropped = open_log_from_block(block)
     return {
         "character": key,
         "captured_from": "HermesAddon.lua dump",
@@ -529,6 +732,8 @@ def build_quest_doc(key, block, quest_db):
         "resolved": len(resolved),
         "unresolved_ids": unresolved,
         "quests": quests,
+        "log": log_rows,
+        "log_dropped": log_dropped,
     }
 
 
@@ -595,7 +800,72 @@ def capture_datetime(block, fallback):
     return fallback
 
 
-def build_armory_doc(key, block, full_name, slug, captured):
+def clean_item_name(value):
+    """A dump's item name with its whitespace collapsed, or ''."""
+    return " ".join(value.split()) if isinstance(value, str) else ""
+
+
+def client_item(item, resolver):
+    """The client table's row for a gear record the dump left nameless.
+
+    A capture taken while the client's item cache was cold (the login seed)
+    carries the id and slot with an empty name. The id is evidence; the client's
+    ItemSparse table answers it or says it cannot. Nothing is guessed for an id
+    the table lacks, including the encrypted chunks that read back zero-filled.
+    """
+    if resolver is None:
+        return None
+    ident = item.get("id")
+    if isinstance(ident, bool) or not isinstance(ident, int):
+        return None
+    return resolver.lookup(ident)
+
+
+def build_gear_entry(item, resolver=None):
+    """One equipment record: the dump's name first, the client's table second."""
+    ident = item.get("id")
+    name = clean_item_name(item.get("name"))
+    record = None if name else client_item(item, resolver)
+    quality = item.get("quality")
+    if quality is None and record is not None:
+        quality = record.get("quality")
+    if name:
+        label = name
+    elif record is not None:
+        label = record["name"]
+    elif resolver is not None:
+        label = client_items.MISS
+    else:
+        label = f"id {ident} (name unresolved)"
+    entry = {"name": label, "quality": quality, "id": ident}
+    if record is not None and record.get("item_level") is not None:
+        entry["itemLevel"] = record["item_level"]
+    if item.get("subType"):
+        entry["subType"] = item["subType"]
+    if item.get("stats"):
+        entry["stats"] = item["stats"]
+    return entry
+
+
+def gear_resolution(block, resolver):
+    """How many gear names the dump and the client table each answered.
+
+    Counted per import so the manifest says whether the client was consulted
+    and what it could not answer, instead of a bare list of slots.
+    """
+    counts = {"items": 0, "named_by_dump": 0, "named_by_client": 0, "unresolved": 0}
+    for item in (item for item in _vals(block.get("equipment")) if isinstance(item, dict)):
+        counts["items"] += 1
+        if clean_item_name(item.get("name")):
+            counts["named_by_dump"] += 1
+        elif client_item(item, resolver) is not None:
+            counts["named_by_client"] += 1
+        elif item.get("id"):
+            counts["unresolved"] += 1
+    return counts
+
+
+def build_armory_doc(key, block, full_name, slug, captured, resolver=None):
     ch = block.get("character") or {}
     tu = block.get("talents") or {}
     trees = tu.get("trees") or []
@@ -612,13 +882,9 @@ def build_armory_doc(key, block, full_name, slug, captured):
         if not isinstance(item, dict):
             continue
         slot = SLOT_MAP.get(item.get("slot", ""), item.get("slot", "unknown"))
-        entry = {"name": item.get("name") or f"id {item.get('id')} (name unresolved)",
-                 "quality": item.get("quality"), "id": item.get("id")}
-        if item.get("subType"):
-            entry["subType"] = item["subType"]
-        if item.get("stats"):
-            entry["stats"] = item["stats"]
-        gear[slot] = entry
+        # A cold item cache at login leaves the name empty; the client's
+        # ItemSparse table names the id, or the entry says unresolved (client).
+        gear[slot] = build_gear_entry(item, resolver)
 
     profs = {}
     prof = block.get("professions") or {}
@@ -672,7 +938,7 @@ def build_armory_doc(key, block, full_name, slug, captured):
     }
 
 
-def build_state_report(key, block, full_name, slug, quest_doc, now, captured):
+def build_state_report(key, block, full_name, slug, quest_doc, now, captured, resolver=None):
     ch = block.get("character") or {}
     st = block.get("stats") or {}
     guild = block.get("guild") or {}
@@ -693,11 +959,19 @@ def build_state_report(key, block, full_name, slug, quest_doc, now, captured):
         if not isinstance(i, dict):
             continue
         # A capture taken while the client's item cache was cold (the login seed) carries the id and slot
-        # with an empty name. Keep the slot: dropping it turns real gear into "0 slots".
-        if i.get("name"):
-            gear_lines.append(i["name"])
+        # with an empty name. Keep the slot: dropping it turns real gear into "0 slots". The client's
+        # ItemSparse table names the id; an id it cannot answer is labelled, never left blank.
+        name = clean_item_name(i.get("name"))
+        if name:
+            gear_lines.append(name)
         elif i.get("id"):
-            gear_lines.append(f"id {i['id']} (name unresolved)")
+            record = client_item(i, resolver)
+            if record is not None:
+                gear_lines.append(record["name"])
+            elif resolver is not None:
+                gear_lines.append(f"id {i['id']} ({client_items.MISS})")
+            else:
+                gear_lines.append(f"id {i['id']} (name unresolved)")
     rep_lines = [f"{r['name']} {r.get('standing', '?')} {r.get('value', '?')}/{r.get('ceiling', '?')}"
                  for r in (rep.values() if isinstance(rep, dict) else rep)
                  if isinstance(r, dict) and r.get("name")]
@@ -718,6 +992,8 @@ def build_state_report(key, block, full_name, slug, quest_doc, now, captured):
     money_txt = f"{gold}g {silver}s {copper}c ({cur} copper)"
 
     unresolved = quest_doc.get("unresolved_ids") or []
+    log_rows = quest_doc.get("log") or []
+    log_ready = sum(1 for row in log_rows if isinstance(row, dict) and row.get("complete"))
     talents = block.get("talents") or {}
     dump_name = Path(block.get("_source", "HermesAddon.lua")).name
     realm = key.rsplit("-", 1)[-1]
@@ -735,6 +1011,7 @@ Retrieved {now.strftime('%Y-%m-%d')} from `{dump_name}` (dump block `{key}`), ca
 | Money | {money_txt} | Dump `character` table | {ts} |
 | XP | {ch.get('xp')}/{ch.get('xpMax')} | Dump `character` table | {ts} |
 | Rested | restedXp {ch.get('restedXp')} | Dump `character` table | {ts} |
+| Quest log | {len(log_rows)} open, {log_ready} ready to turn in | Dump `quests` | {ts} |
 | Stats | armor {st.get('armor')}, health {st.get('healthMax')}, strength {st.get('strength')}, agility {st.get('agility')}, stamina {st.get('stamina')}, intellect {st.get('intellect')}, spirit {st.get('spirit')}, melee dmg {st.get('meleeDamageMin')}–{st.get('meleeDamageMax')}, dodge {st.get('dodgeChance')}%, parry {st.get('parryChance')}%, crit {st.get('critChance')}%, AP {st.get('attackPower')} | Dump `stats` | {ts} |
 | Equipment | {len(gear_lines)} slots: {', '.join(gear_lines)} | Dump `equipment` | {ts} |
 | Professions | {', '.join(prof_lines) if prof_lines else 'none'} | Dump `professions` | {ts} |
@@ -776,6 +1053,9 @@ def payload_checks(key, block, quest_doc, reputation_doc, armory_doc, unresolved
                    ids == {q["id"] for q in quest_doc["quests"]} | set(quest_doc["unresolved_ids"])))
     checks.append(("quest counts consistent",
                    quest_doc["completed_count"] == quest_doc["resolved"] + len(quest_doc["unresolved_ids"])))
+    checks.append(("open log matches dump",
+                   [r["id"] for r in open_log_from_block(block)[0]]
+                   == [r["id"] for r in quest_doc.get("log") or []]))
     checks.append(("unresolved matches doc", unresolved_path_ids == quest_doc["unresolved_ids"]))
     checks.append(("gear count matches dump",
                    len(armory_doc["gear"]) == len([i for i in _vals(block.get("equipment")) if i])))
@@ -808,7 +1088,7 @@ def adopt_short_slug(key, folder, dry_run=False):
     return legacy_slug
 
 
-def write_character(key, block, quest_db, dump_path, dry_run):
+def write_character(key, block, quest_db, dump_path, dry_run, resolver=None):
     full_name = full_name_for(key, block)
     slug = slugify(full_name)
     if not slug or slug in RESERVED_DIRS:
@@ -822,10 +1102,12 @@ def write_character(key, block, quest_db, dump_path, dry_run):
     block["_source"] = str(dump_path)
 
     quest_doc = build_quest_doc(key, block, quest_db)
+    xp_doc = reconcile_quest_xp(key, block, quest_db)
     reputation_doc, reputation_dropped = build_reputation_doc(block)
     captured = capture_datetime(block, now)
-    armory_doc = build_armory_doc(key, block, full_name, slug, captured)
-    report = build_state_report(key, block, full_name, slug, quest_doc, now, captured)
+    armory_doc = build_armory_doc(key, block, full_name, slug, captured, resolver)
+    report = build_state_report(key, block, full_name, slug, quest_doc, now, captured,
+                                resolver)
     ts = now.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     quest_path = folder / f"{slug.split('-')[0]}-completed-quests.json"
@@ -846,9 +1128,16 @@ def write_character(key, block, quest_db, dump_path, dry_run):
     new_ids = {q["id"] for q in quest_doc["quests"]} | set(quest_doc["unresolved_ids"])
     added = sorted(new_ids - old_ids)
     removed = sorted(old_ids - new_ids)
+    quest_text = json.dumps(quest_doc, indent=1) + "\n"
     if not quest_path.exists():
         mode = "new"
     elif added or removed:
+        mode = "updated"
+    elif quest_path.read_text(encoding="utf-8") != quest_text:
+        # The completed set can be identical while the document itself grew: a
+        # capture that carries the open quest log changes this file with no id
+        # moving, and skipping the write would keep the log out of state forever
+        # on a character who has not finished anything new.
         mode = "updated"
     else:
         mode = "unchanged"
@@ -863,6 +1152,8 @@ def write_character(key, block, quest_db, dump_path, dry_run):
         "resolved": quest_doc["resolved"],
         "ignored_values": quest_doc["ignored_values"],
         "unresolved": quest_doc["unresolved_ids"],
+        "log_rows": len(quest_doc["log"]),
+        "log_dropped": quest_doc["log_dropped"],
         "reputations": len(reputation_doc),
         "reputation_dropped": reputation_dropped,
         "added_ids": added,
@@ -870,6 +1161,8 @@ def write_character(key, block, quest_db, dump_path, dry_run):
         "lastsynced": ts,
         "folder": str(folder),
         "name_complete": bool((armory_doc["identity"] or {}).get("surname")),
+        "gear": gear_resolution(block, resolver),
+        "quest_xp": xp_doc,
         "wrote": [],
         "checks": [{"label": label, "ok": ok} for label, ok in checks],
     }
@@ -901,7 +1194,7 @@ def write_character(key, block, quest_db, dump_path, dry_run):
         write_atomic(quest_path.with_suffix(".json.prev"), quest_path.read_text(encoding="utf-8"))
 
     if mode in ("new", "updated"):
-        write_atomic(quest_path, json.dumps(quest_doc, indent=1) + "\n")
+        write_atomic(quest_path, quest_text)
         entry["wrote"].append(quest_path.name)
         write_atomic(folder / ".quests-source", "hermesaddon\n")
         entry["wrote"].append(".quests-source")
@@ -1239,6 +1532,20 @@ def run_armory(args):
         print(f"ERROR: armory import failed: {exc}", file=sys.stderr)
         return 1
 
+    # The page reads the cached render, never the live URL: fetch the snapshot's
+    # render now, crop it, and replace the cache when Blizzard re-rendered. A
+    # network failure here is reported, not fatal — the character state itself
+    # imported cleanly, and the previous cache (or the page's "not cached on
+    # this host" line) is still honest.
+    render_manifest = None
+    if not args.dry_run:
+        try:
+            render_manifest = character_render.refresh(
+                snapshot["identity"]["slug"], root=ROOT,
+                cache=ROOT / "wow-sync" / "databases" / "character-renders")
+        except character_render.RenderError as exc:
+            render_manifest = {"ok": False, "error": str(exc)}
+
     all_ok = all(ok for _, ok in checks)
     manifest = {
         "source": "armory",
@@ -1246,6 +1553,7 @@ def run_armory(args):
         "page_sha256": page_sha,
         "finished": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "characters": [entry],
+        "render": render_manifest,
         "ok": all_ok,
     }
     if not args.dry_run:
@@ -1330,6 +1638,14 @@ def main():
         return 2
     digest = hashlib.sha256(dump_path.read_bytes()).hexdigest()
 
+    # The client's ItemSparse table names gear ids a cold login cache left
+    # blank. It is reference data, like the quest DB: a sandbox --root still
+    # reads the real table, and a missing table must not fail an import that
+    # can run without it (it falls back to the labelled unresolved line).
+    build_hint = next((str(b.get("clientBuild")) for b in chars.values()
+                       if isinstance(b, dict) and b.get("clientBuild")), None)
+    item_resolver, item_error = client_items.try_default(build=build_hint)
+
     # Resolve every slug before writing anything. A duplicate slug silently
     # overwrites another character's folder, so it fails the run instead.
     resolved, blocked, owner_of = [], {}, {}
@@ -1385,7 +1701,8 @@ def main():
             all_ok = False
             continue
         try:
-            entry, checks = write_character(key, block, quest_db, dump_path, args.dry_run)
+            entry, checks = write_character(key, block, quest_db, dump_path, args.dry_run,
+                                            item_resolver)
         except Exception as exc:  # one bad character must not abort the whole dump
             entries.append({"character": key, "slug": slug, "mode": "failed",
                             "error": f"{type(exc).__name__}: {exc}",
@@ -1418,11 +1735,54 @@ def main():
         "sha256": digest,
         "finished": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "characters": entries,
+        "item_table": item_resolver.stats() if item_resolver else {"ok": False, "error": item_error},
         "ok": all_ok,
+    }
+    # Quest XP reconciliation, written beside the run manifest. The report names
+    # every turned-in quest whose awarded XP is more than the threshold away from
+    # the DB's base reward -- a finding for a human, never a failure here, and
+    # never a licence to rewrite a row. It is written even with nothing flagged:
+    # an empty report is the evidence the check ran on this dump.
+    xp_chars = [e["quest_xp"] for e in entries if e.get("quest_xp")]
+    xp_accepted = sum(len(c.get("accepted_exceptions") or []) for c in xp_chars)
+    xp_report = {
+        "source": "wow-sync/router/scripts/wow_character_sync.py",
+        "dump": str(dump_path),
+        "sha256": digest,
+        "finished": manifest["finished"],
+        "threshold_pct": QUEST_XP_THRESHOLD_PCT,
+        "note": ("Awarded xp is the dump's questTurnedIn reward; the reference is "
+                 "wow-sync/databases/polestar/data/forever/quests.json. The game pays "
+                 "1-3% above the base reward at runtime, so only a wider gap is a "
+                 "mismatch; one dump proves one quest, never a bulk rewrite. A delta "
+                 "listed in wow-sync/databases/polestar/data/forever/"
+                 "quest-xp-exceptions.json is counted under 'accepted', not "
+                 "'mismatches', while its recorded award and row value still match."),
+        "observations": sum(c["observations"] for c in xp_chars),
+        "mismatches": sum(len(c["mismatches"]) for c in xp_chars),
+        "accepted": xp_accepted,
+        "characters": xp_chars,
     }
     roster_doc, roster_consistent = None, True
     if not args.dry_run:
         STATE.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        xp_path = STATE / f"quest-xp-reconciliation-{stamp}.json"
+        write_atomic(xp_path, json.dumps(xp_report, indent=2) + "\n")
+        manifest["quest_xp"] = {
+            "path": str(xp_path.relative_to(ROOT)),
+            "observations": xp_report["observations"],
+            "mismatches": xp_report["mismatches"],
+            "accepted": xp_report["accepted"],
+        }
+        if xp_report["mismatches"]:
+            print(f"note: quest xp: {xp_report['mismatches']} turned-in quest(s) off by "
+                  f"more than {QUEST_XP_THRESHOLD_PCT:g}% against the quest DB; "
+                  f"see {xp_path.relative_to(ROOT)}", file=sys.stderr)
+        elif xp_report["accepted"]:
+            print(f"note: quest xp: {xp_report['accepted']} accepted exception(s) matched "
+                  f"and {xp_report['mismatches']} unexplained; "
+                  f"see {xp_path.relative_to(ROOT)}", file=sys.stderr)
         roster_doc = write_roster()
         roster_consistent = roster_is_consistent(roster_doc)
         manifest["roster"] = {
@@ -1432,7 +1792,6 @@ def main():
         }
         all_ok = all_ok and roster_consistent
         manifest["ok"] = all_ok
-        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         write_atomic(STATE / f"wow-character-sync-{stamp}.json",
                      json.dumps(manifest, indent=2) + "\n")
         if not args.char and all_ok:

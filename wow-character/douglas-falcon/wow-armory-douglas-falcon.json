@@ -1,5 +1,5 @@
 {
- "captured_at_et": "2026-12-02T23:16:17-05:00",
+ "captured_at_et": "2026-12-03T22:50:56-05:00",
  "gear": {
   "head": {
    "name": "Magister Cowl",
@@ -197,8 +197,8 @@
   "faction": "Alliance",
   "guild": "Chosen",
   "isOutdated": false,
-  "lastUpdated": "2026-12-03T04:16:17Z",
-  "level": 50,
+  "lastUpdated": "2026-12-04T03:50:56Z",
+  "level": 51,
   "name": "Douglas Falcon",
   "givenName": "Douglas",
   "surname": "Falcon",
@@ -210,7 +210,7 @@
   "specsByPoints": [
    {
     "name": "Arcane",
-    "points": 30
+    "points": 31
    },
    {
     "name": "Fire",
@@ -237,13 +237,13 @@
   },
   "First Aid": {
    "skillID": 129,
-   "rank": 183,
-   "maxRank": 225,
+   "rank": 271,
+   "maxRank": 300,
    "group": "secondaries"
   },
   "Fishing": {
    "skillID": 356,
-   "rank": 211,
+   "rank": 212,
    "maxRank": 225,
    "group": "secondaries"
   },
@@ -256,31 +256,31 @@
   "Swords": {
    "skillID": 43,
    "rank": 1,
-   "maxRank": 250,
+   "maxRank": 255,
    "group": "weapon"
   },
   "Daggers": {
    "skillID": 173,
    "rank": 113,
-   "maxRank": 250,
+   "maxRank": 255,
    "group": "weapon"
   },
   "Staves": {
    "skillID": 136,
-   "rank": 141,
-   "maxRank": 250,
+   "rank": 142,
+   "maxRank": 255,
    "group": "weapon"
   },
   "Unarmed": {
    "skillID": 162,
    "rank": 1,
-   "maxRank": 250,
+   "maxRank": 255,
    "group": "weapon"
   },
   "Defense": {
    "skillID": 95,
-   "rank": 235,
-   "maxRank": 250,
+   "rank": 241,
+   "maxRank": 255,
    "group": "weapon"
   }
  },
@@ -289,7 +289,7 @@
   {
    "blizzardActiveFlag": true,
    "name": "Arcane",
-   "points": 30,
+   "points": 31,
    "talents": []
   },
   {

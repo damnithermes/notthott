@@ -1,4 +1,4 @@
-# RECIPE: elan -> route (parameterized)
+# RECIPE: elan-sleazebagano -> route (parameterized)
 
 State in (game-derived, any character):
   1. armory spec: race/class/faction/realm ruleset/level/proficiencies

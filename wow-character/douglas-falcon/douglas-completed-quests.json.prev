@@ -1,9 +1,9 @@
 {
  "character": "Douglas-6796",
  "captured_from": "HermesAddon.lua dump",
- "completed_count": 632,
+ "completed_count": 649,
  "ignored_values": 0,
- "resolved": 630,
+ "resolved": 647,
  "unresolved_ids": [
   98289,
   99582
@@ -1956,6 +1956,13 @@
    "route_note": ""
   },
   {
+   "id": 3371,
+   "name": "Dwarven Justice",
+   "level": 55,
+   "zone": 1455,
+   "route_note": ""
+  },
+  {
    "id": 3441,
    "name": "Divine Retribution",
    "level": 48,
@@ -2082,6 +2089,13 @@
    "route_note": ""
   },
   {
+   "id": 3882,
+   "name": "Roll the Bones",
+   "level": 51,
+   "zone": 1449,
+   "route_note": ""
+  },
+  {
    "id": 3883,
    "name": "Alien Ecology",
    "level": 52,
@@ -2093,6 +2107,13 @@
    "name": "Williden's Journal",
    "level": 50,
    "zone": 1449,
+   "route_note": ""
+  },
+  {
+   "id": 4128,
+   "name": "Ragnar Thunderbrew",
+   "level": 55,
+   "zone": 1419,
    "route_note": ""
   },
   {
@@ -2257,6 +2278,13 @@
    "route_note": ""
   },
   {
+   "id": 4503,
+   "name": "Shizzle's Flyer",
+   "level": 51,
+   "zone": 1449,
+   "route_note": ""
+  },
+  {
    "id": 4504,
    "name": "Super Sticky",
    "level": 54,
@@ -2292,6 +2320,27 @@
    "route_note": ""
   },
   {
+   "id": 5021,
+   "name": "Better Late Than Never",
+   "level": 52,
+   "zone": 1422,
+   "route_note": ""
+  },
+  {
+   "id": 5022,
+   "name": "Better Late Than Never",
+   "level": 52,
+   "zone": 1422,
+   "route_note": ""
+  },
+  {
+   "id": 5048,
+   "name": "Good Natured Emma",
+   "level": 52,
+   "zone": 1453,
+   "route_note": ""
+  },
+  {
    "id": 5066,
    "name": "A Call to Arms: The Plaguelands!",
    "level": 50,
@@ -2310,6 +2359,69 @@
    "name": "A Call to Arms: The Plaguelands!",
    "level": 50,
    "zone": 1438,
+   "route_note": ""
+  },
+  {
+   "id": 5092,
+   "name": "Clear the Way",
+   "level": 52,
+   "zone": 1422,
+   "route_note": ""
+  },
+  {
+   "id": 5155,
+   "name": "Forces of Jaedenar",
+   "level": 51,
+   "zone": 1448,
+   "route_note": ""
+  },
+  {
+   "id": 5157,
+   "name": "Collection of the Corrupt Water",
+   "level": 52,
+   "zone": 1448,
+   "route_note": ""
+  },
+  {
+   "id": 5158,
+   "name": "Seeking Spiritual Aid",
+   "level": 52,
+   "zone": 1448,
+   "route_note": ""
+  },
+  {
+   "id": 5215,
+   "name": "The Scourge Cauldrons",
+   "level": 53,
+   "zone": 1422,
+   "route_note": ""
+  },
+  {
+   "id": 5216,
+   "name": "Target: Felstone Field",
+   "level": 53,
+   "zone": 1422,
+   "route_note": ""
+  },
+  {
+   "id": 5217,
+   "name": "Return to Chillwind Camp",
+   "level": 53,
+   "zone": 1422,
+   "route_note": ""
+  },
+  {
+   "id": 5219,
+   "name": "Target: Dalson's Tears",
+   "level": 55,
+   "zone": 1422,
+   "route_note": ""
+  },
+  {
+   "id": 5220,
+   "name": "Return to Chillwind Camp",
+   "level": 55,
+   "zone": 1422,
    "route_note": ""
   },
   {
@@ -2380,6 +2492,13 @@
    "name": "Clamlette Surprise",
    "level": 45,
    "zone": 1446,
+   "route_note": ""
+  },
+  {
+   "id": 6624,
+   "name": "Triage",
+   "level": 45,
+   "zone": 1445,
    "route_note": ""
   },
   {
@@ -2635,6 +2754,13 @@
    "route_note": ""
   },
   {
+   "id": 84395,
+   "name": "Undead Potatoes",
+   "level": 60,
+   "zone": 1453,
+   "route_note": ""
+  },
+  {
    "id": 84397,
    "name": "Northern Kalimdor - A Comprehensive Guide",
    "level": 60,
@@ -2814,13 +2940,6 @@
    "name": "Tattered Journal",
    "level": 45,
    "zone": 2652,
-   "route_note": ""
-  },
-  {
-   "id": 94280,
-   "name": "Craftsman's Writ: Mechanical Dragonling",
-   "level": 60,
-   "zone": 1418,
    "route_note": ""
   },
   {

@@ -211,6 +211,32 @@ def _header(lines):
     return header
 
 
+def _hand(raw):
+    """The hand sweep, bounded: held quests whose follow-on is outside the route."""
+    if not isinstance(raw, dict):
+        return None
+    rows = []
+    for row in (raw.get("outside_route") or [])[:40]:
+        if not isinstance(row, dict):
+            continue
+        hops = row.get("next") if isinstance(row.get("next"), list) else []
+        hop = hops[0] if hops and isinstance(hops[0], dict) else {}
+        rows.append({
+            "id": row.get("id"),
+            "name": clip(str(row.get("name") or "")),
+            "level": row.get("level"),
+            "complete": bool(row.get("complete")),
+            "next": {
+                "id": hop.get("id"),
+                "name": clip(str(hop.get("name") or "")),
+                "xp": hop.get("xp"),
+                "zone": hop.get("zone"),
+            },
+        })
+    return {"held": raw.get("held"), "complete": raw.get("complete"),
+            "not_routed": raw.get("not_routed"), "rows": rows}
+
+
 def _summary(evidence):
     draft = evidence.get("draft") if isinstance(evidence.get("draft"), dict) else {}
     playtest = evidence.get("playtest") if isinstance(evidence.get("playtest"), dict) else {}
@@ -244,6 +270,7 @@ def _summary(evidence):
                       if isinstance(item, str)][:20],
         },
         "warnings": warnings[:20],
+        "hand": _hand(evidence.get("hand")),
     }
 
 

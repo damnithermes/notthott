@@ -1,7 +1,7 @@
 /* The item tooltip: one card shape for hover and for the item page. */
 
 .wow-tooltip {
-  display: inline-block;
+  display: flow-root;
   width: 310px;
   max-width: 100%;
   padding: 12px 14px;
@@ -14,8 +14,39 @@
   text-align: left;
 }
 
-.wow-tooltip--page {
+/* The client's icon sits beside the name and the text flows around it. The
+   tile is 64px because that is the client's own size: no scaling, no blur. */
+.wow-tooltip__icon {
+  float: right;
+  width: 64px;
+  height: 64px;
+  margin: 0 0 8px 12px;
+  border: 1px solid rgba(55, 71, 159, 0.8);
+  border-radius: 3px;
+  background: #0b1030;
+  line-height: 0;
+}
+
+.wow-tooltip__icon img {
   display: block;
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+
+.wow-tooltip__icon--none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  color: #8f9bc9;
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.wow-tooltip--page {
+  display: flow-root;
   width: 100%;
   max-width: 520px;
   padding: 18px 20px;

@@ -28,19 +28,23 @@ Columns:
 
 | capability | module | entry point | schema id | route | status |
 |---|---|---|---|---|---|
+| ask a question in plain words | wow-chat | `wow-chat/ask.py` parse() names one intent and its slots; `wow-chat/server.py` re-routes the request through that intent's own route, so a matched answer is the dedicated page rather than a second rendering | `ask-menu` | `/ask?q={q}` | shipped |
 | search items, quests and NPCs | wow-sync | `wow-sync/router/scripts/wow_read_build.py` builds the read model the search reads | `search-results` | `/search?q={q}` | shipped |
-| item detail — stats, drops, vendors, quests, crafted | wow-chat | `wow-chat/search.py` item() and item_sources() over wow_forever.db | `item-page` | `/item/{id}` | shipped |
+| item detail — stats, drops, vendors, quests, crafted | wow-chat | `wow-chat/search.py` item() and item_sources() over wow_forever.db, plus `wow-chat/clientdata.py` running `wow-sync/router/scripts/client_items.py` for the client's own quality, item level, vendor price and icon | `item-page` | `/item/{id}` | shipped |
 | item hover card | wow-chat | `wow-chat/view.py` item_tooltip() over the same item document | `item-tooltip` | `/item/{id}/tooltip` | shipped |
 | quest detail — objectives, rewards, requirements, chain | wow-chat | `wow-chat/quest.py` answer() over wow_read.db; `wow-sync/router/scripts/wow_read_build.py` adds objectives, required items, reputation and the chain from the campaign merge | `quest-page` | `/quest/{id}` | shipped |
 | leveling chain, "what next at 43" | wow-leveling | `wow-leveling/router/scripts/gps/forge_plan.py` — the level-ordered chain and its exact XP cost | `leveling-plan` | `/plan/leveling?level={level}` | shipped |
 | turn-in locations | wow-leveling | `wow-leveling/router/scripts/quest_endpoints.py` | `quest-endpoints` | `/plan/turnins?ids={ids}` | shipped |
 | route and open quests by level | wow-leveling | `wow-leveling/router/scripts/gps/forge_plan.py`, `wow-leveling/router/scripts/gps/next_open_quests.py` | `leveling-plan` | `/plan/leveling?level={level}&character={slug}` | shipped |
-| a drafted guide from a character's state | wow-leveling | `wow-leveling/router/scripts/char_guide.py` writes `wow-leveling/out/<slug>/` as a batch job; `wow-chat/drafted.py` serves that folder read-only | `drafted-guide` | `/plan/guide/{slug}` | shipped |
+| a drafted guide from a character's state | wow-leveling | `wow-leveling/router/scripts/char_guide.py` writes `wow-leveling/out/<slug>/` as a batch job (drafted steps plus the hand sweep: the quests the character is holding whose follow-on sits outside the routed zones); `wow-chat/drafted.py` projects the sweep and `wow-chat/view.py` renders it, served read-only from that folder | `drafted-guide` | `/plan/guide/{slug}` | shipped |
 | purse plan, "what should I craft with 500g" | wow-auction | `wow-auction/router/scripts/auction_plan.py` prints `wow-auction-plan/1`; `wow-chat/server.py` dispatches it | `wow-auction-plan/1` | `/plan?character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
 | plan verdict, and the snapshot it stands on | wow-auction | `wow-auction/router/scripts/auction_report.py` prints `wow-auction-report/1`; the same route with `report=1` | `wow-auction-report/1` | `/plan?report=1&character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
 | per-craft margins | wow-auction | `wow-auction/router/scripts/all_recipe_flips.py --json` prints `wow-auction-flips/1`; `wow-chat/server.py` dispatches it | `wow-auction-flips/1` | `/flips?character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
+| which professions pay on this book, and why it is not a tier list | wow-auction | `wow-auction/router/scripts/profession_economics.py --json` projects `wow-auction/router/scripts/all_recipe_flips.py`'s per-craft rows by profession into `wow-auction-professions/1`; `wow-chat/server.py` dispatches it market-wide, so no character is read | `wow-auction-professions/1` | `/professions` | shipped |
 | flip scan | wow-auction | `wow-auction/router/scripts/wow_blizzard_flip_scan.py --json` prints `wow-auction-flip-scan/1`; the same dispatch | `wow-auction-flip-scan/1` | `/flip-scan` | shipped |
 | vendor watch | wow-auction | `wow-auction/router/scripts/wow_vendor_watch.py --json` prints `wow-auction-vendor-watch/1`; the same dispatch | `wow-auction-vendor-watch/1` | `/vendor-watch` | shipped |
+| install the Notthott.bot Addon | wow-chat | `wow-chat/view.py` addon_install() states the addon's README install steps verbatim (close the game, copy the `HermesAddon` folder, enable it at character select, `/notthott`, upload the SavedVariables file); `wow-chat/server.py` serves it with no database behind it | `addon-install` | `/addon` | shipped |
+| who runs this, and why | wow-chat | `wow-chat/view.py` about_page() shows `wow-chat/content/about.toml` verbatim beside the cached armory render; `wow-chat/renders.py` reads that cache and `wow-sync/router/scripts/character_render.py` fills it from the URL `wow-sync/router/scripts/armory_parse.py` records | `about-page` | `/about` | shipped |
 | upload a Notthott.bot Addon dump, see your characters | wow-chat | `wow-chat/dump.py` reads a dump as data; `wow-chat/lua.py` is the bounded reader; `wow-chat/DUMP-UPLOAD.md` is the contract | `dump-plan` | `/upload` | shipped |
 | professions, reputations, quest log | wow-sync | `wow-sync/router/scripts/wow_character_sync.py` writes the folder; `wow-character/STATE-CONTRACT.md` defines it; `wow-chat/character.py` reads it | `character-page` | `/character/{slug}` | shipped |
 
@@ -110,8 +114,25 @@ roadmap.
   persists nothing: `wow-character/` is written only by the importer, and the
   request path writes no file at all. `wow-chat/DUMP-UPLOAD.md` lists the caps
   and the seven refusal codes; `chat_gates.py` holds both.
+- The install page answers the one ask that is support for our own tool rather
+  than a fact about the game. Its text is a copy of
+  `wow-character/router/hermes-addon/README.md`, not a second procedure: the
+  module boundary forbids reading a neighbour's `router/` on a request, so the
+  words live in `view.py` and `chat_gates.py` (`ask-addon`) holds the copy to
+  the README's facts — the folder name `HermesAddon`, the
+  `_forever_/Interface/AddOns` path, the `/notthott` command. No archive is
+  published yet, so the page says so and names the README's own release command
+  instead of inventing a download URL; when a zip is published, that paragraph
+  is the one thing to change.
 - A capability is not shipped because a module's CLI can answer it. It is
   shipped when a visitor's route returns the schema above.
+- `/ask` is the door, not another answer. Its row carries `ask-menu` because
+  that is the only document it draws itself: a line that resolves to one intent
+  is re-routed through that intent's own route inside the same request, so
+  `/ask?q=what next at 43` and `/plan/leveling?level=43` are the same bytes from
+  the same renderer. A line that matches nothing, fits two intents, or names an
+  intent without a slot its route takes is the menu — the missing field and an
+  example that carries it, never a guessed value.
 - `/plan` names what one character owns and what it intends to buy. The route is
   not authenticated, and publishing a player's positions is a product decision
   rather than a technical one: decide who may ask before the URL is linked

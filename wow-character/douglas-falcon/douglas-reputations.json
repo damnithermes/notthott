@@ -2,7 +2,7 @@
  "Argent Dawn": {
   "name": "Argent Dawn",
   "standing": "Neutral",
-  "value": 710,
+  "value": 1355,
   "ceiling": 3000,
   "floor": 0
  },
@@ -51,7 +51,7 @@
  "Darnassus": {
   "name": "Darnassus",
   "standing": "Friendly",
-  "value": 7740,
+  "value": 7905,
   "ceiling": 9000,
   "floor": 3000
  },
@@ -72,14 +72,14 @@
  "Gnomeregan Exiles": {
   "name": "Gnomeregan Exiles",
   "standing": "Friendly",
-  "value": 7600,
+  "value": 7765,
   "ceiling": 9000,
   "floor": 3000
  },
  "Ironforge": {
   "name": "Ironforge",
   "standing": "Honored",
-  "value": 9250,
+  "value": 9490,
   "ceiling": 21000,
   "floor": 9000
  },
@@ -107,7 +107,7 @@
  "Stormwind": {
   "name": "Stormwind",
   "standing": "Honored",
-  "value": 17856,
+  "value": 18441,
   "ceiling": 21000,
   "floor": 9000
  },

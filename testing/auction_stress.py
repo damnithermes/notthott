@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "wow-auction/router/scripts"
 MODULE_ROOT = ROOT / "wow-auction/router"
 REPORT_SCRIPT = SCRIPTS / "auction_report.py"
+CONTRACT_SCRIPT = SCRIPTS / "ah_contract.py"
 FIXTURES = ROOT / "testing/fixtures/auction-report"
 CANARY_SETTINGS = ROOT / "testing/fixtures/auction-settings/settings-canary.json"
 RECIPE_DOC = MODULE_ROOT / "recipe/auction-player-report.md"
@@ -103,6 +104,32 @@ def copper_leaks(value, path="", leaks=None):
     elif isinstance(value, list):
         for index, item in enumerate(value):
             copper_leaks(item, f"{path}[{index}]", leaks)
+    return leaks
+
+
+def vendor_price_leaks(value, path="", leaks=None):
+    """Every vendor block quoting a 0g price. The table's 0 means 'no price'.
+
+    A vendor block may be absent (an id the client cannot answer) and may carry
+    a quality with no price (not vendorable); what it may never do is turn the
+    table's 0 into a rendered 0g quote.
+    """
+    leaks = [] if leaks is None else leaks
+    if isinstance(value, dict):
+        vendor = value.get("vendor")
+        if isinstance(vendor, dict):
+            where = f"{path}.vendor" if path else "vendor"
+            for key in ("sell_copper", "buy_copper"):
+                if key in vendor and not (
+                        isinstance(vendor[key], int)
+                        and not isinstance(vendor[key], bool)
+                        and vendor[key] > 0):
+                    leaks.append(f"{where}.{key}={vendor[key]!r}")
+        for key, item in value.items():
+            vendor_price_leaks(item, f"{path}.{key}" if path else str(key), leaks)
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            vendor_price_leaks(item, f"{path}[{index}]", leaks)
     return leaks
 
 
@@ -204,6 +231,43 @@ def build_fixtures(tmp):
     stranger["players"] = {}
     fixtures["no_player"] = ah_contract.build_fixture(
         stranger, tmp / "no-player.db")
+
+    # A market holding three REAL item ids, so the client's ItemSparse answers
+    # for all of them: 2589 Linen Cloth is a vendorable trade good, 2944 Cursed
+    # Eye of Paleth is quality 2 with a vendor price of 0 in both directions,
+    # 258882 Worn Greatsword is quality 1 that a vendor buys and sells. Three
+    # rows, so a vendor column that only fills its first row cannot hide.
+    vendor_doc = document("snapshot-canary.json")
+    vendor_doc["listings"] = list(vendor_doc["listings"]) + [
+        [2589, 400, 20, "c"],     # Linen Cloth: 20 units at 4s each
+        [2944, 9000, 10, "h"],    # Cursed Eye: 10 units at 90s each
+        [258882, 5000, 10, "h"],  # Worn Greatsword: 10 units at 50s each
+    ]
+    payload = vendor_doc["players"]["canary-player"]["payload"]
+    alchemy = next(group for group in payload["primaries"]
+                   if group["profession"]["name"] == "Alchemy")
+    alchemy["tiers"][0]["known_recipes"].append(
+        {"id": 9001, "name": "Vendor Canary"})
+    alchemy["tiers"][0]["known_recipes"].append(
+        {"id": 9002, "name": "Second Vendor Canary"})
+    fixtures["vendor_cache"] = ah_contract.build_fixture(
+        vendor_doc, tmp / "vendor.db")
+    kb_doc = document("known-recipes.json")
+    kb_doc["items"] = list(kb_doc["items"]) + [[2589, "Linen Cloth"],
+                                               [2944, "Cursed Eye of Paleth"],
+                                               [258882, "Worn Greatsword"]]
+    kb_doc["recipes"] = list(kb_doc["recipes"]) + [{
+        "spell_id": 9001, "name": "Vendor Canary", "profession": "Alchemy",
+        "output_item_id": 2944, "output_item_name": "Cursed Eye of Paleth",
+        "output_count": 1, "cooldown_ms": 0, "skill_tier": 0,
+        "required_skill": 1, "reagents": [[2589, "Linen Cloth", 2]],
+    }, {
+        "spell_id": 9002, "name": "Second Vendor Canary", "profession": "Alchemy",
+        "output_item_id": 258882, "output_item_name": "Worn Greatsword",
+        "output_count": 1, "cooldown_ms": 0, "skill_tier": 0,
+        "required_skill": 1, "reagents": [[2589, "Linen Cloth", 1]],
+    }]
+    fixtures["vendor_kb"] = auction_report.build_kb(kb_doc, tmp / "vendor-kb.db")
     return fixtures
 
 
@@ -214,6 +278,17 @@ def run_report(args, timeout=TIMEOUT):
     command = [sys.executable, str(REPORT_SCRIPT),
                "--settings", str(CANARY_SETTINGS), "--now", NOW,
                "--json", *args]
+    return subprocess.run(command, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace",
+                          env=env, timeout=timeout)
+
+
+def run_contract(args, timeout=TIMEOUT):
+    """Run the read model's CLI, which is the item row a caller gets."""
+    env = {key: value for key, value in os.environ.items()
+           if not key.startswith(("WOW_AUCTION_", "WOW_API_"))}
+    command = [sys.executable, str(CONTRACT_SCRIPT),
+               "--settings", str(CANARY_SETTINGS), "--now", NOW, *args]
     return subprocess.run(command, capture_output=True, text=True,
                           encoding="utf-8", errors="replace",
                           env=env, timeout=timeout)
@@ -344,6 +419,94 @@ def main(argv=None):
         check("a thin sale book parks the potion, and the CLI still exits 0",
               thin.returncode == 0 and statuses.get(10) == "sale_depth",
               f"rc={thin.returncode} statuses={statuses}")
+
+        # 1b. vendor economics from the client's ItemSparse ----------------
+        listing = run_contract(["--db", str(fixtures["vendor_cache"]),
+                                "--item", "2589", "--item", "2944",
+                                "--item", "999999999"])
+        rows = json.loads(listing.stdout).get("items", []) if listing.returncode == 0 else []
+        by_id = {row["item_id"]: row for row in rows}
+        cloth = (by_id.get(2589) or {}).get("vendor") or {}
+        check("an auction item row shows the client's vendor sell price",
+              cloth.get("sell_copper") == 13, json.dumps(cloth))
+        check("that row also carries quality, stack size, class and the table build",
+              (cloth.get("quality"), cloth.get("stackable"), cloth.get("class_id"),
+               cloth.get("table_build")) == (1, 20, 7, "1.60.1.71139"),
+              json.dumps(cloth))
+        eye = (by_id.get(2944) or {}).get("vendor") or {}
+        check("a table price of 0 renders as absent, never as 0g",
+              eye.get("quality") == 2 and "sell_copper" not in eye
+              and "buy_copper" not in eye, json.dumps(eye))
+        miss = by_id.get(999999999)
+        check("an id the client cannot answer has no vendor block",
+              isinstance(miss, dict) and "vendor" not in miss, json.dumps(miss))
+
+        vendor_run = run_report(["--db", str(fixtures["vendor_cache"]),
+                                 "--kb", str(fixtures["vendor_kb"]),
+                                 "--out", str(tmp / "vendor.json")])
+        vendor_report = (json.loads(vendor_run.stdout)
+                         if vendor_run.returncode == 0 else {})
+        sale = (vendor_report.get("sales") or {}).get("2944") or {}
+        depth_row = (vendor_report.get("depth") or {}).get("2589") or {}
+        line = next((entry for entry in vendor_report.get("crafts") or []
+                     if entry.get("spell_id") == 9001), {})
+        reagent = next((entry for entry in line.get("reagents") or []
+                        if entry.get("item_id") == 2589), {})
+        check("a planned sale row carries the client's quality and no 0g price",
+              (sale.get("vendor") or {}).get("quality") == 2
+              and "sell_copper" not in (sale.get("vendor") or {}),
+              json.dumps({k: sale.get(k) for k in ("vendor", "market_unit")}))
+        check("the vendor quote never stands in for the market price",
+              sale.get("market_unit") == 9000
+              and sale.get("sale_unit_after_cut") == int(9000 * (1 - 0.07)),
+              json.dumps({k: sale.get(k) for k in ("market_unit",
+                                                   "sale_unit_after_cut")}))
+        check("a reagent depth row and its craft line carry the vendor sell price",
+              (depth_row.get("vendor") or {}).get("sell_copper") == 13
+              and (reagent.get("vendor") or {}).get("sell_copper") == 13,
+              json.dumps([depth_row.get("vendor"), reagent.get("vendor")]))
+        liquidity = (vendor_report.get("liquidity") or {}).get("2944") or {}
+        check("the report's liquidity row carries the same quality",
+              (liquidity.get("vendor") or {}).get("quality") == 2,
+              json.dumps(liquidity.get("vendor")))
+        leaks = vendor_price_leaks(vendor_report)
+        check("no row anywhere quotes a 0g vendor price", leaks == [],
+              "; ".join(leaks[:3]))
+
+        # The column is a table build, so every row it can price carries a block
+        # — not just the first id the run happened to ask about.
+        table_ids = {2589, 2944, 258882}
+        rows = {}
+        for group in ("depth", "sales", "liquidity"):
+            for key, row in (vendor_report.get(group) or {}).items():
+                rows[f"{group}[{key}]"] = (int(key), row)
+        for line in vendor_report.get("crafts") or []:
+            for entry in line.get("reagents") or []:
+                rows[f"crafts[{line['spell_id']}].reagents[{entry['item_id']}]"] = (
+                    int(entry["item_id"]), entry)
+        priced = {label: item_id for label, (item_id, _row) in rows.items()
+                  if item_id in table_ids}
+        unpriced = sorted(label for label, item_id in priced.items()
+                          if "vendor" not in rows[label][1])
+        check("every report row whose item the table holds carries a vendor block",
+              len(set(priced.values())) == 3 and unpriced == [],
+              json.dumps({"priced_ids": sorted(set(priced.values())),
+                          "unpriced_rows": unpriced}))
+
+        # The read model asked one id at a time in one process: each gets the
+        # table's own answer, and a miss the table justifies is the only None.
+        ah_contract.reset_vendor_cache()
+        try:
+            series = [ah_contract.vendor_block(item_id)
+                      for item_id in (258882, 19019, 2589, 999999999)]
+        finally:
+            ah_contract.reset_vendor_cache()
+        check("three ids asked in sequence each return their own vendor block",
+              (series[0] or {}).get("sell_copper") == 20
+              and (series[1] or {}).get("quality") == 5
+              and (series[2] or {}).get("sell_copper") == 13
+              and series[3] is None,
+              json.dumps(series))
 
         # 2. refusal matrix ----------------------------------------------
         for label, extra, expected in refusal_cases(tmp, fixtures):

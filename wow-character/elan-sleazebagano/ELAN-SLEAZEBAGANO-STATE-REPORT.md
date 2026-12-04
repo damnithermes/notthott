@@ -1,6 +1,6 @@
 # Elan Sleazebagano — character-state availability report
 
-Retrieved 2026-12-03 from `HermesAddon-39.lua` (dump block `Elan-6796`), captured 2026-12-02 20:54:54Z. All timestamps below are UTC; ET = UTC−5. Character slug: `elan-sleazebagano`, US Forever, Normal ruleset.
+Retrieved 2026-12-04 from `HermesAddon-40.lua` (dump block `Elan-6796`), captured 2026-12-02 20:54:54Z. All timestamps below are UTC; ET = UTC−5. Character slug: `elan-sleazebagano`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
@@ -10,6 +10,7 @@ Retrieved 2026-12-03 from `HermesAddon-39.lua` (dump block `Elan-6796`), capture
 | Money | 0g 0s 0c (0 copper) | Dump `character` table | 2026-12-02T20:54:54Z |
 | XP | 0/400 | Dump `character` table | 2026-12-02T20:54:54Z |
 | Rested | restedXp 6 | Dump `character` table | 2026-12-02T20:54:54Z |
+| Quest log | 0 open, 0 ready to turn in | Dump `quests` | 2026-12-02T20:54:54Z |
 | Stats | armor 46, health 75, strength 20, agility 21, stamina 22, intellect 18, spirit 25, melee dmg 3.6–4.6, dodge 18.1%, parry 0%, crit 9%, AP 23 | Dump `stats` | 2026-12-02T20:54:54Z |
 | Equipment | 5 slots: Thug Shirt, Thug Pants, Thug Boots, Worn Dagger, Small Throwing Knife | Dump `equipment` | 2026-12-02T20:54:54Z |
 | Professions | Daggers 1/5, Thrown 1/5, Unarmed 1/5, Defense 1/5 | Dump `professions` | 2026-12-02T20:54:54Z |

@@ -20,6 +20,11 @@ What it refuses:
     fixture; a line that reads "Douglas's market" makes it the product's
     identity, which is the framing this gate exists to stop. Fenced code blocks
     are skipped: a sample JSON body is an illustration, not a claim.
+  * a rule file naming a repo-relative `.py` or `.json` that is not in the
+    checkout. `.hermes.md` once required `testing/question_gate.py` while the
+    file lived only on an unmerged branch, so every session that followed the
+    gates bullet got `No such file or directory`. A rule that names a file
+    nobody can open is checked here now, not discovered by the next agent.
 
 Why this is a separate file and not an extra check in `portability.py`: that
 gate scans Python source for home paths, line endings and cross-module imports.
@@ -42,8 +47,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 DOCS = ("AGENTS.md", "wow-auction/AGENTS.md", "wow-auction/AH-CONTRACT.md")
+# Rule files whose named artifacts are checked. Every doc here is read; only
+# DOCS above is required to exist.
+RULE_DOCS = DOCS + (".hermes.md", "wow-chat/AGENTS.md")
 CONTRACT = "wow-auction/AH-CONTRACT.md"
 SETTINGS = "wow-auction/router/settings/defaults.json"
+ARTIFACT = re.compile(r"`([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:py|json))`")
 
 # A mention is allowed only beside one of these words, on the same line.
 PERSONAS = ("douglas",)
@@ -172,11 +181,40 @@ def check_contract(violations, root, texts):
             f"read as a cross-market or cross-character figure")
 
 
+def check_named_files(violations, root, texts):
+    """A rule that names a file nobody can open is a rule nobody follows.
+
+    Only repo-relative paths are checked. A bare script name points at a tool in
+    the operator's own tree (`~/src/wow-tools/...`), and an absolute path is
+    outside this checkout; both are named in the docs and neither is this
+    tree's promise. A token resolves from the repository root first and from
+    the naming doc's directory second, because a module's own AGENTS.md names
+    its files beside itself (`render/html.py`).
+    """
+    checked = dict(texts)
+    for rel in RULE_DOCS:
+        if rel not in checked:
+            text = read(root, rel)
+            if text is not None:
+                checked[rel] = text
+    for rel, text in checked.items():
+        for lineno, line in enumerate(text.splitlines(), 1):
+            for token in ARTIFACT.findall(line):
+                if "/" not in token or token.startswith(("~", "/")):
+                    continue
+                places = (root / token, root / Path(rel).parent / token)
+                if not any(place.exists() for place in places):
+                    violations.append(
+                        f"{rel}:{lineno}: path-missing: names {token!r}, which "
+                        f"is not in this checkout")
+
+
 def run_checks(root):
     violations = []
     texts = check_docs(violations, root)
     check_settings(violations, root)
     check_contract(violations, root, texts)
+    check_named_files(violations, root, texts)
     return violations
 
 
@@ -220,6 +258,10 @@ CLEAN = {
         "market": {"house": 111, "ruleset": 2, "cut": 0.05},
         "player": {"character": "douglas-falcon", "professions": ["Alchemy"]},
     }, indent=2) + "\n",
+    ".hermes.md": (
+        "# Hermes operating rules — fixture\n\n"
+        "- **Gates.** Quote `testing/docs_gate.py` after touching a rule.\n"),
+    "testing/docs_gate.py": "# stand-in for the real gate in the self-test tree\n",
 }
 
 
@@ -271,6 +313,10 @@ def self_test():
          lambda t: t.replace("A visitor supplies their own character.",
                              "The character is configured at deploy time."),
          "intent-missing"),
+        ("a gate named in the rules is not in the tree", ".hermes.md",
+         lambda t: t.replace("`testing/docs_gate.py`",
+                             "`testing/question_gate.py`"),
+         "path-missing"),
     ]
 
     with tempfile.TemporaryDirectory(prefix="docs-gate-selftest-") as tmp:

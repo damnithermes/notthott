@@ -16,6 +16,14 @@ that market and player, or refuses by name:
 Nothing here names a player, house, ruleset or cut: scope is a parameter, and
 the same code reads any market and any character.
 
+Vendor economics (what a vendor pays, what it charges, the item's quality, stack
+size and class) are a *client* fact, not a market price: ItemSparse is the
+evidence and wow-sync's `client_items.py` is its only loader. They travel in a
+`vendor` block, never as a substitute for `ah_listings` prices. The table is read
+by running that loader as its documented CLI (`client_table_cli.py`), one call
+per page and cached for the run; the document's `client_table` block says which
+build was read, or names the refusal when this host has no table.
+
 Usage:
   python3 ah_contract.py                       # snapshot summary, JSON
   python3 ah_contract.py --items                # + per-item depth blocks
@@ -42,6 +50,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import ah_settings
+import client_table_cli
 
 SCHEMA = "wow-auction-snapshot/1"
 FIXTURE_SCHEMA = "wow-auction-snapshot-fixture/1"
@@ -58,6 +67,18 @@ REQUIRED_META = ("retrieved_at", "market_key", "character",
                  "houses_url", "commodities_url")
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = ROOT / "testing/fixtures/ah-contract/snapshot-canary.json"
+
+# The client's item table is reference data wow-sync exports by build. This
+# module reads it by running wow-sync's own resolver as its documented CLI
+# (`client_table_cli.py`): the module boundary forbids importing a neighbour, and
+# a CLI keeps the contract to a JSON document and an exit code instead of a
+# sibling directory's layout. The path below is the export's *data* path, not a
+# module path, and pins the child to the table that ships in this checkout.
+CLIENT_TABLES = ROOT / "wow-sync/databases/polestar/data/sources/client-tables"
+_VENDOR = {}           # item id -> the client's row, for this run
+_VENDOR_ABSENT = set() # ids the run asked the table for and it does not hold
+_VENDOR_TABLE = None   # the one table build this run read
+_VENDOR_ERROR = None   # the CLI's named refusal, remembered once
 
 
 # ------------------------------------------------------------------- helpers
@@ -165,6 +186,103 @@ def cost_for(offers, need):
         if left <= 0:
             return cost
     return None
+
+
+# ------------------------------------------------------- vendor (client table)
+def vendor_prefetch(item_ids):
+    """Read the client rows for `item_ids` in one CLI call, cached for the run.
+
+    Client tables are reference data, not a market: a checkout or harness
+    without them loses the vendor column, never a plan. So a refusal is kept as
+    a value (`vendor_table_state` reports the CLI's own code) instead of raised
+    through an auction read. One call answers the whole page; a run that asks for
+    no item rows never pays for it. An id the table does not hold is remembered
+    as absent, so a page full of ids the build cannot name still costs one call.
+    """
+    global _VENDOR_TABLE, _VENDOR_ERROR
+    if _VENDOR_ERROR is not None:
+        return
+    wanted = {int(item_id) for item_id in item_ids}
+    missing = sorted(wanted - set(_VENDOR) - _VENDOR_ABSENT)
+    if not missing:
+        return
+    try:
+        table = client_table_cli.resolve(missing, tables_root=CLIENT_TABLES)
+    except client_table_cli.ClientTableRefusal as exc:
+        _VENDOR_ERROR = exc
+        return
+    _VENDOR_TABLE = table
+    _VENDOR.update(table.records)
+    _VENDOR_ABSENT.update(set(missing) - set(table.records))
+
+
+def vendor_table_state():
+    """Where the vendor numbers came from, or the CLI's refusal by name.
+
+    None when this run never asked the client table. `ok: false` is a fact about
+    this host (no table, a moved resolver), never about the item.
+    """
+    if _VENDOR_ERROR is not None:
+        return {"ok": False, "refused": _VENDOR_ERROR.code,
+                "detail": _VENDOR_ERROR.detail}
+    if _VENDOR_TABLE is None:
+        return None
+    return {"ok": True, "build": _VENDOR_TABLE.build, "rows": _VENDOR_TABLE.rows}
+
+
+def reset_vendor_cache():
+    """Forget the run's client-table answer; a harness reads the table twice."""
+    global _VENDOR_TABLE, _VENDOR_ERROR
+    _VENDOR.clear()
+    _VENDOR_ABSENT.clear()
+    _VENDOR_TABLE = _VENDOR_ERROR = None
+
+
+def vendor_block(item_id):
+    """Vendor economics for one item, or None when the client cannot answer.
+
+    `sell_copper` is what a vendor pays for the item; `buy_copper` is what a
+    vendor charges. Both are *vendor* prices and neither is a market price:
+    liquidity and sale figures still come from `ah_listings`.
+
+    The table stores 0 for "a vendor will not take this" (and for "no vendor
+    sells it"), so a zero price is rendered as an absent key, never as a 0g
+    quote. A row the table does not hold — including its TACT-encrypted rows —
+    has no block at all. `stackable` appears only when the item actually
+    stacks; the client's 0/1 says "it does not", which is no stack size to show.
+    """
+    if _VENDOR_ERROR is not None:
+        return None
+    item_id = int(item_id)
+    # A miss is a question, not an answer: the run may already hold a table and
+    # simply not this row. Ask for the id once, then believe the table — an id
+    # it does not hold is remembered as absent so repeats cost no subprocess.
+    if item_id not in _VENDOR and item_id not in _VENDOR_ABSENT:
+        vendor_prefetch([item_id])
+    record = _VENDOR.get(item_id)
+    if record is None:
+        return None
+    block = {"table_build": _VENDOR_TABLE.build if _VENDOR_TABLE else ""}
+    quality = record.get("quality")
+    if _is_int(quality):
+        block["quality"] = quality
+    for column, key in (("sell_price", "sell_copper"),
+                        ("buy_price", "buy_copper")):
+        value = record.get(column)
+        if _is_int(value) and value > 0:
+            block[key] = value
+    stackable = record.get("stackable")
+    if _is_int(stackable) and stackable > 1:
+        block["stackable"] = stackable
+    for key in ("class_id", "subclass_id"):
+        value = record.get(key)
+        if _is_int(value):
+            block[key] = value
+    return block if len(block) > 1 else None
+
+
+def _is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 # --------------------------------------------------------------------- cache
@@ -405,8 +523,17 @@ def read(cfg, db_path=None, now=None, max_age_minutes=None, with_offers=False,
             offers = _load_items(con, item_ids)
             if item_ids or include_items:
                 wanted = sorted({int(i) for i in item_ids}) if item_ids else sorted(offers)
-                items = [{"item_id": item_id, **depth_block(offers.get(item_id, []))}
-                         for item_id in wanted]
+                # One CLI call for the whole page: the vendor facts are a client
+                # table build, so the run pays for it once.
+                vendor_prefetch(wanted)
+                items = []
+                for item_id in wanted:
+                    block = {"item_id": item_id,
+                             **depth_block(offers.get(item_id, []))}
+                    vendor = vendor_block(item_id)
+                    if vendor is not None:
+                        block["vendor"] = vendor
+                    items.append(block)
     finally:
         con.close()
 
@@ -441,6 +568,11 @@ def read(cfg, db_path=None, now=None, max_age_minutes=None, with_offers=False,
     }
     if items is not None:
         data["items"] = items
+        # Provenance for the vendor column: the build it was read from, or the
+        # CLI's refusal by name. Absent when this read asked for no item rows.
+        client_table = vendor_table_state()
+        if client_table is not None:
+            data["client_table"] = client_table
     return Snapshot(data, offers=offers, known=known)
 
 
@@ -608,6 +740,67 @@ def self_test():
         check("a missing item is an empty depth block, not an error",
               asked["items"][0]["listings"] == 0
               and asked["items"][0]["market_unit"] is None, str(asked["items"]))
+
+        # vendor facts come through the client's documented CLI -----------
+        check("the document names the client table build it read",
+              priced["client_table"]["ok"] is True
+              and priced["client_table"]["build"] == "1.60.1.71139"
+              and priced["client_table"]["rows"] > 10000,
+              str(priced["client_table"]))
+        nameless = snapshot(good, now=moment, item_ids=[999999999])
+        check("an id the client cannot name carries no vendor block",
+              "vendor" not in nameless["items"][0], str(nameless["items"][0]))
+
+        # Single-id questions in one process used to answer only the id that
+        # triggered the lazy load, and every later id missed for the run.
+        reset_vendor_cache()
+        series = {item_id: vendor_block(item_id)
+                  for item_id in (258882, 19019, 2589, 999999999)}
+        check("three ids asked one at a time each get their own vendor block",
+              (series[258882] or {}).get("sell_copper") == 20
+              and (series[19019] or {}).get("quality") == 5
+              and (series[2589] or {}).get("sell_copper") == 13,
+              json.dumps(series))
+        check("an id the table does not hold stays absent, and the series continues",
+              series[999999999] is None and vendor_block(2589) is not None,
+              json.dumps(series))
+
+        original_resolve = client_table_cli.resolve
+        dispatched = []
+
+        def counting(ids, **kwargs):
+            dispatched.append(sorted(ids))
+            return original_resolve(ids, **kwargs)
+
+        client_table_cli.resolve = counting
+        try:
+            reset_vendor_cache()
+            vendor_block(999999999)
+            vendor_block(999999999)
+            vendor_block(258882)
+            vendor_block(19019)
+        finally:
+            client_table_cli.resolve = original_resolve
+        check("a miss is asked once, then remembered: three new ids, three calls",
+              len(dispatched) == 3, str(dispatched))
+
+        global CLIENT_TABLES
+        original_tables = CLIENT_TABLES
+        empty_tables = tmp / "no-client-tables"
+        empty_tables.mkdir()
+        CLIENT_TABLES = empty_tables
+        reset_vendor_cache()
+        try:
+            blind = snapshot(good, now=moment, item_ids=[1000])
+        finally:
+            CLIENT_TABLES = original_tables
+            reset_vendor_cache()
+        check("a host without the client table loses the column, never the plan",
+              blind["client_table"]["ok"] is False
+              and blind["client_table"]["refused"] == "client_table_unavailable"
+              and blind["items"][0]["item_id"] == 1000
+              and "vendor" not in blind["items"][0],
+              str(blind["client_table"]))
 
         again = snapshot(good, now=moment, with_offers=True, include_items=True)
         check("same cache and --now is byte-identical", priced.as_json() == again.as_json())

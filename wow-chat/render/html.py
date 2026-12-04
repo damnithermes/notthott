@@ -39,6 +39,64 @@ def _cell(cell):
     return text
 
 
+def _about(block, out):
+    """The about page: a framed armory portrait and the operator's own words.
+
+    One block rather than a generic grid: the frame, the nameplate and the
+    portrait's fade are one composition, and splitting them into prose and image
+    blocks would let a page draw the frame without the thing it frames.
+    """
+    out.append('<section class="about">')
+    out.append('<div class="about__left">')
+    out.append('<figure class="about__frame">')
+    portrait = block.get("portrait")
+    if portrait:
+        src = _esc(portrait.get("src"))
+        alt = _esc(portrait.get("alt") or "")
+        attrs = [f'src="{src}"', f'alt="{alt}"']
+        if portrait.get("width"):
+            width = int(portrait["width"])
+            attrs.append(f'width="{width}"')
+        if portrait.get("height"):
+            height = int(portrait["height"])
+            attrs.append(f'height="{height}"')
+        attrs.append('loading="eager"')
+        attrs.append('decoding="async"')
+        out.append('<div class="about__art">')
+        out.append('<img class="about__render" ' + " ".join(attrs) + ">")
+        out.append("</div>")
+    else:
+        out.append('<div class="about__art about__art--missing">')
+        out.append(f'<p>{_esc(block.get("render_note"))}</p>')
+        out.append("</div>")
+    out.append('<figcaption class="about__plate">')
+    out.append(_esc(block.get("nameplate")))
+    if block.get("nameplate_detail"):
+        out.append(f'<span>{_esc(block["nameplate_detail"])}</span>')
+    out.append("</figcaption>")
+    out.append("</figure>")
+    if block.get("sync"):
+        out.append(f'<p class="about__sync">{_esc(block["sync"])}</p>')
+    out.append("</div>")
+    out.append('<div class="about__copy">')
+    if block.get("kicker"):
+        out.append(f'<p class="about__kicker">{_esc(block["kicker"])}</p>')
+    if block.get("headline"):
+        out.append(f'<h1 class="about__headline">{_esc(block["headline"])}</h1>')
+    out.append('<div class="about__prose">')
+    for text in block.get("paragraphs") or []:
+        out.append(f"<p>{_esc(text)}</p>")
+    out.append("</div>")
+    out.append('<p class="about__sig">')
+    out.append(_esc(block.get("signature")))
+    for link in block.get("links") or []:
+        out.append(' · <a href="' + _esc(link.get("href")) + '" rel="noopener noreferrer">'
+                   + _esc(link.get("text")) + "</a>")
+    out.append("</p>")
+    out.append("</div>")
+    out.append("</section>")
+
+
 def _page(block, out):
     heading = block.get("heading")
     subhead = block.get("subhead")
@@ -53,19 +111,65 @@ def _page(block, out):
         out.append(f'<p class="page-subhead">{_esc(subhead)}</p>')
 
 
+def _field_id(block):
+    """A form-stable id from the route, so one page can hold two boxes.
+
+    No counter and no random suffix: `/ask` is `ask-q` on every render, which
+    is what makes a `<label for>` deterministic and the page byte-comparable.
+    """
+    stem = "".join(ch if ch.isalnum() else "-"
+                   for ch in str(block.get("action") or "")).strip("-")
+    return f"{stem or 'page'}-{block.get('name')}"
+
+
 def _search(block, out):
+    """One box. `label` is optional, and its absence keeps the old bytes.
+
+    A visible label is the accessible name: where the block carries one the
+    input names itself through `<label for>`, and the duplicate aria-label is
+    dropped rather than left to override it. The pages that shipped without a
+    label (the item page is a golden) render exactly as they did.
+    """
+    label = block.get("label")
+    field_id = block.get("id") or _field_id(block)
     out.append('<form class="search" action="' + _esc(block["action"]) + '" method="get" role="search">')
-    out.append(
-        f'<input type="search" name="{_esc(block["name"])}" '
-        f'value="{_esc(block.get("value"))}" placeholder="{_esc(block.get("placeholder"))}" '
-        f'aria-label="{_esc(block.get("placeholder"))}" minlength="3" autocomplete="off">'
-    )
+    # A carried turn: the reply page hands the intent it asked about forward as
+    # a hidden field, so the next line completes it instead of starting over.
+    for field in block.get("hidden") or []:
+        out.append(f'<input type="hidden" name="{_esc(field.get("name"))}" '
+                   f'value="{_esc(field.get("value"))}">')
+    if label:
+        out.append(f'<label class="field-label" for="{_esc(field_id)}">{_esc(label)}</label>')
+    parts = [
+        'type="search"',
+        f'name="{_esc(block["name"])}"',
+        f'value="{_esc(block.get("value"))}"',
+        f'placeholder="{_esc(block.get("placeholder"))}"',
+    ]
+    if label:
+        parts.append(f'id="{_esc(field_id)}"')
+    else:
+        parts.append(f'aria-label="{_esc(block.get("placeholder"))}"')
+    parts.append(f'minlength="{int(block.get("minlength", 3))}"')
+    parts.append('autocomplete="off"')
+    out.append("<input " + " ".join(parts) + ">")
     out.append(f'<button type="submit">{_esc(block.get("submit") or "Search")}</button>')
     out.append("</form>")
 
 
 def _notice(block, out):
-    out.append(f'<p class="notice">{_esc(block.get("text"))}</p>')
+    """A plain line, or a line that is a link to the page that answers it.
+
+    `href` is optional so an existing notice keeps its bytes; where it is
+    present the sentence is the link, which is how the search page offers the
+    menu a visitor can type into rather than only producing it on a miss.
+    """
+    text = _esc(block.get("text"))
+    href = block.get("href")
+    if href:
+        out.append(f'<p class="notice notice--link"><a href="{_esc(href)}">{text}</a></p>')
+    else:
+        out.append(f'<p class="notice">{text}</p>')
 
 
 def _prose(block, out):
@@ -73,6 +177,35 @@ def _prose(block, out):
     if block.get("title"):
         out.append(f'<h2>{_esc(block["title"])}</h2>')
     out.append(f'<p>{_esc(block.get("text"))}</p>')
+    # A command or a path the prose just told the visitor to use. It is a block
+    # of its own so it is selectable and stays unwrapped rather than being
+    # quoted inside a sentence a phone will reflow.
+    if block.get("code"):
+        out.append(f'<pre class="command"><code>{_esc(block["code"])}</code></pre>')
+    out.append("</section>")
+
+
+def _steps(block, out):
+    """A procedure: numbered by the document order, never by a counter.
+
+    The number is CSS, so the block stays renderer-neutral: a terminal renderer
+    can print `1.` from the list index and the page gets the same order. A step
+    carries its own command and its own caveat, because the caveat belongs to
+    the step it can break.
+    """
+    out.append('<section class="prose">')
+    if block.get("title"):
+        out.append(f'<h2>{_esc(block["title"])}</h2>')
+    out.append('<ol class="steps">')
+    for item in block.get("items") or []:
+        out.append("<li>")
+        out.append(f'<p class="step">{_esc(item.get("text"))}</p>')
+        if item.get("code"):
+            out.append(f'<pre class="command"><code>{_esc(item["code"])}</code></pre>')
+        if item.get("detail"):
+            out.append(f'<p class="step-detail">{_esc(item["detail"])}</p>')
+        out.append("</li>")
+    out.append("</ol>")
     out.append("</section>")
 
 
@@ -89,10 +222,34 @@ def _section(block, out):
     out.append("</section>")
 
 
+def _tooltip_icon(block, out):
+    """The client's icon beside the card's name, or the named placeholder.
+
+    Only the item page carries an icon answer. A hover tooltip is drawn from the
+    knowledge base's document and has no such answer, so it renders no icon
+    element at all and its bytes do not change.
+    """
+    icon = block.get("icon")
+    if not icon:
+        return
+    fdid = icon.get("fdid")
+    if fdid is not None:
+        out.append('<div class="wow-tooltip__icon">')
+        out.append(f'<img src="/icon/{int(fdid)}.png" alt="" width="64" height="64" '
+                   'loading="lazy" decoding="async">')
+        out.append("</div>")
+        return
+    label = "Icon not read" if icon.get("none") == "unreadable" else "No icon recorded"
+    out.append('<div class="wow-tooltip__icon wow-tooltip__icon--none">')
+    out.append(f"<span>{_esc(label)}</span>")
+    out.append("</div>")
+
+
 def _item_tooltip(block, out):
     classes = "wow-tooltip" if block.get("compact") else "wow-tooltip wow-tooltip--page"
     quality = _quality_class(block.get("quality"))
     out.append(f'<div class="{classes}" data-quality="{_esc(block.get("quality_name"))}">')
+    _tooltip_icon(block, out)
     out.append(f'<div class="wow-tooltip__name {quality}">{_esc(block.get("name"))}</div>')
     for line in block.get("meta") or []:
         out.append(f'<div class="wow-tooltip__meta">{_esc(line)}</div>')
@@ -177,9 +334,11 @@ def _guide(block, out):
 
 RENDERERS = {
     "page": _page,
+    "about": _about,
     "search": _search,
     "notice": _notice,
     "prose": _prose,
+    "steps": _steps,
     "section": _section,
     "guide": _guide,
     "item-tooltip": _item_tooltip,
@@ -199,9 +358,18 @@ def _render_block(block):
     return "\n".join(out)
 
 
-def render(blocks, fragment=False):
-    """Render blocks; a fragment is returned without the page shell."""
+def render(blocks, fragment=False, announce=False):
+    """Render blocks; a fragment is returned without the page shell.
+
+    `announce` wraps the answer in a status region: `/ask` is a page a visitor
+    typed a question into, so the answer it came back with is what a screen
+    reader should hear next. The heading stays outside the region, because the
+    page is named by its heading and the region is the answer. A fragment is
+    never announced — it has no page to sit in.
+    """
     if fragment:
+        if announce:
+            raise ValueError("a fragment has no page to announce")
         return "\n".join(_render_block(block) for block in blocks)
     if not blocks or blocks[0].get("kind") != "page":
         raise ValueError("a full page starts with a page block")
@@ -212,6 +380,9 @@ def render(blocks, fragment=False):
         footer = _render_block(rest[-1])
         rest = rest[:-1]
     body = "\n".join(_render_block(block) for block in rest)
+    if announce:
+        body = ('<div class="answer" role="status" aria-live="polite" '
+                'aria-atomic="true">\n' + body + "\n</div>")
     title = _esc(page.get("title") or "Notthott")
     return "".join((
         "<!DOCTYPE html>\n",

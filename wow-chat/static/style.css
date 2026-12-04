@@ -98,8 +98,19 @@ p.page-subhead {
 
 form.search {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 18px 0 26px;
+}
+
+/* A visible label sits above the box it names; the search page's older form
+   has none, so nothing about it moves. */
+form.search .field-label {
+  flex: 1 0 100%;
+  font-size: 0.8rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--periwinkle);
 }
 
 form.search input {
@@ -138,6 +149,9 @@ form.search button:hover { background: var(--gold-light); }
   background: rgba(22, 33, 94, 0.55);
   color: var(--periwinkle);
 }
+
+.notice--link a { text-decoration: none; }
+.notice--link a:hover, .notice--link a:focus-visible { text-decoration: underline; }
 
 section.results-block h2,
 section.prose h2 {
@@ -179,6 +193,52 @@ a.item-link { text-decoration: none; }
 a.item-link:hover, a.item-link:focus-visible { text-decoration: underline; }
 
 section.prose p { margin: 0 0 14px; color: var(--paper); }
+
+/* A command or a path from the page: the string to copy, on its own line. */
+pre.command {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  background: rgba(12, 18, 46, 0.7);
+  border: 1px solid rgba(55, 71, 159, 0.5);
+  border-left: 3px solid var(--gold);
+  border-radius: 4px;
+  color: var(--gold-pale);
+  font-family: "Consolas", "Menlo", "DejaVu Sans Mono", monospace;
+  font-size: 0.88rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A procedure. The marker is CSS, so the block carries the order, not a count. */
+ol.steps {
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+ol.steps li {
+  counter-increment: step;
+  position: relative;
+  margin: 0 0 18px;
+  padding: 0 0 0 44px;
+}
+ol.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -2px;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  color: var(--gold-light);
+  font-size: 0.9rem;
+  line-height: 26px;
+  text-align: center;
+}
+ol.steps p.step { margin: 0 0 8px; color: var(--paper); }
+ol.steps p.step-detail { margin: 0; color: #a9b4dd; font-size: 0.9rem; }
+ol.steps pre.command { margin-bottom: 8px; }
 
 /* A drafted .guide keeps its own indentation: step lines, then their actions. */
 pre.guide {
@@ -256,4 +316,129 @@ form.upload button:hover { background: var(--gold-light); color: #10131f; }
   form.search { flex-direction: column; }
   table.results { font-size: 0.9rem; }
   table.results th, table.results td { padding: 8px; }
+}
+
+/* ---------------------------------------------------------------- about */
+
+/* A framed portrait on the left, the operator's words on the right. The frame
+   is a frame, not a card: the render fades into the page at the bottom so the
+   art reads as part of the composition rather than a photo in a box. */
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+  padding: 34px 0 44px;
+}
+
+.about__left, .about__copy { min-width: 0; }
+
+.about__frame {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid rgba(210, 160, 37, 0.5);
+  background: linear-gradient(180deg, #1b2554, #0c1230);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 26px 40px -30px rgba(0, 0, 0, 0.85);
+}
+
+.about__art {
+  position: relative;
+  height: 430px;
+  overflow: hidden;
+  background: radial-gradient(60% 45% at 50% 30%,
+              rgba(55, 71, 159, 0.55), #080e28 78%);
+}
+
+.about__render {
+  position: absolute;
+  left: 50%;
+  bottom: -6%;
+  height: 112%;
+  width: auto;
+  max-width: none;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 24px rgba(168, 182, 236, 0.18));
+  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
+}
+
+.about__art--missing {
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  text-align: center;
+}
+
+.about__art--missing p {
+  margin: 0;
+  max-width: 26ch;
+  color: var(--periwinkle);
+  font-size: 0.86rem;
+}
+
+.about__plate {
+  margin-top: 12px;
+  text-align: center;
+  font-family: "MedievalSharp", "Uncial Antiqua", Georgia, serif;
+  font-size: 1.05rem;
+  color: var(--gold-light);
+}
+
+.about__plate span {
+  display: block;
+  margin-top: 3px;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--periwinkle);
+}
+
+.about__sync {
+  margin: 10px 0 0;
+  text-align: center;
+  color: #8f9bc9;
+  font-size: 0.74rem;
+}
+
+.about__kicker {
+  margin: 6px 0 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.about__headline {
+  margin: 8px 0 20px;
+  font-family: "MedievalSharp", "Uncial Antiqua", Georgia, serif;
+  font-size: clamp(1.85rem, 4vw, 2.9rem);
+  line-height: 1.12;
+  color: var(--paper);
+}
+
+.about__prose p {
+  margin: 0 0 1em;
+  max-width: 56ch;
+  color: #c9d2ff;
+}
+
+.about__sig {
+  margin: 22px 0 0;
+  color: #8f9bc9;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 900px) {
+  .about {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    padding-top: 18px;
+  }
+  .about__art { height: 44vh; min-height: 250px; }
+}
+
+@media (max-width: 560px) {
+  .about__headline { font-size: 1.7rem; }
+  .about__art { height: 44vh; min-height: 230px; }
 }

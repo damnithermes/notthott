@@ -13,6 +13,21 @@ What this refuses:
   item-sources       every stored source kind is named in SOURCE_SECTIONS, and
                      drops/vendors render in the contract's order even though
                      the fixture stores them out of order
+  item-client        the item page shows the client's own quality, item level,
+                     vendor price and icon file id beside the build they were
+                     read from; an id the table has no row for says unknown and
+                     carries none of them, and a disagreement names both sides
+  item-client-unavailable an unreadable client table is named as unreadable,
+                     never worded as "the client has no row"
+  item-zero-vendor   a zero vendor price is the client saying "no vendor
+                     transaction": the page omits the line instead of quoting
+                     0c, in both directions, while a real 20c sale renders
+  item-icon          the client's icon reaches the card as /icon/<fdid>.png for
+                     an id ItemSparse names and for one it does not; an id the
+                     client records no icon for draws the named placeholder; the
+                     route serves cached PNG bytes, answers a named placeholder
+                     for an id it lacks, and 404s anything that is not one icon;
+                     the exporter's resolved/unresolved counts add up
   unknown-source-kind an unlisted source kind is named on the page instead of
                      a false "no source recorded" notice
   quest-detail       /quest/{id} states objectives, rewards, requirements and
@@ -73,6 +88,35 @@ What this refuses:
   leveling-turnins   turn-ins render from end-NPC spawns; a bad id list is a
                      named refusal and an unreadable pack is a page, not a crash
   leveling-golden    the leveling page is byte-identical to the frozen page
+  ask-menu           a line that matches nothing draws the menu, and the menu
+                     is exactly the manifest's shipped capabilities less /ask
+                     itself — every row's phrasing parses back to its intent
+  ask-choice         a line that fits two intents offers both as a choice,
+                     dispatches nothing, and turns a name into an id by search
+  ask-missing        a matched line with a field missing names the field, shows
+                     the line that completes it, and carries the intent in the
+                     form so "43" finishes "what next" without a repeat
+  ask-slots          a level is a level only when the line says so, a bare
+                     number inside 1-60 names all three pages that take it, a
+                     profession is one the recipe database carries, a realm may
+                     contain spaces, and 500g is never a level
+  ask-intent:<name>  one case per visitor intent in the manifest: the line a
+                     player would type, the schema id /ask must draw, the line
+                     on that page that makes the answer that answer, and the
+                     blocks identical to what the intent's own route draws;
+                     the three auction screens answer with the menu that names
+                     the fields no phrasing carries
+  ask-golden         the page /ask draws for itself is byte-identical to the
+                     frozen copy, and two renders agree
+  ask-addon          the install question, in three phrasings, reaches the
+                     addon page, and that page is held to the addon's README:
+                     every load-bearing fact on it, in the README's order, and
+                     no download link the site cannot honour
+  about-page         /about answers with no database: the prose is the one TOML
+                     file verbatim, the portrait is the cropped render cache
+                     (and a named 404 when this host has none), the nameplate
+                     agrees with the armory snapshot, and the stylesheet keeps
+                     the fade and the sub-900px stack
   http-smoke         routes answer on a real socket, static files included
   imports            wow-chat imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
@@ -114,6 +158,7 @@ import traceback
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
+from html import escape as escape_text
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -124,18 +169,51 @@ DEFAULT_DUMP_FIXTURE = ROOT / "testing" / "fixtures" / "dumps" / "HermesAddon-fi
 GPS_CANARY = ROOT / "testing" / "fixtures" / "gps-canary"
 QUEST_PACK_CANARY = ROOT / "testing" / "fixtures" / "quest-pack-canary"
 IMPORTER = ROOT / "wow-sync" / "router" / "scripts" / "wow_character_sync.py"
+CLIENT_ICONS = ROOT / "wow-sync" / "router" / "scripts" / "client_icons.py"
 GOLDEN_ITEM = 868
 GOLDEN_LEVELING = "leveling-48-alliance.html"
 ORDERING_ITEM = 4242
+# The icon pipeline's three answers, all real ids in the committed exports:
+# 19019 has an ItemSparse row and icon 135349; 868 has no ItemSparse row (TACT
+# encrypted) and still has icon 133488 in Item.csv; 19972 is named and the client
+# records IconFileDataID 0 for it, so its page must draw the placeholder.
+ICON_ITEM = 19019
+ICON_ONLY_ITEM = GOLDEN_ITEM
+NO_ICON_ITEM = 19972
+# Two real ids the committed ItemSparse export answers, pinning the one rule for
+# a zero vendor price: 264908 records no vendor transaction in either direction,
+# 258882 is a real 20c sale and a 1s 4c purchase.
+ZERO_PRICE_ITEM = 264908
+PAID_PRICE_ITEM = 258882
 PLAN_GOLDEN = "plan-canary.html"
+# A 1x1 transparent PNG: the gate needs bytes with the right signature and
+# content type, not a character portrait. The real crop is exercised by the
+# wow-sync render script's own checks.
+ABOUT_TINY_PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
+    "0000000d49444154789c63000100000500010d0a2db40000000049454e44ae426082")
+# The corpus cases the slot card signs off on, by id. The gate requires them to
+# exist and to pass, so a case deleted from the corpus is a red gate rather than
+# a quietly smaller test suite.
+SLOT_CASE_IDS = (
+    "slot-bare-item-id", "slot-bare-quest-id", "slot-bare-number-is-also-a-level",
+    "slot-level-at", "slot-level-word", "slot-level-lvl",
+    "slot-slug-lowercase", "slot-slug-display-case", "slot-slug-discriminator",
+    "slot-professions-and", "slot-professions-plus", "slot-professions-shorthand",
+    "slot-profession-not-in-database", "slot-realm-with-spaces",
+    "slot-gold-with-space", "slot-gold-is-not-a-level", "slot-faction-optional",
+)
 EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "character-page", "dump-plan", "leveling-plan",
                     "quest-endpoints", "drafted-guide", "wow-auction-plan/1",
                     "wow-auction-report/1", "wow-auction-flips/1",
                     "wow-auction-flip-scan/1", "wow-auction-vendor-watch/1",
+                    "wow-auction-professions/1",
+                    "ask-menu", "addon-install", "about-page",
                     "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
-                 "lua", "leveling", "drafted", "quest"}
+                 "lua", "leveling", "drafted", "quest", "ask", "slots",
+                 "clientdata", "icons", "renders"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -180,7 +258,7 @@ def _get(port, path):
 class Context:
     def __init__(self, module_dir, fixture, server, view, search, html,
                  character_fixture=None, character=None, dump=None, lua=None,
-                 dump_fixture=None, auction=None, quest=None):
+                 dump_fixture=None, auction=None, quest=None, ask=None):
         self.module_dir = module_dir
         self.fixture = fixture
         self.read_db = fixture / "read.db"
@@ -195,6 +273,7 @@ class Context:
         self.dump_fixture = Path(dump_fixture or DEFAULT_DUMP_FIXTURE)
         self.auction = auction
         self.quest = quest
+        self.ask = ask
 
 
 # ---------------------------------------------------------------- search
@@ -385,6 +464,305 @@ def case_item_sources(ctx):
              ["Zeta Warden", "alpha beast", "Beta Beast"], "item 4242 drops")
     in_order(section(ordering_page, "Sold by"),
              ["alpha vendor", "Alpha Vendor", "zeta Vendor"], "item 4242 vendors")
+
+
+def _item_page_text(ctx, item_id, read_db=None):
+    status, _, body, _ = ctx.server.respond(f"/item/{item_id}", {},
+                                            read_db or ctx.read_db,
+                                            read_db or ctx.read_db)
+    return status, body.decode("utf-8")
+
+
+# The committed ItemSparse export the item page reads. A page names it, so a
+# reader can tell which build answered; the gates pin the same string.
+CLIENT_BUILD = "1.60.1.71139"
+CLIENT_SECTION = f"<h2>From the game client ({CLIENT_BUILD})</h2>"
+
+
+def case_item_client(ctx):
+    """The item page shows the client's own answer, or says why it has none.
+
+    Three ids, one rule. 19019 is in the committed table and the knowledge base
+    agrees with it, so the section appears and no conflict is claimed. 4242 is
+    in the table and the synthetic fixture deliberately disagrees, so both
+    answers must be on the page and neither is picked. 868 — the golden item —
+    has no row (its chunk is TACT-encrypted), so the page must say the client
+    has no answer and print none of its numbers.
+    """
+    def section(text, where):
+        start = text.find(CLIENT_SECTION)
+        if start < 0:
+            _fail("item-client", f"a client section on {where}", text[:600])
+        return text[start:text.find("</section>", start)]
+
+    status, thunderfury = _item_page_text(ctx, 19019)
+    if status != 200:
+        _fail("item-client", "200 for item 19019", str(status))
+    block = section(thunderfury, "item 19019")
+    for needle in ("Thunderfury, Blessed Blade of the Windseeker", "Legendary",
+                   "<td>80</td>", "25g 53s 55c", "127g 67s 77c", "135349"):
+        if needle not in block:
+            _fail("item-client", f"{needle!r} in the client section", block[:800])
+    if "disagree" in thunderfury:
+        _fail("item-client",
+              "no conflict claimed where the client and the knowledge base agree",
+              thunderfury[:800])
+
+    status, pants = _item_page_text(ctx, ORDERING_ITEM)
+    if status != 200:
+        _fail("item-client", f"200 for item {ORDERING_ITEM}", str(status))
+    block = section(pants, f"item {ORDERING_ITEM}")
+    for needle in ("Embossed Leather Pants", "Uncommon", "<td>15</td>", "3s 47c"):
+        if needle not in block:
+            _fail("item-client", f"{needle!r} in the client section", block[:800])
+    if "disagree here (client first)" not in pants:
+        _fail("item-client",
+              "a named disagreement where the two sources differ", pants[:800])
+    if "Ordering Test Charm" not in pants:
+        _fail("item-client",
+              "the knowledge base's side of the disagreement, named",
+              pants[:800])
+
+    status, custodian = _item_page_text(ctx, GOLDEN_ITEM)
+    if status != 200:
+        _fail("item-client", f"200 for item {GOLDEN_ITEM}", str(status))
+    if CLIENT_SECTION in custodian:
+        _fail("item-client",
+              f"no client table for an id the table cannot answer ({GOLDEN_ITEM})",
+              custodian[:800])
+    if f"has no row for this id in build {CLIENT_BUILD}" not in custodian:
+        _fail("item-client", "the client's no-row answer, named", custodian[:800])
+    for leak in ("25g 53s 55c", "135349", "127g 67s 77c"):
+        if leak in custodian:
+            _fail("item-client",
+                  f"no other item's client number ({leak!r}) borrowed", custodian[:800])
+    if "2g 15s 32c" not in custodian:
+        _fail("item-client",
+              "the knowledge base's own vendor price, still shown", custodian[:800])
+
+    status, _, body, _ = ctx.server.respond("/item/999999999", {}, ctx.read_db,
+                                            ctx.read_db)
+    if status != 404:
+        _fail("item-client", "404 for an id in neither source", str(status))
+    text = body.decode("utf-8")
+    if "25g 53s 55c" in text or "135349" in text:
+        _fail("item-client", "no invented numbers on the not-found page", text[:600])
+
+
+def case_item_client_unavailable(ctx):
+    """A client table that cannot be read is not "the client has no row".
+
+    `NOTTHOTT_HOME` points at an empty tree for one request, so the CLI that
+    reads the table finds no table at all. The page must still render, say what
+    could not be read, and never use the no-row sentence: one is a fact about
+    this host, the other about the item.
+    """
+    with tempfile.TemporaryDirectory(prefix="chat-gates-noclient-") as tmp:
+        with _env(NOTTHOTT_HOME=tmp):
+            status, text = _item_page_text(ctx, 19019)
+    if status != 200:
+        _fail("item-client-unavailable", "200 with no client table", str(status))
+    if "could not be read" not in text:
+        _fail("item-client-unavailable",
+              "an unreadable client table, named as unreadable", text[:800])
+    if "has no row for this id" in text:
+        _fail("item-client-unavailable",
+              "an unreadable table is not reported as the client having no row",
+              text[:800])
+    if CLIENT_SECTION in text:
+        _fail("item-client-unavailable",
+              "no client numbers when there is no table to read them from",
+              text[:800])
+    for needle in ("Legendary", "Item Level 80"):
+        if needle not in text:
+            _fail("item-client-unavailable",
+                  f"the knowledge base's {needle!r}, still shown", text[:800])
+
+
+def case_item_zero_vendor(ctx):
+    """A zero vendor price is the client saying "no vendor transaction".
+
+    The committed ItemSparse export stores 0 in both directions for the Ancient
+    Heirloom, so the page must not quote `0c` for it: no "Vendor pays", no
+    "Vendor charges", and no knowledge-base "Sell Price" line either. The Worn
+    Greatsword is the control — a real 20c sale and a 1s 4c purchase still
+    render as numbers. The fixture supplies the two knowledge-base rows; the
+    vendor numbers are the committed client table's, the same export the live
+    site reads.
+    """
+    with tempfile.TemporaryDirectory(prefix="chat-gates-zeroprice-") as tmp:
+        read_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, read_db)
+        conn = sqlite3.connect(str(read_db))
+        try:
+            # Name, quality and item level match the client's own row, so the
+            # page has no reason to print a disagreement notice.
+            for item_id, name, level, sell, buy in (
+                    (ZERO_PRICE_ITEM, "Ancient Heirloom", 1, 0, 0),
+                    (PAID_PRICE_ITEM, "Worn Greatsword", 5, 20, 104)):
+                conn.execute(
+                    "INSERT OR REPLACE INTO items(id, name, quality, quality_name, "
+                    "item_level, item_class, subclass, sell_price_copper, "
+                    "buy_price_copper) VALUES (?, ?, 1, 'Common', ?, 'Armor', "
+                    "'Miscellaneous', ?, ?)",
+                    (item_id, name, level, sell, buy))
+            conn.commit()
+        finally:
+            conn.close()
+
+        status, text = _item_page_text(ctx, ZERO_PRICE_ITEM, str(read_db))
+        if status != 200:
+            _fail("item-zero-vendor", "200 for the zero-price item", str(status))
+        start = text.find(CLIENT_SECTION)
+        if start < 0:
+            _fail("item-zero-vendor", "a client section on the zero-price item",
+                  text[:600])
+        block = text[start:text.find("</section>", start)]
+        for label in ("Vendor pays", "Vendor charges"):
+            if label in text:
+                _fail("item-zero-vendor",
+                      f"no {label!r} row for an item no vendor trades",
+                      block[:800])
+        if "<td>0c</td>" in text or "Sell Price: 0c" in text:
+            _fail("item-zero-vendor", "no 0c quote anywhere on the page",
+                  text[:800])
+        for needle in ("Ancient Heirloom", "Common", "<td>1</td>",
+                       "file id 629694"):
+            if needle not in block:
+                _fail("item-zero-vendor",
+                      f"{needle!r} still in the client section", block[:800])
+
+        status, text = _item_page_text(ctx, PAID_PRICE_ITEM, str(read_db))
+        if status != 200:
+            _fail("item-zero-vendor", "200 for the vendorable item", str(status))
+        if CLIENT_SECTION not in text:
+            _fail("item-zero-vendor", "a client section on the vendorable item",
+                  text[:600])
+        for needle in ("Vendor pays", "<td>20c</td>", "Vendor charges",
+                       "<td>1s 4c</td>", "Sell Price: 20c"):
+            if needle not in text:
+                _fail("item-zero-vendor",
+                      f"{needle!r} for an item a vendor trades", text[:800])
+
+
+def case_item_icon(ctx):
+    """The client's icon reaches the item page, and a missing one is named.
+
+    Three ids, three answers. 19019 has a named row and icon 135349, so the card
+    links that file and the client section says it is drawn. 868 has no
+    ItemSparse row — its chunk is TACT-encrypted — and Item.csv still records
+    icon 133488, so the card draws it while the page keeps saying what it cannot
+    prove. 19972 is named and the client stores IconFileDataID 0, so the card
+    draws the placeholder and the page does not claim an icon.
+
+    The route is probed against a cache this case builds, so both branches are
+    covered on a host with no client and on one with a full cache: a cached PNG
+    is served as image/png, an id with no PNG is a named placeholder, and no
+    path that is not one icon is served at all.
+    """
+    def page(item_id, read_db=None):
+        status, text = _item_page_text(ctx, item_id, read_db)
+        if status != 200:
+            _fail("item-icon", f"200 for item {item_id}", str(status))
+        return text
+
+    text = page(ICON_ITEM)
+    if 'src="/icon/135349.png"' not in text:
+        _fail("item-icon",
+              f"the card links /icon/135349.png for item {ICON_ITEM}", text[:800])
+    if "file id 135349, drawn on the card above" not in text:
+        _fail("item-icon", "the client section says the icon is drawn", text[:800])
+    if "does not draw it" in text:
+        _fail("item-icon", "no stale 'does not draw it' sentence", text[:800])
+
+    text = page(ICON_ONLY_ITEM)
+    if 'src="/icon/133488.png"' not in text:
+        _fail("item-icon",
+              f"the Item.csv icon for {ICON_ONLY_ITEM} (133488) on its card",
+              text[:800])
+    if f"has no row for this id in build {CLIENT_BUILD}" not in text:
+        _fail("item-icon",
+              "the client's no-row answer, still stated beside the icon", text[:800])
+    if "records icon file id 133488" not in text:
+        _fail("item-icon",
+              "the notice names the icon's own table", text[:800])
+
+    with tempfile.TemporaryDirectory(prefix="chat-gates-noicon-") as tmp:
+        read_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, read_db)
+        conn = sqlite3.connect(str(read_db))
+        try:
+            conn.execute(
+                "INSERT OR REPLACE INTO items(id, name, quality, quality_name, "
+                "item_level, item_class, subclass) VALUES (?, 'Lucky Fishing Hat', "
+                "2, 'Uncommon', 40, 'Armor', 'Miscellaneous')", (NO_ICON_ITEM,))
+            conn.commit()
+        finally:
+            conn.close()
+        text = page(NO_ICON_ITEM, str(read_db))
+    if 'src="/icon/' in text:
+        _fail("item-icon", "no icon link where the client records none", text[:800])
+    if "No icon recorded" not in text:
+        _fail("item-icon", "the named placeholder on the card", text[:800])
+    if "the client records no icon file id for this item" not in text:
+        _fail("item-icon", "the client section's icon answer", text[:800])
+
+    # The route, both branches, from a cache this case owns.
+    with tempfile.TemporaryDirectory(prefix="chat-gates-iconcache-") as tmp:
+        cache = Path(tmp)
+        (cache / "135349.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"fixture")
+        with _env(NOTTHOTT_ICONS=str(cache)):
+            status, content_type, body, headers = ctx.server.respond(
+                "/icon/135349.png", {}, ctx.read_db, ctx.read_db)
+            if status != 200 or content_type != "image/png":
+                _fail("item-icon", "a cached icon as image/png",
+                      f"{status} {content_type!r}")
+            if not body.startswith(b"\x89PNG\r\n\x1a\n"):
+                _fail("item-icon", "the cache's own PNG bytes", body[:16])
+            if headers.get("X-Icon-Status") != "served":
+                _fail("item-icon", "X-Icon-Status: served", str(headers))
+
+            status, content_type, body, headers = ctx.server.respond(
+                "/icon/999999.png", {}, ctx.read_db, ctx.read_db)
+            if status != 200 or content_type != "image/svg+xml":
+                _fail("item-icon", "a missing icon as a placeholder",
+                      f"{status} {content_type!r}")
+            if b"no icon" not in body or b"file 999999" not in body:
+                _fail("item-icon", "the placeholder names the missing file",
+                      body[:200])
+            if headers.get("X-Icon-Status") != "missing":
+                _fail("item-icon", "X-Icon-Status: missing", str(headers))
+
+        with _env(NOTTHOTT_ICONS=str(cache / "absent")):
+            status, content_type, _, _ = ctx.server.respond(
+                "/icon/135349.png", {}, ctx.read_db, ctx.read_db)
+            if status != 200 or content_type != "image/svg+xml":
+                _fail("item-icon", "a placeholder when no cache exists",
+                      f"{status} {content_type!r}")
+
+        for path in ("/icon/", "/icon/135349", "/icon/135349.jpg",
+                     "/icon/0.png", "/icon/top.png", "/icon/135349.png/extra"):
+            status, _, _, _ = ctx.server.respond(path, {}, ctx.read_db, ctx.read_db)
+            if status != 404:
+                _fail("item-icon", f"404 for {path!r}, never a listing", str(status))
+
+    # The exporter's counts, the same shape client_items.py prints.
+    done = subprocess.run([sys.executable, str(CLIENT_ICONS), "--stats"],
+                          capture_output=True, text=True)
+    try:
+        stats = json.loads(done.stdout)
+    except ValueError:
+        stats = None
+    if done.returncode != 0 or not isinstance(stats, dict):
+        _fail("item-icon", "client_icons.py --stats answers its JSON",
+              (done.stderr or done.stdout)[:400])
+    resolved = stats.get("items_resolved", 0)
+    unresolved = stats.get("items_unresolved", 0)
+    if not resolved or not unresolved or \
+            resolved + unresolved != stats.get("items_named"):
+        _fail("item-icon",
+              "resolved + unresolved == every named item, both non-zero",
+              json.dumps(stats)[:400])
 
 
 def case_unknown_source_kind(ctx):
@@ -842,15 +1220,15 @@ def case_upload_no_exec(ctx):
 
     The worker sandbox is the test. `wow-chat` starts a process only to dispatch
     a neighbour's documented CLI, never to interpret a dump: `server.py` runs the
-    auction plan engine and `leveling.py` runs the `wow-leveling` CLIs the site
-    is built for, both as argv and never through a shell. Every other file in the
-    module starts none. The importer shells out only to fetch an armory page,
-    never to read a dump, so it is held to the eval/exec/lupa rule and nothing
-    wider.
+    auction plan engine, `leveling.py` runs the `wow-leveling` CLIs the site is
+    built for, and `clientdata.py` runs the `wow-sync` item resolver, all as
+    argv and never through a shell. Every other file in the module starts none.
+    The importer shells out only to fetch an armory page, never to read a dump,
+    so it is held to the eval/exec/lupa rule and nothing wider.
     """
     forbidden_calls = {"eval", "exec", "compile", "__import__"}
     interpreter_needles = ("loadstring", "dofile", "import lupa", "from lupa")
-    subprocess_callers = {"server.py", "leveling.py"}
+    subprocess_callers = {"server.py", "leveling.py", "clientdata.py"}
     shell_needles = ("shell=True", "Popen(", "os.system", "os.popen")
     violations = []
     targets = [(path, True) for path in sorted(Path(ctx.module_dir).rglob("*.py"))]
@@ -1301,11 +1679,83 @@ def case_vendor_watch_page(ctx):
               f"{status} {refused[:600]}")
 
 
+def case_professions_page(ctx):
+    """/professions answers the gold half and refuses the ranking on that page.
+
+    Two profession selections come from the fixture — the pair the canary market
+    prices, and one of the two on its own — and a "best" line through `/ask`
+    must land on the same page, refusal prose above the gold table, rather than
+    on a menu.
+    """
+    status, text = _screen_response(ctx, "/professions", auction=ctx.auction)
+    if status != 200:
+        _fail("professions-page", "200 for the canary book",
+              f"{status} {text[:600]}")
+    for needle in ("Which professions pay", "What this page refuses to rank",
+                   "not a tier list", "levelling speed, raid utility and PvP value",
+                   "the output book holds at least 2 crafts",
+                   "Professions that clear this book (2)",
+                   "Tailoring", "Alchemy", "Canary Flask", "Canary Potion",
+                   "23s 90c", "11s 39c", "10 minutes old",
+                   "20261203T000000Z", "wow-auction-professions/1",
+                   "One market, one book"):
+        if needle not in text:
+            _fail("professions-page", f"{needle!r} on the professions page",
+                  text[:1800])
+    for leak in ("Traceback", "None"):
+        if leak in text:
+            _fail("professions-page", f"no {leak!r} on the page",
+                  "the page leaked it")
+    # The refusal is on the answer page and above the gold table: a visitor who
+    # asked for a ranking reads what is measured before reading a number.
+    if text.find("not a tier list") > text.find("Professions that clear this book"):
+        _fail("professions-page", "the refusal above the gold table",
+              "the table came first")
+    _, again = _screen_response(ctx, "/professions", auction=ctx.auction)
+    if again != text:
+        _fail("professions-page", "a byte-identical second render",
+              "the page changed")
+    # Two profession selections: the fixture's pair, then one of the pair alone.
+    status, pair = _screen_response(ctx, "/professions",
+                                    {"professions": ["Alchemy,Tailoring"]}, auction=ctx.auction)
+    if status != 200 or "Alchemy" not in pair or "Tailoring" not in pair:
+        _fail("professions-page", "200 for the pair Alchemy,Tailoring",
+              f"{status} {pair[:400]}")
+    status, single = _screen_response(ctx, "/professions",
+                                      {"professions": ["Tailoring"]}, auction=ctx.auction)
+    if status != 200 or "Tailoring" not in single or "Alchemy" in single:
+        _fail("professions-page", "a named profession narrows the screen",
+              f"{status} {single[:400]}")
+    # A profession the recipe index does not carry is the engine's named
+    # refusal, never an empty table that reads as "no gold there".
+    status, refused = _screen_response(ctx, "/professions",
+                                       {"professions": ["Mining"]}, auction=ctx.auction)
+    if status != 409 or 'data-refusal="profession_not_indexed"' not in refused:
+        _fail("professions-page", "409 profession_not_indexed for a miss",
+              f"{status} {refused[:600]}")
+    if "<table" in refused:
+        _fail("professions-page", "no table for a refused screen",
+              "a refused request ranked professions")
+    # The "best" question: the page, not the menu. This is the whole point of
+    # the card — a visitor asking for a tier list learns what can be measured.
+    status, body, drawn = _captured(
+        ctx, "/ask", {"q": ["best professions in wow forever"]})
+    asked = body.decode("utf-8")
+    if status != 200 or [entry["schema"] for entry in drawn] != [
+            "wow-auction-professions/1"]:
+        _fail("professions-page", "a 'best' question draws the professions page",
+              f"{status} {[entry['schema'] for entry in drawn]}")
+    for needle in ("not a tier list", "Professions that clear this book (2)"):
+        if needle not in asked:
+            _fail("professions-page", f"{needle!r} on the 'best' page",
+                  asked[:1200])
+
+
 def case_screens_readonly(ctx):
     """Each screen's machine mode writes no file and the dispatch is a list."""
     auction = _screen_auction(ctx)
     for script in (ctx.server.FLIPS_SCRIPT, ctx.server.FLIP_SCAN_SCRIPT,
-                   ctx.server.VENDOR_SCRIPT):
+                   ctx.server.VENDOR_SCRIPT, ctx.server.PROFESSIONS_SCRIPT):
         command = ctx.server.auction_command(script, [], auction, out=False)
         if not isinstance(command, list) or not all(isinstance(p, str)
                                                     for p in command):
@@ -1322,6 +1772,7 @@ def case_screens_readonly(ctx):
     _screen_response(ctx, "/flips", plan_fixture.visitor_query(), auction)
     _screen_response(ctx, "/flip-scan", auction=auction)
     _screen_response(ctx, "/vendor-watch", auction=auction)
+    _screen_response(ctx, "/professions", auction=auction)
     after = _tree_digest(root)
     if before != after:
         changed = sorted(set(before) ^ set(after)) or [
@@ -1396,6 +1847,8 @@ def case_view_completeness(ctx):
         "wow-auction-plan/1": plan_fixture.document(ctx.server, ctx.auction),
         "wow-auction-report/1": plan_fixture.document(
             ctx.server, ctx.auction, ctx.server.REPORT_SCRIPT),
+        "addon-install": {},
+        "about-page": {},
         "not-found": {"what": "item", "id": 999999, "counts": counts,
                       "built_at": ""},
         "unavailable": {"notice": "gone", "counts": {}, "built_at": ""},
@@ -1449,6 +1902,83 @@ def case_tooltip(ctx):
         _fail("tooltip", "404 for an unknown item", str(missing))
 
 
+def case_about_page(ctx):
+    """/about: one editable source, a cached crop, and no database.
+
+    Four claims. The page answers with both databases absent. Its prose is the
+    TOML file verbatim, so the words cannot live in Python and cannot be
+    generated at render time. The portrait is the cached crop and a named 404
+    when this host has no cache (the page then says so instead of drawing a
+    broken frame). The nameplate's level, race and class are the armory
+    snapshot's, so the plate cannot say 60 beside a level-51 character.
+    """
+    missing = ctx.fixture / "about-no-database.db"
+    with tempfile.TemporaryDirectory(prefix="about-renders-") as tmp:
+        os.environ["NOTTHOTT_RENDERS"] = tmp
+        try:
+            status, _, body, _ = ctx.server.respond("/about", {}, missing, missing)
+            if status != 200:
+                _fail("about-page", "200 for /about with no database", str(status))
+            text = body.decode("utf-8")
+            content = ctx.view.about_content()
+            for paragraph in content["paragraphs"]:
+                if f"<p>{escape_text(str(paragraph))}</p>" not in text:
+                    _fail("about-page",
+                          "every paragraph comes from the one content file",
+                          f"missing {paragraph[:60]!r}")
+            if "about__render" in text:
+                _fail("about-page", "no portrait before the cache exists",
+                      "the page drew an image element")
+            if "not cached on this host" not in text:
+                _fail("about-page", "the missing cache is named, not drawn",
+                      text[:600])
+            status, _, _, _ = ctx.server.respond("/about/portrait.png", {},
+                                                 missing, missing)
+            if status != 404:
+                _fail("about-page", "404 for the portrait with no cache",
+                      str(status))
+            state = ctx.view.character_state.load(content["character"])
+            identity = (state or {}).get("identity") or {}
+            if identity.get("level") and f"Level {identity['level']}" not in text:
+                _fail("about-page",
+                      "the nameplate level is the armory snapshot's",
+                      text[:600])
+
+            cache = Path(tmp)
+            (cache / f"{content['character']}.png").write_bytes(ABOUT_TINY_PNG)
+            (cache / f"{content['character']}.json").write_text(
+                json.dumps({"width": 359, "height": 652}), encoding="utf-8")
+            status, _, body, _ = ctx.server.respond("/about", {}, missing, missing)
+            text = body.decode("utf-8")
+            if status != 200:
+                _fail("about-page", "200 for /about with a cached render", str(status))
+            for needle in ('class="about__render"', 'src="/about/portrait.png"',
+                           'width="359"', 'height="652"'):
+                if needle not in text:
+                    _fail("about-page", f"the cached render draws {needle}", text[:600])
+            if "not cached on this host" in text:
+                _fail("about-page", "a cached render removes the missing note",
+                      text[:600])
+            status, content_type, body, _ = ctx.server.respond(
+                "/about/portrait.png", {}, missing, missing)
+            if status != 200 or content_type != "image/png" or body != ABOUT_TINY_PNG:
+                _fail("about-page", "the portrait route serves the cached PNG bytes",
+                      f"{status} {content_type} {len(body)} bytes")
+        finally:
+            os.environ.pop("NOTTHOTT_RENDERS", None)
+
+    css = (ctx.module_dir / "static" / "style.css").read_text(encoding="utf-8")
+    for needle, why in (
+        ("mask-image: linear-gradient(to bottom, #000 60%, transparent 100%)",
+         "the portrait fades at 60%"),
+        ("grid-template-columns: minmax(0, 40%) minmax(0, 1fr)",
+         "the render/text split"),
+        ("@media (max-width: 900px)", "the stack under 900px"),
+    ):
+        if needle not in css:
+            _fail("about-page", why, "missing from static/style.css")
+
+
 def case_http_smoke(ctx):
     server = ctx.server.make_server("127.0.0.1", 0, ctx.read_db, ctx.read_db,
                                     quiet=True,
@@ -1460,6 +1990,7 @@ def case_http_smoke(ctx):
         for path, expected_status, needle in (
             ("/", 200, b"Search"),
             ("/search?q=custodian", 200, b"Ardent Custodian"),
+            ("/about", 200, b"About the webmaster"),
             ("/item/868", 200, b"Dropped by"),
             ("/item/868/tooltip", 200, b"wow-tooltip"),
             ("/quest/868", 200, b"Objectives"),
@@ -1731,7 +2262,8 @@ def case_leveling_drafted(ctx):
                    "turnin 900013", "guide canary-drafted/00-canary-zone",
                    "5 quests in 9 steps", "2 completed id(s), 2 known",
                    "1 fail(s) across 2 guide(s)", "00-canary-zone.guide:57",
-                   "state carries 1 unresolved id"):
+                   "state carries 1 unresolved id",
+                   "On hand, not routed", "Canary Follow-On (900015)"):
         if needle not in text:
             _fail("leveling-drafted", f"{needle!r} on the drafted page", text[:600])
     # plan.md and evidence.guide_files both carry the operator's absolute paths;
@@ -1837,6 +2369,729 @@ def case_leveling_golden(ctx):
               artifact=_artifact(got))
 
 
+# ---------------------------------------------------------------- intent layer
+
+def case_ask_manifest(ctx):
+    """ask.INTENTS and CAPABILITIES.md are one table, not two.
+
+    The manifest is the source of truth for what a visit can reach; the intent
+    table is that list with names and templates on it. A row added, dropped,
+    reordered or rerouted in one place and not the other fails here, so the
+    dispatcher cannot answer a capability the manifest does not claim or miss
+    one it does.
+    """
+    manifest = ctx.module_dir / "CAPABILITIES.md"
+    if not manifest.is_file():
+        _fail("ask-manifest", "CAPABILITIES.md beside ask.py", "missing")
+    problems = ctx.ask.audit_manifest(manifest.read_text(encoding="utf-8"))
+    if problems:
+        _fail("ask-manifest", "the intent table matches the manifest",
+              "; ".join(problems))
+
+
+def case_ask_parse(ctx):
+    """The three sign-off lines, plus every declared phrasing, on real input."""
+    problems = list(ctx.ask.example_problems()) + list(ctx.ask.rule_problems())
+    result = ctx.ask.parse("what should I quest next at 43")
+    if (result.status, result.intent, result.slots) != ("matched", "leveling",
+                                                        {"level": 43}):
+        _fail("ask-parse", "leveling with level 43",
+              f"{result.status}/{result.intent}/{result.slots}")
+    result = ctx.ask.parse("thunderfury")
+    if result.status != "ambiguous" or tuple(result.candidates) != ("item", "quest"):
+        _fail("ask-parse", "ambiguity between item and quest",
+              f"{result.status}/{result.candidates}")
+    if result.intent is not None:
+        _fail("ask-parse", "ambiguity picks no intent", f"picked {result.intent}")
+    result = ctx.ask.parse("zxcvbnm")
+    if (result.status, result.intent) != ("menu", "menu"):
+        _fail("ask-parse", "the menu for a keyboard mash",
+              f"{result.status}/{result.intent}")
+    result = ctx.ask.parse("what next")
+    if (result.status, result.intent, result.missing) != ("matched", "leveling",
+                                                          ("level",)):
+        _fail("ask-parse", "a matched intent naming its missing slot",
+              f"{result.status}/{result.intent}/{result.missing}")
+    for line in ("", "help", "?", "thunderfury"):
+        # Determinism, and an unparseable line is always the menu, never None.
+        first, second = ctx.ask.parse(line), ctx.ask.parse(line)
+        if first != second:
+            _fail("ask-parse", f"{line!r} parses the same twice",
+                  f"{first} then {second}")
+        if first.intent is None and first.status == "menu":
+            _fail("ask-parse", f"{line!r} names the menu intent", "intent is None")
+    if problems:
+        _fail("ask-parse", "every example resolves to its own intent",
+              "; ".join(problems))
+
+
+def case_ask_slots(ctx):
+    """Slot values come from the line's grammar and a closed vocabulary.
+
+    A chat surface lies in four places at once, so all four are asserted here:
+    the corpus lines this card signs off on must produce their whole verdict,
+    the slot vocabulary must be closed and declared by a route, `PROFESSIONS`
+    must be the recipe database's own list (the recorded fixture in CI, the live
+    table when one is present), and an optional slot must survive to the engine
+    argv instead of being dropped at the door.
+    """
+    import ask_eval
+
+    corpus_path = ROOT / "testing" / "fixtures" / "chat-intent-corpus" / "cases.json"
+    try:
+        _, cases, _ = ask_eval.load_corpus(ctx.ask, corpus_path)
+    except ask_eval.CorpusError as error:
+        _fail("ask-slots", "a corpus the harness can read", str(error))
+        return
+    present = {case["id"] for case in cases}
+    absent = sorted(set(SLOT_CASE_IDS) - present)
+    if absent:
+        _fail("ask-slots", "every slot case this card signs off on is in the corpus",
+              f"missing {absent}")
+
+    misses = []
+    for case in cases:
+        ok, actual, _ = ask_eval.run_case(ctx.ask, case)
+        if not ok and not case.get("known_blind"):
+            misses.append(f"{case['id']}: {ask_eval.describe_expect(case)} -> "
+                          f"{ask_eval.describe_actual(actual)}")
+    if misses:
+        _fail("ask-slots", "every non-blind corpus case resolves as written",
+              "; ".join(misses))
+
+    problems = list(ctx.ask.slot_case_problems()) + list(ctx.ask.slot_problems())
+    if problems:
+        _fail("ask-slots", "the slot cases and the vocabulary are whole",
+              "; ".join(problems))
+
+    recorded = corpus_path.with_name("professions.json")
+    if not recorded.is_file():
+        _fail("ask-slots", f"the recorded profession list {recorded.name}", "missing")
+    try:
+        listing = json.loads(recorded.read_text(encoding="utf-8"))
+    except ValueError as error:
+        _fail("ask-slots", f"{recorded.name} is JSON", str(error))
+        return
+    listed = sorted(listing.get("professions") or [])
+    if listed != sorted(ctx.ask.PROFESSIONS):
+        _fail("ask-slots", "PROFESSIONS equals the recipe database's recorded list",
+              f"recorded {listed} != module {sorted(ctx.ask.PROFESSIONS)}")
+
+    # The recorded list is a copy, so it is checked against the thing it copies
+    # whenever that database is on this host. A stale copy is a red gate, not a
+    # note: the slot vocabulary is only closed against the real table.
+    live = (ROOT / "wow-sync" / "databases" / "recipes" / "wow-forever-db"
+            / "wow_forever.db")
+    if live.is_file():
+        try:
+            conn = sqlite3.connect(f"file:{live}?mode=ro", uri=True)
+            try:
+                names = sorted(row[0] for row in conn.execute(
+                    "SELECT DISTINCT profession FROM recipes"))
+            finally:
+                conn.close()
+        except sqlite3.Error as error:
+            _fail("ask-slots", "the live recipes table answers", str(error))
+            return
+        if names != listed:
+            _fail("ask-slots", "the recorded list still matches the live recipes table",
+                  f"live {names} != recorded {listed}")
+
+    argv, refusal = ctx.server.auction_argv(
+        {"character": ["douglas-falcon"], "race": ["Troll"],
+         "professions": ["Alchemy,Herbalism"], "realm": ["the venture co"],
+         "budget_g": ["500"], "faction": ["Alliance"]}, ctx.auction)
+    if refusal is not None:
+        _fail("ask-slots", "a complete plan request reaches the engine",
+              str(refusal))
+    for token in ("--budget-g=500", "--faction=Alliance", "--realm=the venture co",
+                  "Alchemy", "Herbalism"):
+        if token not in argv:
+            _fail("ask-slots", f"the engine argv carries {token!r}", str(argv))
+
+
+# ---------------------------------------------------------------- replies
+
+# The menu quotes the manifest, and this tuple is the gate's own copy of it:
+# the rows are compared to CAPABILITIES.md below, so a menu that gains, drops,
+# reorders or rewords a capability cannot pass by agreeing with itself.
+EXPECTED_MENU_ROWS = (
+    ("search for thunderfury", "search items, quests and NPCs", None),
+    ("item 19019",
+     "item detail \u2014 stats, drops, vendors, quests, crafted", None),
+    ("tooltip for 19019", "item hover card", None),
+    ("quest 3371", "quest detail \u2014 objectives, rewards, requirements, chain",
+     None),
+    ("what should i quest next at 43", "leveling chain, \"what next at 43\"", None),
+    ("turn in 3371", "turn-in locations", None),
+    ("open quests at 43 for ada-lovelace", "route and open quests by level", None),
+    ("draft my guide for ada-lovelace", "a drafted guide from a character's state",
+     None),
+    ("what should i craft with 500g",
+     "purse plan, \"what should I craft with 500g\"", None),
+    ("plan verdict", "plan verdict, and the snapshot it stands on", None),
+    ("per-craft margins", "per-craft margins", None),
+    ("what professions should i take",
+     "which professions pay on this book, and why it is not a tier list",
+     "/professions"),
+    ("flip scan", "flip scan", "/flip-scan"),
+    ("vendor watch", "vendor watch", "/vendor-watch"),
+    ("how do i install the addon", "install the Notthott.bot Addon", "/addon"),
+    ("who made this", "who runs this, and why", "/about"),
+    ("upload my dump", "upload a Notthott.bot Addon dump, see your characters",
+     "/upload"),
+    ("show character ada-lovelace", "professions, reputations, quest log", None),
+)
+
+ASK_PAGE = {"kind": "page", "title": "Ask \u2014 Notthott", "heading": "Ask",
+            "subhead": "a question in plain words, answered by a route that "
+                       "already exists"}
+
+
+def _ask_cell(text, href=None):
+    """The cell shape `view._cell` builds, so an expected row is exact."""
+    return {"text": text, "href": href, "quality": None, "item_id": None}
+
+
+def _menu_rows(rows=None):
+    rows = EXPECTED_MENU_ROWS if rows is None else rows
+    return [[_ask_cell(say), _ask_cell(capability, href)]
+            for say, capability, href in rows]
+
+
+def _ask_footer(ctx, state):
+    return {"kind": "footer",
+            "lines": list(ctx.view.ASK_FOOTER[state])
+            + [{"text": ctx.view.SOURCE_TEXT, "href": ctx.view.SOURCE_URL}]}
+
+
+def _block_diff(expected, blocks):
+    """The first place two block lists disagree, in the gate's one-line form."""
+    if len(expected) != len(blocks):
+        return (f"{len(expected)} block(s) expected, {len(blocks)} rendered: "
+                f"{[block.get('kind') for block in blocks]}")
+    for index, (want, got) in enumerate(zip(expected, blocks)):
+        if want != got:
+            return (f"block {index} ({want.get('kind')}): expected {want!r}, "
+                    f"got {got!r}")
+    return "identical"
+
+
+def _manifest_shipped(ctx):
+    """(capability, route) for every shipped row of CAPABILITIES.md, in order.
+
+    Read here rather than through `ask.audit_manifest`: the menu's claim is
+    about the manifest, so a table agreeing with itself proves nothing.
+    """
+    header = ("capability", "module", "entry point", "schema id", "route", "status")
+    rows, inside = [], False
+    text = (ctx.module_dir / "CAPABILITIES.md").read_text(encoding="utf-8")
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            inside = False
+            continue
+        cells = [cell.strip().strip("`").strip()
+                 for cell in stripped.strip("|").split("|")]
+        if tuple(cells) == header:
+            inside = True
+            continue
+        if not inside or (cells and all(set(cell) <= {"-", ":"} for cell in cells)):
+            continue
+        rows.append(cells)
+    return [(cells[0], cells[4]) for cells in rows
+            if len(cells) == 6 and cells[5] == "shipped"]
+
+
+def case_ask_menu(ctx):
+    """Unmatched: the menu, and it is exactly the manifest's shipped answers.
+
+    The state the design names first — no intent fits, so the answer is the
+    menu and never a guess. Three claims hold it down: the blocks are quoted
+    below, the rows are the manifest's shipped rows less `/ask` itself, and
+    every row's phrasing really parses back to that row's intent.
+    """
+    document = ctx.server.ask_menu_document(ctx.ask.parse("zxcvbnm"))
+    blocks = ctx.view.blocks("ask-menu", document)
+    expected = [
+        ASK_PAGE,
+        {"kind": "search", "action": "/ask", "name": "q", "value": "zxcvbnm",
+         "placeholder": "what next at 43", "submit": "Ask",
+         "label": "Ask a question"},
+        {"kind": "notice", "text":
+         "Nothing here reads \u201czxcvbnm\u201d as a question this site answers."},
+        {"kind": "section", "title": "What a visit can reach",
+         "columns": ["Say", "Get"], "rows": _menu_rows()},
+        _ask_footer(ctx, "menu"),
+    ]
+    if blocks != expected:
+        _fail("ask-menu", "the quoted menu blocks for 'zxcvbnm'",
+              _block_diff(expected, blocks))
+
+    shipped = _manifest_shipped(ctx)
+    surfaces = [route for _capability, route in shipped
+                if route == ctx.ask.SURFACE_ROUTE]
+    if len(surfaces) != 1:
+        _fail("ask-menu", "one shipped row is the /ask surface",
+              f"{len(surfaces)} rows name {ctx.ask.SURFACE_ROUTE}")
+    answers = [capability for capability, route in shipped
+               if route != ctx.ask.SURFACE_ROUTE]
+    quoted = [capability for _say, capability, _href in EXPECTED_MENU_ROWS]
+    if quoted != answers:
+        _fail("ask-menu", "the quoted rows are the manifest's shipped answers",
+              f"quoted {quoted} != manifest {answers}")
+    listed = [row["capability"] for row in document["intents"]]
+    if listed != answers:
+        _fail("ask-menu", "the menu lists every shipped answer, and only those",
+              f"menu {listed} != manifest {answers}")
+    for row in document["intents"]:
+        parsed = ctx.ask.parse(row["example"])
+        if parsed.intent != row["name"]:
+            _fail("ask-menu", f"{row['example']!r} reaches {row['name']}",
+                  f"{parsed.status}/{parsed.intent}")
+
+
+def case_ask_choice(ctx):
+    """Ambiguous: both candidates offered as a choice, and neither chosen.
+
+    "thunderfury" is an item and a quest. The page names both, prefers
+    neither, dispatches nothing, and offers the search that turns a name into
+    an id — because a typed page takes an id and the line did not carry one.
+    """
+    document = ctx.server.ask_menu_document(ctx.ask.parse("thunderfury"))
+    blocks = ctx.view.blocks("ask-menu", document)
+    expected = [
+        ASK_PAGE,
+        {"kind": "search", "action": "/ask", "name": "q",
+         "value": "thunderfury", "placeholder": "what next at 43",
+         "submit": "Ask", "label": "Ask a question"},
+        {"kind": "notice", "text":
+         "\u201cthunderfury\u201d fits more than one answer (item, quest), and this "
+         "page will not pick one for you."},
+        {"kind": "section", "title": "Which one?",
+         "columns": ["Choice", "Say it like this"],
+         "rows": [
+             [_ask_cell("item detail \u2014 stats, drops, vendors, quests, crafted"),
+              _ask_cell("item <id>")],
+             [_ask_cell("quest detail \u2014 objectives, rewards, requirements, chain"),
+              _ask_cell("quest <id>")],
+             [_ask_cell("search for \u201cthunderfury\u201d", "/search?q=thunderfury"),
+              _ask_cell("search items, quests and NPCs")],
+         ]},
+        _ask_footer(ctx, "ambiguous"),
+    ]
+    if blocks != expected:
+        _fail("ask-choice", "the quoted choice blocks for 'thunderfury'",
+              _block_diff(expected, blocks))
+    if document["intent"] is not None:
+        _fail("ask-choice", "an ambiguity carries no intent",
+              f"{document['intent']}")
+    if ctx.server.ask_target(ctx.ask.parse("thunderfury")) is not None:
+        _fail("ask-choice", "an ambiguity dispatches nothing", "it dispatched")
+
+    # A bare number is an id, so the same page can offer the pages themselves.
+    numeric = ctx.server.ask_menu_document(ctx.ask.parse("3371"))
+    hrefs = [row["href"] for row in numeric["candidates"]]
+    if hrefs != ["/item/3371", "/quest/3371"]:
+        _fail("ask-choice", "an id fills both candidate routes", f"{hrefs}")
+
+
+def case_ask_missing(ctx):
+    """One field missing: named, quotable, and carried into the next line.
+
+    "what next" is the leveling question without a level. The page asks for the
+    one field, offers a line that works, and hands the intent forward in the
+    form — so "43" completes the question instead of becoming a bare number
+    that fits an item and a quest.
+    """
+    document = ctx.server.ask_menu_document(ctx.ask.parse("what next"))
+    blocks = ctx.view.blocks("ask-menu", document)
+    expected = [
+        ASK_PAGE,
+        {"kind": "search", "action": "/ask", "name": "q", "value": "",
+         "placeholder": "43", "submit": "Ask", "label": "Ask a question",
+         "hidden": [{"name": "intent", "value": "leveling"},
+                    {"name": "slots", "value": "{}"}],
+         "minlength": 1},
+        {"kind": "notice", "text":
+         "That reads as leveling chain, \"what next at 43\", but it needs Level. "
+         "Nothing was filled in to get past it."},
+        {"kind": "section", "title": "The missing field",
+         "columns": ["Missing", "The route takes", "Say it like this"],
+         "rows": [[_ask_cell("Level"), _ask_cell("a whole number from 1 to 60"),
+                   _ask_cell("43")]]},
+        {"kind": "notice", "text":
+         "Say just \u201c43\u201d: the question is kept for the next line, so nothing "
+         "has to be repeated."},
+        _ask_footer(ctx, "matched"),
+    ]
+    if blocks != expected:
+        _fail("ask-missing", "the quoted missing-field blocks for 'what next'",
+              _block_diff(expected, blocks))
+
+    # The carry, through the real route: the second line is the field only.
+    form = ctx.html.render(blocks)
+    for field in ('<input type="hidden" name="intent" value="leveling">',
+                  '<input type="hidden" name="slots" value="{}">',
+                  'minlength="1"'):
+        if field not in form:
+            _fail("ask-missing", f"the form carries {field}", form[:300])
+    status, _content_type, body, _response = ctx.server.respond(
+        "/ask", {"q": ["43"], "intent": ["leveling"], "slots": ["{}"]},
+        ctx.read_db, ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200 or "Leveling plan" not in text:
+        _fail("ask-missing", "the carried '43' reaches the leveling page",
+              f"{status}, {'Leveling plan' in text}")
+    if "level 43" not in text:
+        _fail("ask-missing", "the level the carried line supplied", text[:300])
+
+    # Without the carry the same line is a bare number, and the page must say
+    # so instead of guessing which page it meant.
+    status, _content_type, body, _response = ctx.server.respond(
+        "/ask", {"q": ["43"]}, ctx.read_db, ctx.read_db)
+    if status != 200 or "Which one?" not in body.decode("utf-8"):
+        _fail("ask-missing", "an uncarried '43' is the choice page",
+              f"{status}, {body[:200]}")
+    # A junk carried slot is dropped, not trusted into a route.
+    status, _content_type, body, _response = ctx.server.respond(
+        "/ask", {"q": ["43"], "intent": ["leveling"], "slots": ['{"level": 99}']},
+        ctx.read_db, ctx.read_db)
+    if status != 200 or "Which one?" not in body.decode("utf-8"):
+        _fail("ask-missing", "an out-of-range carried slot is dropped",
+              f"{status}, {body[:200]}")
+
+
+# ---------------------------------------------------------------- addon install
+
+# The install page is the one answer that is a copy of another module's
+# document: the addon's README owns the procedure, and `portability.py` forbids
+# `wow-chat` reading a neighbour's `router/` on a request. So the words are
+# duplicated in `view.py` deliberately, and this case is what keeps the copy
+# honest — every fact below has to be on the page and in the README, and the
+# steps have to appear in the README's order.
+ADDON_README = ROOT / "wow-character/router/hermes-addon/README.md"
+# In the README's own order. The display name is checked apart from these: it
+# appears in the page's title, so it cannot also be a position in the procedure.
+ADDON_NAME = "Notthott.bot Addon"
+ADDON_FACTS = (
+    "Close the game",
+    "World of Warcraft/_forever_/Interface/AddOns/HermesAddon",
+    "in the addon list at character select",
+    "/notthott",
+    "World of Warcraft/_forever_/WTF/Account/<YOUR ACCOUNT>/SavedVariables/"
+    "HermesAddon.lua",
+    "python3 testing/addon_release.py --build",
+    "dist/Notthott.bot-Addon-<version>.zip",
+)
+ADDON_PHRASINGS = ("how do I install the addon", "where do I download it",
+                   "the addon isn't showing up")
+
+
+def _block_text(value):
+    """Every string in a block tree, joined: what the page says, not how.
+
+    The page and the README are compared as text, so an HTML escape
+    (`&lt;YOUR ACCOUNT&gt;`) can never make a fact look absent.
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        return " ".join(_block_text(item) for item in value.values())
+    if isinstance(value, (list, tuple)):
+        return " ".join(_block_text(item) for item in value)
+    return ""
+
+
+def _prose_text(text):
+    """Collapse whitespace: a README line wraps, a block string does not."""
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+def case_ask_addon(ctx):
+    """The install question reaches its page, and the page is the README.
+
+    Three phrasings, because this is the one ask the site owes instead of
+    refusing: a wording that missed would be a menu in front of the only answer
+    we are obliged to give. Then the page is held to the addon's README — the
+    facts on it, their order, and no download link that does not exist — so the
+    copy cannot drift from the procedure it copies.
+    """
+    if not ADDON_README.is_file():
+        _fail("ask-addon", f"the addon README at {_display(ADDON_README)}",
+              "missing; the page has nothing to be held to")
+    readme = _prose_text(ADDON_README.read_text(encoding="utf-8"))
+
+    drawn = None
+    for line in ADDON_PHRASINGS:
+        parsed = ctx.ask.parse(line)
+        if (parsed.status, parsed.intent) != ("matched", "addon_install"):
+            _fail("ask-addon", f"{line!r} reaches addon_install",
+                  f"{parsed.status}/{parsed.intent}")
+        status, body, captured = _captured(ctx, "/ask", {"q": [line]})
+        if status != 200:
+            _fail("ask-addon", f"200 for {line!r}", str(status))
+        if [entry["schema"] for entry in captured] != ["addon-install"]:
+            _fail("ask-addon", f"{line!r} draws addon-install",
+                  f"{[entry['schema'] for entry in captured]}")
+        if drawn is None:
+            drawn = captured[0]["blocks"]
+    if drawn is None:
+        _fail("ask-addon", "the install page's blocks", "no document was drawn")
+
+    text = _prose_text(_block_text(drawn))
+    if ADDON_NAME not in text or ADDON_NAME not in readme:
+        _fail("ask-addon", f"the addon's display name {ADDON_NAME!r} on the page "
+                           "and in the README", text[:400])
+    positions = []
+    for fact in ADDON_FACTS:
+        if fact not in text:
+            _fail("ask-addon", f"{fact!r} on the page", text[:800])
+        if fact not in readme:
+            _fail("ask-addon",
+                  f"{fact!r} is still in the addon README the page copies",
+                  "the copy has drifted: the README no longer says this")
+        positions.append(text.find(fact))
+    if positions != sorted(positions):
+        _fail("ask-addon", "the steps in the README's order",
+              f"page order {positions}")
+
+    steps = [block for block in drawn if block.get("kind") == "steps"]
+    if len(steps) != 1 or len(steps[0].get("items") or []) != 5:
+        _fail("ask-addon", "one procedure of five steps",
+              f"{[len(block.get('items') or []) for block in steps]}")
+
+    failures = [block for block in drawn if block.get("title") ==
+                "The two failures worth knowing"]
+    if len(failures) != 1 or len(failures[0]["rows"]) != 2:
+        _fail("ask-addon", "the two failure modes are on the page",
+              f"{len(failures)} block(s)")
+
+    # A page that offered a download would be promising an archive nothing
+    # publishes. The command is the README's own; a release URL is not.
+    status, body, _ = _captured(ctx, "/addon", {})
+    page = body.decode("utf-8")
+    if "releases/download" in page or "download the addon" in page.lower():
+        _fail("ask-addon", "no download link the site cannot honour",
+              page[:600])
+
+
+# ---------------------------------------------------------------- /ask dispatch
+
+# One row per visitor intent in `ask.INTENTS`. `line` is what a player would
+# type, `schema` is the document `/ask` must draw for it, `needles` are the
+# lines on that page that make the answer that answer, and `same` is the route
+# the same question reaches directly — the blocks must be identical, or `/ask`
+# is a second renderer by another name.
+#
+# `missing` is set for the three auction screens: their routes take a character,
+# race, professions and realm, and no phrasing carries all four, so the honest
+# answer is the menu naming those fields. A dispatch that invented values to
+# reach the screen would be the guess this module forbids.
+ASK_ROWS = (
+    {"intent": "search", "line": "search for thunderfury",
+     "schema": "search-results",
+     "needles": ("Thunderfury, Blessed Blade of the Windseeker",
+                 'href="/item/19019"'),
+     "same": ("/search", {"q": ["thunderfury"]})},
+    {"intent": "item", "line": "item 19019", "schema": "item-page",
+     "needles": ("Thunderfury, Blessed Blade of the Windseeker",
+                 "One-Handed Sword"),
+     "same": ("/item/19019", {})},
+    {"intent": "item_tooltip", "line": "tooltip for 19019",
+     "schema": "item-tooltip", "needles": ("Thunderfury",),
+     "same": ("/item/19019/tooltip", {})},
+    {"intent": "quest", "line": "quest 868", "schema": "quest-page",
+     "needles": ("The Ardent Errand", "Objectives (2)"),
+     "same": ("/quest/868", {})},
+    {"intent": "leveling", "line": "what next at 43", "schema": "leveling-plan",
+     "needles": ("Leveling plan", 'data-refusal="quest_state_required"'),
+     "env": {"NOTTHOTT_HOME": GPS_CANARY},
+     "same": ("/plan/leveling", {"level": ["43"]})},
+    {"intent": "turnins", "line": "turn in 868", "schema": "quest-endpoints",
+     "needles": ("Turn-in locations", 'data-refusal="quest_pack_unavailable"'),
+     "env": {"NOTTHOTT_HOME": GPS_CANARY},
+     "same": ("/plan/turnins", {"ids": ["868"]})},
+    # The slot reaches the engine: the page names the character whose quest log
+    # it looked for, and the fixture has no folder for that slug, so the refusal
+    # is the tool's own named one rather than a 500.
+    {"intent": "open_quests", "line": "open quests at 43 for ada-lovelace",
+     "schema": "leveling-plan",
+     "needles": ("quest log: ada-lovelace", 'data-refusal="no_state_folder"'),
+     "env": {"NOTTHOTT_HOME": GPS_CANARY},
+     "same": ("/plan/leveling", {"level": ["43"],
+                                 "character": ["ada-lovelace"]})},
+    # PATH="" pins the first dependency the drafter checks, so the refusal is
+    # the fixture's (`node_missing`) and not this host's.
+    {"intent": "drafted_guide", "line": "draft my guide for ada-lovelace",
+     "schema": "drafted-guide",
+     "needles": ("ada-lovelace", 'data-refusal="node_missing"'),
+     "env": {"NOTTHOTT_HOME": GPS_CANARY, "PATH": ""},
+     "same": ("/plan/guide/ada-lovelace", {})},
+    {"intent": "auction_plan", "line": "what should i craft with 500g",
+     "schema": "ask-menu", "needles": ("The missing field", "Character"),
+     "missing": ("character", "race", "professions", "realm")},
+    {"intent": "auction_report", "line": "plan verdict", "schema": "ask-menu",
+     "needles": ("The missing field", "Character"),
+     "missing": ("character", "race", "professions", "realm")},
+    {"intent": "recipe_flips", "line": "per-craft margins", "schema": "ask-menu",
+     "needles": ("The missing field", "Character"),
+     "missing": ("character", "race", "professions", "realm")},
+    {"intent": "profession_gold", "line": "what professions should i take",
+     "schema": "wow-auction-professions/1",
+     "needles": ("Which professions pay", "not a tier list",
+                 "Professions that clear this book"),
+     "same": ("/professions", {})},
+    {"intent": "flip_scan", "line": "flip scan",
+     "schema": "wow-auction-flip-scan/1",
+     "needles": ("Flip scan", "No item clears that floor"),
+     "same": ("/flip-scan", {})},
+    {"intent": "vendor_watch", "line": "vendor watch",
+     "schema": "wow-auction-vendor-watch/1",
+     "needles": ("Vendor watch", "Vendor stock is finite"),
+     "same": ("/vendor-watch", {})},
+    {"intent": "addon_install", "line": "how do i install the addon",
+     "schema": "addon-install",
+     "needles": ("Install the Notthott.bot Addon",
+                 "World of Warcraft/_forever_/Interface/AddOns/HermesAddon",
+                 "/notthott"),
+     "same": ("/addon", {})},
+    {"intent": "about", "line": "who runs notthott",
+     "schema": "about-page",
+     "needles": ("About the webmaster",
+                 "render kept in sync with the armory"),
+     "same": ("/about", {})},
+    {"intent": "dump_upload", "line": "upload my dump", "schema": "dump-plan",
+     "needles": ("Your dump", 'action="/upload"'),
+     "same": ("/upload", {})},
+    {"intent": "character", "line": "show character ada-lovelace",
+     "schema": "character-page",
+     "needles": ("Ada Lovelace", "Completed quests"),
+     "same": ("/character/ada-lovelace", {})},
+)
+
+
+def _captured(ctx, path, query, env=None):
+    """One request, with every (schema id, document, blocks) the renderer drew.
+
+    Patching `view.blocks` is the only honest way to know which schema a page
+    used: the HTML does not carry the id, and a case that called the renderer
+    itself would test the renderer instead of the dispatcher.
+    """
+    drawn = []
+    original = ctx.view.blocks
+
+    def recorder(schema_id, document):
+        blocks = original(schema_id, document)
+        drawn.append({"schema": schema_id, "document": document,
+                      "blocks": blocks})
+        return blocks
+
+    ctx.view.blocks = recorder
+    try:
+        with _env(**(env or {})):
+            status, _, body, _ = ctx.server.respond(
+                path, query, ctx.read_db, ctx.read_db, ctx.character_fixture,
+                auction=ctx.auction)
+    finally:
+        ctx.view.blocks = original
+    return status, body, drawn
+
+
+def _first_difference(left, right):
+    """The first byte two pages disagree on, for the failure message."""
+    for index in range(min(len(left), len(right))):
+        if left[index] != right[index]:
+            return f"byte {index}"
+    return f"byte {min(len(left), len(right))} (length {len(left)} vs {len(right)})"
+
+
+def _ask_intent_case(row):
+    """One case per intent: question in, schema out, and the page's own proof."""
+    case = f"ask-intent:{row['intent']}"
+
+    def check(ctx):
+        env = row.get("env") or {}
+        status, body, drawn = _captured(ctx, "/ask", {"q": [row["line"]]}, env)
+        text = body.decode("utf-8")
+        if len(drawn) != 1:
+            _fail(case, f"one document for {row['line']!r}",
+                  f"{len(drawn)} schema(s) drawn: {[e['schema'] for e in drawn]}",
+                  _artifact(body))
+        if drawn[0]["schema"] != row["schema"]:
+            _fail(case, f"{row['line']!r} draws {row['schema']}",
+                  f"{drawn[0]['schema']} drawn (status {status})", _artifact(body))
+        if status != 200:
+            _fail(case, "200 for a question the site answers",
+                  f"{status}", _artifact(body))
+        for needle in row["needles"]:
+            if needle not in text:
+                _fail(case, f"{needle!r} on the {row['schema']} page",
+                      text[:600], _artifact(body))
+        if row["schema"] == "ask-menu":
+            entry = drawn[0]["document"].get("intent") or {}
+            if entry.get("name") != row["intent"]:
+                _fail(case, f"the page names {row['intent']!r}",
+                      f"it named {entry.get('name')!r}", _artifact(body))
+            named = [item["slot"]
+                     for item in drawn[0]["document"].get("missing") or []]
+            if tuple(named) != row["missing"]:
+                _fail(case, f"the missing field(s) {row['missing']}", f"{named}",
+                      _artifact(body))
+        if row.get("same"):
+            path, query = row["same"]
+            other_status, other_body, other_drawn = _captured(ctx, path, query, env)
+            if other_status != status:
+                _fail(case, f"{path} answers {status}", f"{other_status}",
+                      _artifact(other_body))
+            if [e["schema"] for e in other_drawn] != [e["schema"] for e in drawn]:
+                _fail(case, f"the schema {path} draws",
+                      f"{[e['schema'] for e in other_drawn]}")
+            for want, got in zip(other_drawn, drawn):
+                if want["blocks"] != got["blocks"]:
+                    _fail(case, f"the blocks {path} draws, block for block",
+                          _block_diff(want["blocks"], got["blocks"]),
+                          _artifact(body))
+
+    check.__name__ = "case_ask_intent_" + row["intent"].replace("_", "")
+    return case, check
+
+
+ASK_CASES = tuple(_ask_intent_case(row) for row in ASK_ROWS)
+
+# The page `/ask` draws for itself: the ambiguity between the item page and the
+# quest page. Both candidates, their phrasings, the search that turns a name
+# into an id and the menu footer land in these bytes; nothing in them comes from
+# a clock, a set or a hash seed.
+ASK_GOLDEN_LINE = "thunderfury"
+ASK_GOLDEN = "ask-thunderfury.html"
+
+
+def case_ask_golden(ctx):
+    """The `/ask` page is byte-identical to the frozen copy, twice over."""
+    status, body, drawn = _captured(ctx, "/ask",
+                                    {"q": [ASK_GOLDEN_LINE]},
+                                    {"NOTTHOTT_HOME": GPS_CANARY})
+    if status != 200 or [entry["schema"] for entry in drawn] != ["ask-menu"]:
+        _fail("ask-golden", "200 and ask-menu for the ambiguous line",
+              f"{status} {[entry['schema'] for entry in drawn]}")
+    golden = ctx.fixture / "golden" / ASK_GOLDEN
+    if not golden.is_file():
+        _fail("ask-golden", _display(golden),
+              "missing; --write-golden is the only way to make one")
+    expected = golden.read_bytes()
+    if body != expected:
+        _fail("ask-golden",
+              f"the frozen page ({len(expected)} bytes, sha256 {sha256(expected)})",
+              f"{len(body)} bytes, sha256 {sha256(body)}, first difference at "
+              f"{_first_difference(expected, body)}", _artifact(body))
+    again = _captured(ctx, "/ask", {"q": [ASK_GOLDEN_LINE]},
+                      {"NOTTHOTT_HOME": GPS_CANARY})[1]
+    if again != body:
+        _fail("ask-golden", "the same line draws the same bytes",
+              "two renders in one process differ")
+
+
 # ---------------------------------------------------------------- doc contract
 
 # One entry per canary self_test plants, in the order it plants them. The count
@@ -1861,6 +3116,18 @@ CANARY_LABELS = (
     "drafted-host-gate canary",
     "drafted-path-sanitiser canary",
     "doc-canary-count canary",
+    "ask-manifest canary",
+    "ask-menu canary",
+    "ask-choice canary",
+    "ask-missing canary",
+    "ask-intent canary",
+    "ask-guess canary",
+    "ask-render canary",
+    "ask-addon canary",
+    "client-refusal canary",
+    "zero-vendor canary",
+    "item-icon canary",
+    "about-page canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -1964,6 +3231,10 @@ CASES = (
     ("search-wire", case_search_wire),
     ("item-golden", case_item_golden),
     ("item-sources", case_item_sources),
+    ("item-client", case_item_client),
+    ("item-client-unavailable", case_item_client_unavailable),
+    ("item-zero-vendor", case_item_zero_vendor),
+    ("item-icon", case_item_icon),
     ("unknown-source-kind", case_unknown_source_kind),
     ("quest-detail", case_quest_detail),
     ("character-panel", case_character_panel),
@@ -1982,6 +3253,7 @@ CASES = (
     ("flips-refusals", case_flips_refusals),
     ("flip-scan-page", case_flip_scan_page),
     ("vendor-watch-page", case_vendor_watch_page),
+    ("professions-page", case_professions_page),
     ("screens-readonly", case_screens_readonly),
     ("upload-plan", case_upload_plan),
     ("upload-refusals", case_upload_refusals),
@@ -1996,9 +3268,19 @@ CASES = (
     ("leveling-golden", case_leveling_golden),
     ("view-completeness", case_view_completeness),
     ("tooltip", case_tooltip),
+    ("about-page", case_about_page),
     ("http-smoke", case_http_smoke),
     ("unavailable", case_unavailable),
     ("imports", case_imports),
+    ("ask-manifest", case_ask_manifest),
+    ("ask-parse", case_ask_parse),
+    ("ask-slots", case_ask_slots),
+    ("ask-menu", case_ask_menu),
+    ("ask-choice", case_ask_choice),
+    ("ask-missing", case_ask_missing),
+    ("ask-addon", case_ask_addon),
+    *ASK_CASES,
+    ("ask-golden", case_ask_golden),
     ("doc-canary-count", case_doc_canary_count),
 )
 
@@ -2048,6 +3330,7 @@ def load_context(module_dir, fixture, character_fixture=None):
     vendor_dir = module_dir.parent / "vendor"
     if vendor_dir.is_dir():
         sys.path.insert(0, str(vendor_dir))
+    import ask  # noqa: E402
     import character  # noqa: E402
     import dump  # noqa: E402
     import lua  # noqa: E402
@@ -2062,7 +3345,7 @@ def load_context(module_dir, fixture, character_fixture=None):
     auction = plan_fixture.build(server)
     return Context(module_dir, fixture, server, view, search, html_render,
                    character_fixture=character_fixture, character=character,
-                   dump=dump, lua=lua, auction=auction, quest=quest)
+                   dump=dump, lua=lua, auction=auction, quest=quest, ask=ask)
 
 
 def write_golden(ctx):
@@ -2098,6 +3381,16 @@ def write_golden(ctx):
     path = golden_dir / PLAN_GOLDEN
     path.write_bytes(response.body)
     print(f"wrote {path} ({len(response.body)} bytes, sha256 {sha256(response.body)})")
+    # The /ask golden is the page the door draws itself — the ambiguity between
+    # the item page and the quest page — against the same committed fixture.
+    status, body, _drawn = _captured(ctx, "/ask", {"q": [ASK_GOLDEN_LINE]},
+                                     {"NOTTHOTT_HOME": GPS_CANARY})
+    if status != 200:
+        print(f"FAIL write-golden: ask status {status}")
+        return 1
+    path = golden_dir / ASK_GOLDEN
+    path.write_bytes(body)
+    print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
     return 0
 
 
@@ -2131,13 +3424,15 @@ def fingerprint(ctx):
     golden_sha = sha256(golden.read_bytes()) if golden.is_file() else "missing"
     plan_golden = ctx.fixture / "golden" / PLAN_GOLDEN
     plan_sha = sha256(plan_golden.read_bytes()) if plan_golden.is_file() else "missing"
+    ask_golden = ctx.fixture / "golden" / ASK_GOLDEN
+    ask_sha = sha256(ask_golden.read_bytes()) if ask_golden.is_file() else "missing"
     try:
         commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                                 capture_output=True, text=True, check=False).stdout.strip()
     except OSError:
         commit = "no-git"
     print(f"fingerprint: commit {commit or 'no-git'} · read model {fixture_sha} · "
-          f"golden {golden_sha} · plan golden {plan_sha} · "
+          f"golden {golden_sha} · plan golden {plan_sha} · ask golden {ask_sha} · "
           f"python {sys.version.split()[0]}")
 
 
@@ -2184,8 +3479,10 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-nojoin"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "search.py",
-               "SELECT r.id AS id, r.name AS name, r.item_class AS item_class,",
-               "SELECT r.id AS id, NULL AS name, r.item_class AS item_class,")
+               'ITEM_SEARCH_COLUMNS = """r.id AS id, r.name AS name,'
+               ' r.item_class AS item_class,',
+               'ITEM_SEARCH_COLUMNS = """r.id AS id, NULL AS name,'
+               ' r.item_class AS item_class,')
         code, output = _run_child(module_copy, fixture, "search-join")
         failures += expect_red("search-join canary", code, output, "search-join")
 
@@ -2376,6 +3673,147 @@ def self_test(module_dir, fixture, character_fixture=None):
         if "README.md:" not in output:
             print("FAIL doc-canary-count canary: red without naming the stale doc")
             failures += 1
+
+        # 18. Reroute one intent away from the manifest: ask-manifest must go
+        # red, or the table a dispatcher reads could answer a route the
+        # capability manifest does not claim.
+        module_copy = tmp / "module-askroute"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "ask.py", 'route="/flip-scan"',
+               'route="/flip-scan-typo"')
+        code, output = _run_child(module_copy, fixture, "ask-manifest")
+        failures += expect_red("ask-manifest canary", code, output, "ask-manifest")
+
+        # 19. Drop a row from the menu: ask-menu must go red, or the page could
+        # offer fourteen capabilities while the manifest ships fifteen and no
+        # visitor would ever know which one went missing.
+        module_copy = tmp / "module-shortmenu"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '                for row in document.get("intents") or []]',
+               '                for row in (document.get("intents") or [])[:-1]]')
+        code, output = _run_child(module_copy, fixture, "ask-menu")
+        failures += expect_red("ask-menu canary", code, output, "ask-menu")
+
+        # 20. Collapse the ambiguity to one candidate: ask-choice must go red,
+        # because a tie answered by silently taking the first is a guess
+        # wearing a tie.
+        module_copy = tmp / "module-onetie"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "ask.py",
+               '    return ("item", "quest")\n\n\ndef _resolve',
+               '    return ("item",)\n\n\ndef _resolve')
+        code, output = _run_child(module_copy, fixture, "ask-choice")
+        failures += expect_red("ask-choice canary", code, output, "ask-choice")
+
+        # 21. Drop the carried turn: ask-missing must go red, or "43" would be
+        # a bare number and the leveling question would have to be repeated.
+        module_copy = tmp / "module-nocarry"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "ask.py",
+               "    return _completion(pending, result.text) or result",
+               "    return result")
+        code, output = _run_child(module_copy, fixture, "ask-missing")
+        failures += expect_red("ask-missing canary", code, output, "ask-missing")
+
+        # 22. Point one phrasing at another intent: ask-intent:vendor_watch must
+        # go red, or a question about vendors could answer the flip scan.
+        module_copy = tmp / "module-askwrongintent"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "ask.py",
+               '    _rule("vendor_watch", r"\\bvendor\\s*watch\\b", 80),',
+               '    _rule("flip_scan", r"\\bvendor\\s*watch\\b", 80),')
+        code, output = _run_child(module_copy, fixture, "ask-intent:vendor_watch")
+        failures += expect_red("ask-intent canary", code, output,
+                               "ask-intent:vendor_watch")
+
+        # 23. Let an unmatched line become a search: ask-parse must go red, or a
+        # keyboard mash would be answered as a guess instead of the menu.
+        module_copy = tmp / "module-askguess"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "ask.py",
+               '    return Result("menu", MENU, {}, (), text)',
+               '    return Result("matched", "search", {"q": text}, (), text)')
+        code, output = _run_child(module_copy, fixture, "ask-parse")
+        failures += expect_red("ask-guess canary", code, output, "ask-parse")
+
+        # 24. Dispatch the right route and draw a different page: the item case
+        # must go red, because the visitor would be reading a schema the
+        # dispatcher did not choose.
+        module_copy = tmp / "module-askwrongrender"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py",
+               "            return _route(path, parse_qs(urlencode(pairs), "
+               "keep_blank_values=True),\n"
+               "                          read_db, kb_db, character_dir, "
+               "auction=auction)",
+               '            return _route("/search", {"q": [result.text]},\n'
+               "                          read_db, kb_db, character_dir, "
+               "auction=auction)")
+        code, output = _run_child(module_copy, fixture, "ask-intent:item")
+        failures += expect_red("ask-render canary", code, output,
+                               "ask-intent:item")
+
+        # 25. Age the install page's copy of the addon's path: ask-addon must go
+        #     red, because the page would then be telling a visitor to put the
+        #     folder somewhere the addon's README never names.
+        module_copy = tmp / "module-addonpath"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '"World of Warcraft/_forever_/Interface/AddOns/HermesAddon"',
+               '"World of Warcraft/_retail_/Interface/AddOns/HermesAddon"')
+        code, output = _run_child(module_copy, fixture, "ask-addon")
+        failures += expect_red("ask-addon canary", code, output, "ask-addon")
+
+        # 26. Treat an unreadable client table as "the client has no row": the
+        #     page would then say the install cannot answer for an item when
+        #     the truth is that this host cannot read the install. The copy
+        #     keeps the checkout's shape — `wow-chat` beside `wow-sync` —
+        #     because clientdata.py reaches its neighbour through its own parent
+        #     directory, not through the module dir the other canaries scan.
+        repo_copy = tmp / "repo-noclientrefusal"
+        repo_copy.mkdir()
+        module_copy = repo_copy / "wow-chat"
+        shutil.copytree(module_dir, module_copy)
+        (repo_copy / "wow-sync").symlink_to(ROOT / "wow-sync",
+                                            target_is_directory=True)
+        _plant(module_copy, "clientdata.py",
+               '    if not document.get("ok"):', '    if False:')
+        code, output = _run_child(module_copy, fixture, "item-client-unavailable")
+        failures += expect_red("client-refusal canary", code, output,
+                               "item-client-unavailable")
+
+        # 27. Quote a zero vendor price as money: the item page would then tell
+        #     a visitor a vendor pays 0c for an item no vendor takes, which is
+        #     the reading AH-CONTRACT.md rules out for both surfaces.
+        module_copy = tmp / "module-zeroquote"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               "    return value if value > 0 else None",
+               "    return value if value >= 0 else None")
+        code, output = _run_child(module_copy, fixture, "item-zero-vendor")
+        failures += expect_red("zero-vendor canary", code, output,
+                               "item-zero-vendor")
+
+        # 28. Drop the icon element from the item card: the page would then name
+        #     the client's icon file id and draw nothing, which is the state this
+        #     card exists to end. The case must go red.
+        module_copy = tmp / "module-noicon"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "render/html.py",
+               "    icon = block.get(\"icon\")\n    if not icon:\n",
+               "    icon = block.get(\"icon\")\n    if True:\n")
+        code, output = _run_child(module_copy, fixture, "item-icon")
+        failures += expect_red("item-icon canary", code, output, "item-icon")
+
+        # 29. Route /about somewhere else: the page would 404 with no database,
+        #     which is the one promise the about row makes. The case must go red.
+        module_copy = tmp / "module-about404"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py", 'if path == "/about":',
+               'if path == "/about-typo":')
+        code, output = _run_child(module_copy, fixture, "about-page")
+        failures += expect_red("about-page canary", code, output, "about-page")
 
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")

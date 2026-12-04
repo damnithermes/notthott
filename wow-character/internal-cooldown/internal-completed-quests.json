@@ -2,6 +2,7 @@
  "character": "Internal-6796",
  "captured_from": "HermesAddon.lua dump",
  "completed_count": 3,
+ "ignored_values": 0,
  "resolved": 3,
  "unresolved_ids": [],
  "quests": [
@@ -26,5 +27,53 @@
    "zone": 1429,
    "route_note": ""
   }
- ]
+ ],
+ "log": [
+  {
+   "id": 7,
+   "name": "Kobold Camp Cleanup",
+   "level": 2,
+   "zone": "Northshire Valley",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "0/10 Kobold Vermin slain",
+     "done": false,
+     "have": 0,
+     "need": 10
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "name": "Brotherhood of Thieves",
+   "level": 4,
+   "zone": "Northshire Valley",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "0/12 Red Burlap Bandana",
+     "done": false,
+     "have": 0,
+     "need": 12
+    }
+   ]
+  },
+  {
+   "id": 33,
+   "name": "Wolves Across the Border",
+   "level": 2,
+   "zone": "Northshire Valley",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "0/8 Tough Wolf Meat",
+     "done": false,
+     "have": 0,
+     "need": 8
+    }
+   ]
+  }
+ ],
+ "log_dropped": 0
 }

@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "note": "Accepted quest-XP deltas: a turn-in whose award disagrees with the row by more than the 5% runtime-bonus band, where the gap is explained but cannot be proven against the client. The reconciliation reads this file and counts a listed quest under 'accepted', not 'mismatches' -- and only while the recorded award and row value still match, so a corrected row or a different award brings the delta back for review. Filing one here is not a fix: the row keeps its value. Rules: wow-sync/router/recipes/client-data-mining.md, 'Accepted deltas'.",
+  "source": "wow-sync/router/recipes/client-data-mining.md",
+  "exceptions": [
+    {
+      "id": 6624,
+      "title": "Triage",
+      "xp_awarded": 3193,
+      "xp_db": 3900,
+      "delta_pct": -18.1,
+      "character": "Douglas-6796",
+      "character_level": 51,
+      "quest_level": 45,
+      "quest_green_range": 5,
+      "build": "1.60.1.71139",
+      "observed_at_unix": 1796354266,
+      "reason": "Turned in at character level 51: six levels above this level-45 quest and one past the dump's questGreenRange of 5. Douglas's 29 other priced turn-ins in the same dump pay floor(row xp x 1.00-1.03), the 1-3% runtime bonus and nothing else (the 31st, 84395, has no row in the DB); this one pays floor(3100 x 1.03) = 3193, i.e. 18.1% under the row. So the award is a level-scaled or server-side value, not a copy of the row -- the row is the client's own QuestXP[45][5] = 3900 (build 1.60.1.71139) and is left at that value. No witness can price the quest today, so '3900 is wrong by 800' stays a hypothesis: 3100 is not any level-45 QuestXP row, and no arithmetic licenses a rewrite.",
+      "witnesses_checked": [
+        {
+          "witness": "client quest cache",
+          "result": "absent",
+          "detail": "forge gamedata cache --kind quest --cache wow-client/_forever_/Cache/WDB/enUS: 620 records, 620 decoded, build 71139; 6624 is not one of them (rolling ~620-record cache, the quest has aged out)."
+        },
+        {
+          "witness": "HermesAddon dumps 13-41 on this host",
+          "result": "one owner, no holder",
+          "detail": "6624 appears only in Douglas's turn-in, captured at 1796354266 (dumps 40 and 41 carry the same event); no character in any dump has it open in the quest log, and the addon does not capture a reward for log entries."
+        },
+        {
+          "witness": "Forever armory",
+          "result": "no quest page",
+          "detail": "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/quest/6624 returns 404; the armory publishes character pages only (character/douglas-falcon returns 200)."
+        }
+      ],
+      "accepted": "2026-12-04",
+      "accepted_by": "kanban t_78b06a18"
+    }
+  ]
+}

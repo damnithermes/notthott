@@ -61,6 +61,36 @@ Invariants:
 A character with an empty quest log is valid state, not a broken one: fresh
 characters have no completed quests.
 
+### Open quest log
+
+`log` is the quests the character is **holding**: accepted, part-done, or
+complete and waiting on a turn-in. Optional (an older addon build captures no
+`quests` section; absence means "not captured", never "empty log").
+
+```json
+{"id": 5050, "name": "Good Luck Charm", "level": 52, "zone": "Western Plaguelands",
+ "complete": true,
+ "objectives": [{"text": "Return to Janice Felstone her Good Luck Half-Charm.",
+                 "have": 1, "need": 1, "done": true}]}
+```
+
+Invariants:
+
+- `log[].id` are integers, unique, ascending.
+- `complete` is a bool and is the only progress signal guaranteed: a complete
+  row is one turn-in from paying out.
+- `level` is `null` when the capture did not carry it; `zone` is the dump's zone
+  *name* (unlike `quests[].zone`, which is a map id), and `""` when absent.
+- `objectives` keeps the capture's order. A row is `{text, done}` plus `have`
+  and `need` when the capture carried integers.
+- A row without a usable integer id is dropped and counted in `log_dropped`;
+  a row with no objectives is kept, because a complete turn-in quest has none.
+
+Why it is persisted at all: a consumer that only knows the completed set cannot
+see a quest the player has already finished the work for. `Little Pamela` (5142)
+sat complete in the log while its follow-on, `Pamela's Doll` (5149), was two
+minutes away and outside every drafted zone.
+
 ## Reputation document
 
 The dump's own reputation table, persisted so a consumer never has to parse the
@@ -143,10 +173,10 @@ cache (a login seed). That is unknown, not empty.
 
 ## What the leveling pipeline may read
 
-`*-completed-quests.json` (`quests[].id`, `unresolved_ids`), `identity` for
-level, race, class, faction and name, and `.quests-source` to refuse a folder
-with no quest log. Nothing else. Gear, reports and the manifest are outside its
-contract.
+`*-completed-quests.json` (`quests[].id`, `unresolved_ids`, and `log` for what
+the character is holding), `identity` for level, race, class, faction and name,
+and `.quests-source` to refuse a folder with no quest log. Nothing else. Gear,
+reports and the manifest are outside its contract.
 
 A dump-backed folder is the only kind that can satisfy it: an armory-only
 character has no quest log at all, which is why it is refused rather than planned

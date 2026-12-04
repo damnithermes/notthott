@@ -42,6 +42,33 @@ Rules:
   table is a review failure, and `testing/portability.py` fails on a path that
   reaches into another module's `router/`.
 
+## Questions are capabilities
+
+A question asked in this workspace resolves to exactly one of three things, and
+never to prose alone:
+
+- **answer** — an existing capability in `wow-chat/CAPABILITIES.md` covers it.
+  Cite the row and the age of its data.
+- **build** — no row covers it. Write the script and the page, add the manifest
+  row, the domain entry and the gate, then answer from the tool.
+- **not-yet / blocked** — the data does not exist. Add a row with a real kanban
+  card id and say what would unblock it.
+
+Answering first and scripting never is the failure this rule exists to stop: a
+visitor has no agent, so an answer that lives only in chat does not exist. Never
+a plausible guess.
+
+The test is not "is this question new" — it is **"is this about a class of
+objects"**. Spells, items, quests, recipes, characters, prices, zones: all
+classes. One instance is a sample of the class, so the capability must answer
+the whole set (all nine classes, every profession), not the one asked about.
+
+Demand is measured, not assumed: `testing/fixtures/question-corpus/questions.json`
+holds 62 real player questions with their sources, and `testing/question_gate.py`
+requires every one to map to a capability, a refusal, or a declared gap. Every
+WoW question here starts by loading the `answerable-questions` skill; `.hermes.md`
+carries that pointer.
+
 ## Releases
 
 `VERSION` holds the toolchain version; the toolchain version is independent of the addon TOC version. A snapshot is tagged `v<version>` at the root and `toolchain-<version>` in each sub-project, with `RELEASES/<version>.md` pinning the sub-project commits, the verification runs, and what is deliberately left out of version control (game client, vendored clones, recipe caches). `CHANGELOG.md` follows Keep a Changelog. Bump and re-tag only from a clean tree where `python3 testing/import_stress.py` exits 0.

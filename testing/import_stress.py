@@ -56,11 +56,13 @@ def dump(chars):
 
 
 def char(name, members=None, quests=(), gear=(), profs=(), level=49,
-         cls="Mage", money: object = 123456, reps=None, **identity):
+         cls="Mage", money: object = 123456, reps=None, open_quests=None, **identity):
     ch = {"name": name, "class": cls, "level": level, "race": "Human",
           "faction": "Alliance", "zone": "Felwood", "moneyCopper": money}
     ch.update(identity)
     block: dict = {"character": ch, "completedQuests": {str(q): q for q in quests}}
+    if open_quests is not None:
+        block["quests"] = list(open_quests)
     if reps is not None:
         block["reputation"] = reps
     if members is not None:
@@ -181,6 +183,39 @@ def main():
             and e.get("ignored_values") == 4 and e.get("completed") == 3,
             f"rc={r['rc']} ignored={e.get('ignored_values')} completed={e.get('completed')}")
     h.assert_no_traceback("bad_quests", r)
+
+    # 4b. The open quest log survives the round trip. The done-set alone cannot
+    #     show a quest the player is holding, which is how a complete breadcrumb
+    #     (Little Pamela) sat in the log while the follow-on it unlocks was
+    #     invisible to every consumer. A malformed row is counted, not coerced.
+    held = [
+        {"id": 5050, "title": "Good Luck Charm", "level": 52, "zone": "Western Plaguelands",
+         "complete": True,
+         "objectives": [{"text": "Return the half-charm", "have": 1, "need": 1, "done": True}]},
+        {"id": 5142, "title": "Little Pamela", "level": 55, "zone": "Western Plaguelands",
+         "complete": True, "objectives": []},
+        {"id": 5149, "title": "Pamela's Doll", "level": 55, "zone": "Eastern Plaguelands",
+         "objectives": [{"text": "0/1 Pamela's Doll", "have": 0, "need": 1, "done": False}]},
+        "not a table", {"title": "no id"}, {"id": True},
+    ]
+    r = h.run("open_log", dump({"Log-6796": char("Log", ["Log Hero"], good, open_quests=held)}))
+    e = entries_by_key(r["manifest"]).get("Log-6796") or {}
+    doc_path = (Path(e.get("folder") or "") / "log-completed-quests.json") if e.get("folder") else None
+    doc = (json.loads(doc_path.read_text(encoding="utf-8"))
+           if doc_path and doc_path.exists() else {})
+    log_rows = doc.get("log") or []
+    by_id = {row["id"]: row for row in log_rows if isinstance(row, dict)}
+    h.check("open_log",
+            r["rc"] == 0 and r["manifest"]["ok"]
+            and [row["id"] for row in log_rows] == [5050, 5142, 5149]
+            and doc.get("log_dropped") == 3
+            and (by_id.get(5142) or {}).get("complete") is True
+            and (by_id.get(5149) or {}).get("objectives") ==
+            [{"text": "0/1 Pamela's Doll", "have": 0, "need": 1, "done": False}]
+            and e.get("log_rows") == 3 and e.get("log_dropped") == 3,
+            f"rc={r['rc']} log={[row.get('id') for row in log_rows]} "
+            f"dropped={doc.get('log_dropped')} entry={e.get('log_rows')}")
+    h.assert_no_traceback("open_log", r)
 
     # 5. Duplicate gear slots fail loudly instead of dropping an item quietly
     dup = char("Gear", ["Gear Guy"], good)
@@ -415,7 +450,12 @@ def main():
     gear = (json.loads(armory.read_text(encoding="utf-8")) or {}).get("gear", {}) if armory.exists() else {}
     h.check("cold_item_cache",
             r["rc"] == 0 and r["manifest"]["ok"]
-            and "| Equipment | 2 slots: id 5001 (name unresolved)" in text
+            # 803877a names an id the client cannot answer `unresolved (client)`
+            # instead of `id N (name unresolved)`; the slot and the id are what
+            # this case is about, so assert both rather than the label's wording.
+            and "| Equipment | 2 slots: id 5001 (" in text
+            and "id 5002 (" in text
+            and "(unresolved" in text
             and "unknown at capture" in text
             and "unresolved" in str(gear.get("head", {}).get("name", "")),
             f"rc={r['rc']} report={text.splitlines()[11:14]} gear={gear}")

@@ -7,8 +7,10 @@ here reads the live databases, and nothing writes.
 
 Two datasets feed the rows: the quest stub and its rewards come from
 `wow_forever.db` (DB2 export), while objectives, required items, reputation and
-the chain come from the pfquest / questie-forever merge. The document names both
-per section, because they are not the same age.
+the chain come from the pfquest / questie-forever merge. A quest the KB never
+held is itself from that merge and says so (`source_db`), with giver names from
+the committed entity index. The document names both datasets per section,
+because they are not the same age.
 
 A fact the dataset does not hold is an absence with a name — the money a
 turn-in charges, for instance, is not recorded anywhere locally — never a
@@ -63,7 +65,8 @@ def _json(value, fallback):
 def _stub(conn, quest_id):
     row = conn.execute(
         "SELECT id, name, quest_level, required_level, faction, zone, start_npc, "
-        "end_npc, wowhead FROM r_quests WHERE id = ?", (quest_id,)
+        "end_npc, wowhead, source_db, source_table FROM r_quests WHERE id = ?",
+        (quest_id,)
     ).fetchone()
     return dict(row) if row else None
 

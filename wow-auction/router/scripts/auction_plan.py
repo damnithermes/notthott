@@ -253,6 +253,14 @@ def check_realm(cfg, snap):
 
 
 # ----------------------------------------------------------------------- plan
+def _with_vendor(block, item_id):
+    """Attach the client's vendor facts to one item row, labelled `vendor`."""
+    vendor = ah_contract.vendor_block(item_id)
+    if vendor is not None:
+        block["vendor"] = vendor
+    return block
+
+
 def _better(left, right):
     """Profit per copper, compared exactly on integers; deterministic ties."""
     if right is None:
@@ -320,6 +328,9 @@ def plan(cfg, snap, kb_path=None, allow_cooldown=False, ledger="shared"):
                           for item_id in recipe["need"]})
     output_ids = sorted({recipe["output_item_id"] for recipe in priced
                          if recipe["status"] is None})
+    # The vendor facts for this plan come from one client-table build: ask for
+    # the whole set in one call, not one per row.
+    ah_contract.vendor_prefetch(set(reagent_ids) | set(output_ids))
     book = DepthBook(snap.offers, reagent_ids)
     pristine = book.pristine() if ledger != "shared" else book
     liquid = {item_id: liquidity(snap.offers.get(item_id, []), cut)
@@ -387,6 +398,7 @@ def plan(cfg, snap, kb_path=None, allow_cooldown=False, ledger="shared"):
                 int(item_id), {"item_id": int(item_id),
                                "name": names.get(item_id, str(item_id)),
                                "units": 0, "copper": 0})
+            _with_vendor(entry, item_id)
             entry["units"] += int(units)
             entry["copper"] += int(detail[item_id])
             bought[item_id] = bought.get(int(item_id), 0) + int(units)
@@ -430,21 +442,21 @@ def plan(cfg, snap, kb_path=None, allow_cooldown=False, ledger="shared"):
     depth = {}
     for item_id in reagent_ids:
         available = sum(int(qty) for _unit, qty, *_ in snap.offers.get(item_id, []))
-        depth[str(item_id)] = {
+        depth[str(item_id)] = _with_vendor({
             "item_id": item_id,
             "name": names.get(item_id, str(item_id)),
             "available_units": available,
             "bought_units": int(bought.get(item_id, 0)),
             "left_units": available - int(bought.get(item_id, 0)),
             "spent_copper": int(spent_by_item.get(item_id, 0)),
-        }
+        }, item_id)
 
     sales = {}
     for item_id in output_ids:
         block = liquid.get(item_id)
         if block is None:
             continue
-        sales[str(item_id)] = {
+        sales[str(item_id)] = _with_vendor({
             "item_id": item_id,
             "name": names.get(item_id, str(item_id)),
             "units": block["units"],
@@ -456,7 +468,7 @@ def plan(cfg, snap, kb_path=None, allow_cooldown=False, ledger="shared"):
             "floor_unit": block["floor_unit"],
             "revenue_copper": int(revenue_by_item.get(item_id, 0)),
             "curve": block["curve"],
-        }
+        }, item_id)
 
     empty_reason = None
     if not crafts:
@@ -837,6 +849,23 @@ def self_test():
 
 
 # ------------------------------------------------------------------------ CLI
+def vendor_note(block):
+    """`vendor sell 1s 3c, quality 1` for a row, or '' when the client is silent.
+
+    The word `vendor` is load-bearing: the auction row's market numbers come
+    from the book, and this quote is what a vendor pays for the same item.
+    """
+    vendor = block.get("vendor") or {}
+    bits = []
+    if "sell_copper" in vendor:
+        bits.append("vendor sell " + ah_money.format_copper(vendor["sell_copper"]))
+    if "quality" in vendor:
+        bits.append(f"quality {vendor['quality']}")
+    if "stackable" in vendor:
+        bits.append(f"stacks to {vendor['stackable']}")
+    return ", ".join(bits)
+
+
 def summarise(cfg, report):
     snapshot = report["snapshot"]
     scope = report["scope"]
@@ -856,11 +885,19 @@ def summarise(cfg, report):
         return
     print("")
     for line in report["crafts"]:
-        reagents = ", ".join(f"{r['units']} {r['name']} ({ah_money.format_copper(r['copper'])})"
-                             for r in line["reagents"])
+        def reagent_text(entry):
+            note = vendor_note(entry)
+            text = (f"{entry['units']} {entry['name']} "
+                    f"({ah_money.format_copper(entry['copper'])})")
+            return text + (f" [{note}]" if note else "")
+
+        reagents = ", ".join(reagent_text(r) for r in line["reagents"])
+        output = report["sales"].get(str(line["output_item_id"])) or {}
+        note = vendor_note(output)
         print(f"  [{line['profession']}] {line['recipe']} (spell {line['spell_id']}): "
-              f"{line['crafts']}x -> {line['units']} {line['output_item_name']} | "
-              f"spend {ah_money.format_copper(line['spent_copper'])} -> {ah_money.format_copper(line['revenue_copper'])} "
+              f"{line['crafts']}x -> {line['units']} {line['output_item_name']}"
+              + (f" ({note})" if note else "") +
+              f" | spend {ah_money.format_copper(line['spent_copper'])} -> {ah_money.format_copper(line['revenue_copper'])} "
               f"= {ah_money.format_copper(line['profit_copper'])}")
         print(f"      reagents: {reagents}")
     totals = report["totals"]

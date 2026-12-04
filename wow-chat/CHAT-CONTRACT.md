@@ -3,10 +3,11 @@
 The contract between the search/read model and any surface that draws it.
 Phases 0-2 implement search, item pages and the tooltip. The dump upload and the
 auction plan route ship on the same seams: a document in, blocks out. The intent
-layer and free-text dispatch are still phase 3 and are named here so the seam
-does not get invented differently later.
+layer ships as `ask.py`, which maps a line to `(intent, slots)`, and `/ask`
+serves it: a matched line is re-routed through the route that already answers
+it, so the two doors cannot drift apart.
 
-## The turn model (phase 3, not implemented)
+## The turn model
 
 ```
 turn = (intent, slots, document)
@@ -16,6 +17,28 @@ Follow-ups are slot overrides on the last turn, not fresh parses. There is no
 dialogue state beyond the triple. `ask.py` maps text to `(intent, slots)`;
 downstream is deterministic. When nothing matches, the answer is the intent
 menu, never a guess.
+
+### Slot values
+
+`ask.py` picks the intent; `wow-chat/slots.py` decides what each slot holds, and
+it reads a value from the line's own grammar rather than from the shape a page
+wanted:
+
+| Slot | Fills when | Never |
+|---|---|---|
+| `level` | the line cues it (`at 43`, `level 43`, `lvl 43`) and it is 1-60 | a bare number, or a gold amount (`500g`, `50 gold`) |
+| `id` / `ids` | the line carries digits with an entity cue, or as a follow-up | a number followed by a gold unit |
+| `slug` / `character` | a word or three after `character`, `char` or `for`; case folded, spaces hyphenated, digits kept (`douglas-6796`) | an interface word, a bare number, a name longer than 24 characters |
+| `professions` | every name in one conjunction run is one the `recipes` table carries, canonical or a shorthand (`alch`, `herb`) | a phrase that half-matches: `alchemy and baking` fills nothing |
+| `realm` | the line says `realm`, `server` or `shard`, so a name may contain spaces | `on <word>` alone, which would read the rest of the sentence as a realm |
+| `budget_g`, `faction` | optional: `CHAT-CONTRACT` names both as fields `/plan` and `/flips` take, so a stated purse or faction reaches the engine | a level, or a required slot the route string omits |
+
+A number inside 1-60 with no cue is an item id, a quest id **and** a level at
+once, so it is an explicit three-way ambiguity and `/ask` asks; it does not pick
+a page. The profession list is the recipe database's own (`SELECT DISTINCT
+profession FROM recipes`), recorded in
+`testing/fixtures/chat-intent-corpus/professions.json` and checked against the
+live table when one is present.
 
 ## Documents
 
@@ -37,6 +60,9 @@ A document is a plain dict with a schema id. Shapes shipped now:
 | `wow-auction-flips/1` | `server.flips_response` — `all_recipe_flips.py --json`, unmodified | `settings`, `snapshot.freshness`, `known_source`, `stats`, `budget`, `cut`, `learn_count`, `recipe_index`, `rows` (each with cost, both nets, the purse and market caps); a refusal is `ok: false`, `refused`, `detail` |
 | `wow-auction-flip-scan/1` | `server.flip_scan_response` — `wow_blizzard_flip_scan.py --json`, unmodified | `matches`, `names`, `freshness`, `market`, `scope`, `sources`, `floor`; a refusal is `ok: false`, `refused`, `detail` |
 | `wow-auction-vendor-watch/1` | `server.vendor_response` — `wow_vendor_watch.py --json`, unmodified | `rows`, `freshness`, `market`, `scope`, `cut`, `vendor.source`, `vendor.age`, `vendor.observed_at`, `limits`, `sources`; a refusal is `ok: false`, `refused`, `detail` |
+| `ask-menu` | `server.ask_menu_document` over `ask.to_document` when no single answer fits | `line`, `status` (`menu`/`ambiguous`/`matched`), `intent`, `slots`, `missing` (each `slot`, `label`, `takes`, `say`), `candidates`, `intents`, `search` |
+| `addon-install` | `server.addon_install_response` | no fields: the page is fixed text, so the document is `{}` and nothing on the request path is read |
+| `about-page` | `server.about_response` | no fields: the prose is `wow-chat/content/about.toml` verbatim and the portrait is the cached render; no database and no query string are read |
 | `not-found` | `server.*_response` on a miss | `what`, `id`, `counts`, `built_at` |
 | `unavailable` | `server.unavailable_response` | `notice`, `counts`, `built_at` |
 
@@ -59,9 +85,10 @@ renderer-neutral fields; `render/html.py` maps every kind to HTML.
 | Block | Fields |
 |---|---|
 | `page` | `title`, `heading`, `subhead`, optional `quality` |
-| `search` | `action`, `name`, `value`, `placeholder`, `submit` |
-| `notice` | `text` |
-| `prose` | `title`, `text` |
+| `search` | `action`, `name`, `value`, `placeholder`, `submit`; optional `hidden` (`name`/`value` pairs the form carries forward), `minlength` (default 3), and `label` — a visible accessible name, which replaces the placeholder-as-`aria-label`; the input's id is `id` or `action-name` |
+| `notice` | `text`; optional `href`, which makes the sentence the link to the page that handles it |
+| `prose` | `title`, `text`; optional `code` — a command or a path the prose named, drawn on its own line so it is copyable and never reflowed inside a sentence |
+| `steps` | `title`, `items`: each `text`, optional `code` and optional `detail`. The number is CSS, so the block carries the order and a terminal renderer can number from the index |
 | `section` | `title`, `columns`, `rows` (cells: `text`, optional `href`, `quality`, `item_id`) |
 | `item-tooltip` | `compact`, `name`, `quality`, `quality_name`, `meta`, `damage`, `speed`, `dps`, `stats`, `effects`, `source`, `sell`, `wowhead` |
 | `upload-form` | `action`, `name`, `label`, `submit`, `accept` |
@@ -69,6 +96,32 @@ renderer-neutral fields; `render/html.py` maps every kind to HTML.
 | `footer` | `lines`: each a string, or `{text, href}` for the source offer |
 
 An unknown schema id or block kind raises. Dumping raw JSON is not a fallback.
+
+### The three refusals
+
+`/ask` has one refusal page and three states behind it. They are drawn apart
+because they are different offers, and conflating them is how a page turns a
+question into a guess:
+
+| state | what the visitor sees | what keeps it honest |
+|---|---|---|
+| `menu` | every shipped capability, in `CAPABILITIES.md` order, each with a phrasing that reaches it | the rows are the manifest's shipped answers less `/ask` itself; `ask-menu` asserts that list against the manifest and that every phrasing parses back to its own intent |
+| `ambiguous` | the candidates a tie fits, the line that picks each, and the search that turns a name into an id | nothing is dispatched (`ask_target` is `None`); a bare id fills both candidate routes, and a name fills neither, so `/search?q=` is offered beside them |
+| `matched` with a slot missing | the one field the route needs, what that field takes, and a line that completes it | the form carries `intent` and `slots` as hidden fields, so the next line is the value only |
+
+A line is only ever a candidate for `ambiguous` when it reads as a name: no
+scaffolding word (the intent table's own vocabulary — `professions`, `respec`,
+`layer`, `install`, `addon`, `quest`, `level`) and no question opener (`do`,
+`how`, `can i`, `the`). A line that asks a question gets the menu, never a tie
+between two pages one of which it never named. Quoting it (`"the deadmines"`) is
+how a visitor says it is a name, and a scaffolding word rules it out either way.
+
+A follow-up is a slot override on the last turn, not a fresh parse:
+`ask.resume(document, line)` completes the carried intent when the line is that
+slot's value, and lets a confidently matched different question start a new
+turn. `GET /ask?q=43&intent=leveling&slots=%7B%7D` is what the missing-field
+form submits, and a carried value the route would refuse (a level of `99`) is
+dropped rather than trusted into a URL.
 
 ## Routes and refusals
 
@@ -80,8 +133,10 @@ shipped ones; it does not claim to be complete.
 |---|---|---|
 | `GET /` | 200 | `search-results` with no term |
 | `GET /search?q=TERM` | 200 | `search-results`; a term under 3 chars is a notice, not an error |
-| `GET /item/<id>` | 200 / 404 | `item-page`, or `not-found` |
-| `GET /item/<id>/tooltip` | 200 / 404 | `item-tooltip` fragment, or a notice fragment |
+| `GET /ask?q=LINE` | the matched route's status, or 200 | a matched line is re-routed through its row's own route, so `/ask?q=what next at 43` is `/plan/leveling?level=43` under that route's schema id — the same blocks, byte for byte once the `answer` status region the ask door wraps them in is removed (80 bytes: one `<div role="status" aria-live="polite" aria-atomic="true">` around the answer, so a screen reader hears it). `ask-menu` with 200 when the line matches nothing, fits two intents, or omits a slot the matched route takes |
+| `GET /item/<id>` | 200 / 404 | `item-page` — the knowledge base's card and sources, then what the game client itself answers (quality, item level, vendor prices, icon file id, build named) or its named absence — or `not-found`. The card draws the client's icon from `Item.csv` even when the client's text table has no row for the id; an id the client records no icon for draws the named placeholder |
+| `GET /item/<id>/tooltip` | 200 / 404 | `item-tooltip` fragment, or a notice fragment. It is drawn from the knowledge base's document, so it carries no icon |
+| `GET /icon/<fdid>.png` | 200 / 404 | the client's icon for one file data id, from the extraction cache: `image/png` with `X-Icon-Status: served`, or a named placeholder tile (`image/svg+xml`, `no-store`, `X-Icon-Status: missing`) when this host has not extracted it. One id per request: `/icon/` and anything that is not one id is a 404, and there is no listing, archive or bulk form |
 | `GET /quest/<id>` | 200 / 404 | `quest-page`, or `not-found`; objectives, rewards, requirements and the chain from the read model |
 | `GET /character/<slug>` | 200 / 404 | `character-page`, or `not-found`; a slug that is not `first-last` is a 404, never a path |
 | `GET /plan/leveling?level=N[&faction=F][&character=SLUG]` | 200 / 400 | `leveling-plan`. A missing or non-1-60 level, an unknown faction or a non-slug character is a 400 with a named code (`level_required`, `level_invalid`, `faction_invalid`, `character_invalid`). A refusal about the host — no route model, no quest log, no tool — is still a 200 page with the code rendered (`quest_state_required`, `route_faction_unsupported`, `no_route_levels`, `no_state_folder`, `leveling_tool_missing`, …) |
@@ -94,6 +149,9 @@ shipped ones; it does not claim to be complete.
 | `GET /vendor-watch` | 200 / 409 / 503 | `wow-auction-vendor-watch/1`; no visitor fields, the vendor source is dated |
 | `GET /static/<file>` | 200 / 404 | a whitelisted file only |
 | `GET /upload` | 200 | `dump-plan` with the form |
+| `GET /addon` | 200 | `addon-install` — how to install the addon: the README's own steps, no database and no query |
+| `GET /about` | 200 | `about-page` — who runs this and why: one TOML file's prose beside the cropped armory render, with no database and no query |
+| `GET /about/portrait.png` | 200 / 404 | the cached cropped render as `image/png`, or a named 404 when this host's armory sync has not filled the cache |
 | `POST /upload` | 200 / 400 / 408 / 413 / 422 | `dump-plan` with a plan, or a named refusal page; the body is capped from `Content-Length` |
 | `GET /healthz` | 200 | `ok` |
 | `POST` anywhere else | 405 | a plain text refusal, connection closed |
@@ -177,6 +235,14 @@ sha256, Python version.
 - A source kind that `view.SOURCE_SECTIONS` does not name is never silently
   dropped: the item page says that kind is not displayed, and the gate fails
   when the database holds such a kind.
+- The item page carries a second source beside the knowledge base: what the game
+  client's `ItemSparse` export answers for the id, with the build named
+  (`wow-chat/clientdata.py` runs `client_items.py --document`; nothing is
+  re-parsed or cached in the page). `unknown` (the table was read and has no row)
+  and `unavailable` (this host could not read the table) are different sentences,
+  a disagreement between the two sources names both sides instead of picking one,
+  and an id the client cannot prove shows no client number at all — no
+  placeholder icon, no borrowed name, no zero standing in for a price.
 - No page contains a served-at timestamp; `built_at` is database metadata.
 - A plan page dates itself from the snapshot: `snapshot.freshness.retrieved_at`
   and `age_seconds`, and a report from its own `as_of`. Neither reads the clock,
