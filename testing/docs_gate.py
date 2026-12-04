@@ -67,9 +67,9 @@ TERMS_FILE = re.compile(
 NO_LICENCE = "no licence file in this tree"
 TERMS_NAME = re.compile(r"^(?:LICEN[CS]E|NOTICE|COPYING|TERMS)", re.I)
 CREDIT_PATH = re.compile(r"`([A-Za-z0-9_][A-Za-z0-9_./-]*)`")
-# A terms path resolves from the workspace root, then from the Polestar checkout:
-# that module's ledger writes its own paths (`data/sources/wowdbdefs/LICENSE.md`).
-PLACES = ("", "wow-leveling/router/polestar/polestar")
+# A terms file must be in version control, not only in a vendored checkout: a
+# fresh clone has to be able to open it. Paths resolve from the workspace root.
+PLACES = ("",)
 VENDOR = "vendor/MANIFEST.json"
 USES_HEADING = "what this project uses"
 LEARNED_HEADING = "what this project learned from"
@@ -313,8 +313,9 @@ def check_attribution_terms(violations, root):
 
       * the terms cell names a licence, notice or terms file that is not here,
         so the name is a URL with extra steps;
-      * the terms cell still says "no licence file in this tree" while such a
-        file sits beside the credit path, so the excuse outlived the fact.
+      * the terms cell still says "no licence file in this tree" while a terms
+        file it names, or one beside the credit path, is here, so the excuse
+        outlived the fact.
 
     What this cannot check is whether the file grants what the row says. That is
     a person reading the licence, which is why the file has to be here at all.
@@ -326,12 +327,15 @@ def check_attribution_terms(violations, root):
         if len(row) < 4 or not row[2]:
             continue
         thing, terms, where = row[0], row[2], row[3]
+        present = []
         for token in TERMS_FILE.findall(terms):
             if not any((root / base / token).is_file() for base in PLACES):
                 violations.append(
                     f"{ATTRIBUTION}: attribution-terms: {thing!r} names {token!r}, "
                     f"which is not in this checkout; a terms cell must point at a "
                     f"file a person can open")
+            else:
+                present.append(token)
         if NO_LICENCE not in terms.lower():
             continue
         for token in CREDIT_PATH.findall(where):
@@ -341,10 +345,13 @@ def check_attribution_terms(violations, root):
             found = sorted(p.name for p in place.iterdir()
                            if p.is_file() and TERMS_NAME.match(p.name))
             if found:
-                violations.append(
-                    f"{ATTRIBUTION}: attribution-stale: {thing!r} still says "
-                    f"{NO_LICENCE!r} but {token}/{found[0]} is there; record the "
-                    f"terms in the row")
+                present.append(f"{token}/{found[0]}")
+                break
+        if present:
+            violations.append(
+                f"{ATTRIBUTION}: attribution-stale: {thing!r} still says "
+                f"{NO_LICENCE!r} but {present[0]} is here; record the terms in "
+                f"the row")
 
 
 def run_checks(root):
