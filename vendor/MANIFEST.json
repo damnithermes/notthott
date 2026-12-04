@@ -378,6 +378,25 @@
           "sha256": "974353626d03f34c2e6c3c87cce8d5bc29cfbb2ab9a60b7e0c0ecd7973771111"
         }
       ]
+    },
+    {
+      "name": "bootstrap",
+      "label": "Bootstrap 5.3.3, CSS only",
+      "version": "5.3.3",
+      "licence": "MIT",
+      "upstream": "https://github.com/twbs/bootstrap",
+      "source_url": "https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.3.tgz",
+      "source_sha512": "sha512-8HLCdWgyoMguSO9o+aH+iuZ+aht+mzW0u3HIMzVu7Srrpv7EBBxTnrFlSCskwdY1+EOFQSm7uMJhNQHkdPcmjg==",
+      "files": [
+        {
+          "path": "vendor/bootstrap/bootstrap.min.css",
+          "sha256": "3c8f27e6009ccfd710a905e6dcf12d0ee3c6f2ac7da05b0572d3e0d12e736fc8"
+        },
+        {
+          "path": "vendor/bootstrap/LICENSE",
+          "sha256": "8c14611ae41ac6fd543c13349f22188eb12c69b3e59105c5eca3925a8e4eca3e"
+        }
+      ]
     }
   ],
   "clones": [

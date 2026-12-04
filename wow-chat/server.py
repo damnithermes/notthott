@@ -84,10 +84,22 @@ ICON_PATH = re.compile(r"^(\d{1,10})\.png$")
 STATIC_TYPES = {
     "style.css": "text/css; charset=utf-8",
     "theme-2006.css": "text/css; charset=utf-8",
+    "tokens.css": "text/css; charset=utf-8",
     "tooltip.css": "text/css; charset=utf-8",
     "tooltip.js": "text/javascript; charset=utf-8",
     "chat.js": "text/javascript; charset=utf-8",
     "timeline.js": "text/javascript; charset=utf-8",
+}
+
+# The vendored release, served from where the manifest hashes it. A fixed map,
+# not a directory walk: no request path ever reaches the filesystem, so
+# `/vendor/../server.py` has nothing to resolve against, and the bytes stay in
+# vendor/ where `testing/vendor_gate.py` can see them. Pinned by sha256 and by
+# version, so the response is immutable — a change is a new name, not a new byte
+# under the old one.
+VENDOR_STATIC = {
+    "bootstrap.min.css": ("text/css; charset=utf-8",
+                          MODULE_DIR.parent / "vendor" / "bootstrap" / "bootstrap.min.css"),
 }
 
 HTML = "text/html; charset=utf-8"
@@ -1151,6 +1163,25 @@ def static_response(name):
                     {"Cache-Control": "public, max-age=300"})
 
 
+def vendor_static_response(name):
+    """One vendored stylesheet, by the name the page links.
+
+    The map is closed (see `VENDOR_STATIC`): a name it does not hold is a 404,
+    whether it names a file or not. The bytes come from `vendor/`, where the
+    manifest pins them, and they are immutable for a year because the pin is the
+    contract — a version bump changes the entry and the hash, so a browser can
+    cache this without a revalidation it would only ever confirm.
+    """
+    entry = VENDOR_STATIC.get(name)
+    if entry is None:
+        return _plain(HTTPStatus.NOT_FOUND, "not found\n")
+    content_type, path = entry
+    if not path.is_file():
+        return _plain(HTTPStatus.NOT_FOUND, "not found\n")
+    return Response(HTTPStatus.OK, content_type, path.read_bytes(),
+                    {"Cache-Control": "public, max-age=31536000, immutable"})
+
+
 def icon_response(name):
     """One item icon from the client, or a named placeholder for one we lack.
 
@@ -1252,6 +1283,11 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         return about_portrait_response()
     if path.startswith("/static/"):
         return static_response(path[len("/static/"):])
+    if path.startswith("/vendor/"):
+        # The vendored stylesheets, by a closed name map: Bootstrap's CSS is the
+        # machinery the shell's nav is drawn on, and it lives in vendor/ where
+        # the manifest hashes every byte of it.
+        return vendor_static_response(path[len("/vendor/"):])
     if path.startswith("/icon/"):
         # The client's item art by file data id. One id per request; the page
         # links to it, nothing enumerates the cache.

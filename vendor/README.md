@@ -24,13 +24,41 @@ import, and the addon fork that leaves the repository in a release zip.
 `lab/chat/mockups/framework/pico-2.1.1.min.css` is Pico CSS 2.1.1, MIT, with
 `LICENSE-pico.txt` beside it, and it is deliberately **not** in this manifest.
 Pico is the recorded fallback framework (`lab/chat/FRAMEWORK.md`), not something
-the site serves: the site loads `/static/style.css`, `/static/theme-2006.css` and
-`/static/tooltip.css`, all hand-written. A mockup nobody receives is not a
-redistribution, and putting `lab/` inside the walk would make this gate police
-experiments.
+the site serves: the site loads `/vendor/bootstrap.min.css` (Bootstrap is the one
+vendored stylesheet, and it is in this manifest), then `/static/tokens.css`,
+`/static/style.css`, `/static/theme-2006.css` and `/static/tooltip.css`. A
+mockup nobody receives is not a redistribution, and putting `lab/` inside the
+walk would make this gate police experiments.
 
 What the tree holds and what it hands over are different questions. This gate
 answers the second one, because that is where a licence obligation attaches.
+
+## Bootstrap: the CSS, and none of the JavaScript
+
+`bootstrap/` holds two files from the Bootstrap **5.3.3** release: the minified
+stylesheet and the MIT licence beside it. Both are hashed in `MANIFEST.json`
+(`bootstrap.min.css` is `3c8f27e6…`, the licence `8c14611a…`), the entry names the
+upstream repository and the npm tarball whose sha512 the registry publishes
+(`sha512-HLCdWgyo…`), so the copy can be traced to a release and re-fetched
+byte-for-byte. Nothing here is trimmed: the whole stylesheet ships, because a
+subset is a build step and a later card that reaches for a class the subset
+dropped would render unstyled in silence.
+
+It is served as `/vendor/bootstrap.min.css`, not copied into `wow-chat/static/`:
+`wow-chat/server.py` holds a closed name map (`VENDOR_STATIC`) from that URL to
+this file, so the bytes the browser receives are the bytes this manifest hashes,
+and no request path reaches the filesystem. The response is `immutable` for a
+year — a version bump is a new entry and a new hash, not a new byte under the old
+name.
+
+**No JavaScript is vendored, and none is loaded.** The native-first rule from
+`lab/chat/FRAMEWORK.md` was applied before adding anything: the shell's nav is
+two links (a landmark and the platform's focus behaviour, no collapse), and
+`/chat`'s confirm-the-clear is a native `<dialog>` opened by `showModal()` and
+closed by a `method="dialog"` form — focus trap, Escape, `::backdrop` and focus
+return are the platform's. The bundle is 80,721 B / 23,700 B gzip and unused
+here. A component that later needs script ships as its own file, with its own
+entry here and a note saying why the platform cannot do it.
 
 ## What it refuses
 

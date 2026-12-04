@@ -11,6 +11,22 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **Bootstrap 5.3.3, pinned (CSS only).** `vendor/bootstrap/bootstrap.min.css`
+  and its MIT licence, hashed in `vendor/MANIFEST.json` alongside the npm
+  tarball's sha512. Served at `/vendor/bootstrap.min.css` from a closed name map
+  in `wow-chat/server.py`, `immutable` for a year. No JavaScript is vendored or
+  loaded; `/chat`'s confirm-the-clear is a native `<dialog>`.
+- **`wow-chat/static/tokens.css`.** The `--nt-` token set and the `--bs-` mapping
+  from `docs/design-system.md` §3, loaded after Bootstrap and before the two
+  hand-written sheets. Themes by variable, no `!important`.
+- **The shell has a `nav` landmark.** `<nav aria-label="site">` in
+  `render/html.py` with a skip link to `#main` and links to `/ask` and `/search`
+  on every page — the design system's measured 2.1 gap.
+- **`/chat` asks before clearing.** A native `<dialog>` opened by `showModal()`,
+  closed by Escape or a `method="dialog"` form; focus returns to the trigger.
+- **`chat_gates` `shell-landmarks`**, and `chat-media` now measures the vendored
+  stylesheet and proves it is the copy the vendor manifest hashes.
+
 - **The design system is a document with a gate under it.** `docs/design-system.md`
   states the project map (module → surfaces → data source → gate), the five
   ship-bar criteria with the way each is checked, the 2006 token set as

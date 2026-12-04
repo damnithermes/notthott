@@ -109,7 +109,9 @@ link to the doors. All 23 carry no `nav`.
 *Second gap, measured the same way:* the site has no `<nav>` landmark at all. The
 shell is `header.site`, `main.page`, `footer.site`. A visitor arriving on an item
 page by search engine has no route into the rest of the site except the brand
-link.
+link. **Closed in `t_a1f970aa`**: the shell now carries `nav.site__nav` with `/ask`
+and `/search` and a skip link to `#main`, and the post-change measurement in 2.2
+is the proof.
 
 ### 2.2 Keyboard-reachable, visible focus, AA contrast, real landmarks
 
@@ -125,9 +127,8 @@ pairs; count landmarks in the DOM.
 - Every one of them matches `:focus-visible` and resolves to `outline: 2px solid
   rgb(51, 102, 153)` with `outline-offset: 1px`. The focus ring is real, not
   declared and dropped by a later rule.
-- Landmarks: `header`, `main`, `footer` — and **no** `nav`, no skip link. Fails
-  the criterion today; `nav` in section 4 is the fix, and it is the implementation
-  card's, not this one's.
+- Landmarks at `2891f26`: `header`, `main`, `footer` — and **no** `nav`, no skip
+  link. That was the failing state; the re-measurement below is the fix.
 - Contrast: the four required pairs pass (ink on page 14.59, ink on zebra 15.24,
   `#369` on page 5.31, focus ring on page 5.31). The audit found six small-text
   pairs in the shipped stylesheet, the input border, and the quality names the
@@ -135,6 +136,27 @@ pairs; count landmarks in the DOM.
   every one against every surface it lands on; 3.6 carries the pairs and the
   arithmetic, and the table is now 30 rows rather than 23 because the tooltip's
   background joined it.
+
+*Re-measured after `t_a1f970aa`* (`/ask`, `/chat`, `/item/868`; Chromium;
+1280×800 and 390×844; the same probe, with the HTTP cache disabled so a stale
+`tokens.css` cannot answer for the new one):
+
+- Landmarks: `header`, `nav[site]`, `main`, `footer` on all three pages. `/chat`
+  also carries the turn document's own `footer`, which is a content block inside
+  a turn and not a page landmark — a defect of the turn renderer, recorded on
+  this card and left for its own.
+- Tab order at 1280 on `/chat`: wordmark, **skip link**, `Ask`, `Search`, the
+  clear button, the turn's links, the footer's source link, the composer — the
+  nav and its skip link come before `main`. Every stop resolves to `outline: 2px
+  solid rgb(51, 102, 153)`, `outline-offset: 1px`, `box-shadow: none`.
+- The nav's ring needed the one named override in 3.7's tenth row: 5.3.3 declares
+  `outline: 0` and a hardcoded blue `box-shadow` on `.nav-link:focus-visible`.
+- The skip link is 1×1 and clipped until focused, then inline at 99×19 px with
+  the same ring; it is the second tab stop on every page.
+- Everything the criterion names is otherwise unchanged: body type, table cell
+  padding, control chrome and the page focus ring are identical to the
+  pre-change measurement at both widths. Page height grows by exactly the nav
+  line, 23.94 px, on every page — the parity table is on the card.
 
 ### 2.3 390px is first class and measured
 
@@ -236,6 +258,35 @@ Bootstrap 5.3.3 for comparison: 232,803 B / 30,777 B gzip CSS and 80,721 B /
 per-component JS, and why the byte number is recorded per surface: that constant
 is about to get heavier and everyone should see it.
 
+*Re-measured after `t_a1f970aa`*, same three pages, same method, page plus every
+same-origin asset it links:
+
+| surface | HTML bytes | total transferred | gzip |
+|---|---|---|---|
+| `/ask` | 2,345 → 2,681 | 29,076 → 271,617 | 9,375 → 43,723 |
+| `/chat` (one turn) | 3,768 → 4,686 | 35,414 → 279,457 | 11,755 → 46,609 |
+| `/item/{id}` | 7,448 → 7,784 | 34,179 → 276,720 | 10,772 → 45,118 |
+
+The per-page constant became: Bootstrap 5.3.3 `bootstrap.min.css` 232,803 B raw /
+30,858 B gzip, vendored whole and byte-identical to the npm release
+(`vendor/MANIFEST.json`), plus `tokens.css` 9,402 B raw / 3,386 B gzip. The
+hand-written sheets did not change. So a page went from 9.4 KB to 43.7 KB gzip:
+the machinery, priced. It is served `immutable` for a year because the pin is the
+contract, so a returning visitor pays for it once; a fresh visitor pays 34 KB
+gzip more than before. The HTML grows by 336 B on every page (the nav, the skip
+link and two stylesheet links), and the other surfaces carry the same asset
+constant — their own HTML grows by that 336 B plus whatever their markup gained.
+
+`chat_gates.py`'s own number is smaller on purpose and is not a second opinion:
+its `chat-media` case counts the four files a chat page loads directly
+(`style.css`, `tooltip.css`, `tooltip.js`, `chat.js` = 21,237 B) and not
+`theme-2006.css` or `timeline.js`, because it is answering "what does this page
+pull" of the hand-written skin. Since `t_a1f970aa` it also prints the vendored
+stylesheet's size and the page's whole weight, and it fails if a `/vendor/`
+stylesheet the page links is not a file `vendor/MANIFEST.json` hashes. The 64 KB
+caps above stay on the hand-written four. A migration card reports the full
+constant and the page.
+
 ## 3. Tokens
 
 Every token is a CSS custom property with a `--nt-` prefix, declared once in
@@ -333,10 +384,13 @@ out-specifies Bootstrap is a review defect, and the gate can see one (rule 1
 proves every name below resolves; rule 5 refuses a bare `!important`).
 
 The right-hand names were enumerated from the Bootstrap **5.3.3** release
-(`bootstrap/dist/css/bootstrap.css`, fetched 2026-12-04: 456 distinct `--bs-`
-variables). The pin lands in the implementation card; the gate re-proves every
-name against whatever `vendor/` holds, so a version bump that renames one turns
-CI red instead of turning a page ugly.
+(456 distinct `--bs-` variables). The pin landed in `t_a1f970aa`:
+`vendor/bootstrap/bootstrap.min.css`, sha256 `3c8f27e6…`, MIT, from the npm
+tarball whose sha512 the registry publishes — `vendor/MANIFEST.json` records both
+the per-file sha256 and that tarball digest. `design_gate` re-proves every name
+in the table against the vendored file (446 variables defined, every name here
+resolves), so a version bump that renames one turns CI red instead of turning a
+page ugly.
 
 | `--nt-` token, or the component it styles | → Bootstrap variable |
 |---|---|
@@ -483,15 +537,17 @@ names the mechanism that removes it, and each mechanism is either a variable
 | gradient buttons and navbar | flat | `--bs-gradient: none` |
 | `0.5rem` table cell padding | `2px 6px` | one named selector override of `.table > :not(caption) > * > *` (no variable exists in 5.3.3) |
 | focus ring as a `box-shadow` | a 2px outline with 1px offset | `--bs-focus-ring-width`, `--bs-focus-ring-color`, `--bs-focus-ring-opacity`; the outline property itself is one rule |
+| `nav-link`'s focus ring: `outline: 0` plus `box-shadow: 0 0 0 .25rem rgba(13,110,253,.25)` | the same 2px outline, no glow | one rule on `nav.site__nav .nav-link:focus-visible`: no variable reaches either declaration. `.btn:focus-visible` and `.form-control:focus` have the same shape, and their cards add their own |
 | underlined-by-default links turned off | no underline until hover | `--bs-link-decoration: none`, restored on hover and focus |
 | `1rem` gutter grid | 16px gutter, 1080px page | `--bs-gutter-x` |
 
-Eight of the nine rows are removed by variables. Of those, two also need one
-named rule each beside the variable (heading *sizes*, and the `outline` property
-itself, which is not a variable). One row — table cell padding — is a pure
-selector override, because 5.3.3 has no variable for it. If a migration card
-finds a tenth row, it goes in this table in the same commit: the count is the
-cost estimate.
+Eight of the ten rows are removed by variables. Of those, two also need one
+named rule each beside the variable (heading *sizes and weight*, and the
+`outline` property itself, which is not a variable). Two rows are pure selector
+overrides, because 5.3.3 has no variable for either: table cell padding, and the
+nav link's focus ring — the row this card found while implementing the nav. A
+further row from a later card goes in this table in the same commit: the count is
+the cost estimate.
 
 ## 4. The component contract
 
@@ -505,9 +561,11 @@ kinds in richer search — is served by a row of links with `?kind=` on them, wh
 is the `nav` component, works without script, and is addressable. It is deleted
 rather than specified: a component with no surface using it is deleted.
 
-**Pending without a card: `nav` and `dialog`.** Both are the implementation
-card's scope and neither has a card of its own yet; the gate prints the count of
-rows in this state on every run so the debt is visible rather than inferred.
+**Shipped: `nav` and `dialog`.** Both were the implementation card's scope and
+both landed with the Bootstrap pin (`t_a1f970aa`): the nav in the shell
+(`render/html.py`), the dialog as the platform's own modal on `/chat`. The gate
+still prints the count of rows carrying no card, so the next debt is visible
+rather than inferred; it is zero.
 
 | component | surfaces | evidence | status |
 |---|---|---|---|
@@ -515,8 +573,8 @@ rows in this state on every run so the debt is visible rather than inferred.
 | dense table | `/search`, `/item/{id}`, `/quest/{id}`, `/npc/{id}`, `/plan/leveling`, `/plan/turnins`, `/plan/guide/{slug}`, `/plan`, `/flips`, `/professions`, `/flip-scan`, `/vendor-watch`, `/timeline` | `table.results` | shipped |
 | tooltip / hover card | `/item/{id}`, `/search`, `/quest/{id}` | `wow-tooltip__name` | shipped |
 | form control | `/search`, `/ask`, `/chat`, `/upload` | `form.search` | shipped |
-| nav | every surface (the shell) | — | not-yet (no card) |
-| dialog | `/chat` (confirm the clear) | — | not-yet (no card) |
+| nav | every surface (the shell) | `nav.site__nav` | shipped |
+| dialog | `/chat` (confirm the clear) | `dialog.chat__clear-dialog` | shipped |
 | empty state | `/chat`, `/timeline`, `/search`, `/flip-scan` | `chat__empty` | shipped |
 | error state | `/item/{id}`, `/plan`, `/character/{slug}`, any path | `_notice` | shipped |
 | refusal / unknown block | `/ask`, `/plan`, `/upload`, `/plan/guide/{slug}` | `data-refusal` | shipped |
@@ -571,29 +629,37 @@ colours.
 class="field-label" for>` per field, an input or textarea, and a submit button.
 One form per intent slot; a form that carries a previous question carries it in
 hidden fields, so the question is not retyped.
-*Bootstrap:* `form-control`, `form-label`, `btn` — with `--bs-btn-*` flattened.
+*Bootstrap:* `form-control`, `form-label`, `btn` — with the button's own
+variables flattened rather than its classes restyled (3.5 names every one).
 *Inherits:* label association, the visible focus ring, `aria-live` announcement
 for the answer the form produces.
 *Tokens:* `--nt-fill`, `--nt-control-border`, `--nt-focus`, `--nt-type-base`,
 `--nt-radius` (0).
 *Surfaces:* `/search`, `/ask`, `/chat`, `/upload`.
 
-### nav (not-yet)
+### nav
 
 *Markup:* `<nav aria-label="site">` inside `header.site`, holding the two doors
 (`/ask`, `/search`) and nothing else; a skip link to `#main` as its first child.
 Two links is the whole site's structure, and it is the fix for 2.1's measured
 gap.
-*Bootstrap:* `navbar`, `nav`, `nav-link`, plus `visually-hidden-focusable` on the
-skip link.
+*Bootstrap:* `nav-link`, plus `visually-hidden-focusable` on the skip link. Not
+`navbar`: its only added value is the collapse machinery, which is JavaScript and
+a hamburger button, and a two-link nav needs neither.
 *Inherits:* the landmark, the tab order, the focus ring. No JS, no hamburger, no
 menu to trap.
 *Tokens:* `--nt-ink`, `--nt-link`, `--nt-focus`, `--nt-type-small`,
 `--nt-shell`.
 *Surfaces:* the shell of all 23 — which is why it is first in the implementation
 card's order, not last.
+*Shipped:* `render/html.py`'s shell emits `nav.site__nav` with the skip link,
+`/ask` and `/search`; `tokens.css` themes it through the link's own variables
+(`--bs-nav-link-padding-x`, `--bs-nav-link-padding-y`, `--bs-nav-link-color`,
+`--bs-nav-link-hover-color`, plus a font size), so no selector competes with a
+Bootstrap one. The nav sits in `header.site`, before `main`, so it is in the tab
+order before the content.
 
-### dialog (not-yet)
+### dialog
 
 *Markup:* native `<dialog>` with a heading, one sentence and two buttons
 (confirm, cancel). Opened by `showModal()`, closed by Escape or the cancel
@@ -607,6 +673,11 @@ for free, which is the native-first rule in `lab/chat/FRAMEWORK.md`.
 *Surfaces:* `/chat`, for the clear-history control that is already a JS-only
 affordance (the button renders `hidden`). No other surface needs a modal, and a
 surface that wants one must justify not being a page.
+*Shipped:* `render/html.py` emits `dialog.chat__clear-dialog` inside the chat
+column, with a `method="dialog"` form; `chat.js` calls `showModal()` on the
+existing clear button and reads `returnValue` on close, which is the whole
+script. No Bootstrap modal file is vendored and none is loaded — the
+native-first check is recorded in `vendor/README.md`.
 
 ### empty state
 

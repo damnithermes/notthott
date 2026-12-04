@@ -151,7 +151,13 @@ What this refuses:
                      the three-way choice, a follow-up's level does not leak
                      into the next turn, and the column keeps its last 20 turns
   chat-media         the column fetches nothing from another host, its script
-                     names no remote host, and the page's weight is measured
+                     names no remote host, and the page's weight is measured —
+                     the hand-written four capped as before, the vendored
+                     stylesheet counted and proved against the vendor manifest
+  shell-landmarks    the shell's `nav` landmark and `/chat`'s native `<dialog>`
+                     are in the rendered bytes on every surface: one nav labelled
+                     `site`, the skip link first inside it, both doors in order,
+                     a `main` to land on, `showModal()` and no vendored script
   ask-addon          the install question, in three phrasings, reaches the
                      addon page, and that page is held to the addon's README:
                      every load-bearing fact on it, in the README's order, and
@@ -3294,8 +3300,12 @@ def case_thanks_page(ctx):
     if len(shown) != len(set(shown)):
         _fail("thanks-page", "no credit is drawn twice", str(shown))
     for name in document.get("not_shown") or []:
-        if escape_text(name, quote=True) in text:
-            _fail("thanks-page", f"{name!r} is ledger-only", "it is on the page")
+        # Drawn as a credit term, not merely mentioned: the ledger's other rows
+        # name paths, and a mention is not a credit (the `vendor/` row says so
+        # in its own words). The page's credits are the `<dt>` terms.
+        if escape_text(name, quote=True) in {term for section in drawn
+                                             for _href, term in section}:
+            _fail("thanks-page", f"{name!r} is ledger-only", "it is drawn as a credit")
 
     # The page is the projection plus the prose file and nothing else: a second
     # request is the same bytes, and every paragraph in that file is on it.
@@ -4760,11 +4770,100 @@ def case_chat_media(ctx):
     page = len(text.encode("utf-8"))
     assets = sum((ctx.module_dir / "static" / name).stat().st_size
                  for name in static)
-    print(f"chat: {page:,} B page + {assets:,} B assets = {page + assets:,} B")
+    print(f"chat: {page:,} B page + {assets:,} B hand-written assets = {page + assets:,} B")
     if page > 64_000:
         _fail("chat-media", "a three-turn page under 64 KB", f"{page:,} B")
     if assets > 64_000:
         _fail("chat-media", "the shell's assets under 64 KB", f"{assets:,} B")
+
+    # The page's whole weight, not just the hand-written four: the vendored
+    # stylesheet is the new constant on every page, and it is only honest if the
+    # gate both counts it and checks it is the copy the vendor manifest hashes —
+    # a stylesheet served from vendor/ and unhashed is the defect this closes.
+    vendored = {}
+    for value in loaded:
+        if not value.startswith("/vendor/"):
+            continue
+        entry = ctx.server.VENDOR_STATIC.get(value[len("/vendor/"):])
+        if entry is None:
+            _fail("chat-media", f"{value} is a stylesheet the server serves",
+                  "not in server.VENDOR_STATIC")
+        _content_type, path = entry
+        if not path.is_file():
+            _fail("chat-media", f"{value} is a file in the tree", str(path))
+        vendored[value] = (path, path.stat().st_size)
+    manifest = json.loads((ctx.module_dir.parent / "vendor" / "MANIFEST.json")
+                          .read_text(encoding="utf-8"))
+    claimed = {item["path"]
+               for entry in manifest.get("entries") or []
+               for item in entry.get("files") or []}
+    for value, (path, size) in vendored.items():
+        rel = path.relative_to(ctx.module_dir.parent).as_posix()
+        if rel not in claimed:
+            _fail("chat-media", f"{rel} is pinned in vendor/MANIFEST.json",
+                  "no entry claims it")
+        print(f"chat: {value} {size:,} B, pinned by vendor/MANIFEST.json")
+    print(f"chat: {page + assets + sum(size for _path, size in vendored.values()):,} B "
+          "for the page including the vendored stylesheet")
+
+
+def case_shell_landmarks(ctx):
+    """The shell's two landmarks are in the bytes, on every surface.
+
+    `nav` was the design system's measured gap: no page linked to the doors but
+    `/search`, and no page carried a `nav` at all (`docs/design-system.md` §2.1,
+    §2.2). This proves the fix from rendered bytes rather than from the CSS a
+    card says it wrote — one `nav` landmark labelled `site` on every surface, the
+    skip link first inside it, both doors in order, a `main` the skip link can
+    land on, and on `/chat` a native `<dialog>` whose behaviour is the platform's:
+    `showModal()` in the page's own script, no vendored modal, no polyfill.
+    """
+    shell = {
+        "nav": '<nav class="site__nav" aria-label="site">',
+        "skip": '<a class="visually-hidden-focusable" href="#main">',
+        "ask": '<a class="nav-link" href="/ask">',
+        "search": '<a class="nav-link" href="/search">',
+        "main": '<main class="page" id="main" tabindex="-1">',
+    }
+    for path, query in (
+        ("/ask", {"q": ["thunder"]}),
+        ("/chat", {"t": ["\n".join(CHAT_THREE)]}),
+        (f"/item/{GOLDEN_ITEM}", {}),
+    ):
+        status, _content_type, body, _response = ctx.server.respond(
+            path, query, ctx.read_db, ctx.read_db, ctx.character_fixture)
+        if status != 200:
+            _fail("shell-landmarks", f"200 for {path}", str(status))
+        text = body.decode("utf-8")
+        if text.count("<nav") != 1:
+            _fail("shell-landmarks", f"one nav landmark on {path}",
+                  str(text.count("<nav")))
+        for needle in shell.values():
+            if needle not in text:
+                header = text[text.find("<header"):text.find("</header>")]
+                _fail("shell-landmarks", f"{needle!r} on {path}", header[:300])
+        interior = text[text.find("<nav"):text.find("</nav>")]
+        positions = [interior.find(shell[key]) for key in ("skip", "ask", "search")]
+        if -1 in positions or positions != sorted(positions):
+            _fail("shell-landmarks",
+                  f"skip link, then /ask, then /search, in that order, on {path}",
+                  str(positions))
+
+    status, _content_type, body, _response = ctx.server.respond(
+        "/chat", {"t": ["\n".join(CHAT_THREE)]}, ctx.read_db, ctx.read_db,
+        ctx.character_fixture)
+    text = body.decode("utf-8")
+    if text.count("<dialog") != 1:
+        _fail("shell-landmarks", "one native <dialog> on /chat",
+              str(text.count("<dialog")))
+    if '<form method="dialog"' not in text:
+        _fail("shell-landmarks", 'a method="dialog" form in the confirm', "missing")
+    script = (ctx.module_dir / "static" / "chat.js").read_text(encoding="utf-8")
+    for needle in ("showModal()", 'addEventListener("close"'):
+        if needle not in script:
+            _fail("shell-landmarks", f"{needle} in chat.js", "missing")
+    if re.search(r'/vendor/[^"]+\.js', text):
+        _fail("shell-landmarks", "no vendored script on /chat", "a /vendor/ .js is linked")
 
 
 # ---------------------------------------------------------------- doc contract
@@ -4993,6 +5092,7 @@ CASES = (
     ("chat-share", case_chat_share),
     ("chat-boundary", case_chat_boundary),
     ("chat-media", case_chat_media),
+    ("shell-landmarks", case_shell_landmarks),
     ("doc-canary-count", case_doc_canary_count),
 )
 

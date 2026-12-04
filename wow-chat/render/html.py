@@ -416,6 +416,14 @@ def _chat(block, out):
     promise of this renderer: the server trims the history it is given and the
     script trims the history it keeps, and the number travels so neither has to
     know the other's.
+
+    Clearing the column destroys something a visitor cannot get back, so it asks
+    first — in a native `<dialog>`. The platform supplies the whole behaviour
+    (`showModal()` traps focus and inerts the page, Esc closes, `::backdrop` is
+    styled from a token, focus returns to the trigger). No modal JS, no
+    polyfill: 5.3.3 has no dialog component and its modal needs a bundle this
+    page does not ship. The form is `method="dialog"`, so the buttons close it
+    themselves and the script only reads `returnValue`.
     """
     turns = block.get("turns") or []
     cap = int(block.get("cap") or 20)
@@ -427,6 +435,18 @@ def _chat(block, out):
     out.append('<button type="button" class="chat__clear" data-chat-clear hidden>'
                + _esc(block.get("clear") or "Clear history") + '</button>')
     out.append('</div>')
+    out.append('<dialog class="chat__clear-dialog" id="chat-clear-dialog" '
+               'data-chat-confirm aria-labelledby="chat-clear-title">')
+    out.append('<h2 class="chat__clear-title" id="chat-clear-title">'
+               'Clear this conversation?</h2>')
+    out.append('<p class="chat__clear-note">Every question in this column is kept '
+               'in this browser and nowhere else. Clearing removes them from this '
+               'browser; a link you sent keeps its own copy.</p>')
+    out.append('<form method="dialog" class="chat__clear-actions">')
+    out.append('<button class="chat__keep" value="keep" autofocus>Keep it</button>')
+    out.append('<button class="chat__confirm" value="clear">Clear the history</button>')
+    out.append('</form>')
+    out.append('</dialog>')
     out.append('<div class="chat__column" role="log" aria-live="polite" '
                'aria-relevant="additions" data-chat-column>')
     for turn in turns:
@@ -723,11 +743,23 @@ def render(blocks, fragment=False, announce=False):
     title = _esc(page.get("title") or "Notthott")
     scripts = "".join(f'<script src="{_esc(src)}" defer></script>\n'
                       for src in page.get("scripts") or ())
+    # The shell. Load order is the skin's rule: the vendored release first, the
+    # token layer second, the two sheets that still own the other 22 surfaces
+    # last — a later sheet wins a tie, which is why a migrated surface reads the
+    # variables and an unmigrated one keeps its own rules.
+    #
+    # The nav is a landmark, not decoration: docs/design-system.md §2.1 measured
+    # every one of the 23 shipped routes and found no link to the doors from any
+    # page but `/search`. Two links and a skip link are the whole site's
+    # structure, the platform supplies the behaviour, and `nav-link` supplies the
+    # chrome (themed by variable in tokens.css).
     return "".join((
         "<!DOCTYPE html>\n",
         '<html lang="en">\n<head>\n<meta charset="utf-8">\n',
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n',
         f"<title>{title}</title>\n",
+        '<link rel="stylesheet" href="/vendor/bootstrap.min.css">\n',
+        '<link rel="stylesheet" href="/static/tokens.css">\n',
         '<link rel="stylesheet" href="/static/style.css">\n',
         '<link rel="stylesheet" href="/static/theme-2006.css">\n',
         '<link rel="stylesheet" href="/static/tooltip.css">\n',
@@ -736,8 +768,13 @@ def render(blocks, fragment=False, announce=False):
         "</head>\n<body>\n",
         '<header class="site">\n<a class="brand" href="/">'
         '<span class="wordmark">NOTTHOTT</span>'
-        '<span class="tagline">World of Warcraft: Forever Database</span></a>\n</header>\n',
-        '<main class="page">\n',
+        '<span class="tagline">World of Warcraft: Forever Database</span></a>\n'
+        '<nav class="site__nav" aria-label="site">\n'
+        '<a class="visually-hidden-focusable" href="#main">Skip to content</a>\n'
+        '<a class="nav-link" href="/ask">Ask</a>\n'
+        '<a class="nav-link" href="/search">Search</a>\n'
+        "</nav>\n</header>\n",
+        '<main class="page" id="main" tabindex="-1">\n',
         _render_block(page) + "\n" if page.get("heading") else "",
         body,
         "\n</main>\n",

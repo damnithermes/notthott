@@ -1,7 +1,7 @@
 {
   "schema": "notthott-credits/1",
   "source": "ATTRIBUTION.md",
-  "source_sha256": "5cc84b0aa6adff443062eea83e62f331e42e21cb19c4cc27af5073983f6e525e",
+  "source_sha256": "089fbff3785841bc001c8acb3ffa1f3c775c68f9b6c6c0ac10637d2a66e855b6",
   "sections": {
     "data": [
       {
@@ -129,6 +129,15 @@
         "link_text": "",
         "note": "GPL-3.0-or-later, kept by the fork",
         "where": "wow-character/router/hermes-addon/NOTICE",
+        "list": "uses",
+        "section": "tools"
+      },
+      {
+        "name": "Bootstrap 5.3.3 (CSS only)",
+        "href": "https://github.com/twbs/bootstrap",
+        "link_text": "",
+        "note": "MIT, vendor/bootstrap/LICENSE; pinned by sha256 and by the npm tarball's sha512 in vendor/MANIFEST.json",
+        "where": "every page's stylesheet link, served from /vendor/bootstrap.min.css, and the manifest entry beside it",
         "list": "uses",
         "section": "tools"
       },

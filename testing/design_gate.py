@@ -329,6 +329,27 @@ def _drop_line(root, filename, needle):
     path.write_text("".join(kept), encoding="utf-8", newline="")
 
 
+def _append_component_row(root, filename, row):
+    """Add a row to the component table of a copy, so a canary can break it.
+
+    The canary must not borrow a live row: the card that pays off the last
+    unpaid component deletes the anchor, and the self-test then fails for a
+    reason that has nothing to do with the rule it exists to prove. Here the
+    canary carries its own debt and breaks that instead.
+    """
+    path = root / filename
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    header = "| " + " | ".join(COMPONENT_HEADER) + " |"
+    for index, line in enumerate(lines):
+        if line.strip() == header:
+            # header, separator row, then the first data row.
+            lines.insert(index + 2, row + "\n")
+            path.write_text("".join(lines), encoding="utf-8", newline="")
+            return
+    raise SystemExit(f"self-test: cannot plant defect, {filename} has no "
+                     f"component table header {header!r}")
+
+
 def _fake_release(root, path):
     """A synthetic Bootstrap release that defines exactly the names the doc uses.
 
@@ -420,9 +441,14 @@ def self_test():
                "| `table.results--nope` | shipped |")
         failures += expect_red("evidence-canary", root, "components")
 
-        # 3b. A not-yet row with neither a card nor the no-card form.
+        # 3b. A not-yet row with neither a card nor the no-card form. The row is
+        # synthetic: whether the document still carries unpaid components is not
+        # this canary's business, and depending on one made the self-test fail
+        # the moment a card paid the last of them off.
         root = _build_tree(tmp / "no-card")
-        _plant(root, DOC, "| not-yet (no card) |", "| not-yet |", count=1)
+        naked_row = "| `canary-widget` | — | — | not-yet (no card) |"
+        _append_component_row(root, DOC, naked_row)
+        _plant(root, DOC, naked_row, "| `canary-widget` | — | — | not-yet |")
         failures += expect_red("no-card-canary", root, "components")
 
         # 4a. A surface row dropped: the router draws a schema the map lacks.

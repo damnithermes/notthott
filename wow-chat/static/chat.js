@@ -19,6 +19,7 @@
   var list = root.querySelector("[data-chat-column]");
   var empty = root.querySelector("[data-chat-empty]");
   var clear = root.querySelector("[data-chat-clear]");
+  var confirm_box = root.querySelector("[data-chat-confirm]");
   var form = document.querySelector('form.search[action="/chat"]');
   var box = form ? form.elements.q : null;
   var MAX = parseInt(root.getAttribute("data-cap"), 10) || 20;
@@ -80,6 +81,18 @@
     empty.hidden = false;
   }
 
+  // The one destructive action on the page, in one place: the dialog only
+  // decides *whether*, never *how*.
+  function clearHistory() {
+    try { window.localStorage.removeItem(KEY); } catch (error) { /* nothing kept */ }
+    list.innerHTML = "";
+    empty.textContent = hint;
+    empty.hidden = false;
+    address([]);
+    box.value = "";
+    box.focus();
+  }
+
   // A link that names a conversation is that conversation: the server drew it,
   // so the drawing on the page is the history. Otherwise the history is what
   // this browser kept from last time, and it is put back as it was drawn then.
@@ -131,13 +144,23 @@
 
   if (clear) {
     clear.addEventListener("click", function () {
-      try { window.localStorage.removeItem(KEY); } catch (error) { /* nothing kept */ }
-      list.innerHTML = "";
-      empty.textContent = hint;
-      empty.hidden = false;
-      address([]);
-      box.value = "";
-      box.focus();
+      // Clearing cannot be undone, so it asks first. The dialog is the
+      // platform's: showModal() inerts the page and traps focus, Escape and the
+      // buttons close it through `method="dialog"`, and the browser returns
+      // focus to this button. Nothing here draws or positions a modal.
+      if (confirm_box && typeof confirm_box.showModal === "function") {
+        confirm_box.returnValue = "keep";
+        confirm_box.showModal();
+        return;
+      }
+      // No native dialog to ask with: the old behaviour, which asks nothing.
+      clearHistory();
+    });
+  }
+
+  if (confirm_box) {
+    confirm_box.addEventListener("close", function () {
+      if (confirm_box.returnValue === "clear") clearHistory();
     });
   }
 })();
