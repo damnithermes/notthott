@@ -256,6 +256,7 @@ def block(page_kind, page_id, facts, floor=None):
             "colour": colour,
             "ink": _ink(colour),
             "avatar": f"/avatar/{slug}.png" if avatars.has(slug) else "",
+            "avatar2x": f"/avatar/{slug}@2x.png" if avatars.has(slug, retina=True) else "",
             "score": _score(page_kind, page_id, index),
             "age": _age_label(minutes),
             "body": _body(page_kind, page_id, index, local, own_by_member[index],

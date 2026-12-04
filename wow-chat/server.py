@@ -757,10 +757,11 @@ def avatar_response(name):
     draws the class-coloured disc instead and never requests a missing file.
     Nothing renders at request time.
     """
-    slug = name[:-4] if name.endswith(".png") else ""
+    retina = name.endswith("@2x.png")
+    slug = name[:-len("@2x.png")] if retina else (name[:-4] if name.endswith(".png") else "")
     if not avatars.valid_slug(slug):
         return _plain(HTTPStatus.NOT_FOUND, "not found\n")
-    data = avatars.png(slug)
+    data = avatars.png(slug, retina=retina)
     if data is None:
         return _plain(HTTPStatus.NOT_FOUND,
                       f"no cached archive render for {slug}\n")

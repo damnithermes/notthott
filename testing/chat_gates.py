@@ -5766,6 +5766,26 @@ def main(argv=None):
     ctx = load_context(args.module_dir, args.fixture, args.character_fixture)
     if args.write_golden:
         return write_golden(ctx)
+    # The goldens are drawn cold. A host that has rendered the cast holds PNGs
+    # in the default avatar cache (or in whatever NOTTHOTT_AVATARS names), and
+    # the frozen /item/<golden> page carries the class-coloured disc, not an
+    # <img>. The gate therefore runs every case against an empty directory and
+    # restores the operator's value afterwards; comments-isolation still swaps
+    # in its own cache for the warm branch, then restores this empty one.
+    pinned = os.environ.get("NOTTHOTT_AVATARS")
+    cold = tempfile.mkdtemp(prefix="chat-gates-cold-avatars-")
+    os.environ["NOTTHOTT_AVATARS"] = cold
+    try:
+        return _gate_run(ctx, args)
+    finally:
+        if pinned is None:
+            os.environ.pop("NOTTHOTT_AVATARS", None)
+        else:
+            os.environ["NOTTHOTT_AVATARS"] = pinned
+        shutil.rmtree(cold, ignore_errors=True)
+
+
+def _gate_run(ctx, args):
     failures = run_cases(ctx, args.only)
     if args.live:
         live_probe(ctx)

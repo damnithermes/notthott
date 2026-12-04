@@ -11,6 +11,24 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The comment cast is drawn: a renderer that reads the look and chooses
+  nothing.** `wow-sync/router/scripts/avatars/render_bust.js` (taken from the
+  closed #88), `avatar_look.py` and `avatar_armour.py` turn one member's `look`
+  into a job — the M2 and its `.skin`, the composite body and hair pages, the
+  eye atlas, the armour component rects and geoset ranges — and
+  `archive_avatars.py` is the driver: it reads `cast.json` and renders every
+  member at 44 px and 88 px. The #88 seed wheel (`digest`, `pick`, `look_for`,
+  `looks_json`) and the armour picker are gone, because `looks.py` already
+  decided; a member with `"look": null` is reported and skipped, never given a
+  default. Two independent cold caches of all 100 members at both sizes produce
+  byte-identical PNGs. An armour slot whose component pages this client does
+  not hold draws nothing and is named in the run's `armour_skipped` — the
+  installed client carries no `item/texturecomponents/` data at all (every
+  probed fdid reports "encoding key not in local storage"), so cast busts are
+  skin, hair and eyes until those pages exist. Nothing Blizzard-derived is
+  written inside the tree: pages go to the gitignored avatar cache and renders
+  to `wow-sync/databases/comment-avatars/`.
+
 - **The committed comment data proves its own bytes, and a template's
   `requires` names a fact that exists.** `make_cast.py` gains `--check`: it
   rebuilds `cast.json` in memory and exits 1 naming the first member that
@@ -691,6 +709,15 @@ reputation table (a state-contract change).
   directory the scanner never visited.
 
 ### Changed
+
+- The comment avatar is a `srcset`. `wow-chat/avatars.py` reads
+  `<slug>@2x.png` beside `<slug>.png`, `comments.py` carries `avatar2x`,
+  `render/html.py` emits the 2x candidate and `server.py` serves
+  `/avatar/<slug>@2x.png`. `testing/chat_gates.py` runs every case against an
+  empty avatar directory and restores `NOTTHOTT_AVATARS` afterwards, so a host
+  that has rendered the cast no longer goes red on `item-golden` — the frozen
+  page carries the class disc, not an `<img>`; the comments-isolation case still
+  swaps in its own cache for the warm branch and restores the empty one.
 
 - **The timeline ledger's contract test runs in CI.** `wow-timeline/tests/test_ledger.py`
   merged with #113 and no step ran it, so the module's own claim — the same

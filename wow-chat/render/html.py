@@ -317,7 +317,11 @@ def _comments(block, out):
         out.append('<li class="comment">')
         out.append('<div class="comment__who">')
         if entry.get("avatar"):
-            out.append(f'<img class="comment__avatar" src="{_esc(entry["avatar"])}"'
+            srcset = ""
+            if entry.get("avatar2x"):
+                srcset = (f' srcset="{_esc(entry["avatar"])} 1x,'
+                          f' {_esc(entry["avatar2x"])} 2x"')
+            out.append(f'<img class="comment__avatar" src="{_esc(entry["avatar"])}"{srcset}'
                        ' width="44" height="44" alt="">')
         else:
             out.append(

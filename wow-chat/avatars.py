@@ -12,15 +12,13 @@ Two readers live here, and neither one decides anything:
   thing the split exists to prevent.
 
 * `has()` / `png()` answer the render cache. A renderer writes `<cast-id>.png`
-  at display size into `wow-sync/databases/comment-avatars/`, which is
-  gitignored: Blizzard art stays display-only and is never committed, goldened
-  or vendored. Nothing is rendered at request time and nothing is fetched from
-  the network.
+  and `<cast-id>@2x.png` at display size into
+  `wow-sync/databases/comment-avatars/`, which is gitignored: Blizzard art stays
+  display-only and is never committed, goldened or vendored. Nothing is rendered
+  at request time and nothing is fetched from the network.
 
-Until the renderer that composites a face lands (issue #86), no look is drawn:
-the comment block asks `has()`, gets False, and draws the class-coloured disc
-from `cast.json`. The look is on the record either way, so the day the renderer
-arrives there is nothing left to resolve.
+A warm cache draws the render and its retina copy; a cold one draws the
+class-coloured disc from `cast.json`.
 
 `NOTTHOTT_AVATARS` points the reader at a different cache directory; the gates
 use it to exercise both branches without the 49 GB client.
@@ -70,28 +68,28 @@ def valid_slug(slug):
     return bool(slug) and SLUG.fullmatch(slug) is not None
 
 
-def path(slug):
+def path(slug, retina=False):
     """The cached PNG's path, whether or not it exists."""
-    return cache_dir() / f"{slug}.png"
+    return cache_dir() / (f"{slug}@2x.png" if retina else f"{slug}.png")
 
 
-def has(slug):
+def has(slug, retina=False):
     """True when this host holds a render for that cast member."""
     if not valid_slug(slug):
         return False
-    candidate = path(slug)
+    candidate = path(slug, retina=retina)
     try:
         return candidate.is_file() and 0 < candidate.stat().st_size <= MAX_BYTES
     except OSError:
         return False
 
 
-def png(slug):
+def png(slug, retina=False):
     """The cached PNG bytes for one cast member, or None when it is cold."""
-    if not has(slug):
+    if not has(slug, retina=retina):
         return None
     try:
-        return path(slug).read_bytes()
+        return path(slug, retina=retina).read_bytes()
     except OSError:
         return None
 

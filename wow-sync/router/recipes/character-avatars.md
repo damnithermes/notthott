@@ -18,7 +18,7 @@ for faces — and a person's look could be drawn two ways. It is now one:
 |---|---|---|
 | **producer** | `wow-sync/router/scripts/avatars/looks.py` → `character_looks.json` | resolves every member's skin, face, hair and class armour from the client's own tables, seeded from the `seed` `make_cast.py` already publishes |
 | **embedder** | `wow-chat/data/comments/make_cast.py` → `cast.json` | keeps the roster rules it already documented, and embeds the producer's record as `look` on each member; nothing else |
-| **renderer** | `wow-chat/avatars.py` (read side, on `main`) + `wow-sync/router/scripts/avatars/render_bust.js` (draws a job, on the #88 re-cut) | reads the look and draws it. It makes no choice and has no default of its own |
+| **renderer** | `archive_avatars.py` (driver) + `avatars/avatar_look.py`, `avatars/avatar_armour.py` (look → job) + `avatars/render_bust.js` (draws it) + `wow-chat/avatars.py` (read side) | reads the look and draws it. It makes no choice and has no default of its own |
 
 **A real player's character is never presented as a commenter.** The cast is
 simulated; nothing in the commenter path reads `wow-sync/databases/characters/`,
@@ -126,10 +126,36 @@ A member the tables cannot resolve gets **no look** and a reason in `refused`;
 `cast.json` carries `"look": null` and the reason. There is no default
 appearance and no hand-written table to fall back to.
 
-## The renderer, and the wall
+## The renderer: the look decides, the renderer draws
 
-The renderer draws a job: an M2 + its `.skin` + the pages the look's choices
-name. Four rules that were each a bug before they were a rule:
+`cast.json` already carries the resolved record; nothing below reads the seed.
+Three files turn one member's `look` into pixels, and the fourth drives them:
+
+| file | answers |
+|---|---|
+| `avatars/avatar_look.py` | which M2 and `.skin`, which geosets, which body/hair/eye pages |
+| `avatars/avatar_armour.py` | which item-display pages, which armour geoset ranges |
+| `avatars/render_bust.js` | the rasteriser: one job in, one PNG out |
+| `archive_avatars.py` | the driver: `cast.json` → jobs → one node process |
+
+```bash
+export FORGE=... DEFS=... LISTFILE=... WOW_CLIENT=~/notthott/wow-client
+python3 wow-sync/router/scripts/archive_avatars.py --plan         # draws nothing
+python3 wow-sync/router/scripts/archive_avatars.py --sizes 44 88  # the cast
+python3 wow-sync/router/scripts/archive_avatars.py --only tusk --force
+```
+
+Renders land in `wow-sync/databases/comment-avatars/` as `<cast-id>.png` and
+`<cast-id>@2x.png`, the two names `wow-chat/avatars.py` reads; a warm run skips
+what is already there unless `--force`. A member with `"look": null` is listed
+and skipped, never given a default.
+
+The rasteriser needs `@wowserhq/format` in `wow-sync/router/scripts/icons/node_modules`
+(`npm install --omit=dev` there, the same install `item-icons.md` describes;
+`WOWSER_FORMAT` can point at another copy). Nothing else, and no render step
+runs at request time.
+
+Four rules that were each a bug before they were a rule:
 
 * **key sections by position, never by geoset id** — one hairstyle can be several
   sections sharing an id and differing in index range and texture slot;
@@ -140,8 +166,8 @@ name. Four rules that were each a bug before they were a rule:
 * **accept size-suffixed names** (`foo_hd.blp`, `foo_HD.blp`, `foo.blp`) — the
   listfile does not spell one way.
 
-Armour reaches the renderer as the item ids the look names, never as a class
-colour or a dyed garment.
+Armour reaches the renderer as the item the look names, never as a class colour
+or a dyed garment.
 
 ### Verdict on the renderers
 
@@ -152,38 +178,76 @@ colour or a dyed garment.
 | `Miorey/wow-model-viewer` (JS) | **no licence**, not used, not vendored. |
 | in-repo software rasteriser (`render_bust.js`) | runs headless, deterministic, ~1.1 s per 640 px bust. |
 
-### The trap, and the wall
+### How the face is built
 
 **Trap.** An HD character M2 contains *every* customisation variant as its own
 geoset: 27 body/head geosets here (hair styles, beards, moustaches, sideburns,
-brows, ear shapes) plus ~85 armour shells. Drawing them all from one atlas is a
-pile of every haircut at once with no face: the head is a shell whose front
-opening is covered by a face *texture layer*, not by geometry the atlas is
-sampled with.
+brows, ear shapes) plus ~85 armour shells. Drawing them all is a pile of every
+haircut at once with no face.
 
-**The wall.** The face is a texture layer stack, not one atlas: each batch has
-its own texture and its own layer, and the body and hair pages are composites.
-`render_bust.js` binds one atlas for the whole mesh and ignores the second UV
-channel, so the face plane samples the wrong pixels. **Issue #86** (bind a
-texture per batch, composite the face and hair pages) is that fix.
+**Bind a texture per batch.** The model names ~11 texture slots and every batch
+picks one by index; the `TXID` chunk carries the fileDataIDs. Job surfaces are
+named `body`, `hair` and `eye` and the renderer resolves each against the model's
+own texture types — type 19 is the eyeball atlas, which is why the eye is its own
+surface and not a fourth layer on the body page.
 
-Until #86 merges, **no look is shipped**: the producer and `character_looks.json`
-land, `cast.json` carries the look, and the site keeps drawing the cold-cache
-class disc from `colour`. A look that is not drawn is a look nobody sees wrong.
+**Composite the pages the UVs address.** In this build UV2 is all zeros and no
+batch is layered, so the client builds two pages per look and the model samples
+them:
 
-## Measured cost (16-thread host, warm page cache)
+- body page = the skin colour's atlas, then the armour component rects, then the
+  face, brow and jaw pages painted into the head rect (`CharComponentTextureLayouts`
+  section types 9/10, halved — the tables describe the layout doubled and the
+  M2's UVs reach only `u=0.5`);
+- hair page = the tiling colour sheet (`hair<style>_<colour>_hd.blp`) under the
+  style's cap: material target 12, then 11, then the nearest shipped legacy
+  filename;
+- eye = one BLP whose two halves the eyeball geoset addresses directly.
+
+**The eye is biased, not moved.** Every selectable face shape ships a closed lid
+about 2 mm proud of the eyeball, so the eye slot alone is depth-biased 4 mm
+(`EYE_DEPTH_BIAS`); 15 mm read googly in the experiment, and without the bias
+every bust is blind.
+
+### Geoset selection
+
+The same table chain the producer walked, read instead of re-picked:
+`look.axes[].choice` → `ChrCustomizationElement.ChrCustomizationGeosetID` →
+`ChrCustomizationGeoset` → `GeosetType * 100 + GeosetID`. The head shell **3202**
+is added only when no Face Shape choice owns it, or the undead head renders open.
+
+### Armour
+
+`look.armour.<slot>.display` → `ItemDisplayInfoMaterialRes` → the
+`TextureFileData` pages per component section, ranked by body fit (`_m`/`_f`
+before `_u`), painted into the body page's component rects; the shells come from
+the slot's geoset ranges (10xx chest, 11xx legs, 13xx robe, 5xx and 20xx feet).
+Only slots that resolve a page contribute a shell, so a robe class does not draw
+the chest plate and a barefoot look does not draw boots.
+
+**Measured limit on this host: the client holds no item texture data.** Every
+probed `item/texturecomponents/` fileDataID answers "encoding key not in local
+storage", while `forge gamedata check` reports the install otherwise complete
+(2 map files of 22,055 missing). So every armour slot resolves to no pixels here
+and the run names those slots in `armour_skipped`; the bust is skin, hair and
+eyes. The resolution path is unchanged: when those pages exist the same look
+resolves them. Picking a replacement item in the renderer would be a second
+producer, which is the bug this recipe exists to prevent.
+
+## Measured cost (16-thread host)
 
 | what | number |
 |---|---|
-| cold, two characters at 640 px, extraction included | **4.62 s wall** |
-| of which forge extraction | 0.80 s + 0.81 s |
-| of which rasterising | 1.11 s per bust |
-| warm (raw cache present), two characters | **2.93 s wall**, 1.08 s per bust |
-| one 640 px RGBA PNG | 220-244 KB |
-| determinism | same sha256 across cold and warm runs, and across two separate raw caches |
+| 100 members at 44 + 88 px, cold (extraction included) | **196 s wall** |
+| the same cast again, a second independent cold cache | **191 s wall** |
+| of which rasterising | ~0.5 s per bust once the model is parsed |
+| one 44 px PNG | 1.4-4.5 KB (median 3.6 KB) |
+| one 88 px PNG | 5.3-16 KB (median 12.9 KB) |
+| determinism | 200 files, sha256 identical across the two cold caches |
+| forge concurrency | capped at 4; this host returns spurious write failures above ~6 |
 
-A hundred cast members over 16 base models is a low-minute cold build, seconds
-warm. Cost is not the problem; the face is.
+A warm run into the same renders directory is a `stat` per file: nothing is
+re-extracted and nothing is redrawn unless `--force`.
 
 The skin fileDataID is not guessed: read it from the model's own `SFID` chunk.
 The `_hd00.skin` filename in the listfile is stale often enough to matter.
