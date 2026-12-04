@@ -141,6 +141,71 @@ jobs:
           python testing/chat_gates.py --self-test
           python testing/chat_gates.py
 
+      # The client-build watcher. One unauthenticated GET says whether a new
+      # build exists; a promotion is refused unless the change report is clean,
+      # the knowledge base is on the new build, and the staged read model passes
+      # its gates. No client install and no network here: --response replays the
+      # recorded body. The 71139 body is the unchanged case (exit 0, silent);
+      # the 71140 pair is a removal (a gap, exit 10) and the 71141 pair is a
+      # grown TACT-encrypted count (the canary: exit 10, report names the table).
+      - name: "Client build watcher: probe, report, refuse without a green diff"
+        run: |
+          python wow-sync/router/scripts/client_build_probe.py --self-test
+          python wow-sync/router/scripts/client_build_report.py --self-test
+          python wow-sync/router/scripts/client_build_promote.py --self-test
+
+          # A recorded response re-probes as unchanged: exit 0 and no output.
+          python wow-sync/router/scripts/client_build_probe.py \
+            --response testing/fixtures/client-build/versions-71139.txt \
+            --stamped 71139 --build-dir "$RUNNER_TEMP/client-build/71139"
+
+          # A doctored 71140 response with a removed row: a report is written and
+          # the exit code is 10. A report that cannot say "no" is a gate that
+          # cannot say anything. --kb names a path that does not exist on
+          # purpose: with no knowledge base an unproven removal is a gap, which
+          # is the answer on a host that has one and on a checkout that does not.
+          set +e
+          python wow-sync/router/scripts/client_build_report.py \
+            --old testing/fixtures/client-build/exports/1.60.1.71139 \
+            --new testing/fixtures/client-build/exports/1.60.1.71140 \
+            --kb "$RUNNER_TEMP/client-build/no-kb.db" \
+            --out "$RUNNER_TEMP/client-build/report"
+          rc=$?
+          set -e
+          test "$rc" -eq 10
+
+          # A grown encrypted count is the canary: no promotion, and the report
+          # names the table whose rows became silence.
+          set +e
+          python wow-sync/router/scripts/client_build_report.py \
+            --old testing/fixtures/client-build/exports/1.60.1.71139 \
+            --new testing/fixtures/client-build/exports/1.60.1.71141 \
+            --kb "$RUNNER_TEMP/client-build/no-kb.db" \
+            --out "$RUNNER_TEMP/client-build/report-grown"
+          rc=$?
+          set -e
+          test "$rc" -eq 10
+          grep -q 'encrypted_rows_grew:ItemSparse' \
+            "$RUNNER_TEMP/client-build/report-grown/change-report.json"
+
+          # The whole pipeline, dry: report written, nothing promoted, exit 10.
+          # There is no knowledge base in a checkout, so an unproven removal is
+          # the gap — exactly the case that must never promote silently.
+          set +e
+          python wow-sync/router/scripts/client_build_promote.py \
+            --response testing/fixtures/client-build/versions-71140.txt \
+            --stamped 71139 \
+            --tables-root testing/fixtures/client-build/exports \
+            --client-builds "$RUNNER_TEMP/client-build/builds" \
+            --state "$RUNNER_TEMP/client-build/state" \
+            --kb "$RUNNER_TEMP/client-build/no-kb.db" \
+            --read-db "$RUNNER_TEMP/client-build/no-read.db" \
+            --dry-run
+          rc=$?
+          set -e
+          test "$rc" -eq 10
+          test -f "$RUNNER_TEMP/client-build/builds/1.60.1.71140/change-report.md"
+
       # The capability manifest is the only enumeration of what a visit can
       # reach, so the gate owns two claims chat_gates cannot: every wow-* module
       # at the root is either a capability row or a declared non-capability

@@ -342,6 +342,7 @@ def _load_quests(dst, src, built):
 def main():
     force = '--force' in sys.argv[1:]
     mtime = KB.stat().st_mtime
+    digest = sha(KB)
     objectives_mtime = QUESTS_JSON.stat().st_mtime if QUESTS_JSON.is_file() else 0.0
     entities_mtime = (QUEST_ENTITIES.stat().st_mtime
                       if QUEST_ENTITIES.is_file() else 0.0)
@@ -350,8 +351,12 @@ def main():
         con = sqlite3.connect(f'file:{OUT}?mode=ro', uri=True)
         stored = dict(con.execute('SELECT key, value FROM read_model_meta').fetchall())
         con.close()
-        if (stored.get('source_mtime')
-                and abs(float(stored['source_mtime']) - mtime) < 0.001
+        # The KB gate is its content hash, not its mtime: a re-copy (a .prev
+        # swap, an rsync, a restore) resets mtime without changing a byte and
+        # used to rebuild the whole read model for nothing. The merge and index
+        # gates beside it are still mtime-based, which is a smaller bug in
+        # another card's rows than this one.
+        if (stored.get('source_sha256') == digest
                 and stored.get('quests_json_mtime')
                 and abs(float(stored['quests_json_mtime']) - objectives_mtime) < 0.001
                 and stored.get('quest_entities_mtime')

@@ -1,0 +1,4 @@
+ID,ClassID,SubclassID,Material,InventoryType,SheatheType,ItemPetFoodID,Sound_override_subclassID,IconFileDataID,ItemGroupSoundsID
+1,0,0,0,0,0,0,0,11,0
+2,0,0,0,0,0,0,0,12,0
+4,0,0,0,0,0,0,0,14,0

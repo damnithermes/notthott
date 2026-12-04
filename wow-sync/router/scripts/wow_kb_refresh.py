@@ -39,7 +39,36 @@ LOG = STATE.with_name("wow_kb_refresh.log")
 RECIPE_TOOL = ROOT / "recipe_tool.py"
 RECIPE_INDEX = ROOT / "build_recipe_index.py"
 REFERENCE_INDEX = ROOT / "build_reference_tables.py"
+# The client-build watcher rides this tick. It owns no schedule: it probes the
+# CDN, writes a change report, and rebuilds the read model to a staged path that
+# is promoted only when every gate is green. Silent when the served build is the
+# current one, which is the normal case.
+CLIENT_BUILD = _REPO_ROOT / "wow-sync/router/scripts/client_build_promote.py"
 EXPECTED_TABLES = {"items", "quests", "npcs", "item_sources", "meta"}
+
+
+def client_build_lines():
+    """Output of the build watcher, or one line saying why it could not run.
+
+    Runs after the KB swap so a tick where upstream moves to the new build can
+    promote in the same pass: the read model still serves the old build, the
+    probe reports the new one, and the KB now agrees. A watcher failure is
+    reported once and never fails the KB refresh — one job, two duties, and the
+    refresh must not go red because Battle.net blinked.
+    """
+    if not CLIENT_BUILD.is_file():
+        return []
+    try:
+        run = subprocess.run([sys.executable, str(CLIENT_BUILD)],
+                             capture_output=True, text=True, timeout=900)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return [f"client build watcher failed: {type(exc).__name__}: {exc}"]
+    output = (run.stdout or "").strip()
+    if run.returncode in (0, 10):
+        return [line for line in output.splitlines() if line.strip()]
+    detail = (run.stderr or output).strip().splitlines()
+    return [f"client build watcher exit {run.returncode}: "
+            f"{(detail[-1] if detail else 'no output')[:300]}"]
 
 
 def stamp():
@@ -94,7 +123,7 @@ def sha256(path):
     return h.hexdigest()
 
 
-def main():
+def _refresh():
     try:
         current = markers()
         previous = json.loads(STATE.read_text()) if STATE.exists() else {}
@@ -174,6 +203,19 @@ def main():
     finally:
         if tmp.exists():
             tmp.unlink()
+
+
+def main():
+    """One tick: refresh the KB, then let the build watcher react to it.
+
+    The watcher's lines are printed after the refresh summary (or alone, when
+    the KB did not move). An unchanged build prints nothing at all, so this job
+    keeps its "silent unless something happened" contract.
+    """
+    code = _refresh()
+    for line in client_build_lines():
+        print(line)
+    return code
 
 
 if __name__ == "__main__":

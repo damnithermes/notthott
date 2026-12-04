@@ -11,6 +11,27 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The client build watcher: one GET decides, the diff decides promotion.**
+  `wow-sync/router/scripts/client_build_probe.py` asks
+  `https://us.version.battle.net/v2/products/wowf/versions` for the current
+  `wowf` build and archives the raw body plus both CDN configs under
+  `wow-sync/databases/client-builds/<build>/` — exit 0 unchanged, 10 changed,
+  20 unreachable, and no clock in any file (the `seqn` is the observation).
+  `client_build_report.py` diffs the two builds' exports first: rows added,
+  removed and renamed, `SellPrice`/`BuyPrice` and `QuestXP` movements, the
+  TACT-encrypted section and zero-filled row counts from each `source.json`, and
+  every DB id that was readable in the old export and is gone from the new one.
+  `client_build_promote.py` runs probe → report → staged `wow_read.db` → gates →
+  `os.replace`, promoting only when the report is clean, the KB is on the new
+  build, and the staged model passes integrity, stamp, sha256, count and
+  dead-link checks. A grown encrypted count (15 chunks / 89 rows in 71139) is a
+  gap, never data: those rows are silence, not absence. It rides the existing
+  `wow-kb-refresh` tick and has a `--dry-run` CI gate; there is no new scheduler.
+  The same change moves `wow_read_build.py`'s no-op test from mtime to
+  `source_sha256` (plus the campaign merge's and the entity index's): a re-copy
+  of the KB resets mtimes and used to trigger a spurious full rebuild, and the
+  hash is the same question the promotion gate asks.
+
 - **NPC pages (`/npc/<id>`, schema `npc-page`).** The other half of every drop
   and quest link: identity from `r_npcs` plus the KB's `npcs` row (level, title,
   elite flag, faction, friendly side, zone), loot and vendor stock read from
@@ -85,6 +106,22 @@ reputation table (a state-contract change).
   a known id), `testing/import_stress.py` pins "one install, one id / two
   installs never collide / no key is fine", and `testing/addon_release.py` runs
   the SavedVariables contract in a real Lua interpreter.
+
+- **`/thanks`: the credit ledger with a face.** The new page renders
+  `ATTRIBUTION.md` in three sections — the data, the tools, the design debts —
+  in the order the ledger lists them, with a closing paragraph on how something
+  gets on the list. `wow-chat/credits.py` projects the ledger into the committed
+  `wow-chat/data/credits.json` at build time (`--write`) and refuses a stale
+  projection (`--check`), so `/thanks` reads no file outside the module and
+  cannot drift from the ledger it claims to render. The ledger gains a fifth
+  column naming each row's page section (`data`, `tools`, `design`, or `ledger`
+  for a row recorded and deliberately not shown), `testing/docs_gate.py` refuses
+  a row that names a section the page does not have, and `testing/chat_gates.py`
+  adds `thanks-page` (which rebuilds the projection from the ledger, requires a
+  deleted ledger row to change the page, and refuses a digit the ledger did not
+  give) and `thanks-golden` (byte-compare), plus two planted defects in the
+  self-test. CascLib and cascette-rs join the ledger as the CASC reader's two
+  reference implementations.
 
 - **The Moonbrook Archive.** Item and quest pages now close with a comment
   block from players of a realm that does not exist. It is generated content, so
