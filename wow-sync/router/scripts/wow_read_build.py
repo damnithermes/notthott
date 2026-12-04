@@ -3,7 +3,9 @@
 
 Not authority: every row carries source provenance. Trigram FTS gives exact
 substring phrase matching with LIKE-equivalent results and much lower latency.
-Default --if-changed is silent unless the KB or the campaign merge changed.
+Default --if-changed is silent unless one of the four inputs changed, and it
+tests that by content hash (the KB, the quest merge, the entity index, the quest
+facts) rather than mtime: a re-copy resets mtime without changing a byte.
 """
 import hashlib
 import json
@@ -342,22 +344,23 @@ def _load_quests(dst, src, built):
 def main():
     force = '--force' in sys.argv[1:]
     mtime = KB.stat().st_mtime
-    objectives_mtime = QUESTS_JSON.stat().st_mtime if QUESTS_JSON.is_file() else 0.0
-    entities_mtime = (QUEST_ENTITIES.stat().st_mtime
-                      if QUEST_ENTITIES.is_file() else 0.0)
-    facts_mtime = QUEST_FACTS.stat().st_mtime if QUEST_FACTS.is_file() else 0.0
+    digest = sha(KB)
+    objectives_sha = sha(QUESTS_JSON) if QUESTS_JSON.is_file() else ''
+    entities_sha = sha(QUEST_ENTITIES) if QUEST_ENTITIES.is_file() else ''
+    facts_sha = sha(QUEST_FACTS) if QUEST_FACTS.is_file() else ''
     if OUT.exists() and not force:
         con = sqlite3.connect(f'file:{OUT}?mode=ro', uri=True)
         stored = dict(con.execute('SELECT key, value FROM read_model_meta').fetchall())
         con.close()
-        if (stored.get('source_mtime')
-                and abs(float(stored['source_mtime']) - mtime) < 0.001
-                and stored.get('quests_json_mtime')
-                and abs(float(stored['quests_json_mtime']) - objectives_mtime) < 0.001
-                and stored.get('quest_entities_mtime')
-                and abs(float(stored['quest_entities_mtime']) - entities_mtime) < 0.001
-                and stored.get('quest_facts_mtime')
-                and abs(float(stored['quest_facts_mtime']) - facts_mtime) < 0.001):
+        # Every input gate is its content hash, not its mtime: a re-copy (a
+        # .prev swap, an rsync, a restore) resets mtime without changing a byte
+        # and used to rebuild the whole read model for nothing. A model written
+        # before these stamps existed carries no hash at all, mismatches here,
+        # and rebuilds exactly once.
+        if (stored.get('source_sha256') == digest
+                and stored.get('quests_json_sha256') == objectives_sha
+                and stored.get('quest_entities_sha256') == entities_sha
+                and stored.get('quest_facts_sha256') == facts_sha):
             return 0
     if TMP.exists():
         TMP.unlink()

@@ -11,6 +11,28 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The client build watcher: one GET decides, the diff decides promotion.**
+  `wow-sync/router/scripts/client_build_probe.py` asks
+  `https://us.version.battle.net/v2/products/wowf/versions` for the current
+  `wowf` build and archives the raw body plus both CDN configs under
+  `wow-sync/databases/client-builds/<build>/` — exit 0 unchanged, 10 changed,
+  20 unreachable, and no clock in any file (the `seqn` is the observation).
+  `client_build_report.py` diffs the two builds' exports first: rows added,
+  removed and renamed, `SellPrice`/`BuyPrice` and `QuestXP` movements, the
+  TACT-encrypted section and zero-filled row counts from each `source.json`, and
+  every DB id that was readable in the old export and is gone from the new one.
+  `client_build_promote.py` runs probe → report → staged `wow_read.db` → gates →
+  `os.replace`, promoting only when the report is clean, the KB is on the new
+  build, and the staged model passes integrity, stamp, sha256, count and
+  dead-link checks. A grown encrypted count (15 chunks / 89 rows in 71139) is a
+  gap, never data: those rows are silence, not absence. It rides the existing
+  `wow-kb-refresh` tick and has a `--dry-run` CI gate; there is no new scheduler.
+  The same change moves `wow_read_build.py`'s no-op test from mtime to
+  `source_sha256` for all four inputs (the KB, the quest objectives, the entity
+  index and the quest facts): a re-copy resets mtimes and used to trigger a
+  spurious full rebuild, and the hash is the same question the promotion gate
+  asks.
+
 - **NPC pages (`/npc/<id>`, schema `npc-page`).** The other half of every drop
   and quest link: identity from `r_npcs` plus the KB's `npcs` row (level, title,
   elite flag, faction, friendly side, zone), loot and vendor stock read from

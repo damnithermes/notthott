@@ -1,0 +1,29 @@
+{
+  "product": "wowf",
+  "build": "1.60.1.71141",
+  "from": "the fixture shape of an export directory, not a client install",
+  "tables": [
+    "ItemSparse",
+    "Item",
+    "QuestXP"
+  ],
+  "notes": [
+    "ItemSparse: section 1: encrypted with TACT key 1C43CC2976172D0C (no key here); 137 records skipped",
+    "ItemSparse: section 2: encrypted with TACT key 39862674CB78D0CD (no key here); 1 records skipped",
+    "ItemSparse: section 3: encrypted with TACT key 42A3244EEEC79997 (no key here); 1 records skipped",
+    "ItemSparse: section 4: encrypted with TACT key 4A65D29877A83715 (no key here); 1 records skipped",
+    "ItemSparse: section 5: encrypted with TACT key 5699DB626E0CD467 (no key here); 1 records skipped",
+    "ItemSparse: section 6: encrypted with TACT key 630ED39C028F266B (no key here); 1 records skipped",
+    "ItemSparse: section 7: encrypted with TACT key A25F88CB0FDA1966 (no key here); 1 records skipped",
+    "ItemSparse: section 8: encrypted with TACT key B83B85D7FADE4F73 (no key here); 1 records skipped",
+    "ItemSparse: section 9: encrypted with TACT key C508E508FE8885A7 (no key here); 1 records skipped",
+    "ItemSparse: section 10: encrypted with TACT key CE85D44AAA89B1A5 (no key here); 1 records skipped",
+    "ItemSparse: section 11: encrypted with TACT key D14A84AAF3DFA283 (no key here); 1 records skipped",
+    "ItemSparse: section 12: encrypted with TACT key D731877A6452D7E6 (no key here); 1 records skipped",
+    "ItemSparse: section 13: encrypted with TACT key DA0E7785727A0A65 (no key here); 1 records skipped",
+    "ItemSparse: section 14: encrypted with TACT key DEFE949FF04343D4 (no key here); 1 records skipped",
+    "ItemSparse: section 15: encrypted with TACT key E7FB635D039786E5 (no key here); 1 records skipped",
+    "ItemSparse: section 16: encrypted with TACT key 0123456789ABCDEF (no key here); 1 records skipped",
+    "ItemSparse: BLTE chunks encrypted with TACT key(s) 1C43CC2976172D0C, 39862674CB78D0CD, 0123456789ABCDEF left zero-filled"
+  ]
+}
