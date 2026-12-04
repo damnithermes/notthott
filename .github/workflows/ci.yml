@@ -265,6 +265,18 @@ jobs:
           python testing/capability_gate.py --self-test
           python testing/capability_gate.py
 
+      # The design system is a document, and a document that nothing checks is
+      # already wrong. This gate recomputes the AA pairs, resolves every --bs-
+      # name against the pinned release (SKIP until it is vendored), proves every
+      # component is shipped with evidence or named as pending, and refuses a
+      # surface table that has drifted from view.SCHEMAS. Its self-test plants a
+      # typo'd variable, a failing pair, phantom evidence, a bare not-yet, a
+      # dropped surface row, a phantom schema and a bare !important.
+      - name: "Design system: tokens, contrast, components and the surface map"
+        run: |
+          python testing/design_gate.py --self-test
+          python testing/design_gate.py
+
       # Demand, not opinion: 62 real player questions, each with its source and
       # the path an answer has to travel. Integrity and path classification are
       # enforced here; the tier-1 retrieval score needs the gitignored read

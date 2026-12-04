@@ -160,6 +160,7 @@ gates do not run there, so a change that breaks them is not caught.
 | Auction planner | `auction_plan.py --self-test` | a plan that spends a reagent stack twice or sells past the book |
 | Auction report + stress | `testing/auction_stress.py` | a report that contradicts its own prices, a refusal that tracebacks, or an identity literal back in module code |
 | Chat read model | `testing/chat_gates.py` | a search that returns NULL names, a view schema with no blocks, or a drifting golden item page |
+| Design system | `testing/design_gate.py --self-test` and `testing/design_gate.py` | a `--bs-` name the pinned release does not have, a colour pair under its AA floor, a component with no implementation, a surface the router draws but the map lacks, or a bare `!important` in the site's CSS |
 | Timeline ledger | `python3 wow-timeline/tests/test_ledger.py` | a ledger that is not the bytes its inputs produce |
 | Issue links | `python3 testing/issue_links.py --self-test` and `python3 testing/issue_links.py` | a merged pull request that names no issue, or an open issue a merge references with nothing recorded on it since |
 | No hardcoded scope | `no_hardcode.py --self-test` and `no_hardcode.py` | a literal market/player value baked into a script |

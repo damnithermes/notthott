@@ -115,6 +115,10 @@ because a gate that cannot be shown to fail guards nothing.
   schema id and a route that answers with it.
 - `testing/chat_gates.py` — the site's contract: pages, search order, escaping,
   the upload's caps and refusal codes, and a byte-compared golden item page.
+- `testing/design_gate.py` — the design system's tables are true: every
+  documented `--bs-` name exists in the pinned release, every documented colour
+  pair clears its contrast floor when recomputed, every component is shipped or
+  named as pending, and the surface table agrees with the router.
 - `testing/docs_gate.py` — the site-first intent cannot drift back into a single
   operator's tool.
 - `testing/import_stress.py` — the importer survives mutated and malformed dumps,

@@ -11,6 +11,19 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The design system is a document with a gate under it.** `docs/design-system.md`
+  states the project map (module → surfaces → data source → gate), the five
+  ship-bar criteria with the way each is checked, the 2006 token set as
+  `--nt-` custom properties with a mapping table to Bootstrap's `--bs-`
+  variables, the nine-component contract, and the 1.0 growth set. It is checked
+  by `testing/design_gate.py`, whose five rules recompute every documented AA
+  pair, resolve every `--bs-` name against the pinned release (SKIP until it is
+  vendored), require each component to be shipped with evidence or named as
+  pending, prove the surface table and `view.SCHEMAS` agree in both directions,
+  and refuse a bare `!important` in the site's CSS. `lab/chat/FRAMEWORK.md`
+  records the framework ruling — Bootstrap's behaviour layer under a 2006 skin —
+  with the alternatives ruled out on the no-build-step rule and the Pico
+  measurement kept as the fallback record.
 - **Third-party code says what version it is.** `vendor/MANIFEST.json` now covers
   what this project ships instead of only what sits in `vendor/`: the addon fork
   under `wow-character/router/hermes-addon/` is entered with all 73 files hashed
