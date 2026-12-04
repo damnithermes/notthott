@@ -10,13 +10,24 @@ jobs:
     # nothing here builds an OS artifact, so a three-OS matrix promised support
     # with no consumer (#27). Portability to Windows or macOS is unsupported.
     name: pipeline
-    runs-on: ubuntu-latest
+    # Self-hosted: GitHub-hosted minutes on this private repo are exhausted and
+    # every job died at 2s on the billing notice. A self-hosted runner spends no
+    # included minutes. The labels are the runner's own; `notthott` keeps this
+    # repo's jobs off any future shared runner on the same host.
+    runs-on: [self-hosted, linux, x64, notthott]
+    # No GitHub ceiling applies here, and a hung job would hold the only worker.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      # No setup-python here: that action has no 3.12 build for Ubuntu 26.10 and
+      # refuses before it checks anything else. The runner is the development
+      # host, so the interpreter the gates were written against is the one on
+      # PATH; a missing one is a loud failure, not a silent downgrade.
+      - name: Python is on the runner
+        run: |
+          command -v python3 >/dev/null || { echo "python3 missing on this runner"; exit 1; }
+          python3 -V
 
       - name: Importer mutation suite
         run: python testing/import_stress.py
@@ -28,7 +39,10 @@ jobs:
       # the release a licence violation, which is a build failure.
       - name: Addon release gate (TOC, attribution, Lua parse)
         run: |
-          sudo apt-get install -y lua5.1
+          # lua5.1 is installed on the runner host. An apt-get here would block
+          # on a dpkg lock or prompt for a password instead of failing; a check
+          # either finds the binary or says so.
+          command -v lua5.1 >/dev/null || { echo "lua5.1 missing on this runner"; exit 1; }
           python testing/addon_release.py --self-test
           python testing/addon_release.py
           python testing/addon_release.py --contract
@@ -282,12 +296,18 @@ jobs:
   # or a cross-module router/ reach breaks this tree on Linux too.
   portability:
     name: portability (static)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, notthott]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      # No setup-python here: that action has no 3.12 build for Ubuntu 26.10 and
+      # refuses before it checks anything else. The runner is the development
+      # host, so the interpreter the gates were written against is the one on
+      # PATH; a missing one is a loud failure, not a silent downgrade.
+      - name: Python is on the runner
+        run: |
+          command -v python3 >/dev/null || { echo "python3 missing on this runner"; exit 1; }
+          python3 -V
       - name: self-test (every planted defect must be caught)
         run: python testing/portability.py --self-test
       - name: scan the tree
@@ -302,12 +322,18 @@ jobs:
   # cannot pass by finding nothing.
   vendor:
     name: vendor (no client art in version control)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, notthott]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      # No setup-python here: that action has no 3.12 build for Ubuntu 26.10 and
+      # refuses before it checks anything else. The runner is the development
+      # host, so the interpreter the gates were written against is the one on
+      # PATH; a missing one is a loud failure, not a silent downgrade.
+      - name: Python is on the runner
+        run: |
+          command -v python3 >/dev/null || { echo "python3 missing on this runner"; exit 1; }
+          python3 -V
       - name: self-test (planted art must be caught)
         run: python testing/vendor_gate.py --self-test
       - name: scan the tracked tree

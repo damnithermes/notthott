@@ -169,6 +169,20 @@ gates do not run there, so a change that breaks them is not caught.
 A new gate arrives with a canary that fails when the gate is blinded. A gate
 without a canary is decoration.
 
+### Where the pipeline runs
+
+`.github/workflows/ci.yml` runs on the self-hosted runner `notthott-host`, the
+machine that holds this checkout. GitHub-hosted minutes for this private
+repository are exhausted, and any minute past the included quota is billable;
+self-hosted minutes are not, so the pipeline has a home that costs nothing. The
+trade is worth naming: the runner is not a sandbox, and CI here is a **gate, not
+isolation**. A job that writes outside its workspace can reach the development
+tree, and any branch pushed by a collaborator runs arbitrary code on the host as
+the runner's user. That is acceptable only because the repository is private and
+the people who can push are the owner and the agent. It would not be acceptable
+on a public repository, and the workflow does not pretend otherwise. One runner
+means the three jobs serialise: a run queues behind the one before it.
+
 ## Vendoring
 
 Nothing is installed here, but not everything is written here. The site may

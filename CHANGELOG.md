@@ -710,6 +710,23 @@ reputation table (a state-contract change).
 
 ### Changed
 
+- **The pipeline runs on the self-hosted runner, because GitHub-hosted minutes
+  are spent.** Every workflow run on this repository, `main` included, failed in
+  two seconds with a billing notice — exhausted included minutes on a private
+  repository with no spending limit. All three jobs now ask for
+  `[self-hosted, linux, x64, notthott]`, which only `notthott-host` on this
+  machine satisfies, and self-hosted minutes are free on every plan. The addon
+  step's `sudo apt-get install -y lua5.1` became a `command -v` check: an `apt-get`
+  on an unattended runner can wait on a lock or a password prompt rather than
+  fail, and `lua5.1` is already installed. `actions/setup-python@v5` is gone for
+  the same reason it cannot work: it has no 3.12 build for Ubuntu 26.10 and
+  fails before any step runs, so the jobs use the host's own `python3` and prove
+  it exists instead of downloading one. Each job carries
+  `timeout-minutes: 30`, since GitHub's six-hour ceiling does not apply here and
+  a hung job would hold the only worker. `CONTRIBUTING.md` says what this buys
+  and what it does not: CI is a gate, not isolation, because the runner is the
+  development machine and a pushed branch executes on it as the runner's user.
+
 - The comment avatar is a `srcset`. `wow-chat/avatars.py` reads
   `<slug>@2x.png` beside `<slug>.png`, `comments.py` carries `avatar2x`,
   `render/html.py` emits the 2x candidate and `server.py` serves
