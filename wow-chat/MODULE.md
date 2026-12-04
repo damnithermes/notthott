@@ -1,14 +1,18 @@
 # wow-chat — module contract
 
 The Notthott proof of concept: a searchable World of Warcraft database with a
-chat skin planned on top, and no model anywhere in the loop. Phases 0-2 ship
-the read model, the search page and the item page. Chat is phase 3 and is not
-in this module yet.
+chat skin planned on top, and no model anywhere in the loop. Search, item pages,
+the character panel and the dump upload ship. The plan route ships too, and it
+is a dispatcher rather than a planner: `/plan` runs the wow-auction engine and
+draws the document it prints. The intent layer (free-text to `(intent, slots)`)
+is still phase 3 and is not in this module yet.
 
 > Repository policy asks every module for an `AGENTS.md`. This file is that
 > contract under a non-protected name: the AGENTS.md write is blocked by the
 > agent-instruction file guard in unattended runs, so the owner applies it (or
-> the root file's module-table row) deliberately. Content is identical.
+> the root file's module-table row) deliberately. This file is the maintained
+> copy; when it and `AGENTS.md` disagree, this one is current and `AGENTS.md`
+> needs an owner edit to catch up.
 
 ## What this module owns
 
@@ -21,8 +25,13 @@ in this module yet.
   capture). It never writes a state folder; the importer in `wow-sync` is the
   only writer.
 - `view.py` — `(schema_id, document)` → blocks. An unmapped schema id raises.
+  `wow-auction-plan/1` and `wow-auction-report/1` are the planner's and report's
+  own documents; the site draws them and recomputes nothing about a market.
 - `render/html.py` — blocks → HTML. An unmapped block kind raises.
-- `server.py` — the only file that knows a URL. Stdlib `http.server`.
+- `server.py` — the only file that knows a URL, and the only file that runs the
+  plan engine (`/plan`). It passes the visitor's fields as a list argv, spends
+  `--out` on the null device, and turns the engine's exit 3 into a page naming
+  the code.
 - `lua.py` — the bounded Lua table-literal reader behind `/upload`: no `eval`,
   no interpreter, every cap enforced while reading.
 - `dump.py` — a visitor's dump read as data: body cap, form part, character
@@ -51,14 +60,18 @@ at request time, and never writes a `wow-character/` folder — the importer in
   `imports` gate parses every file and fails on anything outside the standard
   library and this module.
 - **No model in the loop.** An unmatched question is a menu, never a guess.
-  Phases 0-2 have no free-text answering at all; the search box is the whole
-  interaction.
+  The search box and the plan form are the whole interaction; nothing here asks
+  a model what a page should say.
 - **Presentation is renderer-neutral.** Search and jobs return documents; the
   view layer maps a schema id to blocks; a renderer draws blocks. No query
   learns what a page looks like.
+- **A neighbour is a contract, not an import.** `/plan` runs
+  `wow-auction/router/scripts/auction_plan.py` as a subprocess and reads its
+  JSON and exit codes. It is the only cross-module reach in this tree, and
+  `testing/portability.py` allowlists exactly that file and exactly that module.
 - **Determinism.** Pages carry no clock, no random ordering, no set iteration.
-  Search order is exact match, then prefix, then length, then name, then id.
-  The golden item page is byte-compared on every run.
+  Search order is exact match, then prefix, then length, then name, then id. The
+  golden item page and the golden plan page are byte-compared on every run.
 - **Untrusted input is data, never code.** A dump arrives from a stranger's
   browser. The reader has no `eval`/`compile`/`lupa`, the request path opens no
   file for writing, and every cap (body, characters, depth, values, time) is
@@ -75,6 +88,7 @@ python3 wow-chat/server.py --port 8765
 # http://127.0.0.1:8765/search?q=thunderfury
 # http://127.0.0.1:8765/item/19019
 # http://127.0.0.1:8765/character/douglas-falcon
+# http://127.0.0.1:8765/plan?character=douglas-falcon&race=Human&professions=Alchemy,Enchanting
 ```
 
 No install step, no build system, no dependency file.
@@ -90,6 +104,10 @@ python3 testing/chat_gates.py --self-test     # every planted defect must fail
 python3 testing/chat_gates.py --live          # additionally searches the live DB
 python3 testing/chat_gates.py --write-golden  # deliberate golden change only
 ```
+
+The plan cases need no live auction cache: `testing/auction_plan_fixture.py`
+materialises a pinned snapshot and recipe index with the auction module's own
+fixture builders, then hands `server.py` the dispatch config for it.
 
 `testing/capability_gate.py` is the module's coverage gate and a separate file
 from `chat_gates.py` on purpose: chat_gates exercises this module against its

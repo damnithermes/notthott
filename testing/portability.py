@@ -12,7 +12,11 @@ What it refuses:
   * CRLF line endings in a committed guide, plan or evidence file, because the
     goldens are compared byte for byte
   * a module reaching into another module's router/ by path — the boundary rule
-    in AGENTS.md, which says a neighbour is reached through its contract
+    in AGENTS.md, which says a neighbour is reached through its contract. One
+    reach is named in `CROSS_MODULE_ALLOWED` below: `wow-chat/server.py` runs the
+    auction plan engine as a subprocess, because the same boundary forbids
+    importing it. The exception is written here, with its reason, rather than
+    split into path fragments in the module so the scan cannot see it.
 
 Exit 0 clean, 1 violations found.
 
@@ -44,6 +48,16 @@ MODULES = ("wow-sync", "wow-leveling", "wow-character", "wow-auction", "wow-assi
            "wow-chat")
 CROSS_MODULE = re.compile(
     r"""["'][^"']*?(wow-(?:sync|leveling|character|auction|assistant))/router/""")
+# (owner file) -> the neighbour modules it may name. One entry, one reason: the
+# site's plan route dispatches the engine as a subprocess, which the boundary
+# rule requires instead of an import, so the script path has to be somewhere.
+CROSS_MODULE_ALLOWED = {
+    "wow-chat/server.py": {"wow-auction"},
+}
+
+
+def _repo_relative(path, root):
+    return path.relative_to(root).as_posix()
 
 # A module may *invoke* a neighbour's documented CLI — AGENTS.md names "the
 # runner's JSON and exit codes" as the contract — but it may not read the
@@ -98,9 +112,11 @@ def check_module_boundaries(violations, root):
         text = path.read_text(encoding="utf-8")
         dispatch = (all(token in text for token in DISPATCH_TOKENS)
                     and not any(token in text for token in READER_TOKENS))
+        allowed = CROSS_MODULE_ALLOWED.get(_repo_relative(path, root), set())
         for lineno, line in enumerate(text.splitlines(), 1):
             found = CROSS_MODULE.search(line)
-            if found and found.group(1) != owner and not dispatch:
+            if found and found.group(1) != owner and not dispatch \
+                    and found.group(1) not in allowed:
                 violations.append(
                     f"{path.relative_to(root)}:{lineno}: reaches into {found.group(1)}/router")
 
@@ -177,6 +193,13 @@ def _self_test_tree(base):
     # the portability gate" would be true by not looking.
     plant("wow-chat/search.py",
           'STATE = "' + UNIX_HOME + 'operator/state"\n', "literal home path")
+    # 5. The one allowlisted reach is the plan dispatch, and the allowlist is by
+    # target: the same file naming a *different* module's router/ is still a
+    # violation, and the allowed line does not count as one.
+    plant("wow-chat/server.py",
+          'ENGINE = "wow-auction/router/scripts"\n'
+          'QUEUE = "wow-leveling/router/scripts/next.py"\n',
+          "reaches into wow-leveling/router")
 
     violations = run_checks(base)
     print(f"self-test: {len(violations)} violation(s) in the planted tree")

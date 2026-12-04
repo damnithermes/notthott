@@ -6,7 +6,11 @@ Routes are thin: each one builds a document, `view.py` maps it to blocks and
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import re
 import sqlite3
+import subprocess
 import sys
 from contextlib import closing
 from http import HTTPStatus
@@ -26,6 +30,20 @@ import lua
 
 MODULE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = MODULE_DIR / "static"
+
+# The plan engine lives in another module. This file reaches it the way the
+# repository allows: it runs the documented CLI and reads its JSON and exit
+# codes, because importing a neighbour's script is what the boundary forbids.
+# The path is one literal, and `testing/portability.py` allowlists exactly this
+# file and exactly this module (CROSS_MODULE_ALLOWED) — the exception is
+# reviewed where the rule lives, not hidden in a path built from fragments.
+AUCTION_SCRIPTS = MODULE_DIR.parent / "wow-auction/router/scripts"
+PLAN_SCRIPT = "auction_plan.py"
+REPORT_SCRIPT = "auction_report.py"
+PLAN_SCHEMA = "wow-auction-plan/1"
+REPORT_SCHEMA = "wow-auction-report/1"
+DISPATCH_TIMEOUT = 60.0
+BUDGET = re.compile(r"^[0-9]+(\.[0-9]+)?$")
 
 STATIC_TYPES = {
     "style.css": "text/css; charset=utf-8",
@@ -81,6 +99,180 @@ def _render(schema_id, document, fragment=False):
 
 def _missing(*paths):
     return not all(Path(path).is_file() for path in paths)
+
+
+# ------------------------------------------------------------- plan dispatch
+
+class Auction(NamedTuple):
+    """How this server reaches the plan engine, and the market it prices.
+
+    None of this is a URL. The settings file is the market the site offers (the
+    visitor never picks a house), `now` exists so a gate can replay a pinned
+    snapshot, and `env` carries a relocated data root for the fixture tree.
+    """
+
+    scripts: Path
+    settings: Path | None = None
+    now: str | None = None
+    max_age_minutes: float | None = None
+    env: dict | None = None
+    timeout: float = DISPATCH_TIMEOUT
+
+
+def default_auction():
+    return Auction(scripts=AUCTION_SCRIPTS)
+
+
+def auction_command(script, argv, auction):
+    """The exact argv of one engine call: a list, never a shell string.
+
+    `--out` names the null device deliberately. The engine writes its document
+    to a file as well as to stdout, and a request must write nothing, so the
+    file half of that contract is spent nowhere.
+    """
+    return [sys.executable, str(Path(auction.scripts) / script),
+            "--json", "--out", os.devnull, *argv]
+
+
+def auction_call(script, argv, auction):
+    """Run one engine call with the server's environment, never a shell."""
+    env = dict(os.environ)
+    env.update(auction.env or {})
+    return subprocess.run(auction_command(script, argv, auction),
+                          capture_output=True, text=True, check=False,
+                          timeout=auction.timeout, env=env)
+
+
+def _first(query, name):
+    for value in query.get(name) or []:
+        if value and value.strip():
+            return value.strip()
+    return ""
+
+
+def _professions(query):
+    names = []
+    for value in query.get("professions") or []:
+        names.extend(part.strip() for part in value.split(",") if part.strip())
+    return names
+
+
+def auction_argv(query, auction):
+    """Visitor inputs -> engine argv, or the refusal document that stops them.
+
+    Every value travels as one `--flag=value` token, so a visitor's string can
+    never be read as a flag. The values themselves are validated by the settings
+    layer (`bad_character`, `unknown_profession`, `unknown_race`,
+    `faction_race_conflict`, ...): nothing about a market is re-derived here.
+
+    Three inputs are checked before dispatch. A budget that is not a number, a
+    profession name that would be read as an option (the engine takes
+    `--professions NAME...`, so a leading `-` is argv, not vocabulary), and a
+    visitor input the committed defaults would otherwise answer for: the engine
+    is never asked to price the operator's character for a stranger. argparse
+    would answer all three with exit 2 and a usage dump, which is not a named
+    refusal.
+    """
+    character = _first(query, "character")
+    professions = _professions(query)
+    faction = _first(query, "faction")
+    race = _first(query, "race")
+    missing = [name for name, value in (("character", character),
+                                        ("professions", professions)) if not value]
+    if not (faction or race):
+        missing.append("faction or race")
+    if missing:
+        return None, {
+            "ok": False,
+            "refused": "settings_incomplete",
+            "detail": ("the request supplied no " + ", ".join(missing)
+                       + "; a character, its professions and its faction or race "
+                       "describe the visitor, and the server never fills them "
+                       "from the committed defaults"),
+        }
+    budget = _first(query, "budget_g")
+    if budget and not BUDGET.match(budget):
+        return None, {
+            "ok": False,
+            "refused": "settings_shape",
+            "detail": f"budget_g must be a number of gold, got {budget!r}",
+        }
+    if any(name.startswith("-") for name in professions):
+        return None, {
+            "ok": False,
+            "refused": "settings_shape",
+            "detail": "a profession name may not begin with '-': the engine "
+                      "would read it as an option rather than a profession",
+        }
+
+    argv = [f"--character={character}", "--professions", *professions]
+    for flag, value in (("--faction", faction), ("--race", race),
+                        ("--realm", _first(query, "realm")),
+                        ("--budget-g", budget)):
+        if value:
+            argv.append(f"{flag}={value}")
+    if auction.settings:
+        argv.extend(["--settings", str(auction.settings)])
+    if auction.now:
+        argv.extend(["--now", auction.now])
+    if auction.max_age_minutes is not None:
+        argv.extend(["--max-age-minutes", f"{auction.max_age_minutes:g}"])
+    return argv, None
+
+
+def _json_object(text):
+    try:
+        document = json.loads(text)
+    except (TypeError, ValueError):
+        return None
+    return document if isinstance(document, dict) else None
+
+
+def _engine_failed(script, detail):
+    """A failed dispatch is a page, never a stack trace in the browser.
+
+    The engine's stderr goes to this host's log, where an operator can read it.
+    It does not go on the page: a visitor gets the state of the request, not the
+    planner's internals.
+    """
+    sys.stderr.write(f"notthott: {script} failed: {detail}\n")
+    return unavailable_response(
+        "plan engine",
+        "The plan engine could not answer this request. Nothing is priced here "
+        "rather than showing a stale or guessed plan.")
+
+
+def plan_response(query, auction, script=None, schema=None):
+    """`/plan`: dispatch the engine and draw what it answered."""
+    script = script or PLAN_SCRIPT
+    schema = schema or PLAN_SCHEMA
+    argv, refusal = auction_argv(query, auction)
+    if refusal is not None:
+        return _html(HTTPStatus.CONFLICT, _render(schema, refusal))
+    try:
+        completed = auction_call(script, argv, auction)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return _engine_failed(script, f"{type(exc).__name__}: {exc}")
+    document = _json_object(completed.stdout)
+    if completed.returncode == 3 and document and document.get("refused"):
+        # The runner's named refusal, rendered as a page in its own vocabulary.
+        return _html(HTTPStatus.CONFLICT, _render(schema, document))
+    if completed.returncode != 0:
+        return _engine_failed(
+            script, f"exit {completed.returncode}: "
+                    + completed.stderr.strip()[-400:])
+    if document is None or document.get("schema") != schema:
+        return _engine_failed(
+            script, "answered something that is not " + schema)
+    return _html(HTTPStatus.OK, _render(schema, document))
+
+
+def report_response(query, auction):
+    return plan_response(query, auction, REPORT_SCRIPT, REPORT_SCHEMA)
+
+
+def _wants_report(query):
+    return _first(query, "report").lower() in ("1", "true", "yes", "on")
 
 
 def search_response(term, read_db, kb_db):
@@ -154,10 +346,10 @@ def upload_response(body, content_type=""):
     return document_response(dump.plan(body, content_type))
 
 
-def unavailable_response(kind="read model"):
+def unavailable_response(kind="read model", notice=None):
     document = {
         "what": kind,
-        "notice": "The read model is unavailable on this host.",
+        "notice": notice or "The read model is unavailable on this host.",
         "counts": {},
         "built_at": "",
     }
@@ -271,7 +463,7 @@ def _parse_item_id(raw):
 
 
 def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
-           body=b"", content_type=""):
+           body=b"", content_type="", auction=None):
     if path in ("", "/"):
         return search_response("", read_db, kb_db)
     if path == "/search":
@@ -279,6 +471,13 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         return search_response(terms[0], read_db, kb_db)
     if path == "/healthz":
         return _plain(HTTPStatus.OK, "ok\n")
+    if path == "/plan":
+        # One route, two documents: the plan a visitor acts on, and the report
+        # that carries its verdict for an agent. Neither needs either database.
+        auction = auction or default_auction()
+        if _wants_report(query):
+            return report_response(query, auction)
+        return plan_response(query, auction)
     if path == "/upload":
         # No database, no state folder: the dump is the whole request.
         if method == "POST":
@@ -333,11 +532,11 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
 
 
 def respond(path, query, read_db, kb_db, character_dir=None, *, method="GET",
-            body=b"", content_type=""):
+            body=b"", content_type="", auction=None):
     """Route a request to a Response. Raises nothing a client should see."""
     try:
         return _route(path, query, Path(read_db), Path(kb_db), character_dir,
-                      method, body, content_type)
+                      method, body, content_type, auction)
     except FileNotFoundError:
         return unavailable_response("database")
     except sqlite3.Error:
@@ -350,6 +549,7 @@ class NotthottServer(ThreadingHTTPServer):
     read_db: str
     kb_db: str
     character_dir: str
+    auction: Auction
     quiet: bool
     daemon_threads = True
 
@@ -390,7 +590,8 @@ class Handler(BaseHTTPRequestHandler):
                            or self.headers.get("Transfer-Encoding"))
         try:
             response = respond(parsed.path, parse_qs(parsed.query, keep_blank_values=True),
-                               config.read_db, config.kb_db, config.character_dir)
+                               config.read_db, config.kb_db, config.character_dir,
+                               auction=config.auction)
         except Exception as exc:  # no traceback to the client
             self.log_message("internal error: %s: %s", type(exc).__name__, exc)
             response = unavailable_response("page")
@@ -452,12 +653,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def make_server(host="127.0.0.1", port=8765, read_db=None, kb_db=None, quiet=False,
-                character_dir=None):
+                character_dir=None, auction=None):
     default_read, default_kb = search.default_paths()
     server = NotthottServer((host, port), Handler)
     server.read_db = str(read_db or default_read)
     server.kb_db = str(kb_db or default_kb)
     server.character_dir = str(character_dir or character.default_root())
+    server.auction = auction or default_auction()
     server.quiet = quiet
     return server
 
@@ -473,9 +675,14 @@ def main(argv=None):
                         help="wow_forever.db (item detail and sources)")
     parser.add_argument("--character-dir", default=str(character.default_root()),
                         help="wow-character/ state folders (character pages)")
+    parser.add_argument("--auction-settings", default=None,
+                        help="auction settings JSON for /plan (default: the "
+                             "committed wow-auction defaults)")
     args = parser.parse_args(argv)
+    auction = default_auction()._replace(
+        settings=Path(args.auction_settings) if args.auction_settings else None)
     server = make_server(args.host, args.port, args.read_db, args.db,
-                         character_dir=args.character_dir)
+                         character_dir=args.character_dir, auction=auction)
     host, port = server.server_address[:2]
     print(f"Notthott on http://{host}:{port} (read model: {args.read_db})")
     try:

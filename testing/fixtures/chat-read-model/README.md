@@ -10,6 +10,11 @@ committed pair:
   `item_sources`).
 - `golden/item-868.html` — the frozen item page. A byte diff means the item
   page changed; that is a reviewed change, not a refresh.
+- `golden/plan-canary.html` — the frozen `/plan` page. Its document comes from
+  the *auction* fixtures (`testing/fixtures/auction-report/`), materialised into
+  a temp cache by `testing/auction_plan_fixture.py` with `--now` pinned ten
+  minutes after the snapshot stamp, which is what makes the age on the page a
+  constant. A diff means the plan page (or the planner's document) changed.
 - `build.py` — rebuilds `read.db` with the same rows.
 
 Rows are synthetic but shaped like production. They deliberately include one

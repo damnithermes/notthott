@@ -38,6 +38,18 @@ What this refuses:
                      wow-character/ and the module is identical across requests
   upload-no-exec     no file under wow-chat — or the importer's reader — reaches
                      for eval/exec/compile/lupa; a dump is parsed as data only
+  plan-page          /plan dispatches the real planner, renders the plan lines,
+                     the book share, the snapshot age and the one-market caveat
+  plan-golden        /plan is byte-identical to the frozen plan page
+  plan-refusals      every named engine refusal is a page: the code from
+                     AH-CONTRACT.md, a 409, no traceback, no guessed plan
+  plan-report        /plan?report=1 renders the report's headline and the
+                     report's own `as_of`, not the plan's snapshot block
+  plan-crash         a planner that dies with a traceback on stderr is a 503
+                     page: no traceback and none of the engine's internals
+  plan-readonly      the dispatch is a list with --out on the null device, the
+                     data root is unchanged across requests, and both wow-chat
+                     connections are PRAGMA query_only
   tooltip            the tooltip endpoint is a fragment; the item page is not
   leveling-route     a level alone reaches the route page; no other character's
                      quest log is borrowed to fill the open-quests half
@@ -101,13 +113,17 @@ IMPORTER = ROOT / "wow-sync" / "router" / "scripts" / "wow_character_sync.py"
 GOLDEN_ITEM = 868
 GOLDEN_LEVELING = "leveling-48-alliance.html"
 ORDERING_ITEM = 4242
+PLAN_GOLDEN = "plan-canary.html"
 EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip",
                     "character-page", "dump-plan", "leveling-plan",
-                    "quest-endpoints", "not-found", "unavailable")
+                    "quest-endpoints", "wow-auction-plan/1",
+                    "wow-auction-report/1", "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
+
+import auction_plan_fixture as plan_fixture  # noqa: E402  (testing/ harness)
 
 
 class CaseFailure(Exception):
@@ -148,7 +164,7 @@ def _get(port, path):
 class Context:
     def __init__(self, module_dir, fixture, server, view, search, html,
                  character_fixture=None, character=None, dump=None, lua=None,
-                 dump_fixture=None):
+                 dump_fixture=None, auction=None):
         self.module_dir = module_dir
         self.fixture = fixture
         self.read_db = fixture / "read.db"
@@ -161,6 +177,7 @@ class Context:
         self.dump = dump
         self.lua = lua
         self.dump_fixture = Path(dump_fixture or DEFAULT_DUMP_FIXTURE)
+        self.auction = auction
 
 
 # ---------------------------------------------------------------- search
@@ -806,15 +823,18 @@ def case_upload_no_writes(ctx):
 def case_upload_no_exec(ctx):
     """A dump is data: no reader may reach for eval, an interpreter or lupa.
 
-    The worker sandbox is the test. A dump reader may not start a process; the
-    single exception is `leveling.py`, which runs the `wow-leveling` CLIs the
-    site is built to dispatch — as argv, never through a shell. The importer
-    shells out only to fetch an armory page, never to read a dump, so it is held
-    to the eval/exec/lupa rule and nothing wider.
+    The worker sandbox is the test. `wow-chat` starts a process only to dispatch
+    a neighbour's documented CLI, never to interpret a dump: `server.py` runs the
+    auction plan engine and `leveling.py` runs the `wow-leveling` CLIs the site
+    is built for, both as argv and never through a shell. Every other file in the
+    module starts none. The importer shells out only to fetch an armory page,
+    never to read a dump, so it is held to the eval/exec/lupa rule and nothing
+    wider.
     """
     forbidden_calls = {"eval", "exec", "compile", "__import__"}
     interpreter_needles = ("loadstring", "dofile", "import lupa", "from lupa")
-    dispatch_module = "leveling.py"
+    subprocess_callers = {"server.py", "leveling.py"}
+    shell_needles = ("shell=True", "Popen(", "os.system", "os.popen")
     violations = []
     targets = [(path, True) for path in sorted(Path(ctx.module_dir).rglob("*.py"))]
     targets.append((IMPORTER, False))
@@ -840,16 +860,19 @@ def case_upload_no_exec(ctx):
                     if root == "lupa":
                         violations.append(f"{path.name}:{node.lineno}: imports lupa")
                     elif is_site and root == "subprocess" \
-                            and path.name != dispatch_module:
+                            and path.name not in subprocess_callers:
                         violations.append(f"{path.name}:{node.lineno}: imports subprocess")
-        if path.name == dispatch_module and "shell=True" in source:
-            violations.append(f"{path.name}: starts a process through a shell")
+        if is_site and path.name in subprocess_callers:
+            for needle in shell_needles:
+                if needle in source:
+                    violations.append(f"{path.name}: contains {needle!r}")
         for needle in interpreter_needles:
             if needle in source:
                 violations.append(f"{path.name}: contains {needle!r}")
     if violations:
         _fail("upload-no-exec",
-              "no eval/exec/interpreter in the readers: a dump is parsed as data",
+              "no eval/exec/interpreter in the readers, and no shell string in "
+              "the one file that starts a process",
               "; ".join(violations))
 
 
@@ -899,6 +922,218 @@ def case_character_reputation_file(ctx):
                   "Honored sorted before Friendly")
 
 
+# ------------------------------------------------------------------- plan
+
+def _plan_response(ctx, path="/plan", query=None, auction=None, read_db=None):
+    response = ctx.server.respond(path, query or plan_fixture.visitor_query(),
+                                  read_db or ctx.read_db, read_db or ctx.read_db,
+                                  auction=auction or ctx.auction)
+    return response.status, response.body.decode("utf-8")
+
+
+def case_plan_page(ctx):
+    """A visitor's /plan renders the engine's own document, age and caveat included."""
+    status, text = _plan_response(ctx)
+    if status != 200:
+        _fail("plan-page", "200 for a valid visitor", f"{status} {text[:600]}")
+    for needle in ("Purse plan", "canary-player", "Troll", "Alchemy",
+                   "Canary Potion", "Widget", "Hollow Gem",
+                   "Recipe", "Crafts", "Book share",
+                   "2 of 10 units (20%)", "8s 40c", "82s 75c", "74s 35c",
+                   "885% on spend", "What the plan buys", "The recipes screened",
+                   "One market, one book", "10 minutes old"):
+        if needle not in text:
+            _fail("plan-page", f"{needle!r} on the plan page", text[:1500])
+    # The snapshot's age, not the request's: a page that dates the plan with the
+    # clock would call a stale book current.
+    if "20261203T000000Z" not in text:
+        _fail("plan-page", "the snapshot's own retrieved_at", text[:1200])
+    for leak in ("Traceback", "None"):
+        if leak in text:
+            _fail("plan-page", f"no {leak!r} on the page", "the page leaked it")
+    # Determinism: the same inputs render the same bytes.
+    _, again = _plan_response(ctx)
+    if again != text:
+        _fail("plan-page", "a byte-identical second render", "the page changed")
+    # The plan needs the auction cache, never either wow-chat database.
+    missing = ctx.fixture / "no-such-read-model.db"
+    status, trade = _plan_response(ctx, read_db=missing)
+    if status != 200:
+        _fail("plan-page", "200 with neither wow-chat database",
+              f"{status} {trade[:300]}")
+    if missing.exists():
+        _fail("plan-page", "a missing database stays missing",
+              "the plan route created it")
+    # A form serialises checkbox professions as one comma-joined value. The
+    # dispatch splits it into separate argv tokens: `--professions=A,B` would
+    # reach the settings layer as a single name and refuse `unknown_profession`.
+    status, two = _plan_response(ctx, query=plan_fixture.visitor_query(
+        professions="Alchemy,Enchanting"))
+    if status != 200 or "Canary Potion" not in two:
+        _fail("plan-page", "200 for two comma-joined professions",
+              f"{status} {two[:400]}")
+
+
+def case_plan_golden(ctx):
+    status, text = _plan_response(ctx)
+    if status != 200:
+        _fail("plan-golden", "200 for the golden plan", f"{status} {text[:300]}")
+    golden_path = ctx.fixture / "golden" / PLAN_GOLDEN
+    if not golden_path.is_file():
+        _fail("plan-golden", f"a frozen page at {golden_path.name}", "missing")
+    body = text.encode("utf-8")
+    expected = golden_path.read_bytes()
+    if body != expected:
+        _fail("plan-golden",
+              f"sha256 {sha256(expected)} ({len(expected)} bytes)",
+              f"sha256 {sha256(body)} ({len(body)} bytes)", _artifact(body))
+
+
+def _plan_refusal_cases():
+    """(label, query, expected code, auction) — one case per named refusal."""
+    seconds = plan_fixture.visitor_query
+    return [
+        ("a request with no character", seconds(character=None),
+         "settings_incomplete", None),
+        ("a display name where a slug belongs",
+         seconds(character="Not A Slug"), "bad_character", None),
+        ("a profession outside the vocabulary",
+         seconds(professions="Basketweaving"), "unknown_profession", None),
+        ("a race this world does not have",
+         seconds(race="Pandaren"), "unknown_race", None),
+        ("a race and a faction that disagree",
+         seconds(race="Human", faction="Horde"), "faction_race_conflict", None),
+        ("a race that cannot shop this house",
+         seconds(race="Human"), "market_mismatch", None),
+        ("a character the snapshot never cached",
+         seconds(character="nobody-here"), "no_player_snapshot", None),
+        ("a realm the snapshot was not written for",
+         seconds(realm="Elsewhere"), "unknown_realm", None),
+        ("a budget that is not a number of gold",
+         seconds(budget_g="lots"), "settings_shape", None),
+        ("a profession name that looks like an option",
+         seconds(professions="--scope"), "settings_shape", None),
+        ("a snapshot past the freshness bound", seconds(), "stale_snapshot", "stale"),
+        ("an auction cache that was never written", seconds(),
+         "missing_snapshot", "missing"),
+    ]
+
+
+def case_plan_refusals(ctx):
+    """Every refusal is a page naming the engine's code, never a stack trace."""
+    for label, query, code, auction in _plan_refusal_cases():
+        if auction == "stale":
+            auction = plan_fixture.build(ctx.server, now=plan_fixture.STALE_NOW)
+        elif auction == "missing":
+            auction = plan_fixture.build(ctx.server, cache=False)
+        status, text = _plan_response(ctx, query=query, auction=auction)
+        if status != 409:
+            _fail("plan-refusals", f"409 for {label}", f"{status} {text[:400]}")
+        if f'data-refusal="{code}"' not in text:
+            _fail("plan-refusals", f"{code} rendered for {label}", text[:700])
+        if f"Refused: {code}" not in text:
+            _fail("plan-refusals", f"{code} named in the page text for {label}",
+                  text[:700])
+        if "Traceback" in text:
+            _fail("plan-refusals", f"no traceback for {label}", "a traceback reached the page")
+        if "<table" in text:
+            _fail("plan-refusals", f"no plan table for {label}",
+                  "a refused request rendered a plan")
+
+
+def case_plan_report(ctx):
+    """`/plan?report=1` draws the report, whose age is the report's own `as_of`."""
+    query = plan_fixture.visitor_query(report="1")
+    status, text = _plan_response(ctx, query=query)
+    if status != 200:
+        _fail("plan-report", "200 for a valid visitor", f"{status} {text[:600]}")
+    for needle in ("Plan report", "Verdict", "There is a plan: 2 crafts",
+                   "Headline numbers", "885% on spend", "10 minutes old",
+                   "One market, one book"):
+        if needle not in text:
+            _fail("plan-report", f"{needle!r} on the report page", text[:1200])
+    # The age comes from `as_of`, not from the plan's snapshot block: tamper
+    # with as_of alone and the page must follow it.
+    document = plan_fixture.document(ctx.server, ctx.auction,
+                                     ctx.server.REPORT_SCRIPT)
+    if document.get("schema") != ctx.server.REPORT_SCHEMA:
+        _fail("plan-report", "a wow-auction-report/1 document",
+              f"{document.get('schema')!r}")
+    document["as_of"]["retrieved_at"] = "20260101T000000Z"
+    page = ctx.html.render(ctx.view.blocks(ctx.server.REPORT_SCHEMA, document))
+    if "20260101T000000Z" not in page:
+        _fail("plan-report", "the page dates the report from as_of",
+              page[:1200])
+    if "20261203T000000Z" in page:
+        _fail("plan-report", "as_of wins over the plan's snapshot block",
+              "the page read the snapshot, not as_of")
+
+
+def case_plan_crash(ctx):
+    """A planner that dies is a 503 page; its traceback stays in the log."""
+    with tempfile.TemporaryDirectory(prefix="chat-gates-crash-") as tmp:
+        scripts = Path(tmp)
+        for name in (ctx.server.PLAN_SCRIPT, ctx.server.REPORT_SCRIPT):
+            (scripts / name).write_text("raise RuntimeError('planner-boom')\n",
+                                        encoding="utf-8", newline="")
+        auction = ctx.auction._replace(scripts=scripts)
+        status, text = _plan_response(ctx, auction=auction)
+        report_status, report_text = _plan_response(
+            ctx, query=plan_fixture.visitor_query(report="1"), auction=auction)
+    for label, code, page in (("plan", status, text), ("report", report_status, report_text)):
+        if code != 503:
+            _fail("plan-crash", f"503 when the planner dies ({label})",
+                  f"{code} {page[:400]}")
+        for leak in ("Traceback", "RuntimeError", "planner-boom"):
+            if leak in page:
+                _fail("plan-crash",
+                      f"no {leak!r} from the engine's stderr on the {label} page",
+                      page[:600])
+        if "could not answer" not in page:
+            _fail("plan-crash", f"a page that says the engine could not answer ({label})",
+                  page[:600])
+
+
+def case_plan_readonly(ctx):
+    """A request writes nothing, and the dispatch is a list, never a shell line."""
+    argv, refusal = ctx.server.auction_argv(plan_fixture.visitor_query(), ctx.auction)
+    if refusal is not None:
+        _fail("plan-readonly", "an argv for a valid visitor", repr(refusal))
+    if not isinstance(argv, list) or not all(isinstance(part, str) for part in argv):
+        _fail("plan-readonly", "argv as a list of strings", repr(argv))
+    command = ctx.server.auction_command(ctx.server.PLAN_SCRIPT, argv, ctx.auction)
+    if not isinstance(command, list):
+        _fail("plan-readonly", "the command is a list, never a shell string",
+              type(command).__name__)
+    if "--out" not in command:
+        _fail("plan-readonly", "the engine is told where to write", command)
+    if command[command.index("--out") + 1] != os.devnull:
+        _fail("plan-readonly",
+              f"--out spent on {os.devnull}, so a request writes no file",
+              command[command.index("--out") + 1])
+    root = Path((ctx.auction.env or {}).get("NOTTHOTT_HOME") or ctx.fixture)
+    before = _tree_digest(root)
+    _plan_response(ctx)
+    _plan_response(ctx, query=plan_fixture.visitor_query(report="1"))
+    after = _tree_digest(root)
+    if before != after:
+        changed = sorted(set(before) ^ set(after)) or [
+            name for name in before if before[name] != after.get(name)]
+        _fail("plan-readonly", "the data root unchanged across requests",
+              f"changed: {changed[:4]}")
+    for path in (ctx.read_db, ctx.search.default_paths()[0]):
+        if not Path(path).is_file():
+            continue
+        conn = ctx.search.connect(path)
+        try:
+            mode = conn.execute("PRAGMA query_only").fetchone()[0]
+        finally:
+            conn.close()
+        if mode != 1:
+            _fail("plan-readonly", f"PRAGMA query_only on {Path(path).name}",
+                  f"query_only={mode}")
+
+
 def case_view_completeness(ctx):
     for schema in EXPECTED_SCHEMAS:
         if schema not in ctx.view.SCHEMAS:
@@ -930,13 +1165,22 @@ def case_view_completeness(ctx):
                             "refusals": [{"code": "ids_required",
                                           "text": "no ids", "detail": ""}],
                             "counts": {}, "built_at": ""},
+        "wow-auction-plan/1": plan_fixture.document(ctx.server, ctx.auction),
+        "wow-auction-report/1": plan_fixture.document(
+            ctx.server, ctx.auction, ctx.server.REPORT_SCRIPT),
         "not-found": {"what": "item", "id": 999999, "counts": counts,
                       "built_at": ""},
         "unavailable": {"notice": "gone", "counts": {}, "built_at": ""},
     }
+    # The refusal shape shares the plan schema, so it is rendered here too: a
+    # document with ok=False must still be a page, not an exception. This is the
+    # engine's own refusal, produced by dispatching a request it will not take.
+    documents["wow-auction-plan/1 (refused)"] = plan_fixture.document(
+        ctx.server, ctx.auction,
+        query=plan_fixture.visitor_query(character="Not A Slug"))
     for schema, document in documents.items():
         try:
-            blocks = ctx.view.blocks(schema, document)
+            blocks = ctx.view.blocks(schema.split(" ")[0], document)
             rendered = ctx.html.render(blocks,
                                        fragment=(schema == "item-tooltip"))
         except Exception as exc:
@@ -1352,6 +1596,12 @@ CASES = (
     ("character-slug", case_character_slug),
     ("character-reputation", case_character_reputation),
     ("character-reputation-file", case_character_reputation_file),
+    ("plan-page", case_plan_page),
+    ("plan-golden", case_plan_golden),
+    ("plan-refusals", case_plan_refusals),
+    ("plan-report", case_plan_report),
+    ("plan-crash", case_plan_crash),
+    ("plan-readonly", case_plan_readonly),
     ("upload-plan", case_upload_plan),
     ("upload-refusals", case_upload_refusals),
     ("upload-bounds", case_upload_bounds),
@@ -1420,9 +1670,13 @@ def load_context(module_dir, fixture, character_fixture=None):
     import view  # noqa: E402
     import search  # noqa: E402
     from render import html as html_render  # noqa: E402
+    # The plan cases dispatch the real engine over a pinned fixture market. It
+    # is built once per process: the document is deterministic, so one build
+    # serves every case.
+    auction = plan_fixture.build(server)
     return Context(module_dir, fixture, server, view, search, html_render,
                    character_fixture=character_fixture, character=character,
-                   dump=dump, lua=lua)
+                   dump=dump, lua=lua, auction=auction)
 
 
 def write_golden(ctx):
@@ -1448,6 +1702,16 @@ def write_golden(ctx):
     path = golden_dir / GOLDEN_LEVELING
     path.write_bytes(body)
     print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
+    # The auction plan golden renders the pinned auction snapshot, never the
+    # operator's own market.
+    response = ctx.server.respond("/plan", plan_fixture.visitor_query(),
+                                  ctx.read_db, ctx.read_db, auction=ctx.auction)
+    if response.status != 200:
+        print(f"FAIL write-golden: plan status {response.status}")
+        return 1
+    path = golden_dir / PLAN_GOLDEN
+    path.write_bytes(response.body)
+    print(f"wrote {path} ({len(response.body)} bytes, sha256 {sha256(response.body)})")
     return 0
 
 
@@ -1479,13 +1743,16 @@ def fingerprint(ctx):
     fixture_sha = sha256(ctx.read_db.read_bytes()) if ctx.read_db.is_file() else "missing"
     golden = ctx.fixture / "golden" / f"item-{GOLDEN_ITEM}.html"
     golden_sha = sha256(golden.read_bytes()) if golden.is_file() else "missing"
+    plan_golden = ctx.fixture / "golden" / PLAN_GOLDEN
+    plan_sha = sha256(plan_golden.read_bytes()) if plan_golden.is_file() else "missing"
     try:
         commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                                 capture_output=True, text=True, check=False).stdout.strip()
     except OSError:
         commit = "no-git"
     print(f"fingerprint: commit {commit or 'no-git'} · read model {fixture_sha} · "
-          f"golden {golden_sha} · python {sys.version.split()[0]}")
+          f"golden {golden_sha} · plan golden {plan_sha} · "
+          f"python {sys.version.split()[0]}")
 
 
 def run_gate(module_dir, fixture, only):
@@ -1704,6 +1971,37 @@ def self_test(module_dir, fixture, character_fixture=None):
         print(f"  executed: {canaries}")
         print(f"  declared: {list(CANARY_LABELS)}")
         failures += 1
+
+        # 12. Drop the plan schema from the map: /plan must stop rendering and
+        # the case must go red. This is the "unmapped schema id" defect — the
+        # page cannot fall back to a raw JSON dump or a generic block.
+        module_copy = tmp / "module-noplanschema"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    "wow-auction-plan/1": auction_plan_page,\n', "")
+        code, output = _run_child(module_copy, fixture, "plan-page")
+        failures += expect_red("plan-schema canary", code, output, "plan-page")
+
+        # 13. Put the engine's stderr on the page: the crash case must go red,
+        # because the visitor would then be reading a traceback.
+        module_copy = tmp / "module-leaktrace"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py",
+               '        "The plan engine could not answer this request. Nothing is priced here "\n'
+               '        "rather than showing a stale or guessed plan.")',
+               '        "The plan engine could not answer this request: " + detail)')
+        code, output = _run_child(module_copy, fixture, "plan-crash")
+        failures += expect_red("traceback canary", code, output, "plan-crash")
+
+        # 14. Let the engine write its document file: the read-only case must go
+        # red, because a request would then have a side effect.
+        module_copy = tmp / "module-writesout"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py",
+               '"--json", "--out", os.devnull, *argv]',
+               '"--json", "--out", os.path.join(os.getcwd(), "plan.json"), *argv]')
+        code, output = _run_child(module_copy, fixture, "plan-readonly")
+        failures += expect_red("plan-no-write canary", code, output, "plan-readonly")
 
     if failures:
         print(f"FAIL self-test: {failures} canary/canaries not caught")

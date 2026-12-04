@@ -695,6 +695,307 @@ def dump_plan(document):
     return blocks
 
 
+AUCTION_CAVEAT = (
+    "One market, one book: this figure is one auction house's snapshot priced "
+    "against one character's known recipes. It is not a cross-market or "
+    "cross-character number — another house is another book, and another "
+    "character is another recipe set. It is a snapshot, not a live auction: the "
+    "age above is the age of the prices, not when the page was drawn."
+)
+
+EMPTY_REASONS = {
+    "no_known_recipe_is_priced": "none of the character's known recipes in scope "
+                                 "has a priced output",
+    "no_candidate_fits_budget_and_depth": "no craft fits the purse and the "
+                                          "reagent depth the book shows",
+    "no_candidate_is_profitable": "no craft clears the auction cut at the "
+                                  "snapshot's prices",
+}
+
+
+def _auction_money(copper):
+    """Copper as gold/silver/copper; a negative total keeps its sign."""
+    if copper is None:
+        return ""
+    copper = int(copper)
+    if copper < 0:
+        return "-" + money(-copper)
+    return money(copper)
+
+
+def _age_text(seconds):
+    if seconds is None:
+        return ""
+    seconds = int(seconds)
+    if seconds < 90:
+        return f"{seconds} seconds"
+    minutes = seconds / 60
+    if minutes < 90:
+        return f"{minutes:.0f} minutes"
+    return f"{minutes / 60:.1f} hours"
+
+
+def _auction_market_line(scope):
+    market = scope.get("market") or {}
+    ruleset = market.get("ruleset_name") or (
+        f"ruleset {market['ruleset']}" if market.get("ruleset") else "")
+    bits = [market.get("faction") or "", ruleset,
+            f"house {market['house']}" if market.get("house") else "",
+            market.get("region") or "", market.get("realm") or ""]
+    line = " · ".join(bit for bit in bits if bit)
+    cut = scope.get("cut")
+    if isinstance(cut, (int, float)):
+        line += f" · {round(cut * 100)}% auction cut"
+    return line
+
+
+def _auction_player_line(scope):
+    player = scope.get("player") or {}
+    bits = [player.get("character") or "", player.get("race") or "",
+            ", ".join(player.get("professions") or [])]
+    return " · ".join(bit for bit in bits if bit)
+
+
+def _auction_age_notice(freshness):
+    """Age comes from the snapshot, never from the request or the clock."""
+    retrieved = freshness.get("retrieved_at") or "an unrecorded time"
+    text = f"Auction snapshot {retrieved}"
+    age = _age_text(freshness.get("age_seconds"))
+    if age:
+        text += f" — {age} old"
+    bound = freshness.get("max_age_seconds")
+    if isinstance(bound, (int, float)):
+        text += f" (the engine refuses a snapshot past {_age_text(bound)})"
+    if freshness.get("now"):
+        text += f", read at {freshness['now']}"
+    if freshness.get("oldest_source"):
+        text += f". Oldest source: {freshness['oldest_source']}"
+    return text + "."
+
+
+def _auction_refusal(document):
+    code = document.get("refused") or "refused"
+    detail = document.get("detail") or ""
+    return [
+        {
+            "kind": "page",
+            "title": "Plan refused — Notthott",
+            "heading": "Plan refused",
+            "subhead": "The auction plan engine would not answer this request",
+        },
+        _search_block(""),
+        {
+            "kind": "refusal",
+            "code": code,
+            "text": f"Refused: {code}." + (f" {detail}" if detail else ""),
+            "detail": "",
+        },
+        {
+            "kind": "prose",
+            "title": "Nothing was priced",
+            "text": ("A refusal is the engine's own answer, with the code from "
+                     "wow-auction/AH-CONTRACT.md. The page shows no plan rather "
+                     "than a guess, a stale figure, or a stack trace."),
+        },
+        _auction_footer(document),
+    ]
+
+
+def _auction_footer(document):
+    lines = []
+    if document.get("schema"):
+        lines.append(f"Priced by wow-auction ({document['schema']}) over one "
+                     "house's snapshot. The site dispatches the engine; it holds "
+                     "no market logic of its own.")
+    lines.append("One market, one book: one house's snapshot, one character's "
+                 "known recipes.")
+    lines.append("Data from the WoW Forever auction house. Not affiliated with "
+                 "Blizzard Entertainment.")
+    return {"kind": "footer", "lines": lines}
+
+
+def _share_text(line, sales):
+    block = sales.get(str(line.get("output_item_id"))) or {}
+    planned, units = block.get("planned_units"), block.get("units")
+    if isinstance(planned, int) and isinstance(units, int) and units:
+        return f"{planned} of {units} units ({round(planned * 100 / units)}%)"
+    return "not priced in this book"
+
+
+def _plan_row(line, sales):
+    return [
+        _cell(line.get("recipe")),
+        _cell(f"{line.get('crafts')}x"),
+        _cell(line.get("output_item_name")),
+        _cell(line.get("units")),
+        _cell(_auction_money(line.get("spent_copper"))),
+        _cell(_auction_money(line.get("revenue_copper"))),
+        _cell(_auction_money(line.get("profit_copper"))),
+        _cell(_share_text(line, sales)),
+    ]
+
+
+def _plan_totals_prose(document):
+    totals = document.get("totals") or {}
+    budget = document.get("budget") or {}
+    bits = [
+        f"Spend {_auction_money(totals.get('spent_copper'))} of the "
+        f"{_auction_money(budget.get('copper'))} purse",
+        f"revenue {_auction_money(totals.get('revenue_copper'))}",
+        f"profit {_auction_money(totals.get('profit_copper'))}",
+    ]
+    roi = totals.get("roi")
+    if isinstance(roi, (int, float)):
+        bits.append(f"{round(roi * 100)}% on spend")
+    left = budget.get("left_copper")
+    if isinstance(left, int):
+        bits.append(f"{_auction_money(left)} left")
+    text = " · ".join(bits) + "."
+    crafts = totals.get("crafts")
+    if crafts:
+        text += (f" {crafts} crafts across {totals.get('distinct_recipes')} "
+                 f"recipe{'' if totals.get('distinct_recipes') == 1 else 's'}.")
+    return text
+
+
+def _plan_empty_text(document):
+    reason = document.get("empty_reason") or "no candidate"
+    text = "No plan: " + EMPTY_REASONS.get(reason, reason) + "."
+    skipped = document.get("skipped") or {}
+    if skipped:
+        parts = [f"{count} {name}" for name, count in sorted(skipped.items())]
+        text += " Skipped: " + ", ".join(parts) + "."
+    return text
+
+
+def _plan_index_prose(document):
+    index = document.get("recipe_index") or {}
+    character = ((document.get("scope") or {}).get("player") or {}).get("character")
+    bits = [f"{index.get('scoped_recipes', 0):,} recipes in scope"]
+    if isinstance(index.get("unknown_recipes"), int):
+        bits.append(f"{index['unknown_recipes']:,} not known to "
+                    f"{character or 'this character'}")
+    if index.get("unresolved_recipe_rows"):
+        bits.append(f"{index['unresolved_recipe_rows']:,} with an unresolved "
+                    "reagent")
+    if index.get("no_output_item"):
+        bits.append(f"{index['no_output_item']:,} with no output item")
+    text = " · ".join(bits) + "."
+    if index.get("build"):
+        text += f" Recipe index build {index['build']}."
+    return text
+
+
+def _depth_rows(document):
+    rows = []
+    for key in sorted((document.get("depth") or {}), key=lambda item: int(item)):
+        block = document["depth"][key]
+        bought = block.get("bought_units")
+        if not bought:
+            continue
+        rows.append([
+            _cell(block.get("name")),
+            _cell(bought),
+            _cell(block.get("available_units")),
+            _cell(_auction_money(block.get("spent_copper"))),
+        ])
+    return rows
+
+
+def auction_plan_page(document):
+    if document.get("ok") is False:
+        return _auction_refusal(document)
+    scope = document.get("scope") or {}
+    snapshot = document.get("snapshot") or {}
+    crafts = document.get("crafts") or []
+    blocks = [
+        {
+            "kind": "page",
+            "title": "Purse plan — Notthott",
+            "heading": "Purse plan",
+            "subhead": _auction_player_line(scope),
+        },
+        _search_block(""),
+        {"kind": "notice", "text": _auction_age_notice(snapshot.get("freshness") or {})},
+        {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
+        {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
+    ]
+    if crafts:
+        blocks.append({
+            "kind": "section",
+            "title": f"The plan ({len(crafts)} recipe"
+                     f"{'' if len(crafts) == 1 else 's'})",
+            "columns": ["Recipe", "Crafts", "Output", "Units", "Spend",
+                        "Revenue", "Profit", "Book share"],
+            "rows": [_plan_row(line, document.get("sales") or {}) for line in crafts],
+        })
+        blocks.append({"kind": "prose", "title": "Totals",
+                       "text": _plan_totals_prose(document)})
+    else:
+        blocks.append({"kind": "notice", "text": _plan_empty_text(document)})
+    depth = _depth_rows(document)
+    if depth:
+        blocks.append({
+            "kind": "section",
+            "title": "What the plan buys",
+            "columns": ["Reagent", "Bought", "Listed units", "Spend"],
+            "rows": depth,
+        })
+    blocks.append({"kind": "prose", "title": "The recipes screened",
+                   "text": _plan_index_prose(document)})
+    blocks.append(_auction_footer(document))
+    return blocks
+
+
+def _report_verdict_text(headline):
+    if headline.get("verdict") == "craft":
+        return (f"There is a plan: {headline.get('crafts')} crafts across "
+                f"{headline.get('distinct_recipes')} recipes, "
+                f"{_auction_money(headline.get('profit_copper'))} profit on "
+                f"{_auction_money(headline.get('spend_copper'))} spent.")
+    reason = headline.get("empty_reason") or "no candidate"
+    return ("No plan clears the purse, the reagent depth and the sale band "
+            f"({reason}).")
+
+
+def auction_report_page(document):
+    if document.get("ok") is False:
+        return _auction_refusal(document)
+    headline = document.get("headline") or {}
+    scope = document.get("scope") or {}
+    roi = headline.get("roi")
+    return_value = f"{round(roi * 100)}% on spend" if isinstance(roi, (int, float)) else ""
+    return [
+        {
+            "kind": "page",
+            "title": "Plan report — Notthott",
+            "heading": "Plan report",
+            "subhead": _auction_player_line(scope),
+        },
+        _search_block(""),
+        {"kind": "prose", "title": "Verdict", "text": _report_verdict_text(headline)},
+        # The report's own `as_of`, not the plan's snapshot block: a reader
+        # asking for the report gets the age the report stands behind.
+        {"kind": "notice", "text": _auction_age_notice(document.get("as_of") or {})},
+        {
+            "kind": "section",
+            "title": "Headline numbers",
+            "columns": ["Crafts", "Recipes", "Spend", "Revenue", "Profit", "Return"],
+            "rows": [[
+                _cell(headline.get("crafts")),
+                _cell(headline.get("distinct_recipes")),
+                _cell(_auction_money(headline.get("spend_copper"))),
+                _cell(_auction_money(headline.get("revenue_copper"))),
+                _cell(_auction_money(headline.get("profit_copper"))),
+                _cell(return_value),
+            ]],
+        },
+        {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
+        {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
+        _auction_footer(document),
+    ]
+
+
 def not_found(document):
     what = document.get("what") or "page"
     ident = document.get("id")
@@ -912,6 +1213,8 @@ SCHEMAS = {
     "dump-plan": dump_plan,
     "leveling-plan": leveling_plan,
     "quest-endpoints": quest_endpoints,
+    "wow-auction-plan/1": auction_plan_page,
+    "wow-auction-report/1": auction_report_page,
     "not-found": not_found,
     "unavailable": unavailable,
 }

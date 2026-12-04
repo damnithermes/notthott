@@ -49,6 +49,28 @@ reputation table (a state-contract change).
   one fewer than it ran because the reputation-file canary went uncounted. The
   case has its own canary, so the suite proves it fails on a stale number
   instead of trusting it.
+- **The plan route** (`/plan`, schemas `wow-auction-plan/1` and
+  `wow-auction-report/1`): the site now asks the auction engine what to craft.
+  `wow-chat/server.py` dispatches `wow-auction/router/scripts/auction_plan.py`
+  (or `auction_report.py`) as a subprocess — a list argv, `--out` spent on the
+  null device, so a request writes nothing — and draws the document it prints.
+  The visitor supplies `character`, `professions`, `realm` and `faction` or
+  `race`; the server supplies `house`, `ruleset` and `cut` from the auction
+  settings, and refuses `settings_incomplete` rather than filling a missing
+  character from the operator's defaults. The page shows each line's recipe,
+  crafts, output units, spend, revenue, profit and share of the book, plus
+  totals and the snapshot's own age; the "one market, one book" caveat is on the
+  page. Engine refusals (exit 3) render as 409 pages naming the code from
+  `AH-CONTRACT.md`, `stale_snapshot` included; a failed dispatch is a 503 page
+  and the planner's stderr stays in the host log. `testing/chat_gates.py` gains
+  `plan-page`, `plan-golden`, `plan-refusals` (one case per named code),
+  `plan-report`, `plan-crash` and `plan-readonly`, with three new self-test
+  plants; `testing/capability_gate.py` probes both new schema ids against a
+  pinned fixture market built by the new `testing/auction_plan_fixture.py`.
+  `testing/portability.py` allowlists the one cross-module reach this needs, by
+  file and by target module, and its self-test proves a different reach from the
+  same file still fails.
+
 - **The dump's reputation table is persisted.** `wow_character_sync.py --dump`
   now writes `wow-character/<slug>/<given>-reputations.json`, so a consumer
   reads standings from a file instead of the state report, which nothing may

@@ -40,6 +40,8 @@ import tempfile
 from pathlib import Path
 from urllib.parse import parse_qs
 
+import auction_plan_fixture as plan_fixture
+
 ROOT = Path(__file__).resolve().parents[1]
 MATRIX_HEADER = ("capability", "module", "entry point", "schema id", "route", "status")
 REGISTRY_HEADER = ("module", "why it is not a capability")
@@ -49,11 +51,15 @@ CARD_ID = re.compile(r"\bt_[0-9a-f]{8}\b")
 PY_PATH = re.compile(r"[A-Za-z0-9_./-]+\.py")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 # Fixture values the probe substitutes for route templates. They resolve against
-# the committed fixtures, which is what CI has: the chat read model for `id` and
-# `q`, a character state folder for `slug`, and the `gps-canary` / `quest-pack-canary`
-# slices for a level and a quest id.
+# the committed fixtures, which is what CI has: the chat read model for `id`, `q`
+# and `slug`, a character state folder for `slug`, the `gps-canary` /
+# `quest-pack-canary` slices for a level and a quest id, and the pinned auction
+# snapshot for `player`, `race`, `professions` and `realm` (see
+# testing/fixtures/auction-report/ and testing/auction_plan_fixture.py).
 PROBES = {"id": "868", "q": "thunder", "slug": "ada-lovelace",
-          "level": "48", "ids": "3371"}
+          "level": "48", "ids": "3371",
+          "player": "canary-player", "race": "Troll",
+          "professions": "Alchemy", "realm": "CanaryRealm"}
 
 
 # ---------------------------------------------------------------- parsing
@@ -93,7 +99,7 @@ def find_table(tables, header, kind):
 
 # ---------------------------------------------------------------- probing
 
-def probe_route(server, view, route, read_db, character_dir=None):
+def probe_route(server, view, route, read_db, character_dir=None, auction=None):
     """Substitute probe values, call the real router, record the schema used."""
     unknown = sorted({name for name in PLACEHOLDER.findall(route) if name not in PROBES})
     if unknown:
@@ -112,7 +118,8 @@ def probe_route(server, view, route, read_db, character_dir=None):
     view.blocks = recorder
     try:
         status, _, body, _ = server.respond(path, parse_qs(query_text, keep_blank_values=True),
-                                           read_db, read_db, character_dir)
+                                           read_db, read_db, character_dir,
+                                           auction=auction)
     finally:
         view.blocks = original
     return {"status": status, "schemas": seen, "body": body}
@@ -211,7 +218,7 @@ def check_shipped_coverage(ctx, matrix):
                             "view.SCHEMAS does not have")
             continue
         result = probe_route(ctx["server"], ctx["view"], route, ctx["read_db"],
-                             ctx["character_dir"])
+                             ctx["character_dir"], ctx.get("auction"))
         if "error" in result:
             failures.append(f"{capability!r} route {route!r}: {result['error']}")
             continue
@@ -256,6 +263,10 @@ def load_context(root, manifest, module_dir, fixture, character_fixture=None):
     sys.path.insert(0, str(module_dir))
     import server  # noqa: E402
     import view  # noqa: E402
+    # A route whose schema comes from another module's engine is probed against
+    # the pinned fixture market, so the manifest gate runs in CI with no live
+    # auction cache and no DB tree.
+    auction = plan_fixture.build(server)
     return {
         "root": root,
         "manifest": Path(manifest).resolve(),
@@ -265,6 +276,7 @@ def load_context(root, manifest, module_dir, fixture, character_fixture=None):
                               Path(fixture).resolve().parent / "character-state").resolve(),
         "server": server,
         "view": view,
+        "auction": auction,
     }
 
 

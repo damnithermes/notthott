@@ -35,7 +35,8 @@ Columns:
 | turn-in locations | wow-leveling | `wow-leveling/router/scripts/quest_endpoints.py` | `quest-endpoints` | `/plan/turnins?ids={ids}` | shipped |
 | route and open quests by level | wow-leveling | `wow-leveling/router/scripts/gps/forge_plan.py`, `wow-leveling/router/scripts/gps/next_open_quests.py` | `leveling-plan` | `/plan/leveling?level={level}&character={slug}` | shipped |
 | a drafted guide from a character's state | wow-leveling | `wow-leveling/router/scripts/char_guide.py` — needs Node and writes a guide folder, so it is not on a request path | — | — | not-yet (t_c03c2586) |
-| purse plan, "what should I craft with 500g" | wow-auction | `wow-auction/router/scripts/auction_plan.py` | — | — | not-yet (t_3ab11394) |
+| purse plan, "what should I craft with 500g" | wow-auction | `wow-auction/router/scripts/auction_plan.py` prints `wow-auction-plan/1`; `wow-chat/server.py` dispatches it | `wow-auction-plan/1` | `/plan?character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
+| plan verdict, and the snapshot it stands on | wow-auction | `wow-auction/router/scripts/auction_report.py` prints `wow-auction-report/1`; the same route with `report=1` | `wow-auction-report/1` | `/plan?report=1&character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
 | per-craft margins | wow-auction | `wow-auction/router/scripts/all_recipe_flips.py` | — | — | not-yet (t_dded53ac) |
 | flip scan and vendor watch | wow-auction | `wow-auction/router/scripts/wow_blizzard_flip_scan.py`, `wow-auction/router/scripts/wow_vendor_watch.py` | — | — | not-yet (t_dded53ac) |
 | upload a Notthott.bot Addon dump, see your characters | wow-chat | `wow-chat/dump.py` reads a dump as data; `wow-chat/lua.py` is the bounded reader; `wow-chat/DUMP-UPLOAD.md` is the contract | `dump-plan` | `/upload` | shipped |
@@ -103,3 +104,15 @@ roadmap.
   and the seven refusal codes; `chat_gates.py` holds both.
 - A capability is not shipped because a module's CLI can answer it. It is
   shipped when a visitor's route returns the schema above.
+- `/plan` names what one character owns and what it intends to buy. The route is
+  not authenticated, and publishing a player's positions is a product decision
+  rather than a technical one: decide who may ask before the URL is linked
+  widely. The route takes the visitor's own fields (`character`, `professions`,
+  `realm`, `faction` or `race`); the server supplies `house`, `ruleset` and
+  `cut` from the auction settings, so no visitor can point the page at another
+  house. A missing `character` refuses `settings_incomplete` rather than pricing
+  the operator's default.
+- The planner refuses a snapshot past 180 minutes (`stale_snapshot`) by default.
+  `/plan` renders that refusal and never presents a stale plan as current; if
+  the page ever needs a longer bound, that is a server-side decision
+  (`--max-age-minutes` on the dispatch), not a visitor's.

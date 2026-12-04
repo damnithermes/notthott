@@ -1,9 +1,10 @@
 # wow-chat — CHAT-CONTRACT
 
 The contract between the search/read model and any surface that draws it.
-Phases 0-2 implement search, item pages and the tooltip. The intent layer,
-dispatch and the refusal matrix arrive in phase 3; they are named here so the
-seam does not get invented differently later.
+Phases 0-2 implement search, item pages and the tooltip. The dump upload and the
+auction plan route ship on the same seams: a document in, blocks out. The intent
+layer and free-text dispatch are still phase 3 and are named here so the seam
+does not get invented differently later.
 
 ## The turn model (phase 3, not implemented)
 
@@ -29,11 +30,19 @@ A document is a plain dict with a schema id. Shapes shipped now:
 | `leveling-plan` | `server.leveling_plan_response` over `leveling.plan()` | `level`, `faction`, `character`, `route` (`status`, `chain`, `xp_needed_to_60`, `confidence`, `hours_reason`), `quests` (`status`, `guides`, `cleared`, `missing_guides`), `refusals` |
 | `quest-endpoints` | `server.turnins_response` over `leveling.turnins()` | `ids`, `endpoints` (`id`, `title`, `level`, `accept`, `turnin`, `granted_in`, `zone_differs`), `unresolved`, `refusals` |
 | `dump-plan` | `server.upload_response`, `server.upload_form_response` | `state` (`empty`/`plan`/`refusal`), `code`, `detail`, `refusal`, `characters`, `levels`, `limits` |
+| `wow-auction-plan/1` | `server.plan_response` — the planner's own document, unmodified | `scope`, `snapshot.freshness`, `budget`, `totals`, `crafts`, `sales`, `depth`, `recipe_index`, `empty_reason`, `skipped`; a refusal is `ok: false`, `refused`, `detail` |
+| `wow-auction-report/1` | `server.report_response` — the report's own document, unmodified | `headline`, `as_of`, `scope`, `player`, `totals`, `sales`, `liquidity`, `plan_schema`; a refusal is `ok: false`, `refused`, `detail` |
 | `not-found` | `server.*_response` on a miss | `what`, `id`, `counts`, `built_at` |
 | `unavailable` | `server.unavailable_response` | `notice`, `counts`, `built_at` |
 
 `counts` and `built_at` come from `read_model_meta`, never from a live count or
 the clock. A page rendered twice from the same database is byte-identical.
+
+The two auction schemas are the *engine's* documents, drawn as they arrive. The
+site does not recompute a spend, a price or a share of a book; it dispatches
+`wow-auction/router/scripts/auction_plan.py` (or `auction_report.py`) as a
+subprocess and maps the JSON to blocks. Their schema ids belong to the
+producers, which is why they carry a slash and the others do not.
 
 ## Blocks
 
@@ -54,7 +63,7 @@ renderer-neutral fields; `render/html.py` maps every kind to HTML.
 
 An unknown schema id or block kind raises. Dumping raw JSON is not a fallback.
 
-## Routes and refusals (phases 0-2)
+## Routes and refusals
 
 `CAPABILITIES.md` in this directory is the authoritative inventory of what a
 visit can reach, shipped or not. The table below is the route grammar for the
@@ -69,6 +78,8 @@ shipped ones; it does not claim to be complete.
 | `GET /character/<slug>` | 200 / 404 | `character-page`, or `not-found`; a slug that is not `first-last` is a 404, never a path |
 | `GET /plan/leveling?level=N[&faction=F][&character=SLUG]` | 200 / 400 | `leveling-plan`. A missing or non-1-60 level, an unknown faction or a non-slug character is a 400 with a named code (`level_required`, `level_invalid`, `faction_invalid`, `character_invalid`). A refusal about the host — no route model, no quest log, no tool — is still a 200 page with the code rendered (`quest_state_required`, `route_faction_unsupported`, `no_route_levels`, `no_state_folder`, `leveling_tool_missing`, …) |
 | `GET /plan/turnins?ids=1,2` | 200 / 400 | `quest-endpoints`. Missing, non-numeric or over-25 ids are 400s (`ids_required`, `ids_invalid`, `ids_too_many`); an unreadable data pack is a 200 page naming `quest_pack_unavailable` |
+| `GET /plan?character=…&professions=…&race=…` (or `faction=…`) | 200 / 409 / 503 | `wow-auction-plan/1`; 409 is a named engine refusal, 503 is a failed dispatch |
+| `GET /plan?…&report=1` | 200 / 409 / 503 | `wow-auction-report/1`, same refusals |
 | `GET /static/<file>` | 200 / 404 | a whitelisted file only |
 | `GET /upload` | 200 | `dump-plan` with the form |
 | `POST /upload` | 200 / 400 / 408 / 413 / 422 | `dump-plan` with a plan, or a named refusal page; the body is capped from `Content-Length` |
@@ -77,9 +88,33 @@ shipped ones; it does not claim to be complete.
 | anything else | 404 | `not-found` |
 | database missing or unreadable | 503 | `unavailable` — a refusal page, never a traceback |
 
-Phase 3 adds the command-dispatch refusal codes from
-`wow-auction/AH-CONTRACT.md` and the rule that offered actions match the code.
-Those codes are not invented here.
+### `/plan`: who supplies what, and what a refusal is
+
+The query carries the visitor's own fields only: `character`, `professions`,
+`realm`, and `faction` **or** `race` (a race derives the faction). An optional
+`budget_g` overrides the server's default budget. `house`, `ruleset` and `cut`
+are the server's: they come from the auction settings file named by
+`--auction-settings` (default: the committed `wow-auction/router/settings/`), so
+a visitor never picks an auction house. A request that omits `character`,
+`professions` or both `faction` and `race` refuses `settings_incomplete` — the
+engine's defaults are one operator's character, and filling a stranger's request
+from them would price someone else's recipes.
+
+Refusals are pages, and the vocabulary is not invented here: exit 3 from the
+engine, with `refused` naming a code from `wow-auction/AH-CONTRACT.md`
+(`bad_character`, `unknown_profession`, `unknown_race`, `faction_race_conflict`,
+`stale_snapshot`, `missing_snapshot`, `no_player_snapshot`, `market_mismatch`,
+`unknown_realm`, …), renders as a 409 `refusal` block carrying the code in
+`data-refusal`. `stale_snapshot` is a legitimate rendered state: the page shows
+the refusal, never a stale plan dressed as current. A dispatch that fails for
+any other reason — exit 1, an unreadable document, a timeout — is a 503
+`unavailable` page; the engine's stderr goes to the host's log and never to the
+browser.
+
+`server.py` runs the engine as a subprocess with a list argv (`--flag=value`
+tokens, no shell), because the module boundary forbids importing a neighbour's
+script. `--out` names the null device: the engine writes its document to a file
+as well as stdout, and a request must write nothing.
 
 ## Exit codes and fingerprints (gates)
 
@@ -101,4 +136,8 @@ sha256, Python version.
   dropped: the item page says that kind is not displayed, and the gate fails
   when the database holds such a kind.
 - No page contains a served-at timestamp; `built_at` is database metadata.
+- A plan page dates itself from the snapshot: `snapshot.freshness.retrieved_at`
+  and `age_seconds`, and a report from its own `as_of`. Neither reads the clock,
+  so a page cannot call a stale book current. The gate pins `--now` through the
+  dispatch config, which is why the frozen plan page can be byte-compared.
 - The tooltip fragment is rendered by the same block as the item page card.

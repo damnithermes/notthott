@@ -52,6 +52,16 @@ repository root). Override with `--read-db` and `--db`.
   from the armory's `lastUpdated` and the import time from `.lastsynced`
   separately, and says the state is cached. An armory-only folder says the
   armory has no quest log instead of printing zero.
+- **Purse plan** — `/plan?character=…&race=…&professions=…` asks the auction
+  engine what to craft with the purse. The page lists the crafts, the spend,
+  the revenue, the profit and each line's share of the book, plus the snapshot's
+  age and the "one market, one book" caveat. A refusal (a stale snapshot, an
+  unknown profession, a character the market never cached) is a page naming the
+  engine's own code. `report=1` on the same route renders the report document
+  instead: verdict, headline numbers and the report's `as_of`.
+
+The site dispatches the planner; it does not price anything itself. Every
+number on `/plan` is the engine's, drawn as it printed it.
 
 What a visitor does *not* get yet is written down too: `CAPABILITIES.md` lists
 every capability the modules can already answer and marks the ones with no route
@@ -68,7 +78,8 @@ python3 testing/capability_gate.py --self-test  # six planted defects must fail
 python3 testing/capability_gate.py              # manifest → schema id + route
 ```
 
-The golden pages are `testing/fixtures/chat-read-model/golden/item-868.html` and
+The golden pages are `testing/fixtures/chat-read-model/golden/item-868.html`,
 `leveling-48-alliance.html` (the leveling page renders the committed
-`testing/fixtures/gps-canary` slice, not the operator's character). Changing one
-is a deliberate change: run `--write-golden`, then review the diff.
+`testing/fixtures/gps-canary` slice, not the operator's character) and
+`plan-canary.html` (the auction plan page renders the pinned auction snapshot).
+Changing one is a deliberate change: run `--write-golden`, then review the diff.
