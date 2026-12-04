@@ -42,10 +42,13 @@ reputation table (a state-contract change).
   `AGENTS.md` — plus the count in `capability_gate.py`'s own docstring — that
   quotes how many defects `--self-test` plants is compared with the number the
   tool actually plants, so adding a canary without correcting the prose turns
-  CI red instead of leaving a number to age. Both self-tests now print their
-  count and refuse one that disagrees with their declared canary list. The chat
-  count also rose: the reputation-file canary had been running without being
-  counted at all.
+  CI red instead of leaving a number to age. The scope is the docs for these two
+  gates: `CHANGELOG.md` is deliberately left out because its numbers record what
+  shipped at a version. Both self-tests now print their count and refuse one
+  that disagrees with their declared canary list; `chat_gates` had been printing
+  one fewer than it ran because the reputation-file canary went uncounted. The
+  case has its own canary, so the suite proves it fails on a stale number
+  instead of trusting it.
 - **The dump's reputation table is persisted.** `wow_character_sync.py --dump`
   now writes `wow-character/<slug>/<given>-reputations.json`, so a consumer
   reads standings from a file instead of the state report, which nothing may

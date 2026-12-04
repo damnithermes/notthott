@@ -51,9 +51,11 @@ What this refuses:
   http-smoke         routes answer on a real socket, static files included
   imports            wow-chat imports stdlib and itself, nothing else
   unavailable        a missing read model is a 503, not a traceback
-  doc-canary-count   every doc that quotes a `--self-test` canary count quotes
-                     the number that tool plants today, so the prose cannot age
-                     in silence when a canary is added
+  doc-canary-count   the docs that document these two gates — the three
+                     wow-chat docs and capability_gate's own docstring — quote
+                     the number their tool plants today when they quote one at
+                     all, so the prose cannot age in silence when a canary is
+                     added
 
 The leveling cases run the real `wow-leveling` CLIs against the committed
 `gps-canary` and `quest-pack-canary` slices, with `NOTTHOTT_HOME` and
@@ -1216,6 +1218,8 @@ def case_leveling_golden(ctx):
         _fail("leveling-golden", f"byte-identical to {golden.name}",
               f"sha256 {sha256(got)} != {sha256(want)}",
               artifact=_artifact(got))
+
+
 # ---------------------------------------------------------------- doc contract
 
 # One entry per canary self_test plants, in the order it plants them. The count
@@ -1240,6 +1244,13 @@ CANARY_LABELS = (
     "doc-canary-count canary",
 )
 
+# The docs that document these two gates. CHANGELOG.md is deliberately out of
+# scope: an entry records what shipped at a version, so its numbers are history
+# and must not be rewritten — addon_release also plants a different count for
+# its own self-test. The wow-chat docs currently quote no chat count (#52
+# dropped it), so the chat half of this case is dormant until a number returns;
+# the capability lines still quote one, and the self-test's own canary proves
+# this case fails when a quoted number goes stale.
 DOC_CANARY_FILES = ("README.md", "MODULE.md", "AGENTS.md")
 DOC_CANARY_TOOLS = {
     "testing/chat_gates.py": "chat_gates",
@@ -1285,7 +1296,15 @@ def _display(path):
 
 
 def case_doc_canary_count(ctx):
-    """A doc that quotes a self-test count must quote the count planted today."""
+    """The docs for these two gates quote the count their tool plants today.
+
+    Scope is the docs that document these gates: the module's README, MODULE
+    and AGENTS, plus capability_gate.py's own docstring. A line with no number
+    passes, so the wording may drop the count. A line that quotes a number but
+    names no tool belongs to the tool named most recently in that file, else to
+    the module's own tool, so splitting the count onto its own line does not
+    hide it.
+    """
     counts = {"chat_gates": len(CANARY_LABELS),
               "capability_gate": _capability_canary_count()}
     paths = [ctx.module_dir / name for name in DOC_CANARY_FILES]
@@ -1297,20 +1316,18 @@ def case_doc_canary_count(ctx):
         except OSError as error:
             violations.append(f"{_display(path)}: {error}")
             continue
+        file_tool = ("capability_gate" if path.name == "capability_gate.py"
+                     else "chat_gates")
+        named_earlier = None
         for lineno, line in enumerate(text.splitlines(), 1):
-            if "--self-test" not in line:
-                continue
-            tool = next((name for marker, name in DOC_CANARY_TOOLS.items()
-                         if marker in line), None)
-            if tool is None:
-                # A tool's own docstring quotes the count without naming itself.
-                tool = next((name for marker, name in DOC_CANARY_TOOLS.items()
-                             if path.name == Path(marker).name), None)
-            if tool is None:
-                continue
+            named = next((name for marker, name in DOC_CANARY_TOOLS.items()
+                          if marker in line), None)
+            if named is not None:
+                named_earlier = named
             quoted = _quoted_count(line)
             if quoted is None:
                 continue
+            tool = named or named_earlier or file_tool
             if quoted != counts[tool]:
                 violations.append(f"{_display(path)}:{lineno}: quotes {quoted} "
                                   f"planted defects, {tool} --self-test plants "
@@ -1318,6 +1335,7 @@ def case_doc_canary_count(ctx):
     if violations:
         _fail("doc-canary-count", "every quoted self-test count matches its tool",
               "; ".join(violations))
+
 
 
 CASES = (
@@ -1633,6 +1651,7 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("reputation-file canary", code, output,
                                "character-reputation-file")
 
+
         # 13. Drop the refusal blocks from the leveling page: a refusal must be
         #     a named code on the page, so leveling-route must go red when the
         #     `quest_state_required` notice disappears.
@@ -1665,9 +1684,9 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("quest-id bound canary", code, output,
                                "leveling-turnins")
 
-        # 15. Quote a stale count in a doc: doc-canary-count must go red and name
-        # the stale file and line, or the contract keeping the prose true is
-        # itself unproven.
+        # 15. Quote a stale count in a doc: doc-canary-count must go red and
+        # name the stale file and line, or the contract keeping the prose true
+        # is itself unproven.
         module_copy = tmp / "module-staledoc"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "README.md",
@@ -1679,6 +1698,7 @@ def self_test(module_dir, fixture, character_fixture=None):
         if "README.md:" not in output:
             print("FAIL doc-canary-count canary: red without naming the stale doc")
             failures += 1
+
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")
         print(f"  executed: {canaries}")
