@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""vendor_gate.py — third-party code in this tree stays pinned, licensed and counted.
+"""vendor_gate.py — third-party code this project ships stays pinned, licensed and counted.
+
+The scope is **the bytes we hand to someone else**: the copies under `vendor/`
+and the addon fork that ships as a release artefact. A third-party file the tree
+merely holds — the Pico CSS copy in `lab/chat/mockups/` — is an internal
+experiment that is never served, so it is not redistributed and not this gate's
+business. `vendor/README.md` states the rule; `vendor/MANIFEST.json` records the
+roots it is checked over, so the sentence and the walk cannot drift apart.
 
 This gate is the other half of the rule `chat_gates.py` enforces. That one says
 which imports the site may write; this one says which copies it may carry. The
@@ -9,20 +16,34 @@ upstream, and whose bytes are hashed here.
 
 What this refuses:
 
-  manifest-parses   vendor/MANIFEST.json exists with an entries list
-  covered           every file under vendor/ is claimed by exactly one entry
-  hash-matches      every claimed file exists and hashes to the recorded sha256
-  named             every entry names a version, a licence and an upstream URL
-  licence-allowed   the licence is one an AGPL project can carry in-tree
+  scope-recorded   the manifest names the roots the gate walks, and every claimed
+                   file lives under one of them — a scope that shrank is a red,
+                   not a quieter walk
+  manifest-parses  vendor/MANIFEST.json exists with an entries list
+  covered          every file under a scope root is claimed by exactly one entry
+  hash-matches     every claimed file exists and hashes to the recorded sha256
+  named            every entry names a version, a licence and an upstream URL
+  licence-allowed  the licence is one an AGPL project can carry in-tree
+  version-read     an entry's `version_file` carries the version it records
+  fork-base        an entry with an `upstream_base` names a repo, a tag and a
+                   commit, and the gate prints how many of its files differ from
+                   that base. `base unrecorded` is the defect this refuses: a
+                   fork with no recorded base cannot answer "what version is this"
+  clone-pinned     a recorded clone present on disk has `HEAD` equal to its
+                   recorded commit. An absent clone is a named skip with the
+                   recorded sha printed, exit 0 — a clean checkout has no 13 GB
+                   of upstream in it, and that is the normal case for CI
 
-Run by hand after adding anything to vendor/; CI runs it with the rest.
+Run by hand after adding anything to a scope root; CI runs it with the rest.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -31,7 +52,11 @@ ALLOWED = {
     "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Apache-2.0",
     "MPL-2.0", "LGPL-2.1", "LGPL-3.0", "GPL-2.0", "GPL-3.0", "AGPL-3.0",
 }
-SKIP = {"README.md", "MANIFEST.json"}
+# The registry describes itself; those two files are not third-party bytes.
+SKIP = {"vendor/README.md", "vendor/MANIFEST.json"}
+SHA = re.compile(r"^[0-9a-f]{40}$")
+# The addon's TOC is its manifest; `## Version: 0.25.0` is the shipped version.
+VERSION_LINE = re.compile(r"^##\s*Version:\s*(\S+)\s*$", re.M)
 
 
 def _sha256(path: Path) -> str:
@@ -42,21 +67,60 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def check(root: Path) -> list[str]:
-    """Every problem with the vendor tree, or an empty list."""
-    manifest_path = root / "MANIFEST.json"
+def _git_head(path: Path) -> str | None:
+    """The commit a checkout is on, or None when it is not a git checkout."""
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(path), "rev-parse", "HEAD"],
+            capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    head = done.stdout.strip()
+    if done.returncode != 0 or not SHA.match(head):
+        return None
+    return head
+
+
+def _read_version(root: Path, rel: str) -> str | None:
+    path = root / rel
+    if not path.is_file():
+        return None
+    match = VERSION_LINE.search(path.read_text(encoding="utf-8", errors="replace"))
+    return match.group(1) if match else None
+
+
+def check(root: Path) -> tuple[list[str], list[str]]:
+    """Every problem with the vendor tree and the pins, plus what it checked.
+
+    Returns (problems, notes). Problems mean exit 1; notes are the evidence a
+    green run is supposed to print — the divergence of a fork, the sha a clone
+    is at, or the named reason a clone could not be verified.
+    """
+    manifest_path = root / "vendor" / "MANIFEST.json"
     if not manifest_path.is_file():
-        return ["manifest-parses: no vendor/MANIFEST.json"]
+        return (["manifest-parses: no vendor/MANIFEST.json"], [])
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
-        return [f"manifest-parses: {exc}"]
+        return ([f"manifest-parses: {exc}"], [])
 
     entries = manifest.get("entries")
     if not isinstance(entries, list):
-        return ["manifest-parses: no entries list"]
+        return (["manifest-parses: no entries list"], [])
 
     problems: list[str] = []
+    notes: list[str] = []
+
+    scope = manifest.get("scope")
+    if not isinstance(scope, list) or not [s for s in scope if str(s).strip()]:
+        problems.append("scope-recorded: the manifest names no scope roots; the "
+                        "walk would cover nothing")
+        scope = []
+    scope = [str(s).strip().strip("/") for s in scope if str(s).strip()]
+    for scoped in scope:
+        if not (root / scoped).is_dir():
+            problems.append(f"scope-recorded: {scoped} is not a directory")
+
     claimed: dict[str, str] = {}
     for index, entry in enumerate(entries):
         label = entry.get("name") or f"entry {index}"
@@ -66,7 +130,9 @@ def check(root: Path) -> list[str]:
         licence = str(entry.get("licence") or "").strip()
         if licence and licence not in ALLOWED:
             problems.append(f"licence-allowed: {label} is {licence}")
-        for item in entry.get("files") or []:
+
+        files = entry.get("files") or []
+        for item in files:
             rel = str(item.get("path") or "")
             if not rel:
                 problems.append(f"covered: {label} lists a file with no path")
@@ -83,15 +149,107 @@ def check(root: Path) -> list[str]:
                 problems.append(f"hash-matches: {rel} is {actual[:12]}, manifest says "
                                 f"{str(item.get('sha256'))[:12]}")
 
-    for path in sorted(root.rglob("*")):
-        if not path.is_file():
+        version_file = str(entry.get("version_file") or "").strip()
+        live_version = None
+        if version_file:
+            live_version = _read_version(root, version_file)
+            if live_version is None:
+                problems.append(
+                    f"version-read: {label} version_file {version_file} has no "
+                    f"'## Version:' line to read")
+            elif entry.get("version") and live_version != str(entry["version"]).strip():
+                problems.append(
+                    f"version-read: {label} records {entry['version']}, "
+                    f"{version_file} says {live_version}")
+
+        base = entry.get("upstream_base")
+        display = entry.get("label") or label
+        if not isinstance(base, dict):
+            if entry.get("fork"):
+                problems.append(
+                    f"fork-base: {display} upstream base unrecorded; record "
+                    f"repo, tag and commit or the fork cannot say what version "
+                    f"it came from")
+            elif base is not None:
+                problems.append(
+                    f"fork-base: {display} upstream_base is not an object")
+        else:
+            tag = str(base.get("tag") or "").strip()
+            commit = str(base.get("commit") or "").strip()
+            repo = str(base.get("repo") or "").strip()
+            if not (tag and repo and SHA.match(commit)):
+                problems.append(
+                    f"fork-base: {display} upstream base unrecorded; record "
+                    f"repo, tag and commit or the fork cannot say what version "
+                    f"it came from")
+            else:
+                changed = [f for f in files
+                           if f.get("base_sha256") and f.get("base_sha256") != f.get("sha256")]
+                added = [f for f in files if not f.get("base_sha256")]
+                version = live_version or str(entry.get("version") or "?").strip()
+                notes.append(
+                    f"{display}: upstream base {tag} ({commit[:12]}), local "
+                    f"{version}, {len(changed) + len(added)} of {len(files)} "
+                    f"files differ from base ({len(changed)} changed, "
+                    f"{len(added)} added by the fork)")
+
+    for rel, label in sorted(claimed.items()):
+        if not any(rel == scoped or rel.startswith(scoped + "/") for scoped in scope):
+            problems.append(
+                f"scope-recorded: {rel} is claimed by {label} but sits outside "
+                f"every recorded scope root")
+
+    for scoped in scope:
+        base = root / scoped
+        if not base.is_dir():
             continue
-        rel = path.relative_to(root).as_posix()
-        if rel in SKIP:
-            continue
-        if rel not in claimed:
-            problems.append(f"covered: {rel} is not in the manifest")
-    return problems
+        for path in sorted(base.rglob("*")):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(root).as_posix()
+            if rel in SKIP:
+                continue
+            if rel not in claimed:
+                problems.append(f"covered: {rel} is not in the manifest")
+
+    clones = manifest.get("clones")
+    if clones is None:
+        problems.append("clone-pinned: the manifest records no clones list; a "
+                        "vendored checkout with no recorded revision is the "
+                        "defect this refuses")
+    elif not isinstance(clones, list):
+        problems.append("clone-pinned: clones is not a list")
+    else:
+        for index, clone in enumerate(clones):
+            clone = clone if isinstance(clone, dict) else {}
+            label = str(clone.get("name") or f"clone {index}").strip()
+            commit = str(clone.get("commit") or "").strip()
+            for field in ("name", "path", "upstream", "tag"):
+                if not str(clone.get(field) or "").strip():
+                    problems.append(f"clone-pinned: {label} has no {field}")
+            if not SHA.match(commit):
+                problems.append(f"clone-pinned: {label} has no recorded commit sha")
+                commit = ""
+            path = root / str(clone.get("path") or "")
+            if not path.exists():
+                notes.append(
+                    f"{label}: clone absent, revision unverified "
+                    f"(recorded {commit[:12] or 'nothing'})")
+                continue
+            head = _git_head(path)
+            if head is None:
+                problems.append(
+                    f"clone-unreadable: {label} at {clone.get('path')} is not a "
+                    f"git checkout the gate can read")
+            elif commit and head != commit:
+                problems.append(
+                    f"clone-drifted: {label} clone is at {head[:12]}, manifest "
+                    f"records {commit[:12]}")
+            else:
+                notes.append(
+                    f"{label}: clone at {head[:12]} matches the pin "
+                    f"({clone.get('tag')})")
+    return problems, notes
 
 
 def _write(root: Path, rel: str, text: str) -> None:
@@ -100,85 +258,232 @@ def _write(root: Path, rel: str, text: str) -> None:
     target.write_text(text, encoding="utf-8")
 
 
+def _git(root: Path, *args: str) -> str:
+    done = subprocess.run(
+        ["git", "-C", str(root), "-c", "user.name=vendor-gate",
+         "-c", "user.email=vendor-gate@example.invalid", *args],
+        capture_output=True, text=True)
+    if done.returncode != 0:
+        raise SystemExit(f"self-test: git {' '.join(args)} failed: {done.stderr}")
+    return done.stdout.strip()
+
+
 def self_test() -> int:
-    """Plant each defect in a copy of a clean tree; every one must go red."""
-    good = {
-        "about": "self-test",
-        "entries": [{
-            "name": "tiny", "version": "1.0.0", "licence": "MIT",
-            "upstream": "https://example.invalid/tiny",
-            "python_module": "tiny",
-            "files": [],
-        }],
-    }
+    """Plant each defect in a copy of a clean tree; every one must go red.
+
+    The absent-clone case is the one that must stay *green*: a clone missing from
+    a clean checkout is the normal case, and the gate has to say so by name
+    rather than pass silently or crash.
+    """
+    recorded_clone = "a" * 40
+
+    def manifest(root: Path) -> dict:
+        tiny = root / "vendor" / "tiny"
+        addon = root / "shipped" / "addon"
+        return {
+            "about": "self-test tree",
+            "scope": ["vendor", "shipped"],
+            "entries": [{
+                "name": "tiny", "version": "1.0.0", "licence": "MIT",
+                "upstream": "https://example.invalid/tiny",
+                "python_module": "tiny",
+                "version_file": "vendor/tiny/VERSION",
+                "files": [
+                    {"path": "vendor/tiny/tiny.py",
+                     "sha256": _sha256(tiny / "tiny.py"),
+                     "base_sha256": _sha256(tiny / "tiny.py")},
+                    {"path": "vendor/tiny/VERSION",
+                     "sha256": _sha256(tiny / "VERSION"),
+                     "base_sha256": _sha256(tiny / "VERSION")},
+                ],
+            }, {
+                "name": "addon", "version": "0.25.0", "licence": "GPL-3.0",
+                "upstream": "https://example.invalid/upstream",
+                "label": "addon fork",
+                "fork": True,
+                "version_file": "shipped/addon/addon.toc",
+                "upstream_base": {
+                    "repo": "https://example.invalid/upstream",
+                    "tag": "v0.20.0",
+                    "commit": "b" * 40,
+                },
+                "files": [
+                    {"path": "shipped/addon/addon.lua",
+                     "sha256": _sha256(addon / "addon.lua"),
+                     "base_sha256": _sha256(addon / "addon.lua")},
+                    {"path": "shipped/addon/Export.lua",
+                     "sha256": _sha256(addon / "Export.lua")},
+                    {"path": "shipped/addon/addon.toc",
+                     "sha256": _sha256(addon / "addon.toc"),
+                     "base_sha256": _sha256(addon / "addon.toc")},
+                ],
+            }],
+            "clones": [{
+                "name": "polestar",
+                "path": "wow-leveling/router/polestar/polestar",
+                "commit": recorded_clone,
+                "tag": "v0.4.3.1",
+                "upstream": "https://example.invalid/polestar",
+            }],
+        }
 
     def fresh() -> Path:
         root = Path(tempfile.mkdtemp(prefix="vendor-gate-"))
-        _write(root, "tiny/tiny.py", "VALUE = 1\n")
-        good["entries"][0]["files"] = [
-            {"path": "tiny/tiny.py", "sha256": _sha256(root / "tiny/tiny.py")}
-        ]
-        _write(root, "MANIFEST.json", json.dumps(good, indent=2))
+        _write(root, "vendor/tiny/tiny.py", "VALUE = 1\n")
+        _write(root, "vendor/tiny/VERSION", "## Version: 1.0.0\n")
+        _write(root, "shipped/addon/addon.lua", "-- upstream body\n")
+        _write(root, "shipped/addon/Export.lua", "-- added by the fork\n")
+        _write(root, "shipped/addon/addon.toc", "## Title: addon\n## Version: 0.25.0\n")
+        _write(root, "vendor/MANIFEST.json", json.dumps(manifest(root), indent=2))
         return root
 
-    def plant(name: str, mutate) -> None:
+    def clean_clone(root: Path) -> str:
+        clone = root / "wow-leveling" / "router" / "polestar" / "polestar"
+        clone.mkdir(parents=True)
+        _git(clone, "init", "-q")
+        _write(clone, "README.md", "clone\n")
+        _git(clone, "add", "README.md")
+        _git(clone, "commit", "-q", "-m", "base")
+        return _git(clone, "rev-parse", "HEAD")
+
+    def rewrite(root: Path, mutate) -> None:
+        data = json.loads((root / "vendor" / "MANIFEST.json").read_text())
+        mutate(data)
+        _write(root, "vendor/MANIFEST.json", json.dumps(data, indent=2))
+
+    def plant(name: str, mutate, want: str | None) -> None:
         root = fresh()
         try:
             mutate(root)
-            if not check(root):
-                raise SystemExit(f"self-test: {name} did not turn the gate red")
-            print(f"PASS {name}")
+            problems, notes = check(root)
+            if want is None:
+                if problems:
+                    raise SystemExit(f"self-test: {name} should be green, got {problems}")
+                print(f"PASS {name}")
+                return
+            hits = [p for p in problems if p.startswith(want)]
+            if not hits:
+                raise SystemExit(
+                    f"self-test: {name} did not turn the gate red with {want}: {problems}")
+            print(f"PASS {name} -> {hits[0]}")
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
+    def tamper(root: Path) -> None:
+        _write(root, "vendor/tiny/tiny.py", "VALUE = 2\n")
+
+    def unlisted(root: Path) -> None:
+        _write(root, "vendor/tiny/extra.py", "OTHER = 1\n")
+
+    def unlisted_under_addon(root: Path) -> None:
+        # The second scope root: a file the project ships, claimed by nothing.
+        _write(root, "shipped/addon/Planted.lua", "-- third-party-looking\n")
+
+    def tampered_addon(root: Path) -> None:
+        _write(root, "shipped/addon/addon.lua", "-- changed under the hash\n")
+
+    def missing_upstream(root: Path) -> None:
+        rewrite(root, lambda data: data["entries"][0].pop("upstream"))
+
+    def proprietary(root: Path) -> None:
+        rewrite(root, lambda data: data["entries"][0].__setitem__("licence", "Proprietary"))
+
+    def base_unrecorded(root: Path) -> None:
+        rewrite(root, lambda data: data["entries"][1].pop("upstream_base"))
+
+    def base_no_commit(root: Path) -> None:
+        rewrite(root, lambda data: data["entries"][1]["upstream_base"].pop("commit"))
+
+    def version_drifts(root: Path) -> None:
+        _write(root, "vendor/tiny/VERSION", "## Version: 1.0.1\n")
+
+    def base_drifts(root: Path) -> None:
+        rewrite(root, lambda data: data["entries"][1]["upstream_base"].__setitem__(
+            "tag", ""))
+
+    def claimed_outside_scope(root: Path) -> None:
+        # A claimed file under no recorded root: a scope that shrank is a red.
+        _write(root, "lab/chat/mockups/pico.css", "body{}\n")
+
+        def mutate(data):
+            data["entries"][0]["files"].append(
+                {"path": "lab/chat/mockups/pico.css",
+                 "sha256": _sha256(root / "lab/chat/mockups/pico.css")})
+        rewrite(root, mutate)
+
+    def scope_shrinks(root: Path) -> None:
+        rewrite(root, lambda data: data["scope"].remove("shipped"))
+
+    def clone_absent(root: Path) -> None:
+        pass
+
+    def clone_drifts(root: Path) -> None:
+        clean_clone(root)  # a real checkout at a commit the manifest does not record
+
+    def clone_matches(root: Path) -> None:
+        head = clean_clone(root)
+        rewrite(root, lambda data: data["clones"][0].__setitem__("commit", head))
+
+    def clone_unrecorded(root: Path) -> None:
+        rewrite(root, lambda data: data["clones"][0].pop("commit"))
+
     root = fresh()
     try:
-        problems = check(root)
+        problems, notes = check(root)
         if problems:
             raise SystemExit(f"self-test: the clean tree is red: {problems}")
-        print("PASS clean")
+        skip = [n for n in notes if n.startswith("polestar: clone absent, revision unverified")]
+        if not skip:
+            raise SystemExit(f"self-test: absent clone was not reported by name: {notes}")
+        fork = [n for n in notes if n.startswith("addon fork: upstream base v0.20.0")]
+        if len(fork) != 1 or "1 of 3 files differ from base (0 changed, 1 added by the fork)" not in fork[0]:
+            raise SystemExit(f"self-test: the fork divergence was not printed: {notes}")
+        print(f"PASS clean, and {skip[0]}")
+        print(f"PASS clean, and {fork[0]}")
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
-    def tamper(root: Path) -> None:
-        _write(root, "tiny/tiny.py", "VALUE = 2\n")
-
-    def unlisted(root: Path) -> None:
-        _write(root, "tiny/extra.py", "OTHER = 1\n")
-
-    def rename(root: Path) -> None:
-        manifest = json.loads((root / "MANIFEST.json").read_text())
-        manifest["entries"][0].pop("upstream")
-        _write(root, "MANIFEST.json", json.dumps(manifest))
-
-    def proprietary(root: Path) -> None:
-        manifest = json.loads((root / "MANIFEST.json").read_text())
-        manifest["entries"][0]["licence"] = "Proprietary"
-        _write(root, "MANIFEST.json", json.dumps(manifest))
-
-    plant("tampered-bytes", tamper)
-    plant("unlisted-file", unlisted)
-    plant("missing-upstream", rename)
-    plant("licence-not-allowed", proprietary)
-    print("PASS self-test: every planted defect turned the gate red (4)")
+    plant("tampered-bytes", tamper, "hash-matches")
+    plant("unlisted-file", unlisted, "covered")
+    plant("unlisted-file-under-addon-root", unlisted_under_addon, "covered")
+    plant("tampered-addon-bytes", tampered_addon, "hash-matches")
+    plant("missing-upstream", missing_upstream, "named")
+    plant("licence-not-allowed", proprietary, "licence-allowed")
+    plant("fork-base-unrecorded", base_unrecorded, "fork-base")
+    plant("fork-base-no-commit", base_no_commit, "fork-base")
+    plant("fork-base-no-tag", base_drifts, "fork-base")
+    plant("version-drifts-from-entry", version_drifts, "version-read")
+    plant("claimed-outside-scope", claimed_outside_scope, "scope-recorded")
+    plant("scope-no-longer-covers-fork", scope_shrinks, "scope-recorded")
+    plant("clone-absent-is-a-skip", clone_absent, None)
+    plant("clone-at-recorded-commit", clone_matches, None)
+    plant("clone-drifted", clone_drifts, "clone-drifted")
+    plant("clone-unrecorded", clone_unrecorded, "clone-pinned")
+    print("PASS self-test: every planted defect turned the gate red (12), every "
+          "legit drop-in stayed green (3)")
     return 0
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="vendor_gate — third-party copies stay pinned and licensed")
-    parser.add_argument("--root", default=str(Path(__file__).resolve().parent.parent / "vendor"))
+    parser.add_argument("--root", default=str(Path(__file__).resolve().parent.parent),
+                        help="repository root (default: the checkout this file is in)")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
-    problems = check(Path(args.root))
+    problems, notes = check(Path(args.root))
+    for note in notes:
+        print(f"note {note}")
     if problems:
         for problem in problems:
             print(f"FAIL {problem}")
         print(f"FAIL — {len(problems)} vendor problem(s)")
         return 1
-    print("PASS — every vendored file is pinned, licensed and counted")
+    skipped = sum(1 for note in notes if "clone absent" in note)
+    print(f"PASS — every shipped third-party file is pinned, licensed and counted"
+          f"{f'; {skipped} clone(s) absent and named' if skipped else ''}")
     return 0
 
 

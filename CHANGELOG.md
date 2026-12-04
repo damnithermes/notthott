@@ -11,6 +11,21 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **Third-party code says what version it is.** `vendor/MANIFEST.json` now covers
+  what this project ships instead of only what sits in `vendor/`: the addon fork
+  under `wow-character/router/hermes-addon/` is entered with all 73 files hashed
+  and an upstream base of `Piekario/wow-mcp` v0.20.0 at `2e1732a`, so
+  `testing/vendor_gate.py` prints its divergence on every run — 23 of 73 files
+  differ from that base, 15 changed and 8 added. The two gitignored upstream
+  checkouts, `polestar` and `shortest-path-forever`, are pinned to recorded
+  commits: a clone present at another commit is red with both shas printed, a
+  clone absent is a named skip carrying the recorded sha and exit 0. The
+  manifest's scope is data (`scope`), and the gate walks it, which is how
+  `lab/chat/mockups/framework/pico-2.1.1.min.css` stays out on purpose: it is a
+  recorded fallback that nothing serves. `--self-test` plants twelve defects,
+  including a drifted clone, a fork with no upstream base, a version that
+  disagrees with its `version_file`, and a file planted under the addon root.
+
 - **The issue tracker is checked against the merges, offline.** `testing/issue_links.py`
   refuses two shapes: a merged pull request whose body names no issue (no
   `Closes #N`, no `Refs #N`, no `No issue: <why>`), and an open issue that a

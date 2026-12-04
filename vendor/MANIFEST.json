@@ -1,4 +1,403 @@
 {
-  "about": "Every third-party file carried inside this repository. testing/vendor_gate.py fails when a file under vendor/ is missing from here, when a sha256 does not match, when an entry names no version, licence or upstream, or when the licence is not one this project can carry inside an AGPL tree. python_module is what makes a vendored package importable from wow-chat: the site's imports case allows stdlib, its own modules, and the names listed here.",
-  "entries": []
+  "about": "Every third-party file this project ships: the code under the roots in `scope` — a copy the site may import from vendor/, and the addon fork that leaves in a release zip — named with its version, licence and upstream, with every byte hashed. testing/vendor_gate.py fails when a file under a scope root is missing from here, when a sha256 does not match, when an entry names no version, licence or upstream, when the version an entry records cannot be read back from its `version_file`, when a fork records no upstream base, when a recorded clone's HEAD is not the commit recorded under `clones`, or when the licence is not one this project can carry inside an AGPL tree. Bytes the tree holds and never ships — lab/chat/mockups/framework/pico-2.1.1.min.css, the recorded CSS fallback — are deliberately outside the scope; vendor/README.md says why. python_module is what makes a vendored package importable from wow-chat: the site's imports case allows stdlib, its own modules, and the names listed here.",
+  "scope": [
+    "vendor",
+    "wow-character/router/hermes-addon"
+  ],
+  "entries": [
+    {
+      "name": "hermes-addon",
+      "label": "addon fork",
+      "fork": true,
+      "version": "0.25.0",
+      "licence": "GPL-3.0",
+      "upstream": "https://github.com/Piekario/wow-mcp",
+      "upstream_base": {
+        "repo": "https://github.com/Piekario/wow-mcp",
+        "tag": "v0.20.0",
+        "commit": "2e1732a96f02075983c93de8f047bf2b571a38a5"
+      },
+      "version_file": "wow-character/router/hermes-addon/HermesAddon/HermesAddon.toc",
+      "files": [
+        {
+          "path": "wow-character/router/hermes-addon/.gitignore",
+          "sha256": "6714799cfd498c90021e0e9eef85152fded7585f0f66d04c63a9d49a79e4adb2"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/DUMP-FORMAT.md",
+          "sha256": "c65735159aeeb8b4929f38894dcb2da78691692a954e69d5ffa800fa61dc1407"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/AuctionItems.lua",
+          "sha256": "ff652a8a594850990916eabe8f88642df59847a240731dd1ae55744c54f1a915",
+          "base_sha256": "ff652a8a594850990916eabe8f88642df59847a240731dd1ae55744c54f1a915"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/AuctionTooltip.lua",
+          "sha256": "42ebc5cd87d9ae7ffd3612f18dd5f9deb4a986c82d0a4f2b70ef4e9d32bda404",
+          "base_sha256": "42ebc5cd87d9ae7ffd3612f18dd5f9deb4a986c82d0a4f2b70ef4e9d32bda404"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/AutoSave.lua",
+          "sha256": "ff0b44db291fe675b8d7c4d4daa466580ba1952c38dae7043fad98bcc866f3f6"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Bindings.xml",
+          "sha256": "0e524fd7267f6259fe16155928d47bda82c44c8504435079c57e541a0477944f",
+          "base_sha256": "0e524fd7267f6259fe16155928d47bda82c44c8504435079c57e541a0477944f"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Commands.lua",
+          "sha256": "42be5c38e6477358496578e19d36b23cdd4932b360c86b1df3e87c29ceeb0553",
+          "base_sha256": "5fe9ee0a6e8dca42ef6a6f9cc3d74b9339af2bc9c61d1f1ce29ef4b9b3109e34"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Compat.lua",
+          "sha256": "453793b8401d1d8e2c37f4bf226ba9942498824cff244c1dbc16e9b4c38b2464",
+          "base_sha256": "453793b8401d1d8e2c37f4bf226ba9942498824cff244c1dbc16e9b4c38b2464"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Core.lua",
+          "sha256": "bca0e358dea54115a553e5ca618e225f6655a9d7f6671fc9f5e6727100ea0fea",
+          "base_sha256": "b059105e02edb3766ae592d72bfac9536f0c2441f9a74ec148c3531d858405fb"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Events.lua",
+          "sha256": "9d1df2da85d4c645d0382067765709d5be455e236e9ddf7c9ebf94803dd15f38",
+          "base_sha256": "9d1df2da85d4c645d0382067765709d5be455e236e9ddf7c9ebf94803dd15f38"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Export.lua",
+          "sha256": "449915ce6a61aff2453501b179b741021b9b2e947afe80ecb13e72f5770c667d"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/HermesAddon.toc",
+          "sha256": "a860b5ab4d27b68708ab6efe1f467d54c3a77d130cc3a168881832fb5b08ddff",
+          "base_sha256": "61e6b61279dffc6733d846ffce15d7a3f3ccef68e99a0f696f9c671c0124cf43",
+          "base_path": "WowMcp.toc"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Items.lua",
+          "sha256": "c1461d0189427f9e8603a699d99622324643248e69d03a286eb4e996db68d232",
+          "base_sha256": "c1461d0189427f9e8603a699d99622324643248e69d03a286eb4e996db68d232"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Keybind.lua",
+          "sha256": "d8b170d63b143aab176add1c3b7d04c3bcf9be85eb749cf4816c0ee8d900109b",
+          "base_sha256": "e7be15ca6b01d278ab1c1f0fdc300ad42fe85d35cd7044ff1392eb42440364cb"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/LegacyDiscovery.lua",
+          "sha256": "0cd18feb8601bf76f69251ceb26d9607cd54796bb797838d07c21aa8f2521017",
+          "base_sha256": "0cd18feb8601bf76f69251ceb26d9607cd54796bb797838d07c21aa8f2521017"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/LogoutGuard.lua",
+          "sha256": "2a6d0fe909958d9e77b288e9f7648e5750f3df768d7bc45301dac88fae454921",
+          "base_sha256": "11e2ab0af1bb19acfe6d5b7c36cd6689976e9f079593bd7ad8b1fce660428eb7"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Maps.lua",
+          "sha256": "ff0ed8a14d48e7f56e90aef8e3d578470841ce95c2a35a931b8e7343a5fb4017",
+          "base_sha256": "ff0ed8a14d48e7f56e90aef8e3d578470841ce95c2a35a931b8e7343a5fb4017"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/MinimapButton.lua",
+          "sha256": "40789d28452dc8976dd692e582494a74fbf54ca0cfcb165d3e75cf48aa7fd7db",
+          "base_sha256": "398142a33ee2b4c137d05ae741f764755b5ea176e6531d16e56d4195afab0dd0"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Options.lua",
+          "sha256": "8697efebc23aea820d73437434388aea95d686628fadecd7efd1cc9de784eeaf",
+          "base_sha256": "912f522f4e4ce153095d428d250a83b33279691f78d8c2e6c8addf3aa0b34317"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Panel.lua",
+          "sha256": "f1fab7f4903f398c52ade218afd4978c204e9e16ef6b114fc15eb4ea64765e00",
+          "base_sha256": "da85ea22731d981ef47ed7580cd644ed321a7148a42fd5e447118d899360562e"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Periods.lua",
+          "sha256": "5a1a8716cd68c5a88850f0d3fb8bd57aa181095108eae97b7e9092ac35e44f87",
+          "base_sha256": "5a1a8716cd68c5a88850f0d3fb8bd57aa181095108eae97b7e9092ac35e44f87"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/QuestDb.lua",
+          "sha256": "62a53d47cc1c8857ba02945fb730cccce7373d93803348015578bf6b0fc8cd4e",
+          "base_sha256": "62a53d47cc1c8857ba02945fb730cccce7373d93803348015578bf6b0fc8cd4e"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/QuestRewards.lua",
+          "sha256": "83fb07f16ac15a2c00f029b419e3ca43955c8177ddd4b393ca5b5e061fed19ac",
+          "base_sha256": "83fb07f16ac15a2c00f029b419e3ca43955c8177ddd4b393ca5b5e061fed19ac"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/ActionBars.lua",
+          "sha256": "73de42b703dfcd27e04b5c1a0bd2606883e6cd147700ef7191359a46b187dde9",
+          "base_sha256": "73de42b703dfcd27e04b5c1a0bd2606883e6cd147700ef7191359a46b187dde9"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/AuctionAmbient.lua",
+          "sha256": "eb8eb2c061dfe9e6f3346184194cdeece5ef41f7ccbffb525af82a37b90086e6"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Auctions.lua",
+          "sha256": "3fc548937a083123d01e361f4f057aebc0192723dc3da9b69df6142627685444",
+          "base_sha256": "3fc548937a083123d01e361f4f057aebc0192723dc3da9b69df6142627685444"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Bank.lua",
+          "sha256": "c83f1a9ce0293358af41e399d51379a8c42ae20567c6e1a031699df798ffc03a",
+          "base_sha256": "c83f1a9ce0293358af41e399d51379a8c42ae20567c6e1a031699df798ffc03a"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Buyback.lua",
+          "sha256": "11f2e3513035207d3c42cd05db629db804ab5e7effb8aeadf303afb2eaff9c8b",
+          "base_sha256": "11f2e3513035207d3c42cd05db629db804ab5e7effb8aeadf303afb2eaff9c8b"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Character.lua",
+          "sha256": "d993c1b0517bafc54c2003e42961b7aef9e2937af75ce8c92f7077b7f7f1f63c",
+          "base_sha256": "82d29422f37bc7be3cb5fc4e0b89bac4a79be2b928496b9e0620cca5a187cafd"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Cooldowns.lua",
+          "sha256": "9fea60c15611daef97973a9bb3e0c39ceef0e31b71d2814d7c86329c82854cd1",
+          "base_sha256": "9fea60c15611daef97973a9bb3e0c39ceef0e31b71d2814d7c86329c82854cd1"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Currencies.lua",
+          "sha256": "5b64ca682e9c77e9869963e104eb3883377c405ef18147b9fc48998935af4ef5",
+          "base_sha256": "5b64ca682e9c77e9869963e104eb3883377c405ef18147b9fc48998935af4ef5"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Deaths.lua",
+          "sha256": "68d5dbbb4409f3300c2c3969787f3967cf3af5d2972fa6ee8630e29577740ebf",
+          "base_sha256": "68d5dbbb4409f3300c2c3969787f3967cf3af5d2972fa6ee8630e29577740ebf"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Dungeons.lua",
+          "sha256": "43b5e0e72b45ee0e627beb20920cc75bf6a6bea08b9c5d7fe21f6c3e2da03d8d",
+          "base_sha256": "43b5e0e72b45ee0e627beb20920cc75bf6a6bea08b9c5d7fe21f6c3e2da03d8d"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/EquipmentSets.lua",
+          "sha256": "50a991f10d1175046e7146e86db6ae8e6aa9583dae2d820af65475ca0744f843",
+          "base_sha256": "50a991f10d1175046e7146e86db6ae8e6aa9583dae2d820af65475ca0744f843"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/EventLog.lua",
+          "sha256": "122ddd0a066aaedaee2fed4cc3e60cf8fd32224cefbd01b48e740abb2f15fcc5",
+          "base_sha256": "122ddd0a066aaedaee2fed4cc3e60cf8fd32224cefbd01b48e740abb2f15fcc5"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/FlightPaths.lua",
+          "sha256": "a356a2683f82eb10fdf20ca3222981f5bdbe3d46c416e7ede223b5091124280e",
+          "base_sha256": "bde664eb15436663a1ceba1f2ea67d3b34a8740895358993c5ff0044d29baee2"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Friends.lua",
+          "sha256": "b2af044ca73b8980ca3a7a48aad95b2ab4823c40cfb81b201222f4084780d46a",
+          "base_sha256": "b2af044ca73b8980ca3a7a48aad95b2ab4823c40cfb81b201222f4084780d46a"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Group.lua",
+          "sha256": "bb4bbc5a8ec18e8377d8acb3f15c9198a8cee8322bcba028207b3ee0980e4c79",
+          "base_sha256": "bb4bbc5a8ec18e8377d8acb3f15c9198a8cee8322bcba028207b3ee0980e4c79"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Guide.lua",
+          "sha256": "381b6939b77a8755552a16bb939ddf7eb86dfb391d10ac01b40f7b7439f7da76",
+          "base_sha256": "381b6939b77a8755552a16bb939ddf7eb86dfb391d10ac01b40f7b7439f7da76"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Guild.lua",
+          "sha256": "f9980d9473cd13cca12a73205a23ef98274e5a3dc4314ce36fe77a71c44e6647",
+          "base_sha256": "f9980d9473cd13cca12a73205a23ef98274e5a3dc4314ce36fe77a71c44e6647"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Inspect.lua",
+          "sha256": "e262e4b4e2d19691dc1af324d72f52f1eb4e7fb0257ffc379d30e37dbe71177a",
+          "base_sha256": "e262e4b4e2d19691dc1af324d72f52f1eb4e7fb0257ffc379d30e37dbe71177a"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Inventory.lua",
+          "sha256": "9031e20d794876ae80597e938f2663ca103a2cafd9471cd0f7f0189333bf5925",
+          "base_sha256": "9031e20d794876ae80597e938f2663ca103a2cafd9471cd0f7f0189333bf5925"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Legacy.lua",
+          "sha256": "4853f9e4b00b4add10283d2fa19f0bc2feaea919d672225b5fb0360d5adceb5f",
+          "base_sha256": "4853f9e4b00b4add10283d2fa19f0bc2feaea919d672225b5fb0360d5adceb5f"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Loot.lua",
+          "sha256": "6c25a915119829b1f23a10f9129f76ff3057a1905f90cab80ed44e065375e79e",
+          "base_sha256": "6c25a915119829b1f23a10f9129f76ff3057a1905f90cab80ed44e065375e79e"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Macros.lua",
+          "sha256": "242c45ba7a33bd50b5c5f6cb722cce0f51070d93261ad18156c27874afb24454",
+          "base_sha256": "242c45ba7a33bd50b5c5f6cb722cce0f51070d93261ad18156c27874afb24454"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Mail.lua",
+          "sha256": "7852c12b85c06d9f140a5c38781a6627c220af300145c359f13392405daad1cc",
+          "base_sha256": "7852c12b85c06d9f140a5c38781a6627c220af300145c359f13392405daad1cc"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Note.lua",
+          "sha256": "26fba6c764be3f6020249300570d9bc44501f44315b0e6580b16408a43bb29f1",
+          "base_sha256": "26fba6c764be3f6020249300570d9bc44501f44315b0e6580b16408a43bb29f1"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Pet.lua",
+          "sha256": "b0ec97bfe5483ce2bba93f7cbaf7619aba394bf694b320e9f389734881ab210d",
+          "base_sha256": "b0ec97bfe5483ce2bba93f7cbaf7619aba394bf694b320e9f389734881ab210d"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Played.lua",
+          "sha256": "705e4f6c4cba240d66a5905a21fe7ea1ac060f92f13529c42ee3cb19b40c7eb3",
+          "base_sha256": "705e4f6c4cba240d66a5905a21fe7ea1ac060f92f13529c42ee3cb19b40c7eb3"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Probe.lua",
+          "sha256": "c60e2e48b45fdd0ffcdb75a8a3cf11de831c04fa69697efd0b6d0e0da6ac1f59",
+          "base_sha256": "94561dc1887bd5782b17df7026c4b74ddfcd135f9c73f6c74ff7b44fdf850e68"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Professions.lua",
+          "sha256": "13ee02bcea89c56c151f98e257ec8712fc63cb4b2a9e38d3a9a02dca924fd322",
+          "base_sha256": "13ee02bcea89c56c151f98e257ec8712fc63cb4b2a9e38d3a9a02dca924fd322"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Pvp.lua",
+          "sha256": "ca6a66af454fd4e83ce131179b108611b1be937bd99c8b6222bb2358153fc88f",
+          "base_sha256": "ca6a66af454fd4e83ce131179b108611b1be937bd99c8b6222bb2358153fc88f"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/QuestDb.lua",
+          "sha256": "1be9f2d12b9624a21dd197cacd3d93dc220ee468576d896e1ab56448f9895419",
+          "base_sha256": "1be9f2d12b9624a21dd197cacd3d93dc220ee468576d896e1ab56448f9895419"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/QuestGiver.lua",
+          "sha256": "840b97e2fb02fdaa1f1291cf55640a815b5e33eeaf27c72c3ec46ad4f0b30fb1",
+          "base_sha256": "840b97e2fb02fdaa1f1291cf55640a815b5e33eeaf27c72c3ec46ad4f0b30fb1"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Quests.lua",
+          "sha256": "e39e284867fbdc6d510a6f6f350cd63527bc8ccef01499cbf9064f3f9d03f13a",
+          "base_sha256": "e39e284867fbdc6d510a6f6f350cd63527bc8ccef01499cbf9064f3f9d03f13a"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Recipes.lua",
+          "sha256": "c46c0705ad0409c3a5a5543c5e5c120dbb876a82de9de1389d0a7d5e79a5d913",
+          "base_sha256": "c46c0705ad0409c3a5a5543c5e5c120dbb876a82de9de1389d0a7d5e79a5d913"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Reputation.lua",
+          "sha256": "3f4c81ce49943c129adf30bcad88474c2f7c71efa9d67e5dd3511732a24dc218",
+          "base_sha256": "3f4c81ce49943c129adf30bcad88474c2f7c71efa9d67e5dd3511732a24dc218"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Spells.lua",
+          "sha256": "286a379ceb142293c1d2f36e3b358aa8686b5ee108b3bb23881d14c4c736fc09",
+          "base_sha256": "286a379ceb142293c1d2f36e3b358aa8686b5ee108b3bb23881d14c4c736fc09"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Stable.lua",
+          "sha256": "0939e47366be796119012392634bdb60d529039e010b372876acdc83d6924ce9",
+          "base_sha256": "0939e47366be796119012392634bdb60d529039e010b372876acdc83d6924ce9"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Talents.lua",
+          "sha256": "5140bcf5834192affd8741742536ee4f6f33f288140c0a355cfb06c10b7aa8ec",
+          "base_sha256": "5140bcf5834192affd8741742536ee4f6f33f288140c0a355cfb06c10b7aa8ec"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Trainer.lua",
+          "sha256": "fe71235c230efc3f9844082cea53718bbc24094daf7e9cb0c2c84e92f914923f",
+          "base_sha256": "fe71235c230efc3f9844082cea53718bbc24094daf7e9cb0c2c84e92f914923f"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/Vendor.lua",
+          "sha256": "e375f3a24b6720d275417629246e182887fdacc0c5fa80a578bef56c0fa597b4",
+          "base_sha256": "e375f3a24b6720d275417629246e182887fdacc0c5fa80a578bef56c0fa597b4"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Sections/XpGains.lua",
+          "sha256": "da95905bc0b76cce3252456b4616ee1592fa534d4c1ada9112530b4de393d977",
+          "base_sha256": "da95905bc0b76cce3252456b4616ee1592fa534d4c1ada9112530b4de393d977"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Snapshot.lua",
+          "sha256": "f15b23a56681848f878cf71f970e65da8827fab8f637fdf182614725dfd5b5ae",
+          "base_sha256": "6f1fa253265c31b51a2772890b4b0d8ffc9e4945d7e0448a46b72b7492277ca6"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Store.lua",
+          "sha256": "969df17e0862859cdbb3b1ecd70cb30b675872108ebd8827244c3a878ad58c63",
+          "base_sha256": "7791e8614e6967e80897659b4cce352e18f9b0cc577a2095b68bb0f87e5aa762"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/TalentGrid.lua",
+          "sha256": "d61ee24c7be98d21a0c6a2e2353825cedbc3f42e2ccdcaa400335729054b70b5",
+          "base_sha256": "d61ee24c7be98d21a0c6a2e2353825cedbc3f42e2ccdcaa400335729054b70b5"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Timing.lua",
+          "sha256": "b9ab45beba76af02ac09d060cf897cd2005d41f85d240709169bcfb3f109b37c",
+          "base_sha256": "b9ab45beba76af02ac09d060cf897cd2005d41f85d240709169bcfb3f109b37c"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/TraitTree.lua",
+          "sha256": "aa05e054f7689fba1ae307b5466535df6624be6f630f34a5baea609aa982bc05",
+          "base_sha256": "aa05e054f7689fba1ae307b5466535df6624be6f630f34a5baea609aa982bc05"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Waypoints.lua",
+          "sha256": "9f91181d661773aac7102b385a1b3a3ce9b75cf1d32e1fad19ae3b009af2f392",
+          "base_sha256": "6c8e51647d7522607488dfc90b7746dede651587b6cf88fb44812a92c2bf661b"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Who.lua",
+          "sha256": "672232ef494706dad993ad08eb519996bfc0b7cd94d7b8bf531345d5b039ca0a"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/WowMcp.lua",
+          "sha256": "18728b4542fd37f64b3728d4d2a2f138742d6a954eee802dc14b66ed929dc80e",
+          "base_sha256": "9aaf83cf096eea66981d82e84ea6e7dec7874ac4cebd40d597fa44eb67f5ea11"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/NOTICE",
+          "sha256": "c1fda99b44ff56357a42346395d991e451afaeb2e23617c3cbeaac3f40fd2a96"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/README.md",
+          "sha256": "974353626d03f34c2e6c3c87cce8d5bc29cfbb2ab9a60b7e0c0ecd7973771111"
+        }
+      ]
+    }
+  ],
+  "clones": [
+    {
+      "name": "polestar",
+      "path": "wow-leveling/router/polestar/polestar",
+      "commit": "3862c3dd7b5ecc7770c98711499321f2a0b770db",
+      "tag": "v0.4.3.1",
+      "upstream": "https://github.com/fitzforge/polestar.git",
+      "upstream_ref": "origin/next",
+      "upstream_commit": "07a8b86bafd0228eccc40b2df7a8fd85062d4adc"
+    },
+    {
+      "name": "shortest-path-forever",
+      "path": "wow-leveling/router/spf/shortest-path-forever",
+      "commit": "1a896d679567f0a75aba815eb8454ef776ab440b",
+      "tag": "v1.50.3",
+      "upstream": "https://github.com/cjber/shortest-path-forever.git",
+      "upstream_ref": "origin/main",
+      "upstream_commit": "1a896d679567f0a75aba815eb8454ef776ab440b"
+    }
+  ]
 }
