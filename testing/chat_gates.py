@@ -51,6 +51,9 @@ What this refuses:
   http-smoke         routes answer on a real socket, static files included
   imports            wow-chat imports stdlib and itself, nothing else
   unavailable        a missing read model is a 503, not a traceback
+  doc-canary-count   every doc that quotes a `--self-test` canary count quotes
+                     the number that tool plants today, so the prose cannot age
+                     in silence when a canary is added
 
 The leveling cases run the real `wow-leveling` CLIs against the committed
 `gps-canary` and `quest-pack-canary` slices, with `NOTTHOTT_HOME` and
@@ -71,6 +74,7 @@ import ast
 import hashlib
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -1212,6 +1216,108 @@ def case_leveling_golden(ctx):
         _fail("leveling-golden", f"byte-identical to {golden.name}",
               f"sha256 {sha256(got)} != {sha256(want)}",
               artifact=_artifact(got))
+# ---------------------------------------------------------------- doc contract
+
+# One entry per canary self_test plants, in the order it plants them. The count
+# it prints and the doc contract below both read this tuple, and self_test fails
+# if the executed canaries differ. A new canary therefore has to be named here,
+# which is what turns a doc that still quotes the old number red.
+CANARY_LABELS = (
+    "search-join canary",
+    "item-golden canary",
+    "view-completeness canary",
+    "block-renderer canary",
+    "source-order canary",
+    "unlisted-kind canary",
+    "armory-caveat canary",
+    "no-eval canary",
+    "no-write canary",
+    "depth-bound canary",
+    "character-bound canary",
+    "reputation-file canary",
+    "leveling-refusal canary",
+    "quest-id bound canary",
+    "doc-canary-count canary",
+)
+
+DOC_CANARY_FILES = ("README.md", "MODULE.md", "AGENTS.md")
+DOC_CANARY_TOOLS = {
+    "testing/chat_gates.py": "chat_gates",
+    "testing/capability_gate.py": "capability_gate",
+}
+NUMBER_WORDS: dict[str, int] = dict(zip(
+    ("one two three four five six seven eight nine ten eleven twelve thirteen "
+     "fourteen fifteen sixteen seventeen eighteen nineteen twenty").split(),
+    range(1, 21)))
+_NUM = "|".join(NUMBER_WORDS) + r"|\d+"
+QUOTED_BEFORE = re.compile(rf"\b({_NUM})\s+planted\s+defects?\b", re.IGNORECASE)
+QUOTED_AFTER = re.compile(rf"\bplants?\s+({_NUM})\s+defects?\b", re.IGNORECASE)
+
+
+def _quoted_count(line):
+    """The canary count a doc line quotes, or None when it quotes no number."""
+    for pattern in (QUOTED_BEFORE, QUOTED_AFTER):
+        match = pattern.search(line)
+        if not match:
+            continue
+        token = match.group(1).lower()
+        return int(token) if token.isdigit() else int(NUMBER_WORDS[token])
+    return None
+
+
+def _capability_canary_count():
+    """What capability_gate.py --self-test plants, from its own declared list."""
+    testing_dir = str(ROOT / "testing")
+    sys.path.insert(0, testing_dir)
+    try:
+        import capability_gate  # noqa: E402
+    finally:
+        sys.path.remove(testing_dir)
+    return len(capability_gate.CANARY_LABELS)
+
+
+def _display(path):
+    """Repo-relative path for a failure message, absolute only outside the repo."""
+    try:
+        return str(Path(path).relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def case_doc_canary_count(ctx):
+    """A doc that quotes a self-test count must quote the count planted today."""
+    counts = {"chat_gates": len(CANARY_LABELS),
+              "capability_gate": _capability_canary_count()}
+    paths = [ctx.module_dir / name for name in DOC_CANARY_FILES]
+    paths.append(ROOT / "testing" / "capability_gate.py")
+    violations = []
+    for path in paths:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as error:
+            violations.append(f"{_display(path)}: {error}")
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if "--self-test" not in line:
+                continue
+            tool = next((name for marker, name in DOC_CANARY_TOOLS.items()
+                         if marker in line), None)
+            if tool is None:
+                # A tool's own docstring quotes the count without naming itself.
+                tool = next((name for marker, name in DOC_CANARY_TOOLS.items()
+                             if path.name == Path(marker).name), None)
+            if tool is None:
+                continue
+            quoted = _quoted_count(line)
+            if quoted is None:
+                continue
+            if quoted != counts[tool]:
+                violations.append(f"{_display(path)}:{lineno}: quotes {quoted} "
+                                  f"planted defects, {tool} --self-test plants "
+                                  f"{counts[tool]}")
+    if violations:
+        _fail("doc-canary-count", "every quoted self-test count matches its tool",
+              "; ".join(violations))
 
 
 CASES = (
@@ -1243,6 +1349,7 @@ CASES = (
     ("http-smoke", case_http_smoke),
     ("unavailable", case_unavailable),
     ("imports", case_imports),
+    ("doc-canary-count", case_doc_canary_count),
 )
 
 
@@ -1513,7 +1620,7 @@ def self_test(module_dir, fixture, character_fixture=None):
                                   character_fixture)
         failures += expect_red("character-bound canary", code, output,
                                 "upload-bounds")
-        # 10. Ignore the dump's own reputation file: character-reputation-file
+        # 12. Ignore the dump's own reputation file: character-reputation-file
         # must go red, or the page could show an armory key while the table the
         # dump persisted sits unread beside it.
         module_copy = tmp / "module-norepfile"
@@ -1557,6 +1664,26 @@ def self_test(module_dir, fixture, character_fixture=None):
                                   character_fixture)
         failures += expect_red("quest-id bound canary", code, output,
                                "leveling-turnins")
+
+        # 15. Quote a stale count in a doc: doc-canary-count must go red and name
+        # the stale file and line, or the contract keeping the prose true is
+        # itself unproven.
+        module_copy = tmp / "module-staledoc"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "README.md",
+               "# every planted defect must fail",
+               "# eleven planted defects must fail")
+        code, output = _run_child(module_copy, fixture, "doc-canary-count")
+        failures += expect_red("doc-canary-count canary", code, output,
+                               "doc-canary-count")
+        if "README.md:" not in output:
+            print("FAIL doc-canary-count canary: red without naming the stale doc")
+            failures += 1
+    if tuple(canaries) != CANARY_LABELS:
+        print("FAIL self-test: planted canaries do not match CANARY_LABELS")
+        print(f"  executed: {canaries}")
+        print(f"  declared: {list(CANARY_LABELS)}")
+        failures += 1
 
     if failures:
         print(f"FAIL self-test: {failures} canary/canaries not caught")

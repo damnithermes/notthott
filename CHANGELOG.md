@@ -12,7 +12,6 @@ reputation table (a state-contract change).
 ### Added
 
 - **The leveling site slice.** Two routes reach `wow-leveling` from a visit, by
-  subprocess over the module's documented CLI and JSON, never by import:
   `/plan/leveling?level=N[&faction=F][&character=SLUG]` (schema `leveling-plan`)
   prices the forward route with `gps/forge_plan.py` and, when a quest log is
   supplied, lists the open quest work per guide with `gps/next_open_quests.py`;
@@ -38,6 +37,15 @@ reputation table (a state-contract change).
   stripping card ids from the manifest instead of matching one row's text, so
   the canary stops breaking when that row ships. Its route probes gain `level`
   and `ids` fixture values.
+- **A doc that quotes a self-test count has to stay true.** `testing/chat_gates.py`
+  gains `doc-canary-count`: every line in `wow-chat/README.md`, `MODULE.md` and
+  `AGENTS.md` — plus the count in `capability_gate.py`'s own docstring — that
+  quotes how many defects `--self-test` plants is compared with the number the
+  tool actually plants, so adding a canary without correcting the prose turns
+  CI red instead of leaving a number to age. Both self-tests now print their
+  count and refuse one that disagrees with their declared canary list. The chat
+  count also rose: the reputation-file canary had been running without being
+  counted at all.
 - **The dump's reputation table is persisted.** `wow_character_sync.py --dump`
   now writes `wow-character/<slug>/<given>-reputations.json`, so a consumer
   reads standings from a file instead of the state report, which nothing may

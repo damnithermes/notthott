@@ -345,8 +345,22 @@ def _expect_red(label, root, case):
     return 0
 
 
+# One entry per canary self_test plants, in the order it plants them. The count
+# it prints and any doc quoting that count read this tuple, and self_test fails
+# if the executed canaries differ — so a new canary cannot leave the number
+# behind in prose.
+CANARY_LABELS = ("schema-id-canary", "route-canary", "card-canary",
+                 "module-canary", "typo-canary", "orphan-canary")
+
+
 def self_test():
     failures = 0
+    canaries = []
+
+    def expect_red(label, root, case):
+        canaries.append(label)
+        return _expect_red(label, root, case)
+
     with tempfile.TemporaryDirectory(prefix="capability-gate-selftest-") as tmp:
         tmp = Path(tmp)
 
@@ -362,23 +376,23 @@ def self_test():
         # 1. A schema id SCHEMAS does not have.
         root = _build_tree(tmp / "schema")
         _plant(root, "wow-chat/CAPABILITIES.md", "| `item-page` |", "| `item-page-typo` |")
-        failures += _expect_red("schema-id-canary", root, "shipped-coverage")
+        failures += expect_red("schema-id-canary", root, "shipped-coverage")
 
         # 2. A shipped route that does not answer with its schema.
         root = _build_tree(tmp / "route")
         _plant(root, "wow-chat/CAPABILITIES.md", "| `/item/{id}` | shipped |",
                "| `/item/{id}/nope` | shipped |")
-        failures += _expect_red("route-canary", root, "shipped-coverage")
+        failures += expect_red("route-canary", root, "shipped-coverage")
 
         # 3. A not-yet row with no card id.
         root = _build_tree(tmp / "card")
         _strip_card_ids(root, "wow-chat/CAPABILITIES.md")
-        failures += _expect_red("card-canary", root, "not-yet-cards")
+        failures += expect_red("card-canary", root, "not-yet-cards")
 
         # 4. A whole module dropped: the wow-leveling rows are gone.
         root = _build_tree(tmp / "module")
         _drop_rows(root, "wow-chat/CAPABILITIES.md", "| wow-leveling |")
-        failures += _expect_red("module-canary", root, "module-coverage")
+        failures += expect_red("module-canary", root, "module-coverage")
 
         # 4b. A declared module that does not exist and is not gitignored: a typo,
         #     or a module someone deleted. Only gitignored trees (`wow-client/`) may
@@ -387,18 +401,25 @@ def self_test():
         _plant(root, "wow-chat/CAPABILITIES.md",
                "| wow-assistant |",
                "| wow-typo-probe | Not a module at all. |\n| wow-assistant |")
-        failures += _expect_red("typo-canary", root, "module-coverage")
+        failures += expect_red("typo-canary", root, "module-coverage")
 
         # 5. A schema with no shipped capability row.
         root = _build_tree(tmp / "orphan")
         _plant(root, "wow-chat/view.py", '    "unavailable": unavailable,\n',
                '    "unavailable": unavailable,\n    "orphan-page": unavailable,\n')
-        failures += _expect_red("orphan-canary", root, "schema-orphans")
+        failures += expect_red("orphan-canary", root, "schema-orphans")
+
+    if tuple(canaries) != CANARY_LABELS:
+        print("FAIL self-test: planted canaries do not match CANARY_LABELS")
+        print(f"  executed: {canaries}")
+        print(f"  declared: {list(CANARY_LABELS)}")
+        failures += 1
 
     if failures:
         print(f"FAIL self-test: {failures} canary/canaries not caught")
         return 1
-    print("PASS self-test: every planted defect turned the gate red")
+    print("PASS self-test: every planted defect turned the gate red "
+          f"({len(canaries)})")
     return 0
 
 
