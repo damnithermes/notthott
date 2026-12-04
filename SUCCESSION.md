@@ -50,11 +50,13 @@ The read model is rebuilt from `wow-sync/`; nothing under `wow-chat/` writes.
 3. **Within 90 days** — the community fork either takes the domain or gets a
    permanent redirect from it, so the old address does not become a squat.
 
-## Named successor
+## Successor
 
-**Not yet chosen.** This is the one line only the maintainer can write, and it
-is worth more than the licence: a fork nobody is named to run tends to stop at
-the first expired certificate.
+My name is Ian. I'm a mage main, Human/US. I started this project as a way to help
+answer WoW questions I had without having to run a million Wowhead searches.
+
+I want this to be a tool for the community, so I welcome feedback and if I am no longer
+able to maintain the project, I hope that the mantle is taken up by someone else.
 
 ## Rule for this file
 
