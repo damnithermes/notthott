@@ -57,6 +57,11 @@ menu, as a form with a label and an answer region.
   line is cut before the parser sees it.
 - `lua.py` — the bounded Lua table-literal reader behind `/upload`: no `eval`,
   no interpreter, every cap enforced while reading.
+- `possession.py` — the visitor's claim: the sha256 of an installation id, held
+  in the browser's own `notthott_claim` cookie. It is the only code that is
+  handed the id; `dump.py` turns it into a digest and `character.py` compares a
+  folder's `.install-id` to it, so no document ever carries the value. A match
+  says "possession of a file", never ownership.
 - `clientdata.py` — what the game client itself answers about one item: quality,
   item level, vendor prices and the icon file id, read by running `wow-sync`'s
   documented resolver CLI (`client_items.py --document`) as a subprocess, argv

@@ -26,6 +26,7 @@ import json
 import re
 from pathlib import Path
 
+import possession
 import search
 
 # Slug = `first-last`, lowercased ASCII. The importer owns the name; this is the
@@ -284,14 +285,24 @@ def quests(folder, slug, source):
 
 # ---------------------------------------------------------------- document
 
-def load(slug, root=None):
-    """One character document, or None when no such folder exists."""
+def load(slug, root=None, claim=None):
+    """One character document, or None when no such folder exists.
+
+    `claim` is the digest the visitor's browser holds (see `possession.py`), or
+    None. The folder's `.install-id` is compared to it here and then dropped:
+    the document carries a verdict, never the id or its digest, so no block,
+    page or log downstream can print it.
+    """
     base = Path(root) if root is not None else default_root()
     if not valid_slug(slug):
         return None
     folder = base / slug
     if not folder.is_dir():
         return None
+    # A dump taken by addon 0.25.0 or later names its installation; dumps and
+    # armory-only folders without the file are normal state, not a defect.
+    install = possession.read_id(_text(folder / possession.INSTALL_FILE) or "")
+    yours = possession.matches(install, claim)
     armory = _json(folder / f"wow-armory-{slug}.json") or {}
     # The dump's own table, when the folder has one. Only `--dump` writes it, so
     # its absence means "no table recorded", never "zero reputations".
@@ -323,6 +334,8 @@ def load(slug, root=None):
         "captured_at_et": armory.get("captured_at_et") or "",
         "imported_at": (_text(folder / ".lastsynced") or "").strip(),
         "outdated": bool(identity.get("isOutdated")),
+        "possession": {"state": "yours" if yours else "public",
+                       "recorded": bool(install)},
         "armory_url": armory.get("source") or "",
         "professions": professions(armory.get("professions")),
         "reputation": reputation(reputation_doc),

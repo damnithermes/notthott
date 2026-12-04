@@ -25,6 +25,7 @@ import datetime
 import time
 
 import lua
+import possession
 
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 MAX_CHARACTERS = 200
@@ -180,6 +181,10 @@ def plan_bytes(raw):
         "characters": rows,
         "levels": sorted({row["level"] for row in rows if isinstance(row["level"], int)}),
         "limits": limit_facts(),
+        # The claim is a digest, never the id it came from: `server.py` moves it
+        # straight into a cookie and drops it, and nothing renders it. A dump
+        # without the key yields "", so no cookie is set for it.
+        "claim": possession.digest((root if isinstance(root, dict) else {}).get("NotthottInstall")),
         "counts": {},
         "built_at": "",
     }
@@ -194,6 +199,7 @@ def blank_document():
         "characters": [],
         "levels": [],
         "limits": limit_facts(),
+        "claim": "",
         "counts": {},
         "built_at": "",
     }
@@ -210,6 +216,7 @@ def refusal_document(code, detail):
         "characters": [],
         "levels": [],
         "limits": limit_facts(),
+        "claim": "",
         "counts": {},
         "built_at": "",
     }

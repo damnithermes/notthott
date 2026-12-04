@@ -51,8 +51,11 @@ def lua(value, indent=0):
     return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def dump(chars):
-    return "HermesAddonDB = " + lua({"characters": chars}) + "\n"
+def dump(chars, install=None):
+    payload = {"characters": chars}
+    if install is not None:
+        payload["NotthottInstall"] = install
+    return "HermesAddonDB = " + lua(payload) + "\n"
 
 
 def char(name, members=None, quests=(), gear=(), profs=(), level=49,
@@ -172,6 +175,79 @@ def main():
     e = entries_by_key(r["manifest"]).get("Dup-6796") or {}
     h.check("dup_quests", r["rc"] == 0 and e.get("completed") == 4,
             f"completed={e.get('completed')}")
+
+    # 3b. The installation id. Addon 0.25.0 names its installation once; the
+    #     importer records it as `<slug>/.install-id`, two dumps from one
+    #     installation agree, two installations never do, and the value appears
+    #     in no other file and in neither output stream.
+    install_a = "6b1d0f4a92ce73b58d10af6e2c4b9a07"
+    install_b = "1f0c9e2d4a6b8c1d3e5f70912a4b6c8d"
+
+    def recorded_id(result, slug):
+        path = result["root"] / "wow-character" / slug / ".install-id"
+        return path.read_text(encoding="utf-8").strip() if path.exists() else None
+
+    r = h.run("install_recorded", dump(
+        {"Insta-6796": char("Insta", nameFull="Insta Same", quests=[1])}, install=install_a))
+    folder = r["root"] / "wow-character/insta-same"
+    leaks = [p.name for p in folder.iterdir()
+             if p.is_file() and p.name != ".install-id"
+             and install_a in p.read_text(encoding="utf-8", errors="replace")] if folder.is_dir() else []
+    h.check("install_recorded",
+            r["rc"] == 0 and r["manifest"]["ok"]
+            and recorded_id(r, "insta-same") == install_a
+            and install_a not in r["stdout"] and install_a not in r["stderr"]
+            and not leaks,
+            f"rc={r['rc']} recorded={recorded_id(r, 'insta-same')!r} leaks={leaks} "
+            f"in_output={install_a in r['stdout'] or install_a in r['stderr']}")
+    h.assert_no_traceback("install_recorded", r)
+
+    # A second dump from the same installation, a different character: same id.
+    r2 = h.run("install_shared", dump(
+        {"Other-6796": char("Other", nameFull="Other Same", quests=[2])}, install=install_a))
+    h.check("install_shared",
+            r2["rc"] == 0 and recorded_id(r2, "other-same") == install_a,
+            f"rc={r2['rc']} recorded={recorded_id(r2, 'other-same')!r}")
+
+    # A different installation never collides with the first.
+    r3 = h.run("install_distinct", dump(
+        {"Third-6796": char("Third", nameFull="Third Same", quests=[3])}, install=install_b))
+    h.check("install_distinct",
+            r3["rc"] == 0 and recorded_id(r3, "third-same") == install_b
+            and install_b != install_a,
+            f"rc={r3['rc']} recorded={recorded_id(r3, 'third-same')!r}")
+
+    # A pre-change dump (no key) imports unchanged and records no installation.
+    r4 = h.run("install_absent", dump(
+        {"Plain-6796": char("Plain", nameFull="Plain Jane", quests=[4])}))
+    h.check("install_absent",
+            r4["rc"] == 0 and r4["manifest"]["ok"]
+            and recorded_id(r4, "plain-jane") is None,
+            f"rc={r4['rc']} recorded={recorded_id(r4, 'plain-jane')!r}")
+
+    # A malformed value is absent, never repaired into an id.
+    r5 = h.run("install_malformed", dump(
+        {"Junk-6796": char("Junk", nameFull="Junk Id", quests=[5])}, install="NOT-AN-ID"))
+    h.check("install_malformed",
+            r5["rc"] == 0 and r5["manifest"]["ok"]
+            and recorded_id(r5, "junk-id") is None,
+            f"rc={r5['rc']} recorded={recorded_id(r5, 'junk-id')!r}")
+
+    # The file follows the capture that wrote it: a later dump with no key
+    # removes the id, so an old capture's installation does not stand for one
+    # that never named it.
+    def seed_install(root):
+        folder = root / "wow-character/plain-jane"
+        folder.mkdir(parents=True)
+        (folder / ".install-id").write_text(install_a + "\n", encoding="utf-8")
+
+    r6 = h.run("install_dropped_without_key", dump(
+        {"Plain-6796": char("Plain", nameFull="Plain Jane", quests=[4])}),
+        prepare=seed_install)
+    h.check("install_dropped_without_key",
+            r6["rc"] == 0 and r6["manifest"]["ok"]
+            and recorded_id(r6, "plain-jane") is None,
+            f"rc={r6['rc']} recorded={recorded_id(r6, 'plain-jane')!r}")
 
     # 4. Malformed quest values are counted and skipped, never crash the run
     bad = char("Bad", ["Bad Hero"], good)

@@ -371,6 +371,25 @@ def parse_dump(path):
     return db, chars
 
 
+# ------------------------------------------------------------ installation id
+
+# Randomized once per installation by addon 0.25.0 and later, at the dump's top
+# level. It names the installation, never the player: it is not an identity and
+# not a credential. The importer copies it into `wow-character/<slug>/.install-id`
+# so the site can tell which folders a visitor's own dump wrote. A dump (or an
+# armory-only folder) without it is ordinary state, never a defect.
+INSTALL_ID = re.compile(r"[0-9a-f]{32}\Z")
+
+
+def install_id_of(db):
+    """The dump's installation id as lowercase hex, or None when it carries none."""
+    value = db.get("NotthottInstall") if isinstance(db, dict) else None
+    if not isinstance(value, str):
+        return None
+    text = value.strip().lower()
+    return text if INSTALL_ID.fullmatch(text) else None
+
+
 # ------------------------------------------------------------ extraction
 
 SLOT_MAP = {
@@ -1088,7 +1107,16 @@ def adopt_short_slug(key, folder, dry_run=False):
     return legacy_slug
 
 
-def write_character(key, block, quest_db, dump_path, dry_run, resolver=None):
+def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
+                    install_id=None):
+    """Write one character folder. `install_id` is the dump's install id, or None.
+
+    It lands in `.install-id` and nowhere else: it must not reach the manifest,
+    the report or a log line, because possession evidence that a stranger can
+    read is not evidence of anything. A dump that carries no id removes the
+    file, following the reputation table's rule — the folder follows the capture
+    that wrote it, and an older capture did not confirm an installation.
+    """
     full_name = full_name_for(key, block)
     slug = slugify(full_name)
     if not slug or slug in RESERVED_DIRS:
@@ -1117,6 +1145,7 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None):
     report_path = folder / f"{slug.upper()}-STATE-REPORT.md"
     last_path = folder / ".lastsynced"
     unres_path = folder / ".unresolved-quests"
+    install_path = folder / ".install-id"
 
     old_ids = set()
     if quest_path.exists():
@@ -1180,7 +1209,7 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None):
         # The folder was renamed; anything still named for the old slug is a
         # stale duplicate of a file we are about to rewrite.
         keep = {p.name for p in (quest_path, rep_path, armory_path, log_path, report_path,
-                                 last_path, unres_path)}
+                                 last_path, unres_path, install_path)}
         dropped = []
         for pattern in ("wow-armory-*.json", "wow-armory-*.log", "*-STATE-REPORT.md"):
             for path in folder.glob(pattern):
@@ -1212,6 +1241,20 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None):
     elif rep_path.exists():
         rep_path.unlink()
         entry.setdefault("removed_files", []).append(rep_path.name)
+
+    # The installation id follows the dump that wrote it, like the reputation
+    # table: written when the capture names one, removed when it does not, so a
+    # pre-change dump never leaves an id standing for a capture it did not take.
+    # The value is a file in the folder and nothing else — never the manifest,
+    # the state report or a log line.
+    if install_id:
+        if (not install_path.exists()
+                or install_path.read_text(encoding="utf-8") != install_id + "\n"):
+            write_atomic(install_path, install_id + "\n")
+            entry["wrote"].append(install_path.name)
+    elif install_path.exists():
+        install_path.unlink()
+        entry.setdefault("removed_files", []).append(install_path.name)
 
     # The quest set can be identical while the snapshot moved (zone, gold, XP,
     # gear, played time). Write each file only when its bytes differ, so an
@@ -1248,6 +1291,14 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None):
     rep_ok = reloaded_rep == reputation_doc
     entry["checks"].append({"label": "post-write reputation reload consistent", "ok": rep_ok})
     checks.append(("post-write reputation reload consistent", rep_ok))
+
+    # The id is checked on disk rather than in memory: the file is what a
+    # consumer reads, and the manifest may not carry the value to compare.
+    install_ok = (install_path.exists()
+                  and install_path.read_text(encoding="utf-8").strip() == install_id
+                  ) if install_id else not install_path.exists()
+    entry["checks"].append({"label": "install id file matches the capture", "ok": install_ok})
+    checks.append(("install id file matches the capture", install_ok))
 
     if mode in ("new", "updated"):
         entry["rendered"] = False
@@ -1629,13 +1680,16 @@ def main():
     hash_file = STATE / "hermesaddon-last-hash"
 
     try:
-        _, chars = parse_dump(dump_path)
+        db, chars = parse_dump(dump_path)
     except DumpRefusal as exc:
         print(f"ERROR {exc.code}: {exc.detail}", file=sys.stderr)
         return 2
     except (LuaParseError, UnicodeDecodeError, OSError) as exc:
         print(f"ERROR dump_unparseable: {exc}", file=sys.stderr)
         return 2
+    # Addon 0.25.0 and later name their installation once. An older dump has no
+    # key and is imported exactly as before; the id is never printed.
+    install_id = install_id_of(db)
     digest = hashlib.sha256(dump_path.read_bytes()).hexdigest()
 
     # The client's ItemSparse table names gear ids a cold login cache left
@@ -1702,7 +1756,7 @@ def main():
             continue
         try:
             entry, checks = write_character(key, block, quest_db, dump_path, args.dry_run,
-                                            item_resolver)
+                                            item_resolver, install_id)
         except Exception as exc:  # one bad character must not abort the whole dump
             entries.append({"character": key, "slug": slug, "mode": "failed",
                             "error": f"{type(exc).__name__}: {exc}",

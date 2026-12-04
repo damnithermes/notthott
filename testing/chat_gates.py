@@ -246,7 +246,8 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots",
-                 "clientdata", "icons", "renders", "comments", "avatars"}
+                 "clientdata", "icons", "renders", "comments", "avatars",
+                 "possession"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -1137,10 +1138,10 @@ def case_unknown_source_kind(ctx):
 
 # ---------------------------------------------------------------- character
 
-def _character_page(ctx, slug, path=None, fixture=None):
+def _character_page(ctx, slug, path=None, fixture=None, claim=None):
     status, _, body, _ = ctx.server.respond(
         path or f"/character/{slug}", {}, ctx.read_db, ctx.read_db,
-        fixture or ctx.character_fixture)
+        fixture or ctx.character_fixture, claim=claim)
     return status, body.decode("utf-8")
 
 
@@ -1354,6 +1355,156 @@ def case_character_reputation(ctx):
     if "No reputation table is recorded" not in absent:
         _fail("character-reputation", "a named absence, not a silent gap",
               absent[-800:])
+
+
+# --------------------------------------------------------------- possession
+
+# The fixture dump names this installation, and the character fixture's
+# `ada-lovelace/.install-id` carries the same value, so a gate can follow one
+# upload all the way to "Your character" without inventing state.
+INSTALL_FIXTURE = ROOT / "testing" / "fixtures" / "dumps" / "HermesAddon-install.lua"
+INSTALL_ID = "6b1d0f4a92ce73b58d10af6e2c4b9a07"
+INSTALL_CLAIM = sha256(INSTALL_ID)
+CLAIM_COOKIE = "notthott_claim"
+
+
+def _no_id(case, text, where):
+    """Neither the install id nor its claim digest may be readable."""
+    for secret, label in ((INSTALL_ID, "the install id"), (INSTALL_CLAIM, "the claim digest")):
+        if secret in text:
+            _fail(case, f"{label} never appears in {where}", text[:500])
+
+
+def case_character_possession(ctx):
+    """The page says whose it is from a held claim, and from nothing else."""
+    status, text = _character_page(ctx, "ada-lovelace")
+    if status != 200:
+        _fail("character-possession", "200 for an unclaimed character", str(status))
+    if "Public profile" not in text or "Your character" in text:
+        _fail("character-possession", "a public profile with no claim", text[:900])
+    if "Prove possession" not in text:
+        _fail("character-possession", "the one-line offer to prove it", text[:900])
+    _no_id("character-possession", text, "the public character page")
+
+    # Repeat visits infer nothing: two more reads with no claim stay public.
+    for _ in range(2):
+        _, again = _character_page(ctx, "ada-lovelace")
+        if "Public profile" not in again or "Your character" in again:
+            _fail("character-possession",
+                  "a repeat visit is not a claim", again[:900])
+
+    status, text = _character_page(ctx, "ada-lovelace", claim=INSTALL_CLAIM)
+    if status != 200:
+        _fail("character-possession", "200 for the matching claim", str(status))
+    for needle in ("Your character", "possession"):
+        if needle not in text:
+            _fail("character-possession", f"{needle!r} on the claimed page", text[:900])
+    for lie in ("Public profile", "verified owner", "verified"):
+        if lie in text:
+            _fail("character-possession",
+                  "possession, never ownership and never 'verified'", f"page says {lie!r}")
+    _no_id("character-possession", text, "the claimed character page")
+
+    other = sha256("a different installation")
+    for claim in (other, "not-a-claim", INSTALL_ID):
+        _, text = _character_page(ctx, "ada-lovelace", claim=claim)
+        if "Public profile" not in text:
+            _fail("character-possession",
+                  f"claim {claim[:10]!r} must not match", text[:600])
+
+    # A folder with no recorded installation is public and says why, even with
+    # a claim that matches some other folder.
+    _, text = _character_page(ctx, "grace-hopper", claim=INSTALL_CLAIM)
+    if "Public profile" not in text or "records no installation" not in text:
+        _fail("character-possession",
+              "an armory-only folder names its missing installation", text[:900])
+
+
+def case_upload_claim(ctx):
+    """A dump that names its installation sets a claim; one that does not sets none."""
+    response = ctx.server.upload_response(INSTALL_FIXTURE.read_bytes(), "text/plain")
+    page = response.body.decode("utf-8")
+    cookie = response.headers.get("Set-Cookie") or ""
+    if response.status != 200:
+        _fail("upload-claim", "200 for the install fixture", f"{response.status} {page[:300]!r}")
+    if f"{CLAIM_COOKIE}={INSTALL_CLAIM}" not in cookie:
+        _fail("upload-claim", "a cookie holding the claim digest", cookie[:300])
+    for part in ("HttpOnly", "Path=/", "SameSite=Lax", "Max-Age="):
+        if part not in cookie:
+            _fail("upload-claim", f"the claim cookie is {part}", cookie[:300])
+    for needle in ("Nothing was stored", "claim", "installation"):
+        if needle not in page:
+            _fail("upload-claim", f"{needle!r} on the plan page", page[:1200])
+    _no_id("upload-claim", page, "the plan page")
+    # The cookie carries the digest — that is the claim the browser holds, and
+    # HttpOnly keeps it out of scripts and pages — but never the id itself.
+    if INSTALL_ID in cookie:
+        _fail("upload-claim", "the cookie holds the digest, never the id", cookie[:300])
+
+    # A pre-change dump carries no key: no cookie, and the page says nothing
+    # about a claim. This is the fixture real captures still use.
+    reply = ctx.server.upload_response(ctx.dump_fixture.read_bytes(), "text/plain")
+    if reply.headers.get("Set-Cookie"):
+        _fail("upload-claim", "no claim for a dump with no install key",
+              reply.headers.get("Set-Cookie"))
+    if "holds a claim" in reply.body.decode("utf-8"):
+        _fail("upload-claim", "a keyless dump is not promised a claim",
+              "the plan page mentions a claim for a dump that names none")
+
+    # A malformed key is absent, not repaired into a claim.
+    forged = INSTALL_FIXTURE.read_bytes().replace(INSTALL_ID.encode(), b"not-a-real-install-id", 1)
+    reply = ctx.server.upload_response(forged, "text/plain")
+    if reply.headers.get("Set-Cookie"):
+        _fail("upload-claim", "a malformed key sets no claim",
+              reply.headers.get("Set-Cookie"))
+
+
+def case_possession_no_leak(ctx):
+    """Grep everything a stranger can read for the id and its digest."""
+    pages = {
+        "the upload form": ctx.server.respond(
+            "/upload", {}, ctx.read_db, ctx.read_db, ctx.character_fixture).body.decode("utf-8"),
+        "the upload plan": ctx.server.upload_response(
+            INSTALL_FIXTURE.read_bytes(), "text/plain").body.decode("utf-8"),
+        "the public character page": _character_page(ctx, "ada-lovelace")[1],
+        "the claimed character page": _character_page(
+            ctx, "ada-lovelace", claim=INSTALL_CLAIM)[1],
+        "an unrecorded character page": _character_page(ctx, "grace-hopper")[1],
+        "the character 404": ctx.server.respond(
+            "/character/no-such-guy", {}, ctx.read_db, ctx.read_db,
+            ctx.character_fixture).body.decode("utf-8"),
+    }
+    for where, text in pages.items():
+        _no_id("possession-no-leak", text, where)
+
+    # The importer's own output and files: the id belongs in `.install-id` and
+    # nowhere else. A log line or a report that names it is the leak this gate
+    # exists to catch.
+    with tempfile.TemporaryDirectory(prefix="chat-gates-possession-") as tmp:
+        root = Path(tmp) / "root"
+        (root / "wow-sync/state").mkdir(parents=True)
+        proc = subprocess.run(
+            [sys.executable, str(IMPORTER), "--dump", str(INSTALL_FIXTURE),
+             "--root", str(root), "--no-render", "--force"],
+            capture_output=True, text=True, timeout=300)
+        if proc.returncode != 0:
+            _fail("possession-no-leak", "the fixture imports",
+                  (proc.stderr or proc.stdout).strip()[-400:])
+        _no_id("possession-no-leak", proc.stdout, "the importer's manifest")
+        _no_id("possession-no-leak", proc.stderr, "the importer's stderr")
+        carriers = []
+        for path in sorted(root.rglob("*")):
+            if not path.is_file() or path.name == ".install-id":
+                continue
+            if INSTALL_ID in path.read_text(encoding="utf-8", errors="replace"):
+                carriers.append(str(path.relative_to(root)))
+        if carriers:
+            _fail("possession-no-leak", "the id stays in .install-id only",
+                  "also in " + ", ".join(carriers))
+        recorded = sorted(str(p.relative_to(root)) for p in root.rglob(".install-id"))
+        if len(recorded) != 2:
+            _fail("possession-no-leak", "one .install-id per imported character",
+                  recorded)
 
 
 # ---------------------------------------------------------------- upload
@@ -4000,6 +4151,8 @@ CANARY_LABELS = (
     "chat-share canary",
     "chat-media canary",
     "quest-facts-source canary",
+    "possession-claim canary",
+    "possession-leak canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -4121,6 +4274,7 @@ CASES = (
     ("character-slug", case_character_slug),
     ("character-reputation", case_character_reputation),
     ("character-reputation-file", case_character_reputation_file),
+    ("character-possession", case_character_possession),
     ("plan-page", case_plan_page),
     ("plan-golden", case_plan_golden),
     ("plan-refusals", case_plan_refusals),
@@ -4138,6 +4292,8 @@ CASES = (
     ("upload-bounds", case_upload_bounds),
     ("upload-no-writes", case_upload_no_writes),
     ("upload-no-exec", case_upload_no_exec),
+    ("upload-claim", case_upload_claim),
+    ("possession-no-leak", case_possession_no_leak),
     ("leveling-route", case_leveling_route),
     ("leveling-quests", case_leveling_quests),
     ("leveling-refusals", case_leveling_refusals),
@@ -4780,6 +4936,28 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "quest-facts-source")
         failures += expect_red("quest-facts-source canary", code, output,
                                "quest-facts-source")
+        # 31. Never believe the claim: every character would read as a public
+        #     profile and the owned/claim branch would never draw. The case must
+        #     go red, or "your character" is a branch nothing tests.
+        module_copy = tmp / "module-noclaim"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "character.py",
+               "    yours = possession.matches(install, claim)", "    yours = False")
+        code, output = _run_child(module_copy, fixture, "character-possession")
+        failures += expect_red("possession-claim canary", code, output,
+                               "character-possession")
+
+        # 32. Leak the id into a rendered line: the footer prints a capture
+        #     source, so a document that carried the id there would put it on
+        #     the page. possession-no-leak must go red.
+        module_copy = tmp / "module-idleak"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "character.py",
+               '        "armory_url": armory.get("source") or "",',
+               '        "armory_url": install or armory.get("source") or "",')
+        code, output = _run_child(module_copy, fixture, "possession-no-leak")
+        failures += expect_red("possession-leak canary", code, output,
+                               "possession-no-leak")
 
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")

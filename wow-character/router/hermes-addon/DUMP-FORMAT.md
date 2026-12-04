@@ -52,6 +52,7 @@ HermesAddonDB = {
   ["last"] = "Douglas-6796",
   ["settings"] = { ["panelHidden"] = false, ["autosaveDebug"] = false },
   ["export"] = { ["schema"] = 3, ["Douglas-6796"] = { ...lean projection... } },
+  ["NotthottInstall"] = "9f2c41d7b0a85e63c1d4f7a20b93e685",
 }
 ```
 
@@ -62,8 +63,28 @@ HermesAddonDB = {
 | `schema` | no | dump schema number (`2` on every current build). Absent on older files. |
 | `settings` | no | the player's addon settings, saved per account. Not character state; ignore it. |
 | `export` | no | the lean projection (schema `3`), written since addon `0.22.0`. Additive: readers may use it, nothing requires it. Absent on older dumps. |
+| `NotthottInstall` | no | the installation id, written once by addon `0.25.0` and later and never changed. See below. |
 
-`characters` is the only key a reader must understand.
+`characters` is the only key a reader must understand. Every other key is
+additive: a reader that meets one it does not know ignores it, and a dump
+written by an older build simply lacks the newer keys.
+
+## The installation id (`NotthottInstall`)
+
+Addon `0.25.0` and later write one random 128-bit id — 32 lowercase hex
+characters — into the top level on first run, then never change it. It names
+the **installation**, not the player: it is not an account identity, not a
+character identity and not a credential, and nothing in the game reads it back.
+
+The importer copies it into each character folder as `.install-id`
+(`wow-character/STATE-CONTRACT.md`), which is how the site tells a folder that
+the visitor's own installation wrote from one that it did not. That is evidence
+of **possession of a file**, never proof of ownership: a dump shared with
+somebody else carries the same id.
+
+A dump without the key is a first-class dump. Addon builds before `0.25.0`
+wrote none, a hand-written exporter may omit it, and a reader must never
+require it, invent one, or treat its absence as damage.
 
 ## Multiple characters
 
@@ -203,6 +224,7 @@ HermesAddonDB = {
     },
   },
   ["last"] = "Elan-6796",
+  ["NotthottInstall"] = "9f2c41d7b0a85e63c1d4f7a20b93e685",  -- optional: this installation, written once
 }
 ```
 

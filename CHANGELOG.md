@@ -107,6 +107,24 @@ reputation table (a state-contract change).
   item". No quest page is pinned as a golden; the one golden that moved is
   `ask-thunderfury.html`, because the capability line now names the gains and the
   quest items.
+- **A character page says whose it is — and only from a file you hold.**
+  Ownership used to be a guess about how often you looked; nothing on the page
+  proves anything. Addon `0.25.0` now writes one random 128-bit
+  `NotthottInstall` into `HermesAddonDB` on first login and never changes it;
+  the importer copies it into each character folder as `.install-id`
+  (`wow-character/STATE-CONTRACT.md`, additive optional field); and `wow-chat`
+  compares it with a claim its own `/upload` put in the visitor's cookie — the
+  sha256 of the id, never the id. A match renders "Your character"; everything
+  else renders "Public profile" with a one-line offer to prove it. The copy says
+  **possession**, not "verified owner", because a dump shared with somebody
+  else carries the same claim. Dumps without the key stay first-class: no
+  cookie, no claim, an ordinary import. Repeat visits infer nothing.
+  `testing/chat_gates.py` adds `character-possession`, `upload-claim` and
+  `possession-no-leak` (which greps rendered pages and the importer's output for
+  a known id), `testing/import_stress.py` pins "one install, one id / two
+  installs never collide / no key is fine", and `testing/addon_release.py` runs
+  the SavedVariables contract in a real Lua interpreter.
+
 - **The Moonbrook Archive.** Item and quest pages now close with a comment
   block from players of a realm that does not exist. It is generated content, so
   it is fenced off: `comments.py` seeds on `(page_kind, page_id, index)` with no

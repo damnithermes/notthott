@@ -33,6 +33,7 @@ The roster of every imported character is `wow-sync/router/characters.json`.
 | `.unresolved-quests` | yes | one quest id per line, empty file when none |
 | `.quests-source` | no | `hermesaddon` or `armory`. Written by the import that wrote the quest file, so **absence means "unknown", not "armory"** |
 | `.lastsynced` | yes | when the import ran, UTC ISO with `Z` and a trailing newline |
+| `.install-id` | no | 32 lowercase hex characters naming the installation that wrote the capture; see below. Not an identity, not a credential, never rendered |
 | `wow-armory-<slug>.json` | yes | identity, gear, professions, specs; below |
 | `wow-armory-<slug>.log` | yes | one provenance line: dump name, dump key, capture time |
 | `<SLUG>-STATE-REPORT.md` | yes | human-facing report. **Never parse it** |
@@ -40,6 +41,36 @@ The roster of every imported character is `wow-sync/router/characters.json`.
 An armory-only character (no dump ever imported) has no quest document, no
 `.unresolved-quests` and no reputation document, and its `.quests-source` says
 `armory`.
+
+## Installation id
+
+`.install-id` holds the dump's `NotthottInstall`: one random 128-bit value, 32
+lowercase hex characters, which addon `0.25.0` and later write once per
+installation and never change (`DUMP-FORMAT.md`).
+
+It is a property of the **installation that produced the capture**, not of the
+player. It is not an identity and not a credential: it proves nothing about who
+owns a character, and a dump shared with somebody else carries the same value.
+Its only consumer compares it with a possession claim the visitor already holds,
+which is why every rule below is about keeping it out of sight.
+
+Invariants:
+
+- Written verbatim (lowercased) from the dump: only `--dump` writes it, and only
+  when the capture carries a well-formed 32-hex value. A dump whose value is
+  malformed is imported as if it carried none; the value is never repaired.
+- The file follows the dump that wrote it, like the reputation table: a later
+  dump with no `NotthottInstall` removes it, because that capture did not
+  reconfirm an installation. `--armory` neither writes nor removes it.
+- Absent is ordinary state, never damage: a dump from an addon build before
+  `0.25.0`, an armory-only folder, or a hand-written exporter has none. Nothing
+  may require it, invent one, or turn its absence into a refusal.
+- Two dumps from one installation carry the same value; two installations do
+  not share one. A consumer relies on that and on nothing else.
+- It never leaves the folder: not in the state report, the armory document, the
+  run manifest, the roster (`wow-sync/router/characters.json`), a log line, an
+  error page or any HTML. `testing/chat_gates.py` greps rendered output and the
+  importer's own output for a known value and fails on a hit.
 
 ## Quest document
 

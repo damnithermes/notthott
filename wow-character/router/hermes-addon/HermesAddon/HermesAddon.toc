@@ -5,7 +5,7 @@
 ## X-Fork-Of: wow-mcp by Piekasz (https://github.com/Piekario/wow-mcp)
 ## X-Maintainer: Notthott.bot (https://github.com/damnithermes/notthott)
 ## X-License: GPL-3.0-or-later, author attribution must be kept (see NOTICE)
-## Version: 0.24.0
+## Version: 0.25.0
 ## OptionalDeps: QuestieDB, Questie, Guidelime, TomTom
 ## SavedVariables: HermesAddonDB
 

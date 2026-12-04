@@ -102,6 +102,39 @@ def lua_interpreter():
     return None
 
 
+def lua_runner():
+    """A Lua interpreter, or None. `luac` compiles; it cannot run the check."""
+    for name in ("lua5.1", "lua", "luajit"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+INSTALL_ID_SCRIPT = ROOT / "testing" / "addon_install_id.lua"
+
+
+def check_install_id(addon_dir: Path):
+    """Run the installation-id contract in a real Lua interpreter.
+
+    The client is not here, so the script stubs the two globals the generator
+    reads (`time`, `GetTime`); everything else is the shipped Store.lua. It
+    proves the first run writes one 32-hex id into SavedVariables, every later
+    call returns it, and two installations do not collide.
+    """
+    runner = lua_runner()
+    if runner is None:
+        print("install id: skipped (no Lua interpreter on PATH)", file=sys.stderr)
+        return []
+    proc = subprocess.run([runner, str(INSTALL_ID_SCRIPT), str(addon_dir)],
+                          capture_output=True, text=True, timeout=120)
+    if proc.returncode == 0:
+        return []
+    failed = [line for line in proc.stdout.splitlines() if line.startswith("FAIL")]
+    detail = "; ".join(failed) or (proc.stderr or proc.stdout).strip().splitlines()[-1:]
+    return [f"install id: {detail}"]
+
+
 def check_lua_syntax(addon_dir: Path, files, require=True):
     """Parse every TOC-listed .lua with a real Lua compiler.
 
@@ -185,6 +218,7 @@ def check(root: Path, fork: Path, require_lua=True):
 
     # --- the payload must parse --------------------------------------------
     fails.extend(check_lua_syntax(addon_dir, files, require=require_lua))
+    fails.extend(check_install_id(addon_dir))
 
     # --- version agreement --------------------------------------------------
     core = addon_dir / "Core.lua"
@@ -306,6 +340,13 @@ def check_contract(root: Path, fork: Path, keep: bool = False):
                          if p.is_dir()) if (sandbox / "wow-character").is_dir() else []
         if not folders:
             return ["DUMP-FORMAT.md's example imported but produced no character folder"]
+        # The example names an installation: the importer must record it as the
+        # folder's `.install-id`, and nothing else may carry the value.
+        install = sandbox / "wow-character" / folders[0] / ".install-id"
+        recorded = install.read_text(encoding="utf-8").strip() if install.is_file() else ""
+        if recorded != "9f2c41d7b0a85e63c1d4f7a20b93e685":
+            return ["DUMP-FORMAT.md's example names an installation but the importer "
+                    f"recorded {recorded!r} in .install-id"]
         print(f"contract: the example in DUMP-FORMAT.md imports as {', '.join(folders)}")
         return []
     finally:
@@ -398,8 +439,8 @@ def self_test():
 
     def drift_version(dst):
         p = dst / "HermesAddon" / "Core.lua"
-        p.write_text(p.read_text(encoding="utf-8").replace(
-            'ADDON_VERSION = "0.24.0"', 'ADDON_VERSION = "9.9.9"'), encoding="utf-8")
+        p.write_text(re.sub(r'ADDON_VERSION = "[^"]+"', 'ADDON_VERSION = "9.9.9"',
+                            p.read_text(encoding="utf-8"), count=1), encoding="utf-8")
 
     def lose_contract(dst):
         (dst / "DUMP-FORMAT.md").write_text("# todo\n", encoding="utf-8")
@@ -407,6 +448,11 @@ def self_test():
     def break_syntax(dst):
         p = dst / "HermesAddon" / "Timing.lua"
         p.write_text(p.read_text(encoding="utf-8") + "\nlocal broken = {\n", encoding="utf-8")
+
+    def regenerate_every_call(dst):
+        p = dst / "HermesAddon" / "Store.lua"
+        p.write_text(p.read_text(encoding="utf-8").replace(
+            "if isInstallId(saved) then", "if false then"), encoding="utf-8")
 
     cases = [
         ("a TOC entry with no file", drop_a_listed_file),
@@ -417,6 +463,7 @@ def self_test():
         ("Core.lua version drift", drift_version),
         ("the dump contract gutted", lose_contract),
         ("a file that does not parse", break_syntax),
+        ("an install id regenerated on every run", regenerate_every_call),
     ]
     for label, mutate in cases:
         expect_caught(label, mutate)

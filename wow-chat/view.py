@@ -1151,6 +1151,39 @@ REPUTATION_ABSENT = (
     "off. That is missing data, not a character with no reputations."
 )
 
+# Possession, not ownership. The claim is proof the browser holds a dump from
+# the installation that wrote the folder; a copied dump carries the same claim,
+# so the copy says "possession" and never "verified owner".
+POSSESSION_YOURS = (
+    "Your character. This browser holds a claim from the installation that "
+    "wrote this state folder, so the page is shown as yours. That is possession "
+    "of a dump from that installation — you hold the file — not that the "
+    "character or the account is yours; a dump copied from someone else carries "
+    "the same claim."
+)
+POSSESSION_PUBLIC_RECORDED = (
+    "Public profile. This folder records the installation that wrote it, and "
+    "your browser holds no matching claim. Prove possession: upload one of your "
+    "own HermesAddon.lua files at /upload and the folders it wrote are shown as "
+    "yours."
+)
+POSSESSION_PUBLIC_UNRECORDED = (
+    "Public profile. This folder records no installation (an armory-only "
+    "import, or a dump older than the addon's install key), so no claim can "
+    "match it yet. Prove possession with a dump from your own game folder at "
+    "/upload."
+)
+
+
+def _possession_block(document):
+    """The line that says whose page this is — never from a repeat visit."""
+    possession = document.get("possession") or {}
+    if possession.get("state") == "yours":
+        return {"kind": "notice", "text": POSSESSION_YOURS}
+    if possession.get("recorded"):
+        return {"kind": "notice", "text": POSSESSION_PUBLIC_RECORDED}
+    return {"kind": "notice", "text": POSSESSION_PUBLIC_UNRECORDED}
+
 
 def character_page(document):
     identity = document.get("identity") or {}
@@ -1166,6 +1199,7 @@ def character_page(document):
             "kind": "notice",
             "text": "Cached character state, not a live view. " + _capture_line(document),
         },
+        _possession_block(document),
         {
             "kind": "prose",
             "title": "When this was captured",
@@ -1286,6 +1320,11 @@ def _dump_notice(document):
         text += f" Levels {levels[0]} to {levels[-1]}."
     elif levels:
         text += f" Level {levels[0]}."
+    if document.get("claimed"):
+        text += (" The dump names its installation, so this browser now holds a "
+                 "claim for it — a hash of that id, kept in a cookie — and the "
+                 "folders that installation wrote show as your character. The "
+                 "id itself is not shown, logged or kept on this server.")
     return text
 
 

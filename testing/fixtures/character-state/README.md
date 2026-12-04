@@ -7,7 +7,7 @@ test input — so the gate uses a committed stand-in shaped by
 
 | folder | `.quests-source` | quest file | what it pins |
 |---|---|---|---|
-| `ada-lovelace/` | `hermesaddon` | yes | a dump-backed character: professions with tiers, 2 resolved quests + 1 unresolved id |
+| `ada-lovelace/` | `hermesaddon` | yes | a dump-backed character: professions with tiers, 2 resolved quests + 1 unresolved id, and a `.install-id` the possession gate claims |
 | `grace-hopper/` | `armory` | no | the armory has no quest log — the page must caveat, never print zero |
 | `alan-turing/` | absent | no | absence means "unknown", not "armory"; the capture is also marked outdated |
 | `hedy-lamarr/` | absent | yes | a quest file with no marker: render the quests, name the source as unrecorded |
