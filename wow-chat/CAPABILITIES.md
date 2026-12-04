@@ -63,6 +63,7 @@ roadmap.
 | wow-character | The state contract, not a surface. `STATE-CONTRACT.md` defines the files and the importer in wow-sync writes them. No CLI of its own, no page of its own; its rows are read through the professions row above. |
 | wow-assistant | Agent tooling. It routes the modules for an agent; a visitor never reaches it. |
 | wow-client | A copy of the game client's data folder. Input to other modules, not a service. It is **gitignored**, so a checkout has no such directory — the gate allows a declared module to be absent only when `.gitignore` excludes it, and still fails on a name that is merely a typo. |
+| wow-learning | The gap ledger, not a surface. It owns the gap-record schema, the promoter that files gap issues and the committed snapshot the gate reconciles; a visitor never reaches it, and it writes only its own `snapshot/`. |
 
 ## Adding a capability
 

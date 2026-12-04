@@ -248,6 +248,20 @@ jobs:
           python testing/question_gate.py --self-test
           python testing/question_gate.py
 
+      # The gap ledger's machine half. `wow-learning/snapshot/gaps.json` is the
+      # committed mirror CI can read without a token: this step validates the
+      # schema, the evidence digests (a quote the capture never found fails),
+      # dedupe, the state machine and the per-actor caps. The gate's self-test
+      # plants a row filed on a failed predicate, a digest the capture does not
+      # have, a lost quote, a duplicate key, a player row that moved, an
+      # unreachable state and raw text posing as an id; each must turn it red.
+      # The promoter's decision path has its own canaries and files nothing.
+      - name: "Gap ledger: record, predicates, caps, promoter canaries"
+        run: |
+          python testing/learning_gate.py --self-test
+          python testing/learning_gate.py
+          python wow-learning/promote.py --self-test
+
   # Static hygiene scan of a tree that has to run where it lands. Blocking:
   # AGENTS.md makes it a release requirement, and a gate that reports without
   # failing guards nothing (#1). The self-test plants one defect per check and

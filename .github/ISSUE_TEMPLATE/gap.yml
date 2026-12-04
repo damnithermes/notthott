@@ -1,7 +1,7 @@
 name: A question the site cannot answer
 description: A question a player asked, in the player's own words, that Notthott answers with the menu or gets wrong.
 title: "gap: "
-labels: ["data"]
+labels: ["gap:new"]
 body:
   - type: markdown
     attributes:
@@ -43,6 +43,19 @@ body:
       label: What the site does today
       description: Paste what it replied, or say "the menu" if it offered the list of things it can do.
       placeholder: "It offered the menu."
+    validations:
+      required: false
+
+  - type: textarea
+    id: record
+    attributes:
+      label: Machine record
+      description: |
+        Required for a machine-filed gap: paste the ```json gap-record block the
+        promoter wrote. A player report leaves this empty. Only the fenced block
+        is ever read — the rest of the issue is inert — and the learning gate
+        refuses a machine issue that carries no readable record.
+      render: json
     validations:
       required: false
 

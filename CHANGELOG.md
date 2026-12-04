@@ -146,7 +146,24 @@ reputation table (a state-contract change).
   a known id), `testing/import_stress.py` pins "one install, one id / two
   installs never collide / no key is fine", and `testing/addon_release.py` runs
   the SavedVariables contract in a real Lua interpreter.
-
+- **The gap ledger has a machine half.** A gap is now a record, not a paragraph:
+  `wow-learning/ledger.py` owns a closed schema, a key that hashes
+  `producer + id space + id/subject-set + verdict` (raw text is rejected before
+  it is hashed), five promotion predicates, the
+  `gap:new → gap:carded → gap:built | gap:refused` state machine with
+  `gap:stale`, and per-actor/per-key daily caps counted from the open ledger.
+  `wow-learning/promote.py` fetches every evidence URL itself, stores the digest
+  of the body it read and the hash of any quote it found there, refuses
+  non-public addresses, and files only when all five predicates hold. Anything
+  else is record-only and says which predicate stopped it. A player report is
+  `gap:new` forever in this loop and can never claim a predicate. The committed
+  mirror `wow-learning/snapshot/gaps.json` is reconciled by
+  `testing/learning_gate.py`: offline it validates schema, digests, quotes,
+  dedupe, state and caps; `--live` uses `gh` and fails when the mirror and the
+  open issues disagree, skipping with a stated reason without a token. The
+  gate's self-test plants a row filed on a failed predicate, a digest its
+  capture does not have, a lost quote, a duplicate key, a player row that moved
+  and raw text posing as an id.
 - **The Moonbrook Archive.** Item and quest pages now close with a comment
   block from players of a realm that does not exist. It is generated content, so
   it is fenced off: `comments.py` seeds on `(page_kind, page_id, index)` with no

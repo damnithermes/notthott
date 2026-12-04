@@ -118,6 +118,9 @@ because a gate that cannot be shown to fail guards nothing.
   operator's tool.
 - `testing/import_stress.py` — the importer survives mutated and malformed dumps,
   and refuses them with named codes instead of partial state.
+- `testing/learning_gate.py` — the gap ledger's committed mirror is a valid
+  record set (schema, digests, dedupe, state machine, caps) and, with `--live`,
+  agrees with the open issues.
 - `testing/portability.py` — no literal home paths, no CRLF artifacts, no module
   reaching into a neighbour's `router/`.
 - `testing/vendor_gate.py` — every file under `vendor/` is claimed by a manifest

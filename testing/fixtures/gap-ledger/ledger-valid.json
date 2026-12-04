@@ -1,0 +1,196 @@
+{
+  "schema": "notthott-gap-ledger/1",
+  "generated_at": "2026-12-04T18:00:00Z",
+  "issues": [
+    {
+      "key": "sha256:efcd329ff389a6493ce727cec74fb9a9ba0760f51238ff49b050150f0f34ced9",
+      "producer": "404",
+      "verdict": "renderer_bug",
+      "evidence": [
+        {
+          "kind": "item",
+          "id": "868",
+          "url": "https://www.wowhead.com/classic/item=868",
+          "digest": "sha256:be02ba8187e392166d941d0f101765eb951cb152ebe3aafd06558fa75b87b384",
+          "checked_at": "2026-12-01T12:00:00Z",
+          "quote": "Thunderfury, Blessed Blade of the Windseeker is a legendary sword.",
+          "quote_digest": "sha256:06c96f5ad390423224e7c97d9bcf22786a9e6bde9870bfc35f76c915ec0b33f8"
+        },
+        {
+          "kind": "source",
+          "id": "2432200",
+          "url": "https://us.forums.blizzard.com/en/wow/t/2432200",
+          "digest": "sha256:fff77f2bd4715bc4845b1a3cce1e7683d03a1b805b10aff9bea9d4acf64f7108",
+          "checked_at": "2026-12-02T09:30:00Z",
+          "quote": "the item page shows a blank box where the sword should be",
+          "quote_digest": "sha256:6de23913c64b5da1496ad5b36ba832f7b4eda87ded9eceb490be6b19700d0206"
+        }
+      ],
+      "count": 3,
+      "distinct_contexts": 2,
+      "first_seen": "2026-12-02T09:30:00Z",
+      "last_seen": "2026-12-03T09:30:00Z",
+      "predicates": {
+        "reproducible": true,
+        "classified": true,
+        "evidenced": true,
+        "deduped": true,
+        "closable": true
+      },
+      "proposed_closure": {
+        "action": "build",
+        "case": "A02",
+        "citation": "https://us.forums.blizzard.com/en/wow/t/2432200"
+      },
+      "state": "gap:carded",
+      "filed_by": "loop",
+      "actor": "gap-loop"
+    },
+    {
+      "key": "sha256:d1f929ac87a457875a6ff944ebd9a96f71722aa37ba4ddcb8b4993cb2c5525c0",
+      "producer": "menu",
+      "verdict": "menu",
+      "evidence": [
+        {
+          "kind": "route",
+          "id": "/item/868",
+          "url": "https://www.reddit.com/r/wowforever/comments/1y0tezx",
+          "digest": "sha256:bb62b73b9a06108b84b0668123af3ae9cd346dd9a0a0af0da8902c73fd2244fe",
+          "checked_at": "2026-12-03T08:15:00Z",
+          "quote": "The site offered the menu",
+          "quote_digest": "sha256:ce7dc2d3f56cbba203bf994bd6d8445fa87626be9e4646ccc8a576be0ebb6668"
+        }
+      ],
+      "count": 1,
+      "distinct_contexts": 1,
+      "first_seen": "2026-12-03T08:15:00Z",
+      "last_seen": "2026-12-03T08:15:00Z",
+      "predicates": {
+        "reproducible": false,
+        "classified": false,
+        "evidenced": false,
+        "deduped": false,
+        "closable": false
+      },
+      "proposed_closure": {
+        "action": "build",
+        "citation": "https://www.reddit.com/r/wowforever/comments/1y0tezx"
+      },
+      "state": "gap:new",
+      "filed_by": "player",
+      "actor": "visitor-715"
+    },
+    {
+      "key": "sha256:be499198f81151297a4925372cd65e465e9a7ec8f6312b7ec281c3f3e67b98fd",
+      "producer": "refusal",
+      "verdict": "refused",
+      "evidence": [
+        {
+          "kind": "case",
+          "id": "A03",
+          "url": "https://us.forums.blizzard.com/en/wow/t/2415298",
+          "digest": "sha256:db4db1490fabb3567c01b26b41cab58e96465087d3133013a5de7db5c8218c6a",
+          "checked_at": "2026-10-01T10:00:00Z",
+          "quote": "There is no Forever source for that claim",
+          "quote_digest": "sha256:3ae43d759144dfbc399f5135b4ce2084780c94a91ade3a9fb60199342e7d073f"
+        }
+      ],
+      "count": 1,
+      "distinct_contexts": 1,
+      "first_seen": "2026-10-01T10:00:00Z",
+      "last_seen": "2026-10-01T10:00:00Z",
+      "predicates": {
+        "reproducible": true,
+        "classified": true,
+        "evidenced": true,
+        "deduped": true,
+        "closable": true
+      },
+      "proposed_closure": {
+        "action": "refuse",
+        "reason_code": "NO_FOREVER_SOURCE",
+        "citation": "https://us.forums.blizzard.com/en/wow/t/2415298"
+      },
+      "state": "gap:refused",
+      "filed_by": "loop",
+      "actor": "gap-loop"
+    },
+    {
+      "key": "sha256:79c8755da2d5a46b346a81ab5c7e0cdf74a05ef301479ebf5c854d50c9eb1696",
+      "producer": "menu",
+      "verdict": "menu",
+      "evidence": [
+        {
+          "kind": "route",
+          "id": "/plan/leveling",
+          "url": "https://us.forums.blizzard.com/en/wow/t/2415300",
+          "digest": "sha256:d7d0bf3a5baee41f29e4eebb856fcd43b5f1333475c9537fb44784ed86adfd72",
+          "checked_at": "2026-10-01T12:00:00Z",
+          "quote": "the route page is empty",
+          "quote_digest": "sha256:3f3c6012bfdf313ba504cba3de99197ce6422bcc89ce08de213507763eacecd0"
+        }
+      ],
+      "count": 1,
+      "distinct_contexts": 1,
+      "first_seen": "2026-10-01T12:00:00Z",
+      "last_seen": "2026-10-02T12:00:00Z",
+      "predicates": {
+        "reproducible": true,
+        "classified": true,
+        "evidenced": true,
+        "deduped": true,
+        "closable": true
+      },
+      "proposed_closure": {
+        "action": "build",
+        "case": "A01",
+        "citation": "https://us.forums.blizzard.com/en/wow/t/2415300"
+      },
+      "state": "gap:stale",
+      "filed_by": "loop",
+      "actor": "gap-loop"
+    }
+  ],
+  "evidence": {
+    "https://www.wowhead.com/classic/item=868": {
+      "body_digest": "sha256:be02ba8187e392166d941d0f101765eb951cb152ebe3aafd06558fa75b87b384",
+      "checked_at": "2026-12-01T12:00:00Z",
+      "quote_digest": [
+        "sha256:06c96f5ad390423224e7c97d9bcf22786a9e6bde9870bfc35f76c915ec0b33f8"
+      ],
+      "excerpt": "Thunderfury, Blessed Blade of the Windseeker is a legendary sword."
+    },
+    "https://us.forums.blizzard.com/en/wow/t/2432200": {
+      "body_digest": "sha256:fff77f2bd4715bc4845b1a3cce1e7683d03a1b805b10aff9bea9d4acf64f7108",
+      "checked_at": "2026-12-02T09:30:00Z",
+      "quote_digest": [
+        "sha256:6de23913c64b5da1496ad5b36ba832f7b4eda87ded9eceb490be6b19700d0206"
+      ],
+      "excerpt": "I just hit level 50 and the item page shows a blank box where the sword should be."
+    },
+    "https://www.reddit.com/r/wowforever/comments/1y0tezx": {
+      "body_digest": "sha256:bb62b73b9a06108b84b0668123af3ae9cd346dd9a0a0af0da8902c73fd2244fe",
+      "checked_at": "2026-12-03T08:15:00Z",
+      "quote_digest": [
+        "sha256:ce7dc2d3f56cbba203bf994bd6d8445fa87626be9e4646ccc8a576be0ebb6668"
+      ],
+      "excerpt": "Where am I supposed to quest as Alliance at 49? The site offered the menu."
+    },
+    "https://us.forums.blizzard.com/en/wow/t/2415298": {
+      "body_digest": "sha256:db4db1490fabb3567c01b26b41cab58e96465087d3133013a5de7db5c8218c6a",
+      "checked_at": "2026-10-01T10:00:00Z",
+      "quote_digest": [
+        "sha256:3ae43d759144dfbc399f5135b4ce2084780c94a91ade3a9fb60199342e7d073f"
+      ],
+      "excerpt": "There is no Forever source for that claim about respec costs."
+    },
+    "https://us.forums.blizzard.com/en/wow/t/2415300": {
+      "body_digest": "sha256:d7d0bf3a5baee41f29e4eebb856fcd43b5f1333475c9537fb44784ed86adfd72",
+      "checked_at": "2026-10-01T12:00:00Z",
+      "quote_digest": [
+        "sha256:3f3c6012bfdf313ba504cba3de99197ce6422bcc89ce08de213507763eacecd0"
+      ],
+      "excerpt": "Where do I pick up the next step at 49? The menu is all I got and the route page is empty."
+    }
+  }
+}
