@@ -1,8 +1,9 @@
 {
   "page_kind": "quest",
-  "note": "A template may only cite facts the quest page already states. No XP figure and no turn-in fee ever appears here.",
+  "note": "A template may only cite facts the quest page already states. No XP figure and no turn-in fee ever appears here. `voice` narrows a template to the commenter's class, level band (low <45, mid 45-54, high 55+) or faction, so the line is chosen for the person first and the page second.",
   "templates": [
     {"id": "start-npc", "requires": ["start_npc"], "text": "{start_npc} gives you this at the door and then pretends not to know you until it is done."},
+    {"id": "start-item", "requires": ["start_item"], "text": "{start_item} sat in my bag for six levels before I right-clicked it. That was the quest. Six levels."},
     {"id": "end-npc", "requires": ["end_npc"], "text": "Walked to {end_npc} twice because the first time I forgot the thing. The page did warn me. I did not read the page."},
     {"id": "zone-walking", "requires": ["zone"], "text": "Every quest in {zone} is a walking quest with extra walking."},
     {"id": "faction", "requires": ["faction"], "text": "Faction: {faction}. Half the people reading this cannot take it, and the other half will tell you it is easy."},
@@ -13,6 +14,17 @@
     {"id": "levels-agree", "requires": ["quest_level", "required_level"], "text": "Level {quest_level} content with a required level of {required_level}. The numbers are the only part of this archive that has ever agreed with itself."},
     {"id": "simulated", "requires": [], "text": "I accepted this quest in 2007 and I am still standing at the turn-in. The archive says I am doing fine."},
     {"id": "chain-pre", "requires": ["chain_pre"], "text": "Do {chain_pre} first. Everyone says you can skip it. Everyone is wrong, and loudly so."},
-    {"id": "deadpan-review", "requires": ["name"], "text": "{name} is a good quest with a bad walk. That is the review. There is no second paragraph."}
+    {"id": "deadpan-review", "requires": ["name"], "text": "{name} is a good quest with a bad walk. That is the review. There is no second paragraph."},
+
+    {"id": "healer-group", "requires": ["zone"], "voice": {"classes": ["Priest", "Druid", "Shaman", "Paladin"]}, "text": "Healed a group through the {zone} part of this and the tank pulled the whole camp. The quest is fine. The tank is a rumour now."},
+    {"id": "tank-pull", "requires": ["objective"], "voice": {"classes": ["Warrior", "Paladin", "Druid"]}, "text": "You can pull the whole {objective} camp at once if you are brave, or if you are me, which is a different kind of brave."},
+    {"id": "caster-mana", "requires": ["zone"], "voice": {"classes": ["Mage", "Warlock", "Priest"]}, "text": "This is why I carry a full bag of water through {zone} and still end up drinking it in the wrong order."},
+    {"id": "rogue-stealth", "requires": ["objective"], "voice": {"classes": ["Rogue", "Druid"]}, "text": "Stealthed past every {objective} on the way in, killed what I needed, stealthed out. The quest giver still acted like it was hard work."},
+    {"id": "hunter-track", "requires": ["zone"], "voice": {"classes": ["Hunter"]}, "text": "Tracked the whole {zone} route on the minimap before I understood the quest wanted me somewhere else entirely."},
+    {"id": "levelling-route", "requires": ["zone"], "voice": {"bands": ["low"]}, "text": "I am {level} and this is on my route because a forum post from 2006 said it was on my route. The forum post was right."},
+    {"id": "levelling-death", "requires": ["objective"], "voice": {"bands": ["low"]}, "text": "Died twice to the {objective} at {level}. The second time was on purpose, to check the first time was not a fluke."},
+    {"id": "raider-chore", "requires": ["name"], "voice": {"bands": ["high"]}, "text": "{name} is the quest you do at the cap because it is there, and then you never speak of it again."},
+    {"id": "horde-route", "requires": ["zone"], "voice": {"factions": ["Horde"]}, "text": "The Horde route through {zone} for this is longer and everyone on our side insists it is shorter. It is not shorter."},
+    {"id": "alliance-route", "requires": ["zone"], "voice": {"factions": ["Alliance"]}, "text": "The Alliance flight path in {zone} drops you exactly one walk away from where this quest wants you, which is the joke."}
   ]
 }

@@ -292,6 +292,11 @@ def _comments(block, out):
     visitor reads a single comment, and the date is the block's own fixed anchor
     rather than the clock. `reply` and `report` are labels, not links: the site
     stores no visitor content, so there is nowhere for them to go.
+
+    The treatment is the owner's house style: plain, dense, beige, 13px
+    Verdana — a 2007 thread, not a card list. The avatar is the cached 3D render
+    when the host holds one, and the class-coloured disc when the render cache
+    is cold. Neither is committed art.
     """
     count = block.get("count") or 0
     noun = "comment" if count == 1 else "comments"
@@ -306,11 +311,15 @@ def _comments(block, out):
     out.append('<ol class="comments__list">')
     for entry in block.get("items") or []:
         out.append('<li class="comment">')
-        out.append('<div class="comment__top">')
-        out.append(
-            f'<span class="comment__avatar" style="background:{_esc(entry.get("colour"))};'
-            f'color:{_esc(entry.get("ink"))}"><b>{_esc(entry.get("initial"))}</b></span>')
         out.append('<div class="comment__who">')
+        if entry.get("avatar"):
+            out.append(f'<img class="comment__avatar" src="{_esc(entry["avatar"])}"'
+                       ' width="44" height="44" alt="">')
+        else:
+            out.append(
+                f'<span class="comment__avatar" style="background:{_esc(entry.get("colour"))};'
+                f'color:{_esc(entry.get("ink"))}"><b>{_esc(entry.get("initial"))}</b></span>')
+        out.append('<div class="comment__ident">')
         out.append(f'<span class="comment__author">{_esc(entry.get("name"))}</span>')
         out.append('<span class="comment__meta">'
                    + _esc(f'{entry.get("level")} {entry.get("race")} {entry.get("class")}'
@@ -322,13 +331,17 @@ def _comments(block, out):
         if extra:
             out.append(f'<span class="comment__meta comment__meta--dim">{_esc(extra)}</span>')
         out.append("</div>")
-        out.append(f'<span class="comment__score"><b>+{int(entry.get("score"))}</b> helpful</span>')
         out.append("</div>")
-        out.append(f'<p class="comment__body">{_esc(entry.get("body"))}</p>')
+        out.append('<div class="comment__body">')
+        out.append('<div class="comment__rate">'
+                   f'<span class="comment__score">+{int(entry.get("score"))}</span>'
+                   '<span class="comment__label">helpful</span></div>')
+        out.append(f'<p class="comment__text">{_esc(entry.get("body"))}</p>')
         out.append('<p class="comment__meta comment__meta--footer">'
                    + _esc(entry.get("age"))
                    + ' · <span class="comment__action">reply</span>'
                    ' · <span class="comment__action">report</span></p>')
+        out.append("</div>")
         out.append("</li>")
     out.append("</ol>")
     out.append("</section>")

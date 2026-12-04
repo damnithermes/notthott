@@ -443,83 +443,113 @@ form.upload button:hover { background: var(--gold-light); color: #10131f; }
   .about__art { height: 44vh; min-height: 230px; }
 }
 
-/* The Moonbrook Archive: fiction, below the answer, drawn without JavaScript. */
+/* The Moonbrook Archive: fiction below the answer. A 2007 thread on paper —
+   dense, plain, 13px Verdana, rating boxes on the right. No cards, no shadows
+   and nothing that needs JavaScript. */
 .comments {
   margin: 42px 0 0;
-  padding-top: 18px;
-  border-top: 1px solid rgba(210, 160, 37, 0.35);
+  background: #f4f1e8;
+  border: 1px solid #c9c2b0;
+  color: #1b1b1b;
+  font: 13px/1.45 Verdana, Geneva, sans-serif;
 }
 
 .comments__banner {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: 2px 12px;
   align-items: baseline;
-  padding: 10px 14px;
-  border: 1px solid #3d5638;
-  border-left: 4px solid #6f8f5f;
-  background: linear-gradient(180deg, #243521, #1a2718);
-  color: #e7efe1;
-  font: 0.8rem/1.5 Verdana, Geneva, sans-serif;
+  padding: 7px 12px;
+  background: #2f4f2f;
+  color: #fff;
 }
 
 .comments__name {
-  font-size: 0.78rem;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: #f2dfa0;
 }
 
-.comments__note { color: #c9d8c2; }
+.comments__note { color: #cfe0cf; font-size: 12px; }
 
-.comments__count { margin-left: auto; color: #a9bba3; }
+.comments__count { margin-left: auto; color: #cfe0cf; font-size: 11px; }
 
 .comments__list { list-style: none; margin: 0; padding: 0; }
 
-.comment { padding: 16px 2px; border-bottom: 1px solid rgba(168, 182, 236, 0.16); }
+.comment {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #ddd8c8;
+}
 
-.comment__top { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.comment:last-child { border-bottom: 0; }
+
+.comment__who { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
 
 .comment__avatar {
   flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: #ddd6c4;
+}
+
+span.comment__avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(210, 160, 37, 0.25);
-  font: 700 15px/1 Georgia, serif;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35), 0 0 0 1px #cbbfa4;
 }
 
-.comment__who { display: flex; flex-direction: column; min-width: 0; }
+span.comment__avatar b { font: 700 16px/1 Georgia, serif; }
 
-.comment__author { color: var(--gold-light); font-weight: 600; }
+.comment__ident { display: flex; flex-direction: column; min-width: 0; }
 
-.comment__meta {
-  color: #a9b4dd;
-  font: 0.76rem/1.45 Verdana, Geneva, sans-serif;
+.comment__author { color: #00379c; font-weight: 700; }
+
+.comment__meta { color: #666; font-size: 10.5px; line-height: 1.35; }
+
+.comment__meta--dim { color: #8a8578; }
+
+.comment__body { position: relative; min-width: 0; }
+
+.comment__rate {
+  float: right;
+  margin: 0 0 6px 12px;
+  padding: 3px 8px;
+  text-align: center;
+  border: 1px solid #c9c2b0;
+  background: #fbf9f2;
 }
-
-.comment__meta--dim { color: #7d88b2; }
 
 .comment__score {
-  margin-left: auto;
-  white-space: nowrap;
-  color: #8fbf7f;
-  font: 0.76rem/1.4 Verdana, Geneva, sans-serif;
+  display: block;
+  color: #2f6b2f;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
-.comment__score b { font-size: 0.95rem; }
+.comment__label {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #777;
+}
 
-.comment__body { margin: 8px 0 6px; max-width: 70ch; }
+.comment__text { margin: 2px 0 6px; max-width: 72ch; }
 
-.comment__meta--footer { color: #8f9bc9; }
+.comment__meta--footer { color: #777; }
 
-.comment__action { color: #8f9bc9; }
+.comment__action { color: #00379c; }
 
 @media (max-width: 560px) {
+  .comment { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .comments__count { margin-left: 0; }
-  .comment__score { margin-left: 50px; }
+  .comment__rate { float: none; display: inline-block; margin: 0 0 6px; }
 }

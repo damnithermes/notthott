@@ -221,7 +221,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots",
-                 "clientdata", "icons", "renders", "comments"}
+                 "clientdata", "icons", "renders", "comments", "avatars"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -539,6 +539,49 @@ def case_comments_isolation(ctx):
             _fail("comments-isolation",
                   f"{name} never reads the comment generator",
                   f"{name} imports comments")
+
+    # The portrait contract: a warm render cache draws the 3D avatar, a cold one
+    # draws the class-coloured disc. Neither branch may fetch anything.
+    section = _comments_section(body.decode("utf-8"), "comments-isolation")
+    author = re.search(r'comment__author">([^<]+)', section)
+    slug = (author.group(1) if author else "").lower()
+    if not slug:
+        _fail("comments-isolation", "a named commenter in the block", "none")
+    one_pixel = bytes.fromhex(
+        "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
+        "0000000d49444154789c6360000002000154a24f3f0000000049454e44ae426082")
+    with tempfile.TemporaryDirectory(prefix="comments-avatars-") as tmp:
+        (Path(tmp) / f"{slug}.png").write_bytes(one_pixel)
+        previous = os.environ.get("NOTTHOTT_AVATARS")
+        os.environ["NOTTHOTT_AVATARS"] = tmp
+        try:
+            status, _, warm, _ = ctx.server.respond(
+                f"/item/{GOLDEN_ITEM}", {}, ctx.read_db, ctx.read_db)
+            if status != 200:
+                _fail("comments-isolation", "200 with a warm avatar cache",
+                      str(status))
+            if f'src="/avatar/{slug}.png"' not in warm.decode("utf-8"):
+                _fail("comments-isolation",
+                      "a warm cache draws the 3D render",
+                      "the page did not point at the cached avatar")
+            status, kind, image, _ = ctx.server.respond(
+                f"/avatar/{slug}.png", {}, ctx.read_db, ctx.read_db)
+            if status != 200 or kind != "image/png" or image != one_pixel:
+                _fail("comments-isolation", "the avatar route serves the cache",
+                      f"{status} {kind}")
+        finally:
+            if previous is None:
+                os.environ.pop("NOTTHOTT_AVATARS", None)
+            else:
+                os.environ["NOTTHOTT_AVATARS"] = previous
+    status, _, cold, _ = ctx.server.respond(
+        f"/item/{GOLDEN_ITEM}", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("comments-isolation", "200 with a cold avatar cache", str(status))
+    if f'src="/avatar/{slug}.png"' in cold.decode("utf-8"):
+        _fail("comments-isolation",
+              "a cold cache falls back to the disc, not a broken image",
+              "the page kept pointing at a render it does not hold")
 
 
 def case_item_sources(ctx):

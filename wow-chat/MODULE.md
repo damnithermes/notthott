@@ -64,12 +64,20 @@ menu, as a form with a label and an answer region.
   plan. It writes nothing and keeps nothing.
 - `comments.py` — the Moonbrook Archive: the fiction block below an item or
   quest page, seeded on `(page_kind, page_id, comment_index)` with no clock and
-  no `random`. The cast and the templates are JSON under `data/comments/`; a
-  template declares the page facts it needs, so a comment can cite a drop NPC
-  or a zone but cannot invent one. The block is appended by the server between
+  no `random`. The roster is `data/comments/cast.json`, a hundred people built
+  once by `make_cast.py`; the templates are JSON beside it. A template declares
+  the page facts it needs, so a comment can cite a drop NPC or a zone but cannot
+  invent one, and `voice` narrows it to the commenter's class, level band and
+  faction so the line fits the person. A member under the page's level is not
+  drawn rather than being promoted. The block is appended by the server between
   the answer and the footer, never by `view.py`, and no tooltip, plan or `/ask`
   document can read it. `reply` and `report` are labels, not links: the site
   stores no visitor content.
+- `avatars.py` — the cast's cached 3D renders, read from
+  `wow-sync/databases/comment-avatars/` (gitignored client-derived art, filled
+  by `archive_avatars.py`). `comments.py` asks `has()` before pointing at
+  `/avatar/<id>.png`; a cold cache draws the class-coloured disc from the roster
+  instead of a broken image. Nothing renders at request time.
 - `leveling.py` — dispatch to the `wow-leveling` CLIs (`gps/forge_plan.py`,
   `gps/next_open_quests.py`, `quest_endpoints.py`) by subprocess, argv only, and
   turn their JSON into documents. A tool's named refusal is a value here, never

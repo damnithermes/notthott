@@ -7,14 +7,28 @@ therefore renders the same commenters and the same words byte for byte, and a
 rebuild of the read model cannot move the block as long as the facts it cites
 still exist.
 
-The cast and the templates are data files under ``data/comments/``. A template
-declares the page facts it needs (``requires``); a page that lacks one of them
-never selects that template. That is what keeps the content referential without
-letting a missing fact turn into an invention: a comment may say "dropped on my
-second Brontus kill" only because the page already names Brontus.
+The roster and the templates are data files under ``data/comments/``. The
+roster is a hundred people built once by ``make_cast.py``; a page draws a
+stable slice of them by seed, never a stranger invented at request time. A
+commenter is a person before the comment exists: the template is filtered to
+that person's class, level band and faction first, and to the page's own
+vocabulary second. A level 40 warrior and a level 58 priest therefore do not
+deliver the same line with the names swapped.
+
+A template declares the page facts it needs (``requires``); a page that lacks
+one of them never selects that template. That is what keeps the content
+referential without letting a missing fact turn into an invention: a comment
+may say "dropped on my second Brontus kill" only because the page already names
+Brontus. No template may print a drop chance, a price or any other figure that
+would read as data.
+
+A commenter never falls below the page's own requirement, and never has their
+level raised to fit it either: the roster level is the person's level, so a
+member under the page's floor is simply not drawn. The same person is the same
+level on every page.
 
 Nothing here is read by ``ask.py``, ``view.py`` or an answer renderer. The page
-appends the block below the answer (``server._with_comments``), and the tooltip
+appends the block below the answer (``server._render_page``), and the tooltip
 and every plan are rendered from their own documents and never see it.
 """
 from __future__ import annotations
@@ -23,6 +37,8 @@ import hashlib
 import json
 import re
 from pathlib import Path
+
+import avatars
 
 DATA_DIR = Path(__file__).resolve().parent / "data" / "comments"
 REALM = "Moonbrook"
@@ -33,10 +49,17 @@ ANCHOR = "2007-06-14T18:00:00Z"
 ANCHOR_LABEL = "14 June 2007"
 MIN_COMMENTS = 3
 MAX_COMMENTS = 6
+BANDS = ("low", "mid", "high")
 _PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 # Facts the generator supplies for every comment, so a template may cite them
 # without the page having to carry them.
 _UNIVERSAL = {"level"}
+# Facts that name something on the page (a drop NPC, a zone, a vendor, a quest
+# giver) rather than a generic attribute. The first comment on a page is drawn
+# from these when the commenter has one, so a thread always mentions the thing
+# the page is about.
+_SOURCE_FACTS = {"drop_npc", "drop_zone", "vendor_npc", "vendor_zone",
+                 "quest_name", "start_npc", "end_npc", "reward", "objective"}
 # Fixed age ladder, in minutes. Deterministic jitter is added from the seed so
 # two comments do not share a timestamp on the same page.
 _AGES = (37, 245, 1500, 3000, 9000, 16000, 30000, 60000)
@@ -55,7 +78,7 @@ def _load(name):
 
 
 def cast():
-    """The recurring cast, every member from the one realm that does not exist."""
+    """The recurring roster: a hundred people from the one realm that does not exist."""
     return _load("cast.json")["members"]
 
 
@@ -69,7 +92,36 @@ def templates(page_kind):
             raise ValueError(
                 f"comment template {entry['id']!r} uses undeclared fact(s) "
                 f"{sorted(unknown)}")
+        voice = entry.get("voice") or {}
+        stray = set(voice) - {"classes", "bands", "factions"}
+        if stray:
+            raise ValueError(
+                f"comment template {entry['id']!r} has unknown voice key(s) "
+                f"{sorted(stray)}")
+        if set(voice.get("bands") or ()) - set(BANDS):
+            raise ValueError(
+                f"comment template {entry['id']!r} names an unknown level band")
     return data["templates"]
+
+
+def _band(level):
+    if level < 45:
+        return "low"
+    if level < 55:
+        return "mid"
+    return "high"
+
+
+def _voice_matches(entry, member):
+    """Does this template belong to this person's voice?"""
+    voice = entry.get("voice") or {}
+    if "classes" in voice and member["class"] not in voice["classes"]:
+        return False
+    if "bands" in voice and _band(member["level"]) not in voice["bands"]:
+        return False
+    if "factions" in voice and member["faction"] not in voice["factions"]:
+        return False
+    return True
 
 
 def _shuffled(members, kind, page_id):
@@ -79,14 +131,6 @@ def _shuffled(members, kind, page_id):
         choice = _number(kind, page_id, "cast", position) % (position + 1)
         order[position], order[choice] = order[choice], order[position]
     return [members[index] for index in order]
-
-
-def _level(member, floor):
-    """The commenter's level, never below what the page itself requires."""
-    level = int(member.get("level") or 60)
-    if floor:
-        level = max(level, int(floor))
-    return min(level, 60)
 
 
 def _age_label(minutes):
@@ -122,22 +166,39 @@ def _ink(colour):
     return "#101010" if (red * 299 + green * 587 + blue * 114) / 1000 > 150 else "#ffffff"
 
 
-def _fill(template, facts):
-    return template.format(**facts)
+def _body(kind, page_id, index, facts, eligible, used, prefer=False):
+    """One comment's text, chosen for the person and the page.
 
+    ``eligible`` is already filtered to the commenter's class, level band and
+    faction plus the page's own facts. The start offset comes from the seed, and
+    the walk skips a template this page has already used, so six comments do not
+    open with the same joke.
 
-def _body(kind, page_id, index, facts, eligible):
-    """One comment's text: a stable template order, then cycle by index.
-
-    Ordering the eligible templates by a per-page hash and stepping through it
-    means two comments on one page do not repeat a template until every eligible
-    one has been used.
+    ``prefer`` asks for a template that cites a named source (a drop NPC, a drop
+    zone, a vendor or a quest) rather than only a generic attribute. The page's
+    first comment earns it: a thread that never mentions the thing the page is
+    about reads like filler, and the block's whole promise is that it is
+    referential.
     """
+    candidates = eligible
+    if prefer:
+        named = [entry for entry in eligible
+                 if set(_PLACEHOLDER.findall(entry["text"]))
+                 & _SOURCE_FACTS]
+        candidates = named or eligible
     order = sorted(
-        range(len(eligible)),
+        range(len(candidates)),
         key=lambda position: _number(kind, page_id, "template", position))
-    entry = eligible[order[index % len(order)]]
-    return _fill(entry["text"], facts)
+    start = _number(kind, page_id, "template-pick", index) % len(order)
+    for step in range(len(order)):
+        entry = candidates[order[(start + step) % len(order)]]
+        if entry["id"] not in used:
+            used.add(entry["id"])
+            return entry["text"].format(**facts)
+    # Every eligible template has been used on this page; repeat one rather than
+    # fail. Six comments and eight-plus eligible templates make this rare.
+    entry = candidates[order[start]]
+    return entry["text"].format(**facts)
 
 
 def _count(kind, page_id):
@@ -148,39 +209,57 @@ def _count(kind, page_id):
 def block(page_kind, page_id, facts, floor=None):
     """The comments block for one page, or None when no template can apply.
 
-    ``facts`` holds the page's own vocabulary. ``floor`` is the page's level, so
-    a commenter is never below the requirement the page states.
+    ``facts`` holds the page's own vocabulary. ``floor`` is the page's level: a
+    roster member below it is not drawn, because the person's level is fixed and
+    the page is not allowed to promote them.
     """
-    members = cast()
-    eligible = [entry for entry in templates(page_kind)
-                if all(facts.get(name) for name in entry["requires"])]
-    if not eligible:
+    eligible_templates = [entry for entry in templates(page_kind)
+                          if all(facts.get(name) for name in entry["requires"])]
+    roster = [member for member in cast()
+              if floor is None or member["level"] >= int(floor)]
+    roster = [member for member in roster
+              if any(_voice_matches(entry, member) for entry in eligible_templates)]
+    if not eligible_templates or not roster:
         return None
-    order = _shuffled(members, page_kind, page_id)
+    order = _shuffled(roster, page_kind, page_id)
     count = min(_count(page_kind, page_id), len(order))
+    used = set()
+    own_by_member = [
+        [entry for entry in eligible_templates if _voice_matches(entry, member)]
+        for member in order[:count]
+    ]
+    # The earliest commenter who can cite a named source opens the thread.
+    prefer_index = next(
+        (index for index, own in enumerate(own_by_member)
+         if any(set(_PLACEHOLDER.findall(entry["text"])) & _SOURCE_FACTS
+                for entry in own)),
+        None,
+    )
     items = []
     for index in range(count):
         member = order[index]
-        level = _level(member, floor)
         local = dict(facts)
-        local["level"] = level
+        local["level"] = member["level"]
         minutes = _AGES[index % len(_AGES)] + _number(
             page_kind, page_id, "jitter", index) % 41
         colour = member.get("colour") or "#7a7a7a"
+        slug = member.get("id") or ""
         items.append({
             "name": member["name"],
             "initial": _initial(member["name"]),
             "race": member["race"],
             "class": member["class"],
-            "level": level,
+            "level": member["level"],
             "realm": REALM,
             "guild": member.get("guild") or "",
             "played_since": member.get("played_since") or "",
             "colour": colour,
             "ink": _ink(colour),
+            "avatar": f"/avatar/{slug}.png" if avatars.has(slug) else "",
             "score": _score(page_kind, page_id, index),
             "age": _age_label(minutes),
-            "body": _body(page_kind, page_id, index, local, eligible),
+            "body": _body(page_kind, page_id, index, local, own_by_member[index],
+                          used, prefer=index == prefer_index),
         })
     return {
         "kind": "comments",
@@ -257,9 +336,15 @@ def quest_facts(document):
         "faction": core.get("faction") if core.get("faction") not in ("", "Both") else "",
         "quest_level": core.get("quest_level") or "",
         "required_level": core.get("required_level") or "",
-        "start_npc": core.get("start_npc") or "",
         "end_npc": core.get("end_npc") or "",
     }
+    # Some quests start from an item in the bag; the page says "the item X".
+    # An NPC template would read as nonsense there, so keep them apart.
+    start = core.get("start_npc") or ""
+    if start.startswith("the item "):
+        facts["start_item"] = start[len("the item "):]
+    else:
+        facts["start_npc"] = start
     if objectives:
         first = objectives[0]
         facts["objective"] = (first.get("target_name") or first.get("text") or "")

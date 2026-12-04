@@ -26,6 +26,7 @@ import view
 from render import html as html_render
 
 import ask
+import avatars
 import character
 import clientdata
 import comments
@@ -549,6 +550,25 @@ def about_portrait_response():
                     {"Cache-Control": "public, max-age=300"})
 
 
+def avatar_response(name):
+    """One commenter's cached 3D render, or a named 404.
+
+    The route is `/avatar/<cast-id>.png` and reads the render cache only; the
+    comment block asks `avatars.has()` before it points here, so a cold cache
+    draws the class-coloured disc instead and never requests a missing file.
+    Nothing renders at request time.
+    """
+    slug = name[:-4] if name.endswith(".png") else ""
+    if not avatars.valid_slug(slug):
+        return _plain(HTTPStatus.NOT_FOUND, "not found\n")
+    data = avatars.png(slug)
+    if data is None:
+        return _plain(HTTPStatus.NOT_FOUND,
+                      f"no cached archive render for {slug}\n")
+    return Response(HTTPStatus.OK, "image/png", data,
+                    {"Cache-Control": "public, max-age=300"})
+
+
 def quest_response(quest_id, read_db):
     """One quest from the read model. `quest.answer()` owns the join.
 
@@ -915,6 +935,10 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         # The client's item art by file data id. One id per request; the page
         # links to it, nothing enumerates the cache.
         return icon_response(path[len("/icon/"):])
+    if path.startswith("/avatar/"):
+        # The Archive cast's cached renders. Same display-only rule as icons:
+        # Blizzard art lives in a gitignored cache and is never committed.
+        return avatar_response(path[len("/avatar/"):])
     if path == "/plan" or path == "/plan/":
         return _html(HTTPStatus.NOT_FOUND,
                      _render("not-found", {"what": "page", "id": None,

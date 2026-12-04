@@ -43,3 +43,8 @@ wow-sync/databases/character-renders/
 # The sync writes a timestamped state snapshot on every run; it is output, not
 # source. Old ones stay tracked only in history; new ones stay out of the tree.
 wow-sync/state/*-*.json
+
+# Archive avatars: head-and-shoulders renders of the comment cast, built from
+# our own client by `archive_avatars.py`. Display only, never committed; a
+# checkout without them draws the class-coloured disc instead.
+wow-sync/databases/comment-avatars/
