@@ -34,18 +34,28 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
+import http.server
 import json
+import shutil
+import sqlite3
+import subprocess
 import sys
+import tempfile
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "wow-learning"))
 
+import heal  # noqa: E402
 import ledger  # noqa: E402
 import promote  # noqa: E402
 
 SNAPSHOT = ROOT / "wow-learning" / "snapshot" / "gaps.json"
 FIXTURE = ROOT / "testing" / "fixtures" / "gap-ledger" / "ledger-valid.json"
+REPAIRS = ROOT / "wow-learning" / "repairs.json"
+HEAL = ROOT / "wow-learning" / "heal.py"
 
 
 # ---------------------------------------------------------------- offline
@@ -138,6 +148,7 @@ def offline(snapshot, ctx, with_fixture=True):
         ("snapshot-schema", check_snapshot(snapshot, ctx)),
         ("labels", check_labels(snapshot)),
         ("state-machine", check_reachable(snapshot)),
+        ("repairs", check_repairs()),
     ]
     if with_fixture:
         checks.append(("fixture", check_fixture(ctx)))
@@ -206,6 +217,289 @@ def live(snapshot, ctx, repo=None, verify_evidence=False):
                 if entry["body_digest"] != row.get("digest") and record.get("state") != "gap:stale":
                     failures.append(f"live fetch {url}: the page changed but the row "
                                     "is not gap:stale")
+    return failures
+
+
+# ---------------------------------------------------------------- repairs
+
+def check_repairs(root=ROOT):
+    """The repair table is part of this gate: valid, and one vocabulary with C4."""
+    try:
+        document = load(REPAIRS)
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f"repairs: cannot read {REPAIRS}: {exc}"]
+    failures = [f"repairs: {line}" for line in heal.table_problems(document, root=root)]
+    signals = promote.repair_signals()
+    if signals is None:
+        failures.append("repairs: the table is not readable by the promoter's loader")
+    for row in heal.rows(document):
+        if not row.get("signal"):
+            continue
+        if not ledger.SIGNAL.match(str(row["signal"])):
+            failures.append(f"repairs: {row['signal']!r} is not a ledger signal")
+    for line in heal.data_skips(document, root=root):
+        print(f"SKIP {line}")
+    return failures
+
+
+# The sandbox plants one repair per failure mode the card names, and requires
+# the gate to catch each. A repair is only evidence when the harness can make it
+# fail; a suite that only sees the happy path guards nothing.
+
+SANDBOX_SIGNAL = "read_model_missing_id"
+SANDBOX_STAMP = "2026-12-04T12:00:00Z"
+REBUILD_STUB = '''import os, sqlite3
+from pathlib import Path
+root = Path(os.environ["NOTTHOTT_HOME"])
+db = root / "wow-sync/databases/recipes/wow-forever-db/wow_read.db"
+con = sqlite3.connect(db)
+con.execute("CREATE TABLE IF NOT EXISTS r_items (id INTEGER PRIMARY KEY, name TEXT)")
+con.execute("INSERT OR REPLACE INTO r_items (id, name) VALUES (868, 'Ardent Custodian')")
+con.commit()
+con.close()
+'''
+NOFIX_STUB = '''print("pretended to rebuild; changed nothing")
+raise SystemExit(0)
+'''
+CASE_STUB = '''raise SystemExit(0)
+'''
+BLIND_VERIFY_STUB = '''import argparse, json
+p = argparse.ArgumentParser()
+for flag in ("--kind", "--id", "--space", "--url", "--phase"):
+    p.add_argument(flag)
+a = p.parse_args()
+print(json.dumps({"schema": "notthott-repair-receipt/1", "kind": "stub",
+                  "phase": a.phase, "signal_present": False,
+                  "checks": [{"name": "stub", "ok": True, "observed": "always passes"}]}))
+'''
+SILENT_VERIFY_STUB = '''raise SystemExit(0)
+'''
+
+
+def _write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _page_server(pages):
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            entry = pages.get(self.path)
+            if entry is None:
+                self.send_error(404)
+                return
+            content_type, body = entry
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def _stale_read_model(root):
+    db = root / "wow-sync/databases/recipes/wow-forever-db/wow_read.db"
+    db.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE IF NOT EXISTS r_items (id INTEGER PRIMARY KEY, name TEXT)")
+    con.execute("INSERT OR REPLACE INTO r_items (id, name) VALUES (1, 'an older row')")
+    con.commit()
+    con.close()
+    return db
+
+
+def _sandbox(base, *, verify_script, verify_argv, action_stub, urls, digest, case=None):
+    root = Path(base) / "root"
+    _write(root / "bin/action.py", action_stub)
+    _write(root / "bin/case.py", CASE_STUB)
+    _write(root / "case_fixture.json", '{"cases": []}\n')
+    (root / "wow-learning").mkdir(parents=True, exist_ok=True)
+    shutil.copy(HEAL.parent / "verify.py", root / "wow-learning/verify.py")
+    _stale_read_model(root)
+    table = {
+        "schema": heal.SCHEMA, "max_attempts": heal.MAX_ATTEMPTS,
+        "case": {"script": "bin/case.py", "fixture": "case_fixture.json", "argv": []},
+        "repairs": [{"signal": SANDBOX_SIGNAL, "when": "planted stale read model",
+                     "action": {"script": "bin/action.py", "argv": []},
+                     "verify": {"script": verify_script, "argv": verify_argv}}],
+    }
+    _write(root / "repairs.json", json.dumps(table, indent=2))
+    closure = {"action": "repair", "table_entry": SANDBOX_SIGNAL}
+    if case:
+        closure["case"] = case
+    record = {
+        "key": "sha256:" + "0" * 64, "producer": "404", "verdict": "stale_read_model",
+        "evidence": [{"kind": "item", "id": "868", "url": url, "digest": digest,
+                      "checked_at": SANDBOX_STAMP} for url in urls],
+        "count": len(urls), "distinct_contexts": len(urls),
+        "first_seen": SANDBOX_STAMP, "last_seen": SANDBOX_STAMP,
+        "predicates": {name: True for name in ledger.PREDICATE_NAMES},
+        "proposed_closure": closure, "state": "gap:carded",
+        "filed_by": "loop", "actor": "gap-loop",
+    }
+    _write(root / "record.json", json.dumps(record, indent=2))
+    snapshot = {"schema": ledger.SCHEMA, "generated_at": SANDBOX_STAMP, "issues": [],
+                "evidence": {url: {"body_digest": digest, "checked_at": SANDBOX_STAMP,
+                                   "quote_digest": []} for url in urls}}
+    _write(root / "gaps.json", json.dumps(snapshot, indent=2))
+    return root
+
+
+def _heal(root):
+    command = [sys.executable, str(HEAL), "--run", "--signal", SANDBOX_SIGNAL,
+               "--record", str(root / "record.json"), "--root", str(root),
+               "--table", str(root / "repairs.json"),
+               "--state", str(root / "repair-state.json"),
+               "--snapshot", str(root / "gaps.json")]
+    return subprocess.run(command, capture_output=True, text=True, timeout=180)
+
+
+def repair_self_test():
+    """Four planted repairs; each must be caught by the runner, not by review."""
+    failures = 0
+    base_stdout = ""
+
+    def check(name, condition, detail=""):
+        nonlocal failures
+        print(("PASS " if condition else "FAIL ") + name
+              + (f" ({detail})" if detail and not condition else ""))
+        failures += 0 if condition else 1
+
+    body = b"<html><body>Ardent Custodian, item 868</body></html>"
+    digest = "sha256:" + hashlib.sha256(body).hexdigest()
+    server = _page_server({"/item/868": ("text/html; charset=utf-8", body)})
+    port = server.server_port
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. a stale read model: the rebuild runs and the verify goes green.
+            url = f"http://127.0.0.1:{port}/item/868"
+            root = _sandbox(tmp, verify_script="wow-learning/verify.py",
+                            verify_argv=["--kind", "read_model_id", "--id", "868",
+                                         "--space", "item", "--url", url],
+                            action_stub=REBUILD_STUB, urls=[url], digest=digest,
+                            case="A02")
+            done = _heal(root)
+            base_stdout = done.stdout + done.stderr
+            state = load(root / "repair-state.json")["repairs"]
+            entry = next(iter(state.values()))
+            db = sqlite3.connect(str(root / "wow-sync/databases/recipes/"
+                                      "wow-forever-db/wow_read.db"))
+            present = db.execute("SELECT name FROM r_items WHERE id = 868").fetchone()
+            db.close()
+            check("a stale read model is rebuilt and verified green",
+                  done.returncode == 0 and present is not None
+                  and entry.get("case", {}).get("status") == "green",
+                  f"rc={done.returncode} {base_stdout.strip()[:200]}")
+    finally:
+        server.shutdown()
+
+    # 2. a repair that cannot fix its signal parks after two attempts, labels
+    #    itself repair-failed, and hands a gap to C4.
+    server = _page_server({"/item/868": ("text/html; charset=utf-8", body)})
+    port = server.server_port
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            first = f"http://127.0.0.1:{port}/item/868"
+            second = f"http://127.0.0.2:{port}/item/868"
+            root = _sandbox(tmp, verify_script="wow-learning/verify.py",
+                            verify_argv=["--kind", "read_model_id", "--id", "868",
+                                         "--space", "item", "--url", first],
+                            action_stub=NOFIX_STUB, urls=[first, second],
+                            digest=digest)
+            one = _heal(root)
+            two = _heal(root)
+            state = load(root / "repair-state.json")["repairs"]
+            entry = next(iter(state.values()))
+            escalations = load(root / "repair-escalations.json")
+            decision = (escalations.get("rows") or [{}])[0].get("decision") or {}
+            check("a repair that cannot fix its signal parks on the second failure",
+                  one.returncode == 1 and two.returncode == 4
+                  and entry.get("parked") is True
+                  and entry.get("label") == "repair-failed",
+                  f"rc={one.returncode}/{two.returncode}")
+            check("the parked repair files a gap through C4",
+                  bool(decision.get("promote"))
+                  and decision.get("record", {}).get("producer") == "repair",
+                  str(decision.get("record_only") or decision)[:200])
+            third = _heal(root)
+            check("a parked repair never retries a third time",
+                  third.returncode == 4 and "PARKED" in third.stdout,
+                  third.stdout.strip()[:160])
+    finally:
+        server.shutdown()
+
+    # 3. a verify that always passes cannot see the signal; the runner refuses it
+    #    instead of counting it green.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = _sandbox(tmp, verify_script="bin/blind.py", verify_argv=[],
+                        action_stub=REBUILD_STUB,
+                        urls=["https://example.test/item/868"], digest=digest)
+        _write(root / "bin/blind.py", BLIND_VERIFY_STUB)
+        done = _heal(root)
+        state = load(root / "repair-state.json")["repairs"]
+        entry = next(iter(state.values()))
+        stage = (entry.get("history") or [{}])[0].get("stage")
+        check("a verify that always passes is caught before it can close anything",
+              done.returncode == 1 and stage == "verify_blind",
+              f"rc={done.returncode} stage={stage} {done.stdout.strip()[:160]}")
+
+    # 4. a verify that never runs is not a pass, even when it exits 0.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = _sandbox(tmp, verify_script="bin/silent.py", verify_argv=[],
+                        action_stub=REBUILD_STUB,
+                        urls=["https://example.test/item/868"], digest=digest)
+        _write(root / "bin/silent.py", SILENT_VERIFY_STUB)
+        done = _heal(root)
+        check("a verify that prints no receipt is verify_never_ran",
+              done.returncode == 1 and "verify_never_ran" in done.stdout,
+              done.stdout.strip()[:160])
+
+    # 5. stamp_fresher judges the file we serve, not the download it was rebuilt
+    #    from. The sync job rebuilds the KB in place, so a provenance that kept
+    #    only the upstream digest could never agree with its own source — every
+    #    stale-stamp repair would park and file a bogus gap.
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+
+        def stamp_receipt(served, document):
+            state = base / "wow_kb_provenance.json"
+            state.write_text(json.dumps(document), encoding="utf-8")
+            done = subprocess.run(
+                [sys.executable, str(HEAL.parent / "verify.py"),
+                 "--kind", "stamp_fresher", "--phase", "after",
+                 "--state", str(state), "--source", str(served),
+                 "--since", "2020-01-01T00:00:00+00:00"],
+                capture_output=True, text=True, timeout=60)
+            try:
+                return json.loads(done.stdout)
+            except json.JSONDecodeError:
+                return {"error": (done.stdout + done.stderr).strip()[:200]}
+
+        served = base / "wow_forever.db"
+        served.write_bytes(b"rebuilt in place, not the download")
+        served_digest = hashlib.sha256(served.read_bytes()).hexdigest()
+        both = {"build": "1.60.1.71140", "sha256": "a" * 64,
+                "source_sha256": served_digest, "checked_at": SANDBOX_STAMP}
+        receipt = stamp_receipt(served, both)
+        check("a rebuilt KB agrees with the stamp that names its served digest",
+              receipt.get("signal_present") is False, str(receipt)[:240])
+        served.write_bytes(b"changed underneath the stamp")
+        receipt = stamp_receipt(served, both)
+        check("a served file that moved still disagrees with its stamp",
+              receipt.get("signal_present") is True, str(receipt)[:240])
+        served.write_bytes(b"rebuilt in place, not the download")
+        older = {"build": "1.60.1.71140", "sha256": served_digest,
+                 "checked_at": SANDBOX_STAMP}
+        receipt = stamp_receipt(served, older)
+        check("a provenance with only the old digest still verifies",
+              receipt.get("signal_present") is False, str(receipt)[:240])
+
     return failures
 
 
@@ -343,6 +637,16 @@ def self_test():
                                            repairs=ctx["repairs"], open_keys=set())
     ok = predicates["reproducible"] is False
     print(("PASS " if ok else "FAIL ") + "one host, however many reads, is not reproducible")
+    failures += 0 if ok else 1
+
+    # The repair table and its runner. Three planted repairs the card names, plus
+    # a verify that never runs, plus a table that would allow a third attempt.
+    failures += repair_self_test()
+
+    three = copy.deepcopy(load(REPAIRS))
+    three["max_attempts"] = 3
+    ok = any("max_attempts" in line for line in heal.table_problems(three, root=ROOT))
+    print(("PASS " if ok else "FAIL ") + "a table that allows a third attempt is refused")
     failures += 0 if ok else 1
 
     return 1 if failures else 0

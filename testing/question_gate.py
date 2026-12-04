@@ -22,6 +22,7 @@ a fresh checkout it SKIPS with a reason and never passes quietly.
 Usage:
   python3 testing/question_gate.py
   python3 testing/question_gate.py --strict --floor 0.5
+  python3 testing/question_gate.py --only A02      # one case: the repair closer
   python3 testing/question_gate.py --self-test
   python3 testing/question_gate.py --read-db path/to/wow_read.db
 
@@ -92,11 +93,17 @@ def matrix_capabilities():
     return capabilities
 
 
-def check_provenance(corpus):
+def check_provenance(corpus, min_cases=50):
+    """`min_cases` is a truncation guard: the full corpus is a suite, not a sample.
+
+    `--only` is the deliberate single-case mode the repair table closes gaps with,
+    so it lowers the guard to the one case it asked for; the per-case checks all
+    still run, and without `--only` the floor stays where it was.
+    """
     failures, seen = [], set()
     cases = corpus.get("questions") or []
-    if len(cases) < 50:
-        failures.append(f"only {len(cases)} cases; the corpus is a suite at 50+")
+    if len(cases) < min_cases:
+        failures.append(f"only {len(cases)} cases; the corpus is a suite at {min_cases}+")
     for case in cases:
         cid = case.get("id") or "?"
         if cid in seen:
@@ -180,12 +187,14 @@ def entity_hits(search_module, conn, case, use_stripper):
             "top": [name for name in names[:3]]}
 
 
-def tier1(read_db, quiet=False):
+def tier1(read_db, quiet=False, only=None):
     search_module = load_search()
     conn = search_module.connect(read_db)
     corpus = load_corpus()
     cases = [case for case in corpus["questions"]
              if any(case.get("slots", {}).get(key) for key in ENTITY_SLOTS)]
+    if only is not None:
+        cases = [case for case in cases if case.get("id") == only]
     named = [case for case in cases
              if any(str(case["slots"][key]).casefold()
                     in ((case.get("quote") or "") + " " + (case.get("title") or "")).casefold()
@@ -268,6 +277,20 @@ def self_test() -> int:
             failures += 1
         else:
             print("PASS self-test: a bogus family is caught")
+        # The repair closer runs one case on purpose. The suite floor must still
+        # catch a truncated plain run, and must step aside for --only, or the
+        # closer can never report green.
+        single = {"questions": [json.loads(json.dumps(base["questions"][0]))]}
+        if not any("suite at 50+" in p for p in check_provenance(single)):
+            print("FAIL self-test: a one-case corpus passed the plain suite floor")
+            failures += 1
+        else:
+            print("PASS self-test: a one-case corpus trips the plain suite floor")
+        if check_provenance(single, min_cases=1):
+            print("FAIL self-test: --only's single case still trips the floor")
+            failures += 1
+        else:
+            print("PASS self-test: --only's single case clears the floor, checks intact")
     return 1 if failures else 0
 
 
@@ -276,6 +299,9 @@ def main(argv=None) -> int:
     ap.add_argument("--read-db", help="read model to measure tier 1 against")
     ap.add_argument("--strict", action="store_true", help="enforce --floor")
     ap.add_argument("--floor", type=float, default=0.5, help="tier-1 floor (0-1)")
+    ap.add_argument("--only", help="run one corpus case by id (the repair closer)")
+    ap.add_argument("--require-tier1", action="store_true",
+                    help="exit 3 when there is no read model instead of passing quietly")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
 
@@ -283,8 +309,14 @@ def main(argv=None) -> int:
         return self_test()
 
     corpus = load_corpus()
+    if args.only:
+        corpus = dict(corpus, questions=[case for case in corpus["questions"]
+                                        if case.get("id") == args.only])
+        if not corpus["questions"]:
+            print(f"FAIL — {args.only!r} is not a case in the corpus")
+            return 2
     capabilities = matrix_capabilities()
-    failures = check_provenance(corpus)
+    failures = check_provenance(corpus, min_cases=1 if args.only else 50)
     path_problems, counts = check_paths(corpus, capabilities)
     failures += path_problems
 
@@ -298,8 +330,11 @@ def main(argv=None) -> int:
         read_db = ROOT / "wow-sync" / "databases" / "recipes" / "wow-forever-db" / "wow_read.db"
     if not read_db.is_file():
         print(f"SKIP tier1 — no read model at {read_db}")
+        if args.require_tier1:
+            return 3
     else:
-        failures += report_tier1(tier1(read_db), floor=args.floor if args.strict else None)
+        failures += report_tier1(tier1(read_db, only=args.only),
+                                 floor=args.floor if args.strict else None)
 
     if failures:
         print(f"FAIL — {len(failures)} problem(s)")

@@ -7,6 +7,11 @@ the upstream DB changes or a check fails. Uses only the stdlib.
 State: ~/.hermes/scripts/state/wow_kb_refresh.json
 Target: /home/ian/notthott/wow-sync/databases/recipes/recipe-db/vendor/wow_forever.db
 Override URL with WOW_KB_URL for testing.
+
+`--force` bypasses the unchanged-markers short circuit. The healing table uses it
+when a stamp is past its window: a forced run re-checks upstream, and when the
+bytes are unchanged it re-stamps the provenance with a fresh `checked_at` instead
+of doing nothing. A refresh that leaves the stamp alone cannot prove it ran.
 """
 import hashlib
 # wow-db namespace resolver
@@ -123,7 +128,30 @@ def sha256(path):
     return h.hexdigest()
 
 
-def _refresh():
+def write_provenance(build, digest, counts):
+    """Record which upstream build we last checked, and when.
+
+    The healing table reads this to prove a stamp is fresh, so a forced run
+    that finds the bytes unchanged still writes it: "checked just now" is a
+    different fact from "not looked at".
+
+    `sha256` is the upstream file we downloaded; `source_sha256` is the file we
+    serve after the local rebuild (recipes, reference tables), which is what a
+    verifier can actually hash. They differ whenever a rebuild ran.
+    """
+    prov = STATE.with_name("wow_kb_provenance.json")
+    prov.parent.mkdir(parents=True, exist_ok=True)
+    prov.write_text(json.dumps({
+        "url": URL, "upstream": "https://github.com/gBlaku/wow-forever-kb",
+        "build": build, "sha256": digest,
+        "source_sha256": sha256(TARGET) if TARGET.is_file() else "",
+        "checked_at": stamp(),
+        "counts": counts,
+    }, indent=2), newline="")
+    return prov
+
+
+def _refresh(force=False):
     try:
         current = markers()
         previous = json.loads(STATE.read_text()) if STATE.exists() else {}
@@ -131,7 +159,7 @@ def _refresh():
         print(f"WOW KB REFRESH FAILED: cannot read upstream markers: {exc}")
         return 1
 
-    if previous.get("last_modified") == current["last_modified"] \
+    if not force and previous.get("last_modified") == current["last_modified"] \
             and previous.get("etag") == current["etag"] and TARGET.exists():
         return 0  # silent, no model spend, no Telegram message
 
@@ -141,8 +169,12 @@ def _refresh():
         build, counts = validate(tmp)
         digest = sha256(tmp)
         if TARGET.exists() and TARGET.read_bytes() == tmp.read_bytes():
+            # The source agrees with what we hold: the stamp still moves, because
+            # "checked just now" and "not looked at" are different facts.
+            write_provenance(build, digest, counts)
             STATE.parent.mkdir(parents=True, exist_ok=True)
-            STATE.write_text(json.dumps(current, indent=2), newline="")
+            STATE.write_text(json.dumps({**current, "build": build, "sha256": digest,
+                                         "checked_at": stamp()}, indent=2), newline="")
             return 0
         if TARGET.exists():
             TARGET.replace(PREV)
@@ -174,12 +206,7 @@ def _refresh():
             tail = (r.stdout or r.stderr).strip().splitlines()
             notes.append(f"{cmd}: rc={r.returncode} " + (tail[-1] if tail else "no output"))
 
-        prov = STATE.with_name("wow_kb_provenance.json")
-        prov.write_text(json.dumps({
-            "url": URL, "upstream": "https://github.com/gBlaku/wow-forever-kb",
-            "build": build, "sha256": digest, "checked_at": stamp(),
-            "counts": counts,
-        }, indent=2), newline="")
+        prov = write_provenance(build, digest, counts)
         notes.append(f"provenance: {prov}")
 
         STATE.parent.mkdir(parents=True, exist_ok=True)
@@ -208,11 +235,13 @@ def _refresh():
 def main():
     """One tick: refresh the KB, then let the build watcher react to it.
 
-    The watcher's lines are printed after the refresh summary (or alone, when
-    the KB did not move). An unchanged build prints nothing at all, so this job
-    keeps its "silent unless something happened" contract.
+    `--force` is the healing table's entry point: it skips the unchanged-markers
+    short circuit so a stale stamp is re-checked and re-stamped. The watcher
+    rides the same tick either way — its lines are printed after the refresh
+    summary (or alone, when the KB did not move) — and a watcher failure never
+    turns the refresh red.
     """
-    code = _refresh()
+    code = _refresh(force="--force" in sys.argv[1:])
     for line in client_build_lines():
         print(line)
     return code

@@ -176,6 +176,24 @@ reputation table (a state-contract change).
   stamp, every sentence is a template over the counts, and `--check` rebuilds in
   a temp dir and compares bytes. The page carries all of it with JavaScript off;
   `static/timeline.js` only dims far nodes and moves the readout.
+
+- **The repair table: the decay half of self-healing, with a receipt.**
+  `wow-learning/repairs.json` maps four machine signals to scripts the tree
+  already owns (a missing read-model id, a sync stamp past its window, a missing
+  icon, unverified recipe evidence) and `wow-learning/heal.py` is the only thing
+  that runs them. Each attempt verifies the signal is present before the action
+  and gone after it, because `wow-learning/verify.py` emits a receipt naming
+  every check and what it observed — a verify that always passes is refused as
+  `verify_blind`, and one that prints nothing is `verify_never_ran`. Two failed
+  attempts park the repair with `label: repair-failed` and hand a
+  `repair`/`unrepairable` record to the gap ledger (the fifth producer), and a
+  third run is refused. After a green verify the case that produced the repair is
+  re-run; a case whose fixture moved to meet the repair is a failure of the
+  repair. `testing/learning_gate.py` plants four repairs in a sandbox root and
+  requires each to be caught, and `wow_kb_refresh.py --force` now re-stamps its
+  provenance when a forced re-check finds the source unchanged, so "checked just
+  now" is distinguishable from "not looked at".
+
 - **NPC pages (`/npc/<id>`, schema `npc-page`).** The other half of every drop
   and quest link: identity from `r_npcs` plus the KB's `npcs` row (level, title,
   elite flag, faction, friendly side, zone), loot and vendor stock read from

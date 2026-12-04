@@ -65,3 +65,7 @@ wow-sync/databases/polestar/data/sources/client-tables/**/avatars/
 # can prove what a ledger read without carrying 11 MB of CSVs it did not write.
 wow-timeline/client-tables/
 wow-timeline/hotfixes/
+
+# The KB refresh writes its marker and provenance on every forced run, and the
+# healing table reads the provenance to verify a fresh stamp. Output, not data.
+wow-sync/state/wow_kb_*.json

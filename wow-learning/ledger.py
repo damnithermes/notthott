@@ -70,6 +70,14 @@ PRODUCERS = {
         "spaces": ("case",),
         "verdicts": ("corpus_gap",),
     },
+    # A repair from the healing table that failed verify twice. Its label is the
+    # park, not a state: the issue asks a human to look, and the loop will not
+    # retry it (heal.py refuses a third attempt).
+    "repair": {
+        "label": "repair-failed",
+        "spaces": ("item", "quest", "npc", "character", "route", "case"),
+        "verdicts": ("unrepairable",),
+    },
 }
 
 STATE_LABELS = ("gap:new", "gap:carded", "gap:built", "gap:refused", "gap:stale")
