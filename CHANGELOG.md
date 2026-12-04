@@ -504,6 +504,14 @@ reputation table (a state-contract change).
 
 ### Fixed
 
+- A level range fills no level, whichever part of the grammar read it (#73). The
+  cue reader already refused to promote the low end of `level 40 to 45`, but a
+  template like `what next at 40 to 45` captured `40` itself and answered for a
+  level the player never gave. `slots.range_follows` now drops a captured level
+  that opens a range, the way a gold amount is already dropped, and the cue and
+  the range template read one `RANGE_WORDS` so `to`, `through`, `thru` and en or
+  em dashes mean the same thing. The slot cases hold the template path and a
+  dash; with the drop removed, the two template cases go red.
 - `testing/portability.py` is green and blocking (#1). The sweep removed all 27
   findings: 16 literal home paths (build_blizzard_index, gps/deviation,
   gps/score_pending, gps/snapshot, wow_armory_snapshot, wow_db_freshness_guard,

@@ -32,10 +32,10 @@ from __future__ import annotations
 
 import re
 
-__all__ = ("PROFESSIONS", "PROFESSION_ALIASES", "READERS", "fill", "slugify",
-           "resolve_professions", "gold_follows", "vocabulary_problems",
-           "read_level", "read_gold", "read_faction", "read_character",
-           "read_realm")
+__all__ = ("PROFESSIONS", "PROFESSION_ALIASES", "RANGE_WORDS", "READERS", "fill",
+           "slugify", "resolve_professions", "gold_follows", "range_follows",
+           "vocabulary_problems", "read_level", "read_gold", "read_faction",
+           "read_character", "read_realm")
 
 # The profession vocabulary is the recipe database's own list, alphabetically,
 # exactly as `SELECT DISTINCT profession FROM recipes` returns it. Class skills
@@ -119,12 +119,19 @@ def resolve_professions(text):
     return ",".join(ordered)
 
 
+# The ways a player writes "through", in one place: the reader below and the
+# range template in `ask.py` have to agree, or a line means one thing to the
+# cue and another to the template that claims it first. An en or em dash is
+# what a paste or an autocorrect produces for the same range.
+RANGE_WORDS = "(?:to|through|thru|[-–—])"
+_RANGE_TAIL = re.compile(r"\s*" + RANGE_WORDS + r"\s*\d")
+
 _LEVEL_CUE = re.compile(r"(?<![\w.])(?:at|level|lvl)\s*#?(?P<level>\d{1,2})(?!\d)"
                         r"(?!\s*(?:g|gold)\b)"
                         # a cue followed by a range states a range, not a level:
                         # "level 40 to 45" must not fill 40, because the route
                         # answers one level and the low end would be invented.
-                        r"(?!\s*(?:to|through|thru|-)\s*\d)")
+                        r"(?!\s*" + RANGE_WORDS + r"\s*\d)")
 _GOLD = re.compile(r"(?<![\d.])(?P<amount>\d{1,9}(?:\.\d{1,2})?)\s*(?:g|gold)\b")
 _FACTION = re.compile(r"\b(?P<faction>alliance|horde)\b")
 _SLUG_WORD = re.compile(r"[a-z0-9][a-z0-9'’]*")
@@ -171,6 +178,23 @@ def gold_follows(match, group):
     except (IndexError, KeyError):
         return False
     return re.match(r"\s*(?:g|gold)\b", tail) is not None
+
+
+def range_follows(match, group):
+    """True when a captured number opens a range, so it is not one level.
+
+    A template that captures a level sees only the number it matched. This says
+    whether the line then wrote the other end: "what next at 40 to 45" names a
+    range, so the capture is dropped exactly as a gold amount is, and the
+    surface asks which level the player means instead of answering for 40.
+    """
+    if match is None:
+        return False
+    try:
+        tail = match.string[match.end(group):]
+    except (IndexError, KeyError):
+        return False
+    return _RANGE_TAIL.match(tail) is not None
 
 
 def slugify(value):

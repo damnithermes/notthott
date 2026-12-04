@@ -109,8 +109,10 @@ menu, as a form with a label and an answer region.
 - `slots.py` — what a slot value means. `ask.py` decides which capability a line
   names; this decides what its slots hold, which is where a chat surface starts
   lying. A level needs a cue (`at`, `level`, `lvl`), is 1-60, and is never a gold
-  amount; a character token is folded to the route's slug shape and may carry a
-  numeric discriminator; a realm may contain spaces when the line says the word;
+  amount or the low end of a range (`level 40 to 45` names a range, so the
+  surface asks which level the visitor means); a character token is folded to
+  the route's slug shape and may carry a numeric discriminator; a realm may
+  contain spaces when the line says the word;
   a profession is one the recipe database carries (the list is recorded in
   `testing/fixtures/chat-intent-corpus/professions.json` and checked against the
   live `recipes` table) and a phrase that half-matches fills nothing. `budget_g`

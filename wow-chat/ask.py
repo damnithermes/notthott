@@ -45,8 +45,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 
-from slots import (PROFESSIONS, fill as fill_slot_values, gold_follows,
-                   resolve_professions, slugify, vocabulary_problems)
+from slots import (PROFESSIONS, RANGE_WORDS, fill as fill_slot_values,
+                   gold_follows, range_follows, resolve_professions, slugify,
+                   vocabulary_problems)
 
 __all__ = ("INTENTS", "RULES", "Result", "parse", "menu", "audit_manifest",
            "route_slots", "example_problems", "rule_problems", "slot_problems",
@@ -223,7 +224,7 @@ RULES = (
     # both ends are bounded to 1-60 here because there is no captured slot for
     # `_clean_slots` to validate.
     _rule("leveling", r"^(?:levels?\s+)?(?:[1-9]|[1-5]\d|60)\s*"
-                      r"(?:to|through|thru|-)\s*(?:[1-9]|[1-5]\d|60)\b", 82),
+                      r"(?:" + RANGE_WORDS + r")\s*(?:[1-9]|[1-5]\d|60)\b", 82),
     _rule("leveling", r"\b(?:what|where)\s+(?:should|do|can|could)\s+i\s+"
                       r"(?:quest|go|level|grind)\b.*\bat\s+(?P<level>\d{1,2})\b", 80),
     _rule("leveling", r"\bwhat(?:\s+is|'s)?\s+next\b.*\bat\s+(?P<level>\d{1,2})\b", 80),
@@ -469,7 +470,10 @@ def _clean_slots(groups, match=None):
     template that captured it does not count as a match. A number followed by a
     gold unit is not a level: that group is dropped, so "what next at 50 gold"
     stays a leveling question whose level is missing instead of becoming level
-    50. Numbers are ints; ids are a comma list in the order said; a slug is the
+    50. The low end of a range is dropped the same way, whichever part of the
+    grammar captured it: "what next at 40 to 45" states a range, and answering
+    for 40 would invent the level the player did not give. Numbers are ints; ids
+    are a comma list in the order said; a slug is the
     route's own shape, and a profession is one the recipe database carries.
     """
     slots = {}
@@ -487,7 +491,7 @@ def _clean_slots(groups, match=None):
             if key == "level":
                 if not 1 <= number <= 60:
                     return None
-                if gold_follows(match, key):
+                if gold_follows(match, key) or range_follows(match, key):
                     continue
             if key == "id" and number < 1:
                 return None
@@ -779,6 +783,12 @@ SLOT_CASES = (
     # a range with a level cue is still a range: the cue does not promote the
     # low end to the slot
     ("level 40 to 45", "matched", "leveling", {}),
+    # a template captures the number it matched, not the range around it, so
+    # the same rule has to hold where the cue is part of the template
+    ("what next at 40 to 45", "matched", "leveling", {}),
+    ("stuck at 40 to 45", "matched", "leveling", {}),
+    # an en dash is what a paste or an autocorrect writes for the same range
+    ("level 40–45", "matched", "leveling", {}),
     # the range template is anchored at the line's start, so a range inside
     # another question stays that question
     ("what should i craft 40-45", "matched", "auction_plan", {}),

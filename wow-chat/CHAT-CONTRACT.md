@@ -26,7 +26,7 @@ wanted:
 
 | Slot | Fills when | Never |
 |---|---|---|
-| `level` | the line cues it (`at 43`, `level 43`, `lvl 43`) and it is 1-60 | a bare number, or a gold amount (`500g`, `50 gold`) |
+| `level` | the line cues it (`at 43`, `level 43`, `lvl 43`) and it is 1-60 | a bare number, a gold amount (`500g`, `50 gold`), or the low end of a range (`level 40 to 45` names a range, not level 40) |
 | `id` / `ids` | the line carries digits with an entity cue, or as a follow-up | a number followed by a gold unit |
 | `slug` / `character` | a word or three after `character`, `char` or `for`; case folded, spaces hyphenated, digits kept (`douglas-6796`) | an interface word, a bare number, a name longer than 24 characters |
 | `professions` | every name in one conjunction run is one the `recipes` table carries, canonical or a shorthand (`alch`, `herb`) | a phrase that half-matches: `alchemy and baking` fills nothing |
