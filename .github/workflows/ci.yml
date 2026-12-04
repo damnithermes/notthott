@@ -215,6 +215,17 @@ jobs:
           test "$rc" -eq 10
           test -f "$RUNNER_TEMP/client-build/builds/1.60.1.71140/change-report.md"
 
+      # A hotfix has no client build behind it, so nothing else in this file can
+      # see one. The fixture suite pins the three verdicts apart, the silent
+      # write, byte stability across a re-read, the cascade map's evidence, and
+      # a partial read-model rebuild over the committed fixture database. The
+      # real forge/client run is opt-in (HOTFIX_REAL_FORGE, HOTFIX_WOW_CLIENT)
+      # because neither the 49 GB client nor the binary is on a CI runner.
+      - name: "Hotfix sweep: verdicts, cascade, partial rebuild"
+        run: |
+          python wow-sync/router/scripts/hotfix_sweep.py --self-test
+          python wow-sync/router/scripts/test_hotfix_sweep.py
+
       # The capability manifest is the only enumeration of what a visit can
       # reach, so the gate owns two claims chat_gates cannot: every wow-* module
       # at the root is either a capability row or a declared non-capability
@@ -236,6 +247,20 @@ jobs:
         run: |
           python testing/question_gate.py --self-test
           python testing/question_gate.py
+
+      # The gap ledger's machine half. `wow-learning/snapshot/gaps.json` is the
+      # committed mirror CI can read without a token: this step validates the
+      # schema, the evidence digests (a quote the capture never found fails),
+      # dedupe, the state machine and the per-actor caps. The gate's self-test
+      # plants a row filed on a failed predicate, a digest the capture does not
+      # have, a lost quote, a duplicate key, a player row that moved, an
+      # unreachable state and raw text posing as an id; each must turn it red.
+      # The promoter's decision path has its own canaries and files nothing.
+      - name: "Gap ledger: record, predicates, caps, promoter canaries"
+        run: |
+          python testing/learning_gate.py --self-test
+          python testing/learning_gate.py
+          python wow-learning/promote.py --self-test
 
   # Static hygiene scan of a tree that has to run where it lands. Blocking:
   # AGENTS.md makes it a release requirement, and a gate that reports without

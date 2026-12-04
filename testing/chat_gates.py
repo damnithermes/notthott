@@ -5142,7 +5142,7 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("possession-leak canary", code, output,
                                "possession-no-leak")
 
-        # 33. Stop drawing one ledger section: /thanks must go red, because a
+        # 32. Stop drawing one ledger section: /thanks must go red, because a
         #     page that quietly lost the design debts still looks complete.
         module_copy = tmp / "module-thanksections"
         shutil.copytree(module_dir, module_copy)
@@ -5152,7 +5152,7 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "thanks-page")
         failures += expect_red("thanks-ledger canary", code, output, "thanks-page")
 
-        # 34. Hardcode a name in the view instead of reading the projection: the
+        # 33. Hardcode a name in the view instead of reading the projection: the
         #     page would then be a second copy of the ledger, so it must go red.
         module_copy = tmp / "module-thankstext"
         shutil.copytree(module_dir, module_copy)

@@ -1,0 +1,129 @@
+{
+  "schema": "hotfix-cascade/1",
+  "note": "Which read-model rows and capability rows read a client table's columns. A hotfix sweep reports, per changed row, the consumers of the fields that moved; a field with no consumer is reported as unmapped, never dropped. `confidence` is the honesty grade: `read` is a reader in this checkout that names the column; `upstream` is a dataset built outside it (the KB, forge's data build) whose inputs the column is part of. `evidence` is checked by test_hotfix_sweep.py, so a renamed reader or moved column fails the suite instead of rotting here.",
+  "tables": {
+    "ItemSparse": {
+      "read_model": [
+        {
+          "table": "r_items",
+          "fields": ["*"],
+          "via": "wow-sync/router/scripts/wow_read_build.py",
+          "confidence": "upstream",
+          "evidence": {"path": "wow-sync/router/scripts/wow_read_build.py", "contains": "r_items"},
+          "note": "r_items.quality, sell_price_copper and item_level come from wow_forever.db items; the upstream KB builds that table from the client item tables, so a hotfixed item stat reaches the read model only after a KB rebuild."
+        }
+      ],
+      "capabilities": [
+        {
+          "capability": "item detail — stats, drops, vendors, quests, crafted",
+          "route": "/item/{id}",
+          "module": "wow-chat",
+          "entry_point": "wow-chat/clientdata.py",
+          "fields": ["Display_lang", "OverallQualityID", "ItemLevel", "SellPrice", "BuyPrice", "InventoryType", "Stackable", "AllowableClass"],
+          "confidence": "read",
+          "evidence": {"path": "wow-chat/clientdata.py", "contains": "client_items"},
+          "note": "the page starts client_items.py and shows the client's numbers with the build they were read from; a withheld row stays unknown, never zero"
+        },
+        {
+          "capability": "item hover card",
+          "route": "/item/{id}/tooltip",
+          "module": "wow-chat",
+          "entry_point": "wow-chat/view.py",
+          "fields": ["Display_lang", "OverallQualityID", "ItemLevel", "SellPrice", "BuyPrice"],
+          "confidence": "read",
+          "evidence": {"path": "wow-chat/view.py", "contains": "item_tooltip"}
+        },
+        {
+          "capability": "professions, reputations, quest log",
+          "route": "/character/{slug}",
+          "module": "wow-sync",
+          "entry_point": "wow-sync/router/scripts/wow_character_sync.py",
+          "fields": ["Display_lang", "OverallQualityID", "ItemLevel"],
+          "confidence": "read",
+          "evidence": {"path": "wow-sync/router/scripts/wow_character_sync.py", "contains": "ItemSparse"},
+          "note": "gear ids a cold login cache left unnamed are resolved against ItemSparse"
+        }
+      ]
+    },
+    "QuestXP": {
+      "read_model": [],
+      "capabilities": [
+        {
+          "capability": "leveling chain, \"what next at 43\"",
+          "route": "/plan/leveling?level={level}",
+          "module": "wow-leveling",
+          "entry_point": "wow-leveling/router/scripts/gps/forge_plan.py",
+          "fields": ["Difficulty_*"],
+          "confidence": "upstream",
+          "evidence": {"path": "wow-leveling/router/scripts/gps/forge_plan.py", "contains": "xp"},
+          "note": "the XP estimate is forge's data build reading the QuestXP table; wow_read.md carries no QuestXP column"
+        }
+      ],
+      "gap": "QuestXP: the wow-chat read model has no quest-XP column, so a QuestXP hotfix changes no r_* row today; the leveling plan is the only reader and it reads the table at build time."
+    },
+    "QuestV2": {
+      "read_model": [],
+      "capabilities": [],
+      "gap": "QuestV2: the table carries an id, a uniqueness flag and a theme id; no read-model row and no page reads those columns, so a QuestV2 hotfix changes what this stack can answer only through a KB rebuild."
+    },
+    "Spell": {
+      "read_model": [],
+      "capabilities": [
+        {
+          "capability": "per-craft margins",
+          "route": "/flips?character={player}&race={race}&professions={professions}&realm={realm}",
+          "module": "wow-auction",
+          "entry_point": "wow-auction/router/scripts/all_recipe_flips.py",
+          "fields": ["*"],
+          "confidence": "upstream",
+          "evidence": {"path": "wow-auction/router/scripts/all_recipe_flips.py", "contains": "spell_id"},
+          "note": "recipes key on spell_id; the spell facts sit in wow_forever.db db2_spells, built outside this checkout"
+        },
+        {
+          "capability": "which professions pay on this book, and why it is not a tier list",
+          "route": "/professions",
+          "module": "wow-auction",
+          "entry_point": "wow-auction/router/scripts/profession_economics.py",
+          "fields": ["*"],
+          "confidence": "upstream",
+          "evidence": {"path": "wow-auction/router/scripts/profession_economics.py", "contains": "all_recipe_flips"}
+        }
+      ],
+      "gap": "Spell: spell facts live in wow_forever.db db2_spells, not in wow_read.db, so a Spell hotfix reaches the auction pages only after the KB reference tables are rebuilt."
+    },
+    "Creature": {
+      "read_model": [
+        {
+          "table": "r_npcs",
+          "fields": ["Name_lang", "Classification", "CreatureType"],
+          "via": "wow-sync/router/scripts/wow_read_build.py",
+          "confidence": "upstream",
+          "evidence": {"path": "wow-sync/router/scripts/wow_read_build.py", "contains": "r_npcs"},
+          "note": "r_npcs.name and zone come from wow_forever.db npcs; the KB builds that table from the client's creature data"
+        }
+      ],
+      "capabilities": [
+        {
+          "capability": "search items, quests and NPCs",
+          "route": "/search?q={q}",
+          "module": "wow-chat",
+          "entry_point": "wow-chat/search.py",
+          "fields": ["Name_lang"],
+          "confidence": "read",
+          "evidence": {"path": "wow-chat/search.py", "contains": "r_npcs"},
+          "note": "NPC search matches r_npcs.name; a renamed creature is a renamed search hit"
+        },
+        {
+          "capability": "quest detail — objectives, rewards, requirements, chain",
+          "route": "/quest/{id}",
+          "module": "wow-chat",
+          "entry_point": "wow-chat/quest.py",
+          "fields": ["Name_lang", "Classification"],
+          "confidence": "upstream",
+          "evidence": {"path": "wow-chat/quest.py", "contains": "r_quests"},
+          "note": "giver and ender names are resolved into r_quests.start_npc/end_npc by wow_read_build.py from the KB's npcs table, so a renamed creature renames the quest page's giver"
+        }
+      ]
+    }
+  }
+}

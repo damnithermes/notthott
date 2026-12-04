@@ -26,7 +26,7 @@ Measured on build 1.60.1.71139, 2026-12-04:
 | ItemSparse | `gamedata export --table ItemSparse` | 19,377 named item rows; 89 rows in 15 TACT-encrypted chunks unreadable |
 | Item | `gamedata export --table Item` | class, subclass and icon, joined to ItemSparse by id |
 | creature / gameobject cache | `gamedata cache --kind all` | names, subnames, rank |
-| hotfix | `gamedata hotfix --table <name>` | the server's overrides on the install's tables |
+| hotfix | `gamedata hotfix --table <name>` | the server's overrides on the install's tables; the hourly sweep and its cascade are below |
 
 Professions: the crafted item -> reagent chain, and how the profession database
 is checked against it, is `profession-reagent-diff.md` beside this file.
@@ -226,6 +226,49 @@ seven login-seed ids, the importer wiring).
    build names it in the warnings: 4126 with a sandbox report saying it was
    flagged stayed at 5,650, the other 540 rows still moved. The client is read
    by default; `--no-client` leaves QuestieDB answering every row.
+
+## The hotfix sweep
+
+A hotfix changes the server's numbers with no client build behind it, so a build
+watch on `.build.info` cannot see one and the site keeps quoting the shipped
+value. `router/scripts/hotfix_sweep.py` is the clock that read was missing:
+
+```bash
+python3 wow-sync/router/scripts/hotfix_sweep.py --if-due 3600
+```
+
+The tick registers that one line wherever the other refresh jobs live (the
+`wow-kb-refresh` family); this script owns no scheduler, no loop and no daemon.
+`--if-due` is the whole cadence: the tick may call it every minute and one run an
+hour does the forge work.
+
+It runs `forge gamedata hotfix --table T --status all` and `gamedata export
+--table T` for ItemSparse, QuestXP, QuestV2, Spell and Creature, gives every row
+one of three verdicts, and writes
+`wow-sync/databases/hotfix/<build>-<cache sha256[:12]>/<table>.json` **only** when
+something differs. A silent run writes nothing and exits 0. Measured on
+1.60.1.71139: five tables in about 2.6 s, so the hourly gate is cheap; set
+`--if-due 14400` if a slower forge build makes the five exports hurt.
+
+The verdicts never merge: `server_wins` is a row whose value moved (or that the
+server deleted), `install_only` is an id the install holds and the cache does not
+carry — coverage, not a change — and `unreadable` is a row the server withheld or
+that did not decode. An unreadable row is never a zero and never silence.
+
+The cascade map (`router/data/hotfix-cascade.json`) answers, per changed field,
+which read-model tables and which capability rows read it. That is the question a
+hotfix raises and the one no run-time grep answers. A field with no consumer is
+reported as `unmapped_fields`, never dropped; `test_hotfix_sweep.py` fails when a
+reader or column the map names has moved.
+
+Downstream, the install-derived copy gets a `.hotfix-stale.json` sidecar when this
+tree holds a build-keyed export, the ledger lands in
+`wow-sync/state/hotfix-stale.json`, and only the affected read-model groups are
+rebuilt through `wow_read_build.py --tables items|npcs|quests`. The install is
+read-only evidence: the sweep never writes a hotfix into it.
+
+Exit codes: `0` nothing to report, `10` findings written, `20` the inputs could
+not answer (no cache, no definitions, no forge), `2` usage.
 
 ## Rules
 

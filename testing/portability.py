@@ -47,6 +47,7 @@ PIPELINE = [
     "wow-auction/router/scripts",
     "wow-character/router",
     "wow-chat",
+    "wow-learning",
     "testing",
 ]
 # Built from parts so this file does not contain a literal it would flag.
@@ -54,7 +55,7 @@ UNIX_HOME = "/" + "home/"
 USERS_HOME = "/" + "Users/"
 HOME_PATHS = re.compile(r"""["'](?:""" + UNIX_HOME + r"|" + USERS_HOME + r")")
 MODULES = ("wow-sync", "wow-leveling", "wow-character", "wow-auction", "wow-assistant",
-           "wow-chat")
+           "wow-chat", "wow-learning")
 CROSS_MODULE = re.compile(
     r"""["'][^"']*?(wow-(?:sync|leveling|character|auction|assistant))/router/""")
 # (owner file) -> the neighbour modules it may name. One entry, one reason: the
