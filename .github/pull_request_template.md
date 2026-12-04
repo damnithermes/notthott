@@ -2,7 +2,8 @@
 
 <!-- One paragraph. What behaviour differs after this PR. -->
 
-Closes #
+Closes #<!-- or `Refs #N` for a step towards one, or `No issue: <why>` when there
+is nothing to track. A blank line fails `python3 testing/issue_links.py`. -->
 
 ## Why
 

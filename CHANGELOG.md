@@ -11,6 +11,27 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **A gate on the seam between the tracker and the merges: no unlinked merge,
+  no unmarked fix.** `testing/issue_links.py` refuses two shapes. A merged pull
+  request whose title and body carry no `Closes #N`, no `Refs #N` and no
+  `No issue: <why>`: the change exists in the tree and nowhere in the backlog.
+  And an open issue that a merged pull request or a commit on the default branch
+  references while nothing has been recorded on the issue since that merge —
+  #65 was fixed by #63 with no closing keyword and #74 shipped with no comment,
+  and both read as open work until a person went looking. Offline is the default
+  and needs no network: five recorded `gh` cases under
+  `testing/fixtures/issue-links/` each declare the verdict they plant, the run
+  fails when a case stops drawing its own verdict, and `--self-test` plants each
+  defect in the clean case and requires the catch beside a comment-after-merge
+  case that must clear it. `--live` reads the open issues, the merged pull
+  requests and the commits through `gh` and skips with a stated reason when
+  there is no token. The 41 merges made before the rule are listed by number in
+  `baseline.json` and printed on every live run as recorded debt, never exempted
+  silently. It reports and never closes. `CONTRIBUTING.md` now says once that
+  the issue is the record of the change and the card is the record of the work,
+  and the pull-request template's `Closes #` line says what to write when there
+  is no issue.
+
 - **The comment cast's looks have one producer, in `wow-sync`.** A second
   randomiser beside `make_cast.py` was the fault on the first avatars attempt;
   `wow-sync/router/scripts/avatars/looks.py` is now the only thing that decides

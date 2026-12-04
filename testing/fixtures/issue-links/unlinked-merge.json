@@ -1,0 +1,57 @@
+{
+  "recorded": "2026-12-04",
+  "defect": "A feature merged with no issue reference at all — #113 (the patch timeline) landed like this, and the backlog could not name the change.",
+  "grandfathered": [8],
+  "issues": [
+    {
+      "number": 40,
+      "title": "auction_plan: the cut truncates a copper",
+      "state": "open",
+      "created_at": "2026-12-03T04:40:00Z",
+      "updated_at": "2026-12-04T12:00:00Z"
+    },
+    {
+      "number": 41,
+      "title": "wow-chat: a level range fills no level",
+      "state": "open",
+      "created_at": "2026-12-03T04:45:00Z",
+      "updated_at": "2026-12-04T12:00:00Z"
+    }
+  ],
+  "merged_pulls": [
+    {
+      "number": 8,
+      "title": "feat: settings layer over one snapshot",
+      "body": "## What changed\n\nThe settings layer, the AH contract and the no-hardcode gate.\n",
+      "merged_at": "2026-12-03T04:00:00Z"
+    },
+    {
+      "number": 12,
+      "title": "test(leveling): find every quest whose zone field misleads",
+      "body": "Closes #11.\n\nThe scan is the gate; the guide drafter reads its refusal.\n",
+      "merged_at": "2026-12-03T04:30:00Z"
+    },
+    {
+      "number": 20,
+      "title": "feat(auction): budget-aware multi-craft planner",
+      "body": "Refs #40 — the planner is here, the cut is still truncated.\n",
+      "merged_at": "2026-12-03T05:20:00Z"
+    },
+    {
+      "number": 113,
+      "title": "feat(timeline): the patch ledger and its page",
+      "body": "## What changed\n\nThe patch timeline as its own module, with a page per build.\n\n## Why\n\nThe patch ledger was a table nobody could read.\n",
+      "merged_at": "2026-12-04T19:16:10Z"
+    }
+  ],
+  "commits": [
+    {
+      "sha": "9e50aa1000000000000000000000000000000000",
+      "date": "2026-12-03T05:10:00Z",
+      "message": "docs: the README for what the product actually is\n\nRefs #41 for the wording of the level-range paragraph.\n"
+    }
+  ],
+  "expect": [
+    {"code": "unlinked-merge", "subject": "#113"}
+  ]
+}

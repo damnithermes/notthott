@@ -18,6 +18,25 @@ used; this file covers how the repository is run.
   `policy`, `blocked`. Adding a label is a policy change; the point of a closed
   set is that `label:debt` means the same thing in six months.
 
+## The issue is the record of the change; the card is the record of the work
+
+The board and the tracker answer different questions. This rule keeps them
+agreeing without merging them.
+
+- When a card's handoff changes behaviour an issue covers, the handoff
+  **comments the issue** with what landed and the evidence for it — the command,
+  the commit, the page. A reader of the issue should never have to find the board
+  to learn the issue is out of date.
+- When the change finishes the issue, the pull request says `Closes #N`, so the
+  merge closes it. A step towards one says `Refs #N`; a change with nothing to
+  track says `No issue: <why>`. The template's blank `Closes #` line is none of
+  these three.
+- The check is `python3 testing/issue_links.py`. Offline it replays recorded
+  cases; `--live` reads the open issues and merged pull requests through `gh` and
+  refuses two shapes — a merge that names no issue at all, and an open issue a
+  merge or commit references with nothing recorded on it since. It reports;
+  closing stays a person's act.
+
 ## Commits
 
 - Conventional prefixes: `feat:`, `fix:`, `docs:`, `test:`, `build:`, `chore:`,
