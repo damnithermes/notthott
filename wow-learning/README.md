@@ -16,6 +16,8 @@ The module contract is `wow-learning/MODULE.md`: it may write its own
 `snapshot/` and nothing else. It never writes `wow-character/`, never closes,
 edits or labels an existing issue, and never publishes the site.
 
+What the loop is for, what exists, and what is missing: [`PLAN.md`](PLAN.md).
+
 ## The record
 
 A gap issue carries exactly one fenced block; everything else in the body is
