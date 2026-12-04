@@ -20,6 +20,11 @@ page draws the document each prints. The intent layer (free-text to
 - `search.py` — read-model access. Owns the contentless-FTS rule: `items_fts`,
   `quests_fts` and `npcs_fts` are `content=''`, so every hit must join back on
   `rowid` to `r_items` / `r_quests` / `r_npcs`.
+- `quest.py` — one quest from `wow_read.db`: the stub and its rewards from the
+  client export, objectives, required items, reputation and the chain from the
+  campaign merge. It also runs as a CLI (`--quest`, `--json`), so the same
+  document reaches a shell and a page; a turn-in fee neither dataset records is
+  named as unrecorded.
 - `character.py` — character state access. Reads one `wow-character/<slug>/`
   folder through `wow-character/STATE-CONTRACT.md` (never the state report) and
   keeps `.lastsynced` (the import) apart from `identity.lastUpdated` (the

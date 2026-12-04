@@ -13,6 +13,8 @@ from typing import NoReturn
 
 import search
 
+import quest as quest_data
+
 # The AGPL source offer lives in every footer, so it cannot drift from the
 # licence: §13 wants a visitor to be able to reach the Corresponding Source.
 SOURCE_URL = "https://github.com/damnithermes/notthott"
@@ -399,6 +401,141 @@ def item_page(document):
 
 def item_tooltip(document):
     return [_item_card(document["item"], compact=True)]
+
+
+def _quest_cell(entry, href_kind):
+    """A linked cell when the row names an id, a plain one when it cannot."""
+    name = entry.get("name") or "(name unresolved)"
+    ident = entry.get("id")
+    if not ident:
+        return _cell(name)
+    if href_kind == "item":
+        return _cell(name, href=f"/item/{ident}", item_id=ident)
+    return _cell(name, href=f"/quest/{ident}")
+
+
+def quest_page(document):
+    """One quest: what it asks for, what it pays, and where it starts.
+
+    Each section names the dataset behind it, because they are not the same
+    age: the stub and its rewards are the client export, objectives and the
+    chain are the campaign merge. A requirement neither dataset holds — a
+    turn-in fee in money — is stated as unrecorded, never filled in.
+    """
+    core = document["quest"]
+    detail = document.get("detail") or {}
+    subhead = " · ".join(part for part in (
+        f"Level {core['quest_level']}" if core.get("quest_level") else "",
+        f"requires {core['required_level']}" if core.get("required_level") else "",
+        core.get("zone") or "",
+        core.get("faction") or "",
+        "Repeatable" if detail.get("repeatable") else "",
+    ) if part)
+    blocks = [
+        {
+            "kind": "page",
+            "title": f"{core['name']} — Notthott",
+            "heading": core["name"],
+            "subhead": subhead,
+        },
+        _search_block(""),
+        {
+            "kind": "prose",
+            "title": "Starts and ends",
+            "text": (
+                f"Starts at {core.get('start_npc') or 'no starting NPC recorded'}. "
+                f"Ends at {core.get('end_npc') or 'no ending NPC recorded'}."
+            ),
+        },
+    ]
+    if detail.get("objective_text"):
+        blocks.append({"kind": "prose", "title": "The objective",
+                       "text": detail["objective_text"]})
+    objectives = document.get("objectives") or []
+    if objectives:
+        rows = []
+        for entry in objectives:
+            kind = entry.get("kind")
+            label = quest_data.OBJECTIVE_LABELS.get(kind, kind or "objective")
+            count = f"x{entry['count']}" if entry.get("count") else ""
+            cell = (_cell(entry.get("target_name") or entry.get("text") or "",
+                          href=f"/item/{entry['target_id']}", item_id=entry["target_id"])
+                    if kind == "item" and entry.get("target_id") else
+                    _cell(entry.get("target_name") or entry.get("text") or ""))
+            rows.append([cell, _cell(label), _cell(count)])
+        blocks.append({
+            "kind": "section",
+            "title": f"Objectives ({len(rows)})",
+            "columns": ["Objective", "Type", "Count"],
+            "rows": rows,
+        })
+    elif not detail.get("objective_text"):
+        # Only say the objectives are absent when nothing at all is recorded;
+        # a quest with a written objective but no counted rows already has one.
+        blocks.append({"kind": "notice", "text": (
+            "No objective is recorded for this quest. The campaign merge does "
+            "not cover it, and an objective is not guessed from Classic.")})
+    rewards = document.get("rewards") or []
+    if rewards:
+        blocks.append({
+            "kind": "section",
+            "title": f"Rewards ({len(rewards)})",
+            "columns": ["Reward", "Effect"],
+            "rows": [[_cell(row.get("name") or "", href=f"/item/{row['item_id']}",
+                            item_id=row["item_id"]),
+                      _cell(row.get("effect") or "")] for row in rewards],
+        })
+    requirements = document.get("requirements") or {}
+    requirement_rows = []
+    for entry in requirements.get("items") or []:
+        requirement_rows.append([_cell("Item"), _quest_cell(entry, "item")])
+    for entry in requirements.get("reputation") or []:
+        value = entry.get("value")
+        amount = f"{value:+,} reputation" if isinstance(value, int) else "reputation"
+        requirement_rows.append([_cell("Reputation"),
+                                 _cell(f"{amount} with {entry.get('faction')}")])
+    if requirement_rows:
+        blocks.append({
+            "kind": "section",
+            "title": f"Requirements ({len(requirement_rows)})",
+            "columns": ["Requirement", "Detail"],
+            "rows": requirement_rows,
+        })
+    chain = document.get("chain") or {}
+    chain_rows = []
+    for entry in chain.get("pre") or []:
+        chain_rows.append([_cell("After"), _quest_cell(entry, "quest")])
+    for entry in chain.get("next") or []:
+        chain_rows.append([_cell("Leads to"), _quest_cell(entry, "quest")])
+    if chain_rows:
+        blocks.append({
+            "kind": "section",
+            "title": "Chain",
+            "columns": ["Relation", "Quest"],
+            "rows": chain_rows,
+        })
+    blocks.append(_quest_footer(document))
+    return blocks
+
+
+def _quest_footer(document):
+    header = document.get("header") or {}
+    lines = []
+    if header.get("build"):
+        lines.append(f"Client export build {header['build']}: the quest stub and "
+                     "its rewards.")
+    if header.get("content_checked_at"):
+        lines.append("Campaign merge content checked "
+                     + header["content_checked_at"] + ": objectives, required "
+                     "items, reputation and the chain.")
+    lines.append("A turn-in fee in money is not recorded in either dataset, so "
+                 "this page states no price.")
+    if header.get("generated_at"):
+        lines.append("Read model built " + header["generated_at"] + ".")
+    lines.append("Data from the WoW Forever database. Not affiliated with "
+                 "Blizzard Entertainment.")
+    return _footer_block(lines)
+
 
 
 def _identity_line(identity):
@@ -1607,6 +1744,7 @@ SCHEMAS = {
     "search-results": search_results,
     "item-page": item_page,
     "item-tooltip": item_tooltip,
+    "quest-page": quest_page,
     "character-page": character_page,
     "dump-plan": dump_plan,
     "leveling-plan": leveling_plan,

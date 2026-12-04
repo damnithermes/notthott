@@ -15,6 +15,9 @@ What this refuses:
                      the fixture stores them out of order
   unknown-source-kind an unlisted source kind is named on the page instead of
                      a false "no source recorded" notice
+  quest-detail       /quest/{id} states objectives, rewards, requirements and
+                     the chain, keeps the stored objective order, and names the
+                     turn-in fee it cannot know instead of inventing one
   view-completeness  every schema id maps to blocks; unknown ids and unknown
                      block kinds raise instead of dumping raw JSON
   character-panel    /character/{slug} renders professions, the quest log and
@@ -124,14 +127,14 @@ GOLDEN_ITEM = 868
 GOLDEN_LEVELING = "leveling-48-alliance.html"
 ORDERING_ITEM = 4242
 PLAN_GOLDEN = "plan-canary.html"
-EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip",
+EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "character-page", "dump-plan", "leveling-plan",
                     "quest-endpoints", "drafted-guide", "wow-auction-plan/1",
                     "wow-auction-report/1", "wow-auction-flips/1",
                     "wow-auction-flip-scan/1", "wow-auction-vendor-watch/1",
                     "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
-                 "lua", "leveling", "drafted"}
+                 "lua", "leveling", "drafted", "quest"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -176,7 +179,7 @@ def _get(port, path):
 class Context:
     def __init__(self, module_dir, fixture, server, view, search, html,
                  character_fixture=None, character=None, dump=None, lua=None,
-                 dump_fixture=None, auction=None):
+                 dump_fixture=None, auction=None, quest=None):
         self.module_dir = module_dir
         self.fixture = fixture
         self.read_db = fixture / "read.db"
@@ -190,6 +193,7 @@ class Context:
         self.lua = lua
         self.dump_fixture = Path(dump_fixture or DEFAULT_DUMP_FIXTURE)
         self.auction = auction
+        self.quest = quest
 
 
 # ---------------------------------------------------------------- search
@@ -1325,6 +1329,37 @@ def case_screens_readonly(ctx):
               f"changed: {changed[:4]}")
 
 
+def case_quest_detail(ctx):
+    """A quest page states objectives, rewards, requirements and the chain,
+    and names the fee it cannot know instead of inventing one."""
+    status, _, body, _ = ctx.server.respond(f"/quest/{GOLDEN_ITEM}", {},
+                                            ctx.read_db, ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200:
+        _fail("quest-detail", "200 for the fixture quest",
+              f"{status} {text[:300]}")
+    for needle in ("The Ardent Errand", "Objectives (2)", "Ardent Custodian",
+                   "Tough Jerky", "Rewards (1)", "Wicked Chain Bracers",
+                   "Repeatable", "Requirements (2)",
+                   "+250 reputation with Ratchet", "Chain",
+                   "Rise, Thunderfury!"):
+        if needle not in text:
+            _fail("quest-detail", f"{needle!r} on the page", text[:1200])
+    if 'href="/item/868"' not in text:
+        _fail("quest-detail", "an item link on the objective",
+              "no /item/868 href")
+    if text.find("Ardent Custodian") > text.find("Tough Jerky"):
+        _fail("quest-detail", "objectives in stored order",
+              "the fixture order was not kept")
+    if "turn-in fee in money is not recorded" not in text:
+        _fail("quest-detail", "the money absence is named", text[-900:])
+    missing, _, missing_body, _ = ctx.server.respond("/quest/999999", {},
+                                                     ctx.read_db, ctx.read_db)
+    if missing != 404 or b"No quest" not in missing_body:
+        _fail("quest-detail", "404 'No quest' for an unknown id",
+              f"{missing} {missing_body[:160]!r}")
+
+
 def case_view_completeness(ctx):
     for schema in EXPECTED_SCHEMAS:
         if schema not in ctx.view.SCHEMAS:
@@ -1342,6 +1377,7 @@ def case_view_completeness(ctx):
         "item-page": {"item": item, "sources": sources, "counts": counts,
                       "built_at": ""},
         "item-tooltip": {"item": item},
+        "quest-page": ctx.quest.answer(ctx.read_db, GOLDEN_ITEM),
         "character-page": ctx.character.load("ada-lovelace",
                                            ctx.character_fixture),
         "leveling-plan": {"level": 48, "faction": "Alliance", "character": None,
@@ -1425,6 +1461,8 @@ def case_http_smoke(ctx):
             ("/search?q=custodian", 200, b"Ardent Custodian"),
             ("/item/868", 200, b"Dropped by"),
             ("/item/868/tooltip", 200, b"wow-tooltip"),
+            ("/quest/868", 200, b"Objectives"),
+            ("/quest/999999", 404, b"No quest"),
             ("/character/ada-lovelace", 200, b"Professions and skills"),
             ("/character/grace-hopper", 200, b"The armory has no quest log"),
             ("/character/nobody-here", 404, b"Not found"),
@@ -1908,6 +1946,7 @@ CASES = (
     ("item-golden", case_item_golden),
     ("item-sources", case_item_sources),
     ("unknown-source-kind", case_unknown_source_kind),
+    ("quest-detail", case_quest_detail),
     ("character-panel", case_character_panel),
     ("character-armory", case_character_armory),
     ("character-unknown", case_character_unknown),
@@ -1990,6 +2029,7 @@ def load_context(module_dir, fixture, character_fixture=None):
     import character  # noqa: E402
     import dump  # noqa: E402
     import lua  # noqa: E402
+    import quest  # noqa: E402
     import server  # noqa: E402
     import view  # noqa: E402
     import search  # noqa: E402
@@ -2000,7 +2040,7 @@ def load_context(module_dir, fixture, character_fixture=None):
     auction = plan_fixture.build(server)
     return Context(module_dir, fixture, server, view, search, html_render,
                    character_fixture=character_fixture, character=character,
-                   dump=dump, lua=lua, auction=auction)
+                   dump=dump, lua=lua, auction=auction, quest=quest)
 
 
 def write_golden(ctx):

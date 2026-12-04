@@ -28,6 +28,7 @@ import drafted
 import dump
 import leveling
 import lua
+import quest
 
 MODULE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = MODULE_DIR / "static"
@@ -416,6 +417,25 @@ def upload_response(body, content_type=""):
     return document_response(dump.plan(body, content_type))
 
 
+def quest_response(quest_id, read_db):
+    """One quest from the read model. `quest.answer()` owns the join.
+
+    The page needs no second database: objectives, rewards, requirements and
+    the chain all live in `wow_read.db`, so the document carries one build and
+    one content date.
+    """
+    if _missing(read_db):
+        return unavailable_response("read model")
+    document = quest.answer(read_db, quest_id)
+    if document is None:
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "quest", "id": quest_id,
+                                  "counts": {}, "built_at": ""}),
+        )
+    return _html(HTTPStatus.OK, _render("quest-page", document))
+
+
 def unavailable_response(kind="read model", notice=None):
     document = {
         "what": kind,
@@ -540,7 +560,7 @@ def static_response(name):
                     {"Cache-Control": "public, max-age=300"})
 
 
-def _parse_item_id(raw):
+def _parse_id(raw):
     try:
         value = int(raw)
     except (TypeError, ValueError):
@@ -614,12 +634,27 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
     if path.startswith("/item/"):
         parts = path.strip("/").split("/")
         if len(parts) in (2, 3):
-            item_id = _parse_item_id(parts[1])
+            item_id = _parse_id(parts[1])
             if item_id is not None:
                 if len(parts) == 2:
                     return item_response(item_id, read_db, kb_db)
                 if parts[2] == "tooltip":
                     return tooltip_response(item_id, read_db, kb_db)
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "page", "id": None,
+                                  "counts": {}, "built_at": ""}),
+        )
+    if path == "/quest" or path == "/quest/":
+        return _html(HTTPStatus.NOT_FOUND,
+                     _render("not-found", {"what": "quest", "id": None,
+                                           "counts": {}, "built_at": ""}))
+    if path.startswith("/quest/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 2:
+            quest_id = _parse_id(parts[1])
+            if quest_id is not None:
+                return quest_response(quest_id, read_db)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "page", "id": None,

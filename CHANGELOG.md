@@ -11,6 +11,17 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **Quest detail (`/quest/<id>`, schema `quest-page`).** What a quest asks for,
+  what it pays, and where it starts and ends. The read model now carries
+  `r_quest_objectives`, `r_quest_rewards` and `r_quest_detail`, built by
+  `wow-sync/router/scripts/wow_read_build.py` from the client export (the stub
+  and its rewards) and the campaign merge (objectives, required items,
+  reputation, the chain), so `/quest/4463` states the four items Libram of
+  Rumination consumes with no fan wiki in the loop. A turn-in fee in money is
+  named as unrecorded rather than guessed. `wow-chat/quest.py` answers the page
+  and a CLI (`--quest`, `--json`); `testing/chat_gates.py` adds the
+  `quest-detail` case. The read model also stopped writing its `counts` as a
+  Python repr, which is why live pages had been reporting none at all.
 - **The leveling site slice.** Two routes reach `wow-leveling` from a visit, by
   `/plan/leveling?level=N[&faction=F][&character=SLUG]` (schema `leveling-plan`)
   prices the forward route with `gps/forge_plan.py` and, when a quest log is

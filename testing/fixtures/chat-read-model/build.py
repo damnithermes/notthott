@@ -28,6 +28,14 @@ CREATE TABLE r_npcs(id INTEGER PRIMARY KEY,name TEXT,zone TEXT,faction TEXT,
 CREATE TABLE r_quests(id INTEGER PRIMARY KEY,name TEXT,quest_level INTEGER,
       required_level INTEGER,faction TEXT,zone TEXT,start_npc TEXT,end_npc TEXT,
       wowhead TEXT,source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT);
+CREATE TABLE r_quest_objectives(quest_id INTEGER NOT NULL,ordinal INTEGER NOT NULL,
+      kind TEXT,target_id INTEGER,target_name TEXT,count INTEGER,text TEXT,built_at TEXT,
+      PRIMARY KEY(quest_id,ordinal));
+CREATE TABLE r_quest_rewards(quest_id INTEGER NOT NULL,item_id INTEGER NOT NULL,
+      name TEXT,effect TEXT,built_at TEXT,PRIMARY KEY(quest_id,item_id));
+CREATE TABLE r_quest_detail(quest_id INTEGER PRIMARY KEY,xp INTEGER,repeatable INTEGER,
+      objective_text TEXT,required_items TEXT,reputation TEXT,pre TEXT,next TEXT,
+      source TEXT,built_at TEXT);
 CREATE TABLE read_model_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE VIEW v_items AS SELECT id,name,item_class,quality,sell_price_copper,
       starts_quest,wowhead,source_db,source_table,source_id,built_at FROM r_items;
@@ -168,6 +176,32 @@ QUESTS = [
     {"id": 100, "name": "Thunderbrew", "quest_level": 11, "required_level": 9,
      "faction": "Alliance", "zone": "Dun Morogh", "start_npc": "Nori Pridedrift",
      "end_npc": "Nori Pridedrift", "wowhead": None, "repeatable": 0},
+    {
+        # The quest page: a repeatable turn-in with counted item objectives, a
+        # reputation gain, a required item and one follow-up.
+        "id": 868, "name": "The Ardent Errand", "quest_level": 43,
+        "required_level": 38, "faction": "Both", "zone": "The Barrens",
+        "start_npc": "Brontus", "end_npc": "Brontus", "wowhead": None,
+        "repeatable": 1,
+    },
+]
+
+QUEST_OBJECTIVES = [
+    # Stored out of ordinal order on purpose: a query that forgets ORDER BY
+    # returns rowid order, which the quest-detail gate then catches.
+    (868, 1, "item", 117, "Tough Jerky", 3, "Tough Jerky"),
+    (868, 0, "item", 868, "Ardent Custodian", 1, "Ardent Custodian"),
+]
+
+QUEST_DETAILS = [
+    {
+        "quest_id": 868, "xp": 3450, "repeatable": 1, "objective_text": None,
+        "required_items": [{"id": 117, "name": "Tough Jerky"}],
+        "reputation": [{"id": 470, "faction": "Ratchet", "value": 250}],
+        "pre": [],
+        "next": [{"id": 7787, "name": "Rise, Thunderfury!"}],
+        "source": ["fixture"],
+    },
 ]
 
 SOURCES = [
@@ -186,6 +220,7 @@ SOURCES = [
     (117, "crafted", 44950, "Tailoring", 250, None, None,
      "Green Winter Clothes; learned from recipe", None),
     (19019, "quest", 7787, "Rise, Thunderfury!", 60, 60, "Legendary", "Both", None),
+    (15535, "quest", 868, "The Ardent Errand", 43, 43, "The Barrens", "Both", None),
     (17802, "drop", 5827, "Brontus", 27, 27, "The Barrens", "rare elite", 1.282),
     (15535, "drop", 5827, "Brontus", 27, 27, "The Barrens", "rare elite", 1.282),
     # Item 4242: stored in an order that matches no correct sort. Expected
@@ -200,7 +235,8 @@ SOURCES = [
     (4242, "drop", 30, "alpha beast", 26, 26, "The Barrens", "rare", 2.0),
 ]
 
-COUNTS = {"items": len(ITEMS), "quests": len(QUESTS), "npcs": len(NPCS)}
+COUNTS = {"items": len(ITEMS), "quests": len(QUESTS), "npcs": len(NPCS),
+          "objectives": len(QUEST_OBJECTIVES), "rewards": 2}
 
 
 def _insert(conn, table, rows):
@@ -263,7 +299,32 @@ def build(path=DB):
               q["wowhead"], "wow_forever.db", "quests", q["id"], BUILT_AT]
              for q in QUESTS],
         )
+        conn.executemany(
+            "INSERT INTO r_quest_objectives (quest_id, ordinal, kind, target_id, "
+            "target_name, count, text, built_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [row + (BUILT_AT,) for row in QUEST_OBJECTIVES],
+        )
+        conn.executemany(
+            "INSERT INTO r_quest_detail (quest_id, xp, repeatable, objective_text, "
+            "required_items, reputation, pre, next, source, built_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [[row["quest_id"], row["xp"], row["repeatable"], row["objective_text"],
+              json.dumps(row["required_items"], sort_keys=True),
+              json.dumps(row["reputation"], sort_keys=True),
+              json.dumps(row["pre"], sort_keys=True),
+              json.dumps(row["next"], sort_keys=True),
+              json.dumps(row["source"], sort_keys=True), BUILT_AT]
+             for row in QUEST_DETAILS],
+        )
+        # Rewards are derived from the quest-kind source rows, exactly as the
+        # live read model derives them, so the fixture cannot drift from it.
+        conn.execute(
+            "INSERT OR IGNORE INTO r_quest_rewards (quest_id, item_id, name, effect, "
+            "built_at) SELECT s.source_id, s.item_id, i.name, i.effects, ? "
+            "FROM item_sources s JOIN items i ON i.id = s.item_id "
+            "WHERE s.kind = 'quest' ORDER BY s.source_id, s.item_id", (BUILT_AT,))
         conn.execute("CREATE VIRTUAL TABLE items_fts USING fts5(name, tokenize='trigram', content='')")
+
         conn.execute("CREATE VIRTUAL TABLE quests_fts USING fts5(name, tokenize='trigram', content='')")
         conn.execute("CREATE VIRTUAL TABLE npcs_fts USING fts5(name, tokenize='trigram', content='')")
         conn.execute("INSERT INTO items_fts(rowid, name) SELECT id, name FROM r_items")
@@ -273,6 +334,7 @@ def build(path=DB):
             "INSERT INTO read_model_meta (key, value) VALUES (?, ?)",
             [("built_at", BUILT_AT), ("source_db", "fixture"),
              ("source_mtime", "0"), ("source_sha256", "fixture"),
+             ("build", "1.60.1.71139"), ("objectives_checked_at", BUILT_AT),
              ("counts", json.dumps(COUNTS, sort_keys=True))],
         )
         conn.commit()
