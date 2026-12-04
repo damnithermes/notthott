@@ -722,6 +722,14 @@ reputation table (a state-contract change).
 
 ### Fixed
 
+- **The frozen timeline page was stale by one header line.** `chat_gates`
+  case `timeline-page` was red on `main`, and the page was not at fault: the
+  golden was frozen before the rename to *WoW: Forever*, so it still carried
+  `<span class="tagline">World of Warcraft Database</span>` while the renderer
+  at `wow-chat/render/html.py` has emitted `World of Warcraft: Forever Database`
+  since. Regenerating the fixture changed that one line and nothing else — every
+  other golden came back byte-identical — so this is a stale golden, not a page
+  fix.
 - **A loot aggregate is not a creature.** `item_sources` carries a synthesized
   `source_id = 0` row for items whose per-creature drops are unknown, and the
   item page drew it as "Dropped by (1)" — a table with one creature in it that
