@@ -38,8 +38,10 @@ What this refuses:
                      the exporter's resolved/unresolved counts add up
   unknown-source-kind an unlisted source kind is named on the page instead of
                      a false "no source recorded" notice
-  quest-detail       /quest/{id} states objectives, rewards, requirements and
-                     the chain, keeps the stored objective order, and names the
+  quest-detail       /quest/{id} states objectives, rewards, the XP and
+                     reputation the read model pays, the items it asks for and
+                     the chain, keeps the stored objective order, names an
+                     absent gain instead of drawing a zero, and names the
                      turn-in fee it cannot know instead of inventing one
   view-completeness  every schema id maps to blocks; unknown ids and unknown
                      block kinds raise instead of dumping raw JSON
@@ -1991,8 +1993,9 @@ def case_screens_readonly(ctx):
 
 
 def case_quest_detail(ctx):
-    """A quest page states objectives, rewards, requirements and the chain,
-    and names the fee it cannot know instead of inventing one."""
+    """A quest page states objectives, rewards, the gains it pays, the items it
+    asks for, and the chain, and names what it cannot know instead of inventing
+    it."""
     status, _, body, _ = ctx.server.respond(f"/quest/{GOLDEN_ITEM}", {},
                                             ctx.read_db, ctx.read_db)
     text = body.decode("utf-8")
@@ -2001,11 +2004,41 @@ def case_quest_detail(ctx):
               f"{status} {text[:300]}")
     for needle in ("The Ardent Errand", "Objectives (2)", "Ardent Custodian",
                    "Tough Jerky", "Rewards (1)", "Wicked Chain Bracers",
-                   "Repeatable", "Requirements (2)",
-                   "+250 reputation with Ratchet", "Chain",
+                   "Repeatable", "Gains", "Experience", "3,450",
+                   "Reputation", "+250 with Ratchet",
+                   "Requirements (1)", "Quest item", "Chain",
                    "Rise, Thunderfury!"):
         if needle not in text:
             _fail("quest-detail", f"{needle!r} on the page", text[:1200])
+    # The gains block is the columns, not a fixture ornament: `r_quest_detail`
+    # carries `xp` and `reputation` and the page reads both. A gain the merge
+    # did not record is named, never drawn as a zero. Only a copy is blanked, so
+    # the committed fixture and every other page keep their bytes.
+    with tempfile.TemporaryDirectory(prefix="quest-gains-") as tmp:
+        bare_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, bare_db)
+        connection = sqlite3.connect(str(bare_db))
+        try:
+            connection.execute(
+                "UPDATE r_quest_detail SET xp = NULL, reputation = '[]' "
+                "WHERE quest_id = ?", (GOLDEN_ITEM,))
+            connection.commit()
+        finally:
+            connection.close()
+        bare_status, _, bare_body, _ = ctx.server.respond(
+            f"/quest/{GOLDEN_ITEM}", {}, bare_db, bare_db)
+        bare = bare_body.decode("utf-8")
+        if bare_status != 200:
+            _fail("quest-detail", "200 with no gains recorded", str(bare_status))
+        if "This quest records no experience and no reputation change." not in bare:
+            _fail("quest-detail", "an absent gain is named, not omitted",
+                  bare[:1200])
+        for row in ("<td>Experience</td>", "<td>Reputation</td>"):
+            if row in bare:
+                _fail("quest-detail", "no gains row for an absent gain",
+                      f"{row} was drawn")
+        if "0 experience" in bare:
+            _fail("quest-detail", "an absent gain is never a zero", bare[:800])
     if 'href="/item/868"' not in text:
         _fail("quest-detail", "an item link on the objective",
               "no /item/868 href")
@@ -2737,7 +2770,7 @@ EXPECTED_MENU_ROWS = (
     ("item 19019",
      "item detail \u2014 stats, drops, vendors, quests, crafted", None),
     ("tooltip for 19019", "item hover card", None),
-    ("quest 3371", "quest detail \u2014 objectives, rewards, requirements, chain",
+    ("quest 3371", "quest detail \u2014 objectives, rewards, gains (XP and reputation), quest items, chain",
      None),
     ("what should i quest next at 43", "leveling chain, \"what next at 43\"", None),
     ("turn in 3371", "turn-in locations", None),
@@ -2890,7 +2923,7 @@ def case_ask_choice(ctx):
          "rows": [
              [_ask_cell("item detail \u2014 stats, drops, vendors, quests, crafted"),
               _ask_cell("item <id>")],
-             [_ask_cell("quest detail \u2014 objectives, rewards, requirements, chain"),
+             [_ask_cell("quest detail \u2014 objectives, rewards, gains (XP and reputation), quest items, chain"),
               _ask_cell("quest <id>")],
              [_ask_cell("search for \u201cthunderfury\u201d", "/search?q=thunderfury"),
               _ask_cell("search items, quests and NPCs")],

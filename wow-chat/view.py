@@ -635,6 +635,54 @@ def _quest_cell(entry, href_kind):
     return _cell(name, href=f"/quest/{ident}")
 
 
+def _signed(value):
+    """A reputation gain with its sign, and thousands separated like the rest.
+
+    The column is Questie's turn-in reward, so the sign is meaningful: a
+    negative gain is a faction the turn-in costs standing with.
+    """
+    if not isinstance(value, int):
+        return "reputation"
+    return f"+{value:,}" if value >= 0 else f"{value:,}"
+
+
+def _quest_gains(document):
+    """What the quest pays: experience and reputation, from the merge's columns.
+
+    Both facts are already in `r_quest_detail` and neither was drawn. An absent
+    gain is named rather than rendered as a zero: the merge records no XP for
+    1,526 quests and no reputation change for all but 174, and "0 experience"
+    would read as a claim the data does not make.
+    """
+    gains = document.get("gains") or {}
+    xp = gains.get("xp")
+    reputation = gains.get("reputation") or []
+    rows = []
+    if isinstance(xp, int) and xp > 0:
+        rows.append([_cell("Experience"), _cell(_num(xp))])
+    for entry in reputation:
+        faction = entry.get("faction") or "an unnamed faction"
+        rows.append([_cell("Reputation"),
+                     _cell(f"{_signed(entry.get('value'))} with {faction}")])
+    blocks = []
+    if rows:
+        blocks.append({
+            "kind": "section",
+            "title": "Gains",
+            "columns": ["Gain", "Amount"],
+            "rows": rows,
+        })
+    absent = []
+    if not (isinstance(xp, int) and xp > 0):
+        absent.append("no experience")
+    if not reputation:
+        absent.append("no reputation change")
+    if absent:
+        blocks.append({"kind": "notice",
+                       "text": "This quest records " + " and ".join(absent) + "."})
+    return blocks
+
+
 def quest_page(document):
     """One quest: what it asks for, what it pays, and where it starts.
 
@@ -707,15 +755,11 @@ def quest_page(document):
                             item_id=row["item_id"]),
                       _cell(row.get("effect") or "")] for row in rewards],
         })
+    blocks.extend(_quest_gains(document))
     requirements = document.get("requirements") or {}
     requirement_rows = []
     for entry in requirements.get("items") or []:
-        requirement_rows.append([_cell("Item"), _quest_cell(entry, "item")])
-    for entry in requirements.get("reputation") or []:
-        value = entry.get("value")
-        amount = f"{value:+,} reputation" if isinstance(value, int) else "reputation"
-        requirement_rows.append([_cell("Reputation"),
-                                 _cell(f"{amount} with {entry.get('faction')}")])
+        requirement_rows.append([_cell("Quest item"), _quest_cell(entry, "item")])
     if requirement_rows:
         blocks.append({
             "kind": "section",
@@ -753,9 +797,15 @@ def _quest_footer(document):
     if header.get("content_checked_at"):
         lines.append("Campaign merge content checked "
                      + header["content_checked_at"] + ": objectives, required "
-                     "items, reputation and the chain.")
+                     "items, the experience and reputation the quest pays, and "
+                     "the chain.")
     lines.append("A turn-in fee in money is not recorded in either dataset, so "
                  "this page states no price.")
+    if (document.get("requirements") or {}).get("items"):
+        lines.append("A quest item is what the campaign merge records as "
+                     "required to turn in. The client's own \"(Provided)\" "
+                     "marker is not in that column, so this page does not "
+                     "claim the quest hands it to you.")
     if header.get("generated_at"):
         lines.append("Read model built " + header["generated_at"] + ".")
     lines.append("Data from the WoW Forever database. Not affiliated with "

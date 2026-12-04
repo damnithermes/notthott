@@ -5,9 +5,10 @@ and where does it start and end. Every fact comes from `wow_read.db`, so the
 answer carries its build and the age of the dataset it was read from; nothing
 here reads the live databases, and nothing writes.
 
-Two datasets feed the rows: the quest stub and its rewards come from
-`wow_forever.db` (DB2 export), while objectives, required items, reputation and
-the chain come from the pfquest / questie-forever merge. A quest the KB never
+Two datasets feed the rows: the quest stub and its item rewards come from
+`wow_forever.db` (DB2 export), while objectives, required items, the experience
+and reputation the quest pays, and the chain come from the pfquest /
+questie-forever merge. A quest the KB never
 held is itself from that merge and says so (`source_db`), with giver names from
 the committed entity index. The document names both datasets per section,
 because they are not the same age.
@@ -119,16 +120,22 @@ def answer(read_db, quest_id):
         "quest": stub,
         "objectives": objectives_rows,
         "rewards": reward_rows,
+        # What the quest pays, straight from the two columns the campaign merge
+        # carries. `reputation` is the gain Questie records for the turn-in, not
+        # a standing the player needs: a required standing is a different field
+        # (`minRep`) that this read model does not hold.
+        "gains": {
+            "xp": detail.get("xp"),
+            "reputation": reputation,
+        },
         "requirements": {
             "items": required,
-            "reputation": reputation,
             # No local dataset holds the money a turn-in charges. Absence is
             # stated with a name rather than filled from a fan wiki.
             "money_recorded": False,
         },
         "chain": {"pre": pre, "next": following},
         "detail": {
-            "xp": detail.get("xp"),
             "repeatable": bool(detail.get("repeatable")),
             "objective_text": detail.get("objective_text"),
             "source": _json(detail.get("source"), []),
@@ -181,6 +188,14 @@ def main(argv=None):
         print(f"  [{label}] {row['text']} {count}".rstrip())
     for row in document["rewards"]:
         print(f"  reward: {row['name']} — {row.get('effect') or 'no effect recorded'}")
+    gains = document["gains"]
+    xp = gains.get("xp")
+    if isinstance(xp, int) and xp > 0:
+        print(f"  gains: {xp:,} experience")
+    for entry in gains.get("reputation") or []:
+        value = entry.get("value")
+        amount = f"{value:+,}" if isinstance(value, int) else "reputation"
+        print(f"  gains: {amount} reputation with {entry.get('faction')}")
     return 0
 
 

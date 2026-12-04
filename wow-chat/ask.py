@@ -112,7 +112,7 @@ INTENTS = (
     Intent(name="item_tooltip", capability="item hover card",
            route="/item/{id}/tooltip", slots=("id",), kind="query",
            examples=("tooltip for 19019", "hover card 19019")),
-    Intent(name="quest", capability="quest detail — objectives, rewards, requirements, chain",
+    Intent(name="quest", capability="quest detail — objectives, rewards, gains (XP and reputation), quest items, chain",
            route="/quest/{id}", slots=("id",), kind="query",
            examples=("quest 3371", "show quest 3371")),
     Intent(name="leveling", capability='leveling chain, "what next at 43"',

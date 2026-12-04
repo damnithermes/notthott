@@ -39,15 +39,21 @@ does not claim a drop table it lacks, and improve coverage.
 | level, requires level, side, zone | yes | — | KB |
 | start/end NPC, chain (Requires / Unlocks) | yes, and richer | — | KB |
 | objective text | yes | — | KB |
-| **description** (flavour) | nothing | missing | client quest cache / Questie |
+| **description** (flavour) | nothing | missing — neither the KB nor the merge has the key; the client quest cache does | client quest cache (`quests.enUS.json`, CC BY 4.0) |
 | **completion text** (NPC speech) | nothing | missing | same |
-| **gains: XP, reputation** | nothing rendered, though `r_quest_detail` has `xp` and `reputation` | **missing render, data present** | KB, already loaded |
-| **provided items** (quest items in the log) | nothing | missing | KB |
-| sharable, difficulty bands | nothing | missing | client |
+| **gains: XP, reputation** | **yes** — a Gains table; an absent gain is named, never a zero | — | read model `r_quest_detail.xp` / `.reputation` |
+| **provided items** (quest items in the log) | the turn-in items, linked, as "Quest item" | partly — the client's "(Provided)" marker is not in the read model | merge `requiredItems` |
+| sharable, difficulty bands | nothing | missing — not in the read model, and not guessed | client quest cache |
 | added in patch | nothing | missing | KB meta |
 
-The XP and reputation gap is the cheapest win on the whole site: the columns exist in
-the read model and the page does not draw them.
+The XP and reputation gap was the cheapest win on the whole site and it is closed
+(2026-12-04): the columns existed in the read model and the page did not draw them.
+What is left on this page is all read-model work, not render work. A client quest
+cache does exist on this install — the polestar 1.60.1.70450 snapshot's
+`quests.enUS.json` (Efficient Games, CC BY 4.0) carries `description` on 182 of its
+189 sample quests, `flags` on all 189, `rewards.reputation` on 120, `startItemId` on
+59 and `itemDrops` on 4 — and none of it reaches `r_quest_detail`. That is one build
+job for `wow-sync`, not a page edit.
 
 ## Page types we do not have
 

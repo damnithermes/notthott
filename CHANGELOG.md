@@ -11,6 +11,16 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **Quest gains.** `/quest/{id}` now draws what the quest pays: a Gains table
+  with experience and reputation read from `r_quest_detail.xp` and `.reputation`,
+  thousands separated like the rest of the site. A gain the campaign merge did
+  not record is named — "This quest records no experience and no reputation
+  change." — instead of drawn as a zero. Reputation left the Requirements table,
+  where it read as a standing needed to take the quest rather than the turn-in
+  reward the column actually holds, and the turn-in items are labelled "Quest
+  item". No quest page is pinned as a golden; the one golden that moved is
+  `ask-thunderfury.html`, because the capability line now names the gains and the
+  quest items.
 - **The Moonbrook Archive.** Item and quest pages now close with a comment
   block from players of a realm that does not exist. It is generated content, so
   it is fenced off: `comments.py` seeds on `(page_kind, page_id, index)` with no
