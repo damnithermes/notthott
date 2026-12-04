@@ -64,7 +64,8 @@ after it merged.
   or directory prefixes. Read-only lanes declare `Owns: -`. Two live cards with
   overlapping ownership is a collision, not a coincidence — the later one is
   re-scoped or gated behind the earlier one. A shared file is the signal to split
-  the card, not to take turns.
+  the card, not to take turns. The one exception is the append-only
+  `CHANGELOG.md`, which every card writes and none owns (see *The card template*).
 - **A lane never walks on another lane's branch.** No rebasing, force-pushing or
   resetting a branch this card did not create. If a card needs an unmerged
   change, it is gated by a parent card link, never by stacking on that branch.
@@ -92,7 +93,9 @@ Base: origin/main @ <sha>
 Owns: wow-chat/view.py, testing/fixtures/    (or "-" for read-only lanes)
 Existing capability: <path this extends> | none — grepped <terms>
 Gates: <exact commands the handoff must show green>
-Evidence: <the one artefact that proves it: PR, page, gate output>
+Evidence: the one artefact that proves it: a PR, or the gate output for a
+          read-only lane. An implementation card that cannot name a PR declares
+          `local-only` in its body and says why.
 ```
 
 `Lane` says whether the card may write at all: `analysis` and `premise` are
@@ -101,7 +104,12 @@ only, `integration` merges. `Base` is the revision the worker must confirm it
 materialised from — the dispatcher cuts a worktree from the repo's current HEAD,
 not from the base the card names. `Existing capability` is the line that stops a
 card from paying for work twice. `Evidence` is what the handoff must contain; a
-card without it closes on a claim.
+card without it closes on a claim, and a branch is proof the work is correct,
+never proof the work is reachable.
+
+`CHANGELOG.md` is shared by design: every user-visible change appends an entry,
+so no card claims it in `Owns:` and the overlap audit ignores it. Every other
+path a card names is exclusive, including a ledger-shaped file in a subdirectory.
 
 `python3 testing/card_contract.py --board` audits the live board against this
 template and refuses overlapping lanes and any card pointed at the primary
@@ -136,7 +144,7 @@ gates do not run there, so a change that breaks them is not caught.
 | No hardcoded scope | `no_hardcode.py --self-test` and `no_hardcode.py` | a literal market/player value baked into a script |
 | Portability | `python3 testing/portability.py` | a literal home path, a CRLF artifact, a cross-module `router/` path |
 | Vendoring | `python3 testing/vendor_gate.py` | a file under `vendor/` with no manifest entry, a wrong hash, or a licence this tree cannot carry |
-| Card contract | `python3 testing/card_contract.py --self-test` | a card audit that stops catching a shared lane or a card pointed at the primary checkout |
+| Card contract | `python3 testing/card_contract.py --self-test` | a card audit that stops catching a shared lane, the append-only ledger carve-out, or a card pointed at the primary checkout |
 
 A new gate arrives with a canary that fails when the gate is blinded. A gate
 without a canary is decoration.

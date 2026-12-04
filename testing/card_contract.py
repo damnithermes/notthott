@@ -17,7 +17,8 @@ Two findings are hard failures, because they cost a tree rather than a ticket:
 * **a card pointed at the primary checkout** — the dispatcher can hand a card the
   working copy the owner is reading, and two lanes then interleave edits in it;
 * **two live cards owning the same path** — a shared file is a split card, and
-  the later card is what gets re-scoped.
+  the later card is what gets re-scoped. The one exception is `SHARED_APPEND_ONLY`
+  below: a ledger every card appends to is not a shared lane.
 
 A card created before `TEMPLATE_CUTOFF` is reported as a warning: the rules
 arrived after those cards did. A card created after it is a failure, because
@@ -48,6 +49,18 @@ LIVE_STATUSES = ("ready", "running", "todo", "blocked", "review")
 # audited as warnings; the epoch is the commit that introduced the contract, so
 # the boundary is a fact in the history rather than a date someone remembered.
 TEMPLATE_CUTOFF = 1796409360
+# Paths every writing card may touch and none may own: append-only ledgers whose
+# whole convention is "add your line to the end". A card that declared one
+# would collide with every other card in flight, which is not a collision, it
+# is the file's job. `CONTRIBUTING.md` requires a CHANGELOG entry for any
+# user-visible change, so this is the file each implementation card touches.
+#
+# `ATTRIBUTION.md` was considered and left out: `AGENTS.md` says its inspiration
+# rows are never removed, but `CONTRIBUTING.md` states no such convention, and a
+# row whose terms change is edited rather than appended. Until the append-only
+# rule is written down where contributors read it, declaring it is a genuine
+# collision.
+SHARED_APPEND_ONLY = frozenset({"CHANGELOG.md"})
 
 
 def parse_body(body: str) -> dict:
@@ -73,11 +86,35 @@ def missing_fields(fields: dict) -> list[str]:
 
 
 def normalize_owns(value: str) -> list[str]:
-    """`Owns:` as a list of path prefixes. "-" means the lane owns nothing."""
+    """`Owns:` as a list of repo-relative path prefixes. "-" means nothing.
+
+    A card body is written by hand, so the same path arrives spelled several
+    ways: `./CHANGELOG.md`, `CHANGELOG.md/`, padding spaces. Normalising here,
+    once, is what lets the `SHARED_APPEND_ONLY` lookup match on the path rather
+    than on the spelling; a miss there would re-create the collision this
+    carve-out exists to end.
+    """
     value = (value or "").strip()
     if value in ("", "-"):
         return []
-    return [part.strip().rstrip("/") for part in value.split(",") if part.strip()]
+    paths = []
+    for part in value.split(","):
+        part = part.strip()
+        while part.startswith("./"):
+            part = part[2:]
+        part = part.rstrip("/")
+        if part:
+            paths.append(part)
+    return paths
+
+
+def comparable_owns(paths: list[str]) -> list[str]:
+    """Owned paths minus the append-only ledgers, for the overlap comparison.
+
+    This is the only place the carve-out applies. Everything else — identical
+    paths, directory prefixes, globs — compares exactly as it did before.
+    """
+    return [path for path in paths if path not in SHARED_APPEND_ONLY]
 
 
 def paths_overlap(a: str, b: str) -> bool:
@@ -188,7 +225,8 @@ def audit(cards: list[dict], primary: Path | None = None) -> dict:
 
     # Shared lanes: compare every live card that declares ownership.
     owned = [
-        (c.get("id") or "?", normalize_owns(parse_body(c.get("body") or "").get("Owns", "")))
+        (c.get("id") or "?",
+         comparable_owns(normalize_owns(parse_body(c.get("body") or "").get("Owns", ""))))
         for c in live
     ]
     owned = [(cid, paths) for cid, paths in owned if paths]
@@ -330,6 +368,47 @@ def self_test() -> int:
     cases.append(("shared-lane via prefix", nested,
                   lambda r: any(f["kind"] == "shared-lane" for f in r["fail"])))
 
+    def with_owns(body: str, owns: str) -> str:
+        return body.replace("Owns: wow-chat/view.py, testing/fixtures/chat-intent-corpus/",
+                            f"Owns: {owns}")
+
+    # The append-only ledger is shared by design: two live cards both declaring
+    # it are not colliding, they are both doing what CONTRIBUTING.md requires.
+    ledger_pair = [
+        {"id": "t_led1", "status": "running",
+         "body": with_owns(GOOD, "CHANGELOG.md, wow-chat/view.py"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+        {"id": "t_led2", "status": "ready",
+         "body": with_owns(GOOD, "CHANGELOG.md, wow-sync/databases/"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+    ]
+    cases.append(("append-only ledger pair passes", ledger_pair, lambda r: r["fail"] == []))
+
+    # Per path, not per card: the ledger is ignored and the rest still compares.
+    ledger_by_prefix = [
+        {"id": "t_led3", "status": "running",
+         "body": with_owns(GOOD, "CHANGELOG.md, testing/fixtures/chat-intent-corpus/"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+        {"id": "t_led4", "status": "ready",
+         "body": with_owns(GOOD, "wow-chat/"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+    ]
+    cases.append(("append-only ledger beside a prefix passes", ledger_by_prefix,
+                  lambda r: r["fail"] == []))
+
+    # A different file with the ledger's name is still a collision: the list is
+    # exact paths, never basenames.
+    ledger_lookalike = [
+        {"id": "t_led5", "status": "running",
+         "body": with_owns(GOOD, "wow-chat/CHANGELOG.md"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+        {"id": "t_led6", "status": "ready",
+         "body": with_owns(GOOD, "wow-chat/CHANGELOG.md, wow-sync/databases/"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+    ]
+    cases.append(("lookalike ledger path still collides", ledger_lookalike,
+                  lambda r: any(f["kind"] == "shared-lane" for f in r["fail"])))
+
     # A card older than the contract is debt, not a failure.
     untemplated = [{"id": "t_bare", "status": "ready", "body": "do the thing",
                     "workspace_kind": "scratch", "workspace_path": "",
@@ -368,6 +447,24 @@ def self_test() -> int:
                "workspace_kind": "dir", "workspace_path": str(primary)}]
     cases.append(("closed cards are exempt", closed, lambda r: r["fail"] == [] and r["warn"] == []))
 
+    # Spelling: the carve-out is looked up after normalisation, so a ledger named
+    # with `./` or a trailing slash must still be ignored. Without this,
+    # `./CHANGELOG.md` on two cards is a `shared-lane` failure over nothing.
+    for raw in ("./CHANGELOG.md", "././CHANGELOG.md", "CHANGELOG.md/", "  CHANGELOG.md  "):
+        if normalize_owns(raw) != ["CHANGELOG.md"]:
+            print(f"FAIL canary ledger spellings: {raw!r} normalised to {normalize_owns(raw)!r}")
+            return 1
+    dotted_pair = [
+        {"id": "t_led7", "status": "running",
+         "body": with_owns(GOOD, "./CHANGELOG.md, wow-chat/view.py"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+        {"id": "t_led8", "status": "ready",
+         "body": with_owns(GOOD, "./CHANGELOG.md, wow-sync/databases/"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+    ]
+    cases.append(("dotted ledger pair passes", dotted_pair, lambda r: r["fail"] == []))
+    print("ok   canary ledger spellings normalise")
+
     for name, cards, predicate in cases:
         result = audit(cards, primary=primary)
         if not predicate(result):
@@ -390,7 +487,7 @@ def self_test() -> int:
         return 1
     print("ok   canary separate lanes")
 
-    print(f"PASS — {len(cases) + 1} canaries")
+    print(f"PASS — {len(cases) + 2} canaries")
     return 0
 
 

@@ -645,6 +645,24 @@ reputation table (a state-contract change).
 
 ### Changed
 
+- **The card contract knows an append-only ledger when it sees one.**
+  `CHANGELOG.md` is required of every user-visible change, so every
+  implementation card touches it, so any two live implementation cards collided:
+  fifteen `shared-lane` failures on 2026-12-04, all legitimate, and cards were
+  re-scoped by hand to stop declaring the file — a worker editing a path its lane
+  said it did not own. `testing/card_contract.py` now carries
+  `SHARED_APPEND_ONLY`, filters those paths out of each card's owned set before
+  the overlap comparison, and nothing else about the comparison changed: a
+  lookalike (`wow-chat/CHANGELOG.md`) still collides, and so does any identical
+  path or directory prefix off the list. `Owns:` spelling is normalised first
+  (`./CHANGELOG.md`, `CHANGELOG.md/`, padding spaces), so the carve-out cannot
+  miss on a hand-written variant. `ATTRIBUTION.md` was considered and left out:
+  `AGENTS.md` says its rows are never removed, but `CONTRIBUTING.md` records no
+  such rule and a row whose terms change is edited. Four new canaries under
+  `--self-test`, and `CONTRIBUTING.md` states that the changelog is shared by
+  design and claimed by no card. `--board` is green with the declarations left
+  alone, proven against a copy of the live board carrying two cards that declare
+  it.
 - **Vendor facts come from wow-sync's CLI, not an import of its directory.**
   `ah_contract.py` put `wow-sync/router/scripts` on `sys.path` and imported
   `client_items`, which is why `testing/portability.py` needed a
