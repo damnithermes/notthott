@@ -2,39 +2,46 @@
  "captured_at_et": "2026-12-02T16:12:34-05:00",
  "gear": {
   "shirt": {
-   "name": "id 271669 (name unresolved)",
-   "quality": null,
-   "id": 271669
+   "name": "Thendal Warrior's Shirt",
+   "quality": 1,
+   "id": 271669,
+   "itemLevel": 1
   },
   "chest": {
-   "name": "id 263410 (name unresolved)",
-   "quality": null,
-   "id": 263410
+   "name": "Watcher's Mail Chest",
+   "quality": 1,
+   "id": 263410,
+   "itemLevel": 5
   },
   "leg": {
-   "name": "id 271672 (name unresolved)",
-   "quality": null,
-   "id": 271672
+   "name": "Thendal Warrior's Pants",
+   "quality": 0,
+   "id": 271672,
+   "itemLevel": 1
   },
   "foot": {
-   "name": "id 257257 (name unresolved)",
-   "quality": null,
-   "id": 257257
+   "name": "Thendal Ranger's Shoes",
+   "quality": 1,
+   "id": 257257,
+   "itemLevel": 5
   },
   "rightFinger": {
-   "name": "id 264908 (name unresolved)",
-   "quality": null,
-   "id": 264908
+   "name": "Ancient Heirloom",
+   "quality": 1,
+   "id": 264908,
+   "itemLevel": 1
   },
   "back": {
-   "name": "id 257277 (name unresolved)",
-   "quality": null,
-   "id": 257277
+   "name": "Windblown Short Cloak",
+   "quality": 1,
+   "id": 257277,
+   "itemLevel": 5
   },
   "weapon": {
-   "name": "id 258882 (name unresolved)",
-   "quality": null,
-   "id": 258882
+   "name": "Worn Greatsword",
+   "quality": 1,
+   "id": 258882,
+   "itemLevel": 5
   }
  },
  "identity": {

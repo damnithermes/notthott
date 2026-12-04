@@ -58,9 +58,24 @@ RULE_DOCS = DOCS + (".hermes.md", "wow-chat/AGENTS.md")
 CONTRACT = "wow-auction/AH-CONTRACT.md"
 SETTINGS = "wow-auction/router/settings/defaults.json"
 ATTRIBUTION = "ATTRIBUTION.md"
+# The terms cell names its file in backticks (`.../LICENSE`, `.../NOTICE.md`).
+# A URL there is not readable from the checkout, so the token is resolved and a
+# name nobody can open is refused.
+TERMS_FILE = re.compile(
+    r"`([A-Za-z0-9_][A-Za-z0-9_./-]*(?:LICEN[CS]E|NOTICE|COPYING|TERMS)[A-Za-z0-9_.-]*)`", re.I)
+# The visible task marker: allowed while there is no file, refused once one is there.
+NO_LICENCE = "no licence file in this tree"
+TERMS_NAME = re.compile(r"^(?:LICEN[CS]E|NOTICE|COPYING|TERMS)", re.I)
+CREDIT_PATH = re.compile(r"`([A-Za-z0-9_][A-Za-z0-9_./-]*)`")
+# A terms path resolves from the workspace root, then from the Polestar checkout:
+# that module's ledger writes its own paths (`data/sources/wowdbdefs/LICENSE.md`).
+PLACES = ("", "wow-leveling/router/polestar/polestar")
 VENDOR = "vendor/MANIFEST.json"
 USES_HEADING = "what this project uses"
 LEARNED_HEADING = "what this project learned from"
+# The page section a credit row appears in at /thanks, or `ledger` for a row
+# recorded here and deliberately not shown there.
+ATTRIBUTION_GROUPS = ("data", "tools", "design", "ledger")
 ARTIFACT = re.compile(r"`([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:py|json))`")
 
 # A mention is allowed only beside one of these words, on the same line.
@@ -234,14 +249,20 @@ def check_attribution(violations, root):
             continue
         for row in rows:
             thing = row[0] if row else "?"
-            if len(row) != 4 or not all(row):
+            if len(row) != 5 or not all(row):
                 violations.append(
                     f"{ATTRIBUTION}: attribution-row: {thing!r} is {len(row)} "
-                    f"cell(s) with an empty one; a row is four cells")
+                    f"cell(s) with an empty one; a row is five — thing, "
+                    f"link, terms, where, page section")
             elif not re.search(r"https?://", row[1]):
                 violations.append(
                     f"{ATTRIBUTION}: attribution-row: {thing!r} has no link in "
                     f"its second cell")
+            elif row[4].strip("`") not in ATTRIBUTION_GROUPS:
+                violations.append(
+                    f"{ATTRIBUTION}: attribution-group: {thing!r} names page "
+                    f"section {row[4]!r}; use one of "
+                    f"{", ".join(ATTRIBUTION_GROUPS)}")
 
     manifest = read(root, VENDOR)
     if manifest is not None:
@@ -285,12 +306,54 @@ def check_named_files(violations, root, texts):
                         f"is not in this checkout")
 
 
+def check_attribution_terms(violations, root):
+    """The terms a row claims must be readable from this checkout.
+
+    Two failures, both a row that looks closed and is not:
+
+      * the terms cell names a licence, notice or terms file that is not here,
+        so the name is a URL with extra steps;
+      * the terms cell still says "no licence file in this tree" while such a
+        file sits beside the credit path, so the excuse outlived the fact.
+
+    What this cannot check is whether the file grants what the row says. That is
+    a person reading the licence, which is why the file has to be here at all.
+    """
+    text = read(root, ATTRIBUTION)
+    if text is None:
+        return
+    for row in table_rows(text, USES_HEADING)[1:]:
+        if len(row) < 4 or not row[2]:
+            continue
+        thing, terms, where = row[0], row[2], row[3]
+        for token in TERMS_FILE.findall(terms):
+            if not any((root / base / token).is_file() for base in PLACES):
+                violations.append(
+                    f"{ATTRIBUTION}: attribution-terms: {thing!r} names {token!r}, "
+                    f"which is not in this checkout; a terms cell must point at a "
+                    f"file a person can open")
+        if NO_LICENCE not in terms.lower():
+            continue
+        for token in CREDIT_PATH.findall(where):
+            place = root / token
+            if not place.is_dir():
+                continue
+            found = sorted(p.name for p in place.iterdir()
+                           if p.is_file() and TERMS_NAME.match(p.name))
+            if found:
+                violations.append(
+                    f"{ATTRIBUTION}: attribution-stale: {thing!r} still says "
+                    f"{NO_LICENCE!r} but {token}/{found[0]} is there; record the "
+                    f"terms in the row")
+
+
 def run_checks(root):
     violations = []
     texts = check_docs(violations, root)
     check_settings(violations, root)
     check_contract(violations, root, texts)
     check_attribution(violations, root)
+    check_attribution_terms(violations, root)
     check_named_files(violations, root, texts)
     return violations
 
@@ -341,14 +404,14 @@ CLEAN = {
     ATTRIBUTION: (
         "# Attribution\n\n"
         "## What this project uses\n\n"
-        "| Thing | Link | Terms | Where the credit appears |\n"
-        "|---|---|---|---|\n"
-        "| pfQuest | https://github.com/shagu/pfQuest | MIT | the LICENSE beside it |\n\n"
+        "| Thing | Link | Terms | Where the credit appears | Thanks page |\n"
+        "|---|---|---|---|---|\n"
+        "| pfQuest | https://github.com/shagu/pfQuest | MIT | the LICENSE beside it | data |\n\n"
         "## What this project learned from\n\n"
-        "| Reference | Link | What we take | How it is credited |\n"
-        "|---|---|---|---|\n"
+        "| Reference | Link | What we take | How it is credited | Thanks page |\n"
+        "|---|---|---|---|---|\n"
         "| StarCraft II balance timeline | https://p.migdal.pl/sc2-balance-timeline/ "
-        "| per-entity history | the page footer |\n"),
+        "| per-entity history | the page footer | design |\n"),
     VENDOR: json.dumps(
         {"entries": [{"name": "pfQuest", "version": "1.0", "licence": "MIT",
                       "upstream": "https://github.com/shagu/pfQuest"}]},
@@ -449,6 +512,37 @@ def self_test():
             elif len(found) != 1:
                 print(f"SELFTEST FAIL - {name}: expected exactly one violation, "
                       f"got {found}")
+                failures += 1
+
+
+        # The terms canaries build their own tree: they test a row and the file
+        # that appears beside it, not a mutation of the clean ledger.
+        for name, terms, files, expected in (
+            ("a licence that arrived leaves the old excuse behind",
+             "No licence file in this tree.", {"LICENSE": "MIT\n"}, "attribution-stale"),
+            ("a row names a licence file nobody can open",
+             "MIT, `data/sources/a/LICENSE`", {}, "attribution-terms"),
+        ):
+            case = base / ("terms-" + expected)
+            case.mkdir()
+            (case / "data/sources/a").mkdir(parents=True)
+            for leaf, body in files.items():
+                (case / "data/sources/a" / leaf).write_text(body, encoding="utf-8")
+            ledger = (
+                "# Attribution\n\n## What this project uses\n\n"
+                "| Thing | Link | Terms | Where the credit appears | Thanks page |\n"
+                "|---|---|---|---|---|\n"
+                "| a source | https://example.com | " + terms + " | `data/sources/a` | data |\n\n"
+                "## What this project learned from\n\n"
+                "| Reference | Link | What we take | How it is credited | Thanks page |\n"
+                "|---|---|---|---|---|\n"
+                "| a design | https://example.com/d | an idea | the footer | design |\n")
+            (case / ATTRIBUTION).write_text(ledger, encoding="utf-8")
+            found = _codes(run_checks(case))
+            hits = [code for path, code in found if path == ATTRIBUTION]
+            if expected not in hits:
+                print(f"SELFTEST FAIL - {name}: expected {expected!r} on "
+                      f"{ATTRIBUTION}, got {found}")
                 failures += 1
 
     if failures:

@@ -1,5 +1,5 @@
 {
- "captured_at_et": "2026-12-03T22:50:56-05:00",
+ "captured_at_et": "2026-12-04T10:34:52-05:00",
  "gear": {
   "head": {
    "name": "Magister Cowl",
@@ -197,7 +197,7 @@
   "faction": "Alliance",
   "guild": "Chosen",
   "isOutdated": false,
-  "lastUpdated": "2026-12-04T03:50:56Z",
+  "lastUpdated": "2026-12-04T15:34:52Z",
   "level": 51,
   "name": "Douglas Falcon",
   "givenName": "Douglas",
@@ -237,7 +237,7 @@
   },
   "First Aid": {
    "skillID": 129,
-   "rank": 271,
+   "rank": 277,
    "maxRank": 300,
    "group": "secondaries"
   },
