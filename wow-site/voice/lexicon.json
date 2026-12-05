@@ -1,0 +1,669 @@
+{
+  "about": "The words a player of one class and level band actually types in a Wowhead comment. Shared words are the raid and trade vocabulary; `classes` adds the nouns that class reaches for; `bands` narrows what a levelling, mid-level or raiding commenter talks about. A template is only mistaken for a player if it uses these, so `testing/site_gates.py` (`comment-voice`) requires one per comment. `evidence` is computed, not typed: `baseline/extract.py evidence` counts how many comments in the two Wowhead lists for item 19019 contain each token as a whole word (casefolded), reading the raw lists on 2026-12-05 (432 retail, 297 Classic). A token with zero in both lists carries `carried_by` instead: the vendored upstream terminology corpus, or `brief` for the four words the card names that those lists are too old to contain. Re-run the script, never edit a count.",
+  "sources": [
+    {
+      "id": "wowhead-19019-retail",
+      "url": "https://www.wowhead.com/item=19019/thunderfury-blessed-blade-of-the-windseeker",
+      "observed": "2026-12-05",
+      "comments": 432,
+      "note": "the item page's embedded comment list (var lv_comments0); read as data on 2026-12-05; the raw text is not committed, see baseline/README.md for the route and the counter"
+    },
+    {
+      "id": "wowhead-19019-classic",
+      "url": "https://www.wowhead.com/classic/item=19019/thunderfury-blessed-blade-of-the-windseeker",
+      "observed": "2026-12-05",
+      "comments": 297,
+      "note": "the Classic page's comment list for the same item, same route; 298 on a re-read later the same day, because a comment list grows"
+    },
+    {
+      "id": "mod-ollama-chat-rag",
+      "url": "https://github.com/DustinHendrickson/mod-ollama-chat",
+      "commit": "906eb2a45f5b3b815a281977005371193517eb32",
+      "note": "data/rag/wow_classes_factions.json and data/rag/wow_mechanics.json, vendored under wow-site/voice/upstream"
+    }
+  ],
+  "brief": [
+    "tbh",
+    "offspec",
+    "ez",
+    "lfm"
+  ],
+  "shared": [
+    "aggro",
+    "alt",
+    "aq40",
+    "bis",
+    "boss",
+    "buff",
+    "crit",
+    "dkp",
+    "dps",
+    "drop",
+    "epic",
+    "farm",
+    "farmed",
+    "farming",
+    "gg",
+    "gm",
+    "grind",
+    "guild",
+    "imo",
+    "legendary",
+    "lol",
+    "loot",
+    "main",
+    "mc",
+    "mh",
+    "mob",
+    "naxx",
+    "nerf",
+    "ninja",
+    "oh",
+    "proc",
+    "pug",
+    "quest",
+    "raid",
+    "resist",
+    "roll",
+    "taunt",
+    "threat",
+    "trade",
+    "trash",
+    "vendor",
+    "wipe",
+    "wts",
+    "bwl",
+    "ez",
+    "tbh",
+    "lfm",
+    "offspec"
+  ],
+  "bands": {
+    "low": [
+      "green",
+      "quest",
+      "quests",
+      "trade",
+      "vendor"
+    ],
+    "mid": [
+      "guild",
+      "pug",
+      "quest",
+      "trade",
+      "vendor"
+    ],
+    "high": [
+      "aq40",
+      "bis",
+      "boss",
+      "bwl",
+      "dkp",
+      "guild",
+      "loot",
+      "mc",
+      "naxx",
+      "raid",
+      "trash"
+    ]
+  },
+  "classes": {
+    "Warrior": [
+      "aggro",
+      "arms",
+      "dps",
+      "fury",
+      "mh",
+      "offspec",
+      "prot",
+      "shield",
+      "taunt",
+      "tank",
+      "tanked",
+      "tanking",
+      "threat"
+    ],
+    "Paladin": [
+      "blessing",
+      "holy",
+      "prot",
+      "ret",
+      "tank",
+      "healer"
+    ],
+    "Hunter": [
+      "dps",
+      "hunter",
+      "hunters",
+      "pet",
+      "pets",
+      "ranged",
+      "trap",
+      "traps"
+    ],
+    "Rogue": [
+      "backstab",
+      "dagger",
+      "dps",
+      "mh",
+      "oh",
+      "poison",
+      "rogue",
+      "rogues",
+      "sap",
+      "stealth"
+    ],
+    "Priest": [
+      "heal",
+      "healer",
+      "holy",
+      "priest",
+      "shadow"
+    ],
+    "Shaman": [
+      "enhancement",
+      "healer",
+      "shaman",
+      "totem",
+      "totems"
+    ],
+    "Mage": [
+      "arcane",
+      "caster",
+      "casters",
+      "fire",
+      "frost",
+      "int",
+      "mage",
+      "mana",
+      "polymorph",
+      "spell"
+    ],
+    "Warlock": [
+      "caster",
+      "casters",
+      "curse",
+      "curses",
+      "demons",
+      "pets",
+      "soulstone",
+      "warlock",
+      "warlocks"
+    ],
+    "Druid": [
+      "druid",
+      "feral",
+      "healer",
+      "restoration",
+      "shapeshift",
+      "tank"
+    ]
+  },
+  "class_sources": {
+    "Warrior": [
+      "mod-ollama-chat-rag#wow_classes_warrior",
+      "wowhead-19019"
+    ],
+    "Paladin": [
+      "mod-ollama-chat-rag#wow_classes_paladin",
+      "wowhead-19019"
+    ],
+    "Hunter": [
+      "mod-ollama-chat-rag#wow_classes_hunter",
+      "wowhead-19019"
+    ],
+    "Rogue": [
+      "mod-ollama-chat-rag#wow_classes_rogue",
+      "wowhead-19019"
+    ],
+    "Priest": [
+      "mod-ollama-chat-rag#wow_classes_priest",
+      "wowhead-19019"
+    ],
+    "Shaman": [
+      "mod-ollama-chat-rag#wow_classes_shaman",
+      "wowhead-19019"
+    ],
+    "Mage": [
+      "mod-ollama-chat-rag#wow_classes_mage",
+      "wowhead-19019"
+    ],
+    "Warlock": [
+      "mod-ollama-chat-rag#wow_classes_warlock",
+      "wowhead-19019"
+    ],
+    "Druid": [
+      "mod-ollama-chat-rag#wow_classes_druid",
+      "wowhead-19019"
+    ]
+  },
+  "evidence": {
+    "aggro": {
+      "wowhead_19019_retail": 10,
+      "wowhead_19019_classic": 15
+    },
+    "alt": {
+      "wowhead_19019_retail": 5,
+      "wowhead_19019_classic": 0
+    },
+    "aq40": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 3
+    },
+    "arcane": {
+      "wowhead_19019_retail": 3,
+      "wowhead_19019_classic": 4
+    },
+    "arms": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 1
+    },
+    "backstab": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "mod-ollama-chat-rag#wow_classes_factions.json"
+    },
+    "bis": {
+      "wowhead_19019_retail": 3,
+      "wowhead_19019_classic": 2
+    },
+    "blessing": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 1
+    },
+    "boss": {
+      "wowhead_19019_retail": 11,
+      "wowhead_19019_classic": 8
+    },
+    "buff": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 3
+    },
+    "bwl": {
+      "wowhead_19019_retail": 18,
+      "wowhead_19019_classic": 18
+    },
+    "caster": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 4
+    },
+    "casters": {
+      "wowhead_19019_retail": 2,
+      "wowhead_19019_classic": 2
+    },
+    "crit": {
+      "wowhead_19019_retail": 3,
+      "wowhead_19019_classic": 6
+    },
+    "curse": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "mod-ollama-chat-rag#wow_classes_factions.json"
+    },
+    "curses": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "mod-ollama-chat-rag#wow_classes_factions.json"
+    },
+    "dagger": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 1
+    },
+    "demons": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "mod-ollama-chat-rag#wow_classes_factions.json"
+    },
+    "dkp": {
+      "wowhead_19019_retail": 2,
+      "wowhead_19019_classic": 4
+    },
+    "dps": {
+      "wowhead_19019_retail": 29,
+      "wowhead_19019_classic": 36
+    },
+    "drop": {
+      "wowhead_19019_retail": 56,
+      "wowhead_19019_classic": 22
+    },
+    "druid": {
+      "wowhead_19019_retail": 10,
+      "wowhead_19019_classic": 3
+    },
+    "enhancement": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 0
+    },
+    "epic": {
+      "wowhead_19019_retail": 7,
+      "wowhead_19019_classic": 10
+    },
+    "ez": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "brief (named by the card)"
+    },
+    "farm": {
+      "wowhead_19019_retail": 17,
+      "wowhead_19019_classic": 5
+    },
+    "farmed": {
+      "wowhead_19019_retail": 7,
+      "wowhead_19019_classic": 0
+    },
+    "farming": {
+      "wowhead_19019_retail": 43,
+      "wowhead_19019_classic": 6
+    },
+    "feral": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 0
+    },
+    "fire": {
+      "wowhead_19019_retail": 8,
+      "wowhead_19019_classic": 5
+    },
+    "frost": {
+      "wowhead_19019_retail": 3,
+      "wowhead_19019_classic": 2
+    },
+    "fury": {
+      "wowhead_19019_retail": 8,
+      "wowhead_19019_classic": 15
+    },
+    "gg": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 2
+    },
+    "gm": {
+      "wowhead_19019_retail": 5,
+      "wowhead_19019_classic": 3
+    },
+    "green": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 2
+    },
+    "grind": {
+      "wowhead_19019_retail": 5,
+      "wowhead_19019_classic": 0
+    },
+    "guild": {
+      "wowhead_19019_retail": 26,
+      "wowhead_19019_classic": 38
+    },
+    "heal": {
+      "wowhead_19019_retail": 2,
+      "wowhead_19019_classic": 5
+    },
+    "healer": {
+      "wowhead_19019_retail": 2,
+      "wowhead_19019_classic": 2
+    },
+    "holy": {
+      "wowhead_19019_retail": 6,
+      "wowhead_19019_classic": 2
+    },
+    "hunter": {
+      "wowhead_19019_retail": 17,
+      "wowhead_19019_classic": 26
+    },
+    "hunters": {
+      "wowhead_19019_retail": 9,
+      "wowhead_19019_classic": 18
+    },
+    "imo": {
+      "wowhead_19019_retail": 6,
+      "wowhead_19019_classic": 5
+    },
+    "int": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 2
+    },
+    "legendary": {
+      "wowhead_19019_retail": 36,
+      "wowhead_19019_classic": 17
+    },
+    "lfm": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "brief (named by the card)"
+    },
+    "lol": {
+      "wowhead_19019_retail": 6,
+      "wowhead_19019_classic": 7
+    },
+    "loot": {
+      "wowhead_19019_retail": 10,
+      "wowhead_19019_classic": 6
+    },
+    "mage": {
+      "wowhead_19019_retail": 14,
+      "wowhead_19019_classic": 7
+    },
+    "main": {
+      "wowhead_19019_retail": 12,
+      "wowhead_19019_classic": 16
+    },
+    "mana": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 3
+    },
+    "mc": {
+      "wowhead_19019_retail": 54,
+      "wowhead_19019_classic": 19
+    },
+    "mh": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 2
+    },
+    "mob": {
+      "wowhead_19019_retail": 6,
+      "wowhead_19019_classic": 4
+    },
+    "naxx": {
+      "wowhead_19019_retail": 4,
+      "wowhead_19019_classic": 4
+    },
+    "nerf": {
+      "wowhead_19019_retail": 4,
+      "wowhead_19019_classic": 5
+    },
+    "ninja": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 2
+    },
+    "offspec": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "brief (named by the card)"
+    },
+    "oh": {
+      "wowhead_19019_retail": 5,
+      "wowhead_19019_classic": 5
+    },
+    "pet": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 1
+    },
+    "pets": {
+      "wowhead_19019_retail": 2,
+      "wowhead_19019_classic": 1
+    },
+    "poison": {
+      "wowhead_19019_retail": 4,
+      "wowhead_19019_classic": 3
+    },
+    "polymorph": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "mod-ollama-chat-rag#wow_classes_factions.json"
+    },
+    "priest": {
+      "wowhead_19019_retail": 8,
+      "wowhead_19019_classic": 5
+    },
+    "proc": {
+      "wowhead_19019_retail": 32,
+      "wowhead_19019_classic": 48
+    },
+    "prot": {
+      "wowhead_19019_retail": 6,
+      "wowhead_19019_classic": 2
+    },
+    "pug": {
+      "wowhead_19019_retail": 2,
+      "wowhead_19019_classic": 1
+    },
+    "quest": {
+      "wowhead_19019_retail": 54,
+      "wowhead_19019_classic": 21
+    },
+    "quests": {
+      "wowhead_19019_retail": 6,
+      "wowhead_19019_classic": 0
+    },
+    "raid": {
+      "wowhead_19019_retail": 29,
+      "wowhead_19019_classic": 22
+    },
+    "ranged": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 3
+    },
+    "resist": {
+      "wowhead_19019_retail": 2,
+      "wowhead_19019_classic": 3
+    },
+    "restoration": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 1
+    },
+    "ret": {
+      "wowhead_19019_retail": 4,
+      "wowhead_19019_classic": 0
+    },
+    "rogue": {
+      "wowhead_19019_retail": 28,
+      "wowhead_19019_classic": 56
+    },
+    "rogues": {
+      "wowhead_19019_retail": 10,
+      "wowhead_19019_classic": 30
+    },
+    "roll": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 1
+    },
+    "sap": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 1
+    },
+    "shadow": {
+      "wowhead_19019_retail": 2,
+      "wowhead_19019_classic": 2
+    },
+    "shaman": {
+      "wowhead_19019_retail": 8,
+      "wowhead_19019_classic": 5
+    },
+    "shapeshift": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "mod-ollama-chat-rag#wow_classes_factions.json"
+    },
+    "shield": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 5
+    },
+    "soulstone": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "mod-ollama-chat-rag#wow_classes_factions.json"
+    },
+    "spell": {
+      "wowhead_19019_retail": 6,
+      "wowhead_19019_classic": 3
+    },
+    "stealth": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "mod-ollama-chat-rag#wow_classes_factions.json"
+    },
+    "tank": {
+      "wowhead_19019_retail": 28,
+      "wowhead_19019_classic": 35
+    },
+    "tanked": {
+      "wowhead_19019_retail": 2,
+      "wowhead_19019_classic": 1
+    },
+    "tanking": {
+      "wowhead_19019_retail": 19,
+      "wowhead_19019_classic": 26
+    },
+    "taunt": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 1
+    },
+    "tbh": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "brief (named by the card)"
+    },
+    "threat": {
+      "wowhead_19019_retail": 24,
+      "wowhead_19019_classic": 11
+    },
+    "totem": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 1
+    },
+    "totems": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "mod-ollama-chat-rag#wow_classes_factions.json"
+    },
+    "trade": {
+      "wowhead_19019_retail": 10,
+      "wowhead_19019_classic": 0
+    },
+    "trap": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "mod-ollama-chat-rag#wow_classes_factions.json"
+    },
+    "traps": {
+      "wowhead_19019_retail": 0,
+      "wowhead_19019_classic": 0,
+      "carried_by": "mod-ollama-chat-rag#wow_classes_factions.json"
+    },
+    "trash": {
+      "wowhead_19019_retail": 6,
+      "wowhead_19019_classic": 4
+    },
+    "vendor": {
+      "wowhead_19019_retail": 4,
+      "wowhead_19019_classic": 0
+    },
+    "warlock": {
+      "wowhead_19019_retail": 9,
+      "wowhead_19019_classic": 6
+    },
+    "warlocks": {
+      "wowhead_19019_retail": 3,
+      "wowhead_19019_classic": 1
+    },
+    "wipe": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 0
+    },
+    "wts": {
+      "wowhead_19019_retail": 1,
+      "wowhead_19019_classic": 0
+    }
+  },
+  "length": {
+    "max_chars": 240,
+    "short_chars": 60
+  }
+}

@@ -1,7 +1,7 @@
 {
   "schema": "notthott-credits/1",
   "source": "ATTRIBUTION.md",
-  "source_sha256": "724782c40973fbf0fd44db917ac107e6233d3855496d0f844c76f414b3ebe047",
+  "source_sha256": "c2d4a9f07df634424c350de43512c637d4a0c1a8c472f19ce6a738e8ebb61939",
   "sections": {
     "data": [
       {
@@ -129,6 +129,15 @@
         "link_text": "",
         "note": "GPL-3.0-or-later, kept by the fork",
         "where": "wow-character/router/hermes-addon/NOTICE",
+        "list": "uses",
+        "section": "tools"
+      },
+      {
+        "name": "mod-ollama-chat (voice corpus)",
+        "href": "https://github.com/DustinHendrickson/mod-ollama-chat",
+        "link_text": "",
+        "note": "GPL-3.0, compatible with this AGPL-3.0 tree; the upstream licence is kept at wow-site/voice/upstream/LICENSE, and the class registers adapted in wow-site/voice/registers.json are a GPL-3.0 derivative",
+        "where": "wow-site/voice/upstream, named file by file in wow-site/voice/README.md",
         "list": "uses",
         "section": "tools"
       },

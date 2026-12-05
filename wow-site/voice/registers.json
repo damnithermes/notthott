@@ -1,0 +1,80 @@
+{
+  "about": "The cadence a commenter of one class carries into a written forum post. Adapted from mod-ollama-chat's roleplay registers (wow-site/voice/upstream/src/mod-ollama-chat_roleplay.cpp), which describe what a character notices while speaking in world. A site comment is a different act: a player typing on Wowhead at 2am, not a character in /say. The class worldview survives because it decides what the commenter mentions; the in-world diction does not, because nobody types an accent into a comment box. `replaced` names the upstream sentence each entry was rewritten from, so an editor can see the seam.",
+  "upstream": {
+    "repo": "https://github.com/DustinHendrickson/mod-ollama-chat",
+    "commit": "906eb2a45f5b3b815a281977005371193517eb32",
+    "file": "src/mod-ollama-chat_roleplay.cpp",
+    "licence": "GPL-3.0"
+  },
+  "classes": {
+    "Warrior": {
+      "notices": "the pull, who is holding the line, and who is about to take threat",
+      "forum": "talks about tanking, threat, prot versus fury, and what the raid leader decided. States the call flatly and does not soften it.",
+      "replaced": "You notice ground, reach, and who is standing where. You judge people by whether they will hold a line."
+    },
+    "Paladin": {
+      "notices": "who kept the pull and who ran from it",
+      "forum": "talks about ret, prot and holy as three different arguments, and about blessings nobody asked for. Says the duty thing without irony once, then gets practical.",
+      "replaced": "You notice oaths kept and broken, and cowardice. You speak of duty without irony."
+    },
+    "Hunter": {
+      "notices": "the pull order, the pat, and what the pet is doing",
+      "forum": "talks about pets, traps and kiting, and about the one weapon every raid says a hunter cannot roll on. More comfortable naming a beast than a boss.",
+      "replaced": "You notice tracks, wind, terrain and beasts before you notice people."
+    },
+    "Rogue": {
+      "notices": "the exit, the purse, and who is watching whom",
+      "forum": "talks about main hand versus off hand, stealth, poison and pickpocketing, and volunteers less than the other classes. Answers a loot argument with one flat sentence.",
+      "replaced": "You notice exits, purses, and who is watching whom. You rarely volunteer anything."
+    },
+    "Priest": {
+      "notices": "who is nearly dead and who is about to be",
+      "forum": "talks about heals, mana and what the group actually needed. Either very gentle about a wipe or very dry about it, never both in one post.",
+      "replaced": "You notice wounds, exhaustion and the dying."
+    },
+    "Shaman": {
+      "notices": "the totems already down and which element is missing",
+      "forum": "talks about enhancement, elemental and resto as if they were three different people, and about a proc that behaves like a totem.",
+      "replaced": "You notice weather, water, stone and the mood of the elements."
+    },
+    "Mage": {
+      "notices": "the wrong button, and the fight the group is about to lose to it",
+      "forum": "talks about int, spell damage, frost versus fire, and the item a caster cannot equip. Corrects a mistake in the thread whether or not anyone asked.",
+      "replaced": "You notice inefficiency and error, and you correct them unprompted."
+    },
+    "Warlock": {
+      "notices": "what a thing costs and who is paying",
+      "forum": "talks about demons, curses, soulstones and summons, and about the sword a warlock will never swing. Unbothered by the parts of the thread that upset everyone else.",
+      "replaced": "You notice weakness and what it is worth. You speak in terms of costs and bargains."
+    },
+    "Druid": {
+      "notices": "the form the group needs and the one it does not have",
+      "forum": "talks about feral, restoration and the shapeshift the fight actually required. Measures the problem in patches rather than pulls.",
+      "replaced": "You notice the season, the growth, and what is out of balance."
+    }
+  },
+  "bands": {
+    "low": {
+      "talk": "levelling, quest rewards, what the next zone pays, and the required level on the page",
+      "replaced": "the level band the roster already carries; upstream has no levelling register"
+    },
+    "mid": {
+      "talk": "pugs, the dungeon that finally dropped it, and whether it is worth the group forming",
+      "replaced": "the level band the roster already carries; upstream has no mid-level register"
+    },
+    "high": {
+      "talk": "raids, loot councils, DKP, attunements, and the boss that will not drop it",
+      "replaced": "the level band the roster already carries; upstream has no raiding register"
+    }
+  },
+  "races": {
+    "about": "Race is context, not accent. The upstream race registers are for spoken roleplay and are not reproduced here: a written comment that typed 'mon' or called the living 'breathers' would read as roleplay, which is the opposite of the target. The roster still carries race, and the page still prints it, because a commenter is a person first.",
+    "dropped": ["Earthmother", "the balance", "breathers", "the loa", "mon", "ya", "Elune", "the Naaru", "the Dark Lady", "Warchief", "the Light"]
+  },
+  "length": {
+    "max_chars": 240,
+    "short_chars": 60,
+    "rule": "Most of a comment section is short. One line in three should fit in a single breath; the long ones are somebody telling you about their raid, not somebody writing an essay.",
+    "replaced": "casually, in under 15 words. Avoid emojis, markdown, or narration. (mod-ollama-chat EventChatterPromptTemplate; 15 words is the spoken line, 240 characters is the written one)"
+  }
+}

@@ -40,6 +40,12 @@ What this refuses:
                      item, and the sweep over every named fixture item (plus one
                      page per binding the fixture lacks) renders zero comments
                      that place an item in a container refusing its binding
+  comment-voice      the Archive sounds like players, not like a writer: every
+                     comment on /item/19019 carries a token from
+                     `voice/lexicon.json` for its own class and level band, the
+                     page draws at least three different class voices, no
+                     comment uses an essay tell (or a semicolon, or an em dash),
+                     none runs over 240 characters and one is under 60
   item-sources       every stored source kind is named in SOURCE_SECTIONS, and
                      drops/vendors render in the contract's order even though
                      the fixture stores them out of order
@@ -1490,6 +1496,132 @@ def case_comments_world(ctx):
               f"only {rendered} comments across {len(samples)} pages")
     print(f"comments-world: {template_count} templates, {len(samples)} pages, "
           f"{rendered} rendered comments, 0 container conflicts")
+
+
+# A comment is a player typing, not a writer performing. These are the tells a
+# well-formed essay line leaves behind: a metaphor nobody says out loud, a
+# contrast built for the sentence rather than the point, and punctuation no
+# comment box has ever seen.
+VOICE_TELLS = ("handle for", "the rest is", "neither of us",
+               "has not spoken to me since")
+VOICE_DASHES = ("\u2014", "\u2013")
+
+
+def case_comment_voice(ctx):
+    """The Archive sounds like players, not like a writer being clever.
+
+    Five claims against the page the owner read, `/item/19019`:
+
+    * at least one token from `voice/lexicon.json` in every comment — the
+      shared trade and raid words, the nouns that commenter's class types, or
+      the ones their level band talks about;
+    * the comments come from at least three different class voices, because a
+      page with three comments has room for three people;
+    * no essay tell from `VOICE_TELLS`, no semicolon, no em-dash appositive;
+    * no comment over 240 characters;
+    * at least one comment under 60, because a comment section is mostly short.
+
+    The vocabulary is read from the file the generator reads, so a lexicon that
+    drifts from the corpus is the defect rather than a gate that quietly stops
+    checking anything.
+    """
+    import comments  # noqa: E402  (the module under test, from `module_dir`)
+
+    # First the corpus as written: a template that never renders on this page
+    # is still a line somebody wrote, and an essay line left in the file is the
+    # defect coming back. The rendered checks below are the reader's view of it.
+    for entry in comments.templates("item"):
+        folded = entry["text"].casefold()
+        tell = next((phrase for phrase in VOICE_TELLS if phrase in folded), None)
+        if tell:
+            _fail("comment-voice",
+                  f"template {entry['id']!r} carries no essay tell",
+                  f": {entry['text']!r}")
+        if ";" in entry["text"] or any(dash in entry["text"] for dash in VOICE_DASHES):
+            _fail("comment-voice",
+                  f"template {entry['id']!r} carries no essay punctuation",
+                  f": {entry['text']!r}")
+
+    status, _, body, _ = ctx.server.respond("/item/19019", {}, ctx.read_db,
+                                            ctx.read_db)
+    if status != 200:
+        _fail("comment-voice", "200 for /item/19019",
+              f"{status} {body[:200]!r}")
+    section = _comments_section(body.decode("utf-8"), "comment-voice")
+    blocks = section.split('<li class="comment">')[1:]
+    if len(blocks) < 3:
+        _fail("comment-voice", "at least three comments on the page",
+              f"{len(blocks)} comment(s)")
+    vocab = comments.lexicon()
+    shared = {str(token).lower() for token in vocab.get("shared") or ()}
+    by_class = {name: {str(token).lower() for token in tokens}
+                for name, tokens in (vocab.get("classes") or {}).items()}
+    by_band = {name: {str(token).lower() for token in tokens}
+               for name, tokens in (vocab.get("bands") or {}).items()}
+    # A lexicon that loses a class or a band still passes every comment it does
+    # cover, so the emptiness is checked here rather than discovered by a
+    # commenter who has no words.
+    empty = sorted(name for name in (vocab.get("classes") or {})
+                   if not by_class.get(name))
+    if empty:
+        _fail("comment-voice", "a word list for every class in the lexicon",
+              f"voice/lexicon.json carries no tokens for {empty}")
+    missing_bands = set(comments.BANDS) - set(by_band)
+    if missing_bands:
+        _fail("comment-voice", "a word list for every level band",
+              f"voice/lexicon.json lacks {sorted(missing_bands)}")
+    max_chars = int((vocab.get("length") or {}).get("max_chars") or 240)
+    short_chars = int((vocab.get("length") or {}).get("short_chars") or 60)
+    seen_classes = set()
+    short = False
+    for block in blocks:
+        author = re.search(r'comment__author">([^<]+)', block)
+        meta = re.search(r'<span class="comment__meta">([^<]+)', block)
+        text = re.search(r'<p class="comment__text">(.*?)</p>', block, re.S)
+        if not (author and meta and text):
+            _fail("comment-voice", "a comment with an author, a class and a body",
+                  block[:300])
+        name = author.group(1)
+        klass = re.search(r"(\w+) \u00b7", meta.group(1))
+        if not klass:
+            _fail("comment-voice", f"{name}'s class on the page",
+                  meta.group(1))
+        klass = klass.group(1)
+        seen_classes.add(klass)
+        level = re.match(r"(\d+) ", meta.group(1))
+        if not level:
+            _fail("comment-voice", f"{name}'s level on the page", meta.group(1))
+        words = unescape(text.group(1))
+        folded = words.casefold()
+        if klass not in by_class:
+            _fail("comment-voice", f"a lexicon entry for {klass}",
+                  f"{name} speaks as {klass}, which voice/lexicon.json lacks")
+        tell = next((phrase for phrase in VOICE_TELLS if phrase in folded), None)
+        if tell:
+            _fail("comment-voice", f"{name} writes like a player, not an essay",
+                  f"the essay tell {tell!r}: {words!r}")
+        if ";" in words or any(dash in words for dash in VOICE_DASHES):
+            _fail("comment-voice", f"{name} carries no essay punctuation",
+                  f"semicolon or dash in {words!r}")
+        if len(words) > max_chars:
+            _fail("comment-voice", f"{name} stays under {max_chars} characters",
+                  f"{len(words)}: {words!r}")
+        short = short or len(words) < short_chars
+        band = comments.band(int(level.group(1)))
+        tokens = shared | by_class[klass] | by_band.get(band, set())
+        if not any(re.search(r"\b" + re.escape(token) + r"\b", folded)
+                   for token in tokens):
+            _fail("comment-voice",
+                  f"{name} uses a word a level {level.group(1)} {klass} types",
+                  f"no vernacular token from voice/lexicon.json in {words!r}")
+    if len(seen_classes) < 3:
+        _fail("comment-voice", "three different class voices on the page",
+              f"{len(seen_classes)}: {sorted(seen_classes)}")
+    if not short:
+        _fail("comment-voice", f"at least one comment under {short_chars} characters",
+              "every comment reads like a paragraph")
+    print(f"comment-voice: {len(blocks)} comments, "
+          f"{len(seen_classes)} class voices, 0 essay tells")
 
 
 def case_item_sources(ctx):
@@ -7434,6 +7566,7 @@ CANARY_LABELS = (
     "cast-bytes looks canary",
     "cast-bytes tracked-tables canary",
     "comment-vocabulary canary",
+    "comment-voice canary",
     "comments-world canary",
     "comments-world transfer canary",
     "comments-world reachable canary",
@@ -7999,6 +8132,7 @@ CASES = (
     ("cast-bytes", case_cast_bytes),
     ("comment-vocabulary", case_comment_vocabulary),
     ("comments-world", case_comments_world),
+    ("comment-voice", case_comment_voice),
     ("item-sources", case_item_sources),
     ("item-unverified", case_item_unverified),
     ("item-source-attribution", case_item_source_attribution),
@@ -8893,25 +9027,56 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("comment-vocabulary canary", code, output,
                                "comment-vocabulary")
 
+        # Put the owner's essay line back into every template the page can use:
+        # the block would read like a writer again, so comment-voice must go red
+        # naming the tell. Rewriting the whole corpus is deliberate — a plant in
+        # one template could be filtered out by the page's own facts.
+        module_copy = tmp / "module-voiceessay"
+        shutil.copytree(module_dir, module_copy)
+        voice_path = module_copy / "data" / "comments" / "item.json"
+        voice_doc = json.loads(voice_path.read_text(encoding="utf-8"))
+        for entry in voice_doc["templates"]:
+            entry["text"] = ("The effect is the whole item. The rest is a "
+                             "handle for the effect.")
+            entry["requires"] = []
+            for key in ("binds", "institutions", "assumes_transferable"):
+                entry.pop(key, None)
+        voice_path.write_text(json.dumps(voice_doc, indent=2, ensure_ascii=False) + "\n",
+                              encoding="utf-8", newline="")
+        code, output = _run_child(module_copy, fixture, "comment-voice")
+        failures += expect_red("comment-voice canary", code, output,
+                               "comment-voice")
+        if "handle for" not in output:
+            failures += 1
+            print("FAIL comment-voice canary: the case did not name the essay tell")
+
         # A guild-bank sentence with no world declaration: the container exists
         # in this server, so the binding rule is what must catch it. The old
         # sentence, put back, is the shape.
         module_copy = tmp / "module-worldguildbank"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "data/comments/item.json",
-               '{"id": "alliance-trade",',
+               '{"id": "still-bis",',
                '{"id": "world-guildbank", "requires": ["name"], "text": '
                '"Somebody left one of these in the guild bank."},\n    '
-               '{"id": "alliance-trade",')
+               '{"id": "still-bis",')
         code, output = _run_child(module_copy, fixture, "comments-world")
         failures += expect_red("comments-world canary", code, output,
                                "comments-world")
 
         # Stop reading the binding declaration: a BoP item becomes eligible for
         # the bank-alt sentence, so the sweep must name the item and the
-        # container rather than trusting the file rules alone.
+        # container rather than trusting the file rules alone. The sentence is
+        # planted here rather than read from the shipped corpus, because a
+        # corpus that carries no transferable claim would leave this canary
+        # green with the declaration switched off.
         module_copy = tmp / "module-worldtransfer"
         shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "data/comments/item.json",
+               '{"id": "still-bis",',
+               '{"id": "world-bankalt", "requires": ["name"], "binds": '
+               '["boe", "unbound"], "assumes_transferable": true, "text": '
+               '"my bank alt has one of these."},\n    {"id": "still-bis",')
         _plant(module_copy, "comments.py",
                '    allowed = entry.get("binds")',
                '    return True\n    allowed = entry.get("binds")')
@@ -8925,10 +9090,10 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-worldunreachable"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "data/comments/item.json",
-               '{"id": "alliance-trade",',
+               '{"id": "still-bis",',
                '{"id": "world-unreachable", "requires": ["quest_name"], '
                '"binds": ["unbound"], "text": "Never fires on a fixture item."},\n'
-               '    {"id": "alliance-trade",')
+               '    {"id": "still-bis",')
         code, output = _run_child(module_copy, fixture, "comments-world")
         failures += expect_red("comments-world reachable canary", code, output,
                                "comments-world")

@@ -8,3 +8,7 @@
 *.tzif binary
 *.tar.gz binary
 *.png binary
+
+# Vendored copies keep their own bytes and line endings; vendor/MANIFEST.json
+# hashes them, so normalising them would make the pin a lie in a checkout.
+wow-site/voice/upstream/** -text

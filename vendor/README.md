@@ -12,12 +12,15 @@ network, and a licence review can see exactly what came from where.
 
 **Every third-party file this project ships is listed in `MANIFEST.json`, and
 `testing/vendor_gate.py` walks exactly the roots `MANIFEST.json` names in
-`scope`** — today `vendor/` and `wow-character/router/hermes-addon/`. A file under
-one of those roots with no entry is red. An entry claiming a file outside them is
-red too, so the scope cannot quietly shrink while the sentence stays.
+`scope`** — today `vendor/`, `wow-character/router/hermes-addon/` and
+`wow-site/voice/upstream/`. A file under one of those roots with no entry is
+red. An entry claiming a file outside them is red too, so the scope cannot
+quietly shrink while the sentence stays.
 
 Ships means *handed to someone*: the copies under `vendor/` that the site may
-import, and the addon fork that leaves the repository in a release zip.
+import, the addon fork that leaves the repository in a release zip, and the
+voice corpus under `wow-site/voice/upstream/` that is read as the prompt and
+terminology source for the Moonbrook Archive's frozen comment templates.
 
 The files the gate counts are the ones `git ls-files` reports under a `scope`
 root — a file the tree's `.gitignore` excludes is not carried, so the addon's

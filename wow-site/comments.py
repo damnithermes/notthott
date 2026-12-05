@@ -10,10 +10,13 @@ still exist.
 The roster and the templates are data files under ``data/comments/``. The
 roster is a hundred people built once by ``make_cast.py``; a page draws a
 stable slice of them by seed, never a stranger invented at request time. A
-commenter is a person before the comment exists: the template is filtered to
+A commenter is a person before the comment exists: the template is filtered to
 that person's class, level band and faction first, and to the page's own
 vocabulary second. A level 40 warrior and a level 58 priest therefore do not
-deliver the same line with the names swapped.
+deliver the same line with the names swapped. A page also draws three different
+classes where the roster can supply them, and a class-voiced line beats a
+generic one for that person, because three comments by three warriors say
+nothing about the archive that one warrior could not.
 
 A template declares the page facts it needs (``requires``); a page that lacks
 one of them never selects that template. That is what keeps the content
@@ -49,6 +52,7 @@ from pathlib import Path
 import avatars
 
 DATA_DIR = Path(__file__).resolve().parent / "data" / "comments"
+VOICE_DIR = Path(__file__).resolve().parent / "voice"
 WORLD_PATH = DATA_DIR.parent / "world.json"
 REALM = "Moonbrook"
 # The archive's own "now": a fixed instant, so "2 hours ago" is an offset from a
@@ -91,6 +95,11 @@ def world():
     return json.loads(WORLD_PATH.read_text(encoding="utf-8"))
 
 
+def lexicon():
+    """The vernacular a person of one class and band types, from `voice/`."""
+    return json.loads((VOICE_DIR / "lexicon.json").read_text(encoding="utf-8"))
+
+
 def binding_token(bonding, model=None):
     """The world model's token for an item's binding phrase.
 
@@ -114,6 +123,7 @@ def templates(page_kind):
     """The templates for one page kind, validated against their own requires."""
     data = _load(page_kind + ".json")
     model = world()
+    vocab = lexicon()
     institution_ids = set(model.get("institutions") or {})
     binding_tokens = set((model.get("bindings") or {}).values())
     for entry in data["templates"]:
@@ -137,6 +147,11 @@ def templates(page_kind):
         if set(voice.get("bands") or ()) - set(BANDS):
             raise ValueError(
                 f"comment template {entry['id']!r} names an unknown level band")
+        absent = set(voice.get("classes") or ()) - set(vocab["classes"])
+        if absent:
+            raise ValueError(
+                f"comment template {entry['id']!r} names class(es) "
+                f"{sorted(absent)} that voice/lexicon.json does not carry")
         declared = entry.get("institutions")
         if declared is not None:
             if not isinstance(declared, list) or set(declared) - institution_ids:
@@ -183,7 +198,7 @@ def eligible(page_kind, facts):
             and _world_matches(entry, facts, model)]
 
 
-def _band(level):
+def band(level):
     if level < 45:
         return "low"
     if level < 55:
@@ -196,7 +211,7 @@ def _voice_matches(entry, member):
     voice = entry.get("voice") or {}
     if "classes" in voice and member["class"] not in voice["classes"]:
         return False
-    if "bands" in voice and _band(member["level"]) not in voice["bands"]:
+    if "bands" in voice and band(member["level"]) not in voice["bands"]:
         return False
     if "factions" in voice and member["faction"] not in voice["factions"]:
         return False
@@ -210,6 +225,32 @@ def _shuffled(members, kind, page_id):
         choice = _number(kind, page_id, "cast", position) % (position + 1)
         order[position], order[choice] = order[choice], order[position]
     return [members[index] for index in order]
+
+
+def _draw(order, count):
+    """The page's first `count` commenters, a different class wherever possible.
+
+    The roster has six classes at the top of the level range and nine below it,
+    so a page can almost always say three things in three voices. The stable
+    shuffle still decides which person speaks first and which class turns up
+    next; the second pass only fills the block when a page's roster is narrow
+    enough that distinct classes run out.
+    """
+    chosen, seen = [], set()
+    for member in order:
+        if len(chosen) == count:
+            break
+        if member["class"] not in seen:
+            chosen.append(member)
+            seen.add(member["class"])
+    taken = {member["id"] for member in chosen}
+    for member in order:
+        if len(chosen) == count:
+            break
+        if member["id"] not in taken:
+            chosen.append(member)
+            taken.add(member["id"])
+    return chosen
 
 
 def _age_label(minutes):
@@ -265,6 +306,13 @@ def _body(kind, page_id, index, facts, eligible, used, prefer=False):
                  if set(_PLACEHOLDER.findall(entry["text"]))
                  & _SOURCE_FACTS]
         candidates = named or eligible
+    # "Filtered to the person first": a line written for this class beats a
+    # line written for anyone, and the page's named-source sentence keeps its
+    # privilege because it is chosen above.
+    voiced = [entry for entry in candidates
+              if (entry.get("voice") or {}).get("classes")]
+    if voiced:
+        candidates = voiced
     order = sorted(
         range(len(candidates)),
         key=lambda position: _number(kind, page_id, "template", position))
@@ -301,10 +349,11 @@ def block(page_kind, page_id, facts, floor=None):
         return None
     order = _shuffled(roster, page_kind, page_id)
     count = min(_count(page_kind, page_id), len(order))
+    drawn = _draw(order, count)
     used = set()
     own_by_member = [
         [entry for entry in eligible_templates if _voice_matches(entry, member)]
-        for member in order[:count]
+        for member in drawn
     ]
     # The earliest commenter who can cite a named source opens the thread.
     prefer_index = next(
@@ -315,7 +364,7 @@ def block(page_kind, page_id, facts, floor=None):
     )
     items = []
     for index in range(count):
-        member = order[index]
+        member = drawn[index]
         local = dict(facts)
         local["level"] = member["level"]
         minutes = _AGES[index % len(_AGES)] + _number(
