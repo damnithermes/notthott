@@ -17,6 +17,9 @@ intro = "A site that guesses is less useful than one that says it does not know,
 not_yet_title = "Capabilities that are not built yet"
 not_yet_intro = "Read from wow-site/CAPABILITIES.md when the page is drawn, so this list cannot drift from the capability matrix. Each row names the reason it is not answered and the card that will build it. A row disappears from here the moment it ships a route, because the matrix says shipped and testing/capability_gate.py proves the route answers."
 
+freshness_title = "The auction book, right now"
+freshness_intro = "The market screens price one house's snapshot and refuse rather than present an old one as current. A dependency past the bound its screen is judged by is named here while it lasts, with the age counted when this page was drawn; the line leaves the page as soon as the engine reads the book fresh again."
+
 closing_title = "How a gap stops being a gap"
 closing = "A gap is closed by a card that builds the surface and a gate that proves it, in the same change: the matrix row flips from not-yet to shipped, the route answers its schema, and the row leaves this page. Until that lands, the honest sentence is the one above."
 
@@ -69,7 +72,7 @@ sources = [
 id = "market"
 title = "The auction book is one house, and the prices are dated"
 paragraphs = [
-  "Every market screen prices one house from the server's settings, so a visitor never chooses a house and a stale snapshot is refused rather than presented as current. Vendor prices are dated, never aged by the page: a price file with no observation time is refused by name, and a book older than the bound is a refusal too. Vendor stock is finite, so a flip is a lead to confirm and not a holding.",
+  "Every market screen prices one house from the server's settings, so a visitor never chooses a house and a stale snapshot is refused rather than presented as current. While that lasts, this page names the dependency, its snapshot id, its age and the command that refreshes it, so a reader who arrives here learns what to fix instead of finding out by clicking a screen. Vendor prices are dated, never aged by the page: a price file with no observation time is refused by name, and a book older than the bound is a refusal too. Vendor stock is finite, so a flip is a lead to confirm and not a holding.",
   "An empty flip scan says the filter found nothing, not that the book holds no mispricing, and the page prints the filter beside the result so the two cannot be confused.",
 ]
 sources = [
