@@ -191,7 +191,15 @@ def commits(repo: Path, older: str, newer: str) -> list[dict]:
 
 
 def rows_for(repo: Path, older: str, newer: str, pulls: dict[int, dict]) -> list[dict]:
-    """The PRs a range adds, in log order, each with the card id its body names."""
+    """The PRs a range adds, in log order, each with the card id its body names.
+
+    Two bodies can name a card and they are not always the same document: a PR
+    body edited after the merge carries the card, and a squash commit body keeps
+    the text as it was at the merge. Either one naming a card is evidence about
+    that PR, so the id is taken from the PR record first and the commit body
+    second — taking only the first lost a card id on two of the PRs measured
+    when this was written (#82 and #100 have it only in the commit).
+    """
     rows = []
     for commit in commits(repo, older, newer):
         match = PR_SUBJECT.search(commit["subject"])
@@ -200,12 +208,15 @@ def rows_for(repo: Path, older: str, newer: str, pulls: dict[int, dict]) -> list
         number = int(match.group(1))
         title = PR_SUBJECT.sub("", commit["subject"]).strip()
         pull = pulls.get(number) or {}
-        body = pull.get("body") or commit["body"]
         if pull.get("title"):
             title = str(pull["title"]).strip()
-        card = CARD_ID.search(body or "")
-        rows.append({"pr": number, "title": title,
-                     "card": card.group(0) if card else "",
+        card = ""
+        for body in (pull.get("body") or "", commit["body"] or ""):
+            found = CARD_ID.search(body)
+            if found:
+                card = found.group(0)
+                break
+        rows.append({"pr": number, "title": title, "card": card,
                      "sha": commit["sha"]})
     return rows
 
@@ -406,16 +417,17 @@ def check_page(repo: Path, live: Path, notes: Path) -> list[str]:
     for number in set(dropped) - dropped_numbers:
         problems.append(f"PR #{number} is printed as dropped and did not leave the build")
 
-    # A card id the body names must be the one printed; a body that names none must
-    # print an em dash. Read from git, so this half never needs a token.
+    # A card id a commit body names must appear on the page. The check reads the
+    # commit bodies, which are in git, so this half needs no token; the PR body
+    # can only add a card the commit lacks, never remove one.
     body_cards = {row["pr"]: row["card"] for row in expected}
     printed = page_rows(text)
     for number, row in {**recorded, **dropped}.items():
         want = row.get("card") or "—"
         body = body_cards.get(number)
-        if body is not None and (body or "—") != want:
-            problems.append(f"PR #{number} names card {body or '—'} in its body and "
-                            f"{want} on the page")
+        if body and want == "—":
+            problems.append(f"PR #{number} names card {body} in its commit body and "
+                            f"— on the page")
         if number not in printed:
             problems.append(f"PR #{number} is recorded and its row is missing from the table")
         elif printed[number] != want:
@@ -642,7 +654,22 @@ def self_test() -> int:
             passed += 1
         notes.write_text(original)
 
-        # 6. No deploy checkout: named, not guessed at.
+        # 6. The two bodies are joined, and neither one alone is enough: a PR body
+        #    edited after the merge names a card the squash commit lacks, and a
+        #    squash commit body names one the PR record came back without (that is
+        #    what #82 and #100 looked like when this was written).
+        commit_only = rows_for(repo, case["first"], case["second"],
+                              {11: {"body": "no card in this body"}})
+        body_only = rows_for(repo, case["first"], case["second"],
+                            {11: {"body": "Card: t_cccccccc"}})
+        if [row["card"] for row in commit_only] != ["t_0ab81c74"]:
+            failures.append(f"union: a card only the commit body names was lost: {commit_only}")
+        elif [row["card"] for row in body_only] != ["t_cccccccc"]:
+            failures.append(f"union: a card only the PR body names was lost: {body_only}")
+        else:
+            passed += 1
+
+        # 7. No deploy checkout: named, not guessed at.
         try:
             promote(repo, base / "absent", "origin/main", "--tip", None, notes)
             failures.append("no live: a promotion with no deploy checkout was made")
