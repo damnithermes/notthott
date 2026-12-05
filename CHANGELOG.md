@@ -13,6 +13,36 @@ that made this tree public at all.
 
 ### Added
 
+- **The census: one implementation, two entry points.** `testing/census.py`
+  imports the checks the gates already own (`site_gates`, `numbers_gate`,
+  `issue_links`, `link_gate`, `refusal_census`, `data_census`) instead of
+  copying a rule. `--tree` runs the deterministic half; `--live URL` reads the
+  running site. It files one issue per fingerprint
+  (`sha256(check + "\x00" + subject)[:16]`, never the message text), closes an
+  issue only after the fingerprint is absent from two consecutive healthy runs,
+  and creates at most three cards a day with `--idempotency-key census:<fp>`.
+  An unreachable site is one finding, suppresses every live check and disables
+  closing. `link_gate` failures now carry a `.subject` so the fingerprint is
+  never parsed back out of prose, and its probes accept the LAN host the
+  operator serves. The hourly no-agent job runs
+  `~/.hermes/scripts/notthott_census.py`, whose only job is to call the census:
+  the URL and the policy live in `testing/census.toml`.
+
+- **A map that does not cover the build says so.** `testing/mapping_gate.py`
+  sweeps every fixed table a renderer looks a datum up in — item quality, source
+  kind, NPC class, faction side, objective kind, the client's `$X` tokens, the
+  timeline's ledger tables and the roadmap's states — against the pinned build's
+  recorded values, and fails for each value present in the data and absent from
+  its map. The values are recorded into `testing/fixtures/map-coverage/build.json`
+  so CI sweeps the same set without the databases; `--verify` refuses a stale
+  recording. Two exemptions are declared with their counts, and only two: the
+  KB's synthesized `source_id = 0` world-drop rows (582 uncovered
+  `"N creatures"` classes over 4,002 rows), proved by rendering — the item page
+  must not draw the value and must still name the aggregate, and
+  `search.npc_items(kb, 0, "drop")` must stay empty, so removing either
+  exclusion is red — and NULL `friendly_to`, an optional column the page omits.
+  An uncovered item quality is allowed only on a nameless row; a named one would
+  paint as the neighbouring `common` tier.
 - **One build id, or a named refusal.** `testing/provenance_gate.py` reads
   `meta.build` from `client_items.sqlite3` as the one authority and refuses a
   tree where the `client-tables/<build>/` directory, the icon cache or a build
@@ -59,6 +89,15 @@ that made this tree public at all.
 
 ### Fixed
 
+- **An unknown client token is no longer stripped to its tail.** Quest 1's
+  `$Tpunk;` rendered as "punk;", a fragment of the client's own markup drawn as
+  content, and `$g his:her;` rendered as "you his:her;" on 83 quest instances.
+  The whole `$T…;` construct is now removed, `$g male:female;` draws both of the
+  client's words ("his/her") instead of picking one, and a token with no handler
+  is left verbatim rather than mapped to a neighbour. `mapping_gate.py`'s
+  `$X…;` sweep is what holds the corpus: a token with no handler is
+  `token-uncovered`, and a handled token that leaves its argument is
+  `token-tail`.
 - **An absence is a phrase from the registry, not a local string.** The item
   chip said "no known source" on 11,690 live items while the same page carried
   an "unverified — a coverage gap" notice; a missing quest reward effect

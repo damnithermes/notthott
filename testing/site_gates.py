@@ -240,6 +240,13 @@ What this refuses:
                      absence of a tier, not tier 1 (t_a24dd080)
   imports            wow-site imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
+  mapping-coverage   every fixed map a renderer looks a datum up in covers the
+                     pinned build's values, or a declared exemption proves the
+                     row is never drawn and the renderer still excludes it: an
+                     uncovered quality on a named row, a client `$X…;` token
+                     stripped to its argument, a ledger table or roadmap state
+                     with no name, and an exemption whose count moved each turn
+                     it red
   unavailable        a missing read model is a 503, not a traceback
   doc-canary-count   the docs that document these two gates — the three
                      wow-site docs and capability_gate's own docstring — quote
@@ -7278,6 +7285,29 @@ def case_numbers(ctx):
               f"{where}: {detail}{more}")
 
 
+def case_mapping_coverage(ctx):
+    """Every fixed map covers the pinned build, and an exemption is proved.
+
+    `testing/mapping_gate.py` owns the sweep, the two declared exemptions, the
+    quality shield and the client `$X…;` token check; this case is the wiring,
+    so a run of the site's own gate — and the census over it — sees the
+    finding. A failure names the rule, the map and the value, in that order.
+    """
+    testing_dir = str(ROOT / "testing")
+    sys.path.insert(0, testing_dir)
+    try:
+        import mapping_gate  # noqa: E402
+    finally:
+        sys.path.remove(testing_dir)
+    findings = mapping_gate.check(ctx)
+    if findings:
+        rule, subject, detail = findings[0]
+        more = (f" (+{len(findings) - 1} more finding(s))"
+                if len(findings) > 1 else "")
+        _fail("mapping-coverage", f"{rule} — every map covers the build",
+              f"{subject}: {detail}{more}")
+
+
 CASES = (
     ("search-join", case_search_join),
     ("search-trap", case_search_trap),
@@ -7357,6 +7387,7 @@ CASES = (
     ("availability-badge", case_availability_badge),
     ("receipt-line", case_receipt_line),
     ("numbers", case_numbers),
+    ("mapping-coverage", case_mapping_coverage),
     ("http-smoke", case_http_smoke),
     ("unavailable", case_unavailable),
     ("imports", case_imports),
@@ -7546,27 +7577,51 @@ def write_golden(ctx):
     return 0
 
 
-def run_cases(ctx, only):
+def case_results(ctx, only):
+    """One record per case: the same run `run_cases` prints, as data.
+
+    `testing/census.py` is the second entry point into these checks, so it reads
+    this list instead of re-running anything its own way. The case name is the
+    stable subject a census fingerprint is built from.
+    """
     selected = {name.strip() for name in only.split(",") if name.strip()}
-    failures = 0
+    records = []
     for name, function in CASES:
         if selected and name not in selected:
             continue
         try:
             function(ctx)
         except CaseFailure as failure:
-            failures += 1
-            print(f"FAIL {failure.case}")
-            print(f"  expected: {failure.expected}")
-            print(f"  got:      {failure.got}")
-            if failure.artifact:
-                print(f"  artifact: {failure.artifact}")
+            records.append({"case": failure.case, "outcome": "fail",
+                            "expected": str(failure.expected),
+                            "got": str(failure.got),
+                            "artifact": failure.artifact, "traceback": ""})
         except Exception:
-            failures += 1
-            print(f"FAIL {name} (unexpected exception)")
-            traceback.print_exc()
+            records.append({"case": name, "outcome": "error", "expected": "",
+                            "got": "unexpected exception", "artifact": None,
+                            "traceback": traceback.format_exc()})
         else:
-            print(f"PASS {name}")
+            records.append({"case": name, "outcome": "pass", "expected": "",
+                            "got": "", "artifact": None, "traceback": ""})
+    return records
+
+
+def run_cases(ctx, only):
+    failures = 0
+    for result in case_results(ctx, only):
+        if result["outcome"] == "pass":
+            print(f"PASS {result['case']}")
+            continue
+        failures += 1
+        if result["outcome"] == "error":
+            print(f"FAIL {result['case']} (unexpected exception)")
+            print(result["traceback"], end="")
+            continue
+        print(f"FAIL {result['case']}")
+        print(f"  expected: {result['expected']}")
+        print(f"  got:      {result['got']}")
+        if result["artifact"]:
+            print(f"  artifact: {result['artifact']}")
     return failures
 
 

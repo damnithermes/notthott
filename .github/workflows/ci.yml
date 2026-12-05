@@ -167,6 +167,15 @@ jobs:
           python testing/refusal_census.py --self-test
           python testing/refusal_census.py
 
+      # The census is the enforcement half, not a gate: it files one issue per
+      # fingerprint, closes after two consecutive healthy runs, and creates at
+      # most three cards a day. It blocks nothing, so CI runs only its canaries
+      # — a reworded finding that keeps its fingerprint, one clean run that
+      # closes nothing, an outage that breaks the close pair, the card cap, and
+      # a fixture run that cannot close the live site's issues.
+      - name: "Census: deduped issues, two-run close, capped cards"
+        run: python testing/census.py --self-test
+
       # One vocabulary for every absence. Eleven phrasings for "this site does
       # not know" is why each missing-value bug had to be found by hand: no
       # single place owned the words. `wow-site/absence.py` is that place and
@@ -286,6 +295,22 @@ jobs:
         run: |
           python testing/numbers_gate.py --self-test
           python testing/numbers_gate.py
+
+      # Every fixed table a renderer looks a datum up in is swept against the
+      # pinned build's recorded values (`testing/fixtures/map-coverage/build.json`).
+      # Two exemptions are declared with their row counts and nothing else is:
+      # the KB's synthesized `source_id = 0` world-drop rows, which both
+      # renderers drop (the item page must still name the aggregate, and the NPC
+      # lookup must stay empty), and NULL `friendly_to`. The self-test plants a
+      # named NULL-quality row, an unlisted source kind, an exempt value on a
+      # drawn row, a moved exemption count, each removed exclusion, the two
+      # client-token defects, a ledger table and a roadmap state with no name;
+      # each must go red, so a sweep that stops looking cannot pass.
+      # `site_gates.py`'s `mapping-coverage` case runs it too.
+      - name: "Maps: every fixed table covers the build or names the gap"
+        run: |
+          python testing/mapping_gate.py --self-test
+          python testing/mapping_gate.py
 
       # The claim every page repeats: there is no model anywhere in the loop.
       # `site_gates.py`'s `imports` case proves nothing installed is imported,
