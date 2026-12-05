@@ -54,7 +54,9 @@ jobs:
           python3 -V
 
       - name: Importer mutation suite
-        run: python testing/import_stress.py
+        run: |
+          python testing/import_stress.py --self-test
+          python testing/import_stress.py
 
       # The addon ships to players, so its manifest is a gate, not a convention.
       # The TOC decides what loads; a file that exists but is not listed is dead
@@ -133,6 +135,18 @@ jobs:
         run: |
           python testing/docs_gate.py --self-test
           python testing/docs_gate.py
+
+      # The data census. docs/data.md is the operator loop: every dependency the
+      # site reads, its refresh command and its bound. The gate resolves each row
+      # through the module the site reads it through, then refuses a doc row the
+      # code does not read, a dependency the doc forgets, a bound that drifted
+      # from the reader or a refresh command that is no longer the manifest's.
+      # The data trees are gitignored, so live rows report a skip here and the
+      # manifest/doc agreement is what this step actually proves.
+      - name: "Data: the census matches the doc"
+        run: |
+          python testing/data_census.py --self-test
+          python testing/data_census.py --check-doc
 
       # The roadmap projection. docs/roadmap.md names capabilities and says what
       # is not being done; the matrix says which of those shipped and which card
@@ -246,6 +260,25 @@ jobs:
       # merge and print the evidence line the card contract asks for.
       - name: "Merging: prove a green head, then merge"
         run: python testing/merge_pr.py --self-test
+
+      # The changelog is assembled, not contended. A fragment is the entry a
+      # card writes, so this step proves the parser accepts the fragments in the
+      # tree and that the assembled file still carries `## [Unreleased]`. The
+      # self-test plants an unknown category and a missing section first, so a
+      # gate that has stopped reading cannot pass by finding nothing.
+      - name: "Changelog: fragments parse, the assembled file keeps Unreleased"
+        run: |
+          python testing/changelog.py --self-test
+          python testing/changelog.py --check
+
+      # The lander is the serialised integrator. Its canaries drive the real
+      # tick through fake `gh` views: oldest first, a red or conflicting head
+      # skipped and named, BEHIND updated then merged, the update cap, a held
+      # lock that no-ops, a released lock, and a gh failure named instead of a
+      # traceback. A second merge path would make these cases prove nothing, so
+      # the merge call is `merge_pr.merge` itself.
+      - name: "Landing: one lane, oldest first, every skip named"
+        run: python testing/land.py --self-test
 
       # The stress suite replays a pinned snapshot and a pinned recipe index
       # through the real report CLI: two runs must be byte-identical, every

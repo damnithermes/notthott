@@ -156,9 +156,26 @@ def _client_detail(build):
     return f"game client build {build}" if build else "game client (build unrecorded)"
 
 
+def _auction_freshness(document):
+    """The snapshot's freshness block, wherever the schema carries it.
+
+    Four auction schemas carry the same block in three different places: an
+    `as_of` map (the report), `snapshot.freshness` (the plan and the flips
+    screen), and a top-level `freshness` (flip-scan and professions). Two
+    readers used to reach for it separately, so the footer printed "snapshot
+    time unrecorded" on a page whose own body quoted the stamp. One reader, so a
+    page cannot disagree with the page beside it.
+    """
+    for candidate in (document.get("as_of"),
+                      (document.get("snapshot") or {}).get("freshness"),
+                      document.get("freshness")):
+        if isinstance(candidate, dict) and candidate.get("retrieved_at"):
+            return candidate
+    return {}
+
+
 def _auction_detail(document):
-    freshness = (document.get("as_of")
-                 or (document.get("snapshot") or {}).get("freshness") or {})
+    freshness = _auction_freshness(document)
     retrieved = freshness.get("retrieved_at") or ""
     parts = [f"auction snapshot {retrieved}" if retrieved
              else "auction snapshot time unrecorded"]
@@ -466,13 +483,33 @@ TOOLTIP_STAT_LIMIT = 8
 
 
 def quality_name(value, fallback=None):
+    """The client's word for a tier, or "" when it recorded none.
+
+    `fallback` is a name another column already holds (the KB's own
+    `quality_name`), which is a recorded fact and wins. A bool is not a tier:
+    `True == 1` in Python, so without the guard an export that carried a
+    boolean in this column would be worded "Common".
+    """
+    if isinstance(value, bool):
+        return fallback or ""
     if fallback:
         return fallback
     return search.QUALITY_NAMES.get(value, "")
 
 
 def quality_class(value):
-    return QUALITY_CLASS.get(value, "common")
+    """The tier's class name, or "" when the client recorded no tier.
+
+    The nine states are not nine tiers. 0-7 are the client's own quality
+    values; anything else — `None` from a row that never carried the column, or
+    a value past the client's range — is "not recorded", and it answers with an
+    empty class. Painting it as `common` said the client had called the item
+    common, which is the same false claim as painting legendary epic
+    (t_fca78319, t_a24dd080).
+    """
+    if isinstance(value, bool):
+        return ""
+    return QUALITY_CLASS.get(value, "")
 
 
 def money(copper):
@@ -1146,6 +1183,16 @@ def item_page(document):
         _item_card(item, compact=False, icon=_item_icon(client),
                    availability=_availability(sources)),
     ]
+    # The item's own description. `items.description` is populated on 4,875
+    # live rows — 232454's "Proof of assisting the Shadowtooth Emissary" is the
+    # one that noticed — and the item branch drew none of it while the spell and
+    # quest pages have always drawn theirs. A row without one keeps no block:
+    # most items never had a description, so an absent one is not a missing
+    # fact and a page-sized placeholder would be noise.
+    description = (item.get("description") or "").strip()
+    if description:
+        blocks.append({"kind": "prose", "title": "Description",
+                       "text": description})
     if client is not None:
         for block in _client_blocks(item, client):
             block["tier"] = "client"
@@ -2205,7 +2252,7 @@ def auction_plan_page(document):
             "subhead": _auction_player_line(scope),
         },
         _search_block(""),
-        {"kind": "notice", "text": _auction_age_notice(snapshot.get("freshness") or {})},
+        {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
         {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
     ]
@@ -2279,7 +2326,7 @@ def auction_report_page(document):
         {"kind": "prose", "title": "Verdict", "text": _report_verdict_text(headline)},
         # The report's own `as_of`, not the plan's snapshot block: a reader
         # asking for the report gets the age the report stands behind.
-        {"kind": "notice", "text": _auction_age_notice(document.get("as_of") or {})},
+        {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
         {
             "kind": "section",
             "title": "Headline numbers",
@@ -2415,7 +2462,7 @@ def auction_flips_page(document):
         },
         _search_block(""),
         {"kind": "notice",
-         "text": _auction_age_notice((document.get("snapshot") or {}).get("freshness") or {})},
+         "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
         {"kind": "prose", "title": "What a margin is", "text": FLIP_HOW},
         {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
@@ -2469,7 +2516,7 @@ def auction_flip_scan_page(document):
             "subhead": _auction_market_line(scope) or "Market unrecorded",
         },
         _search_block(""),
-        {"kind": "notice", "text": _auction_age_notice(document.get("freshness") or {})},
+        {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "prose", "title": "What the scan calls a flip",
          "text": _flip_scan_how(floor)},
         {"kind": "prose", "title": "One market, one book", "text": BOOK_CAVEAT},
@@ -2535,7 +2582,7 @@ def auction_vendor_watch_page(document):
             "subhead": _auction_market_line(scope) or "Market unrecorded",
         },
         _search_block(""),
-        {"kind": "notice", "text": _auction_age_notice(document.get("freshness") or {})},
+        {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "notice", "text": vendor_line},
         {"kind": "prose", "title": "What the watch calls a flip",
          "text": _vendor_how(limits)},
@@ -2620,7 +2667,7 @@ def auction_professions_page(document):
             "subhead": _auction_market_line(scope) or "Market unrecorded",
         },
         _search_block(""),
-        {"kind": "notice", "text": _auction_age_notice(document.get("freshness") or {})},
+        {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "prose", "title": "What this page refuses to rank",
          "text": PROFESSIONS_REFUSAL},
         {"kind": "prose", "title": "What the ranking measures",
@@ -3110,8 +3157,8 @@ def gaps_content(path=None):
     source = Path(path) if path is not None else GAPS_CONTENT
     content = tomllib.loads(source.read_text(encoding="utf-8"))
     for key in ("title", "heading", "subhead", "intro_title", "intro",
-                "not_yet_title", "not_yet_intro", "closing_title", "closing",
-                "sections"):
+                "not_yet_title", "not_yet_intro", "freshness_title",
+                "freshness_intro", "closing_title", "closing", "sections"):
         if key not in content:
             raise KeyError(f"gaps content is missing {key!r}: {source}")
     sections = content["sections"]
@@ -3188,13 +3235,34 @@ def gaps_page(document):
     instead of drawing an empty list, because an empty list of gaps reads as
     "there are none". The written sections are `content/gaps.toml`, and their
     `sources` are checked against the checkout by `testing/site_gates.py`.
+
+    The freshness half is the auction engine's own read, handed in by the server
+    as `document["freshness"]`: one line per stale dependency (source, snapshot
+    id, live age, refresh command), nothing when the book is inside its bound,
+    and a named absence when the engine cannot be read. The line is drawn here
+    and nowhere else, so the census' `gaps-freshness` check and a visitor read
+    the same sentence.
     """
     content = gaps_content()
+    freshness = (document or {}).get("freshness") or {}
+    stale = freshness.get("stale") or []
+    absent = str(freshness.get("absent") or "")
     blocks: list[dict] = [
         {"kind": "page", "title": content["title"],
          "heading": content["heading"], "subhead": content["subhead"]},
     ]
     blocks.extend(_prose_blocks(content["intro_title"], [content["intro"]]))
+    if stale or absent:
+        blocks.extend(_prose_blocks(content["freshness_title"],
+                                    [content["freshness_intro"]]))
+    for dependency in stale:
+        blocks.append({"kind": "notice", "text": (
+            f"{dependency['source']} snapshot {dependency['stamp']} is "
+            f"{dependency['age_min']} min old, past the {dependency['bound_min']} "
+            f"min bound; run {dependency['command']} to refresh it.")})
+    if absent:
+        blocks.append({"kind": "notice",
+                       "text": f"{absence.phrase('no_data')}: {absent}."})
     blocks.append({"kind": "prose",
                    "text": _paragraph(content["not_yet_intro"])})
     try:

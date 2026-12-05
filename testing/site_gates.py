@@ -32,6 +32,14 @@ What this refuses:
                      rely on must still be produced, and a planted
                      `requires: ["item-nam"]` fails naming the template, the
                      key and the known keys
+  comments-world     a comment's container accepts the item's binding: every
+                     template's `institutions` are in `data/world.json`, the
+                     phrases a template names match its declaration, a template
+                     that assumes a transferable item declares bindings that
+                     exclude bop, every item template is satisfied by a real
+                     item, and the sweep over every named fixture item (plus one
+                     page per binding the fixture lacks) renders zero comments
+                     that place an item in a container refusing its binding
   item-sources       every stored source kind is named in SOURCE_SECTIONS, and
                      drops/vendors render in the contract's order even though
                      the fixture stores them out of order
@@ -50,6 +58,13 @@ What this refuses:
                      route serves cached PNG bytes, answers a named placeholder
                      for an id it lacks, and 404s anything that is not one icon;
                      the exporter's resolved/unresolved counts add up
+  item-description   the item page draws `items.description`: a stored sentence
+                     reaches the page verbatim under a Description heading,
+                     markup in one is escaped instead of becoming an element, a
+                     trailing CRLF is stripped, a row with no description draws
+                     no block (no class of item is suppressed), and the live
+                     build's every described row — 232454's redemption text
+                     included — carries its own words
   unknown-source-kind an unlisted source kind is named on the page instead of
                      a false "no source recorded" notice
   absence-contract   a fact column names its absence and an optional detail
@@ -240,6 +255,11 @@ What this refuses:
                      no tooltip rule selects two quality classes at once, and the
                      theme's --legendary is not --epic — a colour is the tier's
                      only channel, so a shared one is a false claim
+  quality-paint      the value side of quality-colours: 0-7 wear their class and
+                     their word on every renderer, and a quality the client did
+                     not record wears neither — no `q-` class, no tier name, an
+                     honest empty data-quality — because "unrecorded" is the
+                     absence of a tier, not tier 1 (t_a24dd080)
   imports            wow-site imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
   mapping-coverage   every fixed map a renderer looks a datum up in covers the
@@ -254,6 +274,12 @@ What this refuses:
                      the document and the missing key, a database this host
                      cannot read keeps the read-model message, and every
                      committed document in the tree passes the same declaration
+  gaps-matrix-agreement a section of `/gaps` that names a capability states the
+                     state its `CAPABILITIES.md` row carries: the section
+                     declares the rows it is about, every declared row is named
+                     in its prose and agrees with `shipped` or `not-yet` plus
+                     the card id, and a route or schema id the section did not
+                     declare is refused
   doc-canary-count   the docs that document these two gates — the three
                      wow-site docs and capability_gate's own docstring — quote
                      the number their tool plants today when they quote one at
@@ -288,6 +314,7 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 import traceback
 import urllib.error
 import urllib.request
@@ -339,6 +366,18 @@ NO_ICON_ITEM = 19972
 # 258882 is a real 20c sale and a 1s 4c purchase.
 ZERO_PRICE_ITEM = 264908
 PAID_PRICE_ITEM = 258882
+# The description case. 232454 is the live row the reading pass found — quality
+# 7, "Emblem of the Wild Gods", whose redemption sentence no page drew — and
+# 215129 is the one live row whose description keeps a trailing CRLF.
+DESCRIPTION_ITEM = 232454
+DESCRIPTION_TEXT = ("Proof of assisting the Shadowtooth Emissary. Redeemable at "
+                    "the Rune Broker in capital cities.")
+# A stored description is the server's text, not markup: this one carries the
+# characters a page has to escape, in the shape live row 286274 has them.
+DESCRIPTION_MARKUP = ("<You sense the ringing of three tones in your head, the "
+                      "third barely audible under the others' din.>")
+# A fixture item with no description at all: the page must draw no block for it.
+NO_DESCRIPTION_ITEM = 11726
 PLAN_GOLDEN = "plan-canary.html"
 SET_GOLDEN = "set-1.html"
 # Set 1 is the live `db2_item_sets` row this host answers first
@@ -1231,6 +1270,233 @@ def case_comment_vocabulary(ctx):
               "no page_kind in any data/comments/*.json")
 
 
+# A binding the committed item fixture does not carry. `Quest item` is a real
+# phrase in the knowledge base (2,907 live rows) and the world model distinguishes
+# it from BoP and BoE, so the sweep would be blind to that half of the rule
+# without a page shaped like one.
+_QUEST_BINDING_ITEM = {
+    "item": {"id": 900001, "name": "Sealed Letter", "bonding": "Quest item",
+             "quality": 1, "quality_name": "Common", "item_level": 1,
+             "required_level": 1, "item_class": "Quest", "subclass": "Quest",
+             "slot": "Non-equippable"},
+    "sources": [],
+}
+
+
+def _load_world(module_dir):
+    """`data/world.json`, validated as the vocabulary every template reads."""
+    path = Path(module_dir) / "data" / "world.json"
+    if not path.is_file():
+        _fail("comments-world", "data/world.json describes the era and its containers",
+              "the world model is missing")
+    try:
+        model = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        _fail("comments-world", f"{_display(path)} is JSON", str(exc))
+    if not str(model.get("era") or "").strip():
+        _fail("comments-world", "data/world.json names its era", "era is empty")
+    bindings = model.get("bindings")
+    if not isinstance(bindings, dict) or not bindings:
+        _fail("comments-world", "data/world.json maps binding phrases to tokens",
+              "bindings is not a non-empty object")
+    tokens = set(bindings.values())
+    if len(tokens) < 2 or any(not isinstance(token, str) or not token
+                              for token in tokens):
+        _fail("comments-world", "every binding phrase maps to a named token",
+              f"tokens: {sorted(map(str, tokens))}")
+    institutions = model.get("institutions")
+    if not isinstance(institutions, dict) or not institutions:
+        _fail("comments-world", "data/world.json lists the era's containers",
+              "institutions is not a non-empty object")
+    for name, spec in sorted(institutions.items()):
+        accepts = (spec or {}).get("accepts")
+        if not isinstance(accepts, list) or not accepts:
+            _fail("comments-world", f"container {name!r} names what it accepts",
+                  repr(accepts))
+        unknown = sorted(set(accepts) - tokens)
+        if unknown:
+            _fail("comments-world",
+                  f"container {name!r} accepts only binding tokens",
+                  f"unknown token(s) {unknown}")
+        words = (spec or {}).get("words")
+        if (not isinstance(words, list) or not words
+                or not all(isinstance(word, str) and word for word in words)):
+            _fail("comments-world", f"container {name!r} names the phrases a "
+                  "template may use", repr(words))
+    return model, tokens
+
+
+def _template_institution_static(template_files, model, tokens):
+    """Every static rule a template must satisfy, as named violations."""
+    institutions = model["institutions"]
+    violations = []
+    count = 0
+    for path in template_files:
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as exc:
+            _fail("comments-world", f"{_display(path)} is JSON", str(exc))
+        if not document.get("page_kind"):
+            continue
+        for entry in document.get("templates") or []:
+            count += 1
+            template_id = entry.get("id")
+            text = entry.get("text") or ""
+            declared = entry.get("institutions") or []
+            binds = entry.get("binds")
+            allowed = set(binds) if binds is not None else set(tokens)
+            if binds is not None:
+                unknown = sorted(set(binds) - tokens)
+                if unknown:
+                    violations.append(
+                        f"{template_id!r} has unknown binding(s) {unknown}")
+            if entry.get("assumes_transferable") and "bop" in allowed:
+                violations.append(
+                    f"{template_id!r} assumes a transferable item but its "
+                    f"bindings include bop")
+            for institution in declared:
+                if institution not in institutions:
+                    violations.append(
+                        f"{template_id!r} names {institution!r}, which "
+                        f"data/world.json does not have")
+                    continue
+                refused = sorted(allowed - set(institutions[institution]["accepts"]))
+                if refused:
+                    violations.append(
+                        f"{template_id!r} places items in {institution!r} but "
+                        f"allows binding(s) it refuses: {refused}")
+                if "bop" not in institutions[institution]["accepts"] and \
+                        not entry.get("assumes_transferable"):
+                    violations.append(
+                        f"{template_id!r} uses {institution!r}, a transfer "
+                        f"container, without `assumes_transferable`")
+            folded = text.casefold()
+            detected = {name for name, spec in institutions.items()
+                        if any(word.casefold() in folded for word in spec["words"])}
+            missing = sorted(detected - set(declared))
+            extra = sorted(set(declared) - detected)
+            if missing:
+                violations.append(
+                    f"{template_id!r} names {missing} without declaring "
+                    f"it in `institutions`")
+            if extra:
+                violations.append(
+                    f"{template_id!r} declares {extra} without naming it in "
+                    f"its text")
+    return count, violations
+
+
+def case_comments_world(ctx):
+    """A comment's containers are the era's, and they accept the item's binding.
+
+    `data/world.json` is the model the templates were missing: the era's binding
+    phrases, the containers that exist, and which bindings each will hold. A
+    template that names a container declares it; a template that assumes the item
+    can be handed on declares the bindings it is true for. The case reads the
+    template files as data first (so the current tree fails by name, not by a
+    stack trace), then sweeps `comments.for_item` over every named fixture item
+    plus one page per binding the fixture does not carry, and counts the rendered
+    comments it checked against every container's `accepts` list.
+
+    The file rules and the sweep prove different halves: a template can be
+    well-declared and still be selected for the wrong item if the generator stops
+    reading the declaration, so the planted `_world_matches` canary requires the
+    sweep to go red on a BoP item.
+    """
+    import comments  # noqa: E402  (the module under test, from `module_dir`)
+
+    model, tokens = _load_world(ctx.module_dir)
+    institutions = model["institutions"]
+    template_files = sorted((Path(ctx.module_dir) / "data" / "comments").glob("*.json"))
+    if not template_files:
+        _fail("comments-world", "data/comments carries templates", "no JSON files")
+    template_count, violations = _template_institution_static(
+        template_files, model, tokens)
+    if violations:
+        _fail("comments-world",
+              "every template names only containers the world model has, and "
+              "only bindings those containers accept",
+              "; ".join(violations))
+
+    connection = ctx.search.connect(ctx.read_db)
+    try:
+        item_ids = [row[0] for row in connection.execute(
+            "SELECT id FROM items WHERE name IS NOT NULL AND trim(name) <> '' "
+            "ORDER BY id")]
+        samples = [{"item": ctx.search.item(connection, item_id),
+                    "sources": ctx.search.item_sources(connection, item_id, connection)}
+                   for item_id in item_ids]
+    finally:
+        connection.close()
+    if not samples:
+        _fail("comments-world", "the fixture carries named items to sweep",
+              "no named rows")
+    samples.append(_QUEST_BINDING_ITEM)
+
+    covered = {comments.binding_token(document["item"].get("bonding"), model)
+               for document in samples}
+    blind = sorted(tokens - covered)
+    if blind:
+        _fail("comments-world", "the sweep covers every binding the world names",
+              f"{blind} never appears; those rules would be checked against nothing")
+
+    reachable = set()
+    conflicts = []
+    for document in samples:
+        item_id = document["item"].get("id")
+        token = comments.binding_token(document["item"].get("bonding"), model)
+        facts = comments.item_facts(document)
+        for entry in comments.eligible("item", facts):
+            reachable.add(entry["id"])
+            if entry.get("assumes_transferable") and token == "bop":
+                conflicts.append(
+                    f"template {entry['id']!r} assumes a transferable item but "
+                    f"was eligible for BoP item {item_id}")
+            for institution in entry.get("institutions") or []:
+                if token not in institutions[institution]["accepts"]:
+                    conflicts.append(
+                        f"template {entry['id']!r} places {token} item {item_id} "
+                        f"in {institution!r}, which refuses {token}")
+    if conflicts:
+        _fail("comments-world",
+              "no eligible template puts an item in a container that refuses "
+              "its binding", "; ".join(conflicts))
+
+    unreachable = sorted({entry["id"] for entry in comments.templates("item")}
+                         - reachable)
+    if unreachable:
+        _fail("comments-world",
+              "every item template is satisfied by at least one real item",
+              f"unreachable template(s): {unreachable}")
+
+    rendered = 0
+    rendered_conflicts = []
+    for document in samples:
+        item_id = document["item"].get("id")
+        token = comments.binding_token(document["item"].get("bonding"), model)
+        block = comments.for_item(document)
+        if not block:
+            continue
+        for comment in block["items"]:
+            rendered += 1
+            body = comment["body"].casefold()
+            for institution, spec in institutions.items():
+                if any(word.casefold() in body for word in spec["words"]):
+                    if token not in spec["accepts"]:
+                        rendered_conflicts.append(
+                            f"item {item_id} ({token}) rendered "
+                            f"{institution!r}: {comment['body']!r}")
+    if rendered_conflicts:
+        _fail("comments-world",
+              "no rendered comment places an item in a container that refuses "
+              "its binding", "; ".join(rendered_conflicts))
+    if rendered < 20:
+        _fail("comments-world", "the sweep renders the block on most items",
+              f"only {rendered} comments across {len(samples)} pages")
+    print(f"comments-world: {template_count} templates, {len(samples)} pages, "
+          f"{rendered} rendered comments, 0 container conflicts")
+
+
 def case_item_sources(ctx):
     def page(item_id):
         status, _, body, _ = ctx.server.respond(f"/item/{item_id}", {},
@@ -2052,6 +2318,118 @@ def _absence_item_type(ctx):
               "a type slot", str(live_subheads + live_metas))
     print(f"absence-contract: live build read — item {ABSENCE_ITEM_SUBCLASS} "
           "type slot")
+
+
+def case_item_description(ctx):
+    """An item's own description is drawn; a row without one draws no block.
+
+    `items.description` is populated on 4,875 live rows and the item branch read
+    none of them (docs/qa/2026-12-05-v0.9.md finding 11): 232454's redemption
+    sentence appeared nowhere on its page. No class of item is suppressed here —
+    every named row that carries a description gets the block — so the only
+    absence the page may draw is the row whose description is empty.
+
+    Three shapes on a copy of the fixture: a plain sentence reaches the page
+    verbatim, a sentence carrying markup reaches it escaped (a `<` in a stored
+    description is text, never an element) and a trailing CRLF is stripped, and
+    a row with no description draws no Description block at all. The live half
+    then reads every row the build holds a description for, because "the item
+    page draws descriptions" is a claim about the table, not about three ids.
+    """
+    def page(item_id, read_db):
+        status, text = _item_page_text(ctx, item_id, read_db)
+        if status != 200:
+            _fail("item-description", f"200 for item {item_id}", str(status))
+        return text
+
+    with tempfile.TemporaryDirectory(prefix="chat-gates-description-") as tmp:
+        read_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, read_db)
+        conn = sqlite3.connect(str(read_db))
+        try:
+            conn.execute("UPDATE items SET description = ? WHERE id = ?",
+                         (DESCRIPTION_TEXT, GOLDEN_ITEM))
+            # A stored description is the server's text, so markup in it is
+            # characters: the page must escape it, and the CRLF the world
+            # database keeps on one live row must not reach the HTML.
+            conn.execute("UPDATE items SET description = ? WHERE id = ?",
+                         (DESCRIPTION_MARKUP + "\r\n", ORDERING_ITEM))
+            conn.execute("UPDATE items SET description = NULL WHERE id = ?",
+                         (NO_DESCRIPTION_ITEM,))
+            conn.commit()
+        finally:
+            conn.close()
+
+        text = page(GOLDEN_ITEM, str(read_db))
+        if "<h2>Description</h2>" not in text:
+            _fail("item-description",
+                  f"item {GOLDEN_ITEM}'s page heads its description", text[:800])
+        if escape_text(DESCRIPTION_TEXT) not in text:
+            _fail("item-description",
+                  f"item {GOLDEN_ITEM}'s stored sentence on its page", text[:800])
+
+        text = page(ORDERING_ITEM, str(read_db))
+        if escape_text(DESCRIPTION_MARKUP) not in text:
+            _fail("item-description",
+                  f"item {ORDERING_ITEM}'s markup rendered as text", text[:800])
+        if "\r" in text:
+            _fail("item-description",
+                  "no carried CRLF in the page", repr(text[:400]))
+        if "<You sense" in text:
+            _fail("item-description",
+                  "no element built out of a stored description",
+                  "the description's own `<` became markup")
+
+        text = page(NO_DESCRIPTION_ITEM, str(read_db))
+        if "<h2>Description</h2>" in text:
+            _fail("item-description",
+                  f"no Description block on item {NO_DESCRIPTION_ITEM}, which "
+                  "has none", text[:800])
+
+    # 2. The live build: every row that carries a description draws it. The
+    #    renderer is given the row and no source rows — the source tables are
+    #    another case's question, and asking for them 4,875 times would make
+    #    this one about the query rather than about the description.
+    live = _absence_live_rows(ctx)
+    if live is None:
+        print("item-description: live build absent — pinned rows only")
+        return
+    read_db, kb_db = live
+    conn = ctx.search.connect(kb_db)
+    try:
+        columns = ", ".join(ctx.search.ITEM_COLUMNS)
+        rows = [dict(row) for row in conn.execute(
+            "SELECT " + columns + " FROM items "
+            "WHERE description IS NOT NULL AND trim(description) <> ''")]
+    finally:
+        conn.close()
+    if not rows:
+        _fail("item-description",
+              "the live build holds item rows with a description", "0 rows")
+    named = [row for row in rows if row.get("id") == DESCRIPTION_ITEM]
+    if not named:
+        _fail("item-description",
+              f"live item {DESCRIPTION_ITEM} still carries a description "
+              "(the pin moved)", "no such row")
+    dropped = []
+    for row in rows:
+        rendered = ctx.html.render(ctx.view.item_page({"item": row,
+                                                       "sources": []}))
+        if escape_text(str(row["description"]).strip()) not in rendered:
+            dropped.append(row["id"])
+    if dropped:
+        _fail("item-description",
+              f"all {len(rows)} described live items draw their own text",
+              f"{len(dropped)} dropped it, e.g. {dropped[:5]}")
+    # The route the finding used: the page a visitor gets, not just the view.
+    status, _content_type, body, _response = ctx.server.respond(
+        f"/item/{DESCRIPTION_ITEM}", {}, read_db, kb_db)
+    if status != 200 or "Shadowtooth Emissary" not in body.decode("utf-8"):
+        _fail("item-description",
+              f"live item {DESCRIPTION_ITEM} answers with its own text",
+              f"status {status}: {body.decode('utf-8')[:400]}")
+    print(f"item-description: {len(rows)} described live rows drawn, "
+          f"{DESCRIPTION_ITEM} served over the route")
 
 
 def case_unknown_source_kind(ctx):
@@ -3392,6 +3770,13 @@ def case_flip_scan_page(ctx):
                    "One market, one book"):
         if needle not in text:
             _fail("flip-scan-page", f"{needle!r} on the scan page", text[:1800])
+    # The data chip in the footer is the page's own freshness claim, and it
+    # reads the same block the notice above the table reads: "when read" is
+    # `_auction_detail`'s wording and appears nowhere else, so a footer that
+    # says "snapshot time unrecorded" over a body that quotes the stamp is red.
+    if "when read" not in text or "snapshot time unrecorded" in text:
+        _fail("flip-scan-page", "the footer carries the snapshot stamp it was read at",
+              text[-1200:])
     for leak in ("Traceback", "None"):
         if leak in text:
             _fail("flip-scan-page", f"no {leak!r} on the page", "the page leaked it")
@@ -3469,6 +3854,9 @@ def case_professions_page(ctx):
         if needle not in text:
             _fail("professions-page", f"{needle!r} on the professions page",
                   text[:1800])
+    if "when read" not in text or "snapshot time unrecorded" in text:
+        _fail("professions-page", "the footer carries the snapshot stamp it was read at",
+              text[-1200:])
     for leak in ("Traceback", "None"):
         if leak in text:
             _fail("professions-page", f"no {leak!r} on the page",
@@ -4390,6 +4778,177 @@ def case_quality_colours(ctx):
               "; ".join(problems))
 
 
+# ------------------------------------------------------------- quality paint
+
+# The ninth state: a quality value the client never recorded. `quality-colours`
+# owns the eight hues, this case owns which values may wear one. `True` is here
+# because `True == 1` in Python, so a boolean column value would otherwise be
+# painted — and worded — as tier 1.
+QUALITY_UNRECORDED = (None, "", 8, -1, 9, "3", True)
+QUALITY_WORD = re.compile(r"\b(?:Poor|Common|Uncommon|Rare|Epic|Legendary|"
+                          r"Artifact|Heirloom)\b")
+# A literal that spells a quality class: a quote, then the prefix inside it.
+# `f"q-{tier}"` and `"q-common"` both match; a prose `q-` in a comment, with no
+# quote around it, does not.
+QUALITY_CLASS_LITERAL = re.compile(r"""["'][^"'\n]*\bq-""")
+# The one file and function allowed to spell it.
+QUALITY_CLASS_OWNER = ("render/html.py", "def _quality_class(")
+
+
+def _tier_class_tokens(markup):
+    """The `q-` class tokens of every class attribute in the markup."""
+    tokens = []
+    for value in re.findall(r'class="([^"]*)"', markup):
+        tokens.extend(token for token in value.split()
+                      if token.startswith("q-"))
+    return tokens
+
+
+def _paint_tooltip(ctx, quality):
+    """The hover card for one quality value, through the two owners.
+
+    Built by `view.item_tooltip` and drawn by the one renderer, so the tier word
+    and the tier class are whichever those two produce — the seam the defect sat
+    on, not a hand-assembled block that could diverge from it.
+    """
+    blocks = ctx.view.item_tooltip(
+        {"item": {"name": "Mystery Shard", "quality": quality}})
+    return ctx.html.render(blocks, fragment=True)
+
+
+def _quality_surfaces(ctx, quality):
+    """[(surface, markup)] — every renderer that can paint a tier.
+
+    Four, all through `render`: the tooltip's name (where the defect was found),
+    a page's own title, a turn's title (the answer's page block) and a table
+    cell. The case asks the renderer instead of grepping today's source, so a
+    renderer that grows its own answer for a quality is caught when it is
+    written, not when someone remembers to look.
+    """
+    page = ctx.html.render([{"kind": "page", "title": "paint",
+                             "heading": "Mystery Shard", "quality": quality}])
+    title = re.search(r"<h1\b[^>]*>.*?</h1>", page, re.S)
+    if title is None:
+        _fail("quality-paint", "a page title for the paint harness", page[:200])
+    return (
+        ("tooltip", _paint_tooltip(ctx, quality)),
+        ("page-title", title.group(0)),
+        ("turn-title", ctx.html.render(
+            [{"kind": "turn", "line": "item 1",
+              "blocks": [{"kind": "page", "heading": "Mystery Shard",
+                          "quality": quality}]}], fragment=True)),
+        ("table-cell", ctx.html.render(
+            [{"kind": "section", "title": "Paint", "columns": ["Name"],
+              "rows": [[{"text": "Mystery Shard", "quality": quality}]]}],
+            fragment=True)),
+    )
+
+
+def _quality_class_literals(module_dir):
+    """Every source line that spells a quality class: [(file, line, text)]."""
+    hits = []
+    for path in sorted(Path(module_dir).rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        relative = path.relative_to(module_dir).as_posix()
+        for number, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), 1):
+            if QUALITY_CLASS_LITERAL.search(line):
+                hits.append((relative, number, line.strip()))
+    return hits
+
+
+def _quality_class_span(module_dir):
+    """(first, last) line of the class helper's body, or None when absent."""
+    path = Path(module_dir) / QUALITY_CLASS_OWNER[0]
+    lines = path.read_text(encoding="utf-8").splitlines()
+    start = None
+    for number, line in enumerate(lines, 1):
+        if line.startswith(QUALITY_CLASS_OWNER[1]):
+            start = number
+            continue
+        if start is not None and line.startswith("def "):
+            return start, number - 1
+    if start is not None:
+        return start, len(lines)
+    return None
+
+
+def _paint_quote(markup):
+    return ": " + markup.strip()[:240]
+
+
+def case_quality_paint(ctx):
+    """An unrecorded quality wears no tier — it is not a neighbour's tier.
+
+    `quality_class(None)` answered "common", so a row whose quality the client
+    never recorded was painted white with `q-common` beside it: the client's
+    tier 1, invented by the renderer. That is the legendary-purple bug with a
+    different trigger (t_fca78319, t_a24dd080), and the fix is the same shape:
+    the absence of a tier is not a tier.
+
+    Four claims: the helper answers "" for every value that is not 0-7; no
+    renderer paints a class or a tier word for one (the honest spelling of "not
+    recorded" is `data-quality=""`, no class at all); every 0-7 still paints
+    its own class and word, so this cannot be bought by deleting the tier; and
+    the one place a `q-` class is spelled is the helper, so a second renderer
+    cannot grow its own.
+    """
+    problems = []
+    # 1. The helper's own answer, for every value that is not a tier.
+    for value in QUALITY_UNRECORDED:
+        got = ctx.view.quality_class(value)
+        if got:
+            problems.append(f"quality_class({value!r}) is {got!r}, not ''")
+    # 2. No renderer paints a class or a tier word for one.
+    for value in QUALITY_UNRECORDED:
+        for surface, markup in _quality_surfaces(ctx, value):
+            classes = _tier_class_tokens(markup)
+            if classes:
+                problems.append(f"{surface} paints {', '.join(classes)} for "
+                                f"quality={value!r}" + _paint_quote(markup))
+            word = QUALITY_WORD.search(markup)
+            if word:
+                problems.append(f"{surface} calls quality={value!r} "
+                                f"{word.group(0)!r}" + _paint_quote(markup))
+    # 3. Every tier the client does record still paints its class and its word,
+    #    taken from the two tables that own them: the class order the sheets
+    #    paint (`QUALITY_TIERS`) and the words the client's values map to.
+    for value in range(len(QUALITY_TIERS)):
+        tier = QUALITY_TIERS[value]
+        word = ctx.search.QUALITY_NAMES[value]
+        for surface, markup in _quality_surfaces(ctx, value):
+            if f"q-{tier}" not in _tier_class_tokens(markup):
+                problems.append(
+                    f"{surface} does not paint q-{tier} for quality={value}"
+                    + _paint_quote(markup))
+        tooltip = _paint_tooltip(ctx, value)
+        for needle, what in ((f'data-quality="{word}"', "the tier name"),
+                             (f">{word}<", "the tier word in its own line")):
+            if needle not in tooltip:
+                problems.append(f"tooltip loses {what} {word!r} for "
+                                f"quality={value}" + _paint_quote(tooltip))
+    # 4. One owner for the class spelling, and no second one anywhere.
+    hits = _quality_class_literals(ctx.module_dir)
+    span = _quality_class_span(ctx.module_dir)
+    if not hits:
+        problems.append("no source spells a quality class at all, so this "
+                        "scan is blind")
+    for relative, number, line in hits:
+        inside = (span is not None and relative == QUALITY_CLASS_OWNER[0]
+                  and span[0] <= number <= span[1])
+        if not inside:
+            problems.append(f"{relative}:{number} spells a quality class "
+                            f"outside {QUALITY_CLASS_OWNER[0]}'s "
+                            f"{QUALITY_CLASS_OWNER[1]!r}: {line}")
+    if problems:
+        _fail("quality-paint",
+              "an unrecorded quality wears no tier class and no tier word "
+              "while 0-7 keep theirs, and the one class spelling lives in the "
+              "helper",
+              "; ".join(problems))
+
+
 # ---------------------------------------------------------------- roadmap
 
 ROADMAP_STATES = ("shipped", "building", "next", "considering")
@@ -4881,14 +5440,13 @@ def case_how_page(ctx):
         _fail("how-page", "the same bytes twice", "the page moved between reads")
 
 
-def _manifest_not_yet(ctx):
-    """[(capability, reason, card)] for every `not-yet` row, read from the file.
+def _manifest_rows(ctx):
+    """Every row of the capability matrix, as dicts, read from the file.
 
-    Read here rather than through `view.not_yet_rows()`: the page's claim is
-    that it draws the matrix, so asking the view what the matrix says proves
-    nothing — a view that drops a row would also drop it from the expectation.
-    The reason is the row's entry-point cell with its backticks and the leading
-    dash dropped, exactly as the page renders it.
+    The `not-yet` list and the gaps agreement case both read this, from
+    `CAPABILITIES.md` itself rather than from the view that draws it: a view
+    that dropped a row would also drop it from any expectation built through
+    the view.
     """
     header = ("capability", "module", "entry point", "schema id", "route", "status")
     rows, inside = [], False
@@ -4909,16 +5467,35 @@ def _manifest_not_yet(ctx):
             continue
         if len(cells) != 6:
             continue
-        capability, _module, entry, _schema, _route, status = cells
+        capability, module, entry, schema, route, status = cells
+        rows.append({"capability": capability, "module": module,
+                     "entry": entry, "schema": schema, "route": route,
+                     "status": status})
+    return rows
+
+
+def _manifest_not_yet(ctx):
+    """[(capability, reason, card)] for every `not-yet` row, read from the file.
+
+    Read here rather than through `view.not_yet_rows()`: the page's claim is
+    that it draws the matrix, so asking the view what the matrix says proves
+    nothing — a view that drops a row would also drop it from the expectation.
+    The reason is the row's entry-point cell with its backticks and the leading
+    dash dropped, exactly as the page renders it.
+    """
+    found = []
+    for row in _manifest_rows(ctx):
+        status = row["status"]
         if not status.startswith("not-yet"):
             continue
         card = status[len("not-yet"):].strip()
-        reason = " ".join(entry.replace("`", "").split())
+        reason = " ".join(row["entry"].replace("`", "").split())
         if reason.startswith("\u2014 "):
             reason = reason[2:]
-        rows.append((capability, reason or "no reason is recorded for this row",
-                     card or "no card recorded"))
-    return rows
+        found.append((row["capability"],
+                      reason or "no reason is recorded for this row",
+                      card or "no card recorded"))
+    return found
 
 
 def case_gaps_page(ctx):
@@ -4931,7 +5508,11 @@ def case_gaps_page(ctx):
     gap's `Recorded in` line is on the page and each path in it exists.
     """
     missing = ctx.fixture / "gaps-no-database.db"
-    status, _, body, _ = ctx.server.respond("/gaps", {}, missing, missing)
+    # The pinned canary market, not the host's cache: the freshness half of the
+    # page is an engine read, so a gate that left it on the host's live data
+    # would compare two clocks and prove nothing.
+    status, _, body, _ = ctx.server.respond("/gaps", {}, missing, missing,
+                                            auction=ctx.auction)
     if status != 200:
         _fail("gaps-page", "200 for /gaps with no database", str(status))
     text = body.decode("utf-8")
@@ -4961,9 +5542,137 @@ def case_gaps_page(ctx):
     promise = PROMISE.search(text)
     if promise:
         _fail("gaps-page", "no gap softened into a promise", promise.group(0))
-    again_status, _, again, _ = ctx.server.respond("/gaps", {}, missing, missing)
+    again_status, _, again, _ = ctx.server.respond("/gaps", {}, missing, missing,
+                                                   auction=ctx.auction)
     if again_status != status or again != body:
         _fail("gaps-page", "the same bytes twice", "the page moved between reads")
+
+
+# A paragraph that names a capability has to say what its row in the matrix
+# carries, because `/gaps` opens with the claim that its list cannot drift from
+# `CAPABILITIES.md`. A section opts in by declaring the rows it is about
+# (`capabilities = [...]`): a schema id, a route as the matrix prints it, or
+# the capability cell verbatim. The declaration is not a bypass: prose that
+# names a route or a schema id the section did not declare fails too, so a new
+# sentence cannot mention a capability and skip the agreement.
+GAP_NOT_YET = re.compile(r"\bnot[\s-]+yet\b")
+GAP_SHIPPED = re.compile(r"\bshipped\b")
+GAP_MISSING = "\u2014"
+
+
+def _natural_marker(text):
+    """A regex for an identifier in prose, with no word glued to its edges."""
+    return re.compile(r"(?<![\w-])" + re.escape(text) + r"(?![\w-])")
+
+
+def _gap_markers(row):
+    """The names a paragraph could use for this row: route, schema id, card."""
+    markers = []
+    route = row["route"]
+    if route and route != GAP_MISSING:
+        head = route.split("?", 1)[0].split("{", 1)[0]
+        if len(head) >= 4:
+            markers.append(("route", head))
+    schema = row["schema"]
+    if schema and schema != GAP_MISSING:
+        markers.append(("schema id", schema))
+    if row["status"].startswith("not-yet"):
+        card = row["status"][len("not-yet"):].strip()
+        if card:
+            markers.append(("card id", card))
+    return markers
+
+
+def _gap_names(text, marker):
+    kind, token = marker
+    if kind == "route" and token.endswith("/"):
+        return token in text
+    return _natural_marker(token).search(text) is not None
+
+
+def _gap_state(row):
+    """[(what the prose must say, pattern)] for the row's status, or None."""
+    if row["status"] == "shipped":
+        return [("the word 'shipped'", GAP_SHIPPED)]
+    if row["status"].startswith("not-yet"):
+        card = row["status"][len("not-yet"):].strip()
+        required = [("the words 'not-yet'", GAP_NOT_YET)]
+        if card:
+            required.append((f"the card {card}", _natural_marker(card)))
+        return required
+    return None
+
+
+def case_gaps_matrix_agreement(ctx):
+    """`/gaps` prose states the state its capability rows carry.
+
+    The page says its list cannot drift from the capability matrix. That claim
+    covers the written sections too: a section declares the matrix rows it is
+    about, every declared row is named in at least one of its paragraphs, and
+    each paragraph that names it carries its state — `shipped`, or `not-yet`
+    and the card id. A paragraph that names a route or a schema id the section
+    did not declare fails, so silence is not a way to opt out. The declared
+    rows are read from the TOML (never through the view) and the states from
+    `CAPABILITIES.md`, so a stale sentence cannot pass by agreeing with itself.
+    """
+    case = "gaps-matrix-agreement"
+    source = ctx.module_dir / "content" / "gaps.toml"
+    if not source.is_file():
+        _fail(case, "the editable gaps source", _display(source))
+    content = tomllib.loads(source.read_text(encoding="utf-8"))
+    rows = _manifest_rows(ctx)
+    if not rows:
+        _fail(case, "a capability matrix to agree with", "no rows")
+    checked = 0
+    for section in content.get("sections") or []:
+        section_id = str(section.get("id") or "?")
+        paragraphs = [" ".join(str(paragraph).split())
+                      for paragraph in section.get("paragraphs") or []]
+        declared = set()
+        for name in section.get("capabilities") or []:
+            name = str(name)
+            hits = [row for row in rows
+                    if name in (row["capability"], row["schema"], row["route"])]
+            if not hits:
+                _fail(case, f"section {section_id!r} names a row that exists: "
+                            f"{name!r}", "no capability, schema id or route")
+            if len(hits) > 1:
+                _fail(case, f"section {section_id!r} names one row for {name!r}",
+                      f"{len(hits)} matrix rows match")
+            row = hits[0]
+            declared.add(id(row))
+            required = _gap_state(row)
+            if required is None:
+                _fail(case, f"{row['capability']!r} carries a state the page "
+                            "can restate", row["status"])
+            markers = _gap_markers(row)
+            if not markers:
+                _fail(case, f"{row['capability']!r} can be named in prose",
+                      "its row carries no route, schema id or card")
+            naming = [text for text in paragraphs
+                      if any(_gap_names(text, marker) for marker in markers)]
+            if not naming:
+                _fail(case, f"section {section_id!r} names {row['capability']!r} "
+                            "in its prose", "the declaration names nothing")
+            for text in naming:
+                for what, pattern in required:
+                    if not pattern.search(text):
+                        _fail(case, f"section {section_id!r} says "
+                                    f"{row['capability']!r} is "
+                                    f"{row['status']!r}: {what}", text[:240])
+                checked += 1
+        for text in paragraphs:
+            for row in rows:
+                if id(row) in declared:
+                    continue
+                markers = _gap_markers(row)
+                if any(_gap_names(text, marker) for marker in markers):
+                    _fail(case, f"section {section_id!r} declares every "
+                                f"capability it names, not {row['capability']!r}",
+                          text[:240])
+    if not checked:
+        _fail(case, "a gaps section that names a capability",
+              "no section declares one")
 
 
 # ---------------------------------------------------------------- thanks
@@ -5502,6 +6211,15 @@ def case_leveling_refusals(ctx):
                       f" {text[:200]}")
             if "Traceback" in text:
                 _fail("leveling-refusals", f"no traceback for {query}", text[:400])
+            # A refusal is the visitor's text. The tools name this host's
+            # folders and the operator's environment in their own refusals
+            # (`NOTTHOTT_HOME`, `--dump`); the page prints the sentence above
+            # instead, and no repo path or operator command reaches the reader.
+            for block in re.findall(r'<div class="refusal".*?</div>', text, re.S):
+                if REPO_PATH.search(block) or "NOTTHOTT_HOME" in block or "--dump" in block:
+                    _fail("leveling-refusals",
+                          f"the {code} refusal is visitor text, with no host path "
+                          "or operator command", block[:300])
 
 
 def case_leveling_turnins(ctx):
@@ -6889,6 +7607,7 @@ CANARY_LABELS = (
     "client-refusal canary",
     "zero-vendor canary",
     "item-icon canary",
+    "item-description canary",
     "absence-subclass canary",
     "about-page canary",
     "about-page-stamp canary",
@@ -6899,6 +7618,9 @@ CANARY_LABELS = (
     "cast-bytes looks canary",
     "cast-bytes tracked-tables canary",
     "comment-vocabulary canary",
+    "comments-world canary",
+    "comments-world transfer canary",
+    "comments-world reachable canary",
     "chat-page canary",
     "chat-boundary canary",
     "chat-share canary",
@@ -6915,10 +7637,13 @@ CANARY_LABELS = (
     "timeline-page canary",
     "timeline-token-wrap canary",
     "quality-colours canary",
+    "quality-paint canary",
     "roadmap-page canary",
     "how-path canary",
     "gaps-row canary",
     "gaps-promise canary",
+    "gaps-state canary",
+    "gaps-undeclared canary",
     "absence-damage canary",
     "absence-type canary",
     "absence-effect canary",
@@ -7457,6 +8182,7 @@ CASES = (
     ("commenter-provenance", case_commenter_provenance),
     ("cast-bytes", case_cast_bytes),
     ("comment-vocabulary", case_comment_vocabulary),
+    ("comments-world", case_comments_world),
     ("item-sources", case_item_sources),
     ("item-unverified", case_item_unverified),
     ("item-source-attribution", case_item_source_attribution),
@@ -7466,6 +8192,7 @@ CASES = (
     ("item-client-unavailable", case_item_client_unavailable),
     ("item-zero-vendor", case_item_zero_vendor),
     ("item-icon", case_item_icon),
+    ("item-description", case_item_description),
     ("unknown-source-kind", case_unknown_source_kind),
     ("absence-contract", case_absence_contract),
     ("quest-detail", case_quest_detail),
@@ -7510,6 +8237,7 @@ CASES = (
     ("timeline-page", case_timeline_page),
     ("timeline-token-wrap", case_timeline_token_wrap),
     ("quality-colours", case_quality_colours),
+    ("quality-paint", case_quality_paint),
     ("roadmap-page", case_roadmap_page),
     ("talents-page", case_talents_page),
     ("view-completeness", case_view_completeness),
@@ -7517,6 +8245,7 @@ CASES = (
     ("about-page", case_about_page),
     ("how-page", case_how_page),
     ("gaps-page", case_gaps_page),
+    ("gaps-matrix-agreement", case_gaps_matrix_agreement),
     ("thanks-page", case_thanks_page),
     ("thanks-golden", case_thanks_golden),
     ("source-chips", case_source_chips),
@@ -8218,6 +8947,20 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "item-icon")
         failures += expect_red("item-icon canary", code, output, "item-icon")
 
+        # 28a. Stop drawing the description block: the page would then carry the
+        #     card and none of the item's own words, which is the state 232454's
+        #     page shipped in. The case must go red.
+        module_copy = tmp / "module-nodesc"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    description = (item.get("description") or "").strip()\n'
+               "    if description:\n",
+               '    description = (item.get("description") or "").strip()\n'
+               "    if False:\n")
+        code, output = _run_child(module_copy, fixture, "item-description")
+        failures += expect_red("item-description canary", code, output,
+                               "item-description")
+
         # 28b. Put the class back in the type slot: a blank subclass would print
         #      the item's class as if it were the type, which is the substitution
         #      this case exists to end. The case must go red.
@@ -8362,6 +9105,46 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "comment-vocabulary")
         failures += expect_red("comment-vocabulary canary", code, output,
                                "comment-vocabulary")
+
+        # A guild-bank sentence with no world declaration: the container exists
+        # in this server, so the binding rule is what must catch it. The old
+        # sentence, put back, is the shape.
+        module_copy = tmp / "module-worldguildbank"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "data/comments/item.json",
+               '{"id": "alliance-trade",',
+               '{"id": "world-guildbank", "requires": ["name"], "text": '
+               '"Somebody left one of these in the guild bank."},\n    '
+               '{"id": "alliance-trade",')
+        code, output = _run_child(module_copy, fixture, "comments-world")
+        failures += expect_red("comments-world canary", code, output,
+                               "comments-world")
+
+        # Stop reading the binding declaration: a BoP item becomes eligible for
+        # the bank-alt sentence, so the sweep must name the item and the
+        # container rather than trusting the file rules alone.
+        module_copy = tmp / "module-worldtransfer"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "comments.py",
+               '    allowed = entry.get("binds")',
+               '    return True\n    allowed = entry.get("binds")')
+        code, output = _run_child(module_copy, fixture, "comments-world")
+        failures += expect_red("comments-world transfer canary", code, output,
+                               "comments-world")
+
+        # A template no fixture item can satisfy: well-declared, and dead. The
+        # gate must name it, because a line nobody will ever read is a claim
+        # nobody will ever check.
+        module_copy = tmp / "module-worldunreachable"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "data/comments/item.json",
+               '{"id": "alliance-trade",',
+               '{"id": "world-unreachable", "requires": ["quest_name"], '
+               '"binds": ["unbound"], "text": "Never fires on a fixture item."},\n'
+               '    {"id": "alliance-trade",')
+        code, output = _run_child(module_copy, fixture, "comments-world")
+        failures += expect_red("comments-world reachable canary", code, output,
+                               "comments-world")
 
         # Point the composer at the one-shot door: /chat with no script would
         # leave the column instead of answering in it, so chat-page goes red.
@@ -8556,6 +9339,29 @@ def self_test(module_dir, fixture, character_fixture=None):
                 print(f"FAIL quality-colours canary: the case did not name "
                       f"{needle!r}")
 
+        # Restore the two halves of the unrecorded-quality defect: the helper
+        # borrowing tier 1, and a renderer growing its own class literal for a
+        # cell. The case must go red naming the helper, the painted tooltip and
+        # the stray literal, or one half could be deleted and stay green.
+        module_copy = tmp / "module-qualitypaint"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    return QUALITY_CLASS.get(value, "")',
+               '    return QUALITY_CLASS.get(value, "common")')
+        _plant(module_copy, "render/html.py",
+               "    classes = _quality_class(quality)",
+               '    classes = _quality_class(quality) or "q-common"')
+        code, output = _run_child(module_copy, fixture, "quality-paint")
+        failures += expect_red("quality-paint canary", code, output,
+                               "quality-paint")
+        for needle in ("quality_class(None) is 'common'",
+                       "tooltip paints q-common for quality=None",
+                       "spells a quality class outside"):
+            if needle not in output:
+                failures += 1
+                print(f"FAIL quality-paint canary: the case did not name "
+                      f"{needle!r}")
+
         # A snapshot item marked shipped with no route: the page must not draw a
         # shipped item it cannot point at. The case has to go red naming that
         # item — an exit code alone would not prove the route rule fired.
@@ -8607,6 +9413,31 @@ def self_test(module_dir, fixture, character_fixture=None):
                'closing = "Coming soon. A gap is closed by')
         code, output = _run_child(module_copy, fixture, "gaps-page")
         failures += expect_red("gaps-promise canary", code, output, "gaps-page")
+
+        # A page that names a shipped capability and still calls it unbuilt:
+        # gaps-matrix-agreement must go red, because the prose and the row
+        # would then disagree on the one word the page opens by promising.
+        module_copy = tmp / "module-gapsstate"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "content/gaps.toml",
+               "so the matrix records that page as shipped; the gap that "
+               "remains is the grant, not the tree.",
+               "but no surface reads it yet, so it is a not-yet row in the "
+               "matrix.")
+        code, output = _run_child(module_copy, fixture, "gaps-matrix-agreement")
+        failures += expect_red("gaps-state canary", code, output,
+                               "gaps-matrix-agreement")
+
+        # A paragraph that names a capability's route without declaring the
+        # row: the agreement case must go red, because silence about a name is
+        # how the page's claim would quietly stop covering a sentence.
+        module_copy = tmp / "module-gapsundeclared"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "content/gaps.toml",
+               'capabilities = [\n  "talents-page",\n]\n', "")
+        code, output = _run_child(module_copy, fixture, "gaps-matrix-agreement")
+        failures += expect_red("gaps-undeclared canary", code, output,
+                               "gaps-matrix-agreement")
 
         # The absence contract, one cell per canary, because the case's three
         # claims fail independently (t_c25d54d4).

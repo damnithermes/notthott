@@ -13,6 +13,19 @@ that made this tree public at all.
 
 ### Added
 
+- **A comment's container has to accept the item's binding.** The Moonbrook
+  Archive's item templates could say an item was "in the guild bank" on a
+  soulbound drop, a sentence that contradicts its own first clause. Guild banks
+  are real on this server, so the fix is not an era gate. `wow-site/data/world.json`
+  now names the era's binding phrases and what each container accepts; an item
+  template declares the containers it names (`institutions`) and the bindings
+  its sentence is true for (`binds`, with `assumes_transferable` for anything
+  handed on), and the generator only selects a template the item's binding
+  satisfies. `testing/site_gates.py`'s `comments-world` case refuses a template
+  that names a container without declaring it, puts a binding in a container
+  that will not hold it, assumes transfer for a soulbound item, or can never be
+  satisfied by a real item; its sweep reads every named fixture item plus one
+  page per binding the fixture lacks. Found by `t_49648f9f`.
 - **The census: one implementation, two entry points.** `testing/census.py`
   imports the checks the gates already own (`site_gates`, `numbers_gate`,
   `issue_links`, `link_gate`, `refusal_census`, `data_census`) instead of
@@ -87,7 +100,60 @@ that made this tree public at all.
   Its self-test plants each of those defects in a throwaway copy and requires
   the red. `t_d776d2cf`.
 
+- **`docs/data.md` — the data story, written down, and a gate that keeps it
+  true.** The beta answered `409 stale_snapshot` on `/professions` and
+  `/flip-scan` while the site could not answer "which data is stale right now":
+  nothing listed what the site reads, its bound or the command that refreshes
+  it. The page now carries every dependency with its source, refresh command,
+  bound and what a visitor sees when it is stale, plus a dated measurement taken
+  when 0.9.1 was cut. `testing/data_census.py` resolves each row through the
+  module the site already reads through — `db_paths`, `ah_settings`,
+  `client_items`, `character` — reports the live age, and refuses a doc that
+  disagrees: a row the code does not read, a dependency the doc forgets, a bound
+  that drifted from the reader, or a refresh command that is no longer the
+  manifest's. `--self-test` plants each of those four and requires the catch.
+  `t_57fe7cbc`.
+
 ### Fixed
+
+- **The auction refresh path pointed at a deleted tree.** The out-of-repo
+  `wow_ah_sync.py` inserted two hardcoded paths under `wow-tools/`, which no
+  longer exists, so it died on `ModuleNotFoundError: db_paths` and the snapshot
+  had not been refreshed for a day; the first symptom a visitor saw was a 409 on
+  two pages. The canonical refresh now lives in the repo at
+  `wow-auction/router/scripts/wow_ah_sync.py`, resolves the root from
+  `NOTTHOTT_HOME` or its own location, takes market and player scope from
+  `ah_settings.py`, and imports the DB client by explicit path with a named
+  refusal when the tree is absent. `docs/data.md` names it as the operator
+  command, so the path is discoverable instead of remembered. `t_57fe7cbc`.
+
+- **The auction pages state the snapshot they were read at.** /professions and
+  /flip-scan printed "auction snapshot time unrecorded" in the footer while the
+  body above it quoted that same stamp, because two readers reached for the
+  freshness block in different places and only one knew where each schema puts
+  it. `wow-site/view.py` now has one `_auction_freshness` reader over `as_of`,
+  `snapshot.freshness` and a top-level `freshness`, used by the footer chip and
+  by the age notice on all six auction pages; `site_gates` requires the footer
+  to carry the stamp and refuses the "unrecorded" wording on those two pages.
+  `t_57fe7cbc`.
+
+- **The importer suite got one sandbox per run, and a red case names its own
+  cause.** `testing/import_stress.py` kept every case under one fixed host
+  path and deleted a case's tree before running it, so two suites on this host
+  — the two self-hosted runners, or two dispatched workers sharing `$HOME` —
+  removed each other's character trees mid-import. Both then reported
+  `scale_40x2000 rc=1 folders=0` after 2.8 s, which reads as a scale failure
+  and is why the required `pipeline` check went red on diffs that never touch
+  the importer. Six concurrent suites reproduced it five red out of six, in
+  two shapes: the harness died `FileNotFoundError` on a path that had just
+  vanished, and the importer exited rc=1 when its own `.tmp` rename lost the
+  directory. Each run now gets `tempfile.mkdtemp()` under that scratch
+  directory and removes it on exit, so six concurrent suites and twenty
+  consecutive runs are green. A red case also quotes the importer's own words
+  — the manifest's per-character `error`, else stderr — and a run that wrote
+  no character folder says exactly that instead of reporting a bare `rc=1`;
+  `--self-test` plants a read-only character root and requires that message,
+  and requires two processes to get two sandboxes. `t_fd832a38`.
 
 - **The availability chip names its source, and a gate holds the claim.** The
   chip rendered `no known source` for any item with zero `item_sources` rows —
@@ -127,6 +193,21 @@ that made this tree public at all.
   spend it is `not_computed`). `Sharable`/`Not sharable` stay as they are: that
   is the client's flags bit, and the row is drawn only when the bit was read.
   `t_d776d2cf`.
+
+- **An unrecorded quality is no longer painted as common.** `quality_class(None)`
+  answered `"common"`, and the tooltip applied its class unconditionally, so an
+  item whose quality the client never recorded was painted tier 1's white with
+  `q-common` beside it — the renderer stating a tier the client had not. That is
+  the legendary-purple bug with a different trigger (`t_fca78319`,
+  `t_a24dd080`): the ninth state is the *absence* of a tier, and it now answers
+  with an empty class. A value outside 0-7 (including Python's `True == 1`)
+  wears no tier either, on any of the four renderers that can paint one, and
+  `data-quality=""` is the honest spelling of "not recorded".
+  `testing/site_gates.py` gains `quality-paint`, the value side of
+  `quality-colours`: it asks the renderers rather than grepping today's source,
+  pins 0-7 against both the sheet's tier order and the client's words, and
+  requires the one `q-` class spelling to live in the helper. Found by the
+  missing-value audit on `t_a555de4e`.
 
 - **Three fact cells stopped stating a falsehood.** A drop's damage line printed
   `0 - 1 Damage` on 49 items: the client writes 0 for a minimum it never
