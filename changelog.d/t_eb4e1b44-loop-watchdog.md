@@ -7,4 +7,6 @@
   `canary-retired` and `suspicious-health`. `--self-test` plants one silence per
   failure mode and requires each name; `docs/qa/autonomy/WATCHDOG.md` is the
   contract, including the single-host limit, the external check it does not
-  cover, and the exact seam `/pulse` reads (`t_d719d13e`).
+  cover, and the exact seam `/pulse` reads (`t_d719d13e`). The systemd service
+  runs from a dedicated worktree pinned to origin/main that the tick refreshes, so
+  a branch checked out in the primary tree cannot switch the alarm off.

@@ -188,11 +188,19 @@ muted.
 ### Installing it
 
 The units are committed at `docs/qa/autonomy/systemd/` and copied, not linked, so
-a removed unit is visible instead of silently dangling:
+a removed unit is visible instead of silently dangling.
+
+The service runs from a **dedicated worktree pinned to origin/main**, not from the
+primary checkout, because the primary checkout is often sitting on some branch
+and an alarm that runs whatever branch is checked out can be switched off by
+accident. The tick refreshes that worktree on every run (`git -C ~/notthott-main
+reset --hard origin/main`, the same origin/main the tick itself extracts from), so
+the watchdog and the loop it watches run the same commit.
 
 ```bash
+git -C ~/notthott worktree add -q --detach ~/notthott-main origin/main
 mkdir -p ~/.config/systemd/user
-cp docs/qa/autonomy/systemd/notthott-loop-watchdog.{service,timer} ~/.config/systemd/user/
+cp ~/notthott-main/docs/qa/autonomy/systemd/notthott-loop-watchdog.{service,timer} ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now notthott-loop-watchdog.timer
 systemctl --user list-timers notthott-loop-watchdog.timer   # NEXT/LAST, not a guess
