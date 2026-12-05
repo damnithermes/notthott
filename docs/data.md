@@ -49,15 +49,20 @@ scope from `ah_settings`, and imports the DB client by explicit path — so the
 next directory move breaks a named refusal inside CI, not a cron job nobody
 watches.
 
-A compatibility file remains at `~/.hermes/scripts/wow_ah_sync.py` for muscle
-memory from the cron era. It is not the source of truth and must not grow logic:
-if it ever disagrees with the in-repo script, the in-repo one wins and the
-compatibility file should be replaced by a two-line dispatcher.
+A compatibility file remains at `~/.hermes/scripts/wow_ah_sync.py` because the
+hourly job invokes it by name. It is a dispatcher and nothing else: it resolves
+the repo root (`$NOTTHOTT_HOME`, then the deploy checkout `~/notthott-live`,
+then a dev tree), prefers the deploy checkout that tracks `origin/main`, and
+`exec`s the in-repo script. There is exactly one implementation of the refresh,
+and the scheduled run uses released code. It must not grow logic; if it ever
+disagrees with the in-repo file, the in-repo file wins and the dispatcher is the
+bug.
 
-**Do not schedule a refresh from this page.** Whether the snapshot is refreshed
-by a timer, by hand or by a release gate is a separate decision with a separate
-cost, and a schedule that exists only in prose is the failure mode this page
-replaces.
+**The schedule is job `36842666d39d`**: `0 * * * *`, `--no-agent`,
+`--deliver telegram`, running that dispatcher. It was created on the owner's
+standing permission that synced cache data may always be refreshed, and the
+180-minute bound leaves a 3x margin at hourly. The page does not own the
+interval: change the job by id, never by adding a second one.
 
 ## What a stale snapshot looks like
 
@@ -107,21 +112,21 @@ needs a dump. That is the one row in this table whose refresh command has a
 prerequisite only the account holder can produce. Everything else on this page
 runs unattended.
 
-## Measured when v0.9.1 was cut
+## Measured before the v0.9.1 tag
 
 Taken with `python3 testing/data_census.py` on the serving host, 2026-12-05 at
-16:03Z. Ages are against the snapshot's own stamp, not a directory mtime.
+17:35Z. Ages are against the snapshot's own stamp, not a directory mtime.
 
 | id | age at that moment | verdict |
 |---|---|---|
-| `ah-cache` | 0 min, snapshot `20261205T160302Z` | inside the 180-minute bound |
-| `knowledge-base` | 22.0 h | content floor met |
-| `read-model` | 12.0 h | present |
-| `character-state` | 24.4 h for the imported folder, 81.4 h for the oldest folder | no bound; the page prints the stamp |
-| `client-tables` | 10.0 h | pinned build present |
-| `route-model` | present | no bound |
-| `quest-pack` | 62.7 h | no bound |
-| `auction-engines` | tracked code | no bound |
+| `ah-cache` | 34 min, snapshot `20261205T160302Z`, 134,691 house rows over 5,827 items and 91,598 commodity rows over 1,367 items | inside the 180-minute bound |
+| `knowledge-base` | 23.5 h | content floor met |
+| `read-model` | 13.5 h | present |
+| `character-state` | 83.0 h, the oldest of six character folders | no bound; the page prints the stamp |
+| `client-tables` | 11.5 h | pinned build present |
+| `route-model` | 64.3 h | no bound |
+| `quest-pack` | 64.3 h | no bound |
+| `auction-engines` | 43.4 h since the last code change | no bound |
 
 ## Two trees that are not dependencies
 
