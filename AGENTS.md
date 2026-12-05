@@ -76,6 +76,20 @@ requires every one to map to a capability, a refusal, or a declared gap. Every
 WoW question here starts by loading the `answerable-questions` skill; `.hermes.md`
 carries that pointer.
 
+## Merging
+
+Workers merge only through `testing/merge_pr.py <pr>`. A direct `gh pr merge`
+is a defect in review: it does not read CI, and this repository cannot require
+checks (private, free plan — branch protection and rulesets both answer 403),
+so two PRs merged a red head and left `main` broken until a repair PR landed.
+
+The script refuses unless the pull request is open, clean and every check's
+latest run on the head sha is SUCCESS, refuses a change that already landed,
+and prints one evidence line — `merge_pr: pr=#170 head=… merge=… checks=…`.
+Quote that line in the card; `testing/card_contract.py` fails a live card that
+claims a merge without it. A pending check is a refusal, not a wait: the next
+run merges.
+
 ## Releases
 
 `VERSION` holds the toolchain version; the toolchain version is independent of the addon TOC version. A snapshot is tagged `v<version>` at the root and `toolchain-<version>` in each sub-project, with `RELEASES/<version>.md` pinning the sub-project commits, the verification runs, and what is deliberately left out of version control (game client, vendored clones, recipe caches). `CHANGELOG.md` follows Keep a Changelog. Bump and re-tag only from a clean tree where `python3 testing/import_stress.py` exits 0.
