@@ -176,12 +176,13 @@ What this refuses:
                      digest or size, quest with no sharable bit, route with no
                      startable flag, turn-in with no name or zone-differs flag,
                      dump row with no name, roster member with no colour) render
-                     through the live view and renderer, and no page carries
-                     `None`, `nan`, `sha256 None`, a `0 bytes` for an absent
-                     size, a `?` placeholder or the grey fallback disc; the two
-                     sanctioned phrase tables (`absence.py`'s registry and
-                     `view.ABSENT_TEXT` for the auction documents) are the only
-                     ones in wow-site, so a third cannot grow beside them
+                     through the live view and renderer, each surface says its
+                     own judged sentence, and no page carries `None`, `nan`,
+                     `sha256 None`, a `0 bytes` for an absent size, a `?`
+                     placeholder or the grey fallback disc; the two sanctioned
+                     phrase tables (`absence.py` and `view.ABSENT_TEXT` for the
+                     auction documents) are the only ones in wow-site, so a
+                     third cannot grow beside them
   spell-page         /spell/{id} draws the row's own name, subtext, description,
                      duration, cooldown, level band, category, dispel and
                      mechanic, each only when the row carries it; the effect rows
@@ -9778,9 +9779,17 @@ def case_absence_literal(ctx):
     quest whose flags are recorded and whose sharable bit is not; a route row
     with no startable flag; a turn-in row with no endpoint name and no
     zone-differs flag; a dump row with no display name; and a roster member with
-    no name or no class colour. The page must say the absence in the phrase its
-    reason owns, and must not contain "None", "nan", "sha256 None", a "0 bytes"
-    for an absent size, a "?" placeholder or the grey disc.
+    no name or no class colour. Each surface says its own judged sentence (the
+    client row "does not carry the name", the patch log's source "wrote no
+    file", the sharable bit "was never read"), and the page must not contain
+    "None", "nan", "sha256 None", a "0 bytes" for an absent size, a "?"
+    placeholder or the grey disc.
+
+    The route-row and turn-in probes pass a bare null and a reason-only wrapper
+    straight to the view, so they prove the renderer's safety net: an unnamed
+    absence still reads as a named phrase, never as "yes" or "no". The
+    `absence_gate.py` document probes exercise the builders that emit the judged
+    sentences.
 
     Each site is checked separately and all failures are reported together, so a
     parent commit that leaks three of the six names all three rather than the
@@ -9818,7 +9827,9 @@ def case_absence_literal(ctx):
     client = {"status": "resolved", "build": "probe", "icon": {},
               "item": {"name": None, "quality": None, "item_level": None}}
     scan("client", _absence_html(ctx, ctx.view._client_blocks(item, client)),
-         must=("not recorded in this build",))
+         must=("the build does not carry the name",
+               "the build does not carry the quality",
+               "the build does not carry the item level"))
 
     # 2. The server patch log with no digest and no byte count.
     document = {"builds": [], "hotfixes": {}, "prehistory": [],
@@ -9831,14 +9842,14 @@ def case_absence_literal(ctx):
                 if block.get("kind") == "timeline"]
     scan("timeline", _absence_html(ctx, timeline),
          extra=(("0 bytes", "a size the source never recorded"),),
-         must=("sha256 not recorded in this build",))
+         must=("the probe wrote no file", "sha256 was never taken"))
 
     # 3. Flags recorded, the sharable bit not decoded.
     scan("quest-facts",
          _absence_html(ctx, ctx.view._quest_facts(
              {"facts": {"flags": 8, "sharable": None}})),
          extra=(("Not sharable", "a claim about the game from a missing column"),),
-         must=("not computed by this site",))
+         must=("the sharable bit was never read",))
 
     # 4. An open-quest row with no startable flag. A bare null and the builder's
     #    wrapper are both probed: the renderer must not turn either into "no".
@@ -9876,7 +9887,7 @@ def case_absence_literal(ctx):
                                       "columns": ["Name", "Level", "Race/class",
                                                   "Realm", "Quests", "Captured"],
                                       "rows": rows}]),
-         must=("key probe-key:", "not recorded in this build"))
+         must=("key probe-key:", "the dump recorded no display name"))
 
     # 7. A roster member the data lost a name or a class colour for. The
     #    nameless one is not a person and is not drawn; the colourless one gets
@@ -9899,7 +9910,7 @@ def case_absence_literal(ctx):
     finally:
         ctx.server.comments.cast = original
     text = _absence_html(ctx, [block] if block else [])
-    scan("comments", text, must=('class colour not recorded',))
+    scan("comments", text, must=('the roster recorded no class colour',))
     if "probe-b" in text or text.count('class="comment__author"') != 2:
         problems.append("comments: a nameless roster member was drawn")
     if "#7a7a7a" in text:
@@ -11464,13 +11475,8 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-clientnone"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
-               '    if key not in row or row.get(key) is None:\n'
-               '        return _absent_cell(absence.missing(\n'
-               '            "not_recorded", "the game client\'s ItemSparse export"))\n'
-               '    return _cell(render(row.get(key)))',
-               '    if key not in row:\n'
-               '        return _cell(absence.phrase("not_recorded"))\n'
-               '    return _cell(render(row.get(key)))')
+               '    if key not in row or row.get(key) is None:\n',
+               '    if key not in row:\n')
         code, output = _run_child(module_copy, fixture, "absence-literal")
         failures += expect_red("client-none canary", code, output, "absence-literal")
 

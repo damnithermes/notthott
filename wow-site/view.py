@@ -1144,17 +1144,24 @@ def _client_conflicts(item, row):
     return parts
 
 
+# The client export's column -> the noun the cell's reader sees. The sentence
+# says the build does not carry that fact; it never names the export's internal
+# key.
+_CLIENT_FIELD = {"name": "name", "quality": "quality", "item_level": "item level"}
+
+
 def _client_value(row, key, render):
     """One client cell: the fact it holds, or that the export did not carry it.
 
     A key present with a null value is the export saying it carries the column
     and not that row's value — an absence, not the text "None". The wrapper
     carries the reason and the export's name, so the renderer prints the
-    registry's phrase and keeps the source as evidence.
+    surface's sentence and keeps the source as evidence.
     """
     if key not in row or row.get(key) is None:
         return _absent_cell(absence.missing(
-            "not_recorded", "the game client's ItemSparse export"))
+            "not_recorded", "the game client's ItemSparse export",
+            text=absence.client_fact(_CLIENT_FIELD.get(key, key.replace("_", " ")))))
     return _cell(render(row.get(key)))
 
 
@@ -1654,11 +1661,12 @@ def _quest_facts(document):
                      _cell("Sharable" if sharable else "Not sharable")])
     elif facts.get("flags") is not None:
         # The client row carries flags but the decode did not produce the bit:
-        # that is a computation this site lacks, not a quest the game refuses
-        # to share. "Not sharable" would be a claim about the game derived
-        # from a missing column.
+        # that is a fact about the unread bit, not a quest the game refuses to
+        # share. "Not sharable" would be a claim about the game derived from a
+        # missing column.
         rows.append([_cell("Sharable"), _absent_cell(absence.missing(
-            "not_computed", "the client quest flag decode"))])
+            "not_computed", "the client quest flag decode",
+            text=absence.QUEST_SHARABLE_UNREAD))])
     bands = facts.get("difficulty") or []
     if bands:
         rows.append([_cell("Difficulty"),
@@ -2225,10 +2233,11 @@ def _dump_rows(document):
         if name:
             name_cell = _cell(name)
         elif key:
-            name_cell = _cell(f"key {key}: " + absence.phrase("not_recorded"))
+            name_cell = _cell(f"key {key}: " + absence.DUMP_NAME_UNRECORDED)
         else:
             name_cell = _absent_cell(absence.missing(
-                "not_recorded", "the addon dump"))
+                "not_recorded", "the addon dump",
+                text=absence.DUMP_NAME_UNRECORDED))
         rows.append([
             name_cell,
             _cell(f"Level {row['level']}" if row.get("level")
@@ -4071,7 +4080,8 @@ def _where(endpoint):
     name = endpoint.get("name")
     if name in (None, ""):
         return _absent_cell(absence.missing(
-            "not_recorded", "the quest endpoint index"))
+            "not_recorded", "the quest endpoint index",
+            text=absence.QUEST_ENDPOINTS_UNRECORDED))
     bits = [str(name)]
     zone = endpoint.get("zone")
     point = endpoint.get("point")
@@ -5112,8 +5122,8 @@ def _timeline_server(document):
                  + ("s" if days != 1 else "") + ".")
     source_line = (
         f"{absence.text_of(source.get('dump'))}, "
-        f"{absence.labelled('size', source.get('bytes'), lambda v: f'{int(v):,} bytes')}, "
-        f"{absence.labelled('sha256', source.get('sha256'), lambda v: f'sha256 {v}')}. "
+        f"{absence.labelled('size', source.get('bytes') or None, lambda v: f'{int(v):,} bytes', text=absence.TIMELINE_SIZE_UNWRITTEN)}, "
+        f"{absence.labelled('sha256', source.get('sha256'), lambda v: f'sha256 {v}', text=absence.TIMELINE_DIGEST_UNTAKEN)}. "
         f"{source.get('db_version') or absence.phrase('not_recorded')}, "
         f"core {source.get('core_revision') or absence.phrase('not_recorded')}, "
         f"dumped " + (_timeline_date(source.get("dumped"))
