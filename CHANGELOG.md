@@ -59,6 +59,7 @@ that made this tree public at all.
   read model must still say "The read model is unavailable on this host.", and
   every committed document in the tree must pass the reader's declaration.
   `t_595f8205`.
+
 - **Three fact cells stopped stating a falsehood.** A drop's damage line printed
   `0 - 1 Damage` on 49 items: the client writes 0 for a minimum it never
   recorded, and `min_damage or 0` turned that absence into a claim about the low
