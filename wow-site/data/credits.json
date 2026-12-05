@@ -1,7 +1,7 @@
 {
   "schema": "notthott-credits/1",
   "source": "ATTRIBUTION.md",
-  "source_sha256": "089fbff3785841bc001c8acb3ffa1f3c775c68f9b6c6c0ac10637d2a66e855b6",
+  "source_sha256": "724782c40973fbf0fd44db917ac107e6233d3855496d0f844c76f414b3ebe047",
   "sections": {
     "data": [
       {
@@ -129,6 +129,15 @@
         "link_text": "",
         "note": "GPL-3.0-or-later, kept by the fork",
         "where": "wow-character/router/hermes-addon/NOTICE",
+        "list": "uses",
+        "section": "tools"
+      },
+      {
+        "name": "wowsims/forever (the Forever level-60 simulator)",
+        "href": "https://github.com/wowsims/forever",
+        "link_text": "",
+        "note": "MIT, cited only — no code, data or report is vendored; the README asks for a user-visible link back",
+        "where": "wow-talents/MODULE.md, which records the simulator's evidence tier and the headless CLI this build does not drive",
         "list": "uses",
         "section": "tools"
       },

@@ -4000,6 +4000,110 @@ def timeline_page(document):
     return blocks
 
 
+def _talent_display(talent):
+    """The one number the row shows, with the tier that produced it.
+
+    A score prints per point; a client value prints the magnitude the client
+    stores and says it is a fact. Both carry a tier string, and the page never
+    shows a number without one.
+    """
+    score = talent.get("score")
+    if score:
+        sign = "+" if score["per_point"] >= 0 else ""
+        return {
+            "value": f"{sign}{score['per_point']:g} {score['unit']} per point, as stated",
+            "outcome": score["outcome"],
+            "tier": score["tier"],
+            "basis": score["basis"],
+            "kind": "score",
+        }
+    fact = talent.get("client_value")
+    if fact:
+        sign = "+" if fact["value"] >= 0 else ""
+        where = " on rank 1's spell" if fact.get("note") else ""
+        basis = f"{fact['note']}. {fact['basis']}" if fact.get("note") else fact["basis"]
+        return {
+            "value": f"{sign}{fact['value']:g} {fact['unit']}{where}",
+            "outcome": fact["outcome"],
+            "tier": fact["tier"],
+            "basis": basis,
+            "kind": "fact",
+        }
+    return {"value": "no client value", "outcome": "", "tier": "facts only",
+            "basis": "", "kind": "fact"}
+
+
+def talents_page(document):
+    """The talent trees: facts, then a score where the client supplies scaling.
+
+    The document belongs to `wow-talents`. This function adds the one thing that
+    depends on the visitor's level — whether a talent has opened yet — and never
+    changes a stored number. A tree's verdict and every score's tier come from
+    the document, so the page cannot upgrade evidence by drawing it.
+    """
+    level = int(document.get("level") or 60)
+    points = int(document.get("points") or 0)
+    classes = document.get("classes") or []
+    blocks = [{
+        "kind": "page",
+        "title": "Talents — Notthott",
+        "heading": "Talents",
+        "subhead": (f"Every talent in every tree, from the client at "
+                    f"{document.get('build') or 'an unrecorded build'}. A score is "
+                    f"printed only where the client carries the rank scaling; every "
+                    f"number carries the tier that produced it."),
+    }]
+    if document.get("notice"):
+        blocks.append({"kind": "notice", "text": document["notice"]})
+    blocks.append({"kind": "prose", "title": f"Level {level}",
+                   "text": (f"{points} talent point{'s' if points != 1 else ''} at level "
+                            f"{level} — the client's own NumTalentsAtLevel table. A tree's "
+                            f"tier opens after 5 points per tier, and a prerequisite "
+                            f"talent's ranks count toward that. Reachability is arithmetic "
+                            f"over the client's values, not a build suggestion.")})
+    tier_text = "; ".join(
+        f"{row['rank']}. {row['tier']}" + (" (used here)" if row.get("used_in_this_build") else "")
+        for row in document.get("tiers") or [])
+    blocks.append({"kind": "prose", "title": "What a score is worth",
+                   "text": (f"Evidence tiers, highest first: {tier_text}. No combat "
+                            f"sample, simulator run or parse backs a score here, which "
+                            f"is why every score prints the fifth tier. A fact is the "
+                            f"client's own stored value and is not a score. "
+                            f"`facts only` marks a talent the client does not let this "
+                            f"build score.")})
+    classes_block = {"kind": "talents", "classes": []}
+    for entry in classes:
+        tabs = []
+        for tab in entry.get("tabs") or []:
+            rows = []
+            for talent in tab.get("talents") or []:
+                unlock = int(talent.get("unlock_points") or 0)
+                rows.append({
+                    "name": talent.get("name") or f"talent {talent.get('id')}",
+                    "tier": talent.get("tier"),
+                    "column": talent.get("column"),
+                    "ranks": talent.get("ranks"),
+                    "unlock": unlock,
+                    "reachable": points >= unlock,
+                    "description": talent.get("description") or "",
+                    "rank_texts": talent.get("rank_texts") or [],
+                    "display": _talent_display(talent),
+                })
+            tabs.append({"name": tab.get("name"), "verdict": tab.get("verdict"),
+                         "rollup": tab.get("rollup") or [], "rows": rows})
+        classes_block["classes"].append({"name": entry.get("name"), "tabs": tabs})
+    blocks.append(classes_block)
+    footer: list[object] = ["Talents read from the client's Talent, TalentTab, NumTalentsAtLevel, "
+              "Spell and SpellEffect tables. The document is built by "
+              "`wow-talents/build.py`; this page maps it and never recomputes it."]
+    if document.get("class_index"):
+        links = [name for name in document["class_index"]]
+        footer.append({"text": "Classes: " + ", ".join(links),
+                       "href": "/talents"})
+    blocks.append(_footer_block(footer))
+    return blocks
+
+
 SCHEMAS = {
     "search-results": search_results,
     "item-page": item_page,
@@ -4025,6 +4129,7 @@ SCHEMAS = {
     "thanks-page": thanks_page,
     "about-page": about_page,
     "timeline-page": timeline_page,
+    "talents-page": talents_page,
     "not-found": not_found,
     "unavailable": unavailable,
 }

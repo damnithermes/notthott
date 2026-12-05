@@ -1056,6 +1056,47 @@
         }
       },
       "why": "868 is also an item and a quest in the fixture; the spell cue picks the spell page, so a family is never chosen by a number alone."
+    },
+    {
+      "id": "route-talents-class-and-level",
+      "q": "talents for a mage at 40",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "talents",
+        "slots": {
+          "class": "Mage",
+          "level": 40
+        }
+      },
+      "why": "The class is the subject and the level decides what has opened; both are route slots, so the line fills both and the page is dispatched."
+    },
+    {
+      "id": "route-talents-class-first",
+      "q": "mage talents at 60",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "talents",
+        "slots": {
+          "class": "Mage",
+          "level": 60
+        }
+      },
+      "why": "The same two slots with the class first. Word order is not the cue; the class name and the level are."
+    },
+    {
+      "id": "route-talents-level-missing",
+      "q": "what talents should a mage take",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "talents",
+        "slots": {
+          "class": "Mage"
+        }
+      },
+      "why": "The level is a route slot the line never said, so the result carries the class and names the level as missing instead of guessing 60."
     }
   ]
 }
