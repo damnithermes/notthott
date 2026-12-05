@@ -1,13 +1,29 @@
 name: ci
 
 on:
+  # `main` only. A run on the commit main actually holds is what makes "main is
+  # green" a checkable statement, and no PR run reports on that commit. Every
+  # other branch is covered by its `pull_request` run, which builds
+  # `refs/pull/<N>/merge` — the head merged into main — and that catches the
+  # combined breakage a branch-head run cannot. Running both was the doubled
+  # queue this file used to hold: one PR, two runs of three jobs.
   push:
+    branches: [main]
+  # No path filters. The ruleset requires `pipeline`, `portability (static)` and
+  # `vendor (no client art in version control)` by name, and a required check
+  # that sometimes does not run blocks the merge it was meant to protect.
   pull_request:
 
-# One run per branch, newest wins. Without this a push and its pull_request
-# event each queue a full pipeline (three jobs), so one PR holds two runs and a
-# superseded commit keeps a worker busy for six minutes on code that moved on.
-# Self-hosted runners are serial: the queue, not the workers, becomes the limit.
+# Cancels superseded runs of the same ref, and that is the whole of what it
+# does: `github.ref` is a different string per event, `refs/heads/<branch>` for
+# a push and `refs/pull/<N>/merge` for a pull request, so this block cannot
+# collapse a push/PR pair. Quick pushes to one PR cancel the earlier merge-ref
+# run; quick merges cancel the earlier `main` run. Self-hosted runners are
+# serial: the queue, not the workers, becomes the limit, which is why
+# `push: branches: [main]` is doing the deduplication, not this block.
+# Do not add `github.head_ref` to the group key: the merge-ref run and the
+# branch-head run test different trees, so cancelling one of them on purpose
+# kills a real check at random.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
