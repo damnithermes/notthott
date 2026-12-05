@@ -1,0 +1,21 @@
+# The market screens' words. Ian owns this file: edit the strings, not Python.
+#
+# The numbers, their age and every refusal belong to `wow-auction`; the screens
+# dispatch the engine and hold no market logic. This file says why the book is
+# thin and what the page does about it, which the engine's own document cannot.
+
+caveat = """
+One market, one book. These prices are one auction house's snapshot, priced
+against one character's known recipes. Another house is another economy and
+another character is another recipe list, so a number from here does not travel.
+"""
+
+thin_title = "Why the book is thin"
+thin = """
+A snapshot is a moment, not a live feed: the age on the page is the age of the
+prices, not of your visit. And I can only price recipes the character actually
+knows, so rows the book does not cover are left out instead of guessed at. Three
+things keep that honest. The page shows the snapshot's own age; it refuses a
+snapshot past its bound rather than calling it current; and when a craft is
+dropped it says why — no price, no profit, or no fit for the purse.
+"""

@@ -158,6 +158,11 @@ ROADMAP_ITEM = re.compile(
     r'<li class="roadmap__item" data-roadmap-state="(?P<state>[a-z]+)">'
     r'(?P<body>.*?)</li>', re.S)
 ROADMAP_ROUTE = re.compile(r'<a class="roadmap__route" href="(?P<href>[^"]*)"')
+# A route the page names without linking it: a template, the CLI-first em dash,
+# or a market screen whose data the static page cannot promise. The census reads
+# it too, because the claim ("shipped") is what it judges, not the anchor.
+ROADMAP_ROUTE_TEXT = re.compile(
+    r'<span class="roadmap__route">(?P<route>.*?)</span>', re.S)
 ROADMAP_CAPABILITY = re.compile(
     r'<span class="roadmap__capability">(?P<capability>.*?)</span>', re.S)
 LINE_BREAK = re.compile(r"</(?:p|li|h[1-6]|div|section|tr|td|span)>|<br\s*/?>", re.I)
@@ -453,6 +458,10 @@ def roadmap_items(page):
     for match in ROADMAP_ITEM.finditer(page):
         href = ROADMAP_ROUTE.search(match.group("body"))
         route = unescape(href.group("href")) if href else ""
+        if not route:
+            named = ROADMAP_ROUTE_TEXT.search(match.group("body"))
+            route = (re.sub(r"\s+", " ", unescape(TAG.sub("", named.group("route"))))
+                     .strip() if named else "")
         name = ROADMAP_CAPABILITY.search(match.group("body"))
         capability = re.sub(r"\s+", " ",
                             unescape(TAG.sub("", name.group("capability")))
@@ -818,6 +827,22 @@ def self_test():
           any("/professions" in reason and "20261203T000000Z" in reason
               for reason in monitor_reasons(stale_report, DEFAULT_THRESHOLD_HOURS)),
           str(monitor_reasons(stale_report, DEFAULT_THRESHOLD_HOURS)[:2]))
+    # `/gaps` is the page that has to join the census, and only the stale world
+    # makes it say anything: the fresh page carries no line, so a green clean
+    # world proves nothing about the line at all.
+    stale_gaps = stale["/gaps"][1]
+    stale_gap_findings = check_gaps(stale_report, stale_gaps)
+    check("stale-world: /gaps names the stale dependency the routes refuse with",
+          not stale_gap_findings,
+          str(stale_gap_findings[:1]))
+    silent_gaps = "\n".join(line for line in stale_gaps.splitlines()
+                            if "20261203T000000Z" not in line)
+    check("stale-world: deleting that line turns gaps-freshness red",
+          any(check_name == "gaps-freshness"
+              for check_name, _ in check_gaps(stale_report, silent_gaps)))
+    check("clean-world: /gaps carries no freshness line while the book is inside "
+          "its bound",
+          REFRESH_COMMAND not in fresh["/gaps"][1])
 
     # --- 1. every route present, classified, and the expected refusals hold --
     healthy = census(_healthy_pages(), now, tolerance=1)

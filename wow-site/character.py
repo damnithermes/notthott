@@ -19,6 +19,10 @@ writes it, so absence means "this folder carries no table" — never "this
 character has no reputations", and the page says so. A `reputation` key on the
 armory document is still read when a producer puts one there; the dedicated file
 wins when both exist.
+A state file that is present but unreadable, or present and not the shape
+`shape.py` declares, is a defect in the folder: it is refused by name
+(`character:<slug>`, and the file under the key) rather than read as a
+half-empty character.
 """
 from __future__ import annotations
 
@@ -28,6 +32,7 @@ from pathlib import Path
 
 import possession
 import search
+import shape
 
 # Slug = `first-last`, lowercased ASCII. The importer owns the name; this is the
 # only shape a route may ask for, so a request can never walk out of the folder.
@@ -68,15 +73,26 @@ def _text(path):
         return None
 
 
-def _json(path):
+def _document(path, slug, spec):
+    """One committed state document, parsed and held to its shape.
+
+    Absent (or empty) is legitimate state: a folder with no quest file and no
+    reputation table is a folder, not a defect. A file that is present and
+    unreadable, or present and not the shape `shape.py` declares, is a defect in
+    the folder — and it is refused by name (`character:<slug>` and the file it
+    came from) instead of being read as a half-empty character.
+    """
+    path = Path(path)
     text = _text(path)
     if text is None or not text.strip():
         return None
     try:
-        document = json.loads(text)
-    except ValueError:
-        return None
-    return document if isinstance(document, dict) else None
+        value = json.loads(text)
+    except ValueError as error:
+        raise shape.DocumentShapeError(f"character:{slug}", path.name,
+                                       f"is not JSON ({error})")
+    shape.check(f"character:{slug}", value, spec, key=path.name)
+    return value
 
 
 def _ids(path):
@@ -213,7 +229,7 @@ def quests(folder, slug, source):
     """The quest log: rows when a dump wrote one, a caveat when it did not."""
     folder = Path(folder)
     quest_path = folder / f"{slug.split('-')[0]}-completed-quests.json"
-    document = _json(quest_path)
+    document = _document(quest_path, slug, shape.CHARACTER_QUESTS)
     record = {
         "source": source or "unrecorded",
         "file": quest_path.name if document is not None else "",
@@ -303,10 +319,12 @@ def load(slug, root=None, claim=None):
     # armory-only folders without the file are normal state, not a defect.
     install = possession.read_id(_text(folder / possession.INSTALL_FILE) or "")
     yours = possession.matches(install, claim)
-    armory = _json(folder / f"wow-armory-{slug}.json") or {}
+    armory = _document(folder / f"wow-armory-{slug}.json", slug,
+                       shape.CHARACTER_ARMORY) or {}
     # The dump's own table, when the folder has one. Only `--dump` writes it, so
     # its absence means "no table recorded", never "zero reputations".
-    reputations = _json(folder / f"{slug.split('-')[0]}-reputations.json")
+    reputations = _document(folder / f"{slug.split('-')[0]}-reputations.json",
+                            slug, shape.CHARACTER_REPUTATIONS)
     # `reputation()` takes a document; the persisted file *is* the table.
     reputation_doc = {"reputation": reputations} if reputations is not None else armory
     identity = armory.get("identity")

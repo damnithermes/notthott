@@ -190,6 +190,13 @@ table.results td {
   overflow-wrap: break-word;
 }
 
+/* A fact cell that names its absence: dim and italic, so a scanned table reads
+   the hole as a hole rather than as a value in the column. */
+table.results td .absent {
+  color: var(--muted);
+  font-style: italic;
+}
+
 table.results th {
   background: var(--band);
   font-size: 10px;
@@ -349,6 +356,13 @@ span.comment__avatar {
   border: 1px solid rgba(0, 0, 0, .45);
 }
 span.comment__avatar b { font: 700 16px/1 Verdana, sans-serif; }
+
+/* A class colour the roster did not record: a plain disc, not the grey that
+   would read as a real class colour. */
+span.comment__avatar--plain {
+  background: transparent;
+  border-style: dashed;
+}
 
 .comment__ident { display: flex; flex-direction: column; min-width: 0; }
 .comment__author { color: var(--link); font-weight: 700; }

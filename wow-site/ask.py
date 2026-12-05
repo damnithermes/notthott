@@ -801,13 +801,16 @@ def route_slots(route):
 
 
 def audit_manifest(text, intents=None):
-    """Every shipped row *with a route* has exactly one intent at that route.
+    """Every routed row has exactly one intent at that route.
 
-    One row is the exception and it is named, not inferred: the row whose route
-    is `SURFACE_ROUTE` is `/ask` itself — the door, not an answer, because its
-    answers are the other rows' documents. It must exist exactly once and the
-    table must not repeat it. A row whose route is `NO_ROUTE` is CLI-first and is
-    not a visit surface at all, so it is not an intent either.
+    A row is routed when it names a route and its page exists: `shipped`, or
+    `not-yet` with a route — the page is built and refuses by name until its
+    data arrives, so a question about it still lands on the page that explains
+    why. One row is the exception and it is named, not inferred: the row whose
+    route is `SURFACE_ROUTE` is `/ask` itself — the door, not an answer, because
+    its answers are the other rows' documents. It must exist exactly once and
+    the table must not repeat it. A row whose route is `NO_ROUTE` is CLI-first
+    and is not a visit surface at all, so it is not an intent either.
 
     Returns a list of problems; empty means the table and the manifest agree.
     `intents` is injectable so the self-test can prove a drift is caught.
@@ -820,8 +823,9 @@ def audit_manifest(text, intents=None):
     if len(surfaces) != 1:
         problems.append(f"exactly one shipped row must be the question surface "
                         f"whose route is {SURFACE_ROUTE}; found {len(surfaces)}")
-    answer_rows = [row for row in shipped
-                   if row[4] not in (SURFACE_ROUTE, NO_ROUTE)]
+    answer_rows = [row for row in rows
+                   if row[4] not in (SURFACE_ROUTE, NO_ROUTE)
+                   and (row[5] == "shipped" or row[5].startswith("not-yet"))]
     named = [intent for intent in intents if intent.capability is not None]
 
     manifest_caps = [row[0] for row in answer_rows]
