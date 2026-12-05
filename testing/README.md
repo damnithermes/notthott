@@ -307,6 +307,14 @@ python3 testing/autonomy_check.py --iterations             # the chain parses, p
 python3 testing/autonomy_check.py --conditions             # the four stopping conditions, each with its evidence
 python3 testing/autonomy_check.py --stage proposal.txt     # stage the next iteration, or refuse and print the block document
 python3 testing/autonomy_check.py --agy-prompt             # the bundle agy adjudicates, once all four pass
+
+# The loop's silence: a receipt every run, two real canaries, and an out-of-band
+# timer that names dead-scheduler / dead-worker / blind-detector /
+# dead-alert-channel instead of letting them all look like a quiet hour.
+python3 testing/loop_watchdog.py --self-test   # one planted silence per failure mode, each named
+python3 testing/loop_watchdog.py --replay docs/qa/autonomy/receipts/watchdog/replay.json
+python3 testing/loop_watchdog.py --assess --dry-run   # judge without sending
+python3 testing/loop_watchdog.py --channel-test       # the weekly proof the channel carries
 python3 testing/autonomy_check.py --confirm --ruling R     # write CONFIRMED.md; refuses anything but a confirmed cycle
 python3 testing/autonomy_check.py --self-test              # one planted defect per rule, each must go red
 ```
