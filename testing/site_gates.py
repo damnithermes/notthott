@@ -229,6 +229,10 @@ What this refuses:
   imports            wow-site imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
   unavailable        a missing read model is a 503, not a traceback
+  shape-vs-host      a committed document that fails its shape is a 503 naming
+                     the document and the missing key, a database this host
+                     cannot read keeps the read-model message, and every
+                     committed document in the tree passes the same declaration
   doc-canary-count   the docs that document these two gates — the three
                      wow-site docs and capability_gate's own docstring — quote
                      the number their tool plants today when they quote one at
@@ -366,7 +370,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots",
                  "clientdata", "icons", "renders", "comments", "avatars",
-                 "possession", "credits", "receipts"}
+                 "possession", "credits", "receipts", "shape"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -412,7 +416,7 @@ class Context:
     def __init__(self, module_dir, fixture, server, view, search, html,
                  character_fixture=None, character=None, dump=None, lua=None,
                  dump_fixture=None, auction=None, quest=None, ask=None,
-                 credits=None, client_fixture=None, receipts=None):
+                 credits=None, client_fixture=None, receipts=None, shape=None):
         self.module_dir = module_dir
         self.fixture = fixture
         self.read_db = fixture / "read.db"
@@ -430,6 +434,7 @@ class Context:
         self.ask = ask
         self.credits = credits
         self.receipts = receipts
+        self.shape = shape
         self.client_fixture = Path(client_fixture or CLIENT_FIXTURE)
 
 
@@ -4749,6 +4754,178 @@ def case_unavailable(ctx):
             _fail("unavailable", f"{path} does not need the database", str(status))
 
 
+# The four committed documents the site indexes directly, and the one field
+# each probe removes. The path the reader must name is the document first
+# (`timeline:ledger`), and the dotted key the page is told to fix second.
+SHAPE_DOCUMENTS = (
+    # (document, module attribute to point at a scratch copy, route, extra
+    #  respond() keyword, the key whose removal must be reported)
+    ("timeline:ledger", "TIMELINE_DOCUMENT", "/timeline", {}, "builds[1].build"),
+    ("talents:document", "TALENTS_DIR", "/talents", {}, "tiers[0].rank"),
+    ("roadmap:snapshot", "ROADMAP_DOCUMENT", "/roadmap", {}, "items[0].state"),
+    ("character:ada-lovelace", None, "/character/ada-lovelace", {}, None),
+)
+
+
+def _notice_text(body):
+    """The page's notice paragraph, so two notices can be compared as words."""
+    match = re.search(r'<p class="notice">([^<]{1,600})</p>', body.decode("utf-8"))
+    return match.group(1) if match else ""
+
+
+def _shape_scratch(ctx, scratch):
+    """One scratch copy per committed dataset, each with a required key removed."""
+    copies = {}
+
+    timeline = json.loads(ctx.server.TIMELINE_DOCUMENT.read_text(encoding="utf-8"))
+    timeline["builds"][1].pop("build")
+    copies["TIMELINE_DOCUMENT"] = scratch / "timeline.json"
+    copies["TIMELINE_DOCUMENT"].write_text(json.dumps(timeline), encoding="utf-8")
+
+    talents_source = ctx.server._talents_path()
+    if talents_source is None:
+        _fail("shape-vs-host", "a committed talent document", "none under TALENTS_DIR")
+    talents = json.loads(talents_source.read_text(encoding="utf-8"))
+    talents["tiers"][0].pop("rank")
+    talents_dir = scratch / "talents"
+    talents_dir.mkdir()
+    (talents_dir / talents_source.name).write_text(json.dumps(talents), encoding="utf-8")
+    copies["TALENTS_DIR"] = talents_dir
+
+    roadmap = json.loads(ctx.server.ROADMAP_DOCUMENT.read_text(encoding="utf-8"))
+    roadmap["items"][0].pop("state")
+    copies["ROADMAP_DOCUMENT"] = scratch / "roadmap.json"
+    copies["ROADMAP_DOCUMENT"].write_text(json.dumps(roadmap), encoding="utf-8")
+
+    state = scratch / "character-state"
+    shutil.copytree(ctx.character_fixture, state)
+    quests_path = state / "ada-lovelace" / "ada-completed-quests.json"
+    if not quests_path.is_file():
+        _fail("shape-vs-host", "the fixture character's quest file",
+              f"missing at {quests_path}")
+    quests = json.loads(quests_path.read_text(encoding="utf-8"))
+    quests.pop("quests")
+    quests_path.write_text(json.dumps(quests), encoding="utf-8")
+    copies["character_dir"] = state
+    return copies
+
+
+def case_shape_vs_host(ctx):
+    """A malformed committed document is answered as itself, not as the host.
+
+    Three facts, in the order a request meets them. One document per committed
+    dataset (timeline ledger, talents document, roadmap snapshot, character
+    folder) loses a required key in a scratch copy: the page must be a 503 that
+    names the document and the key, and it must not borrow the read-model
+    sentence. The same read model, genuinely unreadable, must still answer
+    "The read model is unavailable on this host." — the two diagnoses are
+    different sentences, not one sentence with a variable. And every committed
+    document in this tree must pass the declaration the reader holds it to, so
+    the build gate and the request path cannot disagree about well-shaped.
+    """
+    scratch = Path(tempfile.mkdtemp(prefix="shape-vs-host-"))
+    restore = {}
+    # The committed paths, read before any probe points a module at a scratch
+    # copy: the build half must check the tree, not the probe.
+    originals = {attribute: getattr(ctx.server, attribute)
+                 for _, attribute, _, _, _ in SHAPE_DOCUMENTS if attribute is not None}
+    try:
+        copies = _shape_scratch(ctx, scratch)
+        for document, attribute, route, extra, key in SHAPE_DOCUMENTS:
+            if attribute is None:
+                args = {"character_dir": copies["character_dir"]}
+                key = "ada-completed-quests.json.quests"
+            else:
+                restore.setdefault(attribute, getattr(ctx.server, attribute))
+                setattr(ctx.server, attribute, copies[attribute])
+                args = {}
+            status, _, body, _ = ctx.server.respond(
+                route, {}, ctx.read_db, ctx.read_db, **args, **extra)
+            text = body.decode("utf-8")
+            if status != 503:
+                _fail("shape-vs-host", f"503 for a malformed {document}", str(status))
+            if document not in text:
+                _fail("shape-vs-host", f"the page names {document}", text[:300])
+            if key not in text:
+                _fail("shape-vs-host", f"the page names the missing key {key}",
+                      text[:300])
+            if "The read model is unavailable" in text:
+                _fail("shape-vs-host",
+                      f"a malformed {document} is not reported as an unavailable host",
+                      _notice_text(body))
+
+        # The host branch keeps its own words. Same status, different sentence.
+        missing = ctx.fixture / "shape-vs-host-missing.db"
+        host_notices = []
+        for route, query in (("/item/868", {}), ("/search", {"q": ["thunder"]})):
+            status, _, body, _ = ctx.server.respond(route, query, missing, missing)
+            text = body.decode("utf-8")
+            if status != 503:
+                _fail("shape-vs-host", f"503 for {route} with no read model", str(status))
+            notice = _notice_text(body)
+            if notice != "The read model is unavailable on this host.":
+                _fail("shape-vs-host", "the read-model sentence, word for word", notice)
+            if "well-shaped" in text:
+                _fail("shape-vs-host", "the host branch never diagnoses a document",
+                      notice)
+            host_notices.append(notice)
+        if missing.exists():
+            _fail("shape-vs-host", "a missing database stays missing",
+                  f"the server created {missing}")
+
+        # Every committed document, through the same declaration the reader uses.
+        counts = {"timeline": 0, "talents": 0, "roadmap": 0, "character": 0}
+
+        def held(name, path, spec, family):
+            try:
+                document = json.loads(Path(path).read_text(encoding="utf-8"))
+            except ValueError as error:
+                _fail("shape-vs-host", f"{_display(path)} parses as JSON", str(error))
+            try:
+                ctx.shape.check(name, document, spec)
+            except ctx.shape.DocumentShapeError as error:
+                _fail("shape-vs-host", f"{name} is the shape the reader declares",
+                      error.notice())
+            counts[family] += 1
+
+        held("timeline:ledger", originals["TIMELINE_DOCUMENT"], ctx.shape.TIMELINE,
+             "timeline")
+        ledger_dir = Path(originals["TIMELINE_DOCUMENT"]).parent / "timeline"
+        for path in sorted(ledger_dir.glob("*.json")):
+            spec = (ctx.shape.TIMELINE_SERVER if path.name == "server.json"
+                    else ctx.shape.TIMELINE_LEDGER)
+            held("timeline:ledger:" + path.stem, path, spec, "timeline")
+        for path in sorted(Path(originals["TALENTS_DIR"]).glob("talents-*.json")):
+            held("talents:document", path, ctx.shape.TALENTS, "talents")
+        held("roadmap:snapshot", originals["ROADMAP_DOCUMENT"], ctx.shape.ROADMAP,
+             "roadmap")
+        folders = [folder for folder in sorted(Path(ctx.character_fixture).iterdir())
+                   if folder.is_dir()]
+        committed = Path(ctx.module_dir).resolve().parent / "wow-character"
+        if committed.is_dir():
+            folders.extend(folder for folder in sorted(committed.iterdir())
+                           if folder.is_dir())
+        for folder in folders:
+            for path in sorted(folder.glob("*.json")):
+                if path.name.endswith("-completed-quests.json"):
+                    spec = ctx.shape.CHARACTER_QUESTS
+                elif path.name.endswith("-reputations.json"):
+                    spec = ctx.shape.CHARACTER_REPUTATIONS
+                elif path.name.startswith("wow-armory-"):
+                    spec = ctx.shape.CHARACTER_ARMORY
+                else:
+                    continue
+                held(f"character:{folder.name}", path, spec, "character")
+        for family, count in counts.items():
+            if not count:
+                _fail("shape-vs-host", f"a committed {family} document in this tree",
+                      "none found, so the check is blind")
+    finally:
+        for attribute, value in restore.items():
+            setattr(ctx.server, attribute, value)
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
 def _vendored_modules(ctx):
     """The import names the vendoring manifest allows. Nothing installed."""
     manifest_path = ctx.module_dir.parent / "vendor" / "MANIFEST.json"
@@ -6245,6 +6422,8 @@ def case_shell_landmarks(ctx):
 # if the executed canaries differ. A new canary therefore has to be named here,
 # which is what turns a doc that still quotes the old number red.
 CANARY_LABELS = (
+    "shape-vs-host canary",
+    "shape-build canary",
     "search-join canary",
     "item-golden canary",
     "view-completeness canary",
@@ -6735,6 +6914,7 @@ CASES = (
     ("receipt-line", case_receipt_line),
     ("http-smoke", case_http_smoke),
     ("unavailable", case_unavailable),
+    ("shape-vs-host", case_shape_vs_host),
     ("imports", case_imports),
     ("ask-manifest", case_ask_manifest),
     ("ask-parse", case_ask_parse),
@@ -6811,6 +6991,7 @@ def load_context(module_dir, fixture, character_fixture=None, client_fixture=Non
     import quest  # noqa: E402
     import receipts  # noqa: E402
     import server  # noqa: E402
+    import shape  # noqa: E402
     import view  # noqa: E402
     import search  # noqa: E402
     from render import html as html_render  # noqa: E402
@@ -6822,7 +7003,7 @@ def load_context(module_dir, fixture, character_fixture=None, client_fixture=Non
                    character_fixture=character_fixture, character=character,
                    dump=dump, lua=lua, auction=auction, quest=quest, ask=ask,
                    credits=credits, client_fixture=client_fixture,
-                   receipts=receipts)
+                   receipts=receipts, shape=shape)
 
 
 def write_golden(ctx):
@@ -7018,6 +7199,32 @@ def self_test(module_dir, fixture, character_fixture=None):
         roadmap_doc.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "docs" / "roadmap.md", roadmap_doc)
 
+        # 0a. Answer a malformed document with the host's sentence: the case must
+        #     go red on the diagnosis, not merely on the status code — the whole
+        #     point is that a document defect and an unreadable database are two
+        #     messages.
+        module_copy = tmp / "module-shape-as-host"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py",
+               "        return unavailable_response(error.document, notice=error.notice())\n",
+               "        return unavailable_response(\"database\")\n")
+        code, output = _run_child(module_copy, fixture, "shape-vs-host",
+                                  character_fixture)
+        failures += expect_red("shape-vs-host canary", code, output, "shape-vs-host")
+
+        # 0b. Break a committed document instead of the reader: the build half
+        #     of the case must go red, so a tree that ships a malformed document
+        #     cannot pass because the request path was never asked.
+        module_copy = tmp / "module-shape-committed"
+        shutil.copytree(module_dir, module_copy)
+        committed = module_copy / "data" / "roadmap.json"
+        broken = json.loads(committed.read_text(encoding="utf-8"))
+        broken["items"][0].pop("state")
+        committed.write_text(json.dumps(broken), encoding="utf-8")
+        code, output = _run_child(module_copy, fixture, "shape-vs-host",
+                                  character_fixture)
+        failures += expect_red("shape-build canary", code, output, "shape-vs-host")
+
         # 1. Drop the rowid join's name: search-join must go red.
         module_copy = tmp / "module-nojoin"
         shutil.copytree(module_dir, module_copy)
@@ -7161,7 +7368,8 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-norepfile"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "character.py",
-               '    reputations = _json(folder / f"{slug.split(\'-\')[0]}-reputations.json")',
+               '    reputations = _document(folder / f"{slug.split(\'-\')[0]}-reputations.json",\n'
+               '                            slug, shape.CHARACTER_REPUTATIONS)',
                "    reputations = None")
         code, output = _run_child(module_copy, fixture, "character-reputation-file",
                                   character_fixture)
