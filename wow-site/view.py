@@ -18,6 +18,7 @@ import re
 import tomllib
 from urllib.parse import quote
 
+import absence
 import character as character_state
 import credits
 import clientdata
@@ -687,7 +688,11 @@ def _source_rows(kind, entries):
                 _cell(entry.get("name") or "(name unresolved)"),
                 _cell(level_range(entry.get("min_level"),
                                   entry.get("max_level"))),
-                _cell(entry.get("zone")), _cell(entry.get("extra")),
+                _cell(entry.get("zone")),
+                # Type is a fact about the drop row, so an unrecorded one is
+                # named. The vendor's title and the container's detail below are
+                # extra detail and keep their blank cells instead.
+                _cell(absence.named(entry.get("extra"), absence.TYPE_UNRECORDED)),
                 _cell(percent(entry.get("chance"))),
             ])
         elif kind == "vendor":
@@ -721,10 +726,20 @@ def _stat_lines(item):
 
 
 def _damage(item):
-    if not item.get("min_damage") and not item.get("max_damage"):
+    """The card's damage line: a range only when both ends were recorded.
+
+    The client writes 0 for a minimum it never recorded, so `min_damage or 0`
+    printed "0 - 1 Damage" on 49 items — a claim about a low end the row does
+    not carry (t_c25d54d4). One recorded end is one value, not a range.
+    """
+    low = item.get("min_damage")
+    high = item.get("max_damage")
+    if not low and not high:
         return ""
-    low = item.get("min_damage") or 0
-    high = item.get("max_damage") or low
+    if not high:
+        return absence.DAMAGE_MAX_UNRECORDED
+    if not low:
+        return f"{high} Damage"
     return f"{low} - {high} Damage"
 
 
@@ -1463,7 +1478,10 @@ def quest_page(document):
             "columns": ["Reward", "Effect"],
             "rows": [[_cell(row.get("name") or "", href=f"/item/{row['item_id']}",
                             item_id=row["item_id"]),
-                      _cell(row.get("effect") or "")] for row in rewards],
+                      # The CLI already says "no effect recorded"
+                      # (quest.py), and one phrase serves both callers.
+                      _cell(absence.named(row.get("effect"),
+                                          absence.EFFECT_UNRECORDED))] for row in rewards],
         })
     blocks.extend(_quest_gains(document))
     requirements = document.get("requirements") or {}

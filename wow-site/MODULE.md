@@ -53,6 +53,14 @@ menu, as a form with a label and an answer region.
 - `view.py` — `(schema_id, document)` → blocks. An unmapped schema id raises.
   The five `wow-auction-*` schemas are the planner's and the screens' own
   documents; the site draws them and recomputes nothing about a market.
+- `absence.py` — the words a page uses when a fact is absent. A fact column
+  names its absence (`type not recorded`, `no effect recorded`, and the end a
+  one-sided damage range does not carry); an optional detail keeps its blank
+  cell, so a vendor with no title line does not become a wall of placeholders.
+  The reward phrase is one constant with two callers — `view.py`'s reward table
+  and `quest.py`'s CLI — so the page cannot improve on the tool that answers the
+  same question. `site_gates.py` (`absence-contract`) holds the three cells and
+  the blank detail.
 - `render/html.py` — blocks → HTML. An unmapped block kind raises.
 - `server.py` — the only file that knows a URL, and the only file that runs the
   auction engines (`/plan`, `/flips`, `/flip-scan`, `/vendor-watch`). It passes
