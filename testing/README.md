@@ -63,6 +63,38 @@ second build directory, a missing icon, a page that renders another build and a
 tree with no export, and requires each to change the verdict. CI runs only the
 self-test: the live run needs gitignored data a runner does not have.
 
+# The refusal census
+
+`testing/refusal_census.py` joins three facts that were each true and never
+compared: a route that refused, the roadmap's claim about it, and what `/gaps`
+says about the data behind it. `/professions` answered `409 stale_snapshot` for
+21 hours while `/roadmap` called it `shipped` and `/gaps` said nothing.
+
+```bash
+python3 testing/refusal_census.py                # the canary market (CI)
+python3 testing/refusal_census.py --live         # the running site
+python3 testing/refusal_census.py --monitor      # the running site, past 6 h?
+python3 testing/refusal_census.py --self-test    # every planted defect
+```
+
+Every refusal is one of two kinds. `settings_incomplete` and its neighbours are
+the request's fault: a bare `/plan` or `/flips` must keep refusing, because a
+route that answers without the visitor's character, professions and faction or
+race is pricing the operator's defaults for a stranger. `stale_snapshot`,
+`missing_snapshot`, `market_mismatch` and the rest are this host's data going
+bad; they are never healthy, and the census recomputes the age from the
+snapshot id on the page rather than trusting the minutes it printed.
+
+`--monitor` is the same census as a check the owner can schedule through
+`hermes cron`: it exits 1 when an operational refusal has been live past
+`--threshold-hours` (default 6), printing route, reason, snapshot id and age. It
+reports only — it never syncs, never writes and never opens the auction cache.
+Scheduling it is the owner's call, not a gate's.
+
+`--live` reads HTTP and no database. The fixture mode builds the canary market
+in a temp directory with the auction module's own builder and deletes it, so a
+fresh clone needs neither the AH cache nor a running server.
+
 # Stress testing the importer
 
 `python3 testing/import_stress.py` (from `/home/ian/notthott`) builds
