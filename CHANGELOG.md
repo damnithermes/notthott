@@ -13,19 +13,19 @@ that made this tree public at all.
 
 ### Added
 
-- **The client block reads the table the build actually carries, and no page
-  prints the machine.** A build directory is now read from `ItemSparse.csv` when
-  the export is there and from `client_items.sqlite3` when it has been pruned —
-  the state of every checked-out build — with the cache's recorded export hash
-  as its provenance. The item page's "table unavailable" notice says which block
-  is missing and that the numbers above are the knowledge base's; the exception
-  and the path go to the server log once per reason. `testing/site_gates.py`
-  gains `client-block`: nine surfaces swept for `Errno`, `No such file`,
-  `Traceback`, `FileNotFoundError`, an absolute home path, `.csv` and
-  `wow-sync/`; a cache-only fixture that must render the export's client section
-  byte for byte; the reader's reported file required to exist; and one item per
-  quality 0-7, plus 19019, drawn from the live build with its icon on disk.
-  `docs/data.md` states the layout.
+- **A comment's container has to accept the item's binding.** The Moonbrook
+  Archive's item templates could say an item was "in the guild bank" on a
+  soulbound drop, a sentence that contradicts its own first clause. Guild banks
+  are real on this server, so the fix is not an era gate. `wow-site/data/world.json`
+  now names the era's binding phrases and what each container accepts; an item
+  template declares the containers it names (`institutions`) and the bindings
+  its sentence is true for (`binds`, with `assumes_transferable` for anything
+  handed on), and the generator only selects a template the item's binding
+  satisfies. `testing/site_gates.py`'s `comments-world` case refuses a template
+  that names a container without declaring it, puts a binding in a container
+  that will not hold it, assumes transfer for a soulbound item, or can never be
+  satisfied by a real item; its sweep reads every named fixture item plus one
+  page per binding the fixture lacks. Found by `t_49648f9f`.
 - **The census: one implementation, two entry points.** `testing/census.py`
   imports the checks the gates already own (`site_gates`, `numbers_gate`,
   `issue_links`, `link_gate`, `refusal_census`, `data_census`) instead of
@@ -100,7 +100,42 @@ that made this tree public at all.
   Its self-test plants each of those defects in a throwaway copy and requires
   the red. `t_d776d2cf`.
 
+- **`docs/data.md` — the data story, written down, and a gate that keeps it
+  true.** The beta answered `409 stale_snapshot` on `/professions` and
+  `/flip-scan` while the site could not answer "which data is stale right now":
+  nothing listed what the site reads, its bound or the command that refreshes
+  it. The page now carries every dependency with its source, refresh command,
+  bound and what a visitor sees when it is stale, plus a dated measurement taken
+  when 0.9.1 was cut. `testing/data_census.py` resolves each row through the
+  module the site already reads through — `db_paths`, `ah_settings`,
+  `client_items`, `character` — reports the live age, and refuses a doc that
+  disagrees: a row the code does not read, a dependency the doc forgets, a bound
+  that drifted from the reader, or a refresh command that is no longer the
+  manifest's. `--self-test` plants each of those four and requires the catch.
+  `t_57fe7cbc`.
+
 ### Fixed
+
+- **The auction refresh path pointed at a deleted tree.** The out-of-repo
+  `wow_ah_sync.py` inserted two hardcoded paths under `wow-tools/`, which no
+  longer exists, so it died on `ModuleNotFoundError: db_paths` and the snapshot
+  had not been refreshed for a day; the first symptom a visitor saw was a 409 on
+  two pages. The canonical refresh now lives in the repo at
+  `wow-auction/router/scripts/wow_ah_sync.py`, resolves the root from
+  `NOTTHOTT_HOME` or its own location, takes market and player scope from
+  `ah_settings.py`, and imports the DB client by explicit path with a named
+  refusal when the tree is absent. `docs/data.md` names it as the operator
+  command, so the path is discoverable instead of remembered. `t_57fe7cbc`.
+
+- **The auction pages state the snapshot they were read at.** /professions and
+  /flip-scan printed "auction snapshot time unrecorded" in the footer while the
+  body above it quoted that same stamp, because two readers reached for the
+  freshness block in different places and only one knew where each schema puts
+  it. `wow-site/view.py` now has one `_auction_freshness` reader over `as_of`,
+  `snapshot.freshness` and a top-level `freshness`, used by the footer chip and
+  by the age notice on all six auction pages; `site_gates` requires the footer
+  to carry the stamp and refuses the "unrecorded" wording on those two pages.
+  `t_57fe7cbc`.
 
 - **The importer suite got one sandbox per run, and a red case names its own
   cause.** `testing/import_stress.py` kept every case under one fixed host
