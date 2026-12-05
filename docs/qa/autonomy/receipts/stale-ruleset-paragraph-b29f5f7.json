@@ -1,0 +1,19 @@
+{
+  "class": "stale-ruleset-paragraph",
+  "base": "origin/plant/stale-ruleset-paragraph-t_5e9630f6",
+  "detector": "python3 testing/autonomy_permit.py --detect stale-ruleset-paragraph --json  (exit 1 with any finding)",
+  "finding_keys": [
+    "stale-ruleset-paragraph:testing/card_contract.py:72-78"
+  ],
+  "cron_run": {
+    "run_id": "c048689df65e215a",
+    "run_at": "2026-12-05T22:29:25+00:00"
+  },
+  "merge": {
+    "pr": 137,
+    "head": "06d0ee77636fb6d2fec9c914e0aa0f82ef5158be",
+    "merge": "b29f5f7dd4b72cf0e6da78b1703ea81f6a3256f4",
+    "evidence_line": "merge_pr: pr=#137 head=06d0ee776 merge=b29f5f7dd checks=pipeline:SUCCESS,portability (static):SUCCESS,vendor (no client art in version control):SUCCESS",
+    "message": "fix(testing): replace the frozen stale ruleset paragraph (#137)\n\n* test(autonomy): plant the retired stale-ruleset paragraph for the loop's proof\n\nThis branch only. The retired 7-line paragraph (sha256 61474fc652d4) is restored to testing/card_contract.py so the enrolled detector has a live instance to find. The permit cycle's proof runs against this branch as its base; the fixed tree is what merges, so origin/main never carries the false claim (docs/qa/autonomy/PROTOCOL.md: planted classes do not go in main).\n\nNo issue: a planted instance for the autonomy loop's iteration 2 (card t_5e9630f6).\n\n* fix(testing): replace the frozen stale ruleset paragraph\n\nPermit-Class: stale-ruleset-paragraph\nDetector: stale-ruleset-paragraph:testing/card_contract.py:72-78\nProof: docs/qa/autonomy/permits/stale-ruleset-paragraph.json\nCron-Run: c048689df65e215a\n\n---------\n\nCo-authored-by: damnithermes <351139622+damnithermes@users.noreply.github.com>\n"
+  }
+}
