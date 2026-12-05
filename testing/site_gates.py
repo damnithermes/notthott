@@ -41,6 +41,18 @@ What this refuses:
                      carries none of them, and a disagreement names both sides
   item-client-unavailable an unreadable client table is named as unreadable,
                      never worded as "the client has no row"
+  client-block       the client block is fed by the table the build actually
+                     carries, and no page prints the machine: nine surfaces
+                     sweep clean of `Errno`, `No such file`, `Traceback`,
+                     `FileNotFoundError`, an absolute home path, `.csv` and
+                     `wow-sync/`; a genuinely missing table names the block
+                     without echoing the directory it looked in; the committed
+                     export cached once and then pruned renders the same client
+                     section from the SQLite; the reader's own reported path
+                     exists in the build; and, where the live build is present,
+                     one item per quality 0-7 plus 19019 draws the client's
+                     quality, item level and icon on disk, never the empty-card
+                     state
   item-zero-vendor   a zero vendor price is the client saying "no vendor
                      transaction": the page omits the line instead of quoting
                      0c, in both directions, while a real 20c sale renders
@@ -303,6 +315,11 @@ CLIENT_LOOKS = CLIENT_FIXTURE / "looks"
 CLIENT_FIXTURE_BUILD = "1.60.1.71139"
 IMPORTER = ROOT / "wow-sync" / "router" / "scripts" / "wow_character_sync.py"
 CLIENT_ICONS = ROOT / "wow-sync" / "router" / "scripts" / "client_icons.py"
+# The reader the site answers client facts with. The gate runs it for its own
+# checks and builds the cache-only fixture with it, so a reader/producer
+# disagreement is measured against the producer, not assumed.
+CLIENT_ITEMS = ROOT / "wow-sync" / "router" / "scripts" / "client_items.py"
+CLIENT_TABLES_REL = Path("wow-sync/databases/polestar/data/sources/client-tables")
 GOLDEN_ITEM = 868
 GOLDEN_LEVELING = "leveling-48-alliance.html"
 ORDERING_ITEM = 4242
@@ -1560,7 +1577,7 @@ def case_item_models(ctx):
     })
     cold_text = " ".join(block.get("text") or "" for block in cold
                          if block.get("kind") == "notice")
-    if "appearance tables could not be read" not in cold_text:
+    if "appearance tables are unavailable" not in cold_text:
         _fail("item-models", "a named unreadable-table notice", cold_text[:400])
 
 
@@ -1610,6 +1627,9 @@ def _item_page_text(ctx, item_id, read_db=None):
 # reader can tell which build answered; the gates pin the same string.
 CLIENT_BUILD = "1.60.1.71139"
 CLIENT_SECTION = f"<h2>From the game client ({CLIENT_BUILD})</h2>"
+# The same heading, with the build captured: the live sweep must read whatever
+# build the reader reported, not the fixture's pin.
+CLIENT_SECTION_RE = re.compile(r"<h2>From the game client \(([^)]*)\)</h2>")
 
 
 def case_item_client(ctx):
@@ -1686,18 +1706,19 @@ def case_item_client_unavailable(ctx):
     """A client table that cannot be read is not "the client has no row".
 
     `NOTTHOTT_HOME` points at an empty tree for one request, so the CLI that
-    reads the table finds no table at all. The page must still render, say what
-    could not be read, and never use the no-row sentence: one is a fact about
-    this host, the other about the item.
+    reads the table finds no table at all. The page must still render, name the
+    block as unavailable, and never use the no-row sentence: one is a fact about
+    this tree, the other about the item. It says the numbers above are the
+    knowledge base's and stops; the reason is the server log's, not the page's.
     """
     with tempfile.TemporaryDirectory(prefix="chat-gates-noclient-") as tmp:
         with _env(NOTTHOTT_HOME=tmp):
             status, text = _item_page_text(ctx, 19019)
     if status != 200:
         _fail("item-client-unavailable", "200 with no client table", str(status))
-    if "could not be read" not in text:
+    if CLIENT_BLOCK_TITLE not in text:
         _fail("item-client-unavailable",
-              "an unreadable client table, named as unreadable", text[:800])
+              "the unavailable block, named as unavailable", text[:800])
     if "has no row for this id" in text:
         _fail("item-client-unavailable",
               "an unreadable table is not reported as the client having no row",
@@ -2037,6 +2058,311 @@ def _absence_item_type(ctx):
               "a type slot", str(live_subheads + live_metas))
     print(f"absence-contract: live build read — item {ABSENCE_ITEM_SUBCLASS} "
           "type slot")
+
+
+# ------------------------------------------------------------- client block
+
+# One reachable page per surface. The rule this sweeps is about the product, so
+# the sample is not an item-page patch: every surface a visitor can open is in
+# it.
+CLIENT_BLOCK_SAMPLE = ("/", "/item/19019", "/quest/7787", "/npc/2113", "/set/1",
+                       "/spell/1022", "/chat", "/timeline", "/gaps")
+
+# A machine talking, in the shapes a visitor must never meet: a Python
+# exception, its errno wording, a filesystem path, and the name of a file or a
+# directory inside this checkout.
+INTERNALS = ("Errno", "No such file", "Traceback", "FileNotFoundError",
+             "/home/", ".csv", "wow-sync/")
+
+# The sentence the page uses when the table genuinely is not there. It names
+# the block and what the reader is looking at instead; it never names a path,
+# an exception or the machine. The needle avoids the apostrophe: rendered HTML
+# escapes it as `&#x27;`.
+CLIENT_BLOCK_TITLE = "item table is unavailable here"
+
+
+def _clientdata():
+    """The module the server imported; `load_context` put the module dir on path."""
+    import clientdata  # noqa: E402
+    return clientdata
+
+
+def _client_items_run(*args, expect=0):
+    """Run the producer/reader CLI and hand back its stdout, or fail by name."""
+    done = subprocess.run([sys.executable, str(CLIENT_ITEMS), *args],
+                          cwd=ROOT, capture_output=True, text=True,
+                          env=dict(os.environ))
+    if done.returncode != expect:
+        _fail("client-block",
+              f"client_items.py {' '.join(args)} exits {expect}",
+              (done.stderr or done.stdout).strip()[:400])
+    return done.stdout
+
+
+def _client_block_pages(ctx):
+    """The sweep sample, rendered against the fixture read model."""
+    pages = {}
+    for path in CLIENT_BLOCK_SAMPLE:
+        status, _, body, _ = ctx.server.respond(path, {}, ctx.read_db, ctx.read_db)
+        if status != 200:
+            _fail("client-block", f"200 for {path}", str(status))
+        pages[path] = body.decode("utf-8")
+    return pages
+
+
+# A link to a source file is a citation, not a filesystem path: the footer
+# receipt deliberately prints `wow-sync/router/scripts/wow_read_build.py` as the
+# label of a GitHub link, and that is the receipt doing its job. So a whole
+# external anchor is masked before the sweep; everything else — element text and
+# every other attribute, link targets inside this site included — is read.
+_EXTERNAL_ANCHOR = re.compile(r'<a\b[^>]*\bhref="https?://[^"]*"[^>]*>.*?</a>',
+                              re.DOTALL)
+_HREF_VALUE = re.compile(r'\bhref="[^"]*"')
+
+
+def _visible(text):
+    """The page minus its citations and link targets — what a visitor reads."""
+    return _HREF_VALUE.sub('href=""', _EXTERNAL_ANCHOR.sub("", text))
+
+
+def _sweep_internals(pages, where=""):
+    """No sampled page may print the machine's words."""
+    for path, text in pages.items():
+        visible = _visible(text)
+        for token in INTERNALS:
+            if token in visible:
+                at = visible.find(token)
+                _fail("client-block", f"no {token!r} in {where}{path}",
+                      visible[max(0, at - 200):at + 200])
+
+
+def _client_section(text, where, build=None):
+    """The client block on a page, with the build it names checked when given."""
+    match = CLIENT_SECTION_RE.search(text)
+    if match is None:
+        _fail("client-block", f"a client section on {where}", text[:600])
+    if build is not None and match.group(1) != build:
+        _fail("client-block", f"the client section's build on {where}",
+              f"{match.group(1)!r}, the reader reported {build!r}")
+    start = match.start()
+    return text[start:text.find("</section>", start)]
+
+
+def case_client_block(ctx):
+    """The client block is fed by the build, and no page speaks the machine.
+
+    The defect this closes had two halves, so the case has three claims.
+
+    *No internals.* Nine surfaces, swept for a Python exception, its errno
+    wording, an absolute path and the name of a file or directory inside this
+    checkout. This is the general rule; the item page is where it was noticed.
+
+    *The block answers from where the table actually lives.* The committed
+    export is cached once by `client_items.py --cache-build`, the CSVs are then
+    removed — the build's real shape, since the export is pruned — and the item
+    page must render the same client section, byte for byte, from the SQLite.
+    The reader's own `--stats` names the file it opened; the case requires that
+    file to exist, which is the doc-vs-code check for the next layout change.
+
+    *The live build, where there is one.* One item per quality 0-7 whose icon is
+    on disk, plus 19019, drawn from the live read model: the page must show the
+    client's quality, item level and `/icon/<fdid>.png`, and must not draw the
+    empty-card state for an item whose PNG exists. The live tables are
+    gitignored, so on a CI runner this half is unverified and says so; the
+    cache-only half above runs everywhere and is what keeps the reader honest.
+    """
+    # 1. The committed export: every surface clean, and the icon drawn.
+    export_pages = _client_block_pages(ctx)
+    _sweep_internals(export_pages)
+    export_item = export_pages[f"/item/{ICON_ITEM}"]
+    export_section = _client_section(export_item, f"item {ICON_ITEM}")
+    if 'src="/icon/135349.png"' not in export_item:
+        _fail("client-block", "the icon the build records, drawn on the card",
+              export_item[:800])
+
+    # 2. A table that genuinely is not there: the page names the block, and
+    #    neither the directory the reader looked in nor the exception reaches it.
+    with tempfile.TemporaryDirectory(prefix="chat-gates-notable-") as tmp:
+        clientdata = _clientdata()
+        with _env(NOTTHOTT_HOME=tmp):
+            clientdata.cache_clear()
+            status, _, body, _ = ctx.server.respond(f"/item/{ICON_ITEM}", {},
+                                                    ctx.read_db, ctx.read_db)
+            clientdata.cache_clear()
+        text = body.decode("utf-8")
+    if status != 200:
+        _fail("client-block", "200 with no client table", str(status))
+    _sweep_internals({f"/item/{ICON_ITEM}": text}, "no-table home ")
+    if tmp in text:
+        _fail("client-block",
+              "the page does not echo the directory the reader looked in",
+              text[:800])
+    if CLIENT_BLOCK_TITLE not in text:
+        _fail("client-block", "the unavailable block, named as unavailable",
+              text[:800])
+    if "has no row for this id" in text:
+        _fail("client-block",
+              "an unreadable table is not reported as the client having no row",
+              text[:800])
+
+    # 3. The build's real shape: the export pruned, the SQLite the record.
+    with tempfile.TemporaryDirectory(prefix="chat-gates-cacheonly-") as tmp:
+        home = _fixture_home(Path(tmp))
+        tables = home / CLIENT_TABLES_REL
+        build_dir = tables / CLIENT_FIXTURE_BUILD
+        clientdata = _clientdata()
+        _client_items_run("--cache-build", "--tables-root", str(tables))
+        stats = json.loads(_client_items_run("--stats", "--tables-root", str(tables)))
+        if stats.get("build") != CLIENT_FIXTURE_BUILD:
+            _fail("client-block", "the reader names the fixture build", str(stats))
+        if not Path(str(stats.get("path") or "")).is_file():
+            _fail("client-block", "the reader's reported path exists (export)",
+                  json.dumps(stats)[:400])
+        for name in ("ItemSparse.csv", "Item.csv"):
+            (build_dir / name).unlink()
+        with _env(NOTTHOTT_HOME=str(home)):
+            clientdata.cache_clear()
+            cache_pages = _client_block_pages(ctx)
+            clientdata.cache_clear()
+        _sweep_internals(cache_pages, "cache-only home ")
+        cache_item = cache_pages[f"/item/{ICON_ITEM}"]
+        cache_section = _client_section(cache_item,
+                                        f"item {ICON_ITEM} in the cache-only home")
+        if cache_section != export_section:
+            _fail("client-block",
+                  "the SQLite answers the client section the export answered",
+                  f"{_first_difference(cache_section, export_section)}")
+        stats = json.loads(_client_items_run("--stats", "--tables-root", str(tables)))
+        if stats.get("source") != "cache":
+            _fail("client-block", "the reader answers from the cache without a CSV",
+                  json.dumps(stats)[:400])
+        if not Path(str(stats.get("path") or "")).is_file():
+            _fail("client-block", "the path the reader opens exists in the build",
+                  json.dumps(stats)[:400])
+
+    # 4. The live build, when this checkout has one.
+    live_tables = ROOT / CLIENT_TABLES_REL
+    builds = ([entry for entry in live_tables.iterdir() if entry.is_dir()]
+              if live_tables.is_dir() else [])
+    if not builds:
+        print("client-block: no client tables in this checkout; the live sample "
+              "is unverified here")
+        return
+    # The live databases by path, not through `default_paths`: this case runs
+    # under `_with_fixture_home`, where NOTTHOTT_HOME is the fixture and the
+    # live read model is not what that helper resolves.
+    live_db = (ROOT / "wow-sync" / "databases" / "recipes" / "wow-forever-db")
+    read_db, kb_db = live_db / "wow_read.db", live_db / "wow_forever.db"
+    with _env(NOTTHOTT_HOME=None, NOTTHOTT_CLIENT_ITEMS_NO_CACHE=None,
+              NOTTHOTT_ICONS=None):
+        clientdata = _clientdata()
+        clientdata.cache_clear()
+        stats = json.loads(_client_items_run("--stats"))
+        if stats.get("source") not in ("csv", "cache"):
+            _fail("client-block", "the reader names what answered", str(stats))
+        reader_path = Path(str(stats.get("path") or ""))
+        if not reader_path.is_file():
+            _fail("client-block",
+                  "the path the reader opens exists in the live build",
+                  json.dumps(stats)[:400])
+        build = str(stats.get("build") or "")
+        if not (Path(read_db).is_file() and Path(kb_db).is_file()):
+            print(f"client-block: live tables at build {build}, but no live read "
+                  "model; the page sample is unverified here")
+            clientdata.cache_clear()
+            return
+        db = live_tables / build / "client_items.sqlite3"
+        if not db.is_file():
+            print(f"client-block: live build {build} answers from the export "
+                  "CSV; the quality sweep needs the SQLite and is unverified here")
+        else:
+            picks = _live_quality_picks(ctx, db, kb_db)
+            for quality, (item_id, level, fdid, _sell, _buy) in enumerate(picks):
+                where = f"live item {item_id} (quality {quality})"
+                icon_file = live_tables / build / "icons" / f"{fdid}.png"
+                if not icon_file.is_file():
+                    _fail("client-block", f"the icon file for {where} is on disk",
+                          f"{icon_file.name} is not in the build")
+                status, text = _live_item_page(ctx, item_id, read_db, kb_db)
+                if status != 200:
+                    _fail("client-block", f"200 for {where}", str(status))
+                section = _client_section(text, where, build)
+                quality_name = ctx.view.quality_name(quality) or str(quality)
+                for needle in (f"<td>{quality_name}</td>", f"<td>{level}</td>"):
+                    if needle not in section:
+                        _fail("client-block", f"{needle!r} on {where}",
+                              section[:800])
+                # The icon is the card's, above the section: the section says it
+                # is drawn there, and the card's own <img> points at the file.
+                if f"/icon/{fdid}.png" not in text:
+                    _fail("client-block", f"the card links /icon/{fdid}.png on {where}",
+                          text[:800])
+                if "wow-tooltip__icon--none" in text:
+                    _fail("client-block",
+                          f"the card draws the icon on disk for {where}", text[:800])
+
+        # The reported item, end to end: the KB agrees with the client, so this
+        # is an expectation read from neither side's guess.
+        status, text = _live_item_page(ctx, ICON_ITEM, read_db, kb_db)
+        if status != 200:
+            _fail("client-block", f"200 for live item {ICON_ITEM}", str(status))
+        section = _client_section(text, f"live item {ICON_ITEM}", build)
+        for needle in ("Legendary", f"<td>80</td>",
+                       "Vendor pays", "Vendor charges"):
+            if needle not in section:
+                _fail("client-block", f"{needle!r} on live item {ICON_ITEM}",
+                      section[:800])
+        if "/icon/135349.png" not in text:
+            _fail("client-block",
+                  f"the card links /icon/135349.png on live item {ICON_ITEM}",
+                  text[:800])
+        if "wow-tooltip__icon--none" in text:
+            _fail("client-block",
+                  f"no empty-card icon for live item {ICON_ITEM}", text[:800])
+        if not (live_tables / build / "icons" / "135349.png").is_file():
+            _fail("client-block", "the icon file live item 19019 names is on disk",
+                  "135349.png is not in the build")
+        clientdata.cache_clear()
+
+
+def _live_item_page(ctx, item_id, read_db, kb_db):
+    status, _, body, _ = ctx.server.respond(f"/item/{item_id}", {}, read_db, kb_db)
+    return status, body.decode("utf-8")
+
+
+def _live_quality_picks(ctx, db, kb_db):
+    """One item per quality 0-7: icon on the client's row, name in the KB.
+
+    The client has eight qualities and the page prints the client's answer, so
+    the sample is one of each. An id needs both a client row and a knowledge-base
+    row to have a page at all; the case names the quality it could not sample.
+    """
+    conn = sqlite3.connect(f"file:{Path(db).as_posix()}?mode=ro", uri=True)
+    kb = ctx.search.connect(kb_db)
+    try:
+        picks = []
+        for quality in range(8):
+            rows = conn.execute(
+                "SELECT id, item_level, icon_file_data_id, sell_price, buy_price "
+                "FROM items WHERE quality = ? AND icon_file_data_id IS NOT NULL "
+                "AND icon_file_data_id != 0 ORDER BY id", (quality,)).fetchall()
+            pick = None
+            for row in rows:
+                named = kb.execute(
+                    "SELECT 1 FROM items WHERE id = ? AND name IS NOT NULL "
+                    "AND name != ''", (row[0],)).fetchone()
+                if named:
+                    pick = tuple(row)
+                    break
+            if pick is None:
+                _fail("client-block",
+                      f"a live item of quality {quality} with an icon and a page",
+                      f"{len(rows)} client row(s), none the knowledge base names")
+            picks.append(pick)
+        return picks
+    finally:
+        conn.close()
+        kb.close()
 
 
 def case_unknown_source_kind(ctx):
@@ -6700,6 +7026,9 @@ CANARY_LABELS = (
     "client-refusal canary",
     "zero-vendor canary",
     "item-icon canary",
+    "client-block detail canary",
+    "client-block reader canary",
+    "client-block icon canary",
     "absence-subclass canary",
     "about-page canary",
     "about-page-stamp canary",
@@ -7152,6 +7481,7 @@ CASES = (
     ("item-client-unavailable", case_item_client_unavailable),
     ("item-zero-vendor", case_item_zero_vendor),
     ("item-icon", case_item_icon),
+    ("client-block", case_client_block),
     ("unknown-source-kind", case_unknown_source_kind),
     ("absence-contract", case_absence_contract),
     ("quest-detail", case_quest_detail),
@@ -7850,7 +8180,59 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "item-icon")
         failures += expect_red("item-icon canary", code, output, "item-icon")
 
-        # 28b. Put the class back in the type slot: a blank subclass would print
+        # 28a. Put the exception back on the item page: the visitor would read
+        #      the directory the reader looked in. `client-block` sweeps for it
+        #      and must go red. The copy keeps the checkout's shape so the page
+        #      still renders with a working reader and only the text is wrong.
+        repo_copy = tmp / "repo-clientblock-detail"
+        repo_copy.mkdir()
+        module_copy = repo_copy / "wow-site"
+        shutil.copytree(module_dir, module_copy)
+        (repo_copy / "wow-sync").symlink_to(ROOT / "wow-sync",
+                                            target_is_directory=True)
+        _plant(module_copy, "view.py",
+               '        "text": ("The game client\'s item table is unavailable here, so this "',
+               '        "text": (str(client.get("detail") or "") +\n'
+               '                 "The game client\'s item table is unavailable here, so this "')
+        code, output = _run_child(module_copy, fixture, "client-block")
+        failures += expect_red("client-block detail canary", code, output,
+                               "client-block")
+
+        # 28b. Rename the SQLite the reader opens, and only the reader: the
+        #      producer still writes `client_items.sqlite3`, while the page asks
+        #      for another name. The cache-only shape must then go red — the
+        #      disagreement between reader and producer, not a missing table.
+        repo_copy = tmp / "repo-clientblock-reader"
+        repo_copy.mkdir()
+        module_copy = repo_copy / "wow-site"
+        shutil.copytree(module_dir, module_copy)
+        scripts = repo_copy / "wow-sync" / "router" / "scripts"
+        scripts.mkdir(parents=True)
+        shutil.copy2(CLIENT_ITEMS, scripts / "client_items.py")
+        _plant(repo_copy, "wow-sync/router/scripts/client_items.py",
+               'CACHE_NAME = "client_items.sqlite3"',
+               'CACHE_NAME = "client_items-v2.sqlite3"')
+        code, output = _run_child(module_copy, fixture, "client-block")
+        failures += expect_red("client-block reader canary", code, output,
+                               "client-block")
+
+        # 28c. Draw the empty-card state for an item whose icon is on disk: the
+        #      page would owe a visitor a picture and show a placeholder. The
+        #      case must go red naming the icon, not the layout.
+        repo_copy = tmp / "repo-clientblock-icon"
+        repo_copy.mkdir()
+        module_copy = repo_copy / "wow-site"
+        shutil.copytree(module_dir, module_copy)
+        (repo_copy / "wow-sync").symlink_to(ROOT / "wow-sync",
+                                            target_is_directory=True)
+        _plant(module_copy, "view.py",
+               '        return {"fdid": int(icon["icon_file_data_id"])}',
+               '        return {"none": "unreadable"}')
+        code, output = _run_child(module_copy, fixture, "client-block")
+        failures += expect_red("client-block icon canary", code, output,
+                               "client-block")
+
+        # 28d. Put the class back in the type slot: a blank subclass would print
         #      the item's class as if it were the type, which is the substitution
         #      this case exists to end. The case must go red.
         module_copy = tmp / "module-typetoken"

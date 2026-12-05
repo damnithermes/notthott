@@ -263,8 +263,7 @@ def _tooltip_icon(block, out):
                    'loading="lazy" decoding="async">')
         out.append("</div>")
         return
-    label = (absence.phrase("no_data") if icon.get("none") == "unreadable"
-             else absence.phrase("not_recorded"))
+    label = absence.phrase("not_recorded")
     out.append('<div class="wow-tooltip__icon wow-tooltip__icon--none">')
     out.append(f"<span>{_esc(label)}</span>")
     out.append("</div>")

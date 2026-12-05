@@ -944,12 +944,11 @@ def _client_price(row, key):
 def _item_icon(client):
     """The icon the item card draws, or the reason it draws a placeholder.
 
-    `None` means the caller has no icon answer at all — the hover tooltip, which
-    is built from the knowledge base's document and must not ask the client's
-    tables. A dict with `fdid` is a real icon; `{"none": "recorded"}` is the
-    client saying it records no icon; `{"none": "unreadable"}` is this host
-    failing to read the table, which is a different sentence and a different
-    placeholder label.
+    `None` means there is no icon answer to draw and therefore no element: the
+    hover tooltip, built from the knowledge base's document, and a client table
+    this page could not read. A dict with `fdid` is a real icon; `{"none":
+    "recorded"}` is the client saying it records no icon, which is a fact about
+    the item and gets the named placeholder.
     """
     if client is None:
         return None
@@ -957,7 +956,7 @@ def _item_icon(client):
     if isinstance(icon, dict) and icon.get("resolved") and icon.get("icon_file_data_id"):
         return {"fdid": int(icon["icon_file_data_id"])}
     if not isinstance(icon, dict) or client.get("status") == clientdata.UNAVAILABLE:
-        return {"none": "unreadable"}
+        return None
     return {"none": "recorded"}
 
 
@@ -1031,16 +1030,16 @@ def _client_blocks(item, client):
                     "price or icon, so none of them are shown for it, and every "
                     "number above is the knowledge base's alone.")
         return [{"kind": "notice", "text": head + body + tail}]
-    detail = str(client.get("detail") or "").strip()
-    if len(detail) > 200:
-        detail = detail[:197].rstrip() + "..."
+    # A client table this page could not read is not a fact about the item, and
+    # the exception and the machine's paths belong in the server log, never on
+    # a public page. So the page names the block that is missing and says what
+    # it does show: the knowledge base's numbers, which are above it.
     return [{
         "kind": "notice",
-        "text": ("The game client's item table could not be read"
-                 + (f" ({detail})" if detail else "")
-                 + ", so this page cannot show what the client answers for "
-                 "this item. That is a fact about this host, not about the "
-                 "item; the numbers above are the knowledge base's."),
+        "text": ("The game client's item table is unavailable here, so this "
+                 "page cannot show the client's own quality, item level, "
+                 "vendor price or icon for this item. Every number above is "
+                 "the knowledge base's."),
     }]
 
 
@@ -1063,11 +1062,11 @@ def _same_model_blocks(models):
         return []
     status = models.get("status")
     if status == "unavailable":
-        detail = str(models.get("detail") or "").strip()
+        # Same rule as the item table's notice: name the block, never the
+        # exception behind it.
         return [{"kind": "notice",
-                 "text": ("The game client's appearance tables could not be read"
-                          + (f" ({detail})" if detail else "")
-                          + ", so this page cannot say what else shares this "
+                 "text": ("The game client's appearance tables are unavailable "
+                          "here, so this page cannot say what else shares this "
                           "item's model.")}]
     if status != "resolved":
         return []
