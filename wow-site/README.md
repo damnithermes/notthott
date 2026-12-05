@@ -112,7 +112,7 @@ python3 testing/site_gates.py --self-test   # every planted defect must fail
 python3 testing/site_gates.py               # search, view, item, character, upload, leveling
 python3 testing/site_gates.py --live        # optional: search the live read model
 
-python3 testing/capability_gate.py --self-test  # 8 planted defects must fail
+python3 testing/capability_gate.py --self-test  # 9 planted defects must fail
 python3 testing/capability_gate.py              # manifest → schema id + route
 
 python3 testing/no_model_gate.py --self-test    # every planted defect must fail

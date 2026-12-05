@@ -137,6 +137,15 @@ jobs:
           python testing/docs_gate.py --self-test
           python testing/docs_gate.py
 
+      # The pin. docs/branching.md decided the beta is a promoted commit, and the
+      # command that moves it refuses a sha main does not carry: the pin must be
+      # an ancestor of origin/main, and a tag must peel to one. The self-test
+      # builds a throwaway repository and proves every refusal, the backward
+      # range, the drift the notes page can carry, and that no ref moved — the
+      # live half writes host state, so CI runs only the canary.
+      - name: "Promote: a pin on main, and a page that matches it"
+        run: python testing/promote.py --self-test
+
       # The data census. docs/data.md is the operator loop: every dependency the
       # site reads, its refresh command and its bound. The gate resolves each row
       # through the module the site reads it through, then refuses a doc row the
@@ -315,6 +324,10 @@ jobs:
         run: |
           python testing/site_gates.py --self-test
           python testing/site_gates.py
+          # The page receipts are a projection of two tables; its own canaries
+          # prove a `not-yet` surface is listed as pending (never shipped) and
+          # that a surface the matrix says nothing about still refuses.
+          python wow-site/receipts.py --self-test
 
       # The site's numbers are claims, and nothing else compares them to the
       # data. `numbers_gate.py` freezes each published string with the SQL that

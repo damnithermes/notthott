@@ -727,6 +727,15 @@ def _provenance_note(label, entry):
             f"dataset and are read from it on each rebuild.")
 
 
+def _has_quest_category(entries):
+    """True when a "Rewarded by" group has a sort word that is not a place.
+
+    The Category column appears only where it carries something: a section whose
+    reward rows all sit in real areas keeps the four columns it always had.
+    """
+    return any(entry.get("category") for entry in entries)
+
+
 def _source_rows(kind, entries):
     rows = []
     for entry in entries:
@@ -746,8 +755,16 @@ def _source_rows(kind, entries):
             rows.append([_cell(entry.get("name")), _cell(entry.get("zone")),
                          _cell(entry.get("extra"))])
         elif kind == "quest":
-            rows.append([_cell(entry.get("name")), _cell(entry.get("min_level")),
-                         _cell(entry.get("extra")), _cell(entry.get("zone"))])
+            # `zone` on a reward row is the quest's QuestSort, and on 619 live
+            # rows that is a category ("Seasonal", "Warrior"), not a where. The
+            # row's `place` is the quest's own turn-in area, so the word under
+            # "Zone" is always a zone of this build; a row whose sort is a
+            # category carries it in the section's own Category column.
+            row = [_cell(entry.get("name")), _cell(entry.get("min_level")),
+                   _cell(entry.get("extra")), _cell(entry.get("place"))]
+            if _has_quest_category(entries):
+                row.append(_cell(entry.get("category")))
+            rows.append(row)
         elif kind == "crafted":
             rows.append([_cell(entry.get("name")), _cell(entry.get("min_level")),
                          _cell(entry.get("extra"))])
@@ -1234,11 +1251,17 @@ def item_page(document):
             group = groups.get(label)
             if not group:
                 continue
+            columns = list(columns)
+            # A "Rewarded by" row's zone is the quest's QuestSort. Where any of
+            # them is a category rather than a place, the section carries it in
+            # its own column instead of under the word Zone.
+            if kind == "quest" and _has_quest_category(group):
+                columns.append("Category")
             blocks.append({
                 "kind": "section",
                 "title": (f"{heading} ({len(group)})" if not label
                           else f"{heading} ({len(group)}) · {label}"),
-                "columns": list(columns),
+                "columns": columns,
                 "rows": _source_rows(kind, group),
                 # A pinned-dataset group is its own source; the KB's rows keep
                 # the page default. The label is the section title's own suffix.
@@ -1507,7 +1530,12 @@ def quest_page(document):
     subhead = " · ".join(part for part in (
         f"Level {core['quest_level']}" if core.get("quest_level") else "",
         f"requires {core['required_level']}" if core.get("required_level") else "",
-        core.get("zone") or "",
+        # The place, not the QuestSort word that sat here: `zone` holds a
+        # category ("Legendary", "Warlock") on 983 live quests, and a category
+        # read as a where is the defect this line used to be. `place` comes from
+        # the map tables' own list; the category keeps its own label.
+        core.get("place") or "",
+        f"Category: {core['category']}" if core.get("category") else "",
         core.get("faction") or "",
         "Repeatable" if detail.get("repeatable") else "",
     ) if part)
@@ -1902,19 +1930,62 @@ def character_page(document):
     return blocks
 
 
-DUMP_PREAMBLE = (
-    "The upload is read in memory and dropped. This server writes nothing for "
-    "a visitor: no character folder, no cache, no copy of the file, and nothing "
-    "is kept for a second request. The wow-character state folders belong to "
-    "the operator and are written only by the importer, so a visitor's dump "
-    "never lands there."
-)
+# ----------------------------------------------------- the owner's words
+#
+# Four short pieces of prose that are the owner's, not the module's: why a
+# refusal is an answer, what happens to an uploaded dump, why the addon is
+# read-only, and why the market book is thin. They live in TOML files a human
+# edits, beside about.toml and thanks.toml, and the pages show them verbatim.
+# Nothing here is generated and nothing here reads the clock.
+CONTENT_DIR = Path(__file__).resolve().parent / "content"
 
-DUMP_NOT = (
-    "This page is a reading of the file, not an import: it does not check the "
-    "quest ids against the quest database, it does not build a leveling plan, "
-    "and it keeps no state to build one from later."
-)
+
+def _voice_content(name, required, path=None):
+    """One TOML file, every prose key checked non-empty before it ships."""
+    source = Path(path) if path is not None else CONTENT_DIR / f"{name}.toml"
+    content = tomllib.loads(source.read_text(encoding="utf-8"))
+    for key in required:
+        if not str(content.get(key) or "").strip():
+            raise KeyError(f"{name} content has no {key!r}: {source}")
+    return content
+
+
+def refusals_content(path=None):
+    """The refusal pages' words: why a page is an answer here."""
+    return _voice_content("refusals", ("title", "text"), path)
+
+
+def upload_content(path=None):
+    """The /upload page's words: what is read, what is kept, what it is not."""
+    return _voice_content("upload", ("title", "text", "not_import"), path)
+
+
+def addon_content(path=None):
+    """The /addon page's words: what the addon is, and why read-only matters."""
+    return _voice_content("addon", ("what", "why_title", "why"), path)
+
+
+def market_content(path=None):
+    """The market screens' words: the one-book caveat and the thin-book note."""
+    return _voice_content("market", ("caveat", "thin_title", "thin"), path)
+
+
+def refusal_block():
+    """The owner's paragraph under the ask menu's no-single-answer states."""
+    content = refusals_content()
+    return {"kind": "prose", "title": content["title"],
+            "text": _paragraph(content["text"])}
+
+
+def market_caveat():
+    return _paragraph(market_content()["caveat"])
+
+
+def market_thin_block():
+    """Why the auction book is thin, and the three things the page does about it."""
+    content = market_content()
+    return {"kind": "prose", "title": content["thin_title"],
+            "text": _paragraph(content["thin"])}
 
 
 def _dump_form():
@@ -1991,6 +2062,7 @@ def _dump_footer(document):
 def dump_plan(document):
     state = document.get("state") or "empty"
     refused = state == "refusal"
+    upload = upload_content()
     blocks = [
         {
             "kind": "page",
@@ -2009,12 +2081,12 @@ def dump_plan(document):
             "detail": document.get("detail") or "",
         })
         blocks.append({"kind": "prose", "title": "Nothing was kept",
-                       "text": DUMP_PREAMBLE})
+                       "text": _paragraph(upload["text"])})
         blocks.append(_dump_footer(document))
         return blocks
     if state == "empty":
-        blocks.append({"kind": "prose", "title": "What this page does",
-                       "text": DUMP_PREAMBLE})
+        blocks.append({"kind": "prose", "title": upload["title"],
+                       "text": _paragraph(upload["text"])})
         blocks.append({"kind": "notice", "text": _dump_limits(document)})
         blocks.append(_dump_footer(document))
         return blocks
@@ -2026,18 +2098,13 @@ def dump_plan(document):
                     "Completed quests", "Captured"],
         "rows": _dump_rows(document),
     })
-    blocks.append({"kind": "prose", "title": "What this is not", "text": DUMP_NOT})
+    blocks.append({"kind": "prose", "title": "What this is not",
+                   "text": _paragraph(upload["not_import"])})
     blocks.append(_dump_footer(document))
     return blocks
 
 
-AUCTION_CAVEAT = (
-    "One market, one book: this figure is one auction house's snapshot priced "
-    "against one character's known recipes. It is not a cross-market or "
-    "cross-character number — another house is another book, and another "
-    "character is another recipe set. It is a snapshot, not a live auction: the "
-    "age above is the age of the prices, not when the page was drawn."
-)
+AUCTION_CAVEAT_HEADING = "One market, one book"
 
 EMPTY_REASONS = {
     "no_known_recipe_is_priced": "none of the character's known recipes in scope "
@@ -2294,7 +2361,9 @@ def auction_plan_page(document):
         _search_block(""),
         {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
-        {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
+        {"kind": "prose", "title": AUCTION_CAVEAT_HEADING,
+         "text": market_caveat()},
+        market_thin_block(),
     ]
     if crafts:
         blocks.append({
@@ -2381,7 +2450,9 @@ def auction_report_page(document):
             ]],
         },
         {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
-        {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
+        {"kind": "prose", "title": AUCTION_CAVEAT_HEADING,
+         "text": market_caveat()},
+        market_thin_block(),
         _auction_footer(document),
     ]
 
@@ -2541,7 +2612,9 @@ def auction_flips_page(document):
          "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
         {"kind": "prose", "title": "What a margin is", "text": FLIP_HOW},
-        {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
+        {"kind": "prose", "title": AUCTION_CAVEAT_HEADING,
+         "text": market_caveat()},
+        market_thin_block(),
     ]
     rows = _flip_rows(document)
     if rows:
@@ -2845,20 +2918,12 @@ def auction_professions_page(document):
 #
 # "How do I install the addon" is the one question the site owes a visitor that
 # is not about the game: it is support for our own tool. The procedure is the
-# addon's README's, and this module may not read another module's `router/` at
-# request time, so the words are copied here. `testing/site_gates.py` holds the
-# copy to the README's own facts — the folder name, the AddOns path, the
-# command — so a README change turns that gate red instead of aging this page.
-# Every sentence below is one the README also makes; nothing is added.
-
-ADDON_WHAT = (
-    "Notthott.bot Addon is a read-only addon for World of Warcraft: Forever. "
-    "It reads the client's own API and writes one Lua file to your "
-    "SavedVariables folder: level, gear, bags, professions, talents, "
-    "reputation, completed quests, and what you have open right now. It clicks "
-    "nothing, trades nothing, sends nothing to any server, and never touches "
-    "your credentials. No automation."
-)
+# The install procedure is the addon's README's, and this module may not read
+# another module's `router/` at request time, so the steps are copied here.
+# `testing/site_gates.py` holds the copy to the README's own facts — the folder
+# name, the AddOns path, the command — so a README change turns that gate red
+# instead of aging this page. Every step below is one the README also makes;
+# nothing is added. The prose around the steps is `content/addon.toml`.
 
 ADDON_STEPS = (
     {
@@ -3408,6 +3473,7 @@ def addon_install(document):
     bytes for every visitor, which is why the document it takes is empty and
     nothing here reads it.
     """
+    addon = addon_content()
     blocks: list[dict] = [
         {
             "kind": "page",
@@ -3416,7 +3482,10 @@ def addon_install(document):
             "subhead": "one folder, one command, one file to upload",
         },
         _ask_form(""),
-        {"kind": "prose", "title": "What it is", "text": ADDON_WHAT},
+        {"kind": "prose", "title": "What it is",
+         "text": _paragraph(addon["what"])},
+        {"kind": "prose", "title": addon["why_title"],
+         "text": _paragraph(addon["why"])},
         {"kind": "steps", "title": "The install, in order",
          "items": [dict(step) for step in ADDON_STEPS]},
         {"kind": "prose", "title": "Where the addon comes from",
@@ -3563,6 +3632,11 @@ def ask_menu(document):
             blocks.append({"kind": "section",
                            "title": "What a visit can reach",
                            "columns": ["Say", "Get"], "rows": rows})
+
+    if status in ("ambiguous", "menu"):
+        # The owner's paragraph, once, under either no-single-answer state: the
+        # question is refused, so the page says why a refusal is the answer.
+        blocks.append(refusal_block())
 
     blocks.append(_footer_block(ASK_FOOTER[status if status in ASK_FOOTER
                                            else "menu"]))

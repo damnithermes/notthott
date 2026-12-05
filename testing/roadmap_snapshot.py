@@ -52,6 +52,12 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# The site's own shape declaration, loaded from where it lives. This file writes
+# the site's projection, so the reader's definition is the one to hold it to.
+SITE = ROOT / "wow-site"
+if str(SITE) not in sys.path:
+    sys.path.insert(0, str(SITE))
+import shape  # noqa: E402  (the declaration under test, from the site module)
 DOC = Path("docs") / "roadmap.md"
 MATRIX = Path("wow-site") / "CAPABILITIES.md"
 SNAPSHOT = Path("wow-site") / "data" / "roadmap.json"
@@ -319,7 +325,7 @@ def build(doc_text, matrix_text, board_rows, *, generated_at, source_sha,
             items.append(item)
     if not items:
         raise RoadmapError(f"{doc_source}: the roadmap projects no item")
-    return {
+    document = {
         "schema": SCHEMA,
         "generated_at": generated_at,
         "source_sha": source_sha,
@@ -327,6 +333,16 @@ def build(doc_text, matrix_text, board_rows, *, generated_at, source_sha,
         "board": {"board": BOARD_SLUG, "fingerprint": fingerprint(board_rows)},
         "items": items,
     }
+    # The writer holds its own output to the reader's declaration before it
+    # writes a byte. `wow-site/shape.py` is the reader's definition, so a
+    # projection the page would refuse is refused here, at the build, instead of
+    # becoming a 503 on a page nobody opened.
+    try:
+        shape.check("roadmap:snapshot", document, shape.ROADMAP)
+    except shape.DocumentShapeError as error:
+        raise RoadmapError(f"{error.document}: `{error.key}` {error.problem} — the "
+                           "projection is not the document the site reads")
+    return document
 
 
 def snapshot_text(document):
