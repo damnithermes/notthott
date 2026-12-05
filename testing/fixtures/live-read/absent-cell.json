@@ -1,0 +1,21 @@
+{
+  "base": "http://replay.invalid",
+  "pages": {
+    "/timeline": [
+      200,
+      "",
+      "<table><tr><td class=\"fact\">None</td></tr></table>"
+    ]
+  },
+  "default": [
+    200,
+    "",
+    "<html><body>a page with no placeholder cells</body></html>"
+  ],
+  "expect": [
+    [
+      "absence-words",
+      "/timeline"
+    ]
+  ]
+}
