@@ -807,6 +807,68 @@ def _timeline(block, out):
     out.append("</section>")
 
 
+def _talents(block, out):
+    """The talent trees: one table per tree, no number without its tier.
+
+    Every value cell prints the tier the document gave the number, beside the
+    number. A fact row says `facts only`; a scored row names the fifth tier. The
+    renderer never decides which one a row is.
+    """
+    out.append('<section class="talents" aria-label="Talent trees">')
+    for entry in block.get("classes") or []:
+        out.append(f'<h2 class="talents__class">{_esc(entry.get("name"))}</h2>')
+        for tab in entry.get("tabs") or []:
+            out.append('<section class="talents__tree">')
+            out.append(f'<h3 class="talents__tree-name">{_esc(tab.get("name"))}</h3>')
+            if tab.get("verdict"):
+                out.append(f'<p class="talents__verdict">{_esc(tab["verdict"])}</p>')
+            rollup = tab.get("rollup") or []
+            if rollup:
+                out.append('<div class="table-scroll">')
+                out.append('<table class="results talents__rollup">')
+                out.append('<caption>What the tree states, counted — no percents are '
+                           'added across talents</caption>')
+                out.append('<thead><tr><th>outcome</th><th>talents</th>'
+                           '<th>unit</th><th>tier</th></tr></thead><tbody>')
+                for bucket in rollup:
+                    out.append(f'<tr><td>{_esc(bucket["outcome"])}</td>'
+                               f'<td>{int(bucket["talents"])}</td>'
+                               f'<td>{_esc(bucket["unit"])}</td>'
+                               f'<td><span class="talents__tier">{_esc(bucket["tier"])}</span></td></tr>')
+                out.append('</tbody></table></div>')
+            out.append('<div class="table-scroll">')
+            out.append('<table class="results talents__table">')
+            out.append('<thead><tr><th>talent</th><th>tier</th><th>column</th>'
+                       '<th>ranks</th><th>opens at</th><th>value</th></tr></thead><tbody>')
+            for row in tab.get("rows") or []:
+                display = row.get("display") or {}
+                out.append('<tr>')
+                out.append(f'<td><b>{_esc(row.get("name"))}</b>'
+                           + (f'<br><span class="talents__desc">{_esc(row["description"])}</span>'
+                              if row.get("description") else '')
+                           + "".join(
+                               f'<br><span class="talents__rank">{_esc(entry["text"])}</span>'
+                               for entry in row.get("rank_texts") or [])
+                           + '</td>')
+                out.append(f'<td>{_esc(row.get("tier"))}</td>')
+                out.append(f'<td>{_esc(row.get("column"))}</td>')
+                out.append(f'<td>{_esc(row.get("ranks"))}</td>')
+                out.append(f'<td>{_esc(row.get("unlock"))} points'
+                           + ('' if row.get("reachable") else '<br><small>locked</small>')
+                           + '</td>')
+                out.append('<td>' + _esc(display.get("value"))
+                           + (f' <small>{_esc(display["outcome"])}</small>'
+                              if display.get("outcome") else '')
+                           + f'<br><span class="talents__tier">{_esc(display.get("tier"))}</span>'
+                           + (f'<br><small class="talents__basis">{_esc(display["basis"])}</small>'
+                              if display.get("basis") else '')
+                           + '</td>')
+                out.append('</tr>')
+            out.append('</tbody></table></div>')
+            out.append('</section>')
+    out.append('</section>')
+
+
 RENDERERS = {
     "page": _page,
     "about": _about,
@@ -823,6 +885,7 @@ RENDERERS = {
     "turn": _turn,
     "comments": _comments,
     "timeline": _timeline,
+    "talents": _talents,
     "upload-form": _upload_form,
     "refusal": _refusal,
     "footer": _footer,

@@ -135,6 +135,26 @@ reputation table (a state-contract change).
   Dughan landing on Goldshire's 42/66 of Elwynn, which is what catches a
   transposed projection). Addon `0.27.0`.
 
+- **The client's talent trees have a page, and every number on it names the
+  evidence behind it.** `/talents` and `/talents/{class}?level=` draw
+  `wow-talents/data/talents-<build>.json` — nine classes, 27 trees, 432 talents
+  with tier, column, rank list, prerequisites and the client's text for every
+  rank — through `wow-site/view.py` and one `talents` block in
+  `wow-site/render/html.py`. A talent gets a per-point score only where every
+  rank carries its own effect row (28 at build 1.60.1.71139, all at the fifth
+  tier, `model, uncalibrated`); everything else prints the client's stored value
+  as a fact. A tree counts scored talents per outcome and never adds percents
+  across talents. The page prints the client build it read, the point count from
+  `NumTalentsAtLevel`, and which rows the chosen level has not opened. `/ask`
+  gains the class slot: "talents for a mage at 40" fills class and level, and
+  "what talents should a mage take" carries the class and asks for the level
+  rather than guessing 60. `testing/site_gates.py` adds the `talents-page` case
+  (every row exactly one tier span, locked rows counted, unknown class 404, a
+  level outside the client's table falls back to 60 with a notice, the same
+  request twice is the same bytes), `wowsims/forever` enters `ATTRIBUTION.md` as
+  a cited simulator rather than a vendored one, and the capability row moves from
+  `not-yet` to `shipped`.
+
 - **Merging proves a green head: `testing/merge_pr.py` is the only merge path.**
   `gh pr merge` does not read CI, and this repository cannot require checks
   (private on the free plan: branch protection and rulesets answer 403), so two

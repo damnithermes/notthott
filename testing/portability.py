@@ -49,6 +49,7 @@ PIPELINE = [
     "wow-site",
     "wow-learning",
     "wow-timeline",
+    "wow-talents",
     "testing",
 ]
 # Built from parts so this file does not contain a literal it would flag.

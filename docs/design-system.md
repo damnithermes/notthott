@@ -19,17 +19,18 @@ the full comparison, the alternatives and the measurements behind the ruling.
 
 ## 1. The project map
 
-Seven modules. Five own surfaces, two own data that a surface reads, and one
+Nine modules. Five own surfaces, three own data that a surface reads, and one
 (`wow-assistant`) owns neither — it is agent tooling and a visitor never reaches
 it, which is why it is not a row here.
 
 | module | surfaces it owns | data source behind each | gate that proves it |
 |---|---|---|---|
-| `wow-site` | `/ask`, `/chat`, `/item/{id}`, `/item/{id}/tooltip`, `/quest/{id}`, `/npc/{id}`, `/addon`, `/about`, `/thanks`, `/upload` | `wow_read.db` (`r_items`, `r_quests`, `r_npcs` and the three contentless FTS tables); `wow_forever.db` (`items`, `item_sources`, the `db2_` tables); `wow-character/<slug>/` state folders; `wow-timeline/data/timeline.json`; `wow-site/content/*.toml` | `capability_gate.py` (route → schema probe), `site_gates.py` (six byte-compared goldens, escaping, search order, refusal codes), `no_model_gate.py` (no model, no outbound network at request time) |
+| `wow-site` | `/ask`, `/chat`, `/item/{id}`, `/item/{id}/tooltip`, `/quest/{id}`, `/npc/{id}`, `/addon`, `/about`, `/thanks`, `/upload`, `/talents/{class}` | `wow_read.db` (`r_items`, `r_quests`, `r_npcs` and the three contentless FTS tables); `wow_forever.db` (`items`, `item_sources`, the `db2_` tables); `wow-character/<slug>/` state folders; `wow-timeline/data/timeline.json`; `wow-talents/data/talents-<build>.json`; `wow-site/content/*.toml` | `capability_gate.py` (route → schema probe), `site_gates.py` (six byte-compared goldens, escaping, search order, refusal codes, the talents page's tier span), `no_model_gate.py` (no model, no outbound network at request time) |
 | `wow-sync` | `/search`, `/character/{slug}` | the read model it builds (`wow_read_build.py`) over `wow_forever.db`, and the character folder `wow_character_sync.py` writes | `capability_gate.py`, `site_gates.py` (search order, the contentless-join case), `import_stress.py` (the importer) |
 | `wow-leveling` | `/plan/leveling` (twice: chain, and chain plus open quests), `/plan/turnins`, `/plan/guide/{slug}` | `data/route-levels.json`, the guide packs, `forever-db/data/quest.jsonl` from the polestar checkout; `wow-leveling/out/<slug>/` for a drafted guide | `capability_gate.py`, `site_gates.py` (the leveling golden) |
 | `wow-auction` | `/plan`, `/plan?report=1`, `/flips`, `/professions`, `/flip-scan`, `/vendor-watch` | the pinned snapshot in `ah_cache.db`, the TSM CSV feed, `router/settings/defaults.json` for house and cut | `money_contract.py`, `auction_stress.py`, `capability_gate.py` (the plan golden) |
 | `wow-timeline` | `/timeline` | `data/timeline/<build>.json` ledgers, assembled into `data/timeline.json` | `capability_gate.py`, `site_gates.py` (the timeline golden) |
+| `wow-talents` | none — it owns the talent document and its score | `data/talents-<build>.json`, built from the client's `Talent`, `TalentTab`, `NumTalentsAtLevel`, `Spell`, `SpellEffect` and `SpellName` tables | `wow-talents/build.py --check`, `wow-talents/tests/test_talents.py` |
 | `wow-character` | none — it is the state contract | `STATE-CONTRACT.md`; `wow-character/<slug>/` written only by the importer | `capability_gate.py` (declared non-capability), `site_gates.py` (the character page's own cases) |
 | `wow-learning` | none — it is the gap ledger | `snapshot/gaps.json`, `repairs.json` | `learning_gate.py` |
 
@@ -62,6 +63,7 @@ cannot draw.
 | vendor watch | `/vendor-watch` | `wow-auction-vendor-watch/1` | `wow-auction` | — |
 | addon install | `/addon` | `addon-install` | `wow-site` | — |
 | build timeline | `/timeline` | `timeline-page` | `wow-timeline` | `timeline.html` |
+| talent trees | `/talents/{class}?level={level}` | `talents-page` | `wow-talents` | — |
 | about | `/about` | `about-page` | `wow-site` | — |
 | credits | `/thanks` | `thanks-page` | `wow-site` | `thanks.html` |
 | how an answer is made | `/how` | `how-page` | `wow-site` | — |

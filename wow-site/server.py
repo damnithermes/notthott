@@ -48,6 +48,10 @@ STATIC_DIR = MODULE_DIR / "static"
 # `wow-timeline/MODULE.md`. No script is imported and no query learns what a
 # page looks like; this file only hands the document to the view layer.
 TIMELINE_DOCUMENT = MODULE_DIR.parent / "wow-timeline/data/timeline.json"
+# The talent trees are `wow-talents`' committed dataset, one file per client
+# build. The newest build wins; the page names the build it read, so an older
+# document cannot be mistaken for the current client. Shape: `wow-talents/MODULE.md`.
+TALENTS_DIR = MODULE_DIR.parent / "wow-talents/data"
 
 # Third-party copies live in the repository, not in site-packages. Putting the
 # directory on the path is the whole install: `vendor/MANIFEST.json` names what
@@ -855,6 +859,85 @@ def timeline_response():
     return _html(HTTPStatus.OK, _render("timeline-page", document))
 
 
+def _talents_path():
+    """The newest committed talent document, by version tuple then build id."""
+    if not TALENTS_DIR.is_dir():
+        return None
+    def key(path):
+        try:
+            return tuple(int(part) for part in path.stem.split("-", 1)[1].split("."))
+        except (IndexError, ValueError):
+            return ()
+    found = sorted(TALENTS_DIR.glob("talents-*.json"), key=key)
+    return found[-1] if found else None
+
+
+def _class_slug(name):
+    return str(name or "").casefold().replace(" ", "-")
+
+
+def talents_response(query, slug=""):
+    """`/talents`: the client's talent trees, read from `wow-talents`' document.
+
+    The route only selects: one class or all nine, one character level. Every
+    number, tree verdict and tier comes from the document, so the page cannot
+    score a talent the module did not score.
+    """
+    path = _talents_path()
+    if path is None:
+        return _html(HTTPStatus.SERVICE_UNAVAILABLE, _render("unavailable", {
+            "what": "talents",
+            "notice": "No talent document is committed in this tree: "
+                      "wow-talents/data/talents-<build>.json is absent, so there is "
+                      "no table to draw.",
+            "counts": {}, "built_at": ""}))
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        return _html(HTTPStatus.SERVICE_UNAVAILABLE, _render("unavailable", {
+            "what": "talents",
+            "notice": f"wow-talents/data/{path.name} is not JSON ({error}), so there "
+                      "is no table to draw.",
+            "counts": {}, "built_at": ""}))
+    if not isinstance(document, dict) or document.get("kind") != "talents":
+        return _html(HTTPStatus.SERVICE_UNAVAILABLE, _render("unavailable", {
+            "what": "talents",
+            "notice": f"wow-talents/data/{path.name} is not a talents document, so "
+                      "there is no table to draw.",
+            "counts": {}, "built_at": ""}))
+    classes = document.get("classes") or []
+    names = [entry.get("name") for entry in classes]
+    chosen = None
+    if slug:
+        chosen = next((entry for entry in classes
+                       if _class_slug(entry.get("name")) == _class_slug(slug)), None)
+        if chosen is None:
+            return _plain(HTTPStatus.NOT_FOUND, "no such class\n")
+    raw_level = (query.get("level") or ["60"])[0]
+    try:
+        level = int(raw_level)
+    except (TypeError, ValueError):
+        level = None
+    points = {int(row["level"]): int(row["points"])
+              for row in document.get("points_at_level") or []}
+    notice = ""
+    if level not in points:
+        level = 60
+        notice = (f"Level {raw_level!r} is not in the client's table; this page shows "
+                  f"level 60 and makes no claim about any other level.")
+    selected = [chosen] if chosen is not None else classes
+    return _html(HTTPStatus.OK, _render("talents-page", {
+        "kind": "talents",
+        "build": document.get("build"),
+        "level": level,
+        "points": points.get(level, 0),
+        "tiers": document.get("tiers") or [],
+        "class_index": names,
+        "notice": notice,
+        "classes": selected,
+    }))
+
+
 def about_response():
     """`/about`: who runs this and why. No database and no request input.
 
@@ -1410,6 +1493,11 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
     if path == "/timeline":
         # What changed, when: wow-timeline's committed ledger, read-only.
         return timeline_response()
+    if path == "/talents" or path == "/talents/":
+        # The client's talent trees, by class and level: wow-talents' document.
+        return talents_response(query)
+    if path.startswith("/talents/"):
+        return talents_response(query, path[len("/talents/"):])
     if path == "/about/portrait.png":
         return about_portrait_response()
     if path.startswith("/static/"):

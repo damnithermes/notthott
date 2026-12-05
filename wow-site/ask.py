@@ -74,6 +74,11 @@ _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 # template captures is put through `slots.slugify`, which drops an interface
 # word or a bare number rather than keeping it as a name.
 _SLUG = r"[a-z0-9][a-z0-9'’]*(?:-[a-z0-9][a-z0-9'’]*)*"
+# The nine client classes, in the client's own order. `TalentTab.ClassMask`
+# names one of these and no other, and the talents route accepts the same nine.
+TALENT_CLASSES = ("warrior", "paladin", "hunter", "rogue", "priest", "shaman",
+                  "mage", "warlock", "druid")
+_CLASS = "(?:" + "|".join(TALENT_CLASSES) + ")"
 
 # Slots a route does not list but its contract takes. `CHAT-CONTRACT.md` names
 # `budget_g` optional on `/plan` and `/flips` ("budget_g overrides the server's
@@ -188,6 +193,12 @@ INTENTS = (
            route="/timeline", slots=(), kind="query",
            examples=("what changed in the patch", "patch notes",
                      "what changed between builds", "the patch timeline")),
+    Intent(name="talents",
+           capability="the talent trees, and what a talent point buys — all nine classes, at any level",
+           route="/talents/{class}?level={level}", slots=("class", "level"),
+           kind="query",
+           examples=("talents for a mage at 40", "mage talents at 60",
+                     "what talents should a mage take")),
     Intent(name="about", capability="who runs this, and why",
            route="/about", slots=(), kind="query",
            examples=("who made this", "who runs notthott",
@@ -329,6 +340,22 @@ RULES = (
     _rule("timeline", r"\b(?:patch|build|client)\s+(?:notes|timeline|history|changes)\b", 90),
     _rule("timeline", r"\bwhat\s+changed\b", 88),
     _rule("timeline", r"\b(?:patch|build)\s+timeline\b", 86),
+    # Talents: the class is the subject and the level decides what has opened.
+    # The route takes both, so a line naming one still resolves and `missing`
+    # names the other rather than guessing it.
+    _rule("talents", r"\btalents?\b.*\b(?:for|as)\s+(?:a\s+|an\s+|the\s+)?"
+                     r"(?P<class>" + _CLASS + r")\b.*\bat\s+(?P<level>\d{1,2})\b", 85),
+    _rule("talents", r"\btalents?\b.*\bat\s+(?P<level>\d{1,2})\b.*"
+                     r"\b(?:for|as)\s+(?:a\s+|an\s+|the\s+)?(?P<class>" + _CLASS + r")\b", 85),
+    _rule("talents", r"\b(?P<class>" + _CLASS + r")\s+talents?\b.*"
+                     r"\bat\s+(?P<level>\d{1,2})\b", 84),
+    _rule("talents", r"\btalents?\b.*\b(?:a\s+|an\s+|the\s+)?(?P<class>" + _CLASS + r")\b"
+                     r"(?=.*\b(?:take|pick|choose|need|best|have|get)\b)", 82),
+    _rule("talents", r"\btalent\s*(?:trees?|builds?|specs?)\b.*"
+                     r"\b(?:for|as)\s+(?:a\s+|an\s+|the\s+)?(?P<class>" + _CLASS + r")\b"
+                     r"(?:\s+at\s+(?P<level>\d{1,2})\b)?", 80),
+    _rule("talents", r"\btalents?\b.*\bat\s+(?P<level>\d{1,2})\b", 62),
+    _rule("talents", r"\btalent\s*(?:trees?|builds?|specs?|points?)\b", 60),
     _rule("about", r"\bwho\s+(?:made|built|runs|owns|maintains|wrote)\s+"
                    r"(?:this|the\s+site|notthott(?:\.?bot)?|it)\b", 86),
     _rule("about", r"\bwho(?:'s|\s+is)\s+behind\s+"
@@ -614,6 +641,10 @@ def _clean_slots(groups, match=None):
             if slug is None:
                 return None
             slots[key] = slug
+        elif key == "class":
+            if value.casefold() not in TALENT_CLASSES:
+                return None
+            slots[key] = value.capitalize()
         else:
             cleaned = value.strip(_TRAILING)
             if not cleaned:
@@ -936,6 +967,16 @@ SLOT_CASES = (
     ("plan my crafts for douglas-falcon with alchemy as alliance", "matched",
      "auction_plan", {"character": "douglas-falcon", "professions": "Alchemy",
                       "faction": "Alliance"}),
+    # a talent question names the class; the level is captured when it is said,
+    # and named as missing when it is not
+    ("talents for a mage at 40", "matched", "talents", {"class": "Mage", "level": 40}),
+    ("mage talents at 60", "matched", "talents", {"class": "Mage", "level": 60}),
+    ("what talents should a mage take", "matched", "talents", {"class": "Mage"}),
+    ("talent tree for a warlock at 40", "matched", "talents",
+     {"class": "Warlock", "level": 40}),
+    # a class the nine do not include is not a class: the level survives and the
+    # page asks for the class instead of accepting a name the client does not have
+    ("talents for a bard at 40", "matched", "talents", {"level": 40}),
 )
 
 
@@ -1257,6 +1298,7 @@ SLOT_FORMS = {
     "professions": ("one or more professions, comma separated",
                     "Alchemy, Enchanting"),
     "realm": ("a realm name", ""),
+    "class": ("one of the nine class names", "mage"),
 }
 
 # The line a visitor can say to complete a carried intent, one pattern per slot.
@@ -1275,6 +1317,7 @@ _FOLLOWUP = {
                               r"(?:\s*,\s*[a-z][a-z' -]{2,40})*)$"),
     "realm": re.compile(r"^(?P<realm>[a-z][a-z' -]{2,30})$"),
     "q": re.compile(r"^(?P<q>.+)$"),
+    "class": re.compile(r"^(?:class\s+)?(?P<class>" + _CLASS + r")$"),
 }
 
 # The conversational wrapper a follow-up arrives in, stripped only when a slot

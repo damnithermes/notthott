@@ -73,6 +73,7 @@ PLACEHOLDER = re.compile(r"\{(\w+)\}")
 # snapshot for `player`, `race`, `professions` and `realm` (see
 # testing/fixtures/auction-report/ and testing/auction_plan_fixture.py).
 PROBES = {"id": "868", "q": "thunder", "slug": "ada-lovelace",
+          "class": "mage",
           "level": "48", "ids": "3371",
           "player": "canary-player", "race": "Troll",
           "professions": "Alchemy", "realm": "CanaryRealm"}
