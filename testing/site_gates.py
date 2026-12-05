@@ -4017,6 +4017,46 @@ def case_how_page(ctx):
         _fail("how-page", "the same bytes twice", "the page moved between reads")
 
 
+def _manifest_not_yet(ctx):
+    """[(capability, reason, card)] for every `not-yet` row, read from the file.
+
+    Read here rather than through `view.not_yet_rows()`: the page's claim is
+    that it draws the matrix, so asking the view what the matrix says proves
+    nothing — a view that drops a row would also drop it from the expectation.
+    The reason is the row's entry-point cell with its backticks and the leading
+    dash dropped, exactly as the page renders it.
+    """
+    header = ("capability", "module", "entry point", "schema id", "route", "status")
+    rows, inside = [], False
+    text = (ctx.module_dir / "CAPABILITIES.md").read_text(encoding="utf-8")
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            inside = False
+            continue
+        cells = [cell.strip().strip("`").strip()
+                 for cell in stripped.strip("|").split("|")]
+        if tuple(cells) == header:
+            inside = True
+            continue
+        if not inside:
+            continue
+        if all(cell and set(cell) <= {"-", ":"} for cell in cells):
+            continue
+        if len(cells) != 6:
+            continue
+        capability, _module, entry, _schema, _route, status = cells
+        if not status.startswith("not-yet"):
+            continue
+        card = status[len("not-yet"):].strip()
+        reason = " ".join(entry.replace("`", "").split())
+        if reason.startswith("\u2014 "):
+            reason = reason[2:]
+        rows.append((capability, reason or "no reason is recorded for this row",
+                     card or "no card recorded"))
+    return rows
+
+
 def case_gaps_page(ctx):
     """`/gaps`: every `not-yet` row, with its reason and its card.
 
@@ -4032,19 +4072,18 @@ def case_gaps_page(ctx):
         _fail("gaps-page", "200 for /gaps with no database", str(status))
     text = body.decode("utf-8")
     content = ctx.view.gaps_content()
-    rows = ctx.view.not_yet_rows()
+    rows = _manifest_not_yet(ctx)
     if rows:
         for column in ctx.view.GAPS_COLUMNS:
             if escape_text(column) not in text:
                 _fail("gaps-page", f"the column {column!r}", "missing")
-        for row in rows:
-            for field in ("capability", "reason", "card"):
-                if escape_text(row[field]) not in text:
-                    _fail("gaps-page",
-                          f"the {field} of {row['capability'][:40]!r}",
-                          escape_text(row[field])[:200])
-            if not NOT_YET_CARD.search(row["card"]):
-                _fail("gaps-page", "a card id on every not-yet row", row["card"])
+        for capability, reason, card in rows:
+            for field in (capability, reason, card):
+                if escape_text(field) not in text:
+                    _fail("gaps-page", f"the {field[:40]!r} of {capability[:40]!r}",
+                          escape_text(field)[:200])
+            if not NOT_YET_CARD.search(card):
+                _fail("gaps-page", "a card id on every not-yet row", card)
     elif ctx.view.GAPS_EMPTY not in text:
         _fail("gaps-page", "a matrix with no unbuilt row says so",
               "the page drew neither a row nor the notice")
@@ -7187,7 +7226,7 @@ def self_test(module_dir, fixture, character_fixture=None):
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
                "        rows = not_yet_rows()\n",
-               "        rows = not_yet_rows()[:1]\n")
+               "        rows = not_yet_rows()[:0]\n")
         code, output = _run_child(module_copy, fixture, "gaps-page")
         failures += expect_red("gaps-row canary", code, output, "gaps-page")
 
