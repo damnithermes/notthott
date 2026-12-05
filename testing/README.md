@@ -1,3 +1,44 @@
+# The roadmap projection
+
+`wow-site/data/roadmap.json` is generated, never hand-written. It joins
+`docs/roadmap.md` (the themes, their capabilities in order, and what is not being
+done), `wow-site/CAPABILITIES.md` (which capability shipped, which card builds
+the rest) and the kanban board (what each of those cards is doing).
+
+Refresh it after the board changes and before a merge that touches the snapshot:
+
+```bash
+python3 testing/roadmap_snapshot.py --write --now "$(date -Iseconds)"
+python3 testing/roadmap_snapshot.py --check
+python3 testing/roadmap_gate.py --check-board
+```
+
+The owner runs the refresh, or the integration card does before it merges a
+branch that carries the snapshot. It is deliberately not a cron job: a recurring
+job is the owner's to grant through `hermes cron`, and a card that arms one is
+owning a control plane nobody asked it to.
+
+`--check` is the CI half: it rebuilds everything the doc and the matrix decide
+and refuses a stale `doc_sha256`, an item out of doc order, a bullet that is not
+an exact matrix cell, a state outside `shipped` / `building` / `next` /
+`considering`, a shipped item without a route, or a card no `not-yet` row names.
+It never opens the board and never touches the network.
+
+`--check-board` is the local half: every item's card must be on the board with a
+status the public mapping reaches (`running`/`review` → `building`,
+`ready`/`todo`/`scheduled` → `next`, `blocked` → `next` with the fixed note
+`waiting on data or a decision`, `triage` → `considering`), and the board's rows
+must still hash to the snapshot's fingerprint. A board edit makes the snapshot
+stale by design; regenerate it. On a machine with no board database this exits 2
+with `board database not found at <path>`, never 0.
+
+The board is read with sqlite3, read-only, from `$HERMES_KANBAN_DB` (or
+`--board-db`); only `id`, `status` and `title` are read, because `body`,
+`result` and comments are internal prose and this file is public.
+
+`--self-test` on either script plants one defect per rule and requires each to
+go red naming its own reason, with a clean fixture passing and an empty one
+exiting 2.
 # Stress testing the importer
 
 `python3 testing/import_stress.py` (from `/home/ian/notthott`) builds
