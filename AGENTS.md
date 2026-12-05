@@ -78,10 +78,15 @@ carries that pointer.
 
 ## Merging
 
-Workers merge only through `testing/merge_pr.py <pr>`. A direct `gh pr merge`
-is a defect in review: it does not read CI, and this repository cannot require
-checks (private, free plan — branch protection and rulesets both answer 403),
-so two PRs merged a red head and left `main` broken until a repair PR landed.
+Workers merge only through `testing/merge_pr.py <pr>`. The repository is public
+now, so the `main protection` ruleset requires a pull request and the three
+checks (`pipeline`, `portability (static)`, `vendor (no client art in version
+control)`) before `main` moves — GitHub refuses a red merge on its own. The
+script is still the way: it refuses earlier and with a better reason (open,
+clean, every check SUCCESS on the exact head sha, nothing already landed), and
+it prints the one evidence line a card must quote. A direct `gh pr merge` is a
+defect in review because it skips the duplicate check and the evidence, not
+because nothing would stop it.
 
 The script refuses unless the pull request is open, clean and every check's
 latest run on the head sha is SUCCESS, refuses a change that already landed,
