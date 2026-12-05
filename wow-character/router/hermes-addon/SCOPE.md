@@ -6,8 +6,8 @@ are frozen. Read this before working anywhere under
 carries `README.md`, `DUMP-FORMAT.md`, `NOTICE` and `LICENSE`, not this.
 
 The addon is a fork of [`Piekario/wow-mcp`](https://github.com/Piekario/wow-mcp)
-0.20.0, GPL-3.0-or-later. The fork has its own version line (the TOC says
-`0.25.0`), its own capture code and its own release gate. `NOTICE` records the
+0.20.0, GPL-3.0-or-later. The fork has its own version line (the TOC's
+`## Version`), its own capture code and its own release gate. `NOTICE` records the
 lineage and the upstream-tracking rule: this fork is not merged from Piekasz's
 tree automatically, and a future sync is a deliberate port, file by file.
 
@@ -48,12 +48,20 @@ site, and the site is the product.
   they add no capture work and answer no question the site answers. A
   dump-completeness report, the age of the last dump, which sections are empty:
   all in scope, because each reads what a capture already holds.
+- **The world-map spawn pin layer.** `/notthott map <creature id>` draws that
+  NPC's recorded spawn points on the map the client already has open. It ships
+  numbers only — no map art, no texture, no screenshot, nothing copied out of
+  the client's files — and the geometry comes from the client's own map API, so
+  a pin follows its zone onto the continent and the world map without the addon
+  knowing a single pixel. It answers the question a player asks while standing
+  in the zone, which is the one thing a browser page cannot do.
 
 ## Out of scope
 
-- **New UI surfaces.** A map, route lines, auction tools, a planner: the site
-  owns those, and an in-game copy is a second product with no second maintainer.
-  The map work does not touch the addon.
+- **New UI surfaces.** Route lines, auction tools, a planner: the site owns
+  those, and an in-game copy is a second product with no second maintainer. The
+  spawn pin layer above is the one exception, and it stays one: pins on the
+  client's own map, no new frame the client does not already draw.
 - **Anything that acts.** No automation, no clicks, no trades, no network, no
   credentials. Read-only is a promise the README makes to every player who
   installs it, and it does not relax for a feature.
