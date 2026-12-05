@@ -361,9 +361,9 @@ def _availability(sources):
     an NPC once per difficulty in some builds, and "4 sources" must not become
     "12 sources" because of it. The drop rate is the highest chance the server's
     table records, worded "up to" because it is that table's number, not a
-    measured sample. A missing row is never "unobtainable": the chip says the
-    source is not recorded, from the one absence vocabulary, for exactly that
-    reason.
+    measured sample. A missing row is never "unobtainable": the chip names the
+    source and says it is not recorded in the build, from the one absence
+    vocabulary, and the page's notice says which index was checked.
     """
     seen, counts = set(), {}
     best_chance = None
@@ -407,7 +407,7 @@ def _availability(sources):
                                            "containers"))
     if not parts and aggregate:
         parts.append("world drop · aggregate only, no per-source row")
-    text = " · ".join(parts) or absence.phrase("not_recorded")
+    text = " · ".join(parts) or absence.SOURCE_UNRECORDED
     if counts.get("drop") or counts.get("vendor"):
         source = "server loot table"
     elif parts:

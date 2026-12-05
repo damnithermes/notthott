@@ -158,6 +158,50 @@ Scheduling it is the owner's call, not a gate's.
 in a temp directory with the auction module's own builder and deletes it, so a
 fresh clone needs neither the AH cache nor a running server.
 
+# The census
+
+`testing/census.py` is one implementation with two entry points, and it is the
+only place that turns a failing check into a *filed* defect. It imports the
+checks the gates already own (`site_gates`, `numbers_gate`, `issue_links`,
+`link_gate`, `refusal_census`, and `data_census` when the tree carries it); a
+check with no reusable function gets extracted inside its gate, never copied.
+
+```bash
+python3 testing/census.py --tree                     # CI's checks, no network
+python3 testing/census.py --live http://host:port    # the running site
+python3 testing/census.py --self-test                # the lifecycle, faked
+python3 testing/census.py --live --file-issues --close-fixed --json
+```
+
+A finding is `(check, subject)`, and its fingerprint is
+`sha256(check + "\x00" + subject)[:16]` — the subject is a route, an item id or
+a dependency name, never the message. Rewording a failure therefore does not
+open a second issue. The issue body carries the fingerprint, the check, the
+subject, the evidence and the run id as HTML comments and text; every
+`/home/<user>/` path is rewritten to `<home>/` before it reaches GitHub, because
+the tracker is public and the census reads a private machine.
+
+Closing needs two consecutive healthy runs with the fingerprint absent from
+both. One silent run is a flap. A run whose site is unreachable is unhealthy: it
+files exactly one `live` finding, skips every live check and disables closing,
+so a census that cannot see never claims something was fixed. Issues are matched
+by fingerprint *and* source, so a fixture run cannot close the live site's
+issues.
+
+Cards are capped at three per run-day (`card_cap` in `testing/census.toml`),
+counted in `~/.hermes/state/notthott-census.json` across runs, and keyed
+`census:<fingerprint>` so a retry cannot double-file. Over the cap the issue is
+still filed and gets a "card cap reached" comment — never dropped silently.
+
+Exit `0` clean or nothing new, `1` findings filed, `2` usage, `3` could not run.
+Cron delivers stdout on success and on failure, so `1` still delivers its
+report; a silent hour is a clean one.
+
+The hourly job runs `~/.hermes/scripts/notthott_census.py` (a cron `--script`
+must be a bare filename), which calls this census with `--file-issues
+--close-fixed` from the deploy checkout. The URL, repo, board and cap live in
+`testing/census.toml`, not in the wrapper.
+
 # Stress testing the importer
 
 `python3 testing/import_stress.py` (from `/home/ian/notthott`) builds
