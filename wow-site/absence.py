@@ -18,6 +18,12 @@ spelling, and the four already cover the site's facts:
   not_applicable  the request makes the fact meaningless (a return on a spend
                   of nothing)
 
+Every fact column names its absence; an optional detail may stay blank. A
+vendor's title line is detail — a row without one keeps its blank cell — while
+a drop's Type and a quest reward's Effect are facts about the row and say so.
+A cell that states a value where the data has none is the defect this module
+exists for: `0 - 1 Damage` claims a minimum the row never carried.
+
 What is not in here, deliberately:
 
   - "Sharable"/"Not sharable" are facts, not absences: the client's flags bit
@@ -34,7 +40,8 @@ checked).
 """
 from __future__ import annotations
 
-__all__ = ["REASONS", "PHRASES", "phrase"]
+__all__ = ["REASONS", "PHRASES", "phrase", "named",
+           "TYPE_UNRECORDED", "EFFECT_UNRECORDED", "DAMAGE_MAX_UNRECORDED"]
 
 # The closed set, in the order a reader of a page meets them.
 REASONS = ("not_recorded", "not_computed", "no_data", "not_applicable")
@@ -58,3 +65,32 @@ def phrase(code: str) -> str:
         raise KeyError(
             "unknown absence reason {!r}; the set is {}".format(
                 code, ", ".join(REASONS))) from None
+
+
+def named(value, placeholder):
+    """`value`, or `placeholder` when the fact was never recorded.
+
+    `""` counts as absent because every reader in this package stores an
+    unrecorded string as an empty one; `0` does not, because a recorded zero is
+    a value (a vendored price of nothing, a chance of 0%) and belongs to the
+    caller's own rule.
+    """
+    if value is None or value == "":
+        return placeholder
+    return value
+
+
+# The named fact columns. Each is the registry value for its reason, never a
+# second spelling: the reward Effect is the phrase `quest.py` prints, so the CLI
+# and the page quote the same bytes.
+TYPE_UNRECORDED = phrase("not_recorded")
+EFFECT_UNRECORDED = phrase("not_recorded")
+
+# A damage range needs both ends. When only the maximum is recorded the page
+# prints the one value it has (`1 Damage`); when only the *minimum* is recorded
+# no range can be stated, so the cell names the missing end with the registry
+# phrase for the same reason, not a private wording. A row with neither end
+# recorded keeps no damage line at all: an item that deals no damage is not
+# missing a fact. (The client writes 0 for both ends on exactly two named rows,
+# and 0 for the minimum alone on 49, in the pinned build.)
+DAMAGE_MAX_UNRECORDED = phrase("not_recorded")

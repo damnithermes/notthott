@@ -31,6 +31,8 @@ from pathlib import Path
 import absence
 import search
 
+import absence
+
 OBJECTIVE_LABELS = {
     "item": "Item",
     "kill": "Kill",
@@ -266,8 +268,10 @@ def main(argv=None):
         count = f"x{row['count']}" if row["count"] else ""
         print(f"  [{label}] {row['text']} {count}".rstrip())
     for row in document["rewards"]:
+        # One phrase, two callers: the page's reward table prints the same
+        # value (absence.EFFECT_UNRECORDED), so the CLI cannot drift.
         print(f"  reward: {row['name']} — "
-              f"{row.get('effect') or absence.phrase('not_recorded')}")
+              f"{absence.named(row.get('effect'), absence.EFFECT_UNRECORDED)}")
     gains = document["gains"]
     xp = gains.get("xp")
     if isinstance(xp, int) and xp > 0:

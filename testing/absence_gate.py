@@ -348,7 +348,8 @@ def self_test(module_dir, fixture):
         # 1. A literal that names an absence. The page must go red and name it.
         copy = copy_tree("literal")
         _plant(copy / "view.py",
-               '_cell(row.get("effect") or absence.phrase("not_recorded"))',
+               '_cell(absence.named(row.get("effect"),\n'
+               '                                          absence.EFFECT_UNRECORDED))',
                '_cell("N/A")')
         code, output = run(copy)
         failures += _expect(code != 0 and "N/A" in output,
