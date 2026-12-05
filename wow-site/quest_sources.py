@@ -34,7 +34,7 @@ loses loot rows makes the number fall in the same place the gate reads it.
 Names are the quest data's own `target_name`. When that is null the row prints
 `item <id>`; the tool never borrows a name from another table, because
 ItemSparse has no name for Forever-added reagents and a borrowed name libels the
-item (the answerable-questions skill's rule).
+item (the notthott-capability-bindings skill's rule).
 
 Run:
   python3 wow-site/quest_sources.py --quest 8251 [--json]

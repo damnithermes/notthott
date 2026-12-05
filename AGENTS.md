@@ -78,8 +78,8 @@ the whole set (all nine classes, every profession), not the one asked about.
 Demand is measured, not assumed: `testing/fixtures/question-corpus/questions.json`
 holds 62 real player questions with their sources, and `testing/question_gate.py`
 requires every one to map to a capability, a refusal, or a declared gap. Every
-WoW question here starts by loading the `answerable-questions` skill; `.hermes.md`
-carries that pointer.
+WoW question here starts by loading the `notthott-capability-bindings` skill;
+`.hermes.md` carries that pointer.
 
 ## Merging
 
