@@ -43,6 +43,9 @@ PRECEDENCE_URL = f"{SOURCE_URL}/blob/main/{PRECEDENCE_DOC}"
 # leading-slash constant as an absolute path outside the checkout, and it is
 # right to — from the source alone it cannot tell a route from a file.
 
+# The phrase for an item fact the row does not carry lives in `absence.py`, so
+# the drop Type cell, the quest Effect and this item's type slot cannot drift.
+
 # The page's word for each searchable kind, in the fixed order a mixed result
 # groups them. `search.KINDS` is the machine name; this is what the visitor
 # reads and what a `?kind=` link spells.
@@ -761,7 +764,11 @@ def _item_meta(item):
     if item.get("is_unique"):
         meta.append("Unique")
     second = " · ".join(
-        part for part in (item.get("slot"), item.get("subclass") or item.get("item_class"))
+        # The type slot: the slot a reader understands as the item's kind. A
+        # blank subclass is a missing type, not a licence to print the class
+        # (which is a different field, and stays one).
+        part for part in (item.get("slot"),
+                          item.get("subclass") or absence.TYPE_UNRECORDED)
         if part
     )
     if second:
@@ -1129,7 +1136,9 @@ def item_page(document):
             "subhead": " · ".join(
                 part for part in (
                     quality_name(item.get("quality"), item.get("quality_name")),
-                    item.get("subclass") or item.get("item_class"),
+                    # The same type slot as the card's, so it names the same
+                    # absence rather than lending the subhead the class.
+                    item.get("subclass") or absence.TYPE_UNRECORDED,
                 ) if part
             ),
         },

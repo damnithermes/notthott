@@ -18,6 +18,7 @@ dry-run mode and asserts ok. --keep leaves the sandbox trees for inspection.
 """
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -88,7 +89,11 @@ class Harness:
         self.verbose = verbose
         self.failures = []
         self.cases = 0
-        self.root = SCRATCH / "harness"
+        self.root = SCRATCH / f"harness-{os.getpid()}"
+        # One root per process. The self-hosted runner puts four CI jobs on this
+        # host at once, and a fixed path made every run `shutil.rmtree` another
+        # run's sandbox mid-import: `rc=1 folders=0` in under three seconds,
+        # green or red depending on what else was running (t_fd832a38).
 
     def run(self, case, text, args=(), timeout=300, raw_bytes=None, prepare=None):
         base = self.root / case
@@ -120,6 +125,7 @@ class Harness:
         result = {
             "case": case, "rc": proc.returncode, "manifest": manifest,
             "folders": folders, "roster": roster, "stdout": out, "stderr": proc.stderr,
+            "dump": path,
             "traceback": "Traceback (most recent call last)" in proc.stderr,
             "hash": (root / "wow-sync/state/hermesaddon-last-hash").exists(),
             "seconds": round(elapsed, 2), "root": root,
@@ -418,7 +424,7 @@ def main():
     r1 = h.run("idempotent", idem)
     root = r1["root"]
     proc = subprocess.run([sys.executable, str(IMPORTER), "--dump",
-                           str(SCRATCH / "harness/idempotent/dump.lua"),
+                           str(r1["dump"]),
                            "--root", str(root), "--no-render"],
                           capture_output=True, text=True)
     h.check("idempotent", r1["rc"] == 0 and "unchanged:" in proc.stdout,
@@ -427,7 +433,7 @@ def main():
     # 15. Hash gate no longer hides a folder deleted after import
     shutil.rmtree(root / "wow-character/idem-hero", ignore_errors=True)
     proc = subprocess.run([sys.executable, str(IMPORTER), "--dump",
-                           str(SCRATCH / "harness/idempotent/dump.lua"),
+                           str(r1["dump"]),
                            "--root", str(root), "--no-render"],
                           capture_output=True, text=True)
     h.check("hash_gate_recovers",
@@ -546,7 +552,7 @@ def main():
     snap["dumpedAt"] = 1796250000
     r = h.run("snapshot_moves", dump({"Snap-6796": snap}))
     root = r["root"]
-    dump_path = SCRATCH / "harness/snapshot_moves/dump.lua"
+    dump_path = r["dump"]
     report = root / "wow-character/snap-shot/SNAP-SHOT-STATE-REPORT.md"
     first = report.read_text(encoding="utf-8") if report.exists() else ""
     moved = char("Snap", nameFull="Snap Shot", quests=good, gear=[("head", "Cap")],
@@ -622,7 +628,7 @@ def main():
     # 28. A later dump whose reputation section is gone removes the older table:
     # the old rows were not reconfirmed by this capture.
     root = r["root"]
-    dump_path = SCRATCH / "harness/reputations_absent/dump.lua"
+    dump_path = r["dump"]
     dump_path.write_text(dump({"Norep-6796": char(
         "Norep", nameFull="Norep Table", quests=good, reps=[
             {"name": "Stormwind", "standing": "Honored", "value": 7505,
