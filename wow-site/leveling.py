@@ -28,6 +28,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import absence
 import character
 import search
 
@@ -252,9 +253,14 @@ def quests_section(level, faction, slug):
              "exit": row.get("exit"),
              "done": row.get("done"),
              "total": row.get("total"),
-             "open": [{"id": q.get("id"), "title": q.get("title") or "?",
+             "open": [{"id": q.get("id"),
+                       "title": (q.get("title") if q.get("title") not in (None, "")
+                                 else absence.missing("not_recorded",
+                                                      "next_open_quests")),
                        "level": q.get("level"),
-                       "startable": bool(q.get("startable"))}
+                       "startable": (q.get("startable") if q.get("startable") is not None
+                                     else absence.missing("not_recorded",
+                                                          "next_open_quests"))}
                       for q in (row.get("open") or []) if isinstance(q, dict)]}
             for row in guides if isinstance(row, dict)
         ],
@@ -329,12 +335,15 @@ def turnins(ids):
             continue
         resolved.append({
             "id": row.get("id"),
-            "title": row.get("title") or "?",
+            "title": (row.get("title") if row.get("title") not in (None, "")
+                      else absence.missing("not_recorded", "quest_endpoints")),
             "level": row.get("level"),
             "accept": _endpoint(row.get("accept")),
             "turnin": _endpoint(row.get("turnin")),
             "granted_in": row.get("granted_in"),
-            "zone_differs": bool(row.get("turnin_zone_differs_from_grant")),
+            "zone_differs": (row.get("turnin_zone_differs_from_grant")
+                             if row.get("turnin_zone_differs_from_grant") is not None
+                             else absence.missing("not_recorded", "quest_endpoints")),
         })
     return {
         "ids": list(ids),

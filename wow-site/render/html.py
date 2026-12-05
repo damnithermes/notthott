@@ -28,6 +28,15 @@ def _quality_class(quality):
 
 
 def _cell(cell):
+    absent = cell.get("absent")
+    if absent is not None:
+        # A builder's absence wrapper, looked up by its reason. The phrase is
+        # owned by `absence.REASONS`, never by this renderer, and the source
+        # rides in the title so a reviewer can see which index has no record.
+        source = absence.source_of(absent)
+        attrs = f' title="source: {_esc(source)}"' if source else ""
+        return (f'<span class="absent"{attrs}>{_esc(absence.phrase(absent["reason"]))}'
+                "</span>")
     text = _esc(cell.get("text"))
     quality = cell.get("quality")
     classes = _quality_class(quality)
@@ -366,9 +375,19 @@ def _comments(block, out):
             out.append(f'<img class="comment__avatar" src="{_esc(entry["avatar"])}"{srcset}'
                        ' width="44" height="44" alt="">')
         else:
-            out.append(
-                f'<span class="comment__avatar" style="background:{_esc(entry.get("colour"))};'
-                f'color:{_esc(entry.get("ink"))}"><b>{_esc(entry.get("initial"))}</b></span>')
+            colour = entry.get("colour")
+            if colour:
+                out.append(
+                    f'<span class="comment__avatar" style="background:{_esc(colour)};'
+                    f'color:{_esc(entry.get("ink"))}"><b>{_esc(entry.get("initial"))}</b></span>')
+            else:
+                # No class colour is recorded. The CSS grey disc would read as a
+                # real class colour, so the plain variant names the absence
+                # instead of painting one.
+                out.append(
+                    '<span class="comment__avatar comment__avatar--plain" '
+                    'title="class colour ' + _esc(absence.phrase("not_recorded"))
+                    + '"><b>' + f'{_esc(entry.get("initial"))}' + '</b></span>')
         out.append('<div class="comment__ident">')
         out.append(f'<span class="comment__author">{_esc(entry.get("name"))}</span>')
         out.append('<span class="comment__meta">'

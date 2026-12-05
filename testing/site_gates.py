@@ -141,6 +141,17 @@ What this refuses:
                      points and gates as GitHub links, the item page's data
                      stamp is on the receipt, and a prose page says it has no
                      game data instead of inventing an age
+  absence-literal    an absent value is named, not printed as a plausible one:
+                     six documents (client export null, server log with no
+                     digest or size, quest with no sharable bit, route with no
+                     startable flag, turn-in with no name or zone-differs flag,
+                     dump row with no name, roster member with no colour) render
+                     through the live view and renderer, and no page carries
+                     `None`, `nan`, `sha256 None`, a `0 bytes` for an absent
+                     size, a `?` placeholder or the grey fallback disc; the two
+                     sanctioned phrase tables (`absence.py`'s registry and
+                     `view.ABSENT_TEXT` for the auction documents) are the only
+                     ones in wow-site, so a third cannot grow beside them
   spell-page         /spell/{id} draws the row's own name, subtext, description,
                      duration, cooldown, level band, category, dispel and
                      mechanic, each only when the row carries it; the effect rows
@@ -8413,6 +8424,8 @@ CANARY_LABELS = (
     "traceback canary",
     "plan-no-write canary",
     "screen-machine-mode canary",
+    "client-none canary",
+    "flag-false canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -9135,6 +9148,194 @@ def case_mapping_coverage(ctx):
               f"{subject}: {detail}{more}")
 
 
+# Absence probes: documents whose watched field is missing, rendered through the
+# live view and HTML renderer. The audit (`t_a555de4e`) listed these six as
+# "latent; gate the builder, not the renderer", which means each shape must be
+# reachable from a document and must never print the Python repr, a zero-sized
+# file or a question mark.
+ABSENCE_LITERALS = (
+    ("the word None", re.compile(r"\bNone\b")),
+    ("a bare NaN", re.compile(r"\bnan\b", re.IGNORECASE)),
+    ("a question-mark placeholder", re.compile(r"(?:>|\")\s*\?\s*(?:<|\")")),
+    ("the grey fallback disc", re.compile(r"#7a7a7a", re.IGNORECASE)),
+)
+
+
+def _absence_html(ctx, blocks):
+    return ctx.html.render(blocks, fragment=True)
+
+
+def case_absence_literal(ctx):
+    """An absent value is named, never printed as a plausible one.
+
+    Six builders, six documents, one renderer: a client export row whose name,
+    quality and item level are null; a server log with no digest and no size; a
+    quest whose flags are recorded and whose sharable bit is not; a route row
+    with no startable flag; a turn-in row with no endpoint name and no
+    zone-differs flag; a dump row with no display name; and a roster member with
+    no name or no class colour. The page must say the absence in the phrase its
+    reason owns, and must not contain "None", "nan", "sha256 None", a "0 bytes"
+    for an absent size, a "?" placeholder or the grey disc.
+
+    Each site is checked separately and all failures are reported together, so a
+    parent commit that leaks three of the six names all three rather than the
+    first one.
+    """
+    problems = []
+
+    LIVE_ABSENCE = (
+        ("the word None as a node", re.compile(r">\s*None\s*<")),
+        ("a sha256 with no digest", re.compile(r"sha256\s+None\b")),
+        ("a question-mark placeholder", re.compile(r"(?:>|\")\s*\?\s*(?:<|\")")),
+        ("the grey fallback disc", re.compile(r"#7a7a7a", re.IGNORECASE)),
+    )
+
+    def scan(label, text, extra=(), must=(), live=False):
+        # Live prose may contain the English word "None" ("None of that is
+        # decoration"), so a live page is scanned for the shape an absence
+        # takes in markup, not for the word anywhere in a sentence.
+        patterns = LIVE_ABSENCE if live else ABSENCE_LITERALS
+        for name, pattern in patterns:
+            match = pattern.search(text)
+            if match:
+                start = max(0, match.start() - 80)
+                problems.append(f"{label}: {name} in {text[start:match.end() + 80]!r}")
+        for needle, why in extra:
+            if needle in text:
+                problems.append(f"{label}: {why} ({needle!r})")
+        for needle in must:
+            if needle not in text:
+                problems.append(f"{label}: the named absence {needle!r} is missing")
+        return text
+
+    # 1. The game client's export row, present with null columns.
+    item = {"id": 1, "name": "Absence probe"}
+    client = {"status": "resolved", "build": "probe", "icon": {},
+              "item": {"name": None, "quality": None, "item_level": None}}
+    scan("client", _absence_html(ctx, ctx.view._client_blocks(item, client)),
+         must=("not recorded in this build",))
+
+    # 2. The server patch log with no digest and no byte count.
+    document = {"builds": [], "hotfixes": {}, "prehistory": [],
+                "server": {"available": True,
+                           "source": {"dump": "probe.sql", "bytes": None,
+                                      "sha256": None},
+                           "counts": {"updates": 0, "released": 0},
+                           "groups": []}}
+    timeline = [block for block in ctx.view.timeline_page(document)
+                if block.get("kind") == "timeline"]
+    scan("timeline", _absence_html(ctx, timeline),
+         extra=(("0 bytes", "a size the source never recorded"),),
+         must=("sha256 not recorded in this build",))
+
+    # 3. Flags recorded, the sharable bit not decoded.
+    scan("quest-facts",
+         _absence_html(ctx, ctx.view._quest_facts(
+             {"facts": {"flags": 8, "sharable": None}})),
+         extra=(("Not sharable", "a claim about the game from a missing column"),),
+         must=("not computed by this site",))
+
+    # 4. An open-quest row with no startable flag. A bare null and the builder's
+    #    wrapper are both probed: the renderer must not turn either into "no".
+    for value in (None, {"value": None, "reason": "not_computed",
+                         "source": "next_open_quests"}):
+        guide = {"quests": {"status": "ok", "guides": [{
+            "guide": "Probe", "done": 0, "total": 1,
+            "open": [{"title": None, "id": 2, "level": 10,
+                      "startable": value}]}]}}
+        text = _absence_html(ctx, ctx.view._quest_blocks(guide))
+        scan("quest-blocks", text, must=("not recorded in this build",))
+        for cell in re.findall(r"<td>(.*?)</td>", text):
+            if cell.strip() in ("yes", "no"):
+                problems.append(f"quest-blocks: a missing startable rendered {cell!r}")
+
+    # 5. A turn-in row with no endpoint name and no zone-differs flag.
+    endpoints = {"endpoints": [{"title": None, "level": 10,
+                                "accept": {"name": None, "zone": "Elwynn"},
+                                "turnin": None, "zone_differs": None}]}
+    text = _absence_html(ctx, ctx.view.quest_endpoints(endpoints))
+    scan("endpoints", text, must=("not recorded in this build",))
+    for cell in re.findall(r"<td>(.*?)</td>", text):
+        if cell.strip() in ("yes", "no"):
+            problems.append(f"endpoints: a missing zone_differs rendered {cell!r}")
+
+    # 6. A dump row whose display name is not recorded, with and without a key.
+    rows = ctx.view._dump_rows({"characters": [
+        {"name": None, "key": "probe-key", "level": 40, "race": "Gnome",
+         "class": "Warrior", "realm": "Probe", "completed": None,
+         "captured": None},
+        {"name": None, "key": None, "level": 40, "race": None,
+         "class": None, "realm": None, "completed": None, "captured": None},
+    ]})
+    scan("dump", _absence_html(ctx, [{"kind": "section", "title": "Dump",
+                                      "columns": ["Name", "Level", "Race/class",
+                                                  "Realm", "Quests", "Captured"],
+                                      "rows": rows}]),
+         must=("key probe-key:", "not recorded in this build"))
+
+    # 7. A roster member the data lost a name or a class colour for. The
+    #    nameless one is not a person and is not drawn; the colourless one gets
+    #    a plain disc that says so, never the grey that reads as a class colour.
+    original = ctx.server.comments.cast
+    ctx.server.comments.cast = lambda: [
+        {"id": "probe-a", "name": "Marlow", "race": "Gnome", "class": "Warrior",
+         "level": 31, "faction": "Alliance", "colour": "#C79C6E", "guild": "",
+         "played_since": "the open beta"},
+        {"id": "probe-b", "name": None, "race": "Human", "class": "Mage",
+         "level": 40, "faction": "Alliance", "colour": "#69CCF0", "guild": "",
+         "played_since": ""},
+        {"id": "probe-c", "name": "Vex", "race": "Orc", "class": "Hunter",
+         "level": 45, "faction": "Horde", "colour": None, "guild": "",
+         "played_since": ""},
+    ]
+    try:
+        block = ctx.server.comments.block(
+            "item", 4242, {"name": "Absence probe", "quality_name": "Rare"})
+    finally:
+        ctx.server.comments.cast = original
+    text = _absence_html(ctx, [block] if block else [])
+    scan("comments", text, must=('class colour not recorded',))
+    if "probe-b" in text or text.count('class="comment__author"') != 2:
+        problems.append("comments: a nameless roster member was drawn")
+    if "#7a7a7a" in text:
+        problems.append("comments: the grey fallback disc was drawn")
+
+    # 8. The live routes that carry these shapes: no literal may reach a page
+    #    this site actually serves. A "0 bytes" is only a leak when the size is
+    #    absent, so the live scan does not grep for it.
+    for path in ("/item/868", "/item/19019", "/quest/868", "/timeline",
+                 "/roadmap", "/upload"):
+        status, _, body, _ = ctx.server.respond(path, {}, ctx.read_db,
+                                                ctx.read_db)
+        if status != 200:
+            continue
+        scan(f"live {path}", body.decode("utf-8"), live=True)
+
+    # 9. Two phrase tables, and no third. `absence.py` owns the site's fact
+    #    columns; `view.ABSENT_TEXT` is the auction documents' three codes and
+    #    `absence-phrases` holds that table to the engine's own set. The auction
+    #    module cannot be imported from here (module boundaries, enforced by
+    #    `portability.py`), so the check that stops a third spelling is this
+    #    scan rather than an import.
+    sanctioned = {"absence.py", "view.py"}
+    second_table = re.compile(r"^\s*(ABSENT_TEXT|ABSENCE_TEXT|ABSENT_REASONS)\s*=")
+    for path in sorted((ROOT / "wow-site").rglob("*.py")):
+        if path.name in sanctioned:
+            continue
+        for number, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), 1):
+            if second_table.match(line):
+                problems.append(
+                    f"vocabulary: {_display(path)}:{number} grows a third "
+                    "code->phrase table; `wow-site/absence.py` owns the fact "
+                    "columns and `view.ABSENT_TEXT` the auction documents")
+
+    if problems:
+        _fail("absence-literal",
+              "six absences named, no literal None/nan/?/sha256 None/0 bytes",
+              "\n  ".join(problems))
+
+
 CASES = (
     ("search-join", case_search_join),
     ("search-trap", case_search_trap),
@@ -9221,6 +9422,7 @@ CASES = (
     ("availability-badge", case_availability_badge),
     ("availability-honesty", case_availability_honesty),
     ("receipt-line", case_receipt_line),
+    ("absence-literal", case_absence_literal),
     ("numbers", case_numbers),
     ("mapping-coverage", case_mapping_coverage),
     ("http-smoke", case_http_smoke),
@@ -10637,6 +10839,41 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "flip-scan-page")
         failures += expect_red("screen-machine-mode canary", code, output,
                                 "flip-scan-page")
+
+        # 17. Print the export's null as the Python repr: the client section
+        #     would read `<td>None</td>`, which is the exact string the audit
+        #     found. absence-literal must go red naming the client shape.
+        module_copy = tmp / "module-clientnone"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    if key not in row or row.get(key) is None:\n'
+               '        return _absent_cell(absence.missing(\n'
+               '            "not_recorded", "the game client\'s ItemSparse export"))\n'
+               '    return _cell(render(row.get(key)))',
+               '    if key not in row:\n'
+               '        return _cell(absence.phrase("not_recorded"))\n'
+               '    return _cell(render(row.get(key)))')
+        code, output = _run_child(module_copy, fixture, "absence-literal")
+        failures += expect_red("client-none canary", code, output, "absence-literal")
+
+        # 18. Coerce a missing flag to False again: a route with no startable
+        #     bit would print "no", a claim about the game. absence-literal must
+        #     go red naming the boolean shape, not merely exit non-zero.
+        module_copy = tmp / "module-flagfalse"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    if absence.is_missing(value):\n'
+               '        return _absent_cell(value)\n'
+               '    if value is None:\n'
+               '        return _absent_cell(absence.unnamed())\n'
+               '    return _cell(true_text if value else false_text)',
+               '    return _cell(true_text if value else false_text)')
+        code, output = _run_child(module_copy, fixture, "absence-literal")
+        failures += expect_red("flag-false canary", code, output, "absence-literal")
+        if "a missing startable" not in output and "a missing zone_differs" not in output:
+            failures += 1
+            print("FAIL flag-false canary: the case did not name the boolean it "
+                  "rendered as a claim")
 
     # The declared list is the doc contract's count, so compare after every
     # plant has run. It sat before the plants above once, which silently made
