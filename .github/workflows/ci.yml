@@ -110,6 +110,14 @@ jobs:
           python testing/docs_gate.py --self-test
           python testing/docs_gate.py
 
+      # Precedence: docs/data-precedence.md is the authority on which tier
+      # answers which field. The self-test plants one defect per rule; the live
+      # run fails on a renderer key with no tier, or a tier order that drifts.
+      - name: "Precedence: every field has a tier, and the order holds"
+        run: |
+          python testing/precedence_gate.py --self-test
+          python testing/precedence_gate.py
+
       # Vendoring: a third-party copy is allowed in the tree, but only pinned.
       # Every file under vendor/ must be claimed by MANIFEST.json with a
       # matching sha256, a version, a licence and an upstream URL; the self-test
