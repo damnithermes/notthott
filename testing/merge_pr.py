@@ -22,7 +22,10 @@ What it refuses, naming the check and the state it saw:
   * no checks at all: silence is not proof;
   * `mergeStateStatus` other than CLEAN. UNSTABLE means GitHub is still
     evaluating something, BLOCKED means a required review or check is unmet,
-    BEHIND means the base moved, DIRTY means it conflicts;
+    BEHIND means the base moved, DIRTY means it conflicts. BEHIND is the one
+    state this script can clear itself, and only when it is the sole refusal:
+    the branch is updated server-side once and the head is re-polled on a
+    bounded budget (see below);
   * a change that already landed: the head is an ancestor of `origin/main`, a
     merged PR carries that exact head, or a merged PR has the same file set and
     the same patch (the duplicate-work case, which costs a run and a closed PR);
@@ -33,10 +36,18 @@ The latest run per check name is the one GitHub evaluates, so an older red run
 of the same name that a re-run turned green does not brick the merge; a red run
 that is still the latest does.
 
-It never waits for a check to finish. A worker that merges is done working, and
-a pending run is a refusal, not a reason to sleep. There is no bypass flag: a
-merge on a red head is an owner decision made in the open, not a flag a worker
-flips.
+It never waits for a check to finish on the first read. A worker that merges is
+done working, and a pending run is a refusal, not a reason to sleep. The single
+wait is the BEHIND recovery: when BEHIND is the only refusal, the branch is
+updated server-side through `PUT pulls/<n>/update-branch` with
+`expected_head_sha` pinned to the head just read — the compare-and-swap means a
+concurrent push is refused by GitHub instead of being silently rebased — and
+the head is re-polled until it is CLEAN or the budget (~200 s) runs out. One
+update attempt per invocation, so a flapping base cannot turn the lander into a
+rebase loop, and no other refusal is cleared by it: a red, draft, dirty or
+already-landed pull request refuses exactly as before. There is no bypass flag:
+a merge on a red head is an owner decision made in the open, not a flag a
+worker flips.
 
 The merge is a squash pinned to the sha that was checked. The branch is deleted
 afterwards through the API, and a deletion failure is a warning, never a failed
@@ -56,6 +67,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -84,6 +96,23 @@ MERGE_STATE_REASONS = {
     "DRAFT": "the pull request is a draft",
     "UNKNOWN": "GitHub has not finished computing the merge state",
     "HAS_HOOKS": "a pre-receive hook on the base branch must run",
+}
+
+# The BEHIND recovery. One server-side update, then a bounded wait: the queue
+# lands a sibling every few minutes, so a PR that goes BEHIND mid-queue would
+# otherwise need a human hand-rebase at the busiest moment. The full pipeline
+# is ~25 s; 200 s is room for one update plus a couple of re-runs, and it is a
+# cap, not a promise — exhausting it is a refusal that names the update.
+UPDATE_BUDGET_SECONDS = 200.0
+UPDATE_POLL_SECONDS = 10.0
+# A poll cap independent of the clock: a caller that injects a clock which does
+# not advance must still terminate.
+UPDATE_MAX_POLLS = 64
+# A check in one of these is still running, so the wait continues. Every other
+# non-SUCCESS state is terminal and refuses immediately.
+PENDING_STATES = {
+    "QUEUED", "IN_PROGRESS", "WAITING", "PENDING", "REQUESTED", "EXPECTED",
+    "NO_STATUS",
 }
 
 
@@ -141,6 +170,16 @@ class Gh:
         # the server rather than by the gap between two local reads.
         return self._call([
             "pr", "merge", str(pr), "--squash", "--match-head-commit", head,
+        ])
+
+    def update_branch(self, slug: str, pr: int, head: str) -> subprocess.CompletedProcess:
+        # `expected_head_sha` is the API's compare-and-swap: a head that moved
+        # after it was read makes GitHub answer 422 instead of rebasing a sha
+        # the checks never described. `gh pr update-branch` is not used because
+        # this CLI version prints its usage instead of running.
+        return self._call([
+            "api", "-X", "PUT", f"repos/{slug}/pulls/{pr}/update-branch",
+            "-f", f"expected_head_sha={head}",
         ])
 
     def delete_branch(self, slug: str, branch: str) -> subprocess.CompletedProcess:
@@ -252,6 +291,82 @@ def check_refusals(view: dict) -> list[Refusal]:
     return refusals
 
 
+def behind_only(refusals: list[Refusal]) -> bool:
+    """BEHIND is recoverable only when nothing else refuses the head."""
+    return (
+        len(refusals) == 1
+        and refusals[0].code == "merge-state"
+        and refusals[0].detail.startswith("mergeStateStatus is BEHIND: ")
+    )
+
+
+def recover_behind(pr: int, view: dict, gh: Gh, *, budget: float = UPDATE_BUDGET_SECONDS,
+                   sleep=time.sleep, clock=time.monotonic) -> tuple[dict | None, list[Refusal]]:
+    """One `update-branch`, then a bounded wait for a CLEAN head.
+
+    Returns `(clean_view, [])` when the head comes back green and clean, else
+    `(None, refusals)`. The update is pinned to the head that was just read, so
+    a concurrent push is a loud 422 rather than a silent rebase, and it runs at
+    most once per invocation: a base that moves again inside the budget ends in
+    a refusal, never in a second update.
+    """
+    head = str(view.get("headRefOid") or "")
+    attempted = f"an update-branch of {head[:SHORT]} was attempted"
+    behind = f"mergeStateStatus is BEHIND: {MERGE_STATE_REASONS['BEHIND']}"
+
+    proc = gh.update_branch(gh.slug(), pr, head)
+    if proc.returncode:
+        lines = (proc.stderr or proc.stdout).strip().splitlines()
+        detail = lines[0] if lines else "gh printed nothing"
+        return None, [Refusal(
+            "update-failed",
+            f"{behind}. {attempted} and GitHub refused it: {detail}",
+        )]
+
+    deadline = clock() + budget
+    last: dict = view
+    for _ in range(UPDATE_MAX_POLLS):
+        last = gh.view(pr)
+        state = str(last.get("state") or "").upper()
+        if state != "OPEN":
+            return None, [Refusal(
+                "state",
+                f"the pull request is {state}, not OPEN after {attempted}",
+            )]
+        conclusions = latest_conclusions(last.get("statusCheckRollup") or [])
+        terminal = [
+            name for name in sorted(conclusions)
+            if conclusions[name] != "SUCCESS" and conclusions[name] not in PENDING_STATES
+        ]
+        if terminal:
+            return None, [
+                Refusal("check", f"check {name!r} is {conclusions[name]}, not SUCCESS after {attempted}")
+                for name in terminal
+            ]
+        merge_state = str(last.get("mergeStateStatus") or "UNKNOWN").upper()
+        if merge_state == "CLEAN" and conclusions:
+            return last, []
+        if merge_state in ("DIRTY", "DRAFT") or last.get("isDraft"):
+            return None, [Refusal(
+                "merge-state",
+                f"mergeStateStatus is {merge_state}: "
+                f"{MERGE_STATE_REASONS.get(merge_state, 'it is not CLEAN')}; "
+                f"{attempted} and the state is not waiting",
+            )]
+        remaining = deadline - clock()
+        if remaining <= 0:
+            break
+        sleep(min(UPDATE_POLL_SECONDS, remaining))
+
+    # The budget is spent. Today's diagnosis for what is still wrong, plus the
+    # fact that the update happened, so the next reader does not re-diagnose.
+    refusals = check_refusals(last)
+    if not refusals:
+        refusals = [Refusal("merge-state", f"mergeStateStatus is {last.get('mergeStateStatus')}")]
+    note = f"{attempted} and the head did not come back CLEAN within {budget:.0f}s"
+    return None, [Refusal(r.code, f"{note}: {r.detail}") for r in refusals]
+
+
 def duplicate_refusals(view: dict, gh: Gh, git: Git) -> list[Refusal]:
     """A change that already landed is not a merge, it is a repeat."""
     head = str(view.get("headRefOid") or "")
@@ -305,12 +420,31 @@ def report_refusals(pr: int, refusals: list[Refusal]) -> int:
     return 1
 
 
-def merge(pr: int, gh: Gh, git: Git) -> int:
+def merge(pr: int, gh: Gh, git: Git, *, budget: float = UPDATE_BUDGET_SECONDS,
+          sleep=time.sleep, clock=time.monotonic) -> int:
     """Read, decide, re-read, merge, read back. The order is the guarantee."""
     first = gh.view(pr)
     refusals = check_refusals(first)
     if refusals:
-        return report_refusals(pr, refusals)
+        if not behind_only(refusals):
+            return report_refusals(pr, refusals)
+        # BEHIND is the one state we can clear ourselves, and only if nothing
+        # else refuses the head: a landed duplicate, a draft or a red check
+        # must not be rebased to buy a green line.
+        landed = duplicate_refusals(first, gh, git)
+        if landed:
+            return report_refusals(pr, refusals + landed)
+        recovered, failed = recover_behind(
+            pr, first, gh, budget=budget, sleep=sleep, clock=clock,
+        )
+        if failed:
+            return report_refusals(pr, failed)
+        assert recovered is not None  # a refusal is the only None return
+        first = recovered
+        refusals = check_refusals(first)
+        if refusals:
+            return report_refusals(pr, refusals)
+
     refusals = duplicate_refusals(first, gh, git)
     if refusals:
         return report_refusals(pr, refusals)
@@ -389,13 +523,15 @@ class FakeGh:
 
     def __init__(self, views: list[dict], merged: list[dict] | None = None,
                  diffs: dict[int, str] | None = None, merge_fails: str = "",
-                 delete_fails: str = ""):
+                 delete_fails: str = "", update_fails: str = ""):
         self.views = list(views)
         self.merged_list = merged or []
         self.diffs = diffs or {}
         self.merge_fails = merge_fails
         self.delete_fails = delete_fails
+        self.update_fails = update_fails
         self.merges: list[tuple[int, str]] = []
+        self.updates: list[tuple[str, int, str]] = []
 
     def _next(self, kind: str) -> dict:
         for index, view in enumerate(self.views):
@@ -424,6 +560,14 @@ class FakeGh:
             return subprocess.CompletedProcess(["gh"], 1, "", self.merge_fails)
         return subprocess.CompletedProcess(["gh"], 0, "", "")
 
+    def update_branch(self, slug: str, pr: int, head: str) -> subprocess.CompletedProcess:
+        self.updates.append((slug, pr, head))
+        if self.update_fails:
+            return subprocess.CompletedProcess(["gh"], 1, "", self.update_fails)
+        return subprocess.CompletedProcess(
+            ["gh"], 0, '{"message":"Updating pull request branch."}', "",
+        )
+
     def delete_branch(self, slug: str, branch: str) -> subprocess.CompletedProcess:
         if self.delete_fails:
             return subprocess.CompletedProcess(["gh"], 1, "", self.delete_fails)
@@ -447,6 +591,23 @@ class FakeGit:
 
     def refresh_main(self) -> None:
         return None
+
+
+class FakeClock:
+    """Monotonic and advancing on every read, so a bounded budget is testable.
+
+    `budget` counts real seconds in production; here each read moves the clock
+    by `step`, which makes "the head never came back CLEAN" a three-poll case
+    instead of a three-minute one.
+    """
+
+    def __init__(self, step: float = 10.0):
+        self.now = 0.0
+        self.step = step
+
+    def __call__(self) -> float:
+        self.now += self.step
+        return self.now
 
 
 def _view(kind: str, head: str = "a" * 40, state: str = "OPEN",
@@ -480,7 +641,7 @@ def self_test() -> int:
     import contextlib
     import io
 
-    cases: list[tuple[str, dict, callable]] = []
+    cases: list[tuple[str, dict, bool, bool]] = []
 
     def green() -> dict:
         return dict(
@@ -492,14 +653,19 @@ def self_test() -> int:
         gh = case.get("gh") or FakeGh(case["views"], merged=case.get("merged"),
                                       diffs=case.get("diffs"),
                                       merge_fails=case.get("merge_fails", ""),
-                                      delete_fails=case.get("delete_fails", ""))
+                                      delete_fails=case.get("delete_fails", ""),
+                                      update_fails=case.get("update_fails", ""))
+        case["_gh"] = gh
         git = FakeGit(ancestor=case.get("ancestor", False))
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = merge(7, gh, git)
+            code = merge(7, gh, git, budget=case.get("budget", UPDATE_BUDGET_SECONDS),
+                         sleep=lambda seconds: None,
+                         clock=case.get("clock") or FakeClock())
         return code, out.getvalue(), err.getvalue()
 
     def expect(name: str, case: dict, code: int, needles: tuple[str, ...],
-               may_merge: bool = False) -> None:
+               may_merge: bool = False, may_update: bool = False,
+               updates: tuple[tuple[str, int, str], ...] | None = None) -> None:
         got, out, err = run(case)
         blob = out + err
         missing = [needle for needle in needles if needle not in blob]
@@ -507,8 +673,17 @@ def self_test() -> int:
             print(f"FAIL canary {name}: exit {got} (wanted {code}), "
                   f"missing {missing}\n--- out\n{out}--- err\n{err}")
             raise SystemExit(1)
+        gh = case["_gh"]
+        if len(gh.updates) > 1:
+            print(f"FAIL canary {name}: {len(gh.updates)} update-branch calls; "
+                  f"at most one is allowed per invocation")
+            raise SystemExit(1)
+        if updates is not None and tuple(gh.updates) != tuple(updates):
+            print(f"FAIL canary {name}: update-branch calls {gh.updates}, "
+                  f"wanted {list(updates)}")
+            raise SystemExit(1)
         print(f"ok   canary {name}")
-        cases.append((name, case, may_merge))
+        cases.append((name, case, may_merge, may_update))
 
     # 1. A fully green head merges, and the evidence line names the checks.
     expect("green head merges", green(), 0,
@@ -607,19 +782,95 @@ def self_test() -> int:
            {"views": [_view("first"), _view("again"), no_sha]},
            2, ("no merge sha",), may_merge=True)
 
+    # 16. BEHIND as the only refusal is recoverable: exactly one update pinned
+    #     to the head that was read, a re-poll through a pending check, then
+    #     the merge on the new head.
+    behind = {
+        "views": [
+            _view("first", merge_state="BEHIND"),
+            _view("first", head="b" * 40, merge_state="UNSTABLE",
+                  checks=(("pipeline", "IN_PROGRESS"),)),
+            _view("first", head="b" * 40),
+            _view("again", head="b" * 40),
+            _view("after", head="b" * 40, merge_sha="c" * 40),
+        ],
+    }
+    expect("BEHIND-only head updates once and merges", behind, 0,
+           ("merge_pr: pr=#7 head=bbbbbbbbb merge=ccccccccc "
+            "checks=pipeline:SUCCESS,portability (static):SUCCESS",),
+           updates=(("owner/repo", 7, "a" * 40),))
+
+    # 17. A red check beside BEHIND is not recoverable, and nothing is updated.
+    expect("a red check beside BEHIND refuses without updating",
+           {"views": [_view("first", merge_state="BEHIND", checks=(
+               ("pipeline", "FAILURE"), ("portability (static)", "SUCCESS")))]},
+           1, ("pipeline", "FAILURE"), updates=())
+
+    # 18. A landed duplicate beside BEHIND must not be rebased and re-merged.
+    expect("a landed duplicate beside BEHIND refuses without updating",
+           {"views": [_view("first", merge_state="BEHIND")],
+            "merged": [{"number": 6, "headRefOid": "a" * 40, "files": []}]},
+           1, ("already merged as #6", "mergeStateStatus is BEHIND"), updates=())
+
+    # 19. The update itself failing is a refusal that says it was attempted, so
+    #     the next reader does not think nothing happened. A moved head is this
+    #     path: GitHub answers 422 to the pinned sha instead of rebasing it.
+    expect("a refused update says it was attempted",
+           {"views": [_view("first", merge_state="BEHIND")],
+            "update_fails": "HTTP 422: expected_head_sha aaaaaaaaa did not match"},
+           1, ("mergeStateStatus is BEHIND", "update-branch of aaaaaaaaa was attempted",
+               "HTTP 422"),
+           updates=(("owner/repo", 7, "a" * 40),), may_update=True)
+
+    # 20. A check that fails after the update refuses; the update does not buy
+    #     a merge on a red head.
+    expect("a check that fails after the update refuses",
+           {"views": [_view("first", merge_state="BEHIND"),
+                      _view("first", head="b" * 40,
+                            checks=(("pipeline", "FAILURE"),))]},
+           1, ("pipeline", "FAILURE", "was attempted"),
+           updates=(("owner/repo", 7, "a" * 40),), may_update=True)
+
+    # 21. The budget is bounded: a head that stays UNSTABLE is refused with
+    #     today's diagnosis plus the fact that the update ran, and never with a
+    #     second update.
+    expect("a head that never comes back CLEAN is refused after one update",
+           {"views": [_view("first", merge_state="BEHIND"),
+                      _view("first", head="b" * 40, merge_state="UNSTABLE",
+                            checks=(("pipeline", "IN_PROGRESS"),)),
+                      _view("first", head="b" * 40, merge_state="UNSTABLE",
+                            checks=(("pipeline", "IN_PROGRESS"),)),
+                      _view("first", head="b" * 40, merge_state="UNSTABLE",
+                            checks=(("pipeline", "IN_PROGRESS"),))],
+            "budget": 25.0, "clock": FakeClock(10.0)},
+           1, ("was attempted", "did not come back CLEAN", "IN_PROGRESS",
+               "UNSTABLE"),
+           updates=(("owner/repo", 7, "a" * 40),), may_update=True)
+
     # A refusal must not have merged. Checked after the fact, once, because a
     # refusal that still calls `gh pr merge` is the defect this script exists
-    # to prevent.
-    for name, case, may_merge in cases:
+    # to prevent. The same pass holds the update count: no refusal may update
+    # the branch unless its case says the update was the thing being refused.
+    for name, case, may_merge, may_update in cases:
         gh = FakeGh(list(case["views"]), merged=case.get("merged"),
                     diffs=case.get("diffs"), merge_fails=case.get("merge_fails", ""),
-                    delete_fails=case.get("delete_fails", ""))
+                    delete_fails=case.get("delete_fails", ""),
+                    update_fails=case.get("update_fails", ""))
         git = FakeGit(ancestor=case.get("ancestor", False))
         with contextlib.redirect_stdout(io.StringIO()), \
                 contextlib.redirect_stderr(io.StringIO()):
-            code = merge(7, gh, git)
+            code = merge(7, gh, git, budget=case.get("budget", UPDATE_BUDGET_SECONDS),
+                         sleep=lambda seconds: None,
+                         clock=case.get("clock") or FakeClock())
         if code != 0 and gh.merges and not may_merge:
             print(f"FAIL canary {name}: refused but still called gh pr merge")
+            return 1
+        if code != 0 and gh.updates and not may_update:
+            print(f"FAIL canary {name}: refused but still updated the branch "
+                  f"({gh.updates})")
+            return 1
+        if len(gh.updates) > 1:
+            print(f"FAIL canary {name}: {len(gh.updates)} update-branch calls")
             return 1
 
     print(f"PASS — {len(cases)} canaries, every refusal named")
