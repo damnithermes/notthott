@@ -1,5 +1,7 @@
 {
- "run_at": "2026-12-05T20:47:11+00:00",
+ "run_at": "2026-12-05T21:01:48+00:00",
+ "run_id": "ad7302b84cf0bea5",
+ "schema": "torture-ledger/2",
  "base": "http://10.0.1.104:8080",
  "corpus": "testing/fixtures/question-corpus/questions.json",
  "probes": 63,
@@ -17,6 +19,8 @@
  "results": [
   {
    "id": "A01",
+   "probe_key": "A01",
+   "question_hash": "624f9eca43d0e1ab",
    "route": "Ask \u2014 Notthott",
    "family": "route",
    "intent": "route",
@@ -28,10 +32,15 @@
    "detail": "Nothing here reads \u201ci am unsure of where i can really go to quest now that i am in that ball park. alliance since that might matter. i tried stv but it was slam full so couldnt really tag anything, so",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "A02",
+   "probe_key": "A02",
+   "question_hash": "9362abdd2db83824",
    "route": "Ask \u2014 Notthott",
    "family": "route",
    "intent": "route",
@@ -43,10 +52,15 @@
    "detail": "Nothing here reads \u201ci just hit level 50. i play on horde side. would anyone be able to help me figure out the fastest route to reach level 60 please? raids are opening soon and i have limited time\u201d as",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "A03",
+   "probe_key": "A03",
+   "question_hash": "be4f3d5f2f5649df",
    "route": "Leveling plan \u2014 Notthott",
    "family": "route",
    "intent": "route",
@@ -58,10 +72,15 @@
    "detail": "No quest log was supplied. The armory has no quest log, and only an addon dump import writes a completed-quests file, so open quests cannot be answered from a level alone. The route below is complete.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "answer:leveling#reason:quest-state-required"
+   ]
   },
   {
    "id": "A04",
+   "probe_key": "A04",
+   "question_hash": "7f76690bc0c2d29f",
    "route": "Ask \u2014 Notthott",
    "family": "route",
    "intent": "route",
@@ -73,10 +92,15 @@
    "detail": "That reads as leveling chain, &quot;what next at 43&quot;, but it needs Level. Nothing was filled in to get past it.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:leveling#slot-missing:level"
+   ]
   },
   {
    "id": "A05",
+   "probe_key": "A05",
+   "question_hash": "a4d42be244e4beb3",
    "route": "Ask \u2014 Notthott",
    "family": "route",
    "intent": "route",
@@ -88,10 +112,15 @@
    "detail": "Nothing here reads \u201cim level 20, did a bunch of westfall stuff, but i just feel so confused on where i&#x27;m even supposed to go now? is there a main story quest to follow\u201d as a question this site an",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "A06",
+   "probe_key": "A06",
+   "question_hash": "62bdbb59fbcb67fa",
    "route": "Ask \u2014 Notthott",
    "family": "route",
    "intent": "route",
@@ -103,10 +132,15 @@
    "detail": "Nothing here reads \u201chow can i find quests when i am for example in loch modan, level 15, out of quests, if i do not have anything else available on the map and i do not use questie or other quest addo",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "A07",
+   "probe_key": "A07",
+   "question_hash": "b6090c09aa93bc35",
    "route": "Ask \u2014 Notthott",
    "family": "route",
    "intent": "route",
@@ -118,10 +152,15 @@
    "detail": "That reads as leveling chain, &quot;what next at 43&quot;, but it needs Level. Nothing was filled in to get past it.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:leveling#slot-missing:level"
+   ]
   },
   {
    "id": "A08",
+   "probe_key": "A08",
+   "question_hash": "50656141c0c2c313",
    "route": "Ask \u2014 Notthott",
    "family": "route",
    "intent": "route",
@@ -133,10 +172,15 @@
    "detail": "That reads as leveling chain, &quot;what next at 43&quot;, but it needs Level. Nothing was filled in to get past it.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:leveling#slot-missing:level"
+   ]
   },
   {
    "id": "A09",
+   "probe_key": "A09",
+   "question_hash": "714443487ff81c6b",
    "route": "Ask \u2014 Notthott",
    "family": "route",
    "intent": "route",
@@ -148,10 +192,15 @@
    "detail": "That reads as leveling chain, &quot;what next at 43&quot;, but it needs Level. Nothing was filled in to get past it.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:leveling#slot-missing:level"
+   ]
   },
   {
    "id": "A10",
+   "probe_key": "A10",
+   "question_hash": "2ef46e73ee662721",
    "route": "Ask \u2014 Notthott",
    "family": "route",
    "intent": "refuse",
@@ -163,10 +212,15 @@
    "detail": "Nothing here reads \u201cloot drops need fixed for quests. there has been many quests that based off wow resource sites they have a 100% drop chance and having to kill 10+ for a orb, gem, shard, etc. is ri",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "A11",
+   "probe_key": "A11",
+   "question_hash": "c4e82b9d3d92ffaa",
    "route": "Ask \u2014 Notthott",
    "family": "route",
    "intent": "route",
@@ -178,10 +232,15 @@
    "detail": "Nothing here reads \u201czone route by level, go or skip for every dungeon after the xp nerfs\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "A12",
+   "probe_key": "A12",
+   "question_hash": "7941c8a21ba65d00",
    "route": "Ask \u2014 Notthott",
    "family": "route",
    "intent": "route",
@@ -193,10 +252,15 @@
    "detail": "Nothing here reads \u201cwow forever leveling guide 1-60 (zones, dungeons, tricks &amp; more)\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "B01",
+   "probe_key": "B01",
+   "question_hash": "415dafe63680d921",
    "route": "Ask \u2014 Notthott",
    "family": "item-source",
    "intent": "quest-detail",
@@ -208,10 +272,15 @@
    "detail": "Nothing here reads \u201cdoes this quest give steamwheedle cartel rep\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "B02",
+   "probe_key": "B02",
+   "question_hash": "a712d61dcb75f517",
    "route": "Ask \u2014 Notthott",
    "family": "item-source",
    "intent": "item-source",
@@ -223,10 +292,15 @@
    "detail": "Nothing here reads \u201cin order to craft a sewing machine, you need the blueprint: sewing machine dropping at 3% on f**king vectus (yes, the 0.5 gated boss that you\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": "item",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "B03",
+   "probe_key": "B03",
+   "question_hash": "9e0ab7ea24535606",
    "route": "Ask \u2014 Notthott",
    "family": "item-source",
    "intent": "item-source",
@@ -238,10 +312,15 @@
    "detail": "Nothing here reads \u201cmaking a priest alt. heard rotmender&#x27;s 5 piece set is great. only 1 piece just dropped in our run and lost it to dps (oh well =/)\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": "item",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "B04",
+   "probe_key": "B04",
+   "question_hash": "cb3537c08c8fa76e",
    "route": "Ask \u2014 Notthott",
    "family": "item-source",
    "intent": "item-source",
@@ -253,10 +332,15 @@
    "detail": "Nothing here reads \u201cfor me it was ornate spyglass\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": "item",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "B05",
+   "probe_key": "B05",
+   "question_hash": "0644e6eaefc85048",
    "route": "Ask \u2014 Notthott",
    "family": "item-source",
    "intent": "flips",
@@ -268,10 +352,15 @@
    "detail": "Nothing here reads \u201cso before unlocking transmute: arcanite. someone told me the cd sold for 25g. so i quickly power levelled it to 275 so i could learn the recipe. ... has the price dropped that much",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "B06",
+   "probe_key": "B06",
+   "question_hash": "83c9895e82bf1374",
    "route": "Ask \u2014 Notthott",
    "family": "item-source",
    "intent": "item-source",
@@ -283,10 +372,15 @@
    "detail": "Nothing here reads \u201ci&#x27;m seeing this is a sod thing. anyone know more about it in forever for pallys\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": "item",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "B07",
+   "probe_key": "B07",
+   "question_hash": "9f1d291108fe29f3",
    "route": "Ask \u2014 Notthott",
    "family": "item-source",
    "intent": "npc-location",
@@ -298,10 +392,15 @@
    "detail": "Nothing here reads \u201cfound him near the ruins of a destroyed zeppelin just south of thistleshrub valley\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "B08",
+   "probe_key": "B08",
+   "question_hash": "b6e13316670758a4",
    "route": "Ask \u2014 Notthott",
    "family": "item-source",
    "intent": "item-source",
@@ -313,10 +412,15 @@
    "detail": "Nothing here reads \u201cunchanged: the forging of quel&#x27;serrar, 60 raid, onyxia&#x27;s lair. unconfirmed: the forging of quel&#x27;serrar, 60 dungeon, dire maul\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": "item",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "B09",
+   "probe_key": "B09",
+   "question_hash": "d17c14c4b871155c",
    "route": "Ask \u2014 Notthott",
    "family": "item-source",
    "intent": "item-source",
@@ -328,10 +432,15 @@
    "detail": "Nothing here reads \u201cthis video goes everything you need to know for the drowned city dungeon in wow forever\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": "item",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "C01",
+   "probe_key": "C01",
+   "question_hash": "3562b8e82dcca290",
    "route": "Ask \u2014 Notthott",
    "family": "quest-chain",
    "intent": "quest-chain",
@@ -343,10 +452,15 @@
    "detail": "Nothing here reads \u201ci couldn&#x27;t speak to him without first speaking to &#x27;angelas moonbreeze&#x27; and picking up the quest &#x27;the sunken temple&#x27; first\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": "quest",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "C02",
+   "probe_key": "C02",
+   "question_hash": "1e4f4ebd8ec0f07a",
    "route": "Ask \u2014 Notthott",
    "family": "quest-chain",
    "intent": "quest-start",
@@ -358,10 +472,15 @@
    "detail": "Nothing here reads \u201crogue trainers in the undercity are not giving me the letter after selecting &#x27;may i have it&#x27; but shenthul in orgrimmar did for some odd reason\u201d as a question this site an",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "C03",
+   "probe_key": "C03",
+   "question_hash": "48ace5fcf299c528",
    "route": "Ask \u2014 Notthott",
    "family": "quest-chain",
    "intent": "quest-start",
@@ -373,10 +492,15 @@
    "detail": "Nothing here reads \u201cfor alliance it&#x27;s mathias shaw\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "C04",
+   "probe_key": "C04",
+   "question_hash": "ac41c30cb7c52a8f",
    "route": "Leveling plan \u2014 Notthott",
    "family": "quest-chain",
    "intent": "quest-chain",
@@ -388,10 +512,15 @@
    "detail": "No quest log was supplied. The armory has no quest log, and only an addon dump import writes a completed-quests file, so open quests cannot be answered from a level alone. The route below is complete.",
    "entity": null,
    "expected_kind": "quest",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "answer:leveling#reason:quest-state-required"
+   ]
   },
   {
    "id": "C05",
+   "probe_key": "C05",
+   "question_hash": "a5181e4ae453942d",
    "route": "Ask \u2014 Notthott",
    "family": "quest-chain",
    "intent": "quest-chain",
@@ -403,10 +532,15 @@
    "detail": "Nothing here reads \u201cset out to do it at level 19 yesterday, i did this before on my 16 rogue. however things changed. when going to south barrens, i could no longer pick up a quest\u201d as a question this",
    "entity": null,
    "expected_kind": "quest",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "C06",
+   "probe_key": "C06",
+   "question_hash": "143d3718b7e6de7d",
    "route": "Ask \u2014 Notthott",
    "family": "quest-chain",
    "intent": "quest-chain",
@@ -418,10 +552,15 @@
    "detail": "Nothing here reads \u201cpicked up the quest in the barrens, and went to westfall to the farm and picked\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": "quest",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "C07",
+   "probe_key": "C07",
+   "question_hash": "a7642439eb70e547",
    "route": "Ask \u2014 Notthott",
    "family": "quest-chain",
    "intent": "quest-chain",
@@ -433,10 +572,15 @@
    "detail": "Nothing here reads \u201cbit stuck. unable to complete the work well done quest chain. have done the commands to see if i have completed either the start of the chain or the end of the chain\u201d as a question",
    "entity": null,
    "expected_kind": "quest",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "C08",
+   "probe_key": "C08",
+   "question_hash": "b96af7de6e9b7506",
    "route": "Ask \u2014 Notthott",
    "family": "quest-chain",
    "intent": "quest-item",
@@ -448,10 +592,15 @@
    "detail": "Nothing here reads \u201cif you have a herb pouch equipped in your reagent bag slot the quest item might have been put inside it\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "C09",
+   "probe_key": "C09",
+   "question_hash": "695916a341d313b5",
    "route": "Ask \u2014 Notthott",
    "family": "quest-chain",
    "intent": "quest-chain",
@@ -463,10 +612,15 @@
    "detail": "Nothing here reads \u201cmy favorite lvl 50+ are the linken&#x27;s memory quest chain, scholo key, and the brooding essence quest chain that starts\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": "quest",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "C10",
+   "probe_key": "C10",
+   "question_hash": "23178abf3624f710",
    "route": "Ask \u2014 Notthott",
    "family": "quest-chain",
    "intent": "quest-chain",
@@ -478,10 +632,15 @@
    "detail": "Nothing here reads \u201cthe current material requirements to acquire a meaningful amount of the t0.5 sets (5 piece bonus) are unrealistic in a fresh environment. even with double gathering, to get 5 piece",
    "entity": null,
    "expected_kind": "quest",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "C11",
+   "probe_key": "C11",
+   "question_hash": "593529cb5b3a040c",
    "route": "Ask \u2014 Notthott",
    "family": "quest-chain",
    "intent": "quest-start",
@@ -493,10 +652,15 @@
    "detail": "Nothing here reads \u201ci cleared every quest from the horde city. i have zero quests about twilight cultists and bolder&#x27;ok is empty of quests. what am i supposed to do to unlock the quest hub\u201d as a ",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "C12",
+   "probe_key": "C12",
+   "question_hash": "b3dfbcf82958da9a",
    "route": "Ask \u2014 Notthott",
    "family": "quest-chain",
    "intent": "quest-chain",
@@ -508,10 +672,15 @@
    "detail": "Nothing here reads \u201chas anyone else found out how to get credit for this quest (rift away)? the quest is part of a chain originating in the south seas below tanaris ... after he does his rp and the si",
    "entity": null,
    "expected_kind": "quest",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "D01",
+   "probe_key": "D01",
+   "question_hash": "5456272993c93095",
    "route": "Ask \u2014 Notthott",
    "family": "economy",
    "intent": "economy",
@@ -523,10 +692,15 @@
    "detail": "Nothing here reads \u201ci haven&#x27;t got the chance to play the beta, so i&#x27;m not sure if they changed anything to gold gains. i can remember back in vanilla i was really struggling to afford riding",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "D02",
+   "probe_key": "D02",
+   "question_hash": "6ef1ccc66e174b96",
    "route": "Ask \u2014 Notthott",
    "family": "economy",
    "intent": "economy",
@@ -538,10 +712,15 @@
    "detail": "Nothing here reads \u201cseems like a lot of people are having trouble with this. essentially\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "D03",
+   "probe_key": "D03",
+   "question_hash": "c15e4ac9c410b6f0",
    "route": "Ask \u2014 Notthott",
    "family": "economy",
    "intent": "economy",
@@ -553,10 +732,15 @@
    "detail": "Nothing here reads \u201cim a lvl 55 disc/holy priest with about 215 gold to my name. is it worth it at this level to get dual spec, and have a purely healing spec (no improved wand or spirit tap), and\u201d as",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "D04",
+   "probe_key": "D04",
+   "question_hash": "6e90a4b661e5be06",
    "route": "Ask \u2014 Notthott",
    "family": "economy",
    "intent": "economy",
@@ -568,10 +752,15 @@
    "detail": "Nothing here reads \u201cgold is not an issue. gold tips &amp; tricks. \u00b7 only learn the spells you need. \u00b7 do the same for your professions\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "D05",
+   "probe_key": "D05",
+   "question_hash": "ae172065c0f760bc",
    "route": "Ask \u2014 Notthott",
    "family": "economy",
    "intent": "economy",
@@ -583,10 +772,15 @@
    "detail": "Nothing here reads \u201conly had 8 gold on level 32 and my friends were like 25-27 and had to wait for them\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "D06",
+   "probe_key": "D06",
+   "question_hash": "de9f005302be4264",
    "route": "Ask \u2014 Notthott",
    "family": "economy",
    "intent": "economy",
@@ -598,10 +792,15 @@
    "detail": "Nothing here reads \u201chow are you making gold for t0.5\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "D07",
+   "probe_key": "D07",
+   "question_hash": "73cdae8b58005afb",
    "route": "Ask \u2014 Notthott",
    "family": "economy",
    "intent": "economy",
@@ -613,10 +812,15 @@
    "detail": "Nothing here reads \u201csunken temple is printing thousands of gold why\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "D08",
+   "probe_key": "D08",
+   "question_hash": "e3ea824e94092abf",
    "route": "Ask \u2014 Notthott",
    "family": "economy",
    "intent": "economy",
@@ -628,10 +832,15 @@
    "detail": "Nothing here reads \u201cso, the entire point of picking a profession was to be able to invest into tailoring or blacksmithing or whatever and gain some value out of the profession either economically or\u201d ",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "D09",
+   "probe_key": "D09",
+   "question_hash": "611483cee403ae85",
    "route": "Ask \u2014 Notthott",
    "family": "economy",
    "intent": "economy",
@@ -643,10 +852,15 @@
    "detail": "Nothing here reads \u201cin recent episode of wow podcast, the devs told us that they are stunned by the fact that people don&#x27;t want to get involved in slow tiresome grind for trading company\u201d as a qu",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "E01",
+   "probe_key": "E01",
+   "question_hash": "66cfdb5bcd323d3e",
    "route": "Ask \u2014 Notthott",
    "family": "profession",
    "intent": "recipe",
@@ -658,10 +872,15 @@
    "detail": "Nothing here reads \u201cwas so excited to craft my new wand at 275 enchanting. syke\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "E02",
+   "probe_key": "E02",
+   "question_hash": "051b2a27a0ad321c",
    "route": "Ask \u2014 Notthott",
    "family": "profession",
    "intent": "recipe",
@@ -673,10 +892,15 @@
    "detail": "Nothing here reads \u201ci found my first customer who wanted a lhh (lionheart helm) craft. i even bought the master forge recipe so i can make my own master forges\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "E03",
+   "probe_key": "E03",
+   "question_hash": "16d0d10c9dd87246",
    "route": "Ask \u2014 Notthott",
    "family": "profession",
    "intent": "recipe",
@@ -688,10 +912,15 @@
    "detail": "Nothing here reads \u201clet me just say i&#x27;m not against the idea of high level crafts needing a workbench of some sort that has a cooldown\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "E04",
+   "probe_key": "E04",
+   "question_hash": "3d595fa2db5d2b48",
    "route": "Ask \u2014 Notthott",
    "family": "profession",
    "intent": "refuse",
@@ -703,10 +932,15 @@
    "detail": "Nothing here reads \u201cbeen looking for a tailor in sw to craft some gear for me but no one talks. is there any addons or im missing something\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "E05",
+   "probe_key": "E05",
+   "question_hash": "a086ee4ec8974af2",
    "route": "Ask \u2014 Notthott",
    "family": "profession",
    "intent": "recipe",
@@ -718,10 +952,15 @@
    "detail": "Nothing here reads \u201ci leveled my mage&#x27;s enchanting to 130 and sent all my crates there so i could learn the formula, and then the item is bop\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "E06",
+   "probe_key": "E06",
+   "question_hash": "d6e39a7ec3bf9bd7",
    "route": "Ask \u2014 Notthott",
    "family": "profession",
    "intent": "profession",
@@ -733,10 +972,15 @@
    "detail": "Nothing here reads \u201cwow forever professions guide: all 12 professions, levelling costs and gold\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": "spell",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "E07",
+   "probe_key": "E07",
+   "question_hash": "83fafb15d04dd72e",
    "route": "Which professions pay \u2014 Notthott",
    "family": "profession",
    "intent": "profession",
@@ -745,13 +989,16 @@
    "source": "https://mobalytics.gg/wow-forever/profile/whiter/guides/my-guide",
    "status": 200,
    "outcome": "answered",
-   "detail": "Auction snapshot 20261205T200036Z \u2014 47 minutes old (the engine refuses a snapshot past 3.0 hours), read at 2026-12-05T20:47:11Z. Oldest source: houses.",
+   "detail": "Auction snapshot 20261205T210037Z \u2014 71 seconds old (the engine refuses a snapshot past 3.0 hours), read at 2026-12-05T21:01:48Z. Oldest source: houses.",
    "entity": null,
    "expected_kind": "spell",
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": []
   },
   {
    "id": "F01",
+   "probe_key": "F01",
+   "question_hash": "5ba0a64c3e60f779",
    "route": "Ask \u2014 Notthott",
    "family": "state",
    "intent": "refuse",
@@ -763,10 +1010,15 @@
    "detail": "Nothing here reads \u201cif you switch layers during the escort, the quest fails. i was 90% of the way there when i got layered, and the npc disappeared\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "F02",
+   "probe_key": "F02",
+   "question_hash": "f1f376555b58f666",
    "route": "Ask \u2014 Notthott",
    "family": "state",
    "intent": "refuse",
@@ -778,10 +1030,15 @@
    "detail": "Nothing here reads \u201ci went to respec and it was still 5g? at level 25, i have 1 whole gold on me right now, but i was told the respec cost drops 1 tier weekly? is that not the case\u201d as a question this",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "F03",
+   "probe_key": "F03",
+   "question_hash": "fe8c5e341e2d456f",
    "route": "Search: the intended way to level a pet that is significantly lower level than yourself \u2014 Notthott",
    "family": "state",
    "intent": "refuse",
@@ -793,10 +1050,15 @@
    "detail": "No results for &quot;the intended way to level a pet that is significantly lower level than yourself&quot;.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#no-route"
+   ]
   },
   {
    "id": "F04",
+   "probe_key": "F04",
+   "question_hash": "b4ea2888d36ebd28",
    "route": "Ask \u2014 Notthott",
    "family": "state",
    "intent": "refuse",
@@ -808,10 +1070,15 @@
    "detail": "Nothing here reads \u201cbesides the recipees being severely over priced for their level, they are also locked behind rep until friendly\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "F05",
+   "probe_key": "F05",
+   "question_hash": "294dded1ab3881f3",
    "route": "Ask \u2014 Notthott",
    "family": "state",
    "intent": "refuse",
@@ -823,10 +1090,15 @@
    "detail": "Nothing here reads \u201cthe low drop rate for quest mobs was set this way on perpose for classic because there wasn&#x27;t enough quests to get you to the next level\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "F06",
+   "probe_key": "F06",
+   "question_hash": "849f78d612299bf2",
    "route": "Ask \u2014 Notthott",
    "family": "state",
    "intent": "refuse",
@@ -838,10 +1110,15 @@
    "detail": "Nothing here reads \u201ci really don&#x27;t understand why it&#x27;s considered bad to do. the only thing i seem to read is lack of interaction with above world and missing player interaction\u201d as a questi",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "F07",
+   "probe_key": "F07",
+   "question_hash": "fdbb79068d7b3349",
    "route": "Ask \u2014 Notthott",
    "family": "state",
    "intent": "refuse",
@@ -853,10 +1130,15 @@
    "detail": "Nothing here reads \u201ci have gold, my friend needs gold. i want to lend my friend some gold, preferably without taking a break from my account for any amount of\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "F08",
+   "probe_key": "F08",
+   "question_hash": "135da8cfd682282a",
    "route": "Ask \u2014 Notthott",
    "family": "state",
    "intent": "refuse",
@@ -868,10 +1150,15 @@
    "detail": "Nothing here reads \u201chave they said anything recently about spell power? i do not see it. i cannot find any \u201cofficial\u201d information\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "G01",
+   "probe_key": "G01",
+   "question_hash": "016216df949abf60",
    "route": "Ask \u2014 Notthott",
    "family": "character",
    "intent": "route",
@@ -883,10 +1170,15 @@
    "detail": "Nothing here reads \u201ccan i get a different layer or whatever we&#x27;re calling them this time? this blasted lands&#x27; quest is terrible and not worth the time. i could gain 3 levels just killing ran",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "G02",
+   "probe_key": "G02",
+   "question_hash": "c4162804d494acdd",
    "route": "Ask \u2014 Notthott",
    "family": "character",
    "intent": "economy",
@@ -898,10 +1190,15 @@
    "detail": "Nothing here reads \u201cnow quests and such aside, i am curious what experiences some of you have made with selling stuff made by professions\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "G03",
+   "probe_key": "G03",
+   "question_hash": "e2e4eaddac302326",
    "route": "Ask \u2014 Notthott",
    "family": "character",
    "intent": "economy",
@@ -913,10 +1210,15 @@
    "detail": "Nothing here reads \u201ci just hitting the second tier of junkboxes and spent some time picking pockets to get a gauge of how much coin per hour i could making just stealing from npcs\u201d as a question this ",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "G04",
+   "probe_key": "G04",
+   "question_hash": "87362710117c6a29",
    "route": "Ask \u2014 Notthott",
    "family": "character",
    "intent": "refuse",
@@ -928,10 +1230,15 @@
    "detail": "Nothing here reads \u201clevelling is horrible\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
   },
   {
    "id": "G05",
+   "probe_key": "G05",
+   "question_hash": "c30ce6c61c04bc48",
    "route": "Leveling plan \u2014 Notthott",
    "family": "character",
    "intent": "route",
@@ -943,10 +1250,15 @@
    "detail": "No quest log was supplied. The armory has no quest log, and only an addon dump import writes a completed-quests file, so open quests cannot be answered from a level alone. The route below is complete.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "answer:leveling#reason:quest-state-required"
+   ]
   },
   {
    "id": "H01",
+   "probe_key": "H01",
+   "question_hash": "dbe0d28d0cccb1f3",
    "route": "Ask \u2014 Notthott",
    "family": "item-source",
    "intent": "quest-sources",
@@ -958,7 +1270,378 @@
    "detail": "Nothing here reads \u201ci need to go pick up magic dust for a sunken temple run. how do i pick it up\u201d as a question this site answers.",
    "entity": null,
    "expected_kind": null,
-   "verdict": "unscored"
+   "verdict": "unscored",
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  }
+ ],
+ "defects": [
+  {
+   "defect_key": "answer:leveling#reason:quest-state-required",
+   "surface": "answer",
+   "subject": "leveling",
+   "symptom": "reason",
+   "facet": "quest-state-required",
+   "state": "new",
+   "first_seen": "2026-12-05T21:01:48+00:00",
+   "last_seen": "2026-12-05T21:01:48+00:00",
+   "sightings": [
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "A03"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "C04"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "G05"
+    }
+   ],
+   "card": null,
+   "transitions": []
+  },
+  {
+   "defect_key": "ask:leveling#slot-missing:level",
+   "surface": "ask",
+   "subject": "leveling",
+   "symptom": "slot-missing",
+   "facet": "level",
+   "state": "new",
+   "first_seen": "2026-12-05T21:01:48+00:00",
+   "last_seen": "2026-12-05T21:01:48+00:00",
+   "sightings": [
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "A04"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "A07"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "A08"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "A09"
+    }
+   ],
+   "card": null,
+   "transitions": []
+  },
+  {
+   "defect_key": "ask:unrouted#no-route",
+   "surface": "ask",
+   "subject": "unrouted",
+   "symptom": "no-route",
+   "facet": "",
+   "state": "new",
+   "first_seen": "2026-12-05T21:01:48+00:00",
+   "last_seen": "2026-12-05T21:01:48+00:00",
+   "sightings": [
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "F03"
+    }
+   ],
+   "card": null,
+   "transitions": []
+  },
+  {
+   "defect_key": "ask:unrouted#unreadable",
+   "surface": "ask",
+   "subject": "unrouted",
+   "symptom": "unreadable",
+   "facet": "",
+   "state": "new",
+   "first_seen": "2026-12-05T21:01:48+00:00",
+   "last_seen": "2026-12-05T21:01:48+00:00",
+   "sightings": [
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "A01"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "A02"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "A05"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "A06"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "A10"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "A11"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "A12"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "B01"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "B02"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "B03"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "B04"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "B05"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "B06"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "B07"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "B08"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "B09"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "C01"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "C02"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "C03"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "C05"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "C06"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "C07"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "C08"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "C09"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "C10"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "C11"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "C12"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "D01"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "D02"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "D03"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "D04"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "D05"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "D06"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "D07"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "D08"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "D09"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "E01"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "E02"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "E03"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "E04"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "E05"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "E06"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "F01"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "F02"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "F04"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "F05"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "F06"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "F07"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "F08"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "G01"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "G02"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "G03"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "G04"
+    },
+    {
+     "run_id": "ad7302b84cf0bea5",
+     "run_at": "2026-12-05T21:01:48+00:00",
+     "probe_key": "H01"
+    }
+   ],
+   "card": null,
+   "transitions": []
   }
  ],
  "yields": [
@@ -996,6 +1679,14 @@
    "answered": 4,
    "pass_rate": 0.063,
    "new_classes": 1
+  },
+  {
+   "run_at": "2026-12-05T21:01:48+00:00",
+   "probes": 63,
+   "answered": 4,
+   "pass_rate": 0.063,
+   "new_classes": 4,
+   "regressed": 0
   }
  ]
 }
