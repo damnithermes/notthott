@@ -89,6 +89,43 @@ for is an entry nobody checked, and it goes red by name. `Sharable` /
 `Not sharable` are the client's flags bit, not an absence, and the page draws
 the row only where the bit was read.
 
+# The maps, and what each one covers
+
+`python3 testing/mapping_gate.py` sweeps every fixed table a renderer looks a
+datum up in: item quality (`QUALITY_CLASS`, `QUALITY_NAMES`), source kind
+(`SOURCE_SECTIONS`), NPC class (`NPC_CLASSES`), faction side (`FACTION_SIDES`),
+objective label (`OBJECTIVE_LABELS`), the client's `$X` tokens
+(`CLIENT_TOKENS`), the timeline's ledger tables (`TIMELINE_TABLES`) and the
+roadmap's states (`ROADMAP_STATES`). A value present in the pinned build and
+absent from its map is a finding that names the map, the value and the row
+count. The values are recorded once into `testing/fixtures/map-coverage/build.json`
+so CI sweeps the same set without the gitignored databases; `--verify` re-derives
+the recording from the build and refuses a stale one.
+
+```bash
+python3 testing/mapping_gate.py              # the committed recording
+python3 testing/mapping_gate.py --verify     # does the build still match?
+python3 testing/mapping_gate.py --record     # re-record after a build bump
+python3 testing/mapping_gate.py --self-test  # every planted defect
+```
+
+Two exemptions are declared with the counts they were measured at, and nothing
+else is exempt. The KB synthesizes one `item_sources` row per item standing in
+for sources nobody recorded one by one (`"458 creatures"`, `source_id = 0`,
+4,002 rows, 582 uncovered classes). It is not a creature and has no class, so
+both renderers drop it: the item page skips it and says the aggregate exists
+instead of drawing it, and the NPC page guards `source_id > 0` so a real
+creature never inherits it. The gate proves that by rendering — the value must
+not appear in the page and the aggregate sentence must — so removing either
+exclusion is red. NULL `friendly_to` is the other exemption: the column is
+optional and the fact row is omitted rather than guessed.
+
+The quality shield is separate because its uncovered value is NULL: 7,500
+items carry no recorded quality and every one of them is nameless. An uncovered
+quality is only allowed on a row no page draws, so a *named* row with an
+uncovered quality is red — `QUALITY_CLASS.get` would paint it as the
+neighbouring `common` tier.
+
 # The refusal census
 
 `testing/refusal_census.py` joins three facts that were each true and never

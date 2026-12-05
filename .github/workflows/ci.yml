@@ -296,6 +296,22 @@ jobs:
           python testing/numbers_gate.py --self-test
           python testing/numbers_gate.py
 
+      # Every fixed table a renderer looks a datum up in is swept against the
+      # pinned build's recorded values (`testing/fixtures/map-coverage/build.json`).
+      # Two exemptions are declared with their row counts and nothing else is:
+      # the KB's synthesized `source_id = 0` world-drop rows, which both
+      # renderers drop (the item page must still name the aggregate, and the NPC
+      # lookup must stay empty), and NULL `friendly_to`. The self-test plants a
+      # named NULL-quality row, an unlisted source kind, an exempt value on a
+      # drawn row, a moved exemption count, each removed exclusion, the two
+      # client-token defects, a ledger table and a roadmap state with no name;
+      # each must go red, so a sweep that stops looking cannot pass.
+      # `site_gates.py`'s `mapping-coverage` case runs it too.
+      - name: "Maps: every fixed table covers the build or names the gap"
+        run: |
+          python testing/mapping_gate.py --self-test
+          python testing/mapping_gate.py
+
       # The claim every page repeats: there is no model anywhere in the loop.
       # `site_gates.py`'s `imports` case proves nothing installed is imported,
       # which lets every stdlib module through — `urllib.request` included.
