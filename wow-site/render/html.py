@@ -16,13 +16,20 @@ def _esc(text):
 
 
 def _quality_class(quality):
-    return "q-" + view.quality_class(quality)
+    """`q-<tier>`, or "" when the tier is not recorded — never a neighbour.
+
+    The one place the site spells a quality class. `_quality_class(None)` is
+    empty because an unrecorded tier has no class to wear; concatenating
+    unconditionally would emit a bare `q-`, which is a class no sheet paints.
+    """
+    tier = view.quality_class(quality)
+    return f"q-{tier}" if tier else ""
 
 
 def _cell(cell):
     text = _esc(cell.get("text"))
     quality = cell.get("quality")
-    classes = _quality_class(quality) if quality is not None else ""
+    classes = _quality_class(quality)
     href = cell.get("href")
     item_id = cell.get("item_id")
     if href:
@@ -104,8 +111,9 @@ def _page(block, out):
         return
     quality = block.get("quality")
     classes = "page-title"
-    if quality is not None:
-        classes += " " + _quality_class(quality)
+    tier = _quality_class(quality)
+    if tier:
+        classes += " " + tier
     out.append(f'<h1 class="{classes}">{_esc(heading)}</h1>')
     if subhead:
         out.append(f'<p class="page-subhead">{_esc(subhead)}</p>')
@@ -273,7 +281,10 @@ def _item_tooltip(block, out):
     quality = _quality_class(block.get("quality"))
     out.append(f'<div class="{classes}" data-quality="{_esc(block.get("quality_name"))}">')
     _tooltip_icon(block, out)
-    out.append(f'<div class="wow-tooltip__name {quality}">{_esc(block.get("name"))}</div>')
+    name_classes = "wow-tooltip__name"
+    if quality:
+        name_classes += " " + quality
+    out.append(f'<div class="{name_classes}">{_esc(block.get("name"))}</div>')
     for line in block.get("meta") or []:
         out.append(f'<div class="wow-tooltip__meta">{_esc(line)}</div>')
     damage = block.get("damage")
@@ -417,8 +428,9 @@ def _answer(blocks, out):
             if not heading:
                 continue
             classes = "turn__title"
-            if block.get("quality") is not None:
-                classes += " " + _quality_class(block["quality"])
+            tier = _quality_class(block.get("quality"))
+            if tier:
+                classes += " " + tier
             out.append(f'<h3 class="{classes}">{_esc(heading)}</h3>')
             if block.get("subhead"):
                 out.append(f'<p class="turn__subhead">{_esc(block["subhead"])}</p>')

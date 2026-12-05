@@ -35,6 +35,21 @@ that made this tree public at all.
 
 ### Fixed
 
+- **An unrecorded quality is no longer painted as common.** `quality_class(None)`
+  answered `"common"`, and the tooltip applied its class unconditionally, so an
+  item whose quality the client never recorded was painted tier 1's white with
+  `q-common` beside it — the renderer stating a tier the client had not. That is
+  the legendary-purple bug with a different trigger (`t_fca78319`,
+  `t_a24dd080`): the ninth state is the *absence* of a tier, and it now answers
+  with an empty class. A value outside 0-7 (including Python's `True == 1`)
+  wears no tier either, on any of the four renderers that can paint one, and
+  `data-quality=""` is the honest spelling of "not recorded".
+  `testing/site_gates.py` gains `quality-paint`, the value side of
+  `quality-colours`: it asks the renderers rather than grepping today's source,
+  pins 0-7 against both the sheet's tier order and the client's words, and
+  requires the one `q-` class spelling to live in the helper. Found by the
+  missing-value audit on `t_a555de4e`.
+
 - **Legendary items are legendary again, not epic.** `theme-2006.css` aliased
   `--legendary` to `--epic`'s `#8f2bd6`, and `tooltip.css` painted epic and
   legendary with one merged rule (`#bd7bff`), so Thunderfury and the other 37
