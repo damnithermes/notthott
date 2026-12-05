@@ -1,0 +1,24 @@
+{
+ "_note": "The loop's healthy baseline, written by hand from a real run, never dumped from the watchdog's own output. Source: the hourly tick's run document on this host. A receipt that departs from these numbers by more than the watchdog's HEALTH_FACTOR is suspicious, not good.",
+ "schema": "loop-baseline/1",
+ "captured_at": "2026-12-05T22:33:52+00:00",
+ "source": "~/.hermes/cron/output/torture/last.json (run_id a2b94f9a49e25ad3)",
+ "base": "http://10.0.1.104:8080",
+ "corpus": "testing/fixtures/question-corpus/questions.json",
+ "corpus_sha256": "76177e514d509e961b4d53dee85bd0e4512c2ad2ec869d85b57ff155a45de269",
+ "probes_expected": 63,
+ "probes_attempted": 63,
+ "outcomes": {
+  "refused": 58,
+  "answered": 4,
+  "searched": 1
+ },
+ "pass_rate": 0.063,
+ "canary": {
+  "id": "canary-unreadable",
+  "question": "!!!",
+  "expected_defect": "ask:unrouted#unreadable",
+  "observed_at": "2026-12-05T22:39:00+00:00",
+  "observed_state": "present"
+ }
+}

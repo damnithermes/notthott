@@ -1,0 +1,17 @@
+[Unit]
+Description=notthott loop watchdog: name the loop's silence from outside it
+Documentation=file:%h/notthott/docs/qa/autonomy/WATCHDOG.md
+# Out of band: a separate systemd --user timer, not a hermes cron job, so a dead
+# gateway cannot also silence the alarm. Delivery is `hermes send`, which talks to
+# the platform bot directly and does not need the gateway.
+
+[Service]
+Type=oneshot
+Environment=HOME=%h
+Environment=NOTTHOTT_HOME=%h/notthott
+Environment=PATH=%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# --assess completes and exits 0 whether or not it found anything; it exits 1
+# only when the watchdog itself could not complete or the alert could not be
+# delivered, which is the state `systemctl --user status` should show.
+ExecStart=/usr/bin/python3 %h/notthott/testing/loop_watchdog.py --assess
+Nice=10

@@ -1,0 +1,14 @@
+[Unit]
+Description=Every-ten-minutes tick for the notthott loop watchdog
+
+[Timer]
+# Ten minutes is six checks per hourly run: a stale receipt is visible within one
+# cadence, and a dead scheduler within ten minutes. The freshness bound itself
+# (1.5x cadence) lives in the script, not here.
+OnCalendar=*:0/10
+AccuracySec=1min
+Persistent=true
+Unit=notthott-loop-watchdog.service
+
+[Install]
+WantedBy=timers.target
