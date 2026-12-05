@@ -11,6 +11,22 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **Client tables: one local cache per build, so a cold item page is not
+  500 ms.** `client_items.py --cache-build` reads the export once and writes
+  `client_items.sqlite3` beside the CSVs — `items`, `icon` and `models` tables
+  keyed by item id, plus a `meta` table carrying the build, the sha256 of
+  `ItemSparse.csv` (and of `Item.csv` when present), and both files' size and
+  mtime. `--id`/`--document` answer from that cache when `meta.sha256` still
+  describes the export, and parse (then rebuild) when it does not; a foreign
+  cache is rejected with the reason on stderr, never used silently.
+  `clientdata.py` starts the CLI as `python3 -S -m client_items` to skip `site`
+  and the per-page script compile, and keeps its in-process LRU on top. A cold
+  `/item/{id}` for an id the LRU has never held measured 30 ms p50 (33 ms worst
+  of six) on this host against the 535 ms baseline. `serve_gate.py` gains the
+  cold budget as a check (150 ms ceiling) and plants "the cache is ignored" to
+  prove it goes red. The cache is build output under the build directory,
+  matched by the tree's `*.sqlite3` ignore, and never committed.
+
 - **Richer search: one query across items, quests, NPCs, spells and sets.**
   `wow_read_build.py` now mirrors the two KB-only tables the search needed:
   `r_spells` (name, subtext, category) and `r_sets` (name, profession, pieces),

@@ -20,7 +20,8 @@ flatters every number here; the ratios are what matter, not the absolute rps.
 |---|---|---|---|---|
 | `/ask` | 2.0 ms | 3,495 | 1.8 ms | 4,560 → 1,933 |
 | `/item/868` (warm) | 25.0 ms | 314 | 25.3 ms | 6,783 → 2,589 |
-| `/item/868` (unseen id) | 535 ms | — | — | — |
+| `/item/{new id}` (cold, baseline) | 535 ms | — | — | — |
+| `/item/{new id}` (cold, cached) | 30 ms | — | — | — |
 | `/timeline` | 15.0 ms | 438 | 18.9 ms | 108,457 → 11,425 |
 | `/static/style.css` | 0.4 ms | 3,400 | 1.9 ms | 10,551 → 3,502 |
 
@@ -59,10 +60,9 @@ mount that comes back is picked up on the next request rather than after the
 window. The key carries `NOTTHOTT_HOME` as well, because that is which export
 the CLI will read.
 
-**This does not fix a cold id.** The first request for any item still pays the
-500 ms subprocess, so a crawler walking 5,000 distinct item ids still costs ~42
-minutes of CPU. The fix is a local client-table cache built once (a SQLite file
-the server reads directly, one export per build) — its own card, not this one.
+**This fixed the repeat visit, not the first one.** The first request for any
+item still paid the 500 ms subprocess, so a crawler walking 5,000 distinct item
+ids still cost ~42 minutes of CPU. Section 5 is the cache that fixed that.
 
 ### 3. The listen backlog was 5 — burst visitors were refused
 
@@ -77,6 +77,38 @@ always the proxy. `visitor_address()` now takes the left-most `X-Forwarded-For`
 hop **only when the peer is trusted** (`NOTTHOTT_TRUSTED_PROXIES`, default
 `127.0.0.1,::1`), and the peer otherwise — so a direct client cannot name itself
 in the log. Behind a proxy, every line would otherwise be one address.
+
+### 5. A cold id parsed the export — 535 ms → 30 ms
+
+`client_items.py --cache-build` reads the export once and writes
+`client_items.sqlite3` beside the CSVs: `items` (one row per named
+`ItemSparse` row), `icon` (every id `Item.csv` gives a file id) and `models`
+(item → display id), plus a `meta` table with the build name, the sha256 of
+`ItemSparse.csv` (and of `Item.csv` when it is there) and both files' size and
+mtime. One file per client build; a new export is a new cache.
+
+The answer path reads it when `meta.sha256` still describes the CSV. Size and
+mtime are the cheap proof — the sha256 is only recomputed when the stat moves,
+because hashing 5.4 MB per page is 10 ms the page should not pay — and a file
+that changed is hashed and rejected by name on stderr, then parsed and the
+cache rebuilt. A cache built from a different export is never used silently.
+The document is byte-identical to the parsed one: the cache reproduces the
+record's keys in the order the CSV reader builds them, and the serving gate
+still compares the golden item page.
+
+The other half of the cold cost was the interpreter itself. `clientdata` starts
+it as `python3 -S -m client_items` from the script's own directory: `-S` skips
+`site` (~13 ms) and `-m` runs the cached bytecode instead of compiling the
+45 KB script as `__main__` every time (~10 ms). Measured on this host, a cold
+`/item/{id}` for an id the LRU has never held: **30 ms p50, 33 ms worst** of six
+ids, against the 535 ms baseline — an 18× cut, with the page's own 5 ms
+render included.
+
+`clientdata`'s LRU stays on top: the cache makes the first request per id
+cheap, the LRU makes the second free. A missing cache is built by the first
+request (the parse, once). The cache file is build output — it lives in the
+directory the exporter already writes and matches the tree's `*.sqlite3`
+ignore, so it is never committed.
 
 ## What the proxy must be told
 
@@ -131,23 +163,25 @@ Three things the proxy must **not** do:
 
 ## What the gate holds
 
-`testing/serve_gate.py` — five checks, each a planted defect in `--self-test`:
+`testing/serve_gate.py` — six checks, each a planted defect in `--self-test`:
 
 1. `nagle` — `disable_nagle_algorithm` is set.
 2. `backlog` — `request_queue_size` is above the socketserver default of 5.
 3. `keepalive` — twenty requests on one socket, p50 under 30 ms (the bug is 40).
 4. `client-cache` — one subprocess per id, a copy out, a key that rolls with the
-   window, bounded and clearable.
-5. `forwarded` — a trusted peer's `X-Forwarded-For` names the visitor, an
+   window, bounded and clearable, and `unavailable` never cached.
+5. `client-cache cold` — an id the LRU has never held answers in under 150 ms
+   (the 535 ms baseline fails; so does the planted defect, which sets
+   `NOTTHOTT_CLIENT_ITEMS_NO_CACHE=1` and makes every read parse the export).
+6. `forwarded` — a trusted peer's `X-Forwarded-For` names the visitor, an
    untrusted peer cannot, and a trusted peer with no header logs the peer.
 
 ## Still open
 
-- A local client-table cache so a cold item id is not 500 ms (card filed).
+- Concurrent cold requests for the same id each start their own subprocess; a
+  single-flight lock would cap that at one.
 - The app's own stylesheets and scripts (`/static/*`, 34.7 KB) carry
   `max-age=300`, so a returning visitor revalidates them every five minutes.
   A content hash in the name would let them be `immutable` like the vendored
   Bootstrap already is (232,803 B, `max-age=31536000, immutable`) — CSS is a
   build artefact here, so this moves with the asset plan, not the server.
-- Concurrent cold requests for the same id each start their own subprocess; a
-  single-flight lock would cap that at one.

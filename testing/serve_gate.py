@@ -16,6 +16,11 @@ address the moment a reverse proxy is introduced.
               19,377-row client table (~535 ms). The answer is cached by
               (item id, client-build window), handed out as a copy, and the
               cache is bounded.
+  client-cache cold  an id the LRU has never seen answers from the local
+              SQLite cache built from the export, not from a parse. The
+              measured cold page was 535 ms before that cache existed; the
+              gate holds a generous 150 ms ceiling and plants "the cache is
+              ignored" to prove the measurement bites.
   forwarded   the socket peer behind a proxy is the proxy. The visitor's
               address is the left-most X-Forwarded-For hop, and only from a
               peer the server trusts.
@@ -45,6 +50,13 @@ import server  # noqa: E402
 FIXTURES = ROOT / "testing" / "fixtures"
 READ_DB = FIXTURES / "chat-read-model" / "read.db"
 KB_DB = FIXTURES / "chat-read-model" / "kb.db"
+CLIENT_SCRIPTS = ROOT / "wow-sync" / "router" / "scripts"
+
+# The cold-page budget. The defect it was written against is ~535 ms; 150 ms
+# leaves room for a loaded runner and still fails the moment the cache stops
+# being read (the planted defect below spends the whole parse).
+COLD_ITEM = 258882
+COLD_BUDGET_MS = 150.0
 
 problems: list[str] = []
 
@@ -200,6 +212,38 @@ def check_cache_window():
     ok("client-cache", f"the key moves when the {clientdata.CACHE_TTL}s window rolls")
 
 
+def check_client_cold():
+    """A cold id answers from the built cache, not from a 19,377-row parse.
+
+    The warm-up call is the documented on-demand build: a checkout with no
+    cache at all pays the parse here, outside the measured window, which is
+    what the first request after a deploy does. The measured call is an id the
+    LRU has never held, with the cache in place.
+    """
+    clientdata.cache_clear()
+    warm = clientdata.facts(COLD_ITEM)
+    if warm.get("status") != clientdata.RESOLVED:
+        fail("client-cache cold", f"item {COLD_ITEM} resolves from the client tables",
+             f"status {warm.get('status')}: "
+             f"{warm.get('detail') or warm.get('refused') or ''}"[:200])
+        return
+    clientdata.cache_clear()
+    started = time.perf_counter()
+    answer = clientdata.facts(COLD_ITEM)
+    elapsed = (time.perf_counter() - started) * 1000.0
+    if answer.get("status") != clientdata.RESOLVED:
+        fail("client-cache cold", "the measured call returns the same answer",
+             str(answer.get("status")))
+        return
+    if elapsed > COLD_BUDGET_MS:
+        fail("client-cache cold", f"a cold id answers under {COLD_BUDGET_MS:.0f} ms",
+             f"{elapsed:.1f} ms — the cache is not being read")
+        return
+    ok("client-cache cold",
+       f"cold id {COLD_ITEM} in {elapsed:.1f} ms "
+       f"(baseline 535 ms, budget {COLD_BUDGET_MS:.0f} ms)")
+
+
 def _handler_for(peer, headers):
     """A Handler without a socket: enough for `visitor_address`."""
     handler = server.Handler.__new__(server.Handler)
@@ -291,6 +335,21 @@ def self_test():
           lambda: setattr(clientdata, "facts", _real_facts),
           check_unavailable_not_cached)
 
+    no_cache_env = clientdata.NO_CACHE_ENV
+    previous_env = os.environ.get(no_cache_env)
+
+    def ignore_cache():
+        """The defect: the cache exists and every read ignores it."""
+        os.environ[no_cache_env] = "1"
+
+    def restore_cache_env():
+        if previous_env is None:
+            os.environ.pop(no_cache_env, None)
+        else:
+            os.environ[no_cache_env] = previous_env
+
+    plant("client-cache cold", ignore_cache, restore_cache_env, check_client_cold)
+
     plant("forwarded", lambda: setattr(server, "TRUSTED_PROXIES", []),
           lambda: setattr(server, "TRUSTED_PROXIES", peers),
           check_forwarded)
@@ -312,6 +371,7 @@ def main(argv):
     check_nagle()
     check_backlog()
     check_client_cache()
+    check_client_cold()
     check_cache_window()
     check_forwarded()
     check_unavailable_not_cached()

@@ -7,6 +7,15 @@ quality, item level, vendor prices and icon file id, read from `ItemSparse` and
 module runs its documented command line — the module rules forbid importing a
 neighbour, so this file starts a process and reads the JSON it prints.
 
+The CLI reads a local SQLite cache built from the export (`--cache-build`, one
+file per client build), so a first request for an unseen id is a look-up
+instead of a 19,377-row parse. The interpreter is started the cheap way: `-S`
+(the CLI is stdlib-only, and `site` costs ~13 ms) and `-m client_items` from
+the script's own directory, so the answer runs from the cached bytecode instead
+of recompiling a 45 KB script on every cold page. Together that is ~20 ms of a
+request this process pays once per unseen item id. The in-process LRU below is
+still the warm path; the cache is what makes the first request per id cheap.
+
 Three answers are kept apart, because two of them are different sentences:
 
 * `resolved` — the client holds a row for the id; the page shows the client's
@@ -46,6 +55,16 @@ from pathlib import Path
 # reads is its business — it follows NOTTHOTT_HOME itself.
 CHECKOUT = Path(__file__).resolve().parents[1]
 CLIENT_ITEMS = CHECKOUT / "wow-sync" / "router" / "scripts" / "client_items.py"
+
+# The CLI is stdlib-only, so it does not need `site` to start, and `-m` from
+# its own directory runs it from bytecode instead of compiling the script as
+# `__main__` on every page. Together ~20 ms on the cold path: this module is
+# the only caller that pays an interpreter start per unseen item id.
+INTERPRETER_FLAGS = ("-S", "-m", "client_items")
+
+# The cache the CLI reads is build output; this gate plants "ignored cache" as
+# a defect by setting this, and an operator can force the parse-only path too.
+NO_CACHE_ENV = "NOTTHOTT_CLIENT_ITEMS_NO_CACHE"
 
 RESOLVED = "resolved"
 UNKNOWN = "unknown"
@@ -95,8 +114,12 @@ def _unavailable(refused, detail):
 
 def _dispatch(item_id):
     """Run the one documented call. A list, never a shell string."""
+    argv = [sys.executable, *INTERPRETER_FLAGS,
+            "--document", "--id", str(item_id)]
+    if os.environ.get(NO_CACHE_ENV, "").strip().lower() in ("1", "true", "yes", "on"):
+        argv.append("--no-cache")
     return subprocess.run(
-        [sys.executable, str(CLIENT_ITEMS), "--document", "--id", str(item_id)],
+        argv, cwd=str(CLIENT_ITEMS.parent),
         capture_output=True, text=True, encoding="utf-8", errors="replace",
         timeout=TIMEOUT, env=dict(os.environ),
     )

@@ -159,6 +159,80 @@ class DocumentContract(unittest.TestCase):
         self.assertIn("no client-table directory", document["detail"])
 
 
+class CacheContract(unittest.TestCase):
+    """`--cache-build` writes one file per build; the read path obeys its meta."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.build = fixture_root(self.root)
+        self.argv = ["--document", "--id", "100", "--tables-root", str(self.root)]
+
+    def run_main(self, argv):
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = client_items.main(list(argv))
+        return code, out.getvalue().strip(), err.getvalue().strip()
+
+    def cache_file(self):
+        return client_items.cache_path(self.build)
+
+    def test_cache_build_writes_the_tables_and_the_source_sha(self):
+        import hashlib
+        summary = client_items.ClientCache.build(self.build)
+        self.assertTrue(self.cache_file().is_file())
+        self.assertEqual(summary["items"], 2)
+        self.assertEqual(summary["icons"], 1)
+        expected = hashlib.sha256((self.build / "ItemSparse.csv").read_bytes()).hexdigest()
+        self.assertEqual(summary["sha256"], expected)
+        cache = client_items.ClientCache.open(self.build)
+        self.assertEqual(cache.meta["sha256"], expected)
+        self.assertEqual(cache.meta["build"], BUILD)
+        self.assertEqual(len(cache.resolver()), 2)
+        record = cache.resolver().lookup(100)
+        assert record is not None
+        self.assertEqual(record["name"], "Worn Greatsword")
+
+    def test_a_cached_document_is_byte_identical_to_the_parsed_one(self):
+        client_items.ClientCache.build(self.build)
+        cached = self.run_main(self.argv)[1]
+        parsed = self.run_main(self.argv + ["--no-cache"])[1]
+        self.assertEqual(cached, parsed)
+        self.assertIn('"name": "Worn Greatsword"', cached)
+
+    def test_deleting_the_cache_rebuilds_it_with_the_same_document(self):
+        client_items.ClientCache.build(self.build)
+        before = self.run_main(self.argv)[1]
+        self.cache_file().unlink()
+        code, after, err = self.run_main(self.argv)
+        self.assertEqual(code, 0)
+        self.assertEqual(after, before)
+        self.assertEqual(err, "", "a missing cache is built, not complained about")
+        self.assertTrue(self.cache_file().is_file(), "the read path rebuilt the cache")
+
+    def test_a_changed_export_is_rejected_by_name_and_reparsed(self):
+        client_items.ClientCache.build(self.build)
+        write_csv(self.build / "ItemSparse.csv", SPARSE_HEADER, [
+            [100, "Worn Greatsword Mk II", 1, 5, 17, 20, 104, 1, -1],
+            [102, "Hearthstone", 1, 1, 0, 0, 0, 1, -1],
+        ])
+        code, document, err = self.run_main(self.argv)
+        self.assertEqual(code, 0)
+        self.assertIn("meta.sha256", err, "the rejection names the check that failed")
+        self.assertIn("cache rejected", err)
+        self.assertIn('"name": "Worn Greatsword Mk II"', document,
+                      "the answer is the new export, never the stale cache")
+
+    def test_no_cache_reads_the_export_and_writes_nothing(self):
+        code, document, err = self.run_main(self.argv + ["--no-cache"])
+        self.assertEqual(code, 0)
+        self.assertIn('"name": "Worn Greatsword"', document)
+        self.assertFalse(self.cache_file().exists())
+
+
 class ImporterGear(unittest.TestCase):
     """The importer names a blank gear record, and labels what it cannot."""
 

@@ -44,10 +44,32 @@ Programmatic use:
 
 CLI:
 
+    client_items.py --cache-build                    # export -> local SQLite cache
     client_items.py --id 271669 --id 258882
     client_items.py --id 271669 --document           # one JSON object
     client_items.py --stats
     client_items.py --export --refresh               # needs forge on PATH, or --forge PATH
+
+The cache
+---------
+
+Parsing the export costs ~500 ms; a crawler walking item ids pays that once per
+id. `--cache-build` reads the export once and writes `<build>/client_items.sqlite3`
+beside the CSVs: `items` (one row per named `ItemSparse` row), `icon` (the ids
+`Item.csv` gives a file id) and `models` (item -> display id), plus a `meta`
+table with the build name, the sha256 of `ItemSparse.csv`, the sha256 of
+`Item.csv` when it is present, and both files' size and mtime.
+
+`--id` and `--document` read that cache when `meta.sha256` still describes the
+CSV in the build directory. Size and mtime are the cheap proof; a file whose
+stat moved is hashed, and a mismatch is rejected with the reason on stderr and
+the export parsed again — never a silent answer from the wrong build. The cache
+is rebuilt from that parse, so the next request is cheap again. `--no-cache`
+(or `NOTTHOTT_CLIENT_ITEMS_NO_CACHE=1`) refuses to read or write it; the serving
+gate plants that as its defect.
+
+The file is build output: it sits in the build directory the exporter already
+writes, matches the tree's `*.sqlite3` ignore, and is never committed.
 
 The `--document` form is the machine contract other modules read, so it wraps
 the rows instead of printing them one per line:
@@ -71,16 +93,16 @@ with a table that could not be read at all.
 
 from __future__ import annotations
 
-import argparse
-import csv
 import json
 import os
 import re
-import shutil
-import subprocess
+import sqlite3
 import sys
-import tempfile
 from pathlib import Path
+
+# `argparse`, `csv`, `hashlib`, `shutil`, `subprocess` and `tempfile` are
+# imported where they are used. A cold item page pays this interpreter start,
+# and the answer path needs none of them.
 
 # Repo root: NOTTHOTT_HOME wins, else this file's tree (scripts -> router ->
 # wow-sync -> repo). Deliberately the module's own root, not a caller's
@@ -98,8 +120,14 @@ MISS = "unresolved (client)"
 # subclass or icon column in this build; those live in Item.csv and are joined
 # by id when that file is present.
 REQUIRED_COLUMNS = ("ID", "Display_lang", "OverallQualityID", "ItemLevel")
-OPTIONAL_COLUMNS = ("InventoryType", "Stackable", "AllowableClass", "SellPrice", "BuyPrice")
 ITEM_COLUMNS = ("ID", "ClassID", "SubclassID", "IconFileDataID")
+
+# The export's column name -> the key the record carries. The cache stores the
+# resulting key, so a row rebuilt from SQLite has exactly the keys and order a
+# parsed row has.
+OPTIONAL_FIELDS = (("InventoryType", "inventory_type"), ("Stackable", "stackable"),
+                   ("AllowableClass", "allowable_class"), ("SellPrice", "sell_price"),
+                   ("BuyPrice", "buy_price"))
 
 # Item -> appearance -> display. `ItemSparse` carries no display id in this
 # build, so the model an item wears is only reachable through these two tables:
@@ -114,6 +142,67 @@ APPEARANCE_COLUMNS = {
 }
 
 UINT = re.compile(r"\d+$")
+
+# The local cache: one SQLite file per build, beside the CSVs it was built
+# from. `CACHE_SCHEMA` is bumped only when the table layout changes; an older
+# file is rejected by name rather than read with a missing column.
+CACHE_NAME = "client_items.sqlite3"
+CACHE_SCHEMA = 1
+NO_CACHE_ENV = "NOTTHOTT_CLIENT_ITEMS_NO_CACHE"
+
+_ITEM_COLUMNS = ("id", "name", "quality", "item_level", "inventory_type",
+                 "stackable", "allowable_class", "sell_price", "buy_price",
+                 "class_id", "subclass_id", "icon_file_data_id")
+_ITEM_OPTIONAL = tuple(key for _, key in OPTIONAL_FIELDS)
+
+CACHE_SQL = """
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE items (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    quality INTEGER,
+    item_level INTEGER,
+    inventory_type INTEGER,
+    stackable INTEGER,
+    allowable_class INTEGER,
+    sell_price INTEGER,
+    buy_price INTEGER,
+    class_id INTEGER,
+    subclass_id INTEGER,
+    icon_file_data_id INTEGER
+);
+CREATE TABLE icon (id INTEGER PRIMARY KEY, icon_file_data_id INTEGER NOT NULL);
+CREATE TABLE models (item_id INTEGER PRIMARY KEY, display_id INTEGER NOT NULL);
+CREATE INDEX models_display ON models (display_id);
+"""
+
+
+def cache_path(build_dir) -> Path:
+    """Where one build's cache lives: beside the CSVs, never anywhere else."""
+    return Path(build_dir) / CACHE_NAME
+
+
+def _sha256(path) -> str:
+    import hashlib
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _stat(path) -> tuple:
+    st = Path(path).stat()
+    return st.st_size, st.st_mtime_ns
+
+
+def _no_cache_requested(flag: bool = False) -> bool:
+    value = os.environ.get(NO_CACHE_ENV, "")
+    return bool(flag or value.strip().lower() in ("1", "true", "yes", "on"))
+
+
+class CacheRejected(RuntimeError):
+    """The cache file does not describe this export, so it must not answer."""
 
 
 class ItemTableError(RuntimeError):
@@ -155,6 +244,7 @@ def find_build_dir(build=None, tables_root: Path = TABLES_ROOT) -> Path:
 
 def forge_binary(forge=None) -> str:
     """`forge` from the argument, FORGE, or PATH. Never a tree-relative path."""
+    import shutil
     for candidate in (forge, os.environ.get("FORGE"), shutil.which("forge")):
         if candidate and Path(candidate).is_file():
             return str(candidate)
@@ -168,6 +258,7 @@ _forge_binary = forge_binary
 
 
 def _header(path: Path) -> list:
+    import csv
     with Path(path).open(encoding="utf-8", errors="replace", newline="") as fh:
         return next(csv.reader(fh), [])
 
@@ -209,6 +300,8 @@ def export_table(table: str, build_dir: Path, forge=None, defs=None) -> Path:
     wow-sync, so a refresh passes `--defs` (or WOWDBDEFS); the normal read path
     never runs forge at all.
     """
+    import subprocess
+    import tempfile
     build_dir = Path(build_dir)
     build_dir.mkdir(parents=True, exist_ok=True)
     binary = _forge_binary(forge)
@@ -261,6 +354,7 @@ def _read_sparse(path: Path) -> tuple:
     use: encrypted chunks read back zero-filled, and an empty `Display_lang`
     names nothing. Both are counted and left out, never filled in.
     """
+    import csv
     with Path(path).open(encoding="utf-8", errors="replace", newline="") as fh:
         reader = csv.DictReader(fh)
         header = reader.fieldnames or []
@@ -285,11 +379,7 @@ def _read_sparse(path: Path) -> tuple:
                 "quality": _int(row.get("OverallQualityID")),
                 "item_level": _int(row.get("ItemLevel")),
             }
-            for column, key in (("InventoryType", "inventory_type"),
-                                ("Stackable", "stackable"),
-                                ("AllowableClass", "allowable_class"),
-                                ("SellPrice", "sell_price"),
-                                ("BuyPrice", "buy_price")):
+            for column, key in OPTIONAL_FIELDS:
                 if column in header:
                     value = _int(row.get(column))
                     if value is not None:
@@ -306,6 +396,7 @@ def _join_item(records: dict, path: Path) -> tuple:
     covers ids `ItemSparse` does not name, and an icon without a name is still
     an icon the client holds.
     """
+    import csv
     icons = {}
     rows = 0
     with Path(path).open(encoding="utf-8", errors="replace", newline="") as fh:
@@ -371,6 +462,7 @@ class AppearanceIndex:
 
     @classmethod
     def load(cls, build_dir) -> "AppearanceIndex":
+        import csv
         build_dir = Path(build_dir)
         paths = {table: build_dir / f"{table}.csv" for table in APPEARANCE_TABLES}
         for table, path in paths.items():
@@ -441,19 +533,62 @@ class AppearanceIndex:
     def stats(self) -> dict:
         return dict(self._stats)
 
+    def pairs(self) -> dict:
+        """item id -> display id, for a caller that stores the mapping."""
+        return dict(self._item_display)
+
+    @classmethod
+    def from_cached(cls, conn, refused=None, detail="", stats=None) -> "AppearanceIndex":
+        """The same answers, read from the `models` table the cache holds."""
+        index = cls.__new__(cls)
+        index._item_display = _CachedDisplays(conn)
+        index._display_items = _CachedSiblings(conn)
+        index.refused = refused
+        index.detail = detail
+        index._stats = dict(stats or {})
+        return index
+
+
+class _CachedDisplays:
+    """The item -> display map, answered one item at a time."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def get(self, item_id):
+        row = self._conn.execute(
+            "SELECT display_id FROM models WHERE item_id = ?", (item_id,)).fetchone()
+        return row[0] if row else None
+
+
+class _CachedSiblings:
+    """The display -> item ids map, sorted exactly as the in-memory index is."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def get(self, display_id):
+        rows = self._conn.execute(
+            "SELECT item_id FROM models WHERE display_id = ? ORDER BY item_id",
+            (display_id,)).fetchall()
+        return [row[0] for row in rows]
+
 
 class ItemResolver:
     """One loaded ItemSparse table. Build once, look up many ids."""
 
-    def __init__(self, build_dir: Path, records: dict, skipped: dict,
+    def __init__(self, build_dir: Path, records, skipped: dict,
                  encrypted_notes=(), encrypted_rows: int = 0, icons=None,
                  item_stats=None):
         self.build_dir = Path(build_dir)
         self.build = self.build_dir.name
         self.path = self.build_dir / "ItemSparse.csv"
+        # `records` and `icons` may be a plain dict or a lazily-queried map
+        # over the cache file; both answer `.get` and `len`, which is all this
+        # class asks of them.
         self._records = records
-        self._icons = dict(icons or {})
-        self.skipped = dict(skipped)
+        self._icons = icons if icons is not None else {}
+        self.skipped = dict(skipped or {})
         self.item_stats = dict(item_stats or {})
         self.encrypted_notes = tuple(encrypted_notes)
         self.encrypted_rows = encrypted_rows
@@ -475,7 +610,13 @@ class ItemResolver:
         sparse = build_dir / "ItemSparse.csv"
         if refresh or not sparse.is_file():
             export_table("ItemSparse", build_dir, forge, defs)
-        records, skipped = _read_sparse(sparse)
+        return cls._load_build(build_dir)
+
+    @classmethod
+    def _load_build(cls, build_dir) -> "ItemResolver":
+        """One build's CSVs, parsed. No export, no cache: the caller decides."""
+        build_dir = Path(build_dir)
+        records, skipped = _read_sparse(build_dir / "ItemSparse.csv")
         icon_index, item_stats = {}, {}
         item_csv = build_dir / "Item.csv"
         if item_csv.is_file():
@@ -484,6 +625,13 @@ class ItemResolver:
         notes, encrypted_rows = _encrypted_notes(build_dir, "ItemSparse")
         return cls(build_dir, records, skipped, notes, encrypted_rows,
                    icons=icon_index, item_stats=item_stats)
+
+    def records(self) -> dict:
+        """Every named row, keyed by id, as a plain dict.
+
+        The cache build walks this; a page never does, because it asks one id.
+        """
+        return {item_id: self.lookup(item_id) for item_id in self.ids()}
 
     def lookup(self, item_id) -> dict | None:
         """The client's row for `item_id`, or None. Never a guessed name."""
@@ -513,7 +661,7 @@ class ItemResolver:
 
     def icons(self) -> dict:
         """Every id `Item.csv` gives an icon, mapped to its file data id."""
-        return dict(self._icons)
+        return dict(self._icons.items())
 
     def name(self, item_id) -> str:
         """The item's name, or `unresolved (client)` when the table cannot say."""
@@ -546,6 +694,276 @@ _DEFAULT = None
 _DEFAULT_ERROR = None
 
 
+class _CachedItems:
+    """`ItemResolver`'s record map, answered one row at a time from SQLite.
+
+    The record is rebuilt in the order `_read_sparse` and `_join_item` write
+    it, so a cached `--document` is byte-identical to the parsed one: `id`,
+    `name`, `quality`, `item_level`, then the optional columns the export's
+    header carried, then the Item.csv join's class, subclass and icon.
+    """
+
+    def __init__(self, conn, columns):
+        self._conn = conn
+        self._columns = tuple(columns)
+        self._count = conn.execute("SELECT COUNT(*) FROM items").fetchone()[0]
+
+    def get(self, key):
+        row = self._conn.execute(
+            "SELECT " + ", ".join(_ITEM_COLUMNS) + " FROM items WHERE id = ?",
+            (key,)).fetchone()
+        if row is None:
+            return None
+        values: dict = dict(zip(_ITEM_COLUMNS, row))
+        record = {"id": values["id"], "name": values["name"],
+                  "quality": values["quality"], "item_level": values["item_level"]}
+        for column in _ITEM_OPTIONAL:
+            if column in self._columns and values[column] is not None:
+                record[column] = values[column]
+        for column in ("class_id", "subclass_id", "icon_file_data_id"):
+            if values[column] is not None:
+                record[column] = values[column]
+        return record
+
+    def __len__(self):
+        return self._count
+
+    def __iter__(self):
+        for (item_id,) in self._conn.execute("SELECT id FROM items ORDER BY id"):
+            yield item_id
+
+
+class _CachedIcons:
+    """The icon map, answered one id at a time."""
+
+    def __init__(self, conn):
+        self._conn = conn
+        self._count = conn.execute("SELECT COUNT(*) FROM icon").fetchone()[0]
+
+    def get(self, key):
+        row = self._conn.execute(
+            "SELECT icon_file_data_id FROM icon WHERE id = ?", (key,)).fetchone()
+        return row[0] if row else None
+
+    def items(self):
+        return self._conn.execute("SELECT id, icon_file_data_id FROM icon ORDER BY id")
+
+    def __len__(self):
+        return self._count
+
+
+class ClientCache:
+    """A validated, read-only handle on one build's `client_items.sqlite3`.
+
+    `open` is the only door the answer path uses, and it refuses by name:
+    a missing file, a foreign build, an older schema, or a source whose
+    `meta.sha256` no longer matches. The rejection is a sentence the caller
+    prints to stderr before parsing the export again.
+    """
+
+    def __init__(self, build_dir, conn, meta):
+        self.build_dir = Path(build_dir)
+        self._conn = conn
+        self.meta = dict(meta)
+
+    # ----------------------------------------------------------- validity
+
+    @classmethod
+    def open(cls, build_dir) -> "ClientCache":
+        build_dir = Path(build_dir)
+        path = cache_path(build_dir)
+        if not path.is_file():
+            raise CacheRejected(f"no cache at {path}")
+        conn = None
+        try:
+            conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+            meta = cls._meta(conn)
+            cls._verify(build_dir, meta)
+        except sqlite3.Error as exc:
+            if conn is not None:
+                conn.close()
+            raise CacheRejected(f"{path.name} is not a readable cache: {exc}")
+        except CacheRejected:
+            if conn is not None:
+                conn.close()
+            raise
+        return cls(build_dir, conn, meta)
+
+    @staticmethod
+    def _meta(conn) -> dict:
+        tables = {row[0] for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'")}
+        missing = {"meta", "items", "icon", "models"} - tables
+        if missing:
+            raise CacheRejected(f"cache lacks table(s) {', '.join(sorted(missing))}")
+        return {str(key): str(value) for key, value in
+                conn.execute("SELECT key, value FROM meta")}
+
+    @staticmethod
+    def _verify(build_dir: Path, meta: dict) -> None:
+        schema = meta.get("schema")
+        if schema != str(CACHE_SCHEMA):
+            raise CacheRejected(
+                f"cache schema {schema!r} is not {CACHE_SCHEMA} (rebuild it)")
+        if meta.get("build") != build_dir.name:
+            raise CacheRejected(
+                f"meta.build {meta.get('build')!r} is not {build_dir.name!r}")
+        ClientCache._verify_source(build_dir / "ItemSparse.csv", meta, "sha256", True)
+        item_csv = build_dir / "Item.csv"
+        if item_csv.is_file() and "item_sha256" in meta:
+            ClientCache._verify_source(item_csv, meta, "item_sha256", False)
+        elif item_csv.is_file():
+            raise CacheRejected(
+                f"cache was built without Item.csv and {item_csv.name} is now there")
+        elif "item_sha256" in meta:
+            raise CacheRejected(
+                f"cache was built with Item.csv and {item_csv} is gone")
+
+    @staticmethod
+    def _verify_source(path: Path, meta: dict, sha_key: str, required: bool) -> None:
+        """Stat is the cheap proof; a file that moved is hashed and its sha decides."""
+        if not path.is_file():
+            if required:
+                raise CacheRejected(f"cache needs {path.name}, which is not there")
+            return
+        size_key, mtime_key = "sparse_size", "sparse_mtime_ns"
+        if path.name == "Item.csv":
+            size_key, mtime_key = "item_size", "item_mtime_ns"
+        try:
+            size = int(meta[size_key])
+            mtime = int(meta[mtime_key])
+        except (KeyError, TypeError, ValueError):
+            raise CacheRejected(f"cache meta has no {size_key}/{mtime_key}")
+        if _stat(path) == (size, mtime):
+            return
+        actual = _sha256(path)
+        stored = meta.get(sha_key) or ""
+        if actual != stored:
+            raise CacheRejected(f"meta.{sha_key} {stored} != {path.name} sha256 {actual}")
+
+    # ------------------------------------------------------------- answers
+
+    def resolver(self) -> ItemResolver:
+        stats = json.loads(self.meta.get("stats") or "{}")
+        columns = json.loads(self.meta.get("columns") or "[]")
+        return ItemResolver(
+            self.build_dir,
+            _CachedItems(self._conn, columns),
+            stats.get("skipped") or {},
+            stats.get("encrypted_notes") or (),
+            int(stats.get("encrypted_rows") or 0),
+            icons=_CachedIcons(self._conn),
+            item_stats=stats.get("item_stats") or {},
+        )
+
+    def appearances(self) -> AppearanceIndex:
+        stats = json.loads(self.meta.get("models_stats") or "{}")
+        return AppearanceIndex.from_cached(
+            self._conn,
+            refused=self.meta.get("models_refused") or None,
+            detail=self.meta.get("models_detail") or "",
+            stats=stats,
+        )
+
+    # -------------------------------------------------------------- build
+
+    @classmethod
+    def build(cls, build_dir, resolver=None, appearances=None) -> dict:
+        """Read the export once and write the cache atomically beside it."""
+        build_dir = Path(build_dir)
+        sparse = build_dir / "ItemSparse.csv"
+        if not sparse.is_file():
+            raise ItemTableError(f"no ItemSparse.csv in {build_dir}")
+        resolver = resolver if resolver is not None else ItemResolver._load_build(build_dir)
+        appearances = appearances if appearances is not None else AppearanceIndex.load(build_dir)
+        item_csv = build_dir / "Item.csv"
+
+        meta = {
+            "schema": str(CACHE_SCHEMA),
+            "build": resolver.build,
+            "sha256": _sha256(sparse),
+            "sparse_size": str(_stat(sparse)[0]),
+            "sparse_mtime_ns": str(_stat(sparse)[1]),
+            "columns": json.dumps([key for column, key in OPTIONAL_FIELDS
+                                   if column in (resolver.skipped.get("header") or [])]),
+            "stats": json.dumps({
+                "skipped": resolver.skipped,
+                "item_stats": resolver.item_stats,
+                "encrypted_notes": list(resolver.encrypted_notes),
+                "encrypted_rows": resolver.encrypted_rows,
+            }, sort_keys=True),
+            "models_stats": json.dumps(appearances.stats(), sort_keys=True),
+        }
+        if item_csv.is_file():
+            meta["item_sha256"] = _sha256(item_csv)
+            meta["item_size"] = str(_stat(item_csv)[0])
+            meta["item_mtime_ns"] = str(_stat(item_csv)[1])
+        if appearances.refused:
+            meta["models_refused"] = appearances.refused
+            meta["models_detail"] = appearances.detail or ""
+
+        target = cache_path(build_dir)
+        tmp = build_dir / f".{CACHE_NAME}.{os.getpid()}.tmp"
+        conn = sqlite3.connect(tmp)
+        try:
+            conn.executescript(CACHE_SQL)
+            conn.executemany("INSERT INTO meta (key, value) VALUES (?, ?)",
+                             sorted(meta.items()))
+            conn.executemany(
+                "INSERT INTO items (" + ", ".join(_ITEM_COLUMNS) + ") "
+                "VALUES (" + ", ".join("?" for _ in _ITEM_COLUMNS) + ")",
+                [tuple(record.get(column) for column in _ITEM_COLUMNS)
+                 for record in resolver.records().values()])
+            conn.executemany("INSERT INTO icon (id, icon_file_data_id) VALUES (?, ?)",
+                             sorted(resolver.icons().items()))
+            conn.executemany("INSERT INTO models (item_id, display_id) VALUES (?, ?)",
+                             sorted(appearances.pairs().items()))
+            conn.commit()
+        finally:
+            conn.close()
+        try:
+            os.replace(tmp, target)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
+        summary = {
+            "cache": str(target),
+            "build": resolver.build,
+            "sha256": meta["sha256"],
+            "items": len(resolver),
+            "icons": len(resolver.icons()),
+            "models": len(appearances.pairs()),
+        }
+        return summary
+
+
+def resolver_for_answer(build=None, tables_root: Path = TABLES_ROOT,
+                        no_cache: bool = False) -> tuple:
+    """(resolver, appearances): the cache when it is valid, else the export.
+
+    A cache that exists but does not describe this export is *printed* and
+    rebuilt from the parse — an answer from the wrong build is the failure
+    mode this rejects, so it may not be silent.
+    """
+    build_dir = find_build_dir(build, tables_root)
+    if not _no_cache_requested(no_cache):
+        path = cache_path(build_dir)
+        if path.is_file():
+            try:
+                cache = ClientCache.open(build_dir)
+                return cache.resolver(), cache.appearances()
+            except CacheRejected as exc:
+                print(f"client_items: cache rejected: {exc}; rebuilding", file=sys.stderr)
+    resolver = ItemResolver._load_build(build_dir)
+    appearances = AppearanceIndex.load(build_dir)
+    if not _no_cache_requested(no_cache):
+        try:
+            ClientCache.build(build_dir, resolver, appearances)
+        except (ItemTableError, OSError, sqlite3.Error) as exc:
+            print(f"client_items: cache not written: {exc}", file=sys.stderr)
+    return resolver, appearances
+
+
 def default_resolver(build=None, refresh: bool = False) -> ItemResolver:
     """The process-wide resolver, loaded once."""
     global _DEFAULT
@@ -573,7 +991,77 @@ def item_name(item_id, build=None) -> str:
     return default_resolver(build=build).name(item_id)
 
 
+def _document(ids, build=None, tables_root: Path = TABLES_ROOT,
+              no_cache: bool = False) -> int:
+    """Print the machine contract for `ids`; exit 3 when the table is unread."""
+    try:
+        resolver, appearances = resolver_for_answer(
+            build, tables_root, no_cache=no_cache)
+    except (ItemTableError, OSError, sqlite3.Error) as exc:
+        # A caller reads this body, not the exit code alone: the refusal is a
+        # value. Exit 3 is the shape the other tools in this tree use.
+        print(json.dumps({"ok": False,
+                          "refused": "client_table_unavailable",
+                          "detail": str(exc)}, ensure_ascii=False))
+        return 3
+    print(json.dumps({
+        "ok": True,
+        "build": resolver.build,
+        "table": "ItemSparse",
+        "rows": len(resolver),
+        "items": [resolver.describe(item_id) for item_id in ids],
+        "icons": [resolver.icon(item_id) for item_id in ids],
+        "models": [appearances.same_model(item_id) for item_id in ids],
+    }, ensure_ascii=False))
+    return 0
+
+
+def _fast_document(argv):
+    """`--document --id N…` answered without importing argparse.
+
+    This is the serving path's exact call, made once per unseen item id.
+    Constructing an `ArgumentParser` imports `shutil`, `dataclasses` and
+    `_colorize` — about 20 ms of a cold page — so the hot shape is recognised
+    before the parser exists. Every other invocation, and every mistake, falls
+    through to argparse, which validates and reports as it always has; the
+    document this prints is the same one, byte for byte.
+    """
+    ids, build, tables_root, no_cache, document = [], None, None, False, False
+    index, argv = 0, list(argv)
+    while index < len(argv):
+        flag = argv[index]
+        if flag == "--document":
+            document = True
+            index += 1
+        elif flag == "--id" and index + 1 < len(argv):
+            try:
+                ids.append(int(argv[index + 1]))
+            except ValueError:
+                return None
+            index += 2
+        elif flag in ("--build", "--tables-root") and index + 1 < len(argv):
+            if flag == "--build":
+                build = argv[index + 1]
+            else:
+                tables_root = argv[index + 1]
+            index += 2
+        elif flag == "--no-cache":
+            no_cache = True
+            index += 1
+        else:
+            return None
+    if not document:
+        return None
+    root = Path(tables_root).expanduser() if tables_root else TABLES_ROOT
+    return _document(ids, build, root, no_cache)
+
+
 def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    fast = _fast_document(argv)
+    if fast is not None:
+        return fast
+    import argparse
     ap = argparse.ArgumentParser(description="Resolve WoW item ids from the client's ItemSparse table.")
     ap.add_argument("--id", type=int, action="append", default=[],
                     help="item id to resolve (repeatable)")
@@ -589,6 +1077,11 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true", help="JSON lines instead of tab-separated")
     ap.add_argument("--document", action="store_true",
                     help="one JSON object for every --id: the machine contract")
+    ap.add_argument("--cache-build", action="store_true",
+                    help="read the export once and write the local SQLite cache "
+                         "under the build directory, then print its summary")
+    ap.add_argument("--no-cache", action="store_true",
+                    help="read the export directly and neither read nor write the cache")
     args = ap.parse_args(argv)
 
     tables_root = Path(args.tables_root).expanduser() if args.tables_root else TABLES_ROOT
@@ -603,10 +1096,25 @@ def main(argv=None) -> int:
             for table in APPEARANCE_TABLES:
                 if args.export or (build_dir / f"{table}.csv").is_file():
                     export_table(table, build_dir, args.forge, args.defs)
-        resolver = ItemResolver.load(build=args.build, refresh=False,
-                                     tables_root=tables_root, forge=args.forge,
-                                     defs=args.defs)
-    except (ItemTableError, OSError) as exc:
+            # A refresh is a new export: whatever cache was there answered a
+            # different file, so rewrite it now rather than at the first read.
+            if not _no_cache_requested(args.no_cache):
+                ClientCache.build(build_dir)
+        if args.cache_build:
+            build_dir = find_build_dir(args.build, tables_root)
+            summary = ClientCache.build(build_dir)
+            print(json.dumps({"ok": True, **summary}, ensure_ascii=False))
+            return 0
+        if args.document:
+            return _document(args.id, args.build, tables_root, args.no_cache)
+        if args.id:
+            resolver, _appearances = resolver_for_answer(
+                args.build, tables_root, no_cache=args.no_cache)
+        else:
+            resolver = ItemResolver.load(build=args.build, refresh=False,
+                                         tables_root=tables_root, forge=args.forge,
+                                         defs=args.defs)
+    except (ItemTableError, OSError, sqlite3.Error) as exc:
         if args.document:
             # A caller reads this body, not the exit code alone: the refusal is
             # a value. Exit 3 is the shape the other tools in this tree use.
@@ -616,20 +1124,6 @@ def main(argv=None) -> int:
             return 3
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
-
-    if args.document:
-        appearances = AppearanceIndex.load(resolver.build_dir)
-        print(json.dumps({
-            "ok": True,
-            "build": resolver.build,
-            "table": "ItemSparse",
-            "rows": len(resolver),
-            "items": [resolver.describe(item_id) for item_id in args.id],
-            "icons": [resolver.icon(item_id) for item_id in args.id],
-            "models": [appearances.same_model(item_id) for item_id in args.id],
-        }, ensure_ascii=False))
-        return 0
-
 
     if args.stats or not args.id:
         print(json.dumps(resolver.stats(), indent=2))
