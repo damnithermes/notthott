@@ -1,0 +1,49 @@
+{
+  "era": "1.12.1",
+  "note": "The containers of the pinned era and the items each one will hold. A comment may place an item in one of these only when the item's binding is in that container's `accepts`. Guild banks exist in this server's client (Blizzard_GuildBankUI); the rule here is binding compatibility, not era. `words` are the phrases a template may use to name the container, and the gate reads them to keep a declaration and a sentence in agreement.",
+  "bindings": {
+    "Binds when picked up": "bop",
+    "Binds when equipped": "boe",
+    "Binds when used": "boe",
+    "Quest item": "quest",
+    "": "unbound"
+  },
+  "binding_notes": {
+    "bop": "soulbound on pickup: never traded, mailed, listed or shared",
+    "boe": "transferable until equipped or used",
+    "quest": "a quest item: bankable, not a transfer commodity",
+    "unbound": "no binding recorded: ordinary goods, transferable"
+  },
+  "institutions": {
+    "personal_bank": {
+      "accepts": ["bop", "boe", "quest", "unbound"],
+      "words": ["personal bank", "character bank", "bank bags", "my own bank"],
+      "note": "bound gear sits in your own bank; bank bags only add slots"
+    },
+    "guild_bank": {
+      "accepts": ["boe", "unbound"],
+      "words": ["guild bank", "guild vault", "guild bank tab"],
+      "note": "a shared tab refuses a pocketed soulbound item"
+    },
+    "auction_house": {
+      "accepts": ["boe", "unbound"],
+      "words": ["auction house", "auctioneer", "listed on the auction"],
+      "note": "a soulbound item cannot be listed"
+    },
+    "mail": {
+      "accepts": ["boe", "unbound"],
+      "words": ["mailbox", "by mail", "in the mail"],
+      "note": "a soulbound item cannot be mailed, not even to your own alt"
+    },
+    "trade": {
+      "accepts": ["boe", "unbound"],
+      "words": ["trade window", "traded it", "traded this", "traded the item"],
+      "note": "a trade window refuses a soulbound item; trade chat is not this"
+    },
+    "bank_alt": {
+      "accepts": ["boe", "unbound"],
+      "words": ["bank alt"],
+      "note": "a storage character: it can hold only what could be handed to it"
+    }
+  }
+}

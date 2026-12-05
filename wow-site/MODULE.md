@@ -106,8 +106,11 @@ menu, as a form with a label and an answer region.
   once by `make_cast.py`; the templates are JSON beside it. A template declares
   the page facts it needs, so a comment can cite a drop NPC or a zone but cannot
   invent one, and `voice` narrows it to the commenter's class, level band and
-  faction so the line fits the person. A member under the page's level is not
-  drawn rather than being promoted. The block is appended by the server between
+  faction so the line fits the person. A template that names a container also
+  declares it and the bindings the sentence is true for; `data/world.json` owns
+  the era's containers and what each one accepts, so a soulbound item is never
+  placed in a guild bank tab or on a bank alt. A member under the page's level
+  is not drawn rather than being promoted. The block is appended by the server between
   the answer and the footer, never by `view.py`, and no tooltip, plan or `/ask`
   document can read it. `reply` and `report` are labels, not links: the site
   stores no visitor content.

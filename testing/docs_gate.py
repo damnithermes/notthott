@@ -31,6 +31,12 @@ What it refuses:
     unnamed. A design we took and did not credit is a debt; this makes the debt
     visible in a build instead of in an argument.
 
+  * a changelog fragment that does not parse (`changelog.d/<card>-<slug>.md`
+    naming a heading outside Keep a Changelog's set, or holding no bullet), or
+    an assembled `CHANGELOG.md` with no `## [Unreleased]` section. The fragment
+    vocabulary is `testing/changelog.py`'s, imported rather than restated: two
+    copies of it would disagree on the first edit.
+
   * a 0-byte `.db` under `wow-sync/databases` that is not one of the paths
     `db_paths.py` resolves. Such a file is indistinguishable from a real,
     freshly-reset database: it answers every query with "no rows", so the next
@@ -64,7 +70,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ("AGENTS.md", "wow-auction/AGENTS.md", "wow-auction/AH-CONTRACT.md")
 # Rule files whose named artifacts are checked. Every doc here is read; only
 # DOCS above is required to exist.
-RULE_DOCS = DOCS + (".hermes.md", "wow-site/AGENTS.md", "RUNNING.md")
+RULE_DOCS = DOCS + (".hermes.md", "wow-site/AGENTS.md", "RUNNING.md",
+                        "docs/data.md")
 CONTRACT = "wow-auction/AH-CONTRACT.md"
 SETTINGS = "wow-auction/router/settings/defaults.json"
 ATTRIBUTION = "ATTRIBUTION.md"
@@ -449,6 +456,35 @@ def check_zero_byte_databases(violations, root):
             f"rows', so it reads as a data gap instead of a wrong path")
 
 
+CHANGELOG_TOOL = "testing/changelog.py"
+
+
+def check_changelog(violations, root):
+    """Fragments and the assembled file, read by the tool that folds them.
+
+    The check lives in `changelog.py` because that module owns the vocabulary
+    and the fold; restating "Added / Changed / ..." here would be a second
+    definition that drift can split. A tool that is missing is refused by name
+    rather than skipped: a gate that cannot find its own parser passes by
+    finding nothing.
+    """
+    module_path = Path(__file__).resolve().with_name("changelog.py")
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "docs_gate_changelog", module_path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"no module spec for {module_path}")
+        loaded = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(loaded)
+    except Exception as exc:  # noqa: BLE001 - any failure means no answer
+        violations.append(
+            f"{CHANGELOG_TOOL}: changelog-unimportable: the fragment parser is "
+            f"missing or cannot be imported ({type(exc).__name__}: {exc})")
+        return
+    for problem in loaded.check(root):
+        violations.append(problem)
+
+
 def run_checks(root):
     violations = []
     texts = check_docs(violations, root)
@@ -457,6 +493,7 @@ def run_checks(root):
     check_attribution(violations, root)
     check_attribution_terms(violations, root)
     check_named_files(violations, root, texts)
+    check_changelog(violations, root)
     check_zero_byte_databases(violations, root)
     return violations
 
@@ -523,6 +560,12 @@ CLEAN = {
                       "upstream": "https://github.com/shagu/pfQuest"}]},
         indent=2) + "\n",
     "testing/docs_gate.py": "# stand-in for the real gate in the self-test tree\n",
+    "CHANGELOG.md": (
+        "# Changelog\n\n## [Unreleased]\n\n### Added\n\n"
+        "- **A fixture entry.** It is here so the section exists.\n"),
+    "changelog.d/README.md": "# fragments\n\nOne file per change.\n",
+    "changelog.d/t_abc123-fixture.md": (
+        "### Fixed\n\n- **A fixture fragment.** It proves the parser runs.\n"),
 }
 
 
@@ -578,6 +621,13 @@ def self_test():
          lambda t: t.replace("`testing/docs_gate.py`",
                              "`testing/question_gate.py`"),
          "path-missing"),
+        ("a fragment names a heading Keep a Changelog does not have",
+         "changelog.d/t_abc123-fixture.md",
+         lambda t: t.replace("### Fixed", "### Misc"),
+         "fragment-heading"),
+        ("the assembled changelog loses its Unreleased section", "CHANGELOG.md",
+         lambda t: t.replace("## [Unreleased]", "## [Wip]"),
+         "changelog-unreleased"),
         ("a local-run doc names a runner that is not in the tree", "RUNNING.md",
          lambda t: t.replace("testing/docs_gate.py",
                              "testing/missing_runner.py"),

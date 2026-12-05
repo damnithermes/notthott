@@ -156,9 +156,26 @@ def _client_detail(build):
     return f"game client build {build}" if build else "game client (build unrecorded)"
 
 
+def _auction_freshness(document):
+    """The snapshot's freshness block, wherever the schema carries it.
+
+    Four auction schemas carry the same block in three different places: an
+    `as_of` map (the report), `snapshot.freshness` (the plan and the flips
+    screen), and a top-level `freshness` (flip-scan and professions). Two
+    readers used to reach for it separately, so the footer printed "snapshot
+    time unrecorded" on a page whose own body quoted the stamp. One reader, so a
+    page cannot disagree with the page beside it.
+    """
+    for candidate in (document.get("as_of"),
+                      (document.get("snapshot") or {}).get("freshness"),
+                      document.get("freshness")):
+        if isinstance(candidate, dict) and candidate.get("retrieved_at"):
+            return candidate
+    return {}
+
+
 def _auction_detail(document):
-    freshness = (document.get("as_of")
-                 or (document.get("snapshot") or {}).get("freshness") or {})
+    freshness = _auction_freshness(document)
     retrieved = freshness.get("retrieved_at") or ""
     parts = [f"auction snapshot {retrieved}" if retrieved
              else "auction snapshot time unrecorded"]
@@ -2225,7 +2242,7 @@ def auction_plan_page(document):
             "subhead": _auction_player_line(scope),
         },
         _search_block(""),
-        {"kind": "notice", "text": _auction_age_notice(snapshot.get("freshness") or {})},
+        {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
         {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
     ]
@@ -2299,7 +2316,7 @@ def auction_report_page(document):
         {"kind": "prose", "title": "Verdict", "text": _report_verdict_text(headline)},
         # The report's own `as_of`, not the plan's snapshot block: a reader
         # asking for the report gets the age the report stands behind.
-        {"kind": "notice", "text": _auction_age_notice(document.get("as_of") or {})},
+        {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
         {
             "kind": "section",
             "title": "Headline numbers",
@@ -2435,7 +2452,7 @@ def auction_flips_page(document):
         },
         _search_block(""),
         {"kind": "notice",
-         "text": _auction_age_notice((document.get("snapshot") or {}).get("freshness") or {})},
+         "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
         {"kind": "prose", "title": "What a margin is", "text": FLIP_HOW},
         {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
@@ -2489,7 +2506,7 @@ def auction_flip_scan_page(document):
             "subhead": _auction_market_line(scope) or "Market unrecorded",
         },
         _search_block(""),
-        {"kind": "notice", "text": _auction_age_notice(document.get("freshness") or {})},
+        {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "prose", "title": "What the scan calls a flip",
          "text": _flip_scan_how(floor)},
         {"kind": "prose", "title": "One market, one book", "text": BOOK_CAVEAT},
@@ -2555,7 +2572,7 @@ def auction_vendor_watch_page(document):
             "subhead": _auction_market_line(scope) or "Market unrecorded",
         },
         _search_block(""),
-        {"kind": "notice", "text": _auction_age_notice(document.get("freshness") or {})},
+        {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "notice", "text": vendor_line},
         {"kind": "prose", "title": "What the watch calls a flip",
          "text": _vendor_how(limits)},
@@ -2640,7 +2657,7 @@ def auction_professions_page(document):
             "subhead": _auction_market_line(scope) or "Market unrecorded",
         },
         _search_block(""),
-        {"kind": "notice", "text": _auction_age_notice(document.get("freshness") or {})},
+        {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "prose", "title": "What this page refuses to rank",
          "text": PROFESSIONS_REFUSAL},
         {"kind": "prose", "title": "What the ranking measures",
