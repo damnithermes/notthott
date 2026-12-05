@@ -90,6 +90,21 @@ python3 wow-learning/promote.py --self-test
 python3 testing/learning_gate.py --self-test && python3 testing/learning_gate.py
 ```
 
+### Built and merged: the repair table
+
+`wow-learning/repairs.json`, `heal.py` and `verify.py` are on main, so the
+`closable` predicate's `repair` arm resolves a real signal instead of treating
+every recorded repair as "unknown". It landed as #137 in the private archive, a
+re-cut of #105; #105 itself is closed unmerged because its base (`0085b29`)
+failed `chat_gates` case `timeline-page` on its own, and the public snapshot
+carries the landed table, not the branch.
+
+```bash
+ls wow-learning/repairs.json                    # the signal -> script table
+python3 wow-learning/heal.py --check-table      # every action and verify names a script that exists
+python3 testing/learning_gate.py                # PASS repairs
+```
+
 ### Built: the notice side, starting with the 404
 
 The site's named 404 is the first producer, and the choice the card left open is
@@ -111,8 +126,9 @@ queue. `promote.py --detections` consumes the queue and derives the key, the
 host count, the stamps and all five predicates itself.
 
 The verdict comes from the closed set in `ledger.PRODUCERS["404"]`, and **this
-card owned the classification**: the miss ladder PR #98 is not on `main`, and
-`gh pr view 98` answers "Could not resolve to a PullRequest", so nothing
+card owned the classification**: the miss ladder PR #98 (`chat/miss-classify`,
+private archive) is **closed, not merged**, because its base predates
+`wow-chat` → `wow-site` and shares no commit with this tree — so nothing
 upstream had decided it. The ladder is two rungs plus a character case, and it
 is short on purpose — each rung names a different repair:
 
@@ -154,17 +170,6 @@ ls wow-learning/snapshot/misses.json   # the queue; written by the reader, never
 `gaps.json` gains its first row only when a human runs `promote.py --file` over a
 queue. The producer writes the queue and nothing else, and the gate fails if the
 mirror changes under a run.
-
-### The repair table is in the tree
-
-`wow-learning/repairs.json` is committed and `testing/learning_gate.py` validates
-it on every run (its four signals, the two-attempt cap and the runner's own
-rules). An earlier line here said the file was missing; it is not, and the
-`closable` predicate resolves a `repair` closure against it.
-
-```bash
-python3 testing/learning_gate.py        # PASS repairs
-```
 
 ### What is missing, in order
 
