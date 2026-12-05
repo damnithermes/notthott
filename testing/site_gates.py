@@ -5751,6 +5751,15 @@ def case_leveling_refusals(ctx):
                       f" {text[:200]}")
             if "Traceback" in text:
                 _fail("leveling-refusals", f"no traceback for {query}", text[:400])
+            # A refusal is the visitor's text. The tools name this host's
+            # folders and the operator's environment in their own refusals
+            # (`NOTTHOTT_HOME`, `--dump`); the page prints the sentence above
+            # instead, and no repo path or operator command reaches the reader.
+            for block in re.findall(r'<div class="refusal".*?</div>', text, re.S):
+                if REPO_PATH.search(block) or "NOTTHOTT_HOME" in block or "--dump" in block:
+                    _fail("leveling-refusals",
+                          f"the {code} refusal is visitor text, with no host path "
+                          "or operator command", block[:300])
 
 
 def case_leveling_turnins(ctx):
