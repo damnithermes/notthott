@@ -261,6 +261,25 @@ jobs:
       - name: "Merging: prove a green head, then merge"
         run: python testing/merge_pr.py --self-test
 
+      # The changelog is assembled, not contended. A fragment is the entry a
+      # card writes, so this step proves the parser accepts the fragments in the
+      # tree and that the assembled file still carries `## [Unreleased]`. The
+      # self-test plants an unknown category and a missing section first, so a
+      # gate that has stopped reading cannot pass by finding nothing.
+      - name: "Changelog: fragments parse, the assembled file keeps Unreleased"
+        run: |
+          python testing/changelog.py --self-test
+          python testing/changelog.py --check
+
+      # The lander is the serialised integrator. Its canaries drive the real
+      # tick through fake `gh` views: oldest first, a red or conflicting head
+      # skipped and named, BEHIND updated then merged, the update cap, a held
+      # lock that no-ops, a released lock, and a gh failure named instead of a
+      # traceback. A second merge path would make these cases prove nothing, so
+      # the merge call is `merge_pr.merge` itself.
+      - name: "Landing: one lane, oldest first, every skip named"
+        run: python testing/land.py --self-test
+
       # The stress suite replays a pinned snapshot and a pinned recipe index
       # through the real report CLI: two runs must be byte-identical, every
       # refusal must exit 3 with a named code and no traceback, the document's
