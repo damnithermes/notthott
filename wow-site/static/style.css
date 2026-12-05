@@ -320,6 +320,11 @@ section.credits h2 {
   margin: 4px 0 0;
   font-size: 11px;
   color: var(--muted);
+  /* The server log's provenance line ends in `sha256 <64 hex>`, which is one
+     unbreakable token, and a source name can be long too. The hash stays whole
+     (it is provenance), so the line has to break inside it or the page scrolls
+     sideways on a phone. Same reasoning as `.credits__note`. */
+  overflow-wrap: anywhere;
 }
 
 .timeline__mark-tag {
@@ -587,6 +592,93 @@ section.credits h2 {
   .timeline__card {
     transition: none;
   }
+}
+
+/* ---------------------------------------------------------------- roadmap */
+
+/* One section per theme: the heading, the outcome the theme serves, then its
+   items. An item is a definition rather than a table row — the matrix's own
+   words, the public state as a small word, and the route drawn only when the
+   item shipped. No palette here: colour comes from theme-2006's properties. */
+
+.roadmap__theme,
+.roadmap__not-doing {
+  margin: 0 0 26px;
+}
+
+.roadmap__title {
+  margin: 0 0 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.roadmap__outcome {
+  margin: 0 0 10px;
+  max-width: 72ch;
+}
+
+.roadmap__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.roadmap__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.roadmap__item:nth-child(even) {
+  background: var(--panel);
+}
+
+.roadmap__capability {
+  flex: 1 1 26ch;
+  min-width: 0;
+}
+
+.roadmap__state {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.roadmap__item[data-roadmap-state="shipped"] .roadmap__state {
+  color: var(--gold);
+}
+
+.roadmap__route {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.roadmap__note {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.roadmap__reasons {
+  margin: 0;
+}
+
+.roadmap__reasons dt {
+  margin: 10px 0 2px;
+  font-weight: 600;
+}
+
+.roadmap__reasons dt:first-child {
+  margin-top: 0;
+}
+
+.roadmap__reasons dd {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--muted);
 }
 
 /* ------------------------------------------------------------ provenance */

@@ -27,5 +27,6 @@ is nothing to track. A blank line fails `python3 testing/issue_links.py`. -->
 - [ ] If a contract changed (`STATE-CONTRACT.md`, importer, drafter, a gate), the
       contract document moved with it and the PR says which.
 - [ ] New gate or check has a canary that fails when the gate is blinded.
-- [ ] User-visible change has a `CHANGELOG.md` entry under Keep a Changelog.
+- [ ] User-visible change has a `changelog.d/<card>-<slug>.md` fragment under
+      Keep a Changelog (`python3 testing/changelog.py --check`).
 - [ ] Claims about game data cite the record (quest/NPC id, file and line), not memory.

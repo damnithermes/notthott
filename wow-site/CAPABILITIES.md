@@ -58,6 +58,7 @@ Columns:
 | who made this possible, and how does something get on that list | wow-site | `wow-site/credits.py` projects the root `ATTRIBUTION.md` into `wow-site/data/credits.json` at build time and `--check` refuses a stale projection; `wow-site/view.py` thanks_page() draws those rows in three sections with the prose from `wow-site/content/thanks.toml` | `thanks-page` | `/thanks` | shipped |
 | how an answer is made | wow-site | `wow-site/view.py` how_page() shows `wow-site/content/how.toml` as written, each section naming the file or the gate beside it; `testing/no_model_gate.py` is the gate the page points at for the no-model claim, and `testing/site_gates.py` (`how-page`) fails the page when a path it names is not in the checkout | `how-page` | `/how` | shipped |
 | what this site cannot answer, and why | wow-site | `wow-site/view.py` gaps_page() reads the `not-yet` rows of this file when the page is drawn — capability, reason and the card that builds it — beside the data gaps in `wow-site/content/gaps.toml`, and `testing/site_gates.py` (`gaps-page`) fails a page that drops a row or turns one into a promise | `gaps-page` | `/gaps` | shipped |
+| what is being built next, and where each item stands | wow-site | `wow-site/server.py` roadmap_response() reads the committed projection `wow-site/data/roadmap.json` beside `docs/roadmap.md`; `wow-site/view.py` roadmap_page() draws each theme's outcome and the items under it, and `testing/roadmap_snapshot.py` builds the snapshot from the doc, this matrix and the board, with `testing/roadmap_gate.py` refusing one that has drifted | `roadmap-page` | `/roadmap` | shipped |
 | upload a Notthott.bot Addon dump, see your characters | wow-site | `wow-site/dump.py` reads a dump as data; `wow-site/lua.py` is the bounded reader; `wow-site/DUMP-UPLOAD.md` is the contract | `dump-plan` | `/upload` | shipped |
 | professions, reputations, quest log | wow-sync | `wow-sync/router/scripts/wow_character_sync.py` writes the folder; `wow-character/STATE-CONTRACT.md` defines it; `wow-site/character.py` reads it | `character-page` | `/character/{slug}` | shipped |
 
@@ -107,7 +108,9 @@ Three lines carry the Data rule from `CONTRIBUTING.md` onto the page itself:
   `source_id`s per kind from `item_sources` (plus the read model's quest-only
   overlay) and draws one of: `vendor · N sellers`, `drops · up to X% from N
   NPCs`, `quest only`, `crafted`, `found in N objects/containers`, `world drop ·
-  aggregate only` for a synthesized `source_id = 0` row, or `no known source`.
+  aggregate only` for a synthesized `source_id = 0` row, or `source not recorded
+  in this build` when the index holds no row for the item — the registry's
+  phrase with its subject, never a claim that the world knows of no source.
   A duplicate NPC listed twice is counted once, and the rate is worded "up to"
   because it is the server loot table's number, not a measured sample. No row
   is never "unobtainable".
@@ -140,7 +143,9 @@ Three lines carry the Data rule from `CONTRIBUTING.md` onto the page itself:
   JSON; no module imports a neighbour. What shipped needs Python plus the
   polestar checkout (`wow-leveling/router/polestar/polestar`, gitignored) for
   `data/route-levels.json`, the guides and `forever-db/data/quest.jsonl`. It
-  does **not** need Node.
+  does **not** need Node. The deploy checkout symlinks that tree in rather than
+  copying it, and `testing/capability_gate.py`'s `shipped-row-answers` fails
+  when the served tree cannot answer the example the front page prints.
 - `char_guide.py` is not on a request path. It shells out to `node
   tools/polestar.js` and writes `wow-leveling/out/<slug>/`, and a request path
   that writes is outside this module's contract. The shape is draft-ahead: an

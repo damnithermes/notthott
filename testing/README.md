@@ -1,3 +1,207 @@
+# The roadmap projection
+
+`wow-site/data/roadmap.json` is generated, never hand-written. It joins
+`docs/roadmap.md` (the themes, their capabilities in order, and what is not being
+done), `wow-site/CAPABILITIES.md` (which capability shipped, which card builds
+the rest) and the kanban board (what each of those cards is doing).
+
+Refresh it after the board changes and before a merge that touches the snapshot:
+
+```bash
+python3 testing/roadmap_snapshot.py --write --now "$(date -Iseconds)"
+python3 testing/roadmap_snapshot.py --check
+python3 testing/roadmap_gate.py --check-board
+```
+
+The owner runs the refresh, or the integration card does before it merges a
+branch that carries the snapshot. It is deliberately not a cron job: a recurring
+job is the owner's to grant through `hermes cron`, and a card that arms one is
+owning a control plane nobody asked it to.
+
+`--check` is the CI half: it rebuilds everything the doc and the matrix decide
+and refuses a stale `doc_sha256`, an item out of doc order, a bullet that is not
+an exact matrix cell, a state outside `shipped` / `building` / `next` /
+`considering`, a shipped item without a route, or a card no `not-yet` row names.
+It never opens the board and never touches the network.
+
+`--check-board` is the local half: every item's card must be on the board with a
+status the public mapping reaches (`running`/`review` → `building`,
+`ready`/`todo`/`scheduled` → `next`, `blocked` → `next` with the fixed note
+`waiting on data or a decision`, `triage` → `considering`), and the board's rows
+must still hash to the snapshot's fingerprint. A board edit makes the snapshot
+stale by design; regenerate it. On a machine with no board database this exits 2
+with `board database not found at <path>`, never 0.
+
+The board is read with sqlite3, read-only, from `$HERMES_KANBAN_DB` (or
+`--board-db`); only `id`, `status` and `title` are read, because `body`,
+`result` and comments are internal prose and this file is public.
+
+`--self-test` on either script plants one defect per rule and requires each to
+go red naming its own reason, with a clean fixture passing and an empty one
+exiting 2.
+# The build id and the provenance behind it
+
+`python3 testing/provenance_gate.py` compares the one build id the site quotes
+across four places that are written independently: `client_items.sqlite3`'s
+`meta.build` (the authority), the `client-tables/<build>/` directory, the icon
+cache, and every build id a page renders (the read model's `build` and
+`client_build` stamps, `wow-site/CAPABILITIES.md`, the seeded archive and the
+rendered content). Two build directories are a refusal, not a choice, and a
+documented old build in `docs/*.md` is only history when the line says so.
+
+The recorded sha256 is checked against the export the cache was built from. That
+export is not committed (the client is 49 GB), so its absence is reported as
+`unverified` — exit 3, distinct from pass (0) and fail (1) — and never as a
+pass. Name the export to verify it:
+
+```bash
+python3 testing/provenance_gate.py --exports ~/.cache/notthott/avatars/tables
+```
+
+`--self-test` plants a renamed icon directory, a corrupted recorded hash, a
+second build directory, a missing icon, a page that renders another build and a
+tree with no export, and requires each to change the verdict. CI runs only the
+self-test: the live run needs gitignored data a runner does not have.
+
+# One absence vocabulary
+
+`wow-site/absence.py` owns the words the site uses when it does not know
+something. The audit of missing values found eleven phrasings for that one
+idea — "no known source", "Icon not read", "level unrecorded", "no effect
+recorded" — which is why each of those bugs had to be found by hand: nothing
+could be asked whether every absence phrase was true. There are four reasons
+now (`not_recorded`, `not_computed`, `no_data`, `not_applicable`) and one
+phrase each, and a renderer that wants to state an absence calls
+`absence.phrase(code)`; `quest.py` prints the same phrase, so the CLI and the
+page cannot disagree.
+
+```bash
+python3 testing/absence_gate.py              # seeded pages, in CI
+python3 testing/absence_gate.py --json
+python3 testing/absence_gate.py --self-test  # every planted defect
+```
+
+The gate renders the committed fixture's pages plus documents with one fact
+removed, lists every registry phrase each page drew with its reason code, and
+fails on any other known absence wording (and on `N/A`, `None`, `null`). It
+also counts `absence.phrase` calls at render time: a code no seeded page asks
+for is an entry nobody checked, and it goes red by name. `Sharable` /
+`Not sharable` are the client's flags bit, not an absence, and the page draws
+the row only where the bit was read.
+
+# The maps, and what each one covers
+
+`python3 testing/mapping_gate.py` sweeps every fixed table a renderer looks a
+datum up in: item quality (`QUALITY_CLASS`, `QUALITY_NAMES`), source kind
+(`SOURCE_SECTIONS`), NPC class (`NPC_CLASSES`), faction side (`FACTION_SIDES`),
+objective label (`OBJECTIVE_LABELS`), the client's `$X` tokens
+(`CLIENT_TOKENS`), the timeline's ledger tables (`TIMELINE_TABLES`) and the
+roadmap's states (`ROADMAP_STATES`). A value present in the pinned build and
+absent from its map is a finding that names the map, the value and the row
+count. The values are recorded once into `testing/fixtures/map-coverage/build.json`
+so CI sweeps the same set without the gitignored databases; `--verify` re-derives
+the recording from the build and refuses a stale one.
+
+```bash
+python3 testing/mapping_gate.py              # the committed recording
+python3 testing/mapping_gate.py --verify     # does the build still match?
+python3 testing/mapping_gate.py --record     # re-record after a build bump
+python3 testing/mapping_gate.py --self-test  # every planted defect
+```
+
+Two exemptions are declared with the counts they were measured at, and nothing
+else is exempt. The KB synthesizes one `item_sources` row per item standing in
+for sources nobody recorded one by one (`"458 creatures"`, `source_id = 0`,
+4,002 rows, 582 uncovered classes). It is not a creature and has no class, so
+both renderers drop it: the item page skips it and says the aggregate exists
+instead of drawing it, and the NPC page guards `source_id > 0` so a real
+creature never inherits it. The gate proves that by rendering — the value must
+not appear in the page and the aggregate sentence must — so removing either
+exclusion is red. NULL `friendly_to` is the other exemption: the column is
+optional and the fact row is omitted rather than guessed.
+
+The quality shield is separate because its uncovered value is NULL: 7,500
+items carry no recorded quality and every one of them is nameless. An uncovered
+quality is only allowed on a row no page draws, so a *named* row with an
+uncovered quality is red — `QUALITY_CLASS.get` would paint it as the
+neighbouring `common` tier.
+
+# The refusal census
+
+`testing/refusal_census.py` joins three facts that were each true and never
+compared: a route that refused, the roadmap's claim about it, and what `/gaps`
+says about the data behind it. `/professions` answered `409 stale_snapshot` for
+21 hours while `/roadmap` called it `shipped` and `/gaps` said nothing.
+
+```bash
+python3 testing/refusal_census.py                # the canary market (CI)
+python3 testing/refusal_census.py --live         # the running site
+python3 testing/refusal_census.py --monitor      # the running site, past 6 h?
+python3 testing/refusal_census.py --self-test    # every planted defect
+```
+
+Every refusal is one of two kinds. `settings_incomplete` and its neighbours are
+the request's fault: a bare `/plan` or `/flips` must keep refusing, because a
+route that answers without the visitor's character, professions and faction or
+race is pricing the operator's defaults for a stranger. `stale_snapshot`,
+`missing_snapshot`, `market_mismatch` and the rest are this host's data going
+bad; they are never healthy, and the census recomputes the age from the
+snapshot id on the page rather than trusting the minutes it printed.
+
+`--monitor` is the same census as a check the owner can schedule through
+`hermes cron`: it exits 1 when an operational refusal has been live past
+`--threshold-hours` (default 6), printing route, reason, snapshot id and age. It
+reports only — it never syncs, never writes and never opens the auction cache.
+Scheduling it is the owner's call, not a gate's.
+
+`--live` reads HTTP and no database. The fixture mode builds the canary market
+in a temp directory with the auction module's own builder and deletes it, so a
+fresh clone needs neither the AH cache nor a running server.
+
+# The census
+
+`testing/census.py` is one implementation with two entry points, and it is the
+only place that turns a failing check into a *filed* defect. It imports the
+checks the gates already own (`site_gates`, `numbers_gate`, `issue_links`,
+`link_gate`, `refusal_census`, and `data_census` when the tree carries it); a
+check with no reusable function gets extracted inside its gate, never copied.
+
+```bash
+python3 testing/census.py --tree                     # CI's checks, no network
+python3 testing/census.py --live http://host:port    # the running site
+python3 testing/census.py --self-test                # the lifecycle, faked
+python3 testing/census.py --live --file-issues --close-fixed --json
+```
+
+A finding is `(check, subject)`, and its fingerprint is
+`sha256(check + "\x00" + subject)[:16]` — the subject is a route, an item id or
+a dependency name, never the message. Rewording a failure therefore does not
+open a second issue. The issue body carries the fingerprint, the check, the
+subject, the evidence and the run id as HTML comments and text; every
+`/home/<user>/` path is rewritten to `<home>/` before it reaches GitHub, because
+the tracker is public and the census reads a private machine.
+
+Closing needs two consecutive healthy runs with the fingerprint absent from
+both. One silent run is a flap. A run whose site is unreachable is unhealthy: it
+files exactly one `live` finding, skips every live check and disables closing,
+so a census that cannot see never claims something was fixed. Issues are matched
+by fingerprint *and* source, so a fixture run cannot close the live site's
+issues.
+
+Cards are capped at three per run-day (`card_cap` in `testing/census.toml`),
+counted in `~/.hermes/state/notthott-census.json` across runs, and keyed
+`census:<fingerprint>` so a retry cannot double-file. Over the cap the issue is
+still filed and gets a "card cap reached" comment — never dropped silently.
+
+Exit `0` clean or nothing new, `1` findings filed, `2` usage, `3` could not run.
+Cron delivers stdout on success and on failure, so `1` still delivers its
+report; a silent hour is a clean one.
+
+The hourly job runs `~/.hermes/scripts/notthott_census.py` (a cron `--script`
+must be a bare filename), which calls this census with `--file-issues
+--close-fixed` from the deploy checkout. The URL, repo, board and cap live in
+`testing/census.toml`, not in the wrapper.
+
 # Stress testing the importer
 
 `python3 testing/import_stress.py` (from `/home/ian/notthott`) builds
@@ -35,3 +239,34 @@ Pull real characters from the WoW Forever Armory and generate one's expected to 
 Run through everything this stack can provide to the user to make sure its feature complete and ready to assist regardless
 of character level, faction, race, or class. This will be good way to make sure all of our rules and structure is properly
 paramatized.
+
+# Landing the queue
+
+`python3 testing/land.py` is the integrator: no model, no board access, one PR at
+a time, oldest first. It reads the head, skips a red, draft or conflicting PR by
+name, updates a green `BEHIND` branch against `origin/main` through the API,
+waits for the required checks on the new head and merges through
+`testing/merge_pr.py` the moment they are green - the same refusal set, so there
+is still exactly one merge path. `--dry-run` prints the decisions and touches
+nothing; `--max-prs 1` makes a tick land at most one PR.
+
+It holds a `flock` outside the tree for the whole tick. A second invocation
+prints `land: lock held by ...; nothing to do this tick` and exits 0, which is
+what makes a cron entry safe at any interval: a tick longer than the interval
+turns into a no-op instead of a pile-up. A killed lander releases the lock in
+the kernel, so there is never a stale lock to clear by hand.
+
+**Never run two landers in parallel.** The `main protection` ruleset sets
+`strict_required_status_checks_policy`, so a head is mergeable only while it
+contains the current tip of `main`. Two landers each move `main` under the
+other's head; both then wait on a CI run the other has just invalidated. That is
+a race by construction, and the lock is the answer, not a workaround.
+
+The changelog half of the same problem is `changelog.d/`: one fragment per
+change, folded into `CHANGELOG.md` at release by `python3 testing/changelog.py
+--write`. `--check` parses every fragment and requires the assembled file to
+keep its `## [Unreleased]` section; `docs_gate.py` imports that parser instead of
+restating the heading set. A branch cut before the convention runs
+`python3 testing/changelog.py --extract` on itself: it moves that branch's
+Unreleased entries into a fragment and restores `CHANGELOG.md` to the merge base,
+which turns the conflict into a clean merge in one command.

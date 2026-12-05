@@ -1,8 +1,8 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "45815375fc7e444f5231eb3b896a976dae9e69c36e909dda1577bf82b13e2ca4",
-    "docs/design-system.md": "4d2785d97ef0485b71230d57044048fd083d78d2dfb39e1d0e88c732ea882eea"
+    "wow-site/CAPABILITIES.md": "e14b70fc8087d64f84d4d20c86412d391bf7cc99a94fea56e74b756bfc4f595d",
+    "docs/design-system.md": "06217c5efd42f60e469679f3e63d0da7d47d9584d25cf59ff9d9c30c7e574b19"
   },
   "pages": {
     "about-page": {
@@ -304,6 +304,27 @@
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
+    },
+    "roadmap-page": {
+      "schema": "roadmap-page",
+      "capabilities": [
+        "what is being built next, and where each item stands"
+      ],
+      "routes": [
+        "/roadmap"
+      ],
+      "entry_points": [
+        "wow-site/server.py",
+        "wow-site/view.py",
+        "testing/roadmap_snapshot.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 1
     },
     "search-results": {
       "schema": "search-results",

@@ -83,8 +83,9 @@ after it merged.
   or directory prefixes. Read-only lanes declare `Owns: -`. Two live cards with
   overlapping ownership is a collision, not a coincidence — the later one is
   re-scoped or gated behind the earlier one. A shared file is the signal to split
-  the card, not to take turns. The one exception is the append-only
-  `CHANGELOG.md`, which every card writes and none owns (see *The card template*).
+  the card, not to take turns. A changelog entry is a path too: the card writes
+  its own `changelog.d/<card>-<slug>.md`, so the one file every card used to
+  append to is gone (see *The card template*).
 - **A lane never walks on another lane's branch.** No rebasing, force-pushing or
   resetting a branch this card did not create. If a card needs an unmerged
   change, it is gated by a parent card link, never by stacking on that branch.
@@ -96,7 +97,11 @@ after it merged.
   rebase cleanly is re-cut, not patched through conflicts.
 - **One integrator.** Workers open PRs. They do not merge, not even a green one,
   and they do not push to `main`. Merging is the owner's job, or one named
-  integration card's: a single writer on the trunk.
+  integration card's: a single writer on the trunk. The integrator is
+  `testing/land.py`, and it is serialised on purpose: one PR at a time, oldest
+  first, holding a lock so two ticks cannot race. The ruleset requires an
+  up-to-date head, so two landers each invalidate the other's checks; parallel
+  landing is a race by construction, and the file says so.
 - **Before building, find the wheel.** A card that proposes a new module, script,
   gate or data source names the thing that already does that job, or the greps
   that found nothing. Reinvention is not caught by review, because a second
@@ -126,9 +131,13 @@ card from paying for work twice. `Evidence` is what the handoff must contain; a
 card without it closes on a claim, and a branch is proof the work is correct,
 never proof the work is reachable.
 
-`CHANGELOG.md` is shared by design: every user-visible change appends an entry,
-so no card claims it in `Owns:` and the overlap audit ignores it. Every other
-path a card names is exclusive, including a ledger-shaped file in a subdirectory.
+A user-visible change writes `changelog.d/<card>-<slug>.md`, one file per card,
+and claims that path in `Owns:`. Two branches adding fragments never conflict,
+which is the point: append-only `CHANGELOG.md` guaranteed one conflict per pair of
+open PRs. `CHANGELOG.md` belongs to `testing/changelog.py --write`, which folds
+the fragments at release, so a card edits it only in a release card. A fragment
+is checked by `python3 testing/changelog.py --check`, and its headings are Keep
+a Changelog's five.
 
 `python3 testing/card_contract.py --board` audits the live board against this
 template and refuses overlapping lanes and any card pointed at the primary

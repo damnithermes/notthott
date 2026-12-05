@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from html import escape
 
+import absence
 import view
 
 
@@ -16,13 +17,20 @@ def _esc(text):
 
 
 def _quality_class(quality):
-    return "q-" + view.quality_class(quality)
+    """`q-<tier>`, or "" when the tier is not recorded — never a neighbour.
+
+    The one place the site spells a quality class. `_quality_class(None)` is
+    empty because an unrecorded tier has no class to wear; concatenating
+    unconditionally would emit a bare `q-`, which is a class no sheet paints.
+    """
+    tier = view.quality_class(quality)
+    return f"q-{tier}" if tier else ""
 
 
 def _cell(cell):
     text = _esc(cell.get("text"))
     quality = cell.get("quality")
-    classes = _quality_class(quality) if quality is not None else ""
+    classes = _quality_class(quality)
     href = cell.get("href")
     item_id = cell.get("item_id")
     if href:
@@ -104,8 +112,9 @@ def _page(block, out):
         return
     quality = block.get("quality")
     classes = "page-title"
-    if quality is not None:
-        classes += " " + _quality_class(quality)
+    tier = _quality_class(quality)
+    if tier:
+        classes += " " + tier
     out.append(f'<h1 class="{classes}">{_esc(heading)}</h1>')
     if subhead:
         out.append(f'<p class="page-subhead">{_esc(subhead)}</p>')
@@ -262,7 +271,8 @@ def _tooltip_icon(block, out):
                    'loading="lazy" decoding="async">')
         out.append("</div>")
         return
-    label = "Icon not read" if icon.get("none") == "unreadable" else "No icon recorded"
+    label = (absence.phrase("no_data") if icon.get("none") == "unreadable"
+             else absence.phrase("not_recorded"))
     out.append('<div class="wow-tooltip__icon wow-tooltip__icon--none">')
     out.append(f"<span>{_esc(label)}</span>")
     out.append("</div>")
@@ -273,7 +283,10 @@ def _item_tooltip(block, out):
     quality = _quality_class(block.get("quality"))
     out.append(f'<div class="{classes}" data-quality="{_esc(block.get("quality_name"))}">')
     _tooltip_icon(block, out)
-    out.append(f'<div class="wow-tooltip__name {quality}">{_esc(block.get("name"))}</div>')
+    name_classes = "wow-tooltip__name"
+    if quality:
+        name_classes += " " + quality
+    out.append(f'<div class="{name_classes}">{_esc(block.get("name"))}</div>')
     for line in block.get("meta") or []:
         out.append(f'<div class="wow-tooltip__meta">{_esc(line)}</div>')
     damage = block.get("damage")
@@ -417,8 +430,9 @@ def _answer(blocks, out):
             if not heading:
                 continue
             classes = "turn__title"
-            if block.get("quality") is not None:
-                classes += " " + _quality_class(block["quality"])
+            tier = _quality_class(block.get("quality"))
+            if tier:
+                classes += " " + tier
             out.append(f'<h3 class="{classes}">{_esc(heading)}</h3>')
             if block.get("subhead"):
                 out.append(f'<p class="turn__subhead">{_esc(block["subhead"])}</p>')
@@ -735,6 +749,52 @@ def _timeline_node(node, out):
     out.append("</li>")
 
 
+def _roadmap(block, out):
+    """The roadmap: a section per theme, then what is not being done.
+
+    An item is the capability matrix's own words with its public state as a word.
+    Only a shipped item carries its route, and the route is drawn exactly as the
+    matrix spells it — a template with braces stays a template, because a filled
+    one would be a value the page invented. No card id, no date and no count is
+    drawn here: the page's contract refuses all three.
+    """
+    for theme in block.get("themes") or []:
+        out.append('<section class="roadmap__theme" data-roadmap-theme="'
+                   + _esc(theme.get("key")) + '">')
+        out.append(f'<h2 class="roadmap__title">{_esc(theme.get("title"))}</h2>')
+        for paragraph in theme.get("paragraphs") or []:
+            out.append(f'<p class="roadmap__outcome">{_esc(paragraph)}</p>')
+        out.append('<ul class="roadmap__items">')
+        for item in theme.get("items") or []:
+            state = str(item.get("state") or "")
+            out.append('<li class="roadmap__item" data-roadmap-state="'
+                       + _esc(state) + '">')
+            out.append('<span class="roadmap__capability">'
+                       + _esc(item.get("capability")) + '</span>')
+            out.append(f'<span class="roadmap__state">{_esc(state)}</span>')
+            if state == "shipped" and item.get("route"):
+                route = item["route"]
+                out.append(f'<a class="roadmap__route" href="{_esc(route)}">'
+                           f'{_esc(route)}</a>')
+            if item.get("note"):
+                out.append('<span class="roadmap__note">'
+                           + _esc(item["note"]) + '</span>')
+            out.append("</li>")
+        out.append("</ul>")
+        out.append("</section>")
+    not_doing = block.get("not_doing") or []
+    if not_doing:
+        title = block.get("not_doing_title") or "Not doing"
+        out.append('<section class="roadmap__not-doing">')
+        out.append(f'<h2 class="roadmap__title">{_esc(title)}</h2>')
+        out.append('<dl class="roadmap__reasons">')
+        for entry in not_doing:
+            out.append(f'<dt>{_esc(entry.get("name"))}</dt>')
+            out.append(f'<dd>{_esc(entry.get("reason"))}</dd>')
+        out.append("</dl>")
+        out.append("</section>")
+
+
 def _timeline(block, out):
     """The patch ledger's page: one spine, three densities, no script required.
 
@@ -885,6 +945,7 @@ RENDERERS = {
     "turn": _turn,
     "comments": _comments,
     "timeline": _timeline,
+    "roadmap": _roadmap,
     "talents": _talents,
     "upload-form": _upload_form,
     "refusal": _refusal,
@@ -975,6 +1036,7 @@ def render(blocks, fragment=False, announce=False):
         '<a class="visually-hidden-focusable" href="#main">Skip to content</a>\n'
         '<a class="nav-link" href="/ask">Ask</a>\n'
         '<a class="nav-link" href="/search">Search</a>\n'
+        '<a class="nav-link" href="/roadmap">Roadmap</a>\n'
         "</nav>\n</header>\n",
         '<main class="page" id="main" tabindex="-1">\n',
         _render_block(page) + "\n" if page.get("heading") else "",

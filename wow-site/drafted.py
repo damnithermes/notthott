@@ -46,24 +46,28 @@ DETAIL_LIMIT = 600
 SITE = {
     "character_invalid": "A character is a lowercase first-last slug.",
     "guide_not_drafted":
-        "No drafted guide exists for this character on this host. The drafter "
-        "is a batch job, never a request: run `char_guide.py --char <slug>` "
-        "and serve the folder it writes.",
+        "No drafted guide exists for this character on this host. A guide is "
+        "drafted ahead of time as a batch job, and this page serves the folder "
+        "that job leaves behind.",
     "node_missing":
-        "This host has no `node`, and the leveling drafter runs its polestar "
-        "oracle through Node. No guide can be drafted here; the route to serve "
-        "is unreachable until Node is installed.",
+        "This host has no Node runtime, which the leveling drafter needs, so "
+        "no guide can be drafted here.",
     "polestar_missing":
-        "This host has no vendored polestar checkout "
-        "(wow-leveling/router/polestar/polestar, gitignored), so the leveling "
-        "drafter cannot run. No guide can be drafted here.",
+        "This host has no vendored polestar checkout, which the leveling "
+        "drafter runs against, so no guide can be drafted here.",
     "guide_unreadable":
-        "The drafted folder exists but its evidence.json or guides/ cannot be "
-        "read as the drafter's output, so this page will not present it.",
+        "The drafted folder exists but its evidence or guides cannot be read "
+        "as the drafter's output, so this page will not present it.",
     "guide_failed":
-        "The drafted folder records a failed draft (char_guide.py exited 4 on "
-        "its own validation), so it is not served as a guide.",
+        "The drafted folder records a failed draft, so it is not served as a "
+        "guide.",
 }
+
+# Codes whose detail names this host's files, folders or binaries: the
+# sentence above is the visitor's, and the drafter's diagnostic stays in the
+# process log. Only the request refusals above keep a detail.
+HOST_CODES = frozenset({"guide_not_drafted", "node_missing", "polestar_missing",
+                        "guide_unreadable", "guide_failed"})
 
 
 class Refusal(Exception):
@@ -75,8 +79,9 @@ class Refusal(Exception):
         self.detail = clip(detail)
 
     def block(self):
+        """The page's refusal: a sentence, and only a visitor's detail."""
         return {"code": self.code, "text": SITE.get(self.code, REFUSED_TEXT),
-                "detail": self.detail}
+                "detail": "" if self.code in HOST_CODES else self.detail}
 
 
 REFUSED_TEXT = "The drafted guide cannot be served by name."

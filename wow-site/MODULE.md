@@ -40,9 +40,22 @@ menu, as a form with a label and an answer region.
   keeps `.lastsynced` (the import) apart from `identity.lastUpdated` (the
   capture). It never writes a state folder; the importer in `wow-sync` is the
   only writer.
+- `absence.py` — the one vocabulary for a fact the site does not hold. Four
+  reason codes (`not_recorded`, `not_computed`, `no_data`, `not_applicable`)
+  and one phrase each; every renderer prints `absence.phrase(code)` and never
+  writes its own wording, and `quest.py` prints the same phrase so the CLI and
+  the page cannot drift. A fifth code is a decision, not a spelling.
 - `view.py` — `(schema_id, document)` → blocks. An unmapped schema id raises.
   The five `wow-auction-*` schemas are the planner's and the screens' own
   documents; the site draws them and recomputes nothing about a market.
+- `absence.py` — the words a page uses when a fact is absent. A fact column
+  names its absence (`type not recorded`, `no effect recorded`, and the end a
+  one-sided damage range does not carry); an optional detail keeps its blank
+  cell, so a vendor with no title line does not become a wall of placeholders.
+  The reward phrase is one constant with two callers — `view.py`'s reward table
+  and `quest.py`'s CLI — so the page cannot improve on the tool that answers the
+  same question. `site_gates.py` (`absence-contract`) holds the three cells and
+  the blank detail.
 - `render/html.py` — blocks → HTML. An unmapped block kind raises.
 - `server.py` — the only file that knows a URL, and the only file that runs the
   auction engines (`/plan`, `/flips`, `/flip-scan`, `/vendor-watch`). It passes
@@ -93,8 +106,11 @@ menu, as a form with a label and an answer region.
   once by `make_cast.py`; the templates are JSON beside it. A template declares
   the page facts it needs, so a comment can cite a drop NPC or a zone but cannot
   invent one, and `voice` narrows it to the commenter's class, level band and
-  faction so the line fits the person. A member under the page's level is not
-  drawn rather than being promoted. The block is appended by the server between
+  faction so the line fits the person. A template that names a container also
+  declares it and the bindings the sentence is true for; `data/world.json` owns
+  the era's containers and what each one accepts, so a soulbound item is never
+  placed in a guild bank tab or on a bank alt. A member under the page's level
+  is not drawn rather than being promoted. The block is appended by the server between
   the answer and the footer, never by `view.py`, and no tooltip, plan or `/ask`
   document can read it. `reply` and `report` are labels, not links: the site
   stores no visitor content.
@@ -201,7 +217,19 @@ menu, as a form with a label and an answer region.
   it, then the data gaps no row can carry from `content/gaps.toml`. A matrix it
   cannot read is a named notice, never an empty list, because an empty list of
   gaps reads as "there are none". `site_gates.py` (`gaps-page`) fails a page
-  that drops a row or softens one into a promise.
+  that drops a row or softens one into a promise, and
+  `site_gates.py` (`gaps-matrix-agreement`) holds a written section that names
+  a capability to the state its matrix row carries.
+- `/roadmap` — `server.roadmap_response()`. Where this is going, theme by theme:
+  a heading and the outcome the theme serves, then the items under it. The
+  themes, their order and Not doing are `docs/roadmap.md`; an item's words are
+  its capability-matrix cell and its state is the committed projection
+  `data/roadmap.json`, built by `testing/roadmap_snapshot.py`. A shipped item
+  carries its route; the page shows no card id, no date and no count. A snapshot
+  that is missing, unparseable or empty is a named 503, never an empty roadmap,
+  and a tree with no doc says the document is missing instead of inventing
+  headings. `site_gates.py` (`roadmap-page`) and `testing/roadmap_gate.py` hold
+  the two halves.
 - `CAPABILITIES.md` — every capability a visit can reach, with its schema id,
   route and honest status. `testing/capability_gate.py` is why it stays true.
 - `static/` — CSS and the hover tooltip. `chat.js` is the column's whole script
@@ -295,9 +323,19 @@ fixture, while capability coverage is a repository-level claim that spans
 modules and discovers `wow-*` directories at the root. Different input,
 different owner, one green line in CI.
 
+`testing/numbers_gate.py` owns the arithmetic. Every number a seeded page
+prints is frozen in a claim table with the SQL that produces it and the build it
+was measured on; the page must carry the pinned string, the recomputation must
+render the same bytes, a printed count must match the rows drawn under it, and a
+percentage or thousands-separated count that is neither claimed nor allowlisted
+with a reason turns the run red. `site_gates.py` runs its live half as the
+`numbers` case, so the renderer and its arithmetic fail together. The build is
+pinned, which makes a client bump a refusal here rather than a silent re-measure
+of old claims.
+
 ```bash
 python3 testing/capability_gate.py              # manifest rows → schema id + route
-python3 testing/capability_gate.py --self-test  # 7 planted defects must fail
+python3 testing/capability_gate.py --self-test  # 8 planted defects must fail
 ```
 
 `testing/portability.py` scans this directory like any pipeline module; the

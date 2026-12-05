@@ -118,6 +118,13 @@ because a gate that cannot be shown to fail guards nothing.
   schema id and a route that answers with it.
 - `testing/site_gates.py` — the site's contract: pages, search order, escaping,
   the upload's caps and refusal codes, and a byte-compared golden item page.
+- `testing/numbers_gate.py` — every number a seeded page prints recomputes from
+  the pinned build. A claim table carries each published string, the SQL that
+  produces it and the build; a page must print the pinned text and the
+  recomputation must render the same bytes, a printed count must match the rows
+  drawn under it, and a percentage or thousands-separated count that is neither
+  claimed nor allowlisted with a reason turns the run red. The build is pinned,
+  so a client bump fails here instead of quietly re-measuring old claims.
 - `testing/no_model_gate.py` — the claim every page repeats: no model and no
   outbound network at request time. It refuses a network or model import in the
   request path (`urllib.request`, `socket`, `http.client`, `openai`, …), a
@@ -141,6 +148,13 @@ because a gate that cannot be shown to fail guards nothing.
   and requires a red, pending, unstable, duplicate or moved head to refuse.
 - `testing/portability.py` — no literal home paths, no CRLF artifacts, no module
   reaching into a neighbour's `router/`.
+- `testing/refusal_census.py` — a route that refuses must be visible: every
+  refusal classified (a bare `/plan` or `/flips` must refuse
+  `settings_incomplete`), every stale age recomputed from the page's own
+  snapshot id against the documented bound, a `/roadmap` that may not advertise
+  a rotting route as shipped, and one `/gaps` line per stale dependency carrying
+  the live age and the refresh command. `--live` reads the running site;
+  `--monitor` is the same census as a check the owner can schedule.
 - `testing/serve_gate.py` — the process behind the reverse proxy: TCP_NODELAY, a
   listen backlog above five, an item page that does not start an interpreter per
   request, and a log line that names the visitor rather than the proxy.
