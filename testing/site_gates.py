@@ -135,11 +135,6 @@ What this refuses:
                      the page or its hover card, the page never carries both it
                      and "Source is unverified", and an aggregate-only item
                      keeps its own chip and notice unchanged
-  provenance-agreement a page cannot state a stamp and deny it: on every page
-                     whose own copy carries a snapshot, build or fetch stamp,
-                     no provenance detail on that page may say the same stamp
-                     is unrecorded — one fact, one answer, whichever reader drew
-                     it (t_b24bd066)
   receipt-line       the footer receipt is the committed projection, not a
                      hand-written mapping: receipts.py --check matches both
                      tables, every shipped page's receipt carries its entry
@@ -200,6 +195,12 @@ What this refuses:
                      empty screen says the filter found nothing
   vendor-watch-page  /vendor-watch draws the flips with the vendor source and
                      its own age; an undated price file is a named refusal
+  provenance-agreement a page cannot state a stamp and deny it: on every page
+                     whose own copy carries a snapshot, build or fetch stamp,
+                     no provenance detail on that page may say the same stamp
+                     is unrecorded, every auction screen repeats its snapshot
+                     stamp in a block chip, and one fact has one answer
+                     (t_b24bd066, t_f5a0901c)
   absence-phrases    a document's null is a phrase, never a number: the four
                      auction screens and the timeline name a missing count,
                      flag, ratio, age or version instead of printing 0,
@@ -8343,6 +8344,11 @@ CANARY_LABELS = (
     "absence-effect canary",
     "provenance-agreement canary",
     "provenance-stamp canary",
+    "provenance-chip canary",
+    "plan-schema canary",
+    "traceback canary",
+    "plan-no-write canary",
+    "screen-machine-mode canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -8695,6 +8701,7 @@ def case_provenance_agreement(ctx):
         copy = " ".join(_block_text(_page_copy(record["blocks"]))
                         for record in drawn)
         details = []
+        chip_details = []
         for record in drawn:
             for block in record["blocks"]:
                 if not isinstance(block, dict):
@@ -8702,6 +8709,7 @@ def case_provenance_agreement(ctx):
                 provenance = block.get("provenance") or {}
                 if provenance.get("detail"):
                     details.append(provenance["detail"])
+                    chip_details.append(provenance["detail"])
                 # The footer receipt repeats the page default's detail, so a
                 # stale receipt is the same contradiction by another name.
                 receipt = block.get("receipt") or {}
@@ -8711,13 +8719,26 @@ def case_provenance_agreement(ctx):
         chips += len(details)
         if auction_kind == "screen":
             auction_pages += 1
+            label = path + ("?report=1" if query_kind == "report" else "")
+            _fact, statement, _denial, chip_stamp = PROVENANCE_FACTS[0]
+            stated = {stamp for stamp in statement.findall(copy) if stamp}
             # A fixture that stopped carrying the stamp would let every check
             # below skip; the gate would be green and blind. Each auction
             # screen must still state the stamp its notice promised.
-            if not PROVENANCE_FACTS[0][1].search(copy):
+            if not stated:
                 _fail("provenance-agreement",
                       f"{path} states the snapshot its notice carries",
                       "the page carries no auction snapshot stamp")
+            # A page with every chip dropped passes the detail checks below
+            # vacuously — there is no detail to deny the stamp or contradict
+            # it — and the footer receipt survives the drop while quoting it.
+            # So the chip half must exist on its own, once per auction route.
+            if not any(stated.issubset(set(chip_stamp.findall(detail)))
+                       for detail in chip_details):
+                _fail("provenance-agreement",
+                      f"{label} repeats the snapshot stamp in a block chip "
+                      f"({', '.join(sorted(stated))})",
+                      "; ".join(chip_details) or "no block carried a provenance chip")
         for fact, statement, denial, chip_stamp in PROVENANCE_FACTS:
             stamps = {stamp for stamp in statement.findall(copy) if stamp}
             if not stamps:
@@ -10462,12 +10483,21 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("provenance-stamp canary", code, output,
                                "provenance-agreement")
 
-    if tuple(canaries) != CANARY_LABELS:
-        print("FAIL self-test: planted canaries do not match CANARY_LABELS")
-        print(f"  executed: {canaries}")
-        print(f"  declared: {list(CANARY_LABELS)}")
-        failures += 1
-
+        # Every chip dropped from an auction page. "No chip denies the stamp"
+        # and "every chip agrees" both pass vacuously on a page that draws no
+        # chip, and the footer receipt survives the drop while quoting the
+        # stamp, so the per-route chip requirement is what catches this.
+        module_copy = tmp / "module-auctionnochip"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    if schema_id != "item-tooltip":\n',
+               '    if schema_id != "item-tooltip" and not schema_id.startswith("wow-auction-"):\n')
+        code, output = _run_child(module_copy, fixture, "provenance-agreement")
+        failures += expect_red("provenance-chip canary", code, output,
+                               "provenance-agreement")
+        if "repeats the snapshot stamp in a block chip" not in output:
+            failures += 1
+            print("FAIL provenance-chip canary: the case did not name the missing chip")
         # 12. Drop the plan schema from the map: /plan must stop rendering and
         # the case must go red. This is the "unmapped schema id" defect — the
         # page cannot fall back to a raw JSON dump or a generic block.
@@ -10501,15 +10531,27 @@ def self_test(module_dir, fixture, character_fixture=None):
 
         # 16. Drop the machine mode from the dispatch: every screen beyond the
         # plan must go red, because a text-mode engine answers something that
-        # is not the screen's schema.
+        # is not the screen's schema. The dispatch grew a `json_mode` switch
+        # (#82), so the plant closes that branch instead of editing a literal
+        # that no longer exists.
         module_copy = tmp / "module-nojson"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "server.py",
-               '    command = [sys.executable, str(Path(auction.scripts) / script), "--json"]',
-               '    command = [sys.executable, str(Path(auction.scripts) / script), ""]')
+               '        command.append("--json")\n',
+               '        pass\n')
         code, output = _run_child(module_copy, fixture, "flip-scan-page")
         failures += expect_red("screen-machine-mode canary", code, output,
                                 "flip-scan-page")
+
+    # The declared list is the doc contract's count, so compare after every
+    # plant has run. It sat before the plants above once, which silently made
+    # them conditional on the comparison failing: they executed only when the
+    # list was already wrong.
+    if tuple(canaries) != CANARY_LABELS:
+        print("FAIL self-test: planted canaries do not match CANARY_LABELS")
+        print(f"  executed: {canaries}")
+        print(f"  declared: {list(CANARY_LABELS)}")
+        failures += 1
 
     if failures:
         print(f"FAIL self-test: {failures} canary/canaries not caught")
