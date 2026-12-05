@@ -571,10 +571,77 @@ def item_sources(kb_conn, item_id, read_conn=None):
         entries.append(entry)
     if read_conn is None:
         return entries
+    # A quest row's `zone` is the quest's QuestSort, not a place: on 619 live
+    # reward rows it is a category ("Seasonal", "Warrior", "Ahn'Qiraj War").
+    # The place is the quest's own turn-in column, so the row carries both and
+    # the view labels each with its own word.
+    places = _quest_places(read_conn, [entry["source_id"] for entry in entries
+                                       if entry.get("kind") == "quest"])
+    for entry in entries:
+        if entry.get("kind") == "quest":
+            entry["place"], entry["category"] = places.get(
+                entry.get("source_id"), (None, None))
     overlay = _overlay_sources(read_conn, item_id)
     if not overlay:
         return entries
     return sorted(entries + overlay, key=_source_order)
+
+
+def zones(read_conn):
+    """The zone vocabulary: every area name this build's map tables provide.
+
+    A quest's `zone` column is a QuestSort — an area name for most quests and a
+    category ("Legendary", "Warlock", "Seasonal") for 983 of 4,243 live rows —
+    so a string is a place only when this list says so. None when the model has
+    no `r_zones`, or carries it empty: a KB fixture built without the map tables
+    names no zones, and the page then keeps the pre-vocabulary reading (the
+    column's own word) instead of answering "no place" to every quest.
+    """
+    try:
+        names = {row[0] for row in read_conn.execute("SELECT name FROM r_zones")}
+    except sqlite3.Error:
+        return None
+    return names or None
+
+
+def place_and_category(zone_value, start_where, end_where, zone_names):
+    """(place, category): which word is a where, and which is its own label.
+
+    One rule, two callers (the quest page and the item page's "Rewarded by"
+    table), so they cannot drift. `zone_value` is the quest's QuestSort: when it
+    is an area of this build it is the place, because the page has always drawn
+    it and it is the more specific of the two — 1,056 live quests sit in a
+    sub-area ("Northshire Valley") of their turn-in zone ("Elwynn Forest"). When
+    it is not an area it is a category, and the place is the KB's own turn-in or
+    pickup column, which carries an area and nothing else.
+    """
+    if zone_names is None:
+        # A build with no map tables names no zones, so nothing here can be
+        # proved a category. Keep the column's own word where it has always been
+        # drawn rather than blank every quest; no Category label appears.
+        return (zone_value or None), None
+    if zone_value and zone_value in zone_names:
+        return zone_value, None
+    for candidate in (end_where, start_where):
+        if candidate and candidate in zone_names:
+            return candidate, (zone_value or None)
+    return None, (zone_value or None)
+
+
+def _quest_places(read_conn, quest_ids):
+    """id -> (place, category) for the quests an item page names as sources."""
+    wanted = sorted({int(ident) for ident in quest_ids if ident})
+    if not wanted:
+        return {}
+    zone_names = zones(read_conn)
+    marks = ",".join("?" * len(wanted))
+    found = {}
+    for row in read_conn.execute(
+            f"SELECT id, zone, start_where, end_where FROM r_quests "
+            f"WHERE id IN ({marks})", wanted):
+        found[row["id"]] = place_and_category(
+            row["zone"], row["start_where"], row["end_where"], zone_names)
+    return found
 
 
 NPC_COLUMNS = (

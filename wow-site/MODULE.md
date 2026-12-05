@@ -174,7 +174,7 @@ menu, as a form with a label and an answer region.
   `/ask?q=what next at 43` and `/plan/leveling?level=43` are one document served
   through two doors. A line that matches nothing, fits two intents, or omits a
   slot its route takes is the `ask-menu` document — the only page `/ask` draws,
-  and three states drawn apart: the menu is the manifest's shipped answers, a
+  and three states drawn apart: the menu is the manifest's routed answers, a
   tie is its candidates plus the search that turns a name into an id, and a
   missing field is that field with the form carrying `intent` and `slots` so the
   next line completes the question. That page is the form a visitor types
@@ -189,7 +189,9 @@ menu, as a form with a label and an answer region.
   `/notthott`, upload the SavedVariables file — copied into `view.py` because
   the boundary forbids reading a neighbour's `router/` on a request.
   `site_gates.py` (`ask-addon`) holds the copy to the README's facts and their
-  order, so the page cannot drift from the procedure it names.
+  order, so the page cannot drift from the procedure it names. The prose around
+  the steps — what the addon is, and why read-only matters — is
+  `content/addon.toml`, shown verbatim.
 - `/about` — `server.about_response()`. Who runs this and why: the operator's
   own words from `content/about.toml`, shown verbatim, beside the armory's
   full-body render. The portrait is the cropped cache the armory sync writes
@@ -206,6 +208,14 @@ menu, as a form with a label and an answer region.
   names the file or the gate beside it; `site_gates.py` (`how-page`) fails the
   page when a repository path it names is not in the checkout. The page links
   `/gaps`, and it answers with both databases absent.
+- **The owner's four blurbs.** The refusal paragraph under the ask menu's
+  no-single-answer states, the upload privacy note, the addon's read-only
+  rationale and the market screens' thin-book note are `content/refusals.toml`,
+  `content/upload.toml`, `content/addon.toml` and `content/market.toml`, read by
+  `view.py` and shown verbatim on generated pages the way `/about` shows its own
+  file. `site_gates.py` (`voice-copy`) fails a page whose words drift from the
+  file, and its `--self-test` answers one of them from Python to prove the case
+  bites.
 - `/gaps` — `server.gaps_response()`. What this site cannot answer, and why:
   `view.gaps_page()` reads this directory's `CAPABILITIES.md` when the page is
   drawn and draws every `not-yet` row with its reason and the card that builds
@@ -339,7 +349,7 @@ of old claims.
 
 ```bash
 python3 testing/capability_gate.py              # manifest rows → schema id + route
-python3 testing/capability_gate.py --self-test  # 8 planted defects must fail
+python3 testing/capability_gate.py --self-test  # 9 planted defects must fail
 ```
 
 `testing/portability.py` scans this directory like any pipeline module; the

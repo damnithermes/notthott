@@ -78,7 +78,7 @@ dropping the row from parity. The page must not print a number it cannot prove.
 
 | Wowhead block | we show | gap | source |
 |---|---|---|---|
-| level, requires level, side, zone | yes | — | KB |
+| level, requires level, side, zone (the place: `end_where`/`start_where` where the QuestSort `zone` is a category), quest category | yes | — | KB |
 | start/end NPC, chain (Requires / Unlocks) | yes, and richer | — | KB |
 | objective text | yes | — | KB |
 | **description** (flavour) | **yes** — when the client cache has one (2,740 of 2,966 quests) | — | client quest cache `quests.enUS.json` (CC BY 4.0), mined into `quest-facts.json` |
