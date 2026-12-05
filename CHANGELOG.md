@@ -26,6 +26,20 @@ that made this tree public at all.
   that will not hold it, assumes transfer for a soulbound item, or can never be
   satisfied by a real item; its sweep reads every named fixture item plus one
   page per binding the fixture lacks. Found by `t_49648f9f`.
+- **The census: one implementation, two entry points.** `testing/census.py`
+  imports the checks the gates already own (`site_gates`, `numbers_gate`,
+  `issue_links`, `link_gate`, `refusal_census`, `data_census`) instead of
+  copying a rule. `--tree` runs the deterministic half; `--live URL` reads the
+  running site. It files one issue per fingerprint
+  (`sha256(check + "\x00" + subject)[:16]`, never the message text), closes an
+  issue only after the fingerprint is absent from two consecutive healthy runs,
+  and creates at most three cards a day with `--idempotency-key census:<fp>`.
+  An unreachable site is one finding, suppresses every live check and disables
+  closing. `link_gate` failures now carry a `.subject` so the fingerprint is
+  never parsed back out of prose, and its probes accept the LAN host the
+  operator serves. The hourly no-agent job runs
+  `~/.hermes/scripts/notthott_census.py`, whose only job is to call the census:
+  the URL and the policy live in `testing/census.toml`.
 
 - **A map that does not cover the build says so.** `testing/mapping_gate.py`
   sweeps every fixed table a renderer looks a datum up in — item quality, source
