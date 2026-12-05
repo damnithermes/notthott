@@ -266,4 +266,7 @@ The changelog half of the same problem is `changelog.d/`: one fragment per
 change, folded into `CHANGELOG.md` at release by `python3 testing/changelog.py
 --write`. `--check` parses every fragment and requires the assembled file to
 keep its `## [Unreleased]` section; `docs_gate.py` imports that parser instead of
-restating the heading set.
+restating the heading set. A branch cut before the convention runs
+`python3 testing/changelog.py --extract` on itself: it moves that branch's
+Unreleased entries into a fragment and restores `CHANGELOG.md` to the merge base,
+which turns the conflict into a clean merge in one command.
