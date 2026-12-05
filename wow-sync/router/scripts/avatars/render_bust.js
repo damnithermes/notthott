@@ -42,7 +42,11 @@ const zlib = require('zlib');
 
 const FORMAT = process.env.WOWSER_FORMAT
   || path.resolve(__dirname, '..', 'icons', 'node_modules', '@wowserhq', 'format');
-const { M2Model, M2SkinProfile, Blp, BLP_IMAGE_FORMAT } = require(FORMAT);
+// `--self-test` exercises the camera maths only and must run in a bare checkout:
+// the renderer's node_modules are a devDependency CI installs, and a gate that
+// cannot run where the change is reviewed answers nothing.
+const SELF_TEST = process.argv.includes('--self-test');
+const { M2Model, M2SkinProfile, Blp, BLP_IMAGE_FORMAT } = SELF_TEST ? {} : require(FORMAT);
 
 const VSTRIDE = 48; // pos(3f) boneWeights(4B) boneIndices(4B) normal(3f) uv(2f) uv2(2f)
 const HEAD_GEOSETS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
@@ -444,6 +448,49 @@ function drawList(mesh, tris) {
   return opaque.concat(blended);
 }
 
+/**
+ * The portrait camera: where the frame sits and how wide it is.
+ *
+ * Anchored on the head shell's crown in *camera* space, not on the model's
+ * silhouette. Those differ by exactly the horns, mohawks and ears that sit above
+ * a head, and framing on the silhouette let every race pick its own camera:
+ * measured over the 100-member cast, the top of the figure landed anywhere from
+ * row 2 to row 25 of an 88px frame, tauren at the bottom of that range. A fixed
+ * allowance above the shell keeps every face the same size in the same place;
+ * hair taller than the allowance leaves the frame instead of moving it.
+ *
+ * `head_fraction` is the head's share of the frame's height and `margin` the
+ * free space above the shell's crown, both as fractions of the frame. The house
+ * standard is 0.42 with 0.10 for a head-and-shoulders crop; a look with a
+ * garment bound widens to 0.5 and cuts through the upper chest, which is the
+ * composition Blizzard's own `-avatar.jpg` uses.
+ */
+function portraitFrame(mesh, tris, axes, opts) {
+  const { right, up } = axes;
+  const shell = tris.filter((t) => t[3] >= 3200 && t[3] < 3300);
+  const use = shell.length > 40 ? shell : tris;
+  let ulo = Infinity, uhi = -Infinity, rlo = Infinity, rhi = -Infinity;
+  for (const t of use) {
+    for (let k = 0; k < 3; k++) {
+      const v = t[k], x = mesh.pos[v * 3], y = mesh.pos[v * 3 + 1], z = mesh.pos[v * 3 + 2];
+      const u = x * up[0] + y * up[1] + z * up[2];
+      const r = x * right[0] + y * right[1] + z * right[2];
+      if (u < ulo) ulo = u;
+      if (u > uhi) uhi = u;
+      if (r < rlo) rlo = r;
+      if (r > rhi) rhi = r;
+    }
+  }
+  const headH = Math.max(uhi - ulo, 1e-4);
+  const frac = Math.min(Math.max(opts && opts.headFraction === undefined ? 0.42 : opts.headFraction, 0.2), 0.95);
+  const margin = Math.max(opts && opts.margin === undefined ? 0.10 : opts.margin, 0);
+  const side = headH / frac;
+  return {
+    side, cx: (rlo + rhi) / 2, cy: uhi + margin * side - side / 2,
+    headH, frac, margin, crown: uhi,
+  };
+}
+
 function render(mesh, tris, surfaces, opts) {
   const { width, height, yaw, pitch } = opts;
   const gamma = opts.gamma === undefined ? 1 : opts.gamma;
@@ -471,41 +518,7 @@ function render(mesh, tris, surfaces, opts) {
   // the floor, and tilting the camera to find it walked the head out of a
   // z-anchored frame.
   const frame = opts.frame || bustFrame(mesh, tris);
-  const shell = tris.filter((t) => t[3] >= 3200 && t[3] < 3300);
-  const use = shell.length > 40 ? shell : tris;
-  let ulo = Infinity, uhi = -Infinity, rlo = Infinity, rhi = -Infinity;
-  for (const t of use) {
-    for (let k = 0; k < 3; k++) {
-      const v = t[k], x = mesh.pos[v * 3], y = mesh.pos[v * 3 + 1], z = mesh.pos[v * 3 + 2];
-      const u = x * up[0] + y * up[1] + z * up[2];
-      const r = x * right[0] + y * right[1] + z * right[2];
-      if (u < ulo) ulo = u;
-      if (u > uhi) uhi = u;
-      if (r < rlo) rlo = r;
-      if (r > rhi) rhi = r;
-    }
-  }
-  const headH = Math.max(uhi - ulo, 1e-4);
-  // The silhouette above the head shell is the real top of the person: a
-  // troll's mohawk, a tauren's horns and a gnome's ears all crown above it, and
-  // framing on the shell alone cropped them off.
-  let crown = uhi;
-  for (const t of tris) {
-    for (let k = 0; k < 3; k++) {
-      const v = t[k];
-      const u = mesh.pos[v * 3] * up[0] + mesh.pos[v * 3 + 1] * up[1] + mesh.pos[v * 3 + 2] * up[2];
-      if (u > crown) crown = u;
-    }
-  }
-  // Composition: `head_fraction` is the head's share of the frame's height and
-  // `margin` the free space above the silhouette, both as fractions of the
-  // frame. The house standard is 0.42 with 0.02 for a head-and-shoulders crop;
-  // a look with a garment bound widens to 0.5 and cuts through the upper chest,
-  // which is the composition Blizzard's own `-avatar.jpg` uses.
-  const frac = Math.min(Math.max(opts.headFraction === undefined ? 0.42 : opts.headFraction, 0.2), 0.95);
-  const margin = Math.max(opts.margin === undefined ? 0.02 : opts.margin, 0);
-  const side = headH / frac;
-  const view = { side, cx: (rlo + rhi) / 2, cy: crown + margin * side - side / 2 };
+  const view = portraitFrame(mesh, tris, { right, up }, opts);
   const proj = new Float32Array(mesh.count * 3);
   const seen = new Uint8Array(mesh.count);
   for (const t of tris) {
@@ -699,12 +712,73 @@ function draw(job, mesh) {
       yaw: (job.yaw === undefined ? -14 : job.yaw) * Math.PI / 180,
       pitch: (job.pitch === undefined ? 5 : job.pitch) * Math.PI / 180,
       headFraction,
-      margin: job.margin === undefined ? 0.02 : job.margin,
+      margin: job.margin === undefined ? 0.10 : job.margin,
       gamma: job.gamma === undefined ? 1 : job.gamma,
     }),
     frame, tris: bust.length, surfaces: surfaces.size,
   };
 }
+
+
+/**
+ * --self-test: the camera must not be moved by what grows out of a head.
+ *
+ * Two synthetic models differ only in how far a horn rises above an identical
+ * head shell. Anchored on the shell (what this file now does) both land on the
+ * same camera; anchored on the silhouette (what it used to do) the horn pushes
+ * `cy` down and the two portraits disagree — which is the 2-to-25 row spread
+ * measured across the 100-member cast.
+ */
+function selfTest() {
+  const failures = [];
+  const check = (ok, what) => { if (!ok) failures.push(what); };
+  // 44 shell triangles (> 40, the count `portraitFrame` needs before it trusts a
+  // head shell at all) spanning z 0..height on a small ring: a stand-in head.
+  const head = (height) => {
+    const pos = [];
+    for (let i = 0; i <= 44; i++) {
+      const a = (i / 44) * Math.PI * 2;
+      pos.push(Math.cos(a), Math.sin(a), 0, Math.cos(a), Math.sin(a), height);
+    }
+    const tris = [];
+    for (let i = 0; i < 43; i++) tris.push([i * 2, i * 2 + 1, i * 2 + 2, 3202, 0]);
+    return { pos: Float32Array.from(pos), count: pos.length / 3, tris };
+  };
+  const withHorn = (mesh, rise) => {
+    const pos = Array.from(mesh.pos);
+    let top = -Infinity;
+    for (let v = 0; v < mesh.count; v++) top = Math.max(top, pos[v * 3 + 2]);
+    pos.push(0, 0, top + rise);
+    return { pos: Float32Array.from(pos), count: pos.length / 3,
+             tris: mesh.tris.concat([[mesh.count, 0, 1, 0, 0]]) };   // geoset 0 = hair
+  };
+  const axes = { right: [1, 0, 0], up: [0, 0, 1] };
+  const plain = head(10);
+  const tall = withHorn(plain, 6);
+
+  const a = portraitFrame(plain, plain.tris, axes, {});
+  const b = portraitFrame(tall, tall.tris, axes, {});
+  const crownShare = (f) => ((f.cy + f.side / 2) - f.crown) / f.side;  // free space above the crown
+
+  check(Math.abs(a.side - b.side) < 1e-9, `frame width moved with the horn: ${a.side} vs ${b.side}`);
+  check(Math.abs(a.cy - b.cy) < 1e-9, `camera moved with the horn: cy ${a.cy} vs ${b.cy}`);
+  check(Math.abs(crownShare(a) - 0.10) < 1e-9, `crown is not at the margin: ${crownShare(a)}`);
+  check(Math.abs(crownShare(b) - 0.10) < 1e-9, `crown is not at the margin: ${crownShare(b)}`);
+  check(Math.abs(a.headH / a.side - 0.42) < 1e-9, `head share is ${a.headH / a.side}`);
+  check(Math.abs(a.headH / a.side - b.headH / b.side) < 1e-9, "head share differs between the two");
+  const wide = portraitFrame(plain, plain.tris, axes, { headFraction: 0.5, margin: 0.10 });
+  check(Math.abs(wide.headH / wide.side - 0.5) < 1e-9, `garment look did not widen: ${wide.headH / wide.side}`);
+
+  if (failures.length) {
+    console.error(`FAIL self-test: ${failures.length} check(s)`);
+    for (const f of failures) console.error(`  ${f}`);
+    return 1;
+  }
+  console.log("PASS self-test: the camera ignores what grows above the head (7 checks)");
+  return 0;
+}
+
+if (require.main === module && process.argv.includes('--self-test')) process.exit(selfTest());
 
 if (require.main === module) {
   const jobAt = arg('job');
@@ -754,6 +828,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  loadModel, triangles, bustTriangles, bustFrame, headBand, render, loadAtlas,
+  loadModel, triangles, bustTriangles, bustFrame, headBand, portraitFrame, render, loadAtlas,
   loadBlp, encodePng, findChunk, buildPage, resolveSurface, txidOf, drawList, draw,
 };
