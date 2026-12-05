@@ -259,6 +259,39 @@ def set_response(set_id, read_db, kb_db):
     return _html(HTTPStatus.OK, _render("set-page", document))
 
 
+def spell_response(spell_id, read_db, kb_db):
+    """`/spell/{id}`: what the spell does, the effects it records, what grants it.
+
+    An id with no spell row is a 404 that says which spell is absent, with the
+    search field as the next step; a spell with no effect rows is the page, with
+    the absence named. The rows are the KB's own `db2_*` tables; nothing here
+    computes damage from an effect coefficient.
+    """
+    if _missing(read_db, kb_db):
+        return unavailable_response("database")
+    with closing(search.connect(read_db)) as read_conn, \
+            closing(search.connect(kb_db)) as kb_conn:
+        spell = search.spell(kb_conn, spell_id)
+        counts = search.counts(read_conn)
+        built_at = search.built_at(read_conn)
+        document = None
+        if spell is not None:
+            document = {
+                "spell": spell,
+                "effects": search.spell_effects(kb_conn, spell_id),
+                "grants": search.spell_grants(kb_conn, spell_id),
+                "counts": counts,
+                "built_at": built_at,
+            }
+    if document is None:
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "spell", "id": spell_id,
+                                  "counts": counts, "built_at": built_at}),
+        )
+    return _html(HTTPStatus.OK, _render("spell-page", document))
+
+
 def npc_response(npc_id, read_db, kb_db):
     """`/npc/{id}`: identity, loot, vendor stock and quests for one creature.
 
@@ -1431,6 +1464,24 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
             set_id = _parse_id(parts[1])
             if set_id is not None:
                 return set_response(set_id, read_db, kb_db)
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "page", "id": None,
+                                  "counts": {}, "built_at": ""}),
+        )
+    if path == "/spell" or path == "/spell/":
+        # A spell: what it does, the effects it records and what grants it.
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "spell", "id": None,
+                                  "counts": {}, "built_at": ""}),
+        )
+    if path.startswith("/spell/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 2:
+            spell_id = _parse_id(parts[1])
+            if spell_id is not None:
+                return spell_response(spell_id, read_db, kb_db)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "page", "id": None,

@@ -80,7 +80,8 @@ PROBES = {"id": "868", "q": "thunder", "slug": "ada-lovelace",
 # domain: item 868 and quest 868 are both in the fixture, but no fixture NPC has
 # id 868. A route family that needs its own probe names it here, so the manifest
 # can keep printing the real route (`/npc/{id}`) instead of a private spelling.
-ROUTE_PROBES = {"/npc/": {"id": "5827"}, "/set/": {"id": "1"}}
+ROUTE_PROBES = {"/npc/": {"id": "5827"}, "/set/": {"id": "1"},
+                "/spell/": {"id": "1022"}}
 
 
 # ---------------------------------------------------------------- parsing

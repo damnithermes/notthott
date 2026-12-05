@@ -767,3 +767,96 @@ def item_set_spells(kb_conn, set_id):
             "spell_row": (bool(row["spell_row_name"]) if joined else None),
         })
     return bonuses
+
+
+SPELL_COLUMNS = ("spell_id", "name", "subtext", "description", "duration_ms",
+                 "cooldown_ms", "base_level", "max_level", "category_id",
+                 "category_name", "dispel", "mechanic")
+
+
+def spell(kb_conn, spell_id):
+    """One named spell row, or None when no spell carries that id.
+
+    A row with no name is not a page — the heading would be empty — and the
+    same rule already keeps nameless items, NPCs and sets off their pages. A KB
+    with no `db2_spells` table raises, which the router answers as
+    `unavailable`: an absent table is a database that cannot be read, not an
+    unknown spell.
+    """
+    row = kb_conn.execute(
+        "SELECT " + ", ".join(SPELL_COLUMNS) + " FROM db2_spells "
+        "WHERE spell_id = ? AND name IS NOT NULL AND name <> ''",
+        (str(spell_id),),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def _effect_item_id(raw):
+    """The item an effect names, or None for the table's `0`/empty marker."""
+    try:
+        ident = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return ident or None
+
+
+def spell_effects(kb_conn, spell_id):
+    """A spell's effect rows, in effect-index order, with their item resolved.
+
+    The rows are read as the table stores them, so a `radius` column the export
+    gains prints without a code change here. `item` is the `items` row an
+    effect names, and `item_row` is False when the KB holds none: the page
+    prints the id rather than dropping the effect, because a silent gap reads
+    as a spell with fewer effects than the table records.
+
+    `db2_spell_effects` names its order ambiguously (one spell has 30 rows), so
+    the order is index, then type, then the stored index string — deterministic
+    and independent of insertion.
+    """
+    rows = [dict(row) for row in kb_conn.execute(
+        "SELECT * FROM db2_spell_effects WHERE spell_id = ? "
+        "ORDER BY CAST(effect_index AS INTEGER), CAST(effect_type AS INTEGER), "
+        "effect_index",
+        (str(spell_id),),
+    )]
+    ids = [ident for ident in (_effect_item_id(row.get("effect_item_id"))
+                               for row in rows) if ident]
+    items = {}
+    if ids:
+        placeholders = ", ".join("?" for _ in ids)
+        for row in kb_conn.execute(
+            "SELECT " + ", ".join(PIECE_COLUMNS) + " FROM items "
+            "WHERE id IN (" + placeholders + ")", ids
+        ):
+            items[row["id"]] = dict(row)
+    for row in rows:
+        ident = _effect_item_id(row.get("effect_item_id"))
+        row["item"] = (items.get(ident) or
+                       ({"id": ident, "name": None, "quality": None,
+                         "quality_name": None, "item_level": None, "slot": None}
+                        if ident else None))
+        row["item_row"] = bool(ident and ident in items)
+    return rows
+
+
+def spell_grants(kb_conn, spell_id):
+    """The item-set bonus rows that name this spell, ordered by threshold.
+
+    `None` when the KB has no `db2_item_set_spells` table at all, because "no
+    set names this spell" and "this database cannot tell" are different
+    answers. The set's name comes from `db2_item_sets`; a threshold whose set
+    row is missing still prints, by id, rather than disappearing.
+    """
+    try:
+        rows = kb_conn.execute(
+            "SELECT t.set_id AS set_id, t.threshold AS threshold, "
+            "s.name AS set_name FROM db2_item_set_spells AS t "
+            "LEFT JOIN db2_item_sets AS s ON s.set_id = t.set_id "
+            "WHERE t.spell_id = ? "
+            "ORDER BY CAST(t.threshold AS INTEGER), CAST(t.set_id AS INTEGER), "
+            "t.set_id",
+            (str(spell_id),),
+        ).fetchall()
+    except sqlite3.Error:
+        return None
+    return [dict(row) for row in rows]

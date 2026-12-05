@@ -47,6 +47,7 @@ cannot draw.
 | item detail | `/item/{id}` | `item-page` | `wow-chat` | `item-868.html` |
 | item hover card | `/item/{id}/tooltip` | `item-tooltip` | `wow-chat` | — |
 | item set detail | `/set/{id}` | `set-page` | `wow-chat` | `set-1.html` |
+| spell detail | `/spell/{id}` | `spell-page` | `wow-chat` | `spell-1022.html` |
 | quest detail | `/quest/{id}` | `quest-page` | `wow-chat` | — |
 | NPC detail | `/npc/{id}` | `npc-page` | `wow-chat` | — |
 | leveling chain | `/plan/leveling?level={level}` | `leveling-plan` | `wow-leveling` | `leveling-48-alliance.html` |

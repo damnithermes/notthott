@@ -36,6 +36,7 @@ Columns:
 | item detail — stats, drops, vendors, quests, crafted | wow-chat | `wow-chat/search.py` item() and item_sources() over wow_forever.db plus the read model's `item_source_overlay` (the quest-only drops the KB's upstream builder discards, from the pinned polestar dataset, labelled on the page with its version and file hash), plus `wow-chat/clientdata.py` running `wow-sync/router/scripts/client_items.py` for the client's own quality, item level, vendor price and icon | `item-page` | `/item/{id}` | shipped |
 | item hover card | wow-chat | `wow-chat/view.py` item_tooltip() over the same item document | `item-tooltip` | `/item/{id}/tooltip` | shipped |
 | an item set — its pieces and what wearing 2/4/6 unlocks | wow-chat | `wow-chat/search.py` item_set(), item_set_pieces() and item_set_spells(): the set row and its thresholds are `db2_item_sets` / `db2_item_set_spells`, the pieces join the set's `item_ids_json` to `items`, and `db2_spells` answers only whether a bonus has a spell row | `set-page` | `/set/{id}` | shipped |
+| a spell — what it does, its ranks, what grants it | wow-chat | `wow-chat/search.py` spell(), spell_effects() and spell_grants(): the row and its effects are `db2_spells` / `db2_spell_effects`, an effect that names an item joins `items`, and `db2_item_set_spells` names the sets whose bonuses grant the spell | `spell-page` | `/spell/{id}` | shipped |
 | repair cost on an item (what a vendor charges to repair it) | wow-chat | — the client's `DurabilityCosts` and `DurabilityQuality` export cleanly, but build 1.60.1.71139 carries no per-item max durability, so the cost cannot be computed yet | — | — | not-yet t_771213be |
 | quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain | wow-chat | `wow-chat/quest.py` answer() over wow_read.db; `wow-sync/router/scripts/wow_read_build.py` adds objectives, required items, the experience and reputation the quest pays, and the chain from the campaign merge; `wow-sync/router/scripts/quest_client_facts.py` mines the client quest cache for the description, completion text, flags and provided items | `quest-page` | `/quest/{id}` | shipped |
 | quest objectives with their sources — where each item an objective asks for drops, who sells it, or what makes it | wow-chat | `wow-chat/quest_sources.py` answer() joins `r_quest_objectives` to `item_sources`: the read model names the objective and the NPC it is handed to, the KB names the drop, vendor, quest, object, container or craft; CLI-first with no route, because the quest page draws the objectives and not their sources | `quest-objectives-sources/1` | — | shipped |
@@ -185,6 +186,13 @@ roadmap.
 - The flip scan's floor (five listings, cheapest at most 60% of the median, 1g
   net after the cut) is printed on the page beside the matches. An empty screen
   says the filter found nothing, not that the book holds no mispricing.
+- A spell page prints the effect rows as `db2_spell_effects` records them —
+  effect index, type, base points and the item an effect names — and never turns
+  a coefficient into damage. The table carries no radius column in this build,
+  so the page's Radius column appears only when one does, and a spell with no
+  effect rows says so instead of drawing an empty table. "What grants it" is the
+  `db2_item_set_spells` rows that name the spell: this build's `db2_talents`
+  export carries no spell ids, so a talent is not a grant the page can claim.
 - Vendor prices are dated, never aged by the page. The production source is the
   TSM SavedVariables, whose mtime is the observation; `--vendor-json` (or
   `$WOW_AUCTION_VENDOR_JSON`) names a dated price file instead, and a file with

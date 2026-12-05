@@ -120,6 +120,10 @@ INTENTS = (
            capability="an item set — its pieces and what wearing 2/4/6 unlocks",
            route="/set/{id}", slots=("id",), kind="query",
            examples=("set 1", "item set 1", "what does set 1 unlock")),
+    Intent(name="spell",
+           capability="a spell — what it does, its ranks, what grants it",
+           route="/spell/{id}", slots=("id",), kind="query",
+           examples=("spell 1022", "spell #1022", "what does spell 1022 do")),
     Intent(name="quest", capability="quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
            route="/quest/{id}", slots=("id",), kind="query",
            examples=("quest 3371", "show quest 3371")),
@@ -291,6 +295,13 @@ RULES = (
     _rule("item_set", r"\b(?:item\s+)?set\s+(?:id\s*|#)(?P<id>\d{1,7})\b", 66),
     _rule("item_set", r"\bwhat\s+does\s+(?:the\s+)?(?:item\s+)?set\s*:?\s*"
                       r"(?:id\s*|#)?(?P<id>\d{1,7})\s+(?:unlock|do)\b", 66),
+    # A spell is the set rule's sibling: anchored on `spell` as a noun so
+    # "spell it out" never becomes a page, and the id is the whole request.
+    _rule("spell", r"^(?:show\s+|tell\s+me\s+about\s+)?(?:the\s+)?spell\s*:?\s*"
+                   r"(?:id\s*|#)?(?P<id>\d{1,7})$", 66),
+    _rule("spell", r"\bspell\s+(?:id\s*|#)(?P<id>\d{1,7})\b", 66),
+    _rule("spell", r"\bwhat\s+does\s+(?:the\s+)?spell\s*:?\s*"
+                   r"(?:id\s*|#)?(?P<id>\d{1,7})\s+do\b", 66),
     _rule("flip_scan", r"\bflip[\s-]*scan\b", 80),
     _rule("flip_scan", r"\bscan\s+(?:the\s+)?(?:auction|book|market|house|listings?)\b", 80),
     _rule("flip_scan", r"\b(?:mispriced|underpriced|dislocated)\b", 80),

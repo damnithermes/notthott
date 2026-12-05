@@ -86,6 +86,12 @@ CREATE TABLE db2_spells (spell_id TEXT, name TEXT, subtext TEXT, description TEX
         duration_ms TEXT, cooldown_ms TEXT, base_level TEXT, max_level TEXT,
         category_id TEXT, category_name TEXT, dispel TEXT, mechanic TEXT,
         source TEXT, build TEXT, generated_at TEXT);
+-- The spell page's effect rows, in the KB's own shape: every column is text,
+-- `effect_item_id = '0'` names no item, and a radius column does not exist in
+-- this build (the page's Radius column appears only when one does).
+CREATE TABLE db2_spell_effects (spell_id TEXT, effect_index TEXT, effect_type TEXT,
+        effect_item_id TEXT, base_points TEXT, misc_value_0 TEXT, misc_value_1 TEXT,
+        source TEXT, build TEXT, generated_at TEXT);
 """
 
 ITEMS = [
@@ -417,17 +423,70 @@ SKILL_LINES = [
      "parent_id": "0"},
 ]
 
-# Every spell set 1's thresholds name, so the golden page can say the row
-# exists; 999999 is deliberately absent.
+# Every spell a page draws, copied from the live `db2_spells` row it mirrors.
+# 1022 is the golden page (a complete row: rank, level band, duration, cooldown,
+# category, dispel and mechanic); 9331 is granted by two sets in this fixture;
+# 3759's effect names item 4242, which the fixture can link; 2657's names item
+# 2840, which it cannot; 6671 records no effect rows at all (the empty state).
+# 999999 is deliberately absent.
 SPELLS = [
     {"spell_id": "9331", "name": "Attack Power 20", "subtext": "",
-     "description": "+$s1 Attack Power."},
+     "description": "+$s1 Attack Power.", "duration_ms": "-1",
+     "cooldown_ms": "0", "base_level": "0", "max_level": "0",
+     "category_id": "0", "category_name": "", "dispel": "", "mechanic": ""},
     {"spell_id": "1301123", "name": "Roar of the Crowd", "subtext": "",
      "description": "Chance on hit to gain $s1% attack speed."},
     {"spell_id": "1301126", "name": "Resist Fear 08", "subtext": "",
      "description": "Reduces the hit chance of Fear effects against you by $s1%."},
     {"spell_id": "1314795", "name": "Increased Critical 1 - All - Gladiator Set",
      "subtext": "", "description": "Improves your chance to get a critical strike."},
+    {"spell_id": "1022", "name": "Blessing of Protection", "subtext": "Rank 1",
+     "description": ("A targeted party member is protected from all physical "
+                     "attacks for $d, but during that time they cannot attack or "
+                     "use physical abilities.  Players may only have one Blessing "
+                     "on them per Paladin at any one time.  Applies Forbearance "
+                     "for $25771d. Cannot be cast while Forbearance is active."),
+     "duration_ms": "6000", "cooldown_ms": "300000", "base_level": "10",
+     "max_level": "0", "category_id": "20",
+     "category_name": "Invulnerability (Other)", "dispel": "Magic",
+     "mechanic": "invulnerable"},
+    {"spell_id": "3759", "name": "Embossed Leather Pants", "subtext": "",
+     "description": "", "duration_ms": "0", "cooldown_ms": "0",
+     "base_level": "0", "max_level": "0", "category_id": "0",
+     "category_name": "", "dispel": "", "mechanic": ""},
+    {"spell_id": "2657", "name": "Smelt Copper", "subtext": "",
+     "description": ("Allows the miner to smelt a chunk of copper ore into a "
+                     "copper bar.  Smelting copper requires a forge."),
+     "duration_ms": "0", "cooldown_ms": "0", "base_level": "0",
+     "max_level": "0", "category_id": "0", "category_name": "",
+     "dispel": "", "mechanic": ""},
+    {"spell_id": "6671", "name": "Create Scroll", "subtext": "",
+     "description": "", "duration_ms": "0", "cooldown_ms": "0",
+     "base_level": "0", "max_level": "0", "category_id": "0",
+     "category_name": "", "dispel": "", "mechanic": ""},
+]
+
+# The effects table's rows, out of effect-index order on purpose: a page that
+# forgets ORDER BY would print index 1 first and `spell-page` catches it.
+SPELL_EFFECTS = [
+    {"spell_id": "1022", "effect_index": "1", "effect_type": "6",
+     "effect_item_id": "0", "base_points": "0", "misc_value_0": "0",
+     "misc_value_1": "0"},
+    {"spell_id": "1022", "effect_index": "0", "effect_type": "6",
+     "effect_item_id": "0", "base_points": "0", "misc_value_0": "1",
+     "misc_value_1": "0"},
+    {"spell_id": "9331", "effect_index": "1", "effect_type": "6",
+     "effect_item_id": "0", "base_points": "20", "misc_value_0": "0",
+     "misc_value_1": "0"},
+    {"spell_id": "9331", "effect_index": "0", "effect_type": "6",
+     "effect_item_id": "0", "base_points": "20", "misc_value_0": "0",
+     "misc_value_1": "0"},
+    {"spell_id": "3759", "effect_index": "0", "effect_type": "24",
+     "effect_item_id": "4242", "base_points": "1", "misc_value_0": "0",
+     "misc_value_1": "0"},
+    {"spell_id": "2657", "effect_index": "0", "effect_type": "24",
+     "effect_item_id": "2840", "base_points": "1", "misc_value_0": "0",
+     "misc_value_1": "0"},
 ]
 
 COUNTS = {"items": len(ITEMS), "quests": len(QUESTS), "npcs": len(NPCS),
@@ -495,7 +554,19 @@ def build(path=DB):
         _insert(conn, "db2_item_sets", ITEM_SETS)
         _insert(conn, "db2_item_set_spells", SET_SPELLS)
         _insert(conn, "db2_skill_lines", SKILL_LINES)
+        for spell in SPELLS:
+            spell.setdefault("source", "https://wago.tools/db2/SpellName/csv?build="
+                             + SET_BUILD)
+            spell.setdefault("build", SET_BUILD)
+            spell.setdefault("generated_at", BUILT_AT)
+        for effect in SPELL_EFFECTS:
+            effect.setdefault("source",
+                              "https://wago.tools/db2/SpellEffect/csv?build="
+                              + SET_BUILD)
+            effect.setdefault("build", SET_BUILD)
+            effect.setdefault("generated_at", BUILT_AT)
         _insert(conn, "db2_spells", SPELLS)
+        _insert(conn, "db2_spell_effects", SPELL_EFFECTS)
         conn.executemany(
             "INSERT INTO item_source_overlay (item_id, kind, source_kind, "
             "source_id, name, zone, min_level, max_level, extra, chance, "

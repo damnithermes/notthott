@@ -1030,6 +1030,32 @@
         }
       },
       "why": "The set is its own page and the line names one by id. `set 1` and `what does set 1 unlock` are the other two phrasings the table declares; a bare `set` is still a name the menu cannot resolve, which is why the templates anchor on the set noun with an id."
+    },
+    {
+      "id": "spell-by-id",
+      "q": "spell 1022",
+      "group": "spell",
+      "expect": {
+        "status": "matched",
+        "intent": "spell",
+        "slots": {
+          "id": 1022
+        }
+      },
+      "why": "A spell is its own page; the cue plus the id reaches /spell/{id} without a search hop. `spell #1022` and `what does spell 1022 do` are the other two phrasings the table declares, and the templates anchor on `spell` as a noun."
+    },
+    {
+      "id": "spell-cue-beats-a-bare-number",
+      "q": "what does spell 868 do",
+      "group": "spell",
+      "expect": {
+        "status": "matched",
+        "intent": "spell",
+        "slots": {
+          "id": 868
+        }
+      },
+      "why": "868 is also an item and a quest in the fixture; the spell cue picks the spell page, so a family is never chosen by a number alone."
     }
   ]
 }

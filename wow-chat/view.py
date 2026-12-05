@@ -3314,6 +3314,179 @@ def set_page(document):
     return blocks
 
 
+def _spell_recorded(value):
+    """A text column as the row records it, or None for the table's zero/empty.
+
+    `db2_spells` stores every number as text and uses `0` or `''` for "the
+    table says nothing"; both print as absent. Nothing here derives a value the
+    row does not carry.
+    """
+    text = "" if value is None else str(value).strip()
+    if text in ("", "0"):
+        return None
+    return text
+
+
+def _ms(value):
+    """A millisecond column with its unit; the row's number is not reinterpreted.
+
+    A positive whole number of seconds prints as seconds (`6000` -> `6 s`) and
+    everything else keeps the row's own figure (`-1` stays `-1 ms`).
+    """
+    text = _spell_recorded(value)
+    if text is None:
+        return ""
+    try:
+        milliseconds = int(text)
+    except ValueError:
+        return f"{text} ms"
+    if milliseconds > 0 and milliseconds % 1000 == 0:
+        return f"{milliseconds // 1000} s"
+    return f"{milliseconds} ms"
+
+
+def _spell_facts(spell):
+    """The spell's own row, one fact per line, each only when it carries one."""
+    rows = []
+    rank = _spell_recorded(spell.get("subtext"))
+    if rank:
+        rows.append([_cell("Rank"), _cell(rank)])
+    band = level_range(_spell_recorded(spell.get("base_level")),
+                       _spell_recorded(spell.get("max_level")))
+    if band:
+        rows.append([_cell("Level band"), _cell(band)])
+    for label, key in (("Duration", "duration_ms"), ("Cooldown", "cooldown_ms")):
+        value = _ms(spell.get(key))
+        if value:
+            rows.append([_cell(label), _cell(value)])
+    category = _spell_recorded(spell.get("category_name"))
+    category_id = _spell_recorded(spell.get("category_id"))
+    if not category and category_id:
+        category = f"category {category_id}"
+    if category:
+        rows.append([_cell("Category"), _cell(category)])
+    for label, key in (("Dispel type", "dispel"), ("Mechanic", "mechanic")):
+        value = _spell_recorded(spell.get(key))
+        if value:
+            rows.append([_cell(label), _cell(value)])
+    if not rows:
+        return {"kind": "notice", "text": (
+            "This spell's row records no rank, level band, duration, cooldown, "
+            "category, dispel type or mechanic.")}
+    return {"kind": "section", "title": "Recorded facts",
+            "columns": ["Fact", "Value"], "rows": rows}
+
+
+def _spell_effect_table(effects):
+    """The effect rows, with the item cell only where an effect names one.
+
+    `effect_item_id = '0'` is the table's "no item"; a named item joins the
+    `items` row the page links, and an id the KB cannot name still prints — by
+    id — because dropping it would read as an effect that does not exist. The
+    radius column appears only when the table carries one, which it does not in
+    this build.
+    """
+    has_radius = any(_spell_recorded(effect.get("radius")) for effect in effects)
+    columns = ["Effect", "Effect type", "Base points"]
+    if has_radius:
+        columns.append("Radius")
+    columns.append("Item")
+    rows = []
+    for effect in effects:
+        cells = [
+            _cell(effect.get("effect_index")),
+            _cell(effect.get("effect_type")),
+            _cell(effect.get("base_points") or ""),
+        ]
+        if has_radius:
+            cells.append(_cell(_spell_recorded(effect.get("radius")) or ""))
+        item = effect.get("item")
+        if not item:
+            cells.append(_cell(""))
+        elif item.get("name"):
+            cells.append(_cell(item["name"], href=f"/item/{item['id']}",
+                               quality=item.get("quality"), item_id=item["id"]))
+        elif effect.get("item_row"):
+            cells.append(_cell(f"item {item['id']} (unnamed in this database)"))
+        else:
+            cells.append(_cell(f"item {item['id']} (not in this database)"))
+        rows.append(cells)
+    return columns, rows
+
+
+def _spell_grant_rows(grants):
+    """The item-set thresholds that name this spell, in threshold order."""
+    rows = []
+    for grant in grants:
+        set_id = grant.get("set_id")
+        name = grant.get("set_name")
+        if name:
+            first = _cell(name, href=f"/set/{set_id}")
+        else:
+            first = _cell(f"set {set_id} (no set row in this database)")
+        rows.append([first, _cell(f"{grant.get('threshold')} pieces")])
+    return rows
+
+
+def _spell_footer(document):
+    block = _footer(document)
+    block["lines"].insert(
+        len(block["lines"]) - 1,
+        "Effects and grants are the rows the database records; no damage is "
+        "computed.",
+    )
+    return block
+
+
+def spell_page(document):
+    """One spell: what it does, the effects it records and the sets that name it.
+
+    Every section degrades by naming its absence: a spell with no effects or no
+    granting set says so instead of drawing an empty table, and an effect whose
+    item the KB cannot name is printed by id. Nothing here turns an effect
+    coefficient into damage, and the rank is the row's own `subtext` — never a
+    number derived from the effects.
+    """
+    spell = document["spell"]
+    effects = document.get("effects") or []
+    grants = document.get("grants")
+    name = spell["name"]
+    rank = _spell_recorded(spell.get("subtext"))
+    subhead = " · ".join(part for part in (f"Spell {spell['spell_id']}", rank)
+                         if part)
+    blocks = [
+        {"kind": "page", "title": f"{name} — Notthott", "heading": name,
+         "subhead": subhead},
+        _search_block(""),
+    ]
+    description = (spell.get("description") or "").strip()
+    if description:
+        blocks.append({"kind": "prose", "title": "What it does",
+                       "text": description})
+    blocks.append(_spell_facts(spell))
+    if effects:
+        columns, rows = _spell_effect_table(effects)
+        blocks.append({"kind": "section", "title": f"Effects ({len(effects)})",
+                       "columns": columns, "rows": rows})
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "This spell records no effects in this database."})
+    if grants is None:
+        blocks.append({"kind": "notice", "text": (
+            "The knowledge base has no item-set table, so whether an item set "
+            "grants this spell is unverified.")})
+    elif grants:
+        blocks.append({"kind": "section",
+                       "title": f"Granted by item sets ({len(grants)})",
+                       "columns": ["Item set", "Pieces worn"],
+                       "rows": _spell_grant_rows(grants)})
+    else:
+        blocks.append({"kind": "notice", "text": (
+            "No item set in this database names this spell as a bonus.")})
+    blocks.append(_spell_footer(document))
+    return blocks
+
+
 TIMELINE_MONTHS = ("January", "February", "March", "April", "May", "June", "July",
                    "August", "September", "October", "November", "December")
 # What a table's rows are called in a sentence, and how one row is named. The
@@ -3643,6 +3816,7 @@ SCHEMAS = {
     "quest-page": quest_page,
     "npc-page": npc_page,
     "set-page": set_page,
+    "spell-page": spell_page,
     "character-page": character_page,
     "dump-plan": dump_plan,
     "leveling-plan": leveling_plan,

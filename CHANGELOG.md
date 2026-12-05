@@ -38,6 +38,21 @@ reputation table (a state-contract change).
   a 404 with the search field as the next step. Schema `set-page`, one `/ask`
   intent, golden `golden/set-1.html` over the live set 1 row ("The Gladiator"),
   and corpus case `item-set-by-id`. No new component: card, dense table, nav.
+
+- **Spells: `/spell/{id}`.** The second §5 growth surface reads the two tables
+  no page touched: the `db2_spells` row (name, subtext, description, duration,
+  cooldown, level band, category, dispel, mechanic, each printed only when the
+  row records it) and its `db2_spell_effects` rows in effect-index order. An
+  effect that names an item joins `items` for the item page's own link and
+  prints `item <id>` when the KB has no row; nothing is computed from a
+  coefficient. "What grants it" is the `db2_item_set_spells` rows that name the
+  spell, linked back to `/set/{id}`. A spell with no effect rows says so instead
+  of drawing an empty table, an unknown id is a 404 naming the spell, and a KB
+  that cannot be read is the named unavailable page. Schema `spell-page`, one
+  `/ask` intent (`spell 1022`), golden `golden/spell-1022.html` over the live
+  `db2_spells` row 1022 ("Blessing of Protection"), and corpus cases
+  `spell-by-id` / `spell-cue-beats-a-bare-number`. No new component: the hover
+  card is the item card's shape, and the effects and grants are dense tables.
 - **Quest objectives with their sources (CLI).** `wow-chat/quest_sources.py`
   joins a quest's `r_quest_objectives` to the KB's `item_sources`, so one call
   answers what an objective asks for, where it drops or who sells it, and who to

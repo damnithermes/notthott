@@ -72,6 +72,17 @@ What this refuses:
                      that says which set is absent
   set-golden         /set/1 (the live "The Gladiator" row) is byte-identical to
                      the frozen page
+  spell-page         /spell/{id} draws the row's own name, subtext, description,
+                     duration, cooldown, level band, category, dispel and
+                     mechanic, each only when the row carries it; the effect rows
+                     are in effect-index order with an effect's item linked when
+                     `items` names it and printed by id when it does not; the
+                     item sets whose bonuses name the spell are listed; a spell
+                     with no effects names the absence, an unreadable KB is a
+                     named unavailable page, and an unknown or non-numeric id is
+                     a 404 that says which spell is absent
+  spell-golden       /spell/1022 (the live "Blessing of Protection" row) is
+                     byte-identical to the frozen page
   view-completeness  every schema id maps to blocks; unknown ids and unknown
                      block kinds raise instead of dumping raw JSON
   character-panel    /character/{slug} renders professions, the quest log and
@@ -261,6 +272,20 @@ SET_GOLDEN = "set-1.html"
 # (`select set_id, name from db2_item_sets order by set_id limit 1`), and the
 # fixture carries it verbatim: "The Gladiator", six pieces, thresholds 2-5.
 GOLDEN_SET = 1
+SPELL_GOLDEN = "spell-1022.html"
+# Spell 1022 is the live `db2_spells` row "Blessing of Protection": rank 1,
+# 6000 ms duration, 300000 ms cooldown, level band 10, category
+# "Invulnerability (Other)", dispel Magic, mechanic invulnerable, two effect
+# rows. The fixture carries it verbatim.
+GOLDEN_SPELL = 1022
+# The spell page's other states, each a real live row the fixture mirrors:
+# 9331 is named by two sets in the fixture; 3759's effect names item 4242,
+# which `items` holds; 2657's names 2840, which it does not; 6671 has no
+# effect rows at all.
+SPELL_GRANTED = 9331
+SPELL_ITEM = 3759
+SPELL_ITEM_MISSING = 2657
+SPELL_NO_EFFECTS = 6671
 THANKS_GOLDEN = "thanks.html"
 TIMELINE_GOLDEN = "timeline.html"
 # A 1x1 transparent PNG: the gate needs bytes with the right signature and
@@ -281,7 +306,7 @@ SLOT_CASE_IDS = (
     "slot-gold-with-space", "slot-gold-is-not-a-level", "slot-faction-optional",
 )
 EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
-                    "npc-page", "set-page",
+                    "npc-page", "set-page", "spell-page",
                     "character-page", "dump-plan", "leveling-plan",
                     "quest-endpoints", "drafted-guide", "wow-auction-plan/1",
                     "wow-auction-report/1", "wow-auction-flips/1",
@@ -3242,6 +3267,131 @@ def case_set_golden(ctx):
         _fail("set-golden", "text/html; charset=utf-8", content_type)
 
 
+def case_spell_page(ctx):
+    """A spell: its recorded facts, its effect rows and the sets that grant it.
+
+    Spell 1022 is the live row "Blessing of Protection" and carries every fact
+    the page can print; 9331 is named by two sets in the fixture and proves the
+    grant table is the threshold rows in order; 3759's effect names item 4242,
+    which `items` holds, so the cell links; 2657's names 2840, which it does
+    not, so the cell prints the id instead; 6671 records no effect rows and
+    says so instead of drawing an empty table. An unknown id and a non-numeric
+    one are 404s that say which spell is absent, and a KB the server cannot open
+    is the named unavailable page. The description is printed as the row says,
+    with its client markup — nothing is derived from an effect coefficient.
+    """
+    status, content_type, body, _ = ctx.server.respond(
+        f"/spell/{GOLDEN_SPELL}", {}, ctx.read_db, ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200:
+        _fail("spell-page", "200 for the fixture spell", f"{status} {text[:300]}")
+    if content_type != "text/html; charset=utf-8":
+        _fail("spell-page", "text/html; charset=utf-8", content_type)
+    for needle in ("Blessing of Protection", "Spell 1022 · Rank 1",
+                   "protected from all physical attacks for $d",
+                   "Recorded facts", "<td>Rank</td><td>Rank 1</td>",
+                   "<td>Level band</td><td>10</td>",
+                   "<td>Duration</td><td>6 s</td>",
+                   "<td>Cooldown</td><td>300 s</td>",
+                   "<td>Category</td><td>Invulnerability (Other)</td>",
+                   "<td>Dispel type</td><td>Magic</td>",
+                   "<td>Mechanic</td><td>invulnerable</td>",
+                   "Effects (2)", "Effect type", "Base points"):
+        if needle not in text:
+            _fail("spell-page", f"{needle!r} on the spell page", text[:2000])
+    # The effect rows are in effect-index order even though the fixture stores
+    # 1 before 0, and the base points are the row's own `0`, not a damage figure.
+    first = text.find("<td>0</td><td>6</td><td>0</td>")
+    second = text.find("<td>1</td><td>6</td><td>0</td>")
+    if first == -1 or second == -1 or first > second:
+        _fail("spell-page", "the effects in effect-index order", str((first, second)))
+    # An effect that names an item the KB holds is the item page's own link.
+    status, _, body, _ = ctx.server.respond(f"/spell/{SPELL_ITEM}", {},
+                                            ctx.read_db, ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200 or "Ordering Test Charm" not in text:
+        _fail("spell-page", "the item an effect names", f"{status} {text[:600]}")
+    if 'href="/item/4242"' not in text or 'data-item-id="4242"' not in text:
+        _fail("spell-page", "the named item links to /item/4242", text[:1200])
+    # An item the KB cannot name is printed by id, never dropped, never linked.
+    status, _, body, _ = ctx.server.respond(f"/spell/{SPELL_ITEM_MISSING}", {},
+                                            ctx.read_db, ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200 or "item 2840 (not in this database)" not in text:
+        _fail("spell-page", "an unnamed effect item printed by id", text[:1200])
+    if 'href="/item/2840"' in text:
+        _fail("spell-page", "no link to an item the KB lacks", "a link was drawn")
+    # The sets that name the spell, in threshold order, linked when named.
+    status, _, body, _ = ctx.server.respond(f"/spell/{SPELL_GRANTED}", {},
+                                            ctx.read_db, ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200:
+        _fail("spell-page", "200 for the granted spell", str(status))
+    for needle in ("Granted by item sets (2)", "The Gladiator", "Piece Test Set",
+                   "3 pieces", "2 pieces", 'href="/set/1"'):
+        if needle not in text:
+            _fail("spell-page", f"{needle!r} in the grant table", text[:1200])
+    grants = text[text.find("Granted by item sets"):]
+    if not (-1 < grants.find("2 pieces") < grants.find("3 pieces")):
+        _fail("spell-page", "the grant rows in threshold order", grants[:600])
+    # A spell with no effect rows names the absence and draws no table.
+    status, _, body, _ = ctx.server.respond(f"/spell/{SPELL_NO_EFFECTS}", {},
+                                            ctx.read_db, ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200:
+        _fail("spell-page", "200 for the spell with no effects", str(status))
+    if "This spell records no effects in this database." not in text:
+        _fail("spell-page", "the empty effect state is named", text[:1200])
+    if "Effects (" in text:
+        _fail("spell-page", "no empty effect table", "a section heading was drawn")
+    # An unknown id is a 404 naming the spell; non-numeric and the bare route
+    # are 404s too.
+    status, _, body, _ = ctx.server.respond("/spell/999999", {}, ctx.read_db,
+                                            ctx.read_db)
+    if status != 404 or b"No spell 999999" not in body:
+        _fail("spell-page", "404 'No spell 999999'", f"{status} {body[:200]!r}")
+    for path in ("/spell/abc", "/spell", "/spell/"):
+        status, _, _, _ = ctx.server.respond(path, {}, ctx.read_db, ctx.read_db)
+        if status != 404:
+            _fail("spell-page", f"404 for {path!r}", str(status))
+    # A KB the server cannot open is the named unavailable page, not a 404.
+    missing_kb = ctx.read_db.with_name("no-such-kb.db")
+    status, _, body, _ = ctx.server.respond(f"/spell/{GOLDEN_SPELL}", {},
+                                            ctx.read_db, missing_kb)
+    if status != 503 or b"Unavailable" not in body:
+        _fail("spell-page", "503 when the KB cannot be read",
+              f"{status} {body[:200]!r}")
+    # /ask is the second door, not a second rendering: the matched line draws
+    # the route's own document and blocks. The bytes differ only by the answer
+    # region `/ask` announces above the page, which is the door's own chrome.
+    asked = _captured(ctx, "/ask", {"q": [f"spell {GOLDEN_SPELL}"]})
+    direct = _captured(ctx, f"/spell/{GOLDEN_SPELL}", {})
+    if ([entry["schema"] for entry in asked[2]] != ["spell-page"]
+            or asked[2][0]["blocks"] != direct[2][0]["blocks"]):
+        _fail("spell-page", "/ask?q=spell 1022 draws the spell page's blocks",
+              f"{[entry['schema'] for entry in asked[2]]}")
+
+
+def case_spell_golden(ctx):
+    """The real spell's page is frozen: a diff means the page changed."""
+    status, content_type, body, _ = ctx.server.respond(
+        f"/spell/{GOLDEN_SPELL}", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("spell-golden", "200 for the golden spell",
+              f"{status} {body[:200]!r}")
+    golden_path = ctx.fixture / "golden" / SPELL_GOLDEN
+    if not golden_path.is_file():
+        _fail("spell-golden", f"a frozen page at {golden_path.name}", "missing")
+    expected = golden_path.read_bytes()
+    if body != expected:
+        _fail("spell-golden",
+              f"sha256 {sha256(expected)} ({len(expected)} bytes)",
+              f"sha256 {sha256(body)} ({len(body)} bytes)",
+              _artifact(body))
+    if content_type != "text/html; charset=utf-8":
+        _fail("spell-golden", "text/html; charset=utf-8", content_type)
+
+
 def case_timeline_page(ctx):
     """The patch timeline: every listed row in the static HTML, no script needed.
 
@@ -3354,6 +3504,19 @@ def case_view_completeness(ctx):
                                   "spell_name": "Resist Fear 08",
                                   "spell_row": True}],
                      "counts": counts, "built_at": ""},
+        "spell-page": {"spell": {"spell_id": "1022", "name": "Blessing of Protection",
+                                 "subtext": "Rank 1", "description": "for $d",
+                                 "duration_ms": "6000", "cooldown_ms": "0",
+                                 "base_level": "10", "max_level": "0",
+                                 "category_id": "20",
+                                 "category_name": "Invulnerability (Other)",
+                                 "dispel": "Magic", "mechanic": "invulnerable"},
+                       "effects": [{"effect_index": "0", "effect_type": "6",
+                                    "effect_item_id": "0", "base_points": "0",
+                                    "item": None, "item_row": False}],
+                       "grants": [{"set_id": "1", "threshold": "3",
+                                   "set_name": "The Gladiator"}],
+                       "counts": counts, "built_at": ""},
         "character-page": ctx.character.load("ada-lovelace",
                                            ctx.character_fixture),
         "leveling-plan": {"level": 48, "faction": "Alliance", "character": None,
@@ -4276,6 +4439,7 @@ EXPECTED_MENU_ROWS = (
     ("tooltip for 19019", "item hover card", None),
     ("set 1", "an item set \u2014 its pieces and what wearing 2/4/6 unlocks",
      None),
+    ("spell 1022", "a spell \u2014 what it does, its ranks, what grants it", None),
     ("quest 3371", "quest detail \u2014 objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
      None),
     ("npc 14322", "NPC detail \u2014 level, faction, drops, vendor stock, quests",
@@ -5381,6 +5545,8 @@ CASES = (
     ("npc-page", case_npc_page),
     ("set-page", case_set_page),
     ("set-golden", case_set_golden),
+    ("spell-page", case_spell_page),
+    ("spell-golden", case_spell_golden),
     ("character-panel", case_character_panel),
     ("character-armory", case_character_armory),
     ("character-unknown", case_character_unknown),
@@ -5526,6 +5692,17 @@ def write_golden(ctx):
         print(f"FAIL write-golden: set status {status}")
         return 1
     path = golden_dir / SET_GOLDEN
+    path.write_bytes(body)
+    print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
+    # The spell golden is a real spell (`db2_spells` id 1022, Blessing of
+    # Protection) drawn from the fixture's copy of that row, so its duration,
+    # cooldown, category, dispel and mechanic are the table's.
+    status, _, body, _ = ctx.server.respond(f"/spell/{GOLDEN_SPELL}", {},
+                                            ctx.read_db, ctx.read_db)
+    if status != 200:
+        print(f"FAIL write-golden: spell status {status}")
+        return 1
+    path = golden_dir / SPELL_GOLDEN
     path.write_bytes(body)
     print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
     # The leveling golden renders the committed gps-canary slice, never the
