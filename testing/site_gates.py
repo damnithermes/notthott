@@ -50,17 +50,15 @@ What this refuses:
                      route serves cached PNG bytes, answers a named placeholder
                      for an id it lacks, and 404s anything that is not one icon;
                      the exporter's resolved/unresolved counts add up
-  type-not-recorded  a blank subclass is a missing type, not the item's class:
-                     item 122270's tooltip and page subhead say "type not
-                     recorded" and never the class text, the row keeps its
-                     item_class, and a recorded subclass still prints
   unknown-source-kind an unlisted source kind is named on the page instead of
                      a false "no source recorded" notice
   absence-contract   a fact column names its absence and an optional detail
                      keeps its blank: the damage cell prints the one recorded
-                     end instead of "0 - 1 Damage", a drop with no Type and a
-                     reward with no Effect carry their pinned placeholders, and
-                     the page and the CLI print one "no effect recorded" phrase
+                     end instead of "0 - 1 Damage", a drop with no Type, a
+                     reward with no Effect and an item card whose subclass is
+                     blank carry their pinned placeholders (the last names the
+                     type and never the row's class), and the page and the CLI
+                     print one "no effect recorded" phrase
   quest-detail       /quest/{id} states objectives, rewards, the XP and
                      reputation the read model pays, the client's description,
                      completion text, provided items and quest flags, the items
@@ -320,13 +318,6 @@ NO_ICON_ITEM = 19972
 # 258882 is a real 20c sale and a 1s 4c purchase.
 ZERO_PRICE_ITEM = 264908
 PAID_PRICE_ITEM = 258882
-# The pinned blank-subclass case. Item 122270 (`WoW Token`) is one of the only
-# two named rows in pinned build 1.60.1.71139 whose `subclass` is empty, and its
-# `item_class` is "WoW Token" — the value the type slot must not borrow. The
-# fixture carries no WoW Token of its own, so the case inserts the row field for
-# field. The golden item is the control: its subclass is recorded.
-TYPE_UNRECORDED_ITEM = 122270
-TYPE_RECORDED_ITEM = GOLDEN_ITEM
 PLAN_GOLDEN = "plan-canary.html"
 SET_GOLDEN = "set-1.html"
 # Set 1 is the live `db2_item_sets` row this host answers first
@@ -1907,8 +1898,8 @@ def _type_slots(text):
     return subheads, metas
 
 
-def case_type_not_recorded(ctx):
-    """A missing subclass is a missing type, never the item's class.
+def _absence_item_type(ctx):
+    """The item card's Type slot, held by `case_absence_contract`.
 
     Item 122270 (`WoW Token`) carries `subclass = ''` and `item_class = 'WoW
     Token'`, and `subclass or item_class` printed the class in the type slot —
@@ -1919,6 +1910,7 @@ def case_type_not_recorded(ctx):
     item is the control, so the placeholder cannot pass by replacing every type
     line). t_9d0062f4.
     """
+    phrase = ctx.view.absence.TYPE_UNRECORDED
     with tempfile.TemporaryDirectory(prefix="chat-gates-typetoken-") as tmp:
         read_db = Path(tmp) / "read.db"
         shutil.copyfile(ctx.read_db, read_db)
@@ -1930,67 +1922,113 @@ def case_type_not_recorded(ctx):
                 "item_level, required_level, item_class, subclass, slot, bonding) "
                 "VALUES (?, 'WoW Token', 1, 'Common', 1, 1, 'WoW Token', '', "
                 "'Non-equippable', 'Binds when picked up')",
-                (TYPE_UNRECORDED_ITEM,))
+                (ABSENCE_ITEM_SUBCLASS,))
             conn.commit()
         finally:
             conn.close()
 
-        status, text = _item_page_text(ctx, TYPE_UNRECORDED_ITEM, str(read_db))
+        status, text = _item_page_text(ctx, ABSENCE_ITEM_SUBCLASS, str(read_db))
         if status != 200:
-            _fail("type-not-recorded", f"200 for item {TYPE_UNRECORDED_ITEM}",
+            _fail("absence-contract", f"200 for item {ABSENCE_ITEM_SUBCLASS}",
                   str(status))
         subheads, metas = _type_slots(text)
-        if subheads != ["Common · type not recorded"]:
-            _fail("type-not-recorded",
-                  'the page subhead is "Common · type not recorded"',
-                  str(subheads))
-        if "Non-equippable · type not recorded" not in metas:
-            _fail("type-not-recorded",
-                  'the tooltip meta is "Non-equippable · type not recorded"',
+        subhead_rule = f"Common · {phrase}"
+        meta_rule = f"Non-equippable · {phrase}"
+        if subheads != [subhead_rule]:
+            _fail("absence-contract",
+                  f"the subhead is {subhead_rule!r}", str(subheads))
+        if meta_rule not in metas:
+            _fail("absence-contract", f"the meta line is {meta_rule!r}",
                   str(metas))
         if any("WoW Token" in part for part in subheads + metas):
-            _fail("type-not-recorded",
-                  "the class text is in no type slot", str(subheads + metas))
+            _fail("absence-contract",
+                  "the class is in neither type slot", str(subheads + metas))
 
         status, _, body, _ = ctx.server.respond(
-            f"/item/{TYPE_UNRECORDED_ITEM}/tooltip", {}, str(read_db),
+            f"/item/{ABSENCE_ITEM_SUBCLASS}/tooltip", {}, str(read_db),
             str(read_db))
         if status != 200:
-            _fail("type-not-recorded", "200 for the tooltip fragment", str(status))
+            _fail("absence-contract", "200 for the tooltip fragment", str(status))
         _, tooltip_metas = _type_slots(body.decode("utf-8"))
-        if "Non-equippable · type not recorded" not in tooltip_metas:
-            _fail("type-not-recorded",
-                  "the fragment's type line names the absence", str(tooltip_metas))
+        if meta_rule not in tooltip_metas:
+            _fail("absence-contract",
+                  "the fragment's type line names the absence",
+                  str(tooltip_metas))
         if any("WoW Token" in part for part in tooltip_metas):
-            _fail("type-not-recorded",
-                  "the fragment's type line is not the class", str(tooltip_metas))
+            _fail("absence-contract",
+                  "the fragment's type line is not the class",
+                  str(tooltip_metas))
 
         # The class is still the row's, and the subclass is still blank: this
         # change removes the substitution, not the information the row carries.
         conn = ctx.search.connect(read_db)
         try:
-            row = ctx.search.item(conn, TYPE_UNRECORDED_ITEM)
+            row = ctx.search.item(conn, ABSENCE_ITEM_SUBCLASS)
         finally:
             conn.close()
         if row is None or row.get("item_class") != "WoW Token" \
                 or row.get("subclass") not in (None, ""):
-            _fail("type-not-recorded",
+            _fail("absence-contract",
                   "the row keeps its class and its blank subclass",
                   str(dict(row) if row else row)[:400])
 
         # The control: a recorded subclass still prints as itself.
-        control_status, control_text = _item_page_text(ctx, TYPE_RECORDED_ITEM)
+        conn = ctx.search.connect(ctx.read_db)
+        try:
+            control = ctx.search.item(conn, GOLDEN_ITEM)
+        finally:
+            conn.close()
+        control_subclass = (control or {}).get("subclass") or ""
+        if not control_subclass:
+            _fail("absence-contract",
+                  f"the control item {GOLDEN_ITEM} records a subclass",
+                  repr(control_subclass))
+        control_status, control_text = _item_page_text(ctx, GOLDEN_ITEM)
         if control_status != 200:
-            _fail("type-not-recorded", f"200 for control item {TYPE_RECORDED_ITEM}",
+            _fail("absence-contract", f"200 for control item {GOLDEN_ITEM}",
                   str(control_status))
         control_subheads, control_metas = _type_slots(control_text)
-        if not any("One-Handed Mace" in part for part in control_subheads):
-            _fail("type-not-recorded", "the control subhead keeps its subclass",
+        if not any(control_subclass in part for part in control_subheads):
+            _fail("absence-contract", "the control subhead keeps its subclass",
                   str(control_subheads))
-        if any("not recorded" in part for part in control_subheads + control_metas):
-            _fail("type-not-recorded",
+        if any(phrase in part for part in control_subheads + control_metas):
+            _fail("absence-contract",
                   "no absence phrase on a row whose type is recorded",
                   str(control_subheads + control_metas))
+
+    # The live build: the pinned row still carries a blank subclass beside its
+    # own class, and the real page states the same phrase. A runner has no
+    # build, so this half is a reported skip, never a silent pass.
+    live = _absence_live_rows(ctx)
+    if live is None:
+        print("absence-contract: live build absent — item "
+              f"{ABSENCE_ITEM_SUBCLASS} type slot pinned on the fixture only")
+        return
+    _, kb_db = live
+    conn = ctx.search.connect(kb_db)
+    try:
+        live_item = dict(ctx.search.item(conn, ABSENCE_ITEM_SUBCLASS) or {})
+    finally:
+        conn.close()
+    live_shape = {key: live_item.get(key) for key in ("subclass", "item_class")}
+    if live_shape["subclass"] not in (None, "") \
+            or live_shape["item_class"] != "WoW Token":
+        _fail("absence-contract",
+              f"live item {ABSENCE_ITEM_SUBCLASS} is still a blank subclass on "
+              "class 'WoW Token' (the pin moved)", str(live_shape))
+    live_page = ctx.html.render(ctx.view.item_page({"item": live_item,
+                                                    "sources": []}))
+    live_subheads, live_metas = _type_slots(live_page)
+    if not any(phrase in part for part in live_subheads + live_metas):
+        _fail("absence-contract",
+              f"the live item {ABSENCE_ITEM_SUBCLASS} page says {phrase!r}",
+              str(live_subheads + live_metas))
+    if any("WoW Token" in part for part in live_subheads + live_metas):
+        _fail("absence-contract",
+              f"the live item {ABSENCE_ITEM_SUBCLASS} page prints its class in "
+              "a type slot", str(live_subheads + live_metas))
+    print(f"absence-contract: live build read — item {ABSENCE_ITEM_SUBCLASS} "
+          "type slot")
 
 
 def case_unknown_source_kind(ctx):
@@ -2035,6 +2073,11 @@ def case_unknown_source_kind(ctx):
 ABSENCE_ITEM_TYPE = 45        # Squire's Shirt
 ABSENCE_ITEM_DAMAGE = 1259    # JYoo test item
 ABSENCE_QUEST = 5501          # Bone Collector
+# The blank-subclass pin: item 122270 (`WoW Token`) carries `subclass = ''` and
+# `item_class = 'WoW Token'` in build 1.60.1.71139, and its sibling 122284 is
+# the only other row shaped that way. The type slot names the absence rather
+# than lending the row's class to a field it does not belong to.
+ABSENCE_ITEM_SUBCLASS = 122270
 # The fixture's own rows for two of the shapes: quest 868's reward carries no
 # effect, so the CLI and the page are compared on committed bytes, and item
 # 4242's vendor rows carry no title while item 117's object row carries no
@@ -2047,7 +2090,8 @@ ABSENCE_OBJECT_ITEM = 117
 # which is what makes the list a contract rather than a comment. The detail
 # columns are the other half: their cells stay blank, and a placeholder
 # appearing in one fails the case.
-FACT_COLUMNS = ("item-card/Damage", "item-drops/Type", "quest-rewards/Effect")
+FACT_COLUMNS = ("item-card/Type", "item-card/Damage", "item-drops/Type",
+                "quest-rewards/Effect")
 DETAIL_COLUMNS = ("item-vendors/Title", "item-objects/Detail")
 
 
@@ -2099,12 +2143,14 @@ def case_absence_contract(ctx):
     Three cells stated a falsehood before t_c25d54d4: a damage range printed a
     `0` low end the row never carried (49 items), a drop's Type was an empty
     cell, and a reward's Effect was empty while the CLI said "no effect
-    recorded". Each is rendered here from the pinned row's own values, and the
-    optional-detail half is proved too, because "name every absence" would turn
-    the site into a wall of placeholders.
+    recorded". A fourth shape (t_9d0062f4) printed the item's class in its type
+    slot because a blank subclass borrowed it. Each is rendered here from the
+    pinned row's own values, and the optional-detail half is proved too, because
+    "name every absence" would turn the site into a wall of placeholders.
     """
     absence = ctx.view.absence
     rules = {
+        "item-card/Type": absence.TYPE_UNRECORDED,
         "item-card/Damage": "the one recorded end, never a 0 - range",
         "item-drops/Type": absence.TYPE_UNRECORDED,
         "quest-rewards/Effect": absence.EFFECT_UNRECORDED,
@@ -2173,6 +2219,12 @@ def case_absence_contract(ctx):
     if "<td></td>" in type_page:
         _fail("absence-contract", "no empty fact cell on the pinned drop page",
               type_page[:600])
+
+    # 2b. Item card Type: a blank subclass names the absence in both slots and
+    #     the class stays where it belongs. Held here rather than in a case of
+    #     its own because `FACT_COLUMNS` is this contract's registry of fact
+    #     columns, and a column proved outside the registry is how it drifts.
+    _absence_item_type(ctx)
 
     # 3. Reward Effect: the page agrees with the CLI, proved on the fixture's
     #    own effectless reward so both callers run on committed bytes.
@@ -6640,7 +6692,7 @@ CANARY_LABELS = (
     "client-refusal canary",
     "zero-vendor canary",
     "item-icon canary",
-    "type-not-recorded canary",
+    "absence-subclass canary",
     "about-page canary",
     "about-page-stamp canary",
     "comments-determinism canary",
@@ -7047,7 +7099,6 @@ CASES = (
     ("item-client-unavailable", case_item_client_unavailable),
     ("item-zero-vendor", case_item_zero_vendor),
     ("item-icon", case_item_icon),
-    ("type-not-recorded", case_type_not_recorded),
     ("unknown-source-kind", case_unknown_source_kind),
     ("absence-contract", case_absence_contract),
     ("quest-detail", case_quest_detail),
@@ -7754,9 +7805,9 @@ def self_test(module_dir, fixture, character_fixture=None):
                '                          item.get("subclass") or absence.TYPE_UNRECORDED)',
                '        part for part in (item.get("slot"),\n'
                '                          item.get("subclass") or item.get("item_class"))')
-        code, output = _run_child(module_copy, fixture, "type-not-recorded")
-        failures += expect_red("type-not-recorded canary", code, output,
-                               "type-not-recorded")
+        code, output = _run_child(module_copy, fixture, "absence-contract")
+        failures += expect_red("absence-subclass canary", code, output,
+                               "absence-contract")
 
         # 29. Route /about somewhere else: the page would 404 with no database,
         #     which is the one promise the about row makes. The case must go red.
