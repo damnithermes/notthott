@@ -1,0 +1,478 @@
+{
+  "schema": "notthott-receipts/1",
+  "sources": {
+    "wow-site/CAPABILITIES.md": "a577d2b989c69f0b13e434d7810ceb29e4e730125e0f4f84cac3dd90b11b936f",
+    "docs/design-system.md": "5683823609a6eedc46d9f04c21a06df4a8daaf6164aca9484ee23dc9911bd353"
+  },
+  "pages": {
+    "about-page": {
+      "schema": "about-page",
+      "capabilities": [
+        "who runs this, and why"
+      ],
+      "routes": [
+        "/about"
+      ],
+      "entry_points": [
+        "wow-site/view.py",
+        "wow-site/renders.py",
+        "wow-sync/router/scripts/character_render.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 1
+    },
+    "addon-install": {
+      "schema": "addon-install",
+      "capabilities": [
+        "install the Notthott.bot Addon"
+      ],
+      "routes": [
+        "/addon"
+      ],
+      "entry_points": [
+        "wow-site/view.py",
+        "wow-site/server.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "ask-menu": {
+      "schema": "ask-menu",
+      "capabilities": [
+        "ask a question in plain words"
+      ],
+      "routes": [
+        "/ask?q={q}"
+      ],
+      "entry_points": [
+        "wow-site/ask.py",
+        "wow-site/server.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "character-page": {
+      "schema": "character-page",
+      "capabilities": [
+        "professions, reputations, quest log"
+      ],
+      "routes": [
+        "/character/{slug}"
+      ],
+      "entry_points": [
+        "wow-sync/router/scripts/wow_character_sync.py",
+        "wow-site/character.py"
+      ],
+      "module": "wow-sync",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/import_stress.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "chat-page": {
+      "schema": "chat-page",
+      "capabilities": [
+        "hold a conversation with history"
+      ],
+      "routes": [
+        "/chat"
+      ],
+      "entry_points": [
+        "wow-site/server.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "drafted-guide": {
+      "schema": "drafted-guide",
+      "capabilities": [
+        "a drafted guide from a character's state"
+      ],
+      "routes": [
+        "/plan/guide/{slug}"
+      ],
+      "entry_points": [
+        "wow-leveling/router/scripts/char_guide.py",
+        "wow-site/drafted.py",
+        "wow-site/view.py"
+      ],
+      "module": "wow-leveling",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "dump-plan": {
+      "schema": "dump-plan",
+      "capabilities": [
+        "upload a Notthott.bot Addon dump, see your characters"
+      ],
+      "routes": [
+        "/upload"
+      ],
+      "entry_points": [
+        "wow-site/dump.py",
+        "wow-site/lua.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "item-page": {
+      "schema": "item-page",
+      "capabilities": [
+        "item detail — stats, drops, vendors, quests, crafted"
+      ],
+      "routes": [
+        "/item/{id}"
+      ],
+      "entry_points": [
+        "wow-site/search.py",
+        "wow-site/clientdata.py",
+        "wow-sync/router/scripts/client_items.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "item-tooltip": {
+      "schema": "item-tooltip",
+      "capabilities": [
+        "item hover card"
+      ],
+      "routes": [
+        "/item/{id}/tooltip"
+      ],
+      "entry_points": [
+        "wow-site/view.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "leveling-plan": {
+      "schema": "leveling-plan",
+      "capabilities": [
+        "leveling chain, \"what next at 43\"",
+        "route and open quests by level"
+      ],
+      "routes": [
+        "/plan/leveling?level={level}",
+        "/plan/leveling?level={level}&character={slug}"
+      ],
+      "entry_points": [
+        "wow-leveling/router/scripts/gps/forge_plan.py",
+        "wow-leveling/router/scripts/gps/next_open_quests.py"
+      ],
+      "module": "wow-leveling",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "npc-page": {
+      "schema": "npc-page",
+      "capabilities": [
+        "NPC detail — level, faction, drops, vendor stock, quests"
+      ],
+      "routes": [
+        "/npc/{id}"
+      ],
+      "entry_points": [
+        "wow-site/search.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "quest-endpoints": {
+      "schema": "quest-endpoints",
+      "capabilities": [
+        "turn-in locations"
+      ],
+      "routes": [
+        "/plan/turnins?ids={ids}"
+      ],
+      "entry_points": [
+        "wow-leveling/router/scripts/quest_endpoints.py"
+      ],
+      "module": "wow-leveling",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "quest-page": {
+      "schema": "quest-page",
+      "capabilities": [
+        "quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain"
+      ],
+      "routes": [
+        "/quest/{id}"
+      ],
+      "entry_points": [
+        "wow-site/quest.py",
+        "wow-sync/router/scripts/wow_read_build.py",
+        "wow-sync/router/scripts/quest_client_facts.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "search-results": {
+      "schema": "search-results",
+      "capabilities": [
+        "search everything the database knows — items, quests, NPCs, spells, sets — and filter by kind"
+      ],
+      "routes": [
+        "/search?q={q}"
+      ],
+      "entry_points": [
+        "wow-sync/router/scripts/wow_read_build.py",
+        "wow-site/search.py"
+      ],
+      "module": "wow-sync",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/import_stress.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "set-page": {
+      "schema": "set-page",
+      "capabilities": [
+        "an item set — its pieces and what wearing 2/4/6 unlocks"
+      ],
+      "routes": [
+        "/set/{id}"
+      ],
+      "entry_points": [
+        "wow-site/search.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "spell-page": {
+      "schema": "spell-page",
+      "capabilities": [
+        "a spell — what it does, its ranks, what grants it"
+      ],
+      "routes": [
+        "/spell/{id}"
+      ],
+      "entry_points": [
+        "wow-site/search.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "thanks-page": {
+      "schema": "thanks-page",
+      "capabilities": [
+        "who made this possible, and how does something get on that list"
+      ],
+      "routes": [
+        "/thanks"
+      ],
+      "entry_points": [
+        "wow-site/credits.py",
+        "wow-site/view.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "timeline-page": {
+      "schema": "timeline-page",
+      "capabilities": [
+        "what changed between two client builds, and when"
+      ],
+      "routes": [
+        "/timeline"
+      ],
+      "entry_points": [
+        "wow-timeline/build.py",
+        "wow-site/server.py",
+        "wow-site/view.py"
+      ],
+      "module": "wow-timeline",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "wow-auction-flip-scan/1": {
+      "schema": "wow-auction-flip-scan/1",
+      "capabilities": [
+        "flip scan"
+      ],
+      "routes": [
+        "/flip-scan"
+      ],
+      "entry_points": [],
+      "module": "wow-auction",
+      "gates": [
+        "testing/money_contract.py",
+        "testing/auction_stress.py",
+        "testing/capability_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "wow-auction-flips/1": {
+      "schema": "wow-auction-flips/1",
+      "capabilities": [
+        "per-craft margins"
+      ],
+      "routes": [
+        "/flips?character={player}&race={race}&professions={professions}&realm={realm}"
+      ],
+      "entry_points": [
+        "wow-site/server.py"
+      ],
+      "module": "wow-auction",
+      "gates": [
+        "testing/money_contract.py",
+        "testing/auction_stress.py",
+        "testing/capability_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "wow-auction-plan/1": {
+      "schema": "wow-auction-plan/1",
+      "capabilities": [
+        "purse plan, \"what should I craft with 500g\""
+      ],
+      "routes": [
+        "/plan?character={player}&race={race}&professions={professions}&realm={realm}"
+      ],
+      "entry_points": [
+        "wow-auction/router/scripts/auction_plan.py",
+        "wow-site/server.py"
+      ],
+      "module": "wow-auction",
+      "gates": [
+        "testing/money_contract.py",
+        "testing/auction_stress.py",
+        "testing/capability_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "wow-auction-professions/1": {
+      "schema": "wow-auction-professions/1",
+      "capabilities": [
+        "which professions pay on this book, and why it is not a tier list"
+      ],
+      "routes": [
+        "/professions"
+      ],
+      "entry_points": [
+        "wow-auction/router/scripts/all_recipe_flips.py",
+        "wow-site/server.py"
+      ],
+      "module": "wow-auction",
+      "gates": [
+        "testing/money_contract.py",
+        "testing/auction_stress.py",
+        "testing/capability_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "wow-auction-report/1": {
+      "schema": "wow-auction-report/1",
+      "capabilities": [
+        "plan verdict, and the snapshot it stands on"
+      ],
+      "routes": [
+        "/plan?report=1&character={player}&race={race}&professions={professions}&realm={realm}"
+      ],
+      "entry_points": [
+        "wow-auction/router/scripts/auction_report.py"
+      ],
+      "module": "wow-auction",
+      "gates": [
+        "testing/money_contract.py",
+        "testing/auction_stress.py",
+        "testing/capability_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "wow-auction-vendor-watch/1": {
+      "schema": "wow-auction-vendor-watch/1",
+      "capabilities": [
+        "vendor watch"
+      ],
+      "routes": [
+        "/vendor-watch"
+      ],
+      "entry_points": [],
+      "module": "wow-auction",
+      "gates": [
+        "testing/money_contract.py",
+        "testing/auction_stress.py",
+        "testing/capability_gate.py"
+      ],
+      "entry_points_truncated": 0
+    }
+  }
+}

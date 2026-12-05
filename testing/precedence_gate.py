@@ -63,11 +63,15 @@ FIELD_TUPLES = ("STAT_LABELS", "SOURCE_SECTIONS")
 # Document keys that are envelope, provenance or presentation, not answer fields.
 # `pieces_status` is the readability flag on the set's stored JSON, and `counts`
 # and `built_at` are the footer's provenance; none of them is a game fact.
+# `tier` and `availability` are the provenance layer's block keys: a builder
+# tags the block it just made and the card carries the chip its caller computed,
+# and neither is a value read from the document.
 PRESENTATION = {
     "item", "npc", "quest", "items", "npcs", "quests", "spells", "sets", "detail",
     "facts", "gains", "spell", "set", "pieces_status", "counts", "built_at",
     "client", "sources", "status", "build", "resolved", "source", "source_id",
     "stale", "name_matches", "columns", "rows", "title", "text", "kind_label",
+    "tier", "availability",
 }
 
 # key -> matrix field(s) that key feeds. A shared key (`name`, `zone`) names every

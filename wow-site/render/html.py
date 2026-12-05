@@ -300,6 +300,17 @@ def _item_tooltip(block, out):
         out.append(f'<p class="wow-tooltip__source">{_esc(block["source"])}</p>')
     if block.get("sell"):
         out.append(f'<div class="wow-tooltip__sell">Sell Price: {_esc(block["sell"])}</div>')
+    availability = block.get("availability")
+    if availability:
+        # The chip answers "where can I get this?" before the click. The source
+        # note travels in `data-source`, and a drop rate carries a title that
+        # says whose number it is: the server loot table's, not a measurement.
+        source = availability.get("source") or ""
+        attrs = f' data-source="{_esc(source)}"'
+        if availability.get("chance"):
+            attrs += (f' title="The drop rate is the {_esc(source)}\'s number, '
+                      'not a measured sample."')
+        out.append(f'<p class="item-chip"{attrs}>{_esc(availability.get("text"))}</p>')
     if block.get("wowhead"):
         out.append(
             f'<a class="wow-tooltip__link" href="{_esc(block["wowhead"])}" '
@@ -477,8 +488,65 @@ def _chat(block, out):
     out.append('</section>')
 
 
+def _provenance(prov):
+    """One block's source line: the tier, its stamps, and the way to check it."""
+    parts = []
+    label = prov.get("label")
+    if label:
+        if prov.get("credits"):
+            parts.append('<a class="provenance__source" href="'
+                         + _esc(prov["credits"]) + '">' + _esc(label) + "</a>")
+        else:
+            parts.append(_esc(label))
+    if prov.get("detail"):
+        parts.append(_esc(prov["detail"]))
+    if prov.get("precedence"):
+        parts.append('<a class="provenance__order" href="'
+                     + _esc(prov["precedence"])
+                     + '" rel="noopener noreferrer">precedence</a>')
+    return '<p class="provenance">' + " · ".join(parts) + "</p>"
+
+
+def _links(entries):
+    return ", ".join(
+        f'<a href="{_esc(entry["href"])}" rel="noopener noreferrer">'
+        + _esc(entry["path"]) + "</a>"
+        for entry in entries or [])
+
+
+def _receipt(receipt):
+    """The footer's receipt: built by, checked by, and the data's own age.
+
+    Every path is a link to the file on GitHub, and none of the three is written
+    here: `receipts.py` joined CAPABILITIES.md's entry-point column to the
+    design system's gate table, and the age came off the document.
+    """
+    parts = []
+    scripts = receipt.get("scripts") or []
+    if scripts:
+        text = "Built by " + _links(scripts)
+        if receipt.get("truncated"):
+            text += f" and {int(receipt['truncated'])} more"
+        parts.append(text)
+    gates = receipt.get("gates") or []
+    if gates:
+        parts.append("checked by " + _links(gates))
+    data = receipt.get("data")
+    if data and data.get("text"):
+        parts.append('data <a href="' + _esc(data.get("href")) + '" '
+                     'rel="noopener noreferrer">' + _esc(data["text"]) + "</a>")
+    if not parts:
+        return ""
+    return '<p class="receipt">' + " · ".join(parts) + "</p>"
+
+
 def _footer(block, out):
     out.append('<footer class="site">')
+    receipt = block.get("receipt")
+    if receipt:
+        receipt_html = _receipt(receipt)
+        if receipt_html:
+            out.append(receipt_html)
     for line in block.get("lines") or []:
         if isinstance(line, dict):
             text = line.get("text")
@@ -768,6 +836,12 @@ def _render_block(block):
         raise KeyError(f"unmapped block kind: {kind!r}")
     out = []
     renderer(block, out)
+    # The source line belongs to the block it qualifies, so it is drawn by the
+    # one seam every block passes through. A block with no provenance (the page
+    # title, the footer, a chat turn) draws none.
+    provenance = block.get("provenance")
+    if provenance:
+        out.append(_provenance(provenance))
     return "\n".join(out)
 
 
