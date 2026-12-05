@@ -169,6 +169,10 @@ What this refuses:
                      empty screen says the filter found nothing
   vendor-watch-page  /vendor-watch draws the flips with the vendor source and
                      its own age; an undated price file is a named refusal
+  auction-detail-agreement a page's provenance chip never denies the snapshot
+                     its own age notice just dated: on /flips, /flip-scan,
+                     /vendor-watch, /professions, /plan and the report, every
+                     chip quoting the snapshot carries the notice's stamp
   screens-readonly   the three screens dispatch a list argv without --out and
                      leave the data root byte-identical
   tooltip            the tooltip endpoint is a fragment; the item page is not
@@ -3763,6 +3767,70 @@ def case_professions_page(ctx):
                   asked[:1200])
 
 
+# Every auction page states the snapshot's age in a notice and repeats the same
+# block in the provenance chips beside its blocks. The document carries that
+# block under one of three roofs — `as_of` (the report), `snapshot.freshness`
+# (the plan and /flips) and a top-level `freshness` (the three screens) — so the
+# assertion is the page against itself: when a notice on the page carries the
+# stamp, no chip may deny it, and every chip that names the snapshot must quote
+# the stamp the notice states. A second reader reaching for the wrong roof is
+# exactly how /professions printed the age and "time unrecorded" beside it.
+AUCTION_DETAIL_PAGES = (
+    ("/flips", plan_fixture.visitor_query()),
+    ("/flip-scan", {}),
+    ("/vendor-watch", {}),
+    ("/professions", {}),
+    ("/plan", plan_fixture.visitor_query()),
+    ("/plan", plan_fixture.visitor_query(report="1")),
+)
+AUCTION_STAMP = re.compile(r"\b\d{8}T\d{6}Z\b")
+
+
+def case_auction_detail_agreement(ctx):
+    """A provenance chip never denies the snapshot its own page just dated."""
+    for path, query in AUCTION_DETAIL_PAGES:
+        label = "/plan?report=1" if query.get("report") else path
+        status, _body, drawn = _captured(ctx, path, query)
+        schemas = [entry["schema"] for entry in drawn
+                   if entry["schema"].startswith("wow-auction-")]
+        if status != 200 or len(schemas) != 1:
+            _fail("auction-detail-agreement", f"one auction document for {label}",
+                  f"{status} {schemas}")
+        blocks = drawn[0]["blocks"]
+        notices = [block for block in blocks
+                   if block.get("kind") == "notice"
+                   and str(block.get("text") or "").startswith("Auction snapshot ")]
+        stamps = {stamp for block in notices
+                  for stamp in AUCTION_STAMP.findall(block["text"])}
+        if not stamps:
+            _fail("auction-detail-agreement",
+                  f"an age notice carrying the snapshot stamp on {label}",
+                  " · ".join(str(block.get("text")) for block in notices)
+                  or "no auction age notice drew")
+        details = []
+        for block in blocks:
+            provenance = block.get("provenance") or {}
+            if provenance:
+                details.append((f"{block.get('kind')} chip",
+                                str(provenance.get("detail") or "")))
+            receipt = (block.get("receipt") or {}).get("data") or {}
+            if receipt:
+                details.append(("footer receipt", str(receipt.get("text") or "")))
+        denied = [f"{where}: {detail}" for where, detail in details
+                  if "time unrecorded" in detail]
+        if denied:
+            _fail("auction-detail-agreement",
+                  f"no chip on {label} denies the stamp its notice states "
+                  f"({', '.join(sorted(stamps))})", "; ".join(denied))
+        silent = [(where, detail) for where, detail in details
+                  if "auction snapshot" in detail.lower()
+                  and not stamps.issubset(set(AUCTION_STAMP.findall(detail)))]
+        if silent:
+            _fail("auction-detail-agreement",
+                  f"every chip on {label} quotes the notice's stamp",
+                  "; ".join(f"{where}: {detail}" for where, detail in silent))
+
+
 def case_screens_readonly(ctx):
     """Each screen's machine mode writes no file and the dispatch is a list."""
     auction = _screen_auction(ctx)
@@ -7168,6 +7236,12 @@ CANARY_LABELS = (
     "absence-damage canary",
     "absence-type canary",
     "absence-effect canary",
+    "plan-schema canary",
+    "traceback canary",
+    "plan-no-write canary",
+    "screen-machine-mode canary",
+    "auction-detail-denial canary",
+    "auction-detail-stamp canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -7740,6 +7814,7 @@ CASES = (
     ("flip-scan-page", case_flip_scan_page),
     ("vendor-watch-page", case_vendor_watch_page),
     ("professions-page", case_professions_page),
+    ("auction-detail-agreement", case_auction_detail_agreement),
     ("screens-readonly", case_screens_readonly),
     ("upload-plan", case_upload_plan),
     ("upload-refusals", case_upload_refusals),
@@ -8929,12 +9004,6 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("absence-effect canary", code, output,
                                "absence-contract")
 
-    if tuple(canaries) != CANARY_LABELS:
-        print("FAIL self-test: planted canaries do not match CANARY_LABELS")
-        print(f"  executed: {canaries}")
-        print(f"  declared: {list(CANARY_LABELS)}")
-        failures += 1
-
         # 12. Drop the plan schema from the map: /plan must stop rendering and
         # the case must go red. This is the "unmapped schema id" defect — the
         # page cannot fall back to a raw JSON dump or a generic block.
@@ -8977,6 +9046,49 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "flip-scan-page")
         failures += expect_red("screen-machine-mode canary", code, output,
                                 "flip-scan-page")
+
+        # The provenance chip reaches for its own two roofs while the notice
+        # above it reads the page's block: the page dates the snapshot and then
+        # denies it. This is the pre-#31 shape of the defect the case names.
+        module_copy = tmp / "module-auctiondetail"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'def _auction_detail(document):\n'
+               '    freshness = _auction_freshness(document)',
+               'def _auction_detail(document):\n'
+               '    freshness = ((document.get("as_of")\n'
+               '                  or (document.get("snapshot") or {}).get("freshness")) or {})')
+        code, output = _run_child(module_copy, fixture, "auction-detail-agreement")
+        failures += expect_red("auction-detail-denial canary", code, output,
+                               "auction-detail-agreement")
+        if "denies the stamp its notice states" not in output:
+            failures += 1
+            print("FAIL auction-detail-denial canary: the case did not name the denial")
+
+        # A chip that resolves a block of its own quotes a stamp the notice does
+        # not: agreement is the assertion, so a second reader cannot pass by
+        # having a value.
+        module_copy = tmp / "module-auctionstamp"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    retrieved = freshness.get("retrieved_at") or ""',
+               '    retrieved = "20250101T000000Z"')
+        code, output = _run_child(module_copy, fixture, "auction-detail-agreement")
+        failures += expect_red("auction-detail-stamp canary", code, output,
+                               "auction-detail-agreement")
+        if "quotes the notice's stamp" not in output:
+            failures += 1
+            print("FAIL auction-detail-stamp canary: the case did not name the disagreement")
+
+    # The declared list is the doc contract's count, so compare after every
+    # plant has run. It sat before the plants above once, which silently made
+    # them conditional on the comparison failing: they executed only when the
+    # list was already wrong.
+    if tuple(canaries) != CANARY_LABELS:
+        print("FAIL self-test: planted canaries do not match CANARY_LABELS")
+        print(f"  executed: {canaries}")
+        print(f"  declared: {list(CANARY_LABELS)}")
+        failures += 1
 
     if failures:
         print(f"FAIL self-test: {failures} canary/canaries not caught")
