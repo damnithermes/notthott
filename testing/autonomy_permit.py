@@ -666,7 +666,7 @@ def _merge_with_wait(root, pr, wait):
         time.sleep(min(30, max(1, deadline - time.monotonic())))
 
 
-def _pr_body(doc, keys, run_id):
+def _pr_body(doc, keys, run_id, base="origin/main"):
     class_name = doc["class"]
     return "\n".join([
         f"The permit `{class_name}` detected {keys} on `origin/main` and the",
@@ -674,6 +674,7 @@ def _pr_body(doc, keys, run_id):
         "merged by the scheduled tick; no person ran or read it.",
         "",
         f"Detector: {keys}",
+        f"Base: {base}",
         f"Permit-Class: {class_name}",
         f"Proof: docs/qa/autonomy/permits/{class_name}.json",
         f"Cron-Run: {run_id}",
@@ -684,9 +685,11 @@ def _pr_body(doc, keys, run_id):
     ])
 
 
-def _receipt(doc, keys, run_id, run_at, pr, head, merge, message, evidence):
+def _receipt(doc, keys, run_id, run_at, pr, head, merge, message, evidence,
+             base="origin/main"):
     return {
         "class": doc["class"],
+        "base": base,
         "detector": doc.get("detector"),
         "finding_keys": keys,
         "cron_run": {"run_id": run_id, "run_at": run_at},
@@ -696,7 +699,7 @@ def _receipt(doc, keys, run_id, run_at, pr, head, merge, message, evidence):
 
 
 def cycle(doc, root, run_id, run_at, *, run_dir=None, dry_run=False,
-          wait=DEFAULT_WAIT_SECONDS):
+          wait=DEFAULT_WAIT_SECONDS, base="origin/main"):
     """One class, one pass. A clean pass returns quietly and touches nothing."""
     class_name = str(doc["class"])
     root = Path(root)
@@ -763,7 +766,7 @@ def cycle(doc, root, run_id, run_at, *, run_dir=None, dry_run=False,
     record_run(run_dir, run_id, run_at, class_name)
     subject = COMMIT_SUBJECT[class_name]
     branch = f"autonomy/{class_name}-{_stamp(run_at)}"
-    switched = _git(root, "switch", "-C", branch)
+    switched = _git(root, "switch", "-C", branch, base)
     if switched.returncode:
         return {"class": class_name, "findings": len(findings), "acted": False,
                 "refused": f"cannot cut {branch}: {_first_line(switched)}"}
@@ -783,7 +786,8 @@ def cycle(doc, root, run_id, run_at, *, run_dir=None, dry_run=False,
         return {"class": class_name, "findings": len(findings), "acted": False,
                 "refused": f"cannot push {branch}: {_first_line(pushed)}"}
     created = _gh("pr", "create", "--base", "main", "--head", branch,
-                  "--title", subject, "--body", _pr_body(doc, keys, run_id))
+                  "--title", subject,
+                  "--body", _pr_body(doc, keys, run_id, base))
     found = re.search(r"/pull/(\d+)", created.stdout or "")
     if created.returncode or not found:
         return {"class": class_name, "findings": len(findings), "acted": False,
@@ -811,7 +815,8 @@ def cycle(doc, root, run_id, run_at, *, run_dir=None, dry_run=False,
     commit_message = _git(root, "show", "-s", "--format=%B",
                           merge_full).stdout or ""
     receipt = _receipt(doc, keys.split(", "), run_id, run_at, pr, head_full,
-                       merge_full, commit_message, evidence.group(0).strip())
+                       merge_full, commit_message, evidence.group(0).strip(),
+                       base)
     result = {"class": class_name, "findings": len(findings), "acted": True,
               "pr": pr, "merge": merge_full, "head": head_full, "keys": keys,
               "receipt": None}
@@ -870,7 +875,7 @@ def _land_receipt(root, receipt, wait):
 
 
 def run_cycles(root, run_dir=None, dry_run=False, wait=DEFAULT_WAIT_SECONDS,
-               only=None, log=print):
+               only=None, base="origin/main", log=print):
     """Every enrolled class, in name order. Quiet when there is nothing to do."""
     root = Path(root).resolve()
     ok, results = check_permits(root)
@@ -892,7 +897,7 @@ def run_cycles(root, run_dir=None, dry_run=False, wait=DEFAULT_WAIT_SECONDS,
     for doc in sorted(docs, key=lambda item: str(item.get("class"))):
         try:
             result = cycle(doc, root, run_id, run_at, run_dir=run_dir,
-                           dry_run=dry_run, wait=wait)
+                           dry_run=dry_run, wait=wait, base=base)
         except Exception as exc:  # a fixer that raises is a refusal, not a crash
             result = {"class": doc.get("class"), "acted": False,
                       "refused": f"the pass raised {type(exc).__name__}: {exc}"}
@@ -1118,6 +1123,9 @@ def self_test():
             STALE_PARAGRAPH_TEXT + "\n", encoding="utf-8", newline="")
         lines = []
         code = run_cycles(run_root, dry_run=True, log=lines.append)
+        check("the PR body names the base it started from",
+              "Base: plant/x" in _pr_body({"class": "stale-ruleset-paragraph"},
+                                          "key", "run", "plant/x"))
         check("the rate limit refuses a second merge",
               code == 1 and any("over the rate limit" in line for line in lines),
               str(lines))
@@ -1182,6 +1190,8 @@ def main(argv=None):
                         help="where the tick keeps its run files ($TORTURE_OUT)")
     parser.add_argument("--only", default=None, metavar="CLASS",
                         help="restrict --run to one class")
+    parser.add_argument("--base", default="origin/main", metavar="REF",
+                        help="the ref a cycle starts from (the tick: origin/main)")
     parser.add_argument("--dry-run", action="store_true",
                         help="detect and fix, but cut no branch and open no PR")
     parser.add_argument("--wait", type=int, default=DEFAULT_WAIT_SECONDS,
@@ -1195,7 +1205,7 @@ def main(argv=None):
         collected: list[str] = []
         code = run_cycles(args.root, run_dir=args.run_dir,
                           dry_run=args.dry_run, wait=args.wait,
-                          only=args.only, log=collected.append)
+                          only=args.only, base=args.base, log=collected.append)
         for line in collected:
             print(line)
         return code

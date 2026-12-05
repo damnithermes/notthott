@@ -10,3 +10,6 @@
   and lands `docs/qa/autonomy/receipts/<class>-<merge7>.json` on main so the
   merge is evidence a later scheduled run can read. A clean pass prints nothing
   and the cron expression stays the cadence: there is no due-stamp.
+- `--run --base REF` is the ref a cycle starts from: the tick passes
+  `origin/main`, and a proof run points it at a branch carrying a planted
+  instance, so the whole path can be exercised without a fault reaching main.

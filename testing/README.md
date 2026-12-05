@@ -270,7 +270,7 @@ python3 testing/autonomy_permit.py --detect <class> --json
 python3 testing/autonomy_permit.py --fix <class>
 python3 testing/autonomy_permit.py --rate <class>    # 2 merges/hour per class
 python3 testing/autonomy_permit.py --rate-all        # 4 merges/hour overall
-python3 testing/autonomy_permit.py --run --run-dir DIR [--dry-run] [--only <class>]
+python3 testing/autonomy_permit.py --run --run-dir DIR [--base REF] [--dry-run] [--only <class>]
 ```
 
 `--run` is the cycle a scheduled tick calls: for each `auto_merge: true` permit it
@@ -280,8 +280,10 @@ detects, refuses or fixes, cuts `autonomy/<class>-<stamp>`, commits with
 `docs/qa/autonomy/receipts/<class>-<merge7>.json` on main so the merge is
 evidence somebody else can read. It is quiet when there is nothing to fix, and a
 step it cannot complete stops the cycle with one line rather than widening it.
-`--dry-run` applies the detector and the fixer and prints them without touching
-git; that is the form the self-test exercises.
+`--base` is the ref a cycle starts from: the tick passes `origin/main`, and a
+proof run points it at a branch that carries a planted instance, so a fault never
+has to reach main to be proved. `--dry-run` applies the detector and the fixer
+and prints them without touching git; that is the form the self-test exercises.
 
 `--check-permits` refuses an `auto_merge: true` permit with any of the four
 conditions missing, an `agy` ruling of `not deterministic`, or an
