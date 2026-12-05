@@ -270,3 +270,48 @@ restating the heading set. A branch cut before the convention runs
 `python3 testing/changelog.py --extract` on itself: it moves that branch's
 Unreleased entries into a fragment and restores `CHANGELOG.md` to the merge base,
 which turns the conflict into a clean merge in one command.
+
+# Promotion: what the beta serves
+
+`docs/branching.md` decided the beta is a pinned commit, not a branch, and
+`testing/promote.py` is the one command that moves it.
+
+Three files in the deploy checkout, one job each. `.pinned-commit` is what the
+tick must serve, written by this command and by nothing else. `.served-commit`
+is what the tick actually extracted; it is a record, and reading it back as the
+instruction was the defect — the next tick overwrote it, so the site always
+followed `main`. `.promotion` carries when the pin was written, from which ref,
+and the rows the notes page states. A host with no pin follows `origin/main`,
+which is what every host did before promotion existed.
+
+```bash
+python3 testing/promote.py --tag v0.9.1     # the commit a release tag peels to
+python3 testing/promote.py --tip            # origin/main as it stands now
+python3 testing/promote.py <sha>            # one commit
+python3 testing/promote.py --show           # pin, served sha, and the next tick's work
+python3 testing/promote.py --check          # the notes page matches the pin and the range
+python3 testing/promote.py --notes          # regenerate the page from the record
+python3 testing/promote.py --self-test
+```
+
+It refuses a commit that is not an ancestor of `origin/main` and a tag that peels
+to one, naming the rule and the sha it looked at, and it writes nothing on a
+refusal: a promotion that cannot be made leaves the host exactly as it found it.
+It never tags, merges or pushes — a promotion is not a release act, and a merge
+is not a promotion.
+
+`<live>/docs/beta-notes.md` is the generated page: the pin, the previous pin,
+the time of the promotion, and every merged PR between the two with its number,
+title and card id where the PR body names one. A promotion that moves the pin
+backwards reports the PRs that *left* the served build instead of an empty
+"added" list that would read as "nothing is fixed". `--check` re-derives the
+range from git with no network and fails on a page that has drifted from it,
+because a list that is wrong is worse than no list.
+
+`--self-test` builds a throwaway repository with three PR commits, one commit off
+main, and a tag on each; then plants every refusal (off-main sha, tag off main, a
+tree instead of a commit, no deploy checkout), a range row deleted from the page,
+a card id erased from a row whose body names one, a pin that moved under the
+page, and a range row dropped from the recorded promotion, and requires each to
+be caught. It hashes every ref before and after, so "never tags, merges or
+pushes" is checked rather than claimed.

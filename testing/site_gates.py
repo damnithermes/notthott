@@ -81,6 +81,13 @@ What this refuses:
                      order, names an absent gain instead of drawing a zero, and
                      names the turn-in fee it cannot know instead of inventing
                      one; each client fact is proved by blanking its column
+  quest-zone-membership a value under the label Zone is a zone of this build:
+                     every Zone cell on the quest, item and NPC pages is a member
+                     of the read model's `r_zones` (the map tables' own area
+                     list), the quest header names the row's place instead of
+                     its QuestSort word, an area QuestSort still reads as the
+                     place, and the sort word that is not a place keeps its own
+                     Category label on both the header and the reward row
   npc-page           /npc/{id} draws identity, loot, vendor stock and quests
                      from the read model and the KB, links both directions,
                      names an absent section instead of drawing an empty table,
@@ -116,6 +123,11 @@ What this refuses:
                      the page or its hover card, the page never carries both it
                      and "Source is unverified", and an aggregate-only item
                      keeps its own chip and notice unchanged
+  provenance-agreement a page cannot state a stamp and deny it: on every page
+                     whose own copy carries a snapshot, build or fetch stamp,
+                     no provenance detail on that page may say the same stamp
+                     is unrecorded — one fact, one answer, whichever reader drew
+                     it (t_b24bd066)
   receipt-line       the footer receipt is the committed projection, not a
                      hand-written mapping: receipts.py --check matches both
                      tables, every shipped page's receipt carries its entry
@@ -189,7 +201,7 @@ What this refuses:
                      named refusal and an unreadable pack is a page, not a crash
   leveling-golden    the leveling page is byte-identical to the frozen page
   ask-menu           a line that matches nothing draws the menu, and the menu
-                     is exactly the manifest's shipped capabilities less /ask
+                     is exactly the manifest's routed capabilities less /ask
                      itself — every row's phrasing parses back to its intent
   ask-choice         a line that fits two intents offers both as a choice,
                      dispatches nothing, and turns a name into an id by search
@@ -4082,6 +4094,94 @@ def case_quest_detail(ctx):
               f"{missing} {missing_body[:160]!r}")
 
 
+def case_quest_zone_membership(ctx):
+    """A value drawn under the label Zone is a zone of this build.
+
+    `r_quests.zone` is a QuestSort: the area a quest happens in for 3,260 of
+    4,243 live quests, and a category ("Legendary", "Warlock", "Seasonal") for
+    983. The page drew that word where it draws a place — the quest header and
+    the item page's "Rewarded by" Zone column — so "Legendary" read as a where.
+    The test is membership in `r_zones`, the map tables' own area list, and it
+    is asked in both directions: every value under a Zone heading is a member,
+    and a value that is not a member is drawn under its own label.
+
+    The page set is the fixture's: quest 7787 (a QuestSort with a real place in
+    `end_where`), quest 868 (a QuestSort that is an area), and the items and
+    creatures their rows name.
+    """
+    conn = ctx.search.connect(ctx.read_db)
+    try:
+        zones = {row[0] for row in conn.execute("SELECT name FROM r_zones")}
+    finally:
+        conn.close()
+    if not zones:
+        _fail("quest-zone-membership", "a zone list in r_zones", "empty")
+
+    def page(path):
+        status, _, body, _ = ctx.server.respond(path, {}, ctx.read_db, ctx.read_db)
+        if status != 200:
+            _fail("quest-zone-membership", f"200 for {path}",
+                  f"{status} {body[:200]!r}")
+        return body.decode("utf-8")
+
+    def zone_columns(text):
+        """Every cell in every table that carries a Zone column."""
+        found = []
+        for table in re.findall(r"<table.*?</table>", text, re.S):
+            heads = [unescape(re.sub(r"<[^>]+>", "", head)).strip()
+                     for head in re.findall(r"<th>(.*?)</th>", table, re.S)]
+            if "Zone" not in heads:
+                continue
+            index = heads.index("Zone")
+            cells = []
+            for row in re.findall(r"<tr>(.*?)</tr>", table, re.S)[1:]:
+                values = [unescape(re.sub(r"<[^>]+>", "", cell)).strip()
+                          for cell in re.findall(r"<td>(.*?)</td>", row, re.S)]
+                if len(values) > index:
+                    cells.append(values[index])
+            found.append(cells)
+        return found
+
+    for path in ("/item/19019", "/item/868", "/item/117", "/item/4242",
+                 "/npc/5827", "/quest/868"):
+        text = page(path)
+        for cells in zone_columns(text):
+            for value in cells:
+                if value and value not in zones:
+                    _fail("quest-zone-membership",
+                          f"every value under a Zone heading on {path} is a "
+                          "zone of this build", f"{value!r} is not")
+
+    # The quest header: the place, and a sort word only under its own label.
+    def subhead(path):
+        text = page(path)
+        found = re.search(r'<p class="page-subhead">(.*?)</p>', text, re.S)
+        if found is None:
+            _fail("quest-zone-membership", f"a subhead on {path}", text[:600])
+        return unescape(re.sub(r"<[^>]+>", "", found.group(1))).strip()
+
+    line = subhead("/quest/7787")
+    if "Silithus" not in line:
+        _fail("quest-zone-membership", "the quest header names its place", line)
+    if "Category: Legendary" not in line:
+        _fail("quest-zone-membership", "the sort word keeps its own label", line)
+    if "Legendary" in line.replace("Category: Legendary", ""):
+        _fail("quest-zone-membership", "no bare category word in the header",
+              line)
+    area = subhead("/quest/868")
+    if "The Barrens" not in area or "Category:" in area:
+        _fail("quest-zone-membership",
+              "an area QuestSort is a place, not a category", area)
+    # The item page's reward row: the place under Zone, the sort under Category.
+    reward = page("/item/19019")
+    if "<th>Zone</th><th>Category</th>" not in reward:
+        _fail("quest-zone-membership", "a Category column on the reward row",
+              reward[:900])
+    if "<td>Silithus</td><td>Legendary</td>" not in reward:
+        _fail("quest-zone-membership",
+              "Silithus under Zone and Legendary under Category", reward[:1200])
+
+
 def case_npc_page(ctx):
     """A creature page: identity, loot, stock, quests, and its honest absences.
 
@@ -6492,11 +6592,13 @@ def _assert_receipt(ctx, label, receipt, schema):
         _fail(label, "the receipt's projected gates", receipt["gates"])
 
 
-def _manifest_shipped(ctx):
-    """(capability, route) for every shipped row of CAPABILITIES.md, in order.
+def _manifest_routes(ctx):
+    """(capability, route) for every routed row of CAPABILITIES.md, in order.
 
-    Read here rather than through `ask.audit_manifest`: the menu's claim is
-    about the manifest, so a table agreeing with itself proves nothing.
+    Routed means a page exists: `shipped`, or `not-yet` with a route (built,
+    refusing by name until its data arrives). Read here rather than through
+    `ask.audit_manifest`: the menu's claim is about the manifest, so a table
+    agreeing with itself proves nothing.
     """
     header = ("capability", "module", "entry point", "schema id", "route", "status")
     rows, inside = [], False
@@ -6515,8 +6617,8 @@ def _manifest_shipped(ctx):
             continue
         rows.append(cells)
     return [(cells[0], cells[4]) for cells in rows
-            if len(cells) == 6 and cells[5] == "shipped"
-            and cells[4] != "\u2014"]  # CLI-first rows are not visit surfaces
+            if len(cells) == 6 and cells[4] != "\u2014"
+            and (cells[5] == "shipped" or cells[5].startswith("not-yet"))]
 
 
 def _refusal_expected(ctx):
@@ -6532,11 +6634,11 @@ def _refusal_expected(ctx):
 
 
 def case_ask_menu(ctx):
-    """Unmatched: the menu, and it is exactly the manifest's shipped answers.
+    """Unmatched: the menu, and it is exactly the manifest's routed answers.
 
     The state the design names first — no intent fits, so the answer is the
     menu and never a guess. Three claims hold it down: the blocks are quoted
-    below, the rows are the manifest's shipped rows less `/ask` itself, and
+    below, the rows are the manifest's routed rows less `/ask` itself, and
     every row's phrasing really parses back to that row's intent.
     """
     document = ctx.server.ask_menu_document(ctx.ask.parse("zxcvbnm"))
@@ -6558,7 +6660,7 @@ def case_ask_menu(ctx):
               _block_diff(expected, blocks))
     _assert_receipt(ctx, "ask-menu", receipt, "ask-menu")
 
-    shipped = _manifest_shipped(ctx)
+    shipped = _manifest_routes(ctx)
     surfaces = [route for _capability, route in shipped
                 if route == ctx.ask.SURFACE_ROUTE]
     if len(surfaces) != 1:
@@ -6568,7 +6670,7 @@ def case_ask_menu(ctx):
                if route != ctx.ask.SURFACE_ROUTE]
     quoted = [capability for _say, capability, _href in EXPECTED_MENU_ROWS]
     if quoted != answers:
-        _fail("ask-menu", "the quoted rows are the manifest's shipped answers",
+        _fail("ask-menu", "the quoted rows are the manifest's routed answers",
               f"quoted {quoted} != manifest {answers}")
     listed = [row["capability"] for row in document["intents"]]
     if listed != answers:
@@ -7537,6 +7639,8 @@ CANARY_LABELS = (
     "chat-share canary",
     "chat-media canary",
     "quest-facts-source canary",
+    "quest-zone-header canary",
+    "quest-zone-column canary",
     "possession-claim canary",
     "possession-leak canary",
     "thanks-ledger canary",
@@ -7558,6 +7662,8 @@ CANARY_LABELS = (
     "absence-damage canary",
     "absence-type canary",
     "absence-effect canary",
+    "provenance-agreement canary",
+    "provenance-stamp canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -7805,6 +7911,160 @@ def case_source_chips(ctx):
         _fail("source-chips", "no chip in a fragment", "the fragment drew one")
     if 'class="item-chip"' not in tip:
         _fail("source-chips", "the availability chip in the fragment", "absent")
+
+
+# ------------------------------------------------------- provenance agreement
+
+# One fact a page can state twice, and the two wordings that would contradict.
+# The page's own copy is matched without any `provenance` or `receipt` key, so a
+# chip's words never count as the page's statement; the denial is then looked
+# for in the chips alone. This is the page against itself, which is what makes
+# it catch a second reader appearing later: the day a descriptor resolves a
+# different key, the stamp the notice already printed becomes the evidence.
+PROVENANCE_FACTS = (
+    ("auction snapshot",
+     re.compile(r"auction snapshot\s+([0-9]{8}T[0-9]{6}Z)", re.I),
+     re.compile(r"auction snapshot time unrecorded", re.I),
+     re.compile(r"auction snapshot\s+([0-9]{8}T[0-9]{6}Z)", re.I)),
+    ("read model",
+     re.compile(r"\bBuilt\s+([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z)", re.I),
+     re.compile(r"(read model built_at unrecorded|no build or read-model stamp "
+                r"carried|both build stamps are unrecorded)", re.I),
+     re.compile(r"read model built\s+([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z)",
+                re.I)),
+    ("knowledge base",
+     re.compile(r"knowledge base build\s+([0-9][0-9.]*)", re.I),
+     re.compile(r"knowledge base build unrecorded", re.I),
+     re.compile(r"knowledge base build\s+([0-9][0-9.]*)", re.I)),
+    ("game client",
+     re.compile(r"game client build\s+([0-9][0-9.]*)", re.I),
+     re.compile(r"game client \(build unrecorded\)", re.I),
+     re.compile(r"game client build\s+([0-9][0-9.]*)", re.I)),
+    ("client export",
+     re.compile(r"export fetched\s+([0-9]{4}-[0-9]{2}-[0-9]{2})", re.I),
+     re.compile(r"export build and fetch stamp unrecorded", re.I),
+     re.compile(r"export fetched\s+([0-9]{4}-[0-9]{2}-[0-9]{2})", re.I)),
+)
+
+# Every page that carries a provenance chip, and how this harness draws it.
+# The six auction screens are the class the card found; the rest are the pages
+# the same descriptor pattern reaches. `screen` means the planted canary market.
+PROVENANCE_ROUTES = (
+    ("/professions", None, "screen"),
+    ("/flips", "visitor", "screen"),
+    ("/flip-scan", "visitor", "screen"),
+    ("/vendor-watch", "visitor", "screen"),
+    ("/plan", "visitor", "screen"),
+    ("/plan", "report", "screen"),
+    ("/item/868", None, None),
+    ("/item/19019", None, None),
+    ("/quest/868", None, None),
+    ("/npc/5827", None, None),
+    ("/timeline", None, None),
+    ("/gaps", None, None),
+    ("/set/1", None, None),
+    ("/spell/1022", None, None),
+)
+
+
+def _drawn_page(ctx, path, query, auction):
+    """The status and every (schema, blocks) the dispatcher drew for one request."""
+    drawn = []
+    original = ctx.view.blocks
+
+    def recorder(schema_id, document):
+        blocks = original(schema_id, document)
+        drawn.append({"schema": schema_id, "blocks": blocks})
+        return blocks
+
+    ctx.view.blocks = recorder
+    try:
+        response = ctx.server.respond(path, query or {}, ctx.read_db, ctx.read_db,
+                                      auction=auction)
+    finally:
+        ctx.view.blocks = original
+    return response.status, drawn
+
+
+def case_provenance_agreement(ctx):
+    """/professions and its neighbours cannot state a stamp and deny it.
+
+    The card's bug was two readers of one document: the age notice found the
+    snapshot and the descriptor above it did not, so the page printed the stamp
+    and "time unrecorded" three times. Tying this to a field being present would
+    pass the moment a third reader appeared; tying it to the page's own words
+    does not. Each auction screen must carry the stamp in its copy, so the
+    check cannot pass on a fixture that stopped carrying freshness, and no chip
+    anywhere on any page may deny a fact that page states.
+    """
+    screen = _screen_auction(ctx)
+    checked = 0
+    chips = 0
+    auction_pages = 0
+    for path, query_kind, auction_kind in PROVENANCE_ROUTES:
+        if query_kind == "visitor":
+            query = plan_fixture.visitor_query()
+        elif query_kind == "report":
+            query = plan_fixture.visitor_query(report="1")
+        else:
+            query = None
+        auction = screen if auction_kind == "screen" else None
+        status, drawn = _drawn_page(ctx, path, query, auction)
+        if status != 200 or not drawn:
+            _fail("provenance-agreement", f"200 and one drawing for {path}",
+                  f"status {status}, {len(drawn)} drawing(s)")
+        copy = " ".join(_block_text(_page_copy(record["blocks"]))
+                        for record in drawn)
+        details = []
+        for record in drawn:
+            for block in record["blocks"]:
+                if not isinstance(block, dict):
+                    continue
+                provenance = block.get("provenance") or {}
+                if provenance.get("detail"):
+                    details.append(provenance["detail"])
+                # The footer receipt repeats the page default's detail, so a
+                # stale receipt is the same contradiction by another name.
+                receipt = block.get("receipt") or {}
+                data = receipt.get("data") or {}
+                if data.get("text"):
+                    details.append(data["text"])
+        chips += len(details)
+        if auction_kind == "screen":
+            auction_pages += 1
+            # A fixture that stopped carrying the stamp would let every check
+            # below skip; the gate would be green and blind. Each auction
+            # screen must still state the stamp its notice promised.
+            if not PROVENANCE_FACTS[0][1].search(copy):
+                _fail("provenance-agreement",
+                      f"{path} states the snapshot its notice carries",
+                      "the page carries no auction snapshot stamp")
+        for fact, statement, denial, chip_stamp in PROVENANCE_FACTS:
+            stamps = {stamp for stamp in statement.findall(copy) if stamp}
+            if not stamps:
+                continue
+            for detail in details:
+                if denial.search(detail):
+                    _fail("provenance-agreement",
+                          f"{path} states {fact!r} ({sorted(stamps)}) and no "
+                          "chip on it denies the same stamp",
+                          f"a provenance detail reads {detail!r}")
+                for quoted in chip_stamp.findall(detail):
+                    if quoted not in stamps:
+                        _fail("provenance-agreement",
+                              f"{path} states {fact!r} ({sorted(stamps)}) and a "
+                              "chip on it quotes one of them",
+                              f"a provenance detail quotes {quoted!r}: {detail!r}")
+        checked += 1
+    if checked != len(PROVENANCE_ROUTES):
+        _fail("provenance-agreement", f"{len(PROVENANCE_ROUTES)} pages checked",
+              f"{checked} rendered")
+    if auction_pages != 6:
+        _fail("provenance-agreement", "all six auction screens exercised",
+              f"{auction_pages} rendered")
+    if chips < 12:
+        _fail("provenance-agreement", "a chip on every page that carries one",
+              f"{chips} chips across {checked} pages")
 
 
 AVAILABILITY = re.compile(r'<p class="item-chip"([^>]*)>(.*?)</p>', re.S)
@@ -8108,6 +8368,7 @@ CASES = (
     ("absence-contract", case_absence_contract),
     ("quest-detail", case_quest_detail),
     ("quest-facts-source", case_quest_facts_source),
+    ("quest-zone-membership", case_quest_zone_membership),
     ("npc-page", case_npc_page),
     ("set-page", case_set_page),
     ("set-golden", case_set_golden),
@@ -8160,6 +8421,7 @@ CASES = (
     ("thanks-page", case_thanks_page),
     ("thanks-golden", case_thanks_golden),
     ("source-chips", case_source_chips),
+    ("provenance-agreement", case_provenance_agreement),
     ("availability-badge", case_availability_badge),
     ("availability-honesty", case_availability_honesty),
     ("receipt-line", case_receipt_line),
@@ -9099,6 +9361,26 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "quest-facts-source")
         failures += expect_red("quest-facts-source canary", code, output,
                                "quest-facts-source")
+
+        # The quest header draws the QuestSort word again: the place is the
+        # thing under test, so the header half must go red.
+        module_copy = tmp / "module-questzone-header"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py", 'core.get("place") or "",',
+               'core.get("zone") or "",')
+        code, output = _run_child(module_copy, fixture, "quest-zone-membership")
+        failures += expect_red("quest-zone-header canary", code, output,
+                               "quest-zone-membership")
+
+        # The reward table's Zone cell draws the QuestSort word: a non-zone under
+        # the label Zone, which is the membership half.
+        module_copy = tmp / "module-questzone-column"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py", '_cell(entry.get("place"))',
+               '_cell(entry.get("zone"))')
+        code, output = _run_child(module_copy, fixture, "quest-zone-membership")
+        failures += expect_red("quest-zone-column canary", code, output,
+                               "quest-zone-membership")
         # 31. Never believe the claim: every character would read as a public
         #     profile and the owned/claim branch would never draw. The case must
         #     go red, or "your character" is a branch nothing tests.
@@ -9374,6 +9656,37 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "absence-contract")
         failures += expect_red("absence-effect canary", code, output,
                                "absence-contract")
+
+        # A descriptor that reads a different key from the age notice: the
+        # professions document carries its freshness at the top level, so the
+        # old `as_of`/`snapshot.freshness` reader finds nothing and the chip
+        # denies the stamp the notice on the same page just printed. This is
+        # the regression the case exists for — a second reader, not a missing
+        # field.
+        module_copy = tmp / "module-secondreader"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'def _auction_detail(document):\n'
+               '    freshness = _auction_freshness(document)',
+               'def _auction_detail(document):\n'
+               '    freshness = document.get("as_of") or '
+               '(document.get("snapshot") or {}).get("freshness") or {}')
+        code, output = _run_child(module_copy, fixture, "provenance-agreement")
+        failures += expect_red("provenance-agreement canary", code, output,
+                               "provenance-agreement")
+
+        # A chip that quotes a different stamp from the notice above it: the
+        # page states one snapshot and the descriptor names another, which the
+        # wording check alone would pass. This is the equality half of the
+        # case, and it must go red on the quote, not on a denial.
+        module_copy = tmp / "module-wrongstamp"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'retrieved = freshness.get("retrieved_at") or ""',
+               'retrieved = "20200101T000000Z"')
+        code, output = _run_child(module_copy, fixture, "provenance-agreement")
+        failures += expect_red("provenance-stamp canary", code, output,
+                               "provenance-agreement")
 
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")
