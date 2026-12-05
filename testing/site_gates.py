@@ -7099,7 +7099,8 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-howpath"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "content/how.toml",
-               "docs/data-precedence.md", "docs/no-such-precedence.md")
+               "field by field in docs/data-precedence.md",
+               "field by field in docs/no-such-precedence.md")
         code, output = _run_child(module_copy, fixture, "how-page")
         failures += expect_red("how-path canary", code, output, "how-page")
 
