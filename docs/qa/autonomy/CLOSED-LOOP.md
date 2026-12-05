@@ -147,8 +147,13 @@ in the loop. The tick keeps a scratch clone at `origin/main`, resets it, and
 calls the one command that is the whole cycle:
 
 ```
-python3 testing/autonomy_permit.py --run --run-dir <the tick's output dir>
+python3 testing/autonomy_permit.py --run --run-dir <the tick's output dir> --base origin/main
 ```
+
+`--base` is the ref the clone starts from, and it exists so the cycle can be
+proved without a fault ever reaching main: a proof run passes a branch carrying a
+planted instance, the fix PR is cut from that branch, and main receives exactly
+the fixed tree. The cron always passes `origin/main`.
 
 It is quiet when the detector is clean, which is most hours. When it is not:
 
