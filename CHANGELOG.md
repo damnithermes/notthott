@@ -37,6 +37,18 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **A gate for the claim every page repeats: no model, no outbound network at
+  request time.** `testing/no_model_gate.py` reads `wow-site/*.py` and
+  `wow-site/render/*.py` and refuses a network or model import (`urllib.request`,
+  `socket`, `http.client`, `openai`, …), a socket or DNS call, `os.system`, an
+  external program where a script in this repository belongs, and any
+  `subprocess` dispatch that does not build its argv from `sys.executable` on a
+  path resolving inside the checkout. `urllib.parse`, `http.cookies` and
+  `http.server` are the only named exceptions — each with its reason in the
+  gate, and an exception nobody imports fails the scan. `site_gates.py`'s
+  `imports` case proves nothing installed is imported; it lets every stdlib
+  module through, so the stdlib's network half had no reader until now.
+
 - **The timeline now writes patch notes a player can read, and the server's own
   dated update log.** Each non-baseline build on `/timeline` draws its diff
   under `Items`, `Spells` and `Quests` instead of table names, one fixed-verb
