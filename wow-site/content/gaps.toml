@@ -5,7 +5,10 @@
 #
 # A gap without a reason is not allowed on this page, and nothing here is a
 # promise: `testing/site_gates.py` (`gaps-page`) fails on a "coming soon" or a
-# `not-yet` row that the page drops.
+# `not-yet` row that the page drops. A section that talks about a capability
+# names its matrix row in `capabilities` (a schema id, a route as the matrix
+# prints it, or the capability cell), and `gaps-matrix-agreement` holds the
+# prose to the state that row carries.
 
 title = "Known gaps — Notthott"
 heading = "What this site cannot answer"
@@ -81,7 +84,10 @@ sources = [
 id = "talents"
 title = "A talent is not a spell grant, and this build cannot make it one"
 paragraphs = [
-  "A spell page lists what grants it from the item-set table, because this build's talent export carries no spell ids. A talent therefore cannot be claimed as a grant, and the page does not draw one. The talent tree itself is computed and committed, but no surface reads it yet, so it is a not-yet row in the matrix rather than a page with half its evidence.",
+  "A spell page lists what grants it from the item-set table, because this build's talent export carries no spell ids. A talent therefore cannot be claimed as a grant, and the page does not draw one. The talent tree itself is computed and committed, and /talents/{class} draws it for all nine classes at any level, so the matrix records that page as shipped; the gap that remains is the grant, not the tree.",
+]
+capabilities = [
+  "talents-page",
 ]
 sources = [
   "wow-site/CAPABILITIES.md",
