@@ -68,6 +68,11 @@ This prose-reading is the fragile part. `t_48eb19ae` puts a machine reason on
 the page (`data-reason`, `X-Ask-Reason`); when that lands, the facet is read
 from the attribute and the prose maps become a fallback instead of the source.
 
+A route facet comes only from that frozen title vocabulary. An unknown title is
+`unknown`, never a slug of its own prose: a search title already carries the
+question, and a reflected title on an error page must not be able to put
+question text inside a key.
+
 ## Classifier (v0)
 
 The classifier is deliberately mechanical, and it returns a **list**: one

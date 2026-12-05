@@ -141,6 +141,9 @@ ROUTE_SLUGS = {
     "open quests": "open-quests",
     "ask": "ask",
     "search": "search",
+    "not found": "not-found",
+    "error": "error",
+    "internal server error": "error",
 }
 ROUTE_PREFIXES = (("Search:", "search"), ("Ask \u2014", "ask"))
 
@@ -163,13 +166,19 @@ def _subject(text: str) -> str:
 
 
 def _route_slug(title: str) -> str:
-    """The page that answered, as a key token. Search titles carry the question."""
+    """The page that answered, as a key token.
+
+    Only a frozen vocabulary of page titles becomes a facet. A search title
+    carries the question, so its prefix decides; an unknown title becomes
+    `unknown`, never a slug of its prose — otherwise a reflected query could
+    put question text inside a defect key.
+    """
     page = " ".join((title or "").split())
     for prefix, token in ROUTE_PREFIXES:
         if page.startswith(prefix):
             return token
     base = page.split(" \u2014 ")[0].strip().lower()
-    return ROUTE_SLUGS.get(base) or _slug(base)
+    return ROUTE_SLUGS.get(base, "unknown")
 
 
 def probe_identity(row: dict) -> tuple[str, str]:
@@ -909,6 +918,14 @@ def self_test() -> int:
     crash["defect_keys"] = defects_of(crash)
     check(crash["defect_keys"] == ["http:5xx:unknown"],
           f"a 503 keyed {crash['defect_keys']}")
+    check(_route_slug("Search: where do i go \u2014 Notthott") == "search",
+          "a search title leaked its query into the route facet")
+    reflected = _result(id="P1", probe_key="P1", status=500, outcome="crashed",
+                        route="where do i go \u2014 Notthott",
+                        question="where do i go")
+    reflected["defect_keys"] = defects_of(reflected)
+    check(reflected["defect_keys"] == ["http:5xx:unknown"],
+          f"an unknown title leaked the question: {reflected['defect_keys']}")
 
     # --- case 8: --verify bites on a blinded ledger -------------------------
     with tempfile.TemporaryDirectory() as scratch:
