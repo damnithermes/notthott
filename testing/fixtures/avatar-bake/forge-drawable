@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""A stand-in for `forge` on an install that can produce every page asked for.
+
+The refusal fixture (`forge-unreadable`) answers the client's own "encoding key
+… is not in the local storage" and produces nothing. This one is its opposite:
+it writes the bytes the driver asks for, so a member's look resolves and the
+bake has jobs to hand the renderer.
+
+The bytes are placeholders, not art — a gate cannot carry the 49 GB client. They
+are shaped only enough for the two readers on the path: `Client.extract` requires
+a file over 16 bytes, and `Client.sfid` looks for the `SFID` chunk near the end
+of the M2 and unpacks the id at `at + 8`. A blob with an `SFID` fourcc and
+sixteen bytes after it satisfies both, for `.m2`, `.skin` and `.blp` alike.
+"""
+
+import sys
+from pathlib import Path
+
+argv = sys.argv[1:]
+at = argv.index("--out")
+target = Path(argv[at + 1])
+fdid = argv[argv.index("--fdid") + 1] if "--fdid" in argv else "0"
+
+target.parent.mkdir(parents=True, exist_ok=True)
+# "SFID" at offset 8, a 4-byte length, then the id itself; 64 bytes total so
+# `struct.unpack("<I", data[at + 8:at + 12])` has its four bytes.
+blob = (b"FAKEFORG" + b"SFID" + b"\x04\x00\x00\x00"
+        + int(fdid).to_bytes(4, "little") + b"\x00" * 40)
+target.write_bytes(blob)
