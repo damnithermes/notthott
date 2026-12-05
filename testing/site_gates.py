@@ -123,6 +123,11 @@ What this refuses:
                      the page or its hover card, the page never carries both it
                      and "Source is unverified", and an aggregate-only item
                      keeps its own chip and notice unchanged
+  provenance-agreement a page cannot state a stamp and deny it: on every page
+                     whose own copy carries a snapshot, build or fetch stamp,
+                     no provenance detail on that page may say the same stamp
+                     is unrecorded — one fact, one answer, whichever reader drew
+                     it (t_b24bd066)
   receipt-line       the footer receipt is the committed projection, not a
                      hand-written mapping: receipts.py --check matches both
                      tables, every shipped page's receipt carries its entry
@@ -7565,6 +7570,8 @@ CANARY_LABELS = (
     "absence-damage canary",
     "absence-type canary",
     "absence-effect canary",
+    "provenance-agreement canary",
+    "provenance-stamp canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -7812,6 +7819,160 @@ def case_source_chips(ctx):
         _fail("source-chips", "no chip in a fragment", "the fragment drew one")
     if 'class="item-chip"' not in tip:
         _fail("source-chips", "the availability chip in the fragment", "absent")
+
+
+# ------------------------------------------------------- provenance agreement
+
+# One fact a page can state twice, and the two wordings that would contradict.
+# The page's own copy is matched without any `provenance` or `receipt` key, so a
+# chip's words never count as the page's statement; the denial is then looked
+# for in the chips alone. This is the page against itself, which is what makes
+# it catch a second reader appearing later: the day a descriptor resolves a
+# different key, the stamp the notice already printed becomes the evidence.
+PROVENANCE_FACTS = (
+    ("auction snapshot",
+     re.compile(r"auction snapshot\s+([0-9]{8}T[0-9]{6}Z)", re.I),
+     re.compile(r"auction snapshot time unrecorded", re.I),
+     re.compile(r"auction snapshot\s+([0-9]{8}T[0-9]{6}Z)", re.I)),
+    ("read model",
+     re.compile(r"\bBuilt\s+([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z)", re.I),
+     re.compile(r"(read model built_at unrecorded|no build or read-model stamp "
+                r"carried|both build stamps are unrecorded)", re.I),
+     re.compile(r"read model built\s+([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z)",
+                re.I)),
+    ("knowledge base",
+     re.compile(r"knowledge base build\s+([0-9][0-9.]*)", re.I),
+     re.compile(r"knowledge base build unrecorded", re.I),
+     re.compile(r"knowledge base build\s+([0-9][0-9.]*)", re.I)),
+    ("game client",
+     re.compile(r"game client build\s+([0-9][0-9.]*)", re.I),
+     re.compile(r"game client \(build unrecorded\)", re.I),
+     re.compile(r"game client build\s+([0-9][0-9.]*)", re.I)),
+    ("client export",
+     re.compile(r"export fetched\s+([0-9]{4}-[0-9]{2}-[0-9]{2})", re.I),
+     re.compile(r"export build and fetch stamp unrecorded", re.I),
+     re.compile(r"export fetched\s+([0-9]{4}-[0-9]{2}-[0-9]{2})", re.I)),
+)
+
+# Every page that carries a provenance chip, and how this harness draws it.
+# The six auction screens are the class the card found; the rest are the pages
+# the same descriptor pattern reaches. `screen` means the planted canary market.
+PROVENANCE_ROUTES = (
+    ("/professions", None, "screen"),
+    ("/flips", "visitor", "screen"),
+    ("/flip-scan", "visitor", "screen"),
+    ("/vendor-watch", "visitor", "screen"),
+    ("/plan", "visitor", "screen"),
+    ("/plan", "report", "screen"),
+    ("/item/868", None, None),
+    ("/item/19019", None, None),
+    ("/quest/868", None, None),
+    ("/npc/5827", None, None),
+    ("/timeline", None, None),
+    ("/gaps", None, None),
+    ("/set/1", None, None),
+    ("/spell/1022", None, None),
+)
+
+
+def _drawn_page(ctx, path, query, auction):
+    """The status and every (schema, blocks) the dispatcher drew for one request."""
+    drawn = []
+    original = ctx.view.blocks
+
+    def recorder(schema_id, document):
+        blocks = original(schema_id, document)
+        drawn.append({"schema": schema_id, "blocks": blocks})
+        return blocks
+
+    ctx.view.blocks = recorder
+    try:
+        response = ctx.server.respond(path, query or {}, ctx.read_db, ctx.read_db,
+                                      auction=auction)
+    finally:
+        ctx.view.blocks = original
+    return response.status, drawn
+
+
+def case_provenance_agreement(ctx):
+    """/professions and its neighbours cannot state a stamp and deny it.
+
+    The card's bug was two readers of one document: the age notice found the
+    snapshot and the descriptor above it did not, so the page printed the stamp
+    and "time unrecorded" three times. Tying this to a field being present would
+    pass the moment a third reader appeared; tying it to the page's own words
+    does not. Each auction screen must carry the stamp in its copy, so the
+    check cannot pass on a fixture that stopped carrying freshness, and no chip
+    anywhere on any page may deny a fact that page states.
+    """
+    screen = _screen_auction(ctx)
+    checked = 0
+    chips = 0
+    auction_pages = 0
+    for path, query_kind, auction_kind in PROVENANCE_ROUTES:
+        if query_kind == "visitor":
+            query = plan_fixture.visitor_query()
+        elif query_kind == "report":
+            query = plan_fixture.visitor_query(report="1")
+        else:
+            query = None
+        auction = screen if auction_kind == "screen" else None
+        status, drawn = _drawn_page(ctx, path, query, auction)
+        if status != 200 or not drawn:
+            _fail("provenance-agreement", f"200 and one drawing for {path}",
+                  f"status {status}, {len(drawn)} drawing(s)")
+        copy = " ".join(_block_text(_page_copy(record["blocks"]))
+                        for record in drawn)
+        details = []
+        for record in drawn:
+            for block in record["blocks"]:
+                if not isinstance(block, dict):
+                    continue
+                provenance = block.get("provenance") or {}
+                if provenance.get("detail"):
+                    details.append(provenance["detail"])
+                # The footer receipt repeats the page default's detail, so a
+                # stale receipt is the same contradiction by another name.
+                receipt = block.get("receipt") or {}
+                data = receipt.get("data") or {}
+                if data.get("text"):
+                    details.append(data["text"])
+        chips += len(details)
+        if auction_kind == "screen":
+            auction_pages += 1
+            # A fixture that stopped carrying the stamp would let every check
+            # below skip; the gate would be green and blind. Each auction
+            # screen must still state the stamp its notice promised.
+            if not PROVENANCE_FACTS[0][1].search(copy):
+                _fail("provenance-agreement",
+                      f"{path} states the snapshot its notice carries",
+                      "the page carries no auction snapshot stamp")
+        for fact, statement, denial, chip_stamp in PROVENANCE_FACTS:
+            stamps = {stamp for stamp in statement.findall(copy) if stamp}
+            if not stamps:
+                continue
+            for detail in details:
+                if denial.search(detail):
+                    _fail("provenance-agreement",
+                          f"{path} states {fact!r} ({sorted(stamps)}) and no "
+                          "chip on it denies the same stamp",
+                          f"a provenance detail reads {detail!r}")
+                for quoted in chip_stamp.findall(detail):
+                    if quoted not in stamps:
+                        _fail("provenance-agreement",
+                              f"{path} states {fact!r} ({sorted(stamps)}) and a "
+                              "chip on it quotes one of them",
+                              f"a provenance detail quotes {quoted!r}: {detail!r}")
+        checked += 1
+    if checked != len(PROVENANCE_ROUTES):
+        _fail("provenance-agreement", f"{len(PROVENANCE_ROUTES)} pages checked",
+              f"{checked} rendered")
+    if auction_pages != 6:
+        _fail("provenance-agreement", "all six auction screens exercised",
+              f"{auction_pages} rendered")
+    if chips < 12:
+        _fail("provenance-agreement", "a chip on every page that carries one",
+              f"{chips} chips across {checked} pages")
 
 
 AVAILABILITY = re.compile(r'<p class="item-chip"([^>]*)>(.*?)</p>', re.S)
@@ -8168,6 +8329,7 @@ CASES = (
     ("thanks-page", case_thanks_page),
     ("thanks-golden", case_thanks_golden),
     ("source-chips", case_source_chips),
+    ("provenance-agreement", case_provenance_agreement),
     ("availability-badge", case_availability_badge),
     ("availability-honesty", case_availability_honesty),
     ("receipt-line", case_receipt_line),
@@ -9387,6 +9549,37 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "absence-contract")
         failures += expect_red("absence-effect canary", code, output,
                                "absence-contract")
+
+        # A descriptor that reads a different key from the age notice: the
+        # professions document carries its freshness at the top level, so the
+        # old `as_of`/`snapshot.freshness` reader finds nothing and the chip
+        # denies the stamp the notice on the same page just printed. This is
+        # the regression the case exists for — a second reader, not a missing
+        # field.
+        module_copy = tmp / "module-secondreader"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'def _auction_detail(document):\n'
+               '    freshness = _auction_freshness(document)',
+               'def _auction_detail(document):\n'
+               '    freshness = document.get("as_of") or '
+               '(document.get("snapshot") or {}).get("freshness") or {}')
+        code, output = _run_child(module_copy, fixture, "provenance-agreement")
+        failures += expect_red("provenance-agreement canary", code, output,
+                               "provenance-agreement")
+
+        # A chip that quotes a different stamp from the notice above it: the
+        # page states one snapshot and the descriptor names another, which the
+        # wording check alone would pass. This is the equality half of the
+        # case, and it must go red on the quote, not on a denial.
+        module_copy = tmp / "module-wrongstamp"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'retrieved = freshness.get("retrieved_at") or ""',
+               'retrieved = "20200101T000000Z"')
+        code, output = _run_child(module_copy, fixture, "provenance-agreement")
+        failures += expect_red("provenance-stamp canary", code, output,
+                               "provenance-agreement")
 
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")
