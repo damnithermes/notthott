@@ -89,6 +89,21 @@ python3 wow-learning/promote.py --self-test
 python3 testing/learning_gate.py --self-test && python3 testing/learning_gate.py
 ```
 
+### Built and merged: the repair table
+
+`wow-learning/repairs.json`, `heal.py` and `verify.py` are on main, so the
+`closable` predicate's `repair` arm resolves a real signal instead of treating
+every recorded repair as "unknown". It landed as #137 in the private archive, a
+re-cut of #105; #105 itself is closed unmerged because its base (`0085b29`)
+failed `chat_gates` case `timeline-page` on its own, and the public snapshot
+carries the landed table, not the branch.
+
+```bash
+ls wow-learning/repairs.json                    # the signal -> script table
+python3 wow-learning/heal.py --check-table      # every action and verify names a script that exists
+python3 testing/learning_gate.py                # PASS repairs
+```
+
 ### Not built: the notice side
 
 **Nothing in the tree emits a gap candidate.** There is no code in `wow-site/`
@@ -111,34 +126,26 @@ and green against fixtures; the first half, the noticing, is the half that is
 not wired. Read the module as a machine waiting on its sensor, not as a working
 loop.
 
-### Also not in the tree: the repair table
-
-The `closable` predicate's `repair` arm resolves a signal against
-`wow-learning/repairs.json`, and that file is not in this checkout. `promote.py`
-loads it as "unknown" when it is absent, so a record whose closure is a repair
-stays record-only rather than failing loudly. The heal half of "self healing"
-therefore records and does not promote until the table lands.
-
-```bash
-ls wow-learning/repairs.json        # No such file
-```
-
 ### What is missing, in order
 
 1. **The first producer.** A 404 is the cheapest honest signal there is: the
    request knows the id it was asked for, and the page already names what was
    missing instead of drawing an empty shell. What the site does not do is turn
    that miss into a record and hand it to the promoter. The classification
-   ladder that says *why* the page did not draw it is not on main; if it lands
-   first the producer reads its verdict, and if it does not, the producer owns
-   the classification too. Either way the emitting code lives in `wow-site/` and
-   ends at `promote.py`, and until it exists nothing else in this list matters.
+   ladder that says *why* the page did not draw it is not on main either, and it
+   is not arriving from the branch written for it: PR #98
+   (`chat/miss-classify`, private archive) is **closed, not merged**, because
+   its 14 files are wired into `wow-chat/server.py` and `wow-chat/view.py` as
+   they stood before the site's folder became `wow-site/` and both files were
+   rewritten around them — the branch shares no commit with this tree, so there
+   is nothing to merge. The branch is kept as the source rather than deleted,
+   and the re-cut belongs to the producer card `t_57b8af23`: the emitting code
+   lives in `wow-site/` and ends at `promote.py`, and until it exists nothing
+   else in this list matters.
 2. **The other two producers.** `menu` (a search that lands on a choice no page
    answers) and `refusal` (a recorded reason code that a visitor actually hit).
    Both are smaller than the first and reuse its shape.
-3. **The repair table on main,** so a recorded repair can be promoted instead of
-   parked as unknown.
-4. **The corpus producer last.** `corpus` is the only producer whose signal is a
+3. **The corpus producer last.** `corpus` is the only producer whose signal is a
    file rather than a visitor, and it belongs after the loop has been seen
    working on the live one.
 
