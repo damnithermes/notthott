@@ -642,6 +642,13 @@ def _number(value):
     return f"{value:,}" if isinstance(value, int) else f"{_esc(value)}"
 
 
+# The words a row with no page says out loud. The gate pins the reasons and
+# requires the phrase to be visible text, because a silent absence reads as an
+# oversight rather than as the build's own answer.
+TIMELINE_DEAD = {"removed": "removed in this build",
+                 "not-served": "no page in this database"}
+
+
 def _timeline_row(row, out):
     kind = row.get("kind")
     classes = f"timeline__row timeline__row--{_esc(kind)}"
@@ -650,7 +657,15 @@ def _timeline_row(row, out):
         out.append(f'<a class="timeline__row-id" href="{_esc(row["href"])}" '
                    'rel="noopener noreferrer">' + _esc(row.get("what")) + "</a>")
     else:
-        out.append(f'<span class="timeline__row-id">{_esc(row.get("what"))}</span>')
+        # A row with no page says so inside the marked element: the reason is
+        # visible text, not a title a phone never shows.
+        reason = TIMELINE_DEAD.get(row.get("dead") or "")
+        marker = (f' data-dead="{_esc(row["dead"])}"' if reason else "")
+        out.append(f'<span class="timeline__row-id"{marker}>'
+                   + _esc(row.get("what"))
+                   + (f' <span class="timeline__dead">{_esc(reason)}</span>'
+                      if reason else "")
+                   + "</span>")
     if kind == "changed" and row.get("rename"):
         out.append('<span class="timeline__row-change">'
                    f'<span class="timeline__before">{_esc(row.get("before"))}</span>'
@@ -792,8 +807,17 @@ def _roadmap(block, out):
             out.append(f'<span class="roadmap__state">{_esc(state)}</span>')
             if state == "shipped" and item.get("route"):
                 route = item["route"]
-                out.append(f'<a class="roadmap__route" href="{_esc(route)}">'
-                           f'{_esc(route)}</a>')
+                if item.get("href"):
+                    out.append(f'<a class="roadmap__route" href="{_esc(item["href"])}">'
+                               f'{_esc(route)}</a>')
+                else:
+                    # A template, the CLI-first em dash, or a market screen's
+                    # route: named exactly as the matrix spells it, and never a
+                    # link the page cannot stand behind.
+                    out.append(f'<span class="roadmap__route">{_esc(route)}</span>')
+                    if item.get("condition"):
+                        out.append('<span class="roadmap__condition">'
+                                   + _esc(item["condition"]) + "</span>")
             if item.get("note"):
                 out.append('<span class="roadmap__note">'
                            + _esc(item["note"]) + '</span>')

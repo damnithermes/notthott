@@ -118,7 +118,7 @@ What this refuses:
   source-chips       every block that shows a number names its tier and its
                      stamp: the item page's client section carries a Game
                      client chip rather than the page's Knowledge base default,
-                     a pinned dataset names itself, every chip links /credits
+                     a pinned dataset names itself, every chip links /thanks
                      and the precedence order, the page heading and the footer
                      carry none, and the hover fragment carries the availability
                      chip and no source line
@@ -285,6 +285,13 @@ What this refuses:
                      the sidecar has none), and the stylesheet keeps the fade
                      and the sub-900px stack
   http-smoke         routes answer on a real socket, static files included
+  link-resolution    every internal link a visitor can click on the fixed seed
+                     pages answers a page, `/roadmap` links only routes this tree
+                     can serve, a `/timeline` row links only an item page that
+                     exists, and a link that must be dead carries a pinned reason
+                     as visible text — the checks and their canaries are
+                     `testing/link_gate.py`, and this case is the pipeline's
+                     entry point against the same fixture server as every other
   roadmap-page       /roadmap draws the doc's themes and order, each item in one
                      of four public states, a route only on a shipped item and
                      byte-for-byte from the snapshot, no card id and no date, and
@@ -5569,6 +5576,11 @@ ROADMAP_THEME_SECTION = re.compile(
 ROADMAP_ITEM = re.compile(
     r'<li class="roadmap__item" data-roadmap-state="([^"]*)">(.*?)</li>', re.S)
 ROADMAP_ROUTE = re.compile(r'<a class="roadmap__route" href="([^"]*)">')
+ROADMAP_TEXT = re.compile(r'<span class="roadmap__route">([^<]*)</span>')
+ROADMAP_CONDITION = re.compile(r'<span class="roadmap__condition">([^<]*)</span>')
+ROADMAP_NO_ROUTE = "\u2014"
+ROADMAP_MARKET_MODULES = frozenset({"wow-auction"})
+ROADMAP_MARKET_CONDITION = "answers from a pinned auction snapshot"
 ROADMAP_CARD = re.compile(r"\bt_[0-9a-f]{8}\b")
 # The defect the self-test plants: a shipped item with no route is a shipped
 # item the page cannot point at, and the case must fail naming it.
@@ -5579,6 +5591,29 @@ ROADMAP_CANARY = "a canary capability shipped with no route"
 ROADMAP_DATE = re.compile(
     r"\b\d{4}-\d{2}(?:-\d{2})?\b|\b(?:January|February|March|April|May|June|"
     r"July|August|September|October|November|December)\b|\bQ[1-4]\s*\d{4}\b")
+
+
+def _roadmap_modules(ctx):
+    """capability -> module, from the matrix, read here rather than asked of the
+    page: a case that used the page's own reader would agree with a page that
+    misread the file."""
+    text = (Path(ctx.module_dir) / "CAPABILITIES.md").read_text(encoding="utf-8")
+    rows, inside = {}, False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            inside = False
+            continue
+        cells = [cell.strip().strip("`").strip()
+                 for cell in stripped.strip("|").split("|")]
+        if not inside:
+            inside = len(cells) == 6 and cells[0] == "capability"
+            continue
+        if all(cell and set(cell) <= {"-", ":"} for cell in cells):
+            continue
+        if len(cells) == 6:
+            rows[cells[0]] = cells[1]
+    return rows
 
 
 def _roadmap_files(ctx):
@@ -5644,6 +5679,7 @@ def case_roadmap_page(ctx):
                   "not on the page")
 
     expected = snapshot.get("items") or []
+    modules = _roadmap_modules(ctx)
     items = ROADMAP_ITEM.findall(text)
     if len(items) != len(expected):
         _fail("roadmap-page", f"{len(expected)} item(s) drawn", str(len(items)))
@@ -5660,18 +5696,46 @@ def case_roadmap_page(ctx):
             _fail("roadmap-page",
                   f"item {number} ({label!r}) drawn as {item.get('state')!r}", state)
         hrefs = ROADMAP_ROUTE.findall(chunk)
+        # A visible route is text in the page (already escaped once); an href is
+        # an attribute (escaped once too). Compare each in its own form.
+        named = [unescape(value) for value in ROADMAP_TEXT.findall(chunk)]
         route = item.get("route")
-        if state == "shipped":
-            if not route:
+        if state != "shipped":
+            if hrefs:
                 _fail("roadmap-page",
-                      f"item {number} ({label!r}) is shipped with a route",
-                      "the snapshot carries none")
-            if hrefs != [escape_text(str(route))]:
+                      f"item {number} ({label!r}) is {state} and carries no link",
+                      str(hrefs))
+            continue
+        if not route:
+            _fail("roadmap-page",
+                  f"item {number} ({label!r}) is shipped with a route",
+                  "the snapshot carries none")
+        drawn = escape_text(str(route))
+        module = modules.get(capability)
+        linkable = (drawn not in ("", ROADMAP_NO_ROUTE) and "{" not in drawn
+                    and module not in ROADMAP_MARKET_MODULES)
+        if linkable:
+            if hrefs != [drawn]:
                 _fail("roadmap-page",
-                      f"item {number} ({label!r}) links its route {route!r}", str(hrefs))
-        elif hrefs:
-            _fail("roadmap-page", f"item {number} ({label!r}) is {state} and carries "
-                  "no link", str(hrefs))
+                      f"item {number} ({label!r}) links its route {route!r}",
+                      str(hrefs))
+        else:
+            if hrefs:
+                _fail("roadmap-page",
+                      f"item {number} ({label!r}) has no page to link and "
+                      f"carries one: {hrefs[0]!r}", str(hrefs))
+            if named != [str(route)]:
+                _fail("roadmap-page",
+                      f"item {number} ({label!r}) names its route {route!r} as text",
+                      str(named))
+            market = (drawn and drawn != ROADMAP_NO_ROUTE and "{" not in drawn
+                      and module in ROADMAP_MARKET_MODULES)
+            conditions = [unescape(value)
+                          for value in ROADMAP_CONDITION.findall(chunk)]
+            if market and conditions != [ROADMAP_MARKET_CONDITION]:
+                _fail("roadmap-page",
+                      f"item {number} ({label!r}) names the market book it "
+                      "answers from", str(conditions))
 
     card = ROADMAP_CARD.search(text)
     if card:
@@ -8569,8 +8633,8 @@ def case_source_chips(ctx):
     if len(chips) < 4:
         _fail("source-chips", "a chip on every data block", f"{len(chips)} chips")
     for chip in chips:
-        if "/credits" not in chip:
-            _fail("source-chips", "every chip links /credits", chip[:200])
+        if "/thanks" not in chip:
+            _fail("source-chips", "every chip links /thanks", chip[:200])
         if "docs/data-precedence.md" not in chip:
             _fail("source-chips", "every chip links the precedence order", chip[:200])
     # The client block's own line, not the page default: this is the "per
@@ -9009,6 +9073,36 @@ def case_receipt_line(ctx):
               RECEIPT_LINE.findall(about)[0][:300])
 
 
+# ------------------------------------------------------------------- links
+
+def case_link_resolution(ctx):
+    """Every link a visitor can click resolves, from the fixed seed set.
+
+    The four checks and their planted-defect self-test live in
+    `testing/link_gate.py`: they need a served tree and they are the gate the CI
+    step names. This case is the pipeline's entry point, run against the same
+    fixture server every other case uses, so `site_gates.py` cannot go green
+    while a page publishes a dead link.
+    """
+    import link_gate  # noqa: E402  (testing/ harness)
+    server = ctx.server.make_server("127.0.0.1", 0, ctx.read_db, ctx.read_db,
+                                    quiet=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    port = server.server_address[1]
+    try:
+        site = link_gate.Site(f"http://127.0.0.1:{port}")
+        root = Path(ctx.module_dir).resolve().parent
+        for name, check in link_gate.CHECKS:
+            problems, _note = check(site, root)
+            if problems:
+                _fail("link-resolution", f"{name}: every link resolves",
+                      f"{len(problems)} problem(s); first: {problems[0]}")
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def case_numbers(ctx):
     """Every number a seeded page prints recomputes from the pinned build.
 
@@ -9332,6 +9426,7 @@ CASES = (
     ("numbers", case_numbers),
     ("mapping-coverage", case_mapping_coverage),
     ("http-smoke", case_http_smoke),
+    ("link-resolution", case_link_resolution),
     ("unavailable", case_unavailable),
     ("shape-vs-host", case_shape_vs_host),
     ("imports", case_imports),

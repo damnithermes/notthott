@@ -329,6 +329,21 @@ jobs:
           # that a surface the matrix says nothing about still refuses.
           python wow-site/receipts.py --self-test
 
+      # Every link a visitor can click. `site_gates.py`'s `link-resolution` case
+      # runs the same checks inside the chat suite; this step also runs the
+      # gate's own canaries, which is where a crawl that stopped looking shows
+      # up. It starts `testing/serve.py` from the checkout on a kernel-chosen
+      # loopback port and stops it on exit, crawls one hop from a fixed seed
+      # tuple (no discovery, no public URL), and requires: every internal href
+      # answers 200 or redirects to 200; `/roadmap` links only routes this tree
+      # can serve (a shipped `/professions` that answers 409 is a red case); a
+      # `/timeline` row links an item page only when the served database answers
+      # it, otherwise it carries `data-dead` with a pinned reason as visible
+      # text; and a declared absence that resolves is a failure too.
+      - name: "Links: every internal link and advertised route resolves"
+        run: |
+          python testing/link_gate.py --self-test
+          python testing/link_gate.py
       # The site's numbers are claims, and nothing else compares them to the
       # data. `numbers_gate.py` freezes each published string with the SQL that
       # produces it and the build it was measured on, recomputes it byte for

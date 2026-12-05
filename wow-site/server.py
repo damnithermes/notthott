@@ -154,6 +154,17 @@ def _plain(status, text):
                     {"Cache-Control": "no-store"})
 
 
+def _redirect(location):
+    """A 302 to the page that is the same thing under its real name.
+
+    `/credits` is the name a provenance chip has always linked; the ledger's
+    page is `/thanks`. The redirect keeps every old bookmark and every chip on
+    a page that exists, and the gate follows it to the landing page.
+    """
+    return Response(HTTPStatus.FOUND, "text/plain; charset=utf-8", b"",
+                    {"Location": location, "Cache-Control": "no-store"})
+
+
 def _search_document(read_conn, term, kind=None):
     document = search.search(read_conn, term, kind=kind)
     document["counts"] = search.counts(read_conn)
@@ -919,12 +930,38 @@ def gaps_response(auction=None):
                  _render("gaps-page", {"freshness": freshness(auction)}))
 
 
-def timeline_response():
+def _timeline_item_pages(kb_db, document):
+    """The ledger's item ids this server answers a page for.
+
+    `view.TIMELINE_TABLES` is the one place that says which tables have a route,
+    so the join asks it rather than keeping a second list. A database that
+    cannot be read answers no ids: the page then links nothing and says why the
+    link is absent, which is the page's own rule for a missing row.
+    """
+    ids = set()
+    for build in document.get("builds") or []:
+        for table in build.get("tables") or []:
+            if not (view.TIMELINE_TABLES.get(table.get("table")) or {}).get("route"):
+                continue
+            for row in table.get("rows") or []:
+                ids.add(int(row["id"]))
+    if not ids:
+        return frozenset()
+    try:
+        with closing(search.connect(kb_db)) as kb_conn:
+            return search.item_pages(kb_conn, ids)
+    except (OSError, sqlite3.Error):
+        return frozenset()
+
+
+def timeline_response(kb_db):
     """`/timeline`: the committed patch ledger, drawn by the one renderer.
 
-    The document belongs to `wow-timeline`; this route reads it and nothing
-    else. A tree with the module but no committed ledger answers 503 naming the
-    missing file, because a timeline guessed from the read model would be a
+    The document belongs to `wow-timeline`; this route reads it and asks the
+    served database which of its item rows have a page. A row outside that set
+    is drawn as text with the reason, so the page links only pages this site
+    answers. A tree with the module but no committed ledger answers 503 naming
+    the missing file, because a timeline guessed from the read model would be a
     different thing wearing the same name.
     """
     if not TIMELINE_DOCUMENT.is_file():
@@ -943,6 +980,7 @@ def timeline_response():
                       "there is no ledger to draw.",
             "counts": {}, "built_at": ""}))
     shape.check("timeline:ledger", document, shape.TIMELINE)
+    document["_item_pages"] = sorted(_timeline_item_pages(kb_db, document))
     return _html(HTTPStatus.OK, _render("timeline-page", document))
 
 
@@ -1614,8 +1652,9 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         # dependency the engine reports stale right now.
         return gaps_response(auction or default_auction())
     if path == "/timeline":
-        # What changed, when: wow-timeline's committed ledger, read-only.
-        return timeline_response()
+        # What changed, when: wow-timeline's committed ledger, read-only; the
+        # item links are only the pages this database answers.
+        return timeline_response(kb_db)
     if path == "/roadmap":
         # Where this is going, and what each item's state is: the roadmap doc and
         # this module's committed projection of the matrix and the board.
@@ -1625,6 +1664,9 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         return talents_response(query)
     if path.startswith("/talents/"):
         return talents_response(query, path[len("/talents/"):])
+    if path == "/credits":
+        # A chip's name for the credit ledger; the page is /thanks.
+        return _redirect("/thanks")
     if path == "/about/portrait.png":
         return about_portrait_response()
     if path.startswith("/static/"):
