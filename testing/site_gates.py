@@ -234,6 +234,13 @@ What this refuses:
                      only channel, so a shared one is a false claim
   imports            wow-site imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
+  mapping-coverage   every fixed map a renderer looks a datum up in covers the
+                     pinned build's values, or a declared exemption proves the
+                     row is never drawn and the renderer still excludes it: an
+                     uncovered quality on a named row, a client `$X…;` token
+                     stripped to its argument, a ledger table or roadmap state
+                     with no name, and an exemption whose count moved each turn
+                     it red
   unavailable        a missing read model is a 503, not a traceback
   doc-canary-count   the docs that document these two gates — the three
                      wow-site docs and capability_gate's own docstring — quote
@@ -6945,6 +6952,29 @@ def case_numbers(ctx):
               f"{where}: {detail}{more}")
 
 
+def case_mapping_coverage(ctx):
+    """Every fixed map covers the pinned build, and an exemption is proved.
+
+    `testing/mapping_gate.py` owns the sweep, the two declared exemptions, the
+    quality shield and the client `$X…;` token check; this case is the wiring,
+    so a run of the site's own gate — and the census over it — sees the
+    finding. A failure names the rule, the map and the value, in that order.
+    """
+    testing_dir = str(ROOT / "testing")
+    sys.path.insert(0, testing_dir)
+    try:
+        import mapping_gate  # noqa: E402
+    finally:
+        sys.path.remove(testing_dir)
+    findings = mapping_gate.check(ctx)
+    if findings:
+        rule, subject, detail = findings[0]
+        more = (f" (+{len(findings) - 1} more finding(s))"
+                if len(findings) > 1 else "")
+        _fail("mapping-coverage", f"{rule} — every map covers the build",
+              f"{subject}: {detail}{more}")
+
+
 CASES = (
     ("search-join", case_search_join),
     ("search-trap", case_search_trap),
@@ -7023,6 +7053,7 @@ CASES = (
     ("availability-badge", case_availability_badge),
     ("receipt-line", case_receipt_line),
     ("numbers", case_numbers),
+    ("mapping-coverage", case_mapping_coverage),
     ("http-smoke", case_http_smoke),
     ("unavailable", case_unavailable),
     ("imports", case_imports),
