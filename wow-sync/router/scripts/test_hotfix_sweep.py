@@ -327,6 +327,55 @@ class Cadence(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_a_declined_tick_says_why(self):
+        """`--if-due` inside the window is exit 0 and one line, not silence.
+
+        Silence is the failure mode this guards: a tick that printed nothing
+        could be a declined tick or a sweep that read a clean cache, and a
+        scheduler on top of that cannot tell a runner from a no-op.
+        """
+        tmp = Path(tempfile.mkdtemp(prefix="hotfix-due-cli."))
+        try:
+            due_state = tmp / "state/due.json"
+            sweep.touch_due(due_state)
+            run = subprocess.run(
+                [sys.executable, str(SWEEP), "--if-due", "3600",
+                 "--due-state", str(due_state),
+                 "--cache", str(tmp / "DBCache.bin"),
+                 "--out-root", str(tmp / "out"),
+                 "--stale-ledger", str(tmp / "state/stale.json")],
+                capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn("skipped not-due", run.stdout)
+            self.assertIn("window 3600s", run.stdout)
+            self.assertFalse((tmp / "out").exists(),
+                             "a declined tick must not write a report")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_a_missing_cache_is_a_named_skip(self):
+        """No cache is exit 20 with the path in the message, never a clean table."""
+        tmp = Path(tempfile.mkdtemp(prefix="hotfix-absent."))
+        try:
+            missing = tmp / "no-such-cache/DBCache.bin"
+            run = subprocess.run(
+                [sys.executable, str(SWEEP),
+                 "--cache", str(missing),
+                 "--due-state", str(tmp / "state/due.json"),
+                 "--out-root", str(tmp / "out"),
+                 "--stale-ledger", str(tmp / "state/stale.json")],
+                capture_output=True, text=True)
+            self.assertEqual(run.returncode, 20, run.stdout)
+            self.assertIn("cache-absent", run.stderr)
+            self.assertIn(str(missing), run.stderr)
+            self.assertEqual(run.stdout, "",
+                             "a skip is not a finding: nothing on stdout")
+            self.assertFalse((tmp / "out").exists())
+            self.assertFalse((tmp / "state/due.json").exists(),
+                             "a run that read nothing must not stamp the window")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 class CascadeEvidence(unittest.TestCase):
     """The map is data, but its evidence must still exist in this checkout."""

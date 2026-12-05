@@ -22,6 +22,16 @@ reputation table (a state-contract change).
   rows is red. Corpus case `H01` covers the class; the manifest row is CLI-first
   with no route, because the quest page draws the objectives and not their
   sources.
+- **The hotfix sweep has a runner.** `wow-sync/schedule/hotfix-sweep.timer` and
+  `.service` wake `router/scripts/hotfix_sweep.py --if-due 3600` hourly as a
+  systemd user timer. The schedule note claimed a Hermes cron job with the sweep
+  as a rider; neither the job nor the rider existed, so the sweep had never run.
+  A missing cache is now the named skip `skipped cache-absent: no DBCache.bin at
+  <path>` (exit 20, nothing stamped, so the next tick retries), and a declined
+  `--if-due` tick prints the stamp's age and the window instead of nothing. On
+  this host the client has no `Cache/ADB` and there is no `forge`, so the first
+  run answered "no hotfix layer here" and `wow-sync/databases/hotfix/` stays
+  absent until there is one.
 - **Bootstrap 5.3.3, pinned (CSS only).** `vendor/bootstrap/bootstrap.min.css`
   and its MIT licence, hashed in `vendor/MANIFEST.json` alongside the npm
   tarball's sha512. Served at `/vendor/bootstrap.min.css` from a closed name map

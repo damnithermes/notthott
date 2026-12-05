@@ -42,15 +42,18 @@ table has findings. A run that finds nothing writes nothing and exits 0. No
 clock in a report: re-reading the same cache rewrites identical bytes. The
 stale ledger is stamped, because a rebuild did happen.
 
-Cadence: `--if-due 3600` gates a run on a state file, so the existing tick calls
-this every tick and one run an hour does the forge work. No scheduler here.
+Cadence: `--if-due 3600` gates a run on a state file, so a tick calls this every
+tick and one run an hour does the forge work. No scheduler here; the tick is the
+systemd user timer in `wow-sync/schedule/`. A declined tick says why in one line
+(the stamp's age and the window) so "not due" never reads like "found nothing".
 
 Exit codes (a caller reads these, not the prose):
 
-    0   nothing to report (or not due)
+    0   nothing to report, or not due: one line names which
     10  findings written: a server_wins row, an unreadable table/row, or a gap
-    20  the inputs cannot answer: no cache, no table definitions, no forge, or
-        one table among several failed (the other reports are still written)
+    20  the inputs cannot answer: no cache (`skipped cache-absent`, naming the
+        path), no table definitions, no forge, or one table among several failed
+        (the other reports are still written)
     2   usage
 
 The table list is fixed on purpose. These are the tables whose values the site
@@ -133,7 +136,9 @@ def cache_header(path: Path) -> dict:
     """
     path = Path(path)
     if not path.is_file():
-        raise SweepError(f"no hotfix cache at {path}")
+        # Named skip, not a clean table: the caller and the journal both need the
+        # path it looked for, so "never ran" cannot be read as "nothing found".
+        raise SweepError(f"skipped cache-absent: no DBCache.bin at {path}")
     size = path.stat().st_size
     head = path.read_bytes()[:HEADER]
     if len(head) < HEADER or head[:4] != MAGIC:
@@ -573,6 +578,15 @@ def due(state_path: Path, seconds: int) -> bool:
     return (time.time() - last) >= seconds
 
 
+def last_run_age(state_path: Path) -> float:
+    """Seconds since the last stamped run; 0 when there is no readable stamp."""
+    try:
+        return max(0.0, time.time() - float(
+            json.loads(Path(state_path).read_text()).get("last_run", 0)))
+    except (OSError, ValueError, TypeError):
+        return 0.0
+
+
 def touch_due(state_path: Path) -> None:
     state_path.parent.mkdir(parents=True, exist_ok=True)
     write_json(state_path, {"last_run": time.time()})
@@ -580,6 +594,11 @@ def touch_due(state_path: Path) -> None:
 
 def sweep(args) -> int:
     if not due(args.due_state, args.if_due):
+        # Decline out loud: a tick that says nothing is indistinguishable from a
+        # tick that swept and found nothing, which is the confusion --if-due's
+        # state file exists to prevent.
+        print(f"hotfix sweep: skipped not-due: last run {last_run_age(args.due_state):.0f}s "
+              f"ago, window {args.if_due}s ({args.due_state})")
         return 0
     cache = cache_header(args.cache)
     cascade = load_cascade(args.cascade)

@@ -1,0 +1,20 @@
+[Unit]
+Description=WoW Forever hotfix sweep: read the client's DBCache.bin and report what a hotfix changes
+Documentation=file:%h/notthott/wow-sync/schedule/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=NOTTHOTT_HOME=%h/notthott
+# forge is looked up on PATH when FORGE is unset. Keep a user-local bin on the
+# path so an install outside the system prefixes is found too; set
+# Environment=FORGE=%h/... here if it lives somewhere else again.
+Environment=PATH=%h/.local/bin:%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 %h/notthott/wow-sync/router/scripts/hotfix_sweep.py --if-due 3600
+# 10 is "findings written", which is the job working. 20 ("the inputs cannot
+# answer": no cache, no forge, a table that failed) is left red on purpose — a
+# green unit over a sweep that never read anything is the failure this timer
+# exists to prevent.
+SuccessExitStatus=10
+Nice=10
