@@ -486,6 +486,10 @@ class Storage:
         bucket = self.bucket_of(ekey)
         idx_path = self._newest_idx_path(bucket)
         raw = idx_path.read_bytes()
+        if raw[15] != 30:
+            # The entry packs archive in the high bits and offset in the low 30;
+            # a different split would write an entry forge decodes as garbage.
+            raise Gap("index_layout", f"{idx_path}: offset is {raw[15]} bits, not the 30 this writer packs")
         entries_size = struct.unpack_from("<I", raw, 0x20)[0]
         if 0x28 + entries_size + 18 > len(raw):
             raise Gap("index_full", f"{idx_path}: no room for another entry; let the client rewrite it")

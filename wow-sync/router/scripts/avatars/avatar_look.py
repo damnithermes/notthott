@@ -561,9 +561,11 @@ def resolve(client: Client, tables: Tables, member: dict, out: Path, size: int,
         # report and removes whatever a previous run left in the cache.
         if armour_missing:
             raise avatar_armour.ArmourError(
-                f"{member.get('id')}: the look names armour this client cannot draw — "
+                f"{member.get('id')}: the look names armour this install has no page for — "
                 + ", ".join(f"{slot} (display {detail['display']})"
-                            for slot, detail in sorted(armour_missing.items())),
+                            for slot, detail in sorted(armour_missing.items()))
+                + "; fetch_pages.py --install <client> --fdid <id> obtains a page "
+                  "the client never downloaded",
                 armour_missing)
         armour_layers = avatar_armour.layers(armour_record, rects, order=avatar_armour.SLOTS)
 

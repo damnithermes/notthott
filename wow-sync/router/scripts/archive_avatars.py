@@ -304,7 +304,10 @@ def main(argv=None) -> int:
     # the same lie with an older timestamp.
     removed = []
     for member_id in selected:
-        if lines[member_id]["state"] in ("refused", "skipped", "no-look"):
+        # A member with no line yet has not been refused; it rendered, and its
+        # line is written below. Indexing `lines` here crashed the first bake
+        # that had a page to draw.
+        if (lines.get(member_id) or {}).get("state") in ("refused", "skipped", "no-look"):
             gone = remove(args.renders, member_id, args.sizes)
             if gone:
                 removed.extend(gone)

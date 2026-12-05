@@ -487,6 +487,18 @@ jobs:
           python wow-sync/router/scripts/hotfix_sweep.py --self-test
           python wow-sync/router/scripts/test_hotfix_sweep.py
 
+      # The item art this install never downloaded. `forge gamedata file` reads
+      # what the local storage holds; a page the client streamed only on demand
+      # answers "not in the local storage" and nothing could obtain it. The
+      # self-test builds a fixture CDN and a fixture install in a temporary
+      # directory — a tiny archive index, one BLTE page, one corrupt page — so
+      # the fetch, the decode verification, the idempotent second run, the
+      # corrupt page going red and the offline named gap are proven with no
+      # network and no 49 GB client. Its own scan also requires the script to
+      # name no CDN host: the install's `.build.info` is the only source.
+      - name: "Client pages: fetch what the install never downloaded, verify by decode"
+        run: python wow-sync/router/scripts/fetch_pages.py --self-test
+
       # The read model's quest-only drop overlay. The KB's upstream builder does
       # `if chance < 0: continue`, so a quest-only drop never reaches
       # `item_sources` and the item has no source at all. The step imports those
