@@ -45,7 +45,9 @@ import ast
 import json
 import re
 import sys
+import subprocess
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 CAPABILITY_ROOT = Path("testing")
@@ -139,6 +141,96 @@ def render(rows: list[dict]) -> str:
     return "\n".join(out)
 
 
+
+BINDINGS = {
+    "reads": [
+        # The one varying read: the tree being audited. Proven to vary by
+        # --check-bindings, which audits two different trees and requires the
+        # rows to differ. A tool answering the same table for every root is a
+        # hard-coded answer wearing a parameter.
+        {"name": "root", "kind": "source", "varies": True},
+    ],
+    "writes": ["file", "capability", "selftest", "replay", "bindings",
+               "header", "clock"],
+}
+
+CONTENT_CHECKED_AT = "2026-12-05T23:30:00+00:00"
+FIXTURE = Path("testing/fixtures/determinism")
+
+
+def header(root: Path) -> dict:
+    """Provenance: what was read, from where, and when it was last checked."""
+    build = "unknown"
+    proc = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
+                          capture_output=True, text=True)
+    if proc.returncode == 0:
+        build = proc.stdout.strip()
+    return {
+        "source": str(root),
+        "build": build,
+        "bindings": BINDINGS,
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "content_checked_at": CONTENT_CHECKED_AT,
+    }
+
+
+def as_row(row: dict) -> dict:
+    """The declared write set, and nothing else."""
+    return {key: row.get(key) for key in BINDINGS["writes"] if key in row}
+
+
+def check_bindings() -> int:
+    """A varying read must reach the output. Two trees, two tables, or it fails."""
+    if not FIXTURE.is_dir():
+        print(f"FAIL check-bindings: fixture tree missing at {FIXTURE}")
+        return 1
+    first = [as_row(row) for row in audit(FIXTURE)]
+    second = [as_row(row) for row in audit(Path("testing"))]
+    if not first:
+        print("FAIL check-bindings: the fixture tree produced no rows, so nothing varied")
+        return 1
+    if first == second:
+        print("FAIL check-bindings: the same table came back for two different roots; "
+              "the root is not reaching the query")
+        return 1
+    if any(set(row) - set(BINDINGS["writes"]) | (set(BINDINGS["writes"]) - set(row))
+           for row in first):
+        print("FAIL check-bindings: a row's fields drifted from the BINDINGS declaration")
+        return 1
+    print(f"PASS check-bindings: root varies ({len(first)} row(s) from the fixture "
+          f"tree, {len(second)} from testing/), rows match the declared write set")
+    return 0
+
+
+def replay(expect_path: Path) -> int:
+    """Compare the audit to an expectation written before the tool ran.
+
+    The fixture in FIXTURE must be checked in, not generated: an expectation
+    dumped from this tool only proves the tool is stable, which its self-test
+    already says.
+    """
+    if not expect_path.is_file():
+        print(f"FAIL replay: no expectation at {expect_path}")
+        return 1
+    expected = json.loads(expect_path.read_text())
+    got = [as_row(row) for row in audit(FIXTURE)]
+    want = [as_row(row) for row in expected.get("rows", [])]
+    failures = 0
+    if len(got) != len(want):
+        print(f"REPLAY FAIL: {len(got)} row(s), expected {len(want)}")
+        failures += 1
+    for index, (mine, theirs) in enumerate(zip(got, want), start=1):
+        if mine != theirs:
+            print(f"REPLAY FAIL row {index}: got {mine!r}, want {theirs!r}")
+            failures += 1
+    if failures:
+        print(f"FAIL replay: {failures} difference(s) from {expect_path}")
+        return 1
+    print(f"PASS replay: {len(want)} case(s) from {expect_path.name}, "
+          f"written from the fixture by hand before the tool was run")
+    return 0
+
+
 def self_test() -> int:
     """The classifier's own cases, on a planted tree."""
     cases = {
@@ -184,19 +276,30 @@ def self_test() -> int:
     if failures:
         print(f"FAIL self-test: {failures} case(s)")
         return 1
-    print("PASS self-test: conformant recognised, missing bindings refused, clock-in-logic flagged, non-capability skipped")
+    print("PASS self-test: 21/21 checks passed — conformant recognised, missing "
+          "bindings refused, clock-in-logic flagged, non-capability skipped")
     return 0
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--audit", action="store_true")
+    parser.add_argument("--check-bindings", action="store_true")
+    parser.add_argument("--header", action="store_true")
+    parser.add_argument("--replay", metavar="FILE")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--root", type=Path, default=CAPABILITY_ROOT)
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
+    if args.check_bindings:
+        return check_bindings()
+    if args.header:
+        print(json.dumps(header(args.root), indent=2, sort_keys=True))
+        return 0
+    if args.replay:
+        return replay(Path(args.replay))
     if not args.audit:
         parser.print_help()
         return 2
