@@ -221,6 +221,11 @@ What this refuses:
                      in an element whose class chain carries a mid-token break
                      (a served sha256 is one such token), because no page can be
                      measured at 390px while the browser cannot fold its text
+  quality-colours    the eight quality tiers keep eight colours: theme-2006.css,
+                     tokens.css and tooltip.css each give every tier its own hue,
+                     no tooltip rule selects two quality classes at once, and the
+                     theme's --legendary is not --epic — a colour is the tier's
+                     only channel, so a shared one is a false claim
   imports            wow-site imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
   unavailable        a missing read model is a 503, not a traceback
@@ -3789,6 +3794,162 @@ def case_timeline_token_wrap(ctx):
               "page scrolls sideways at 390px")
 
 
+# ------------------------------------------------------------ quality colours
+
+# The client orders an item by a quality tier 0-7, and the tier's colour is the
+# only channel that carries it: the name text does not say "legendary". Two
+# tiers painted one hue is a page stating something false about the game
+# (t_fca78319: legendary was epic's #8f2bd6 in the tokens and shared the epic
+# rule in the tooltip). These are the eight class names the site ships.
+QUALITY_TIERS = ("poor", "common", "uncommon", "rare", "epic", "legendary",
+                 "artifact", "heirloom")
+QUALITY_RULE = re.compile(r"\.q-([a-z]+)(?![a-z0-9-])")
+QUALITY_TOKEN = re.compile(r"--nt-q-([a-z]+)\s*:\s*([^;]+);")
+CSS_PROPERTY = re.compile(r"(--[a-z0-9-]+)\s*:\s*([^;]+);")
+CSS_COLOUR = re.compile(r"(?:^|[;{])\s*color\s*:\s*([^;]+)")
+HEX_COLOUR = re.compile(r"#[0-9a-f]{6}")
+
+
+def _css_rules(text):
+    """[(selector, declarations)] in file order, comments stripped.
+
+    The sheets are flat at the rule level: an at-rule wraps rules and no rule
+    nests in another, so splitting on `}` and taking the text after the last
+    `{` of each chunk gives the innermost selector with its own body.
+    """
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    rules = []
+    for chunk in text.split("}"):
+        if "{" not in chunk:
+            continue
+        head, declarations = chunk.rsplit("{", 1)
+        selector = head.strip()
+        if selector:
+            rules.append((selector, declarations))
+    return rules
+
+
+def _css_custom_properties(rules):
+    """The `:root` custom properties, first definition winning."""
+    variables = {}
+    for selector, declarations in rules:
+        if ":root" not in selector:
+            continue
+        for name, value in CSS_PROPERTY.findall(declarations):
+            variables.setdefault(name, value.strip())
+    return variables
+
+
+def _css_colour(value, variables, seen=()):
+    """A declared value → '#rrggbb', following `var(--token)` chains.
+
+    None when the tokens run out on something that is not six-digit hex, so a
+    rule that stops carrying a colour is named rather than silently skipped.
+    """
+    value = value.strip()
+    reference = re.fullmatch(r"var\(\s*(--[a-z0-9-]+)\s*\)", value)
+    if reference:
+        name = reference.group(1)
+        if name in seen or name not in variables:
+            return None
+        return _css_colour(variables[name], variables, seen + (name,))
+    value = value.lower()
+    return value if HEX_COLOUR.fullmatch(value) else None
+
+
+def _sheet_quality_colours(path):
+    """{quality: [colour, ...]} from one sheet, in file order.
+
+    Both spellings of the palette are read: a `.q-<quality>` rule (the page
+    theme and the tooltip alike) and an `--nt-q-<quality>` token (the skin's
+    mirror of the same values). A sheet that names a tier through either one is
+    making the same claim about it.
+    """
+    rules = _css_rules(path.read_text(encoding="utf-8"))
+    variables = _css_custom_properties(rules)
+    colours = {}
+    for selector, declarations in rules:
+        tiers = {name for name in QUALITY_RULE.findall(selector)
+                 if name in QUALITY_TIERS}
+        if tiers:
+            declaration = CSS_COLOUR.search(";" + declarations)
+            if declaration is not None:
+                colour = _css_colour(declaration.group(1), variables)
+                if colour is not None:
+                    for tier in tiers:
+                        colours.setdefault(tier, []).append(colour)
+        for name, value in QUALITY_TOKEN.findall(declarations):
+            if name in QUALITY_TIERS:
+                colour = _css_colour(value, variables)
+                if colour is not None:
+                    colours.setdefault(name, []).append(colour)
+    return colours
+
+
+def _quality_colour_problems(static):
+    """Every way the shipped sheets break the tier rule, as named strings."""
+    problems = []
+    sheets = {name: _sheet_quality_colours(static / name)
+              for name in ("theme-2006.css", "tokens.css", "tooltip.css")}
+    # 1. A tier with no colour, or two tiers sharing one.
+    for sheet, colours in sheets.items():
+        missing = [tier for tier in QUALITY_TIERS if not colours.get(tier)]
+        if missing:
+            problems.append(f"{sheet}: no colour for {', '.join(missing)}")
+        seen = {}
+        for tier in QUALITY_TIERS:
+            for colour in colours.get(tier, []):
+                if colour in seen:
+                    problems.append(f"{sheet}: {seen[colour]} and {tier} both "
+                                    f"paint {colour}")
+                else:
+                    seen[colour] = tier
+    # 2. One tooltip rule selecting two tiers at once gives the merged pair no
+    #    hue of its own, whatever colour the rule carries. The whole selector
+    #    is the rule: `q-epic, q-legendary` picks a tier per matching element,
+    #    so it is one rule with two answers. The same class twice is fine.
+    for selector, _declarations in _css_rules(
+            (static / "tooltip.css").read_text(encoding="utf-8")):
+        tiers = sorted({name for name in QUALITY_RULE.findall(selector)
+                        if name in QUALITY_TIERS})
+        if len(tiers) > 1:
+            problems.append(f"tooltip.css: rule {selector.strip()!r} selects "
+                            f"{' and '.join(tiers)} at once")
+    # 3. The page theme's own tokens: the alias that made legendary purple.
+    theme = _css_custom_properties(
+        _css_rules((static / "theme-2006.css").read_text(encoding="utf-8")))
+    legendary = _css_colour(theme.get("--legendary", ""), theme)
+    epic = _css_colour(theme.get("--epic", ""), theme)
+    if legendary is None or epic is None:
+        problems.append("theme-2006.css: --legendary and --epic are not both "
+                        "six-digit hex colours")
+    elif legendary == epic:
+        problems.append(f"theme-2006.css: --legendary and --epic both resolve "
+                        f"to {epic}")
+    return problems
+
+
+def case_quality_colours(ctx):
+    """Eight tiers, eight colours: a source parse, no browser.
+
+    The colour is the only channel that carries an item's quality tier, so the
+    page may not paint two tiers one hue (t_fca78319). Read from the served
+    CSS: theme-2006.css, tokens.css and tooltip.css each give all eight
+    qualities a distinct colour; no tooltip rule selects two quality classes at
+    once — the merged `q-epic, q-legendary` rule is the defect this case exists
+    for; and the theme's `--legendary` and `--epic` tokens differ. The tooltip
+    is allowed its own lightened values, so the sheets are compared within
+    themselves, never across. Computed browser values are the card's evidence;
+    this is the half that runs in CI.
+    """
+    problems = _quality_colour_problems(ctx.module_dir / "static")
+    if problems:
+        _fail("quality-colours",
+              "every sheet keeps the eight tiers distinct, one quality class "
+              "per tooltip rule, and legendary its own token",
+              "; ".join(problems))
+
+
 # ---------------------------------------------------------------- roadmap
 
 ROADMAP_STATES = ("shipped", "building", "next", "considering")
@@ -6137,6 +6298,7 @@ CANARY_LABELS = (
     "receipt-line canary",
     "timeline-page canary",
     "timeline-token-wrap canary",
+    "quality-colours canary",
     "roadmap-page canary",
     "how-path canary",
     "gaps-row canary",
@@ -6558,6 +6720,7 @@ CASES = (
     ("leveling-golden", case_leveling_golden),
     ("timeline-page", case_timeline_page),
     ("timeline-token-wrap", case_timeline_token_wrap),
+    ("quality-colours", case_quality_colours),
     ("roadmap-page", case_roadmap_page),
     ("talents-page", case_talents_page),
     ("view-completeness", case_view_completeness),
@@ -7496,6 +7659,31 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "timeline-token-wrap")
         failures += expect_red("timeline-token-wrap canary", code, output,
                                "timeline-token-wrap")
+
+        # Restore the two defects t_fca78319 found: one tooltip rule for epic
+        # and legendary, and the theme token aliased to epic's purple. The case
+        # must go red naming all three checks — the merged selector, the
+        # duplicate hue and the aliased tokens — or one of them could be
+        # deleted and the gate would stay green.
+        module_copy = tmp / "module-qualitycolours"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "static/tooltip.css",
+               ".wow-tooltip .q-epic { color: #bd7bff; }\n"
+               ".wow-tooltip .q-legendary { color: #ff9d3a; }",
+               ".wow-tooltip .q-epic,\n"
+               ".wow-tooltip .q-legendary { color: #bd7bff; }")
+        _plant(module_copy, "static/theme-2006.css",
+               "  --legendary: #a8560f;", "  --legendary: #8f2bd6;")
+        code, output = _run_child(module_copy, fixture, "quality-colours")
+        failures += expect_red("quality-colours canary", code, output,
+                               "quality-colours")
+        for needle in ("selects epic and legendary at once",
+                       "epic and legendary both paint #bd7bff",
+                       "--legendary and --epic both resolve to #8f2bd6"):
+            if needle not in output:
+                failures += 1
+                print(f"FAIL quality-colours canary: the case did not name "
+                      f"{needle!r}")
 
         # A snapshot item marked shipped with no route: the page must not draw a
         # shipped item it cannot point at. The case has to go red naming that
