@@ -217,6 +217,10 @@ What this refuses:
                      byte-for-byte from the snapshot, no card id and no date, and
                      Not doing with its reasons; the snapshot itself is never
                      byte-goldened, because it moves on every refresh
+  timeline-token-wrap every unbreakable token of 32+ characters on /timeline sits
+                     in an element whose class chain carries a mid-token break
+                     (a served sha256 is one such token), because no page can be
+                     measured at 390px while the browser cannot fold its text
   imports            wow-site imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
   unavailable        a missing read model is a 503, not a traceback
@@ -258,6 +262,7 @@ import urllib.error
 import urllib.request
 from contextlib import contextmanager
 from html import escape as escape_text, unescape
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import NoReturn
 
@@ -3675,6 +3680,115 @@ def case_timeline_page(ctx):
               "the second render differs")
 
 
+# ---------------------------------------------------------------- token wrap
+
+# A token shorter than this fits a phone column at the page's smallest type,
+# so only longer runs need proof that the page can fold them.
+TOKEN_MIN = 32
+# Every browser's line breaker (UAX #14) finds a soft wrap opportunity after
+# these, so a run carrying one folds with no CSS help; anything else is one
+# unbreakable word until a stylesheet says otherwise.
+TOKEN_BREAK_CHARS = "/-"
+# The declarations that let a long token fold, per property. `word-wrap` is the
+# legacy name for `overflow-wrap` and is still honoured.
+BREAK_VALUES = {"overflow-wrap": ("anywhere", "break-word"),
+                "word-wrap": ("anywhere", "break-word"),
+                "word-break": ("break-all", "break-word")}
+CSS_CLASS = re.compile(r"\.([A-Za-z_][A-Za-z0-9_-]*)")
+
+
+def _break_classes(stylesheets):
+    """Class names the sheets declare a mid-token break for.
+
+    Comments are stripped first (style.css explains itself in prose, and a
+    commented-out declaration is not a declaration). Nested blocks — `@media`
+    preludes, and rules inside them — fall out of the same scan because the
+    pattern matches the innermost `selector { body }` it can find.
+    """
+    allowed = set()
+    for path in stylesheets:
+        text = path.read_text(encoding="utf-8")
+        text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+        for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+            declarations = {}
+            for chunk in body.split(";"):
+                if ":" not in chunk:
+                    continue
+                prop, value = chunk.split(":", 1)
+                declarations[prop.strip().lower()] = value.split("!")[0].strip().lower()
+            if any(declarations.get(prop) in values
+                   for prop, values in BREAK_VALUES.items()):
+                allowed.update(CSS_CLASS.findall(selector))
+    return allowed
+
+
+class _LongTokenWalk(HTMLParser):
+    """Every 32+ character run of non-space text, with its element chain."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack = []
+        self.tokens = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        self.stack.append((tag, set((attrs.get("class") or "").split())))
+
+    def handle_endtag(self, tag):
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index][0] == tag:
+                del self.stack[index:]
+                return
+
+    def handle_data(self, data):
+        for token in re.findall(r"\S{%d,}" % TOKEN_MIN, data):
+            if any(char in token for char in TOKEN_BREAK_CHARS):
+                continue
+            self.tokens.append((token, list(self.stack)))
+
+
+def case_timeline_token_wrap(ctx):
+    """No unbreakable 32+ character run on /timeline without a class that breaks.
+
+    The server patch log's provenance line carries the dump's whole sha256
+    because the hash is provenance — truncating it to fit would be the defect.
+    So the page has to fold it, and `.timeline__note` did not: at 390×844 the
+    document laid out 443px wide, a sideways scrollbar on a phone (t_7e03987b).
+    This case is the browser-free half of that measurement: it reads the served
+    bytes, finds every run with no soft wrap opportunity of its own, and
+    requires a class on the element or an ancestor that a loaded stylesheet
+    declares `overflow-wrap`/`word-break` for. It cannot see specificity or
+    computed width — the 390px browser measurement on the card is that half —
+    but it fails when the break rule is dropped, which is the change that broke
+    the page.
+    """
+    status, _content_type, body, _response = ctx.server.respond(
+        "/timeline", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("timeline-token-wrap", "200 for /timeline", str(status))
+    allowed = _break_classes([
+        ctx.module_dir / "static" / "style.css",
+        ctx.module_dir / "static" / "theme-2006.css",
+        ctx.module_dir / "static" / "tooltip.css",
+    ])
+    walk = _LongTokenWalk()
+    walk.feed(body.decode("utf-8"))
+    if not walk.tokens:
+        _fail("timeline-token-wrap", "at least one long token on /timeline",
+              "none found — the page, or this scan, is blind")
+    for token, stack in walk.tokens:
+        if any(classes & allowed for _tag, classes in stack):
+            continue
+        tag, classes = stack[-1] if stack else ("html", set())
+        where = f"<{tag} class=\"{' '.join(sorted(classes))}\">" if classes else f"<{tag}>"
+        _fail("timeline-token-wrap",
+              f"a break rule for the {len(token)}-character token "
+              f"{token[:24]}… in {where}",
+              "no class on the element or an ancestor carries "
+              "overflow-wrap/word-break, so the browser cannot fold it and the "
+              "page scrolls sideways at 390px")
+
+
 # ---------------------------------------------------------------- roadmap
 
 ROADMAP_STATES = ("shipped", "building", "next", "considering")
@@ -6022,6 +6136,7 @@ CANARY_LABELS = (
     "availability-badge canary",
     "receipt-line canary",
     "timeline-page canary",
+    "timeline-token-wrap canary",
     "roadmap-page canary",
     "how-path canary",
     "gaps-row canary",
@@ -6442,6 +6557,7 @@ CASES = (
     ("leveling-drafted", case_leveling_drafted),
     ("leveling-golden", case_leveling_golden),
     ("timeline-page", case_timeline_page),
+    ("timeline-token-wrap", case_timeline_token_wrap),
     ("roadmap-page", case_roadmap_page),
     ("talents-page", case_talents_page),
     ("view-completeness", case_view_completeness),
@@ -7367,6 +7483,19 @@ def self_test(module_dir, fixture, character_fixture=None):
                '            for row in group["rows"][:1]:')
         code, output = _run_child(module_copy, fixture, "timeline-page")
         failures += expect_red("timeline-page canary", code, output, "timeline-page")
+
+        # Drop the break rule the /timeline note needs: the page still renders,
+        # every row is still there, and the sha256 it prints can no longer fold
+        # inside the column. timeline-token-wrap must go red naming the token,
+        # not merely exit 1.
+        module_copy = tmp / "module-tokenwrap"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "static/style.css",
+               ".timeline__reason,\n.timeline__note {",
+               ".timeline__reason,\n.timeline__note-unbroken {")
+        code, output = _run_child(module_copy, fixture, "timeline-token-wrap")
+        failures += expect_red("timeline-token-wrap canary", code, output,
+                               "timeline-token-wrap")
 
         # A snapshot item marked shipped with no route: the page must not draw a
         # shipped item it cannot point at. The case has to go red naming that
