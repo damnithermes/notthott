@@ -40,6 +40,7 @@ import lua
 import possession
 import quest
 import renders
+import shape
 
 MODULE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = MODULE_DIR / "static"
@@ -857,12 +858,7 @@ def timeline_response():
             "notice": f"wow-timeline/data/timeline.json is not JSON ({error}), so "
                       "there is no ledger to draw.",
             "counts": {}, "built_at": ""}))
-    if not isinstance(document, dict) or document.get("kind") != "timeline":
-        return _html(HTTPStatus.SERVICE_UNAVAILABLE, _render("unavailable", {
-            "what": "patch timeline",
-            "notice": "wow-timeline/data/timeline.json is not a timeline document, "
-                      "so there is no ledger to draw.",
-            "counts": {}, "built_at": ""}))
+    shape.check("timeline:ledger", document, shape.TIMELINE)
     return _html(HTTPStatus.OK, _render("timeline-page", document))
 
 
@@ -891,11 +887,7 @@ def roadmap_response():
             "roadmap",
             notice=f"wow-site/data/roadmap.json is not JSON ({error}), so the "
                    "roadmap has no state to draw.")
-    if not isinstance(document, dict) or document.get("schema") != "notthott-roadmap/1":
-        return unavailable_response(
-            "roadmap",
-            notice="wow-site/data/roadmap.json is not a roadmap document "
-                   "(notthott-roadmap/1), so this page has nothing it can trust.")
+    shape.check("roadmap:snapshot", document, shape.ROADMAP)
     if not document.get("items"):
         return unavailable_response(
             "roadmap",
@@ -950,12 +942,7 @@ def talents_response(query, slug=""):
             "notice": f"wow-talents/data/{path.name} is not JSON ({error}), so there "
                       "is no table to draw.",
             "counts": {}, "built_at": ""}))
-    if not isinstance(document, dict) or document.get("kind") != "talents":
-        return _html(HTTPStatus.SERVICE_UNAVAILABLE, _render("unavailable", {
-            "what": "talents",
-            "notice": f"wow-talents/data/{path.name} is not a talents document, so "
-                      "there is no table to draw.",
-            "counts": {}, "built_at": ""}))
+    shape.check("talents:document", document, shape.TALENTS)
     classes = document.get("classes") or []
     names = [entry.get("name") for entry in classes]
     chosen = None
@@ -1690,10 +1677,18 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
 
 def respond(path, query, read_db, kb_db, character_dir=None, *, method="GET",
             body=b"", content_type="", auction=None, claim=None):
-    """Route a request to a Response. Raises nothing a client should see."""
+    """Route a request to a Response. Raises nothing a client should see.
+
+    Two failures look alike on a page and are not: a committed document that is
+    not the shape `shape.py` declares is named (the document and the key), and a
+    database this host cannot read keeps the read-model message. A document
+    failure is not a reason to restart anything, so it never borrows that page.
+    """
     try:
         return _route(path, query, Path(read_db), Path(kb_db), character_dir,
                       method, body, content_type, auction, claim)
+    except shape.DocumentShapeError as error:
+        return unavailable_response(error.document, notice=error.notice())
     except FileNotFoundError:
         return unavailable_response("database")
     except sqlite3.Error:
@@ -1795,6 +1790,10 @@ class Handler(BaseHTTPRequestHandler):
                                config.read_db, config.kb_db, config.character_dir,
                                auction=config.auction, claim=self._claim())
         except Exception as exc:  # no traceback to the client
+            # A committed document that fails its shape is answered before this
+            # point: `respond()` catches `shape.DocumentShapeError` and names the
+            # document, so what reaches here is a bug in the renderer — which is
+            # a host-shaped failure and keeps the read-model message.
             self.log_message("internal error: %s: %s", type(exc).__name__, exc)
             response = unavailable_response("page")
         self._write(response, head_only=head_only, close=unsolicited)
