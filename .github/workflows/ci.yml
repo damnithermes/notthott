@@ -1,13 +1,29 @@
 name: ci
 
 on:
+  # `main` only. A run on the commit main actually holds is what makes "main is
+  # green" a checkable statement, and no PR run reports on that commit. Every
+  # other branch is covered by its `pull_request` run, which builds
+  # `refs/pull/<N>/merge` — the head merged into main — and that catches the
+  # combined breakage a branch-head run cannot. Running both was the doubled
+  # queue this file used to hold: one PR, two runs of three jobs.
   push:
+    branches: [main]
+  # No path filters. The ruleset requires `pipeline`, `portability (static)` and
+  # `vendor (no client art in version control)` by name, and a required check
+  # that sometimes does not run blocks the merge it was meant to protect.
   pull_request:
 
-# One run per branch, newest wins. Without this a push and its pull_request
-# event each queue a full pipeline (three jobs), so one PR holds two runs and a
-# superseded commit keeps a worker busy for six minutes on code that moved on.
-# Self-hosted runners are serial: the queue, not the workers, becomes the limit.
+# Cancels superseded runs of the same ref, and that is the whole of what it
+# does: `github.ref` is a different string per event, `refs/heads/<branch>` for
+# a push and `refs/pull/<N>/merge` for a pull request, so this block cannot
+# collapse a push/PR pair. Quick pushes to one PR cancel the earlier merge-ref
+# run; quick merges cancel the earlier `main` run. Self-hosted runners are
+# serial: the queue, not the workers, becomes the limit, which is why
+# `push: branches: [main]` is doing the deduplication, not this block.
+# Do not add `github.head_ref` to the group key: the merge-ref run and the
+# branch-head run test different trees, so cancelling one of them on purpose
+# kills a real check at random.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -38,7 +54,9 @@ jobs:
           python3 -V
 
       - name: Importer mutation suite
-        run: python testing/import_stress.py
+        run: |
+          python testing/import_stress.py --self-test
+          python testing/import_stress.py
 
       # The addon ships to players, so its manifest is a gate, not a convention.
       # The TOC decides what loads; a file that exists but is not listed is dead
@@ -119,6 +137,18 @@ jobs:
           python testing/docs_gate.py --self-test
           python testing/docs_gate.py
 
+      # The data census. docs/data.md is the operator loop: every dependency the
+      # site reads, its refresh command and its bound. The gate resolves each row
+      # through the module the site reads it through, then refuses a doc row the
+      # code does not read, a dependency the doc forgets, a bound that drifted
+      # from the reader or a refresh command that is no longer the manifest's.
+      # The data trees are gitignored, so live rows report a skip here and the
+      # manifest/doc agreement is what this step actually proves.
+      - name: "Data: the census matches the doc"
+        run: |
+          python testing/data_census.py --self-test
+          python testing/data_census.py --check-doc
+
       # The roadmap projection. docs/roadmap.md names capabilities and says what
       # is not being done; the matrix says which of those shipped and which card
       # builds the rest; wow-site/data/roadmap.json joins them. The gate refuses a
@@ -151,6 +181,29 @@ jobs:
         run: |
           python testing/refusal_census.py --self-test
           python testing/refusal_census.py
+
+      # The census is the enforcement half, not a gate: it files one issue per
+      # fingerprint, closes after two consecutive healthy runs, and creates at
+      # most three cards a day. It blocks nothing, so CI runs only its canaries
+      # — a reworded finding that keeps its fingerprint, one clean run that
+      # closes nothing, an outage that breaks the close pair, the card cap, and
+      # a fixture run that cannot close the live site's issues.
+      - name: "Census: deduped issues, two-run close, capped cards"
+        run: python testing/census.py --self-test
+
+      # One vocabulary for every absence. Eleven phrasings for "this site does
+      # not know" is why each missing-value bug had to be found by hand: no
+      # single place owned the words. `wow-site/absence.py` is that place and
+      # `absence_gate.py` renders the fixture's pages plus documents with one
+      # fact removed, lists every phrase with its reason code, fails on any
+      # other known absence wording (or N/A/None/null), fails a duplicate
+      # phrase, and fails a registry entry no seeded page consumes (counted at
+      # render time, so a code nobody asks for cannot hide). Its self-test
+      # plants each defect in a throwaway copy and requires the red.
+      - name: "Absences: one registry, every phrase consumed by a page"
+        run: |
+          python testing/absence_gate.py --self-test
+          python testing/absence_gate.py
 
       # Precedence: docs/data-precedence.md is the authority on which tier
       # answers which field. The self-test plants one defect per rule; the live
@@ -209,6 +262,25 @@ jobs:
       - name: "Merging: prove a green head, then merge"
         run: python testing/merge_pr.py --self-test
 
+      # The changelog is assembled, not contended. A fragment is the entry a
+      # card writes, so this step proves the parser accepts the fragments in the
+      # tree and that the assembled file still carries `## [Unreleased]`. The
+      # self-test plants an unknown category and a missing section first, so a
+      # gate that has stopped reading cannot pass by finding nothing.
+      - name: "Changelog: fragments parse, the assembled file keeps Unreleased"
+        run: |
+          python testing/changelog.py --self-test
+          python testing/changelog.py --check
+
+      # The lander is the serialised integrator. Its canaries drive the real
+      # tick through fake `gh` views: oldest first, a red or conflicting head
+      # skipped and named, BEHIND updated then merged, the update cap, a held
+      # lock that no-ops, a released lock, and a gh failure named instead of a
+      # traceback. A second merge path would make these cases prove nothing, so
+      # the merge call is `merge_pr.merge` itself.
+      - name: "Landing: one lane, oldest first, every skip named"
+        run: python testing/land.py --self-test
+
       # The stress suite replays a pinned snapshot and a pinned recipe index
       # through the real report CLI: two runs must be byte-identical, every
       # refusal must exit 3 with a named code and no traceback, the document's
@@ -243,6 +315,36 @@ jobs:
         run: |
           python testing/site_gates.py --self-test
           python testing/site_gates.py
+
+      # The site's numbers are claims, and nothing else compares them to the
+      # data. `numbers_gate.py` freezes each published string with the SQL that
+      # produces it and the build it was measured on, recomputes it byte for
+      # byte, checks a printed count against the rows drawn under it, and turns
+      # red on a percentage or thousands-separated count nobody can attribute.
+      # `site_gates.py`'s `numbers` case runs the live half inside the chat gate;
+      # this step runs the gate's own planted defects (a count moved by one, an
+      # unattributed percentage, a broken parts-sum, a build bump) and prints the
+      # claim table it verified.
+      - name: "Numbers: every published number recomputes from the pinned build"
+        run: |
+          python testing/numbers_gate.py --self-test
+          python testing/numbers_gate.py
+
+      # Every fixed table a renderer looks a datum up in is swept against the
+      # pinned build's recorded values (`testing/fixtures/map-coverage/build.json`).
+      # Two exemptions are declared with their row counts and nothing else is:
+      # the KB's synthesized `source_id = 0` world-drop rows, which both
+      # renderers drop (the item page must still name the aggregate, and the NPC
+      # lookup must stay empty), and NULL `friendly_to`. The self-test plants a
+      # named NULL-quality row, an unlisted source kind, an exempt value on a
+      # drawn row, a moved exemption count, each removed exclusion, the two
+      # client-token defects, a ledger table and a roadmap state with no name;
+      # each must go red, so a sweep that stops looking cannot pass.
+      # `site_gates.py`'s `mapping-coverage` case runs it too.
+      - name: "Maps: every fixed table covers the build or names the gap"
+        run: |
+          python testing/mapping_gate.py --self-test
+          python testing/mapping_gate.py
 
       # The claim every page repeats: there is no model anywhere in the loop.
       # `site_gates.py`'s `imports` case proves nothing installed is imported,

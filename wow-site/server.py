@@ -80,6 +80,10 @@ FLIPS_SCRIPT = "all_recipe_flips.py"
 FLIP_SCAN_SCRIPT = "wow_blizzard_flip_scan.py"
 VENDOR_SCRIPT = "wow_vendor_watch.py"
 PROFESSIONS_SCRIPT = "profession_economics.py"
+# The freshness read `/gaps` draws its stale-dependency line from. Unlike the
+# screens above, `ah_contract.py` prints its JSON document by default: it has no
+# `--json` or `--out`, so it is dispatched with `json_mode=False`.
+FRESHNESS_SCRIPT = "ah_contract.py"
 PLAN_SCHEMA = "wow-auction-plan/1"
 REPORT_SCHEMA = "wow-auction-report/1"
 FLIPS_SCHEMA = "wow-auction-flips/1"
@@ -88,6 +92,21 @@ VENDOR_SCHEMA = "wow-auction-vendor-watch/1"
 PROFESSIONS_SCHEMA = "wow-auction-professions/1"
 DISPATCH_TIMEOUT = 60.0
 BUDGET = re.compile(r"^[0-9]+(\.[0-9]+)?$")
+# `/gaps` names a stale auction dependency. The engine is the judge: a read
+# inside its bound answers, and a stale one refuses `stale_snapshot` with the
+# source, snapshot id, age and bound in its detail. `/gaps` asks at both bounds
+# this site is held to — `wow-auction/AH-CONTRACT.md` states "default 180", and
+# `wow_vendor_watch.py` "deliberately passes 25" — so a book that is stale for
+# one screen is named even while another screen still answers. `None` means the
+# engine's documented default, not a bound this file chose.
+FRESHNESS_BOUNDS = (None, 25)
+# The engine's sentence, matched field by field rather than quoted as a whole:
+# `AH-CONTRACT.md` documents each part, and the page rebuilds the line so the
+# reader gets a sentence about the site instead of the CLI's aside.
+STALE_DETAIL = re.compile(
+    r"(?P<source>houses|commodities|professions) snapshot "
+    r"(?P<stamp>\d{8}T\d{6}Z) is (?P<age>\d+) min old, past the "
+    r"(?P<bound>\d+) min bound; run (?P<command>[\w.-]+\.py)")
 # One icon per request, named by the client's own file data id. No listing, no
 # archive: the cache is display material, not a distribution channel.
 ICON_PATH = re.compile(r"^(\d{1,10})\.png$")
@@ -418,7 +437,7 @@ def default_auction():
     return Auction(scripts=AUCTION_SCRIPTS)
 
 
-def auction_command(script, argv, auction, out=True):
+def auction_command(script, argv, auction, out=True, json_mode=True):
     """The exact argv of one engine call: a list, never a shell string.
 
     `--out` names the null device deliberately. The plan engine writes its
@@ -426,14 +445,19 @@ def auction_command(script, argv, auction, out=True):
     the file half of that contract is spent nowhere. The three screens beyond
     the plan have no `--out`: their machine mode prints the document and writes
     no file at all, so there is nothing to spend.
+
+    `json_mode=False` is for `ah_contract.py` only: its CLI is the document and
+    it has neither flag, so passing `--json` would be a usage error.
     """
-    command = [sys.executable, str(Path(auction.scripts) / script), "--json"]
-    if out:
-        command.extend(["--out", os.devnull])
+    command = [sys.executable, str(Path(auction.scripts) / script)]
+    if json_mode:
+        command.append("--json")
+        if out:
+            command.extend(["--out", os.devnull])
     return command + list(argv)
 
 
-def auction_call(script, argv, auction, out=True):
+def auction_call(script, argv, auction, out=True, json_mode=True):
     """Run one engine call with the server's environment, never a shell.
 
     Bytecode is not written: the engine imports its `db_paths` from the data
@@ -443,7 +467,8 @@ def auction_call(script, argv, auction, out=True):
     env = dict(os.environ)
     env.update(auction.env or {})
     env["PYTHONDONTWRITEBYTECODE"] = "1"
-    return subprocess.run(auction_command(script, argv, auction, out=out),
+    return subprocess.run(auction_command(script, argv, auction, out=out,
+                                          json_mode=json_mode),
                           capture_output=True, text=True, check=False,
                           timeout=auction.timeout, env=env)
 
@@ -823,15 +848,74 @@ def how_response():
     return _html(HTTPStatus.OK, _render("how-page", {}))
 
 
-def gaps_response():
+def freshness(auction):
+    """The auction book's freshness, read through the engine's own contract.
+
+    `/gaps` is the page a reader visits to learn what this site cannot answer, so
+    a book behind a stale snapshot is named here while the market screens refuse
+    with it. The site opens no database: each documented bound is one engine
+    read and the engine judges. A read inside its bound answers; a stale one
+    exits 3 with `stale_snapshot` and a detail carrying the source, snapshot id,
+    age, bound and the refresh command, which is the line the page draws. Any
+    other refusal or failure is a named absence — the page still answers 200,
+    because a freshness it cannot compute is a gap, not an outage.
+
+    One read per bound rather than a read plus arithmetic here: the bound and
+    the age stay the engine's, so the page cannot call a book stale at a bound
+    no screen uses.
+    """
+    stale = {}
+    absent = ""
+    for bound in FRESHNESS_BOUNDS:
+        argv = []
+        if auction.settings:
+            argv.extend(["--settings", str(auction.settings)])
+        if auction.now:
+            argv.extend(["--now", auction.now])
+        if bound is not None:
+            argv.extend(["--max-age-minutes", f"{bound:g}"])
+        try:
+            completed = auction_call(FRESHNESS_SCRIPT, argv, auction, out=False,
+                                     json_mode=False)
+        except (OSError, subprocess.SubprocessError) as exc:
+            absent = f"the auction engine could not be run ({type(exc).__name__})"
+            continue
+        document = _json_object(completed.stdout)
+        if completed.returncode == 0:
+            continue
+        if (completed.returncode == 3 and document
+                and document.get("refused") == "stale_snapshot"):
+            match = STALE_DETAIL.search(str(document.get("detail") or ""))
+            if match is not None:
+                key = (match["source"], match["stamp"])
+                stale.setdefault(key, {
+                    "source": match["source"],
+                    "stamp": match["stamp"],
+                    "age_min": int(match["age"]),
+                    "bound_min": int(match["bound"]),
+                    "command": match["command"],
+                })
+                continue
+        code = (document or {}).get("refused")
+        absent = (f"the auction engine refused {code}" if code
+                  else f"the auction engine did not answer "
+                       f"(exit {completed.returncode})")
+    return {"stale": [stale[key] for key in sorted(stale)], "absent": absent}
+
+
+def gaps_response(auction=None):
     """`/gaps`: what this site cannot answer, and why. No database, no query.
 
     The `not-yet` rows come from `wow-site/CAPABILITIES.md`, read when the page
     is drawn, so the page cannot drift from the matrix the capability gate
     already holds true. The written gaps are `wow-site/content/gaps.toml`, and
-    each names the document that records it.
+    each names the document that records it. The freshness half is the auction
+    engine's own read: a stale dependency is one more named gap while it lasts,
+    and the page answers 200 with a named absence when it cannot be computed.
     """
-    return _html(HTTPStatus.OK, _render("gaps-page", {}))
+    auction = auction or default_auction()
+    return _html(HTTPStatus.OK,
+                 _render("gaps-page", {"freshness": freshness(auction)}))
 
 
 def timeline_response():
@@ -1539,8 +1623,9 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         return how_response()
     if path == "/gaps":
         # What this site cannot answer: the matrix's `not-yet` rows read at
-        # request time, plus the data gaps no row can carry.
-        return gaps_response()
+        # request time, plus the data gaps no row can carry, plus the auction
+        # dependency the engine reports stale right now.
+        return gaps_response(auction or default_auction())
     if path == "/timeline":
         # What changed, when: wow-timeline's committed ledger, read-only.
         return timeline_response()

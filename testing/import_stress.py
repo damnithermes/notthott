@@ -11,16 +11,28 @@ throwaway --root sandbox with --no-render, and asserts the contract:
   * no case ends in a traceback; parse errors exit 2 with a one-line message
   * one folder per character, roster count equals character count
 
-Run:  python3 testing/import_stress.py [--with-real] [--keep] [--verbose]
+Run:  python3 testing/import_stress.py [--with-real] [--keep] [--verbose] [--self-test]
 
 --with-real also imports every HermesAddon*.lua in ~/.hermes/attachments in
-dry-run mode and asserts ok. --keep leaves the sandbox trees for inspection.
+dry-run mode and asserts ok. --keep leaves the sandbox tree for inspection.
+--self-test plants the defects this harness exists to report (a sandbox that
+cannot accept an import, two runs sharing one sandbox) and requires each to
+turn a check red with the importer's own error attached.
+
+Every run gets its own sandbox under a per-process directory. The self-hosted
+runners and the dispatched workers on this host all share one $HOME, so a fixed
+path let each run delete another run's character tree mid-import: the harness
+died on a path that had just vanished, and the importer exited rc=1 with zero
+folders, which read as a mysterious scale failure instead of a collision.
 """
 import argparse
+import atexit
 import json
+import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -83,12 +95,19 @@ def char(name, members=None, quests=(), gear=(), profs=(), level=49,
 
 # ------------------------------------------------------------------- runner
 class Harness:
-    def __init__(self, keep=False, verbose=False):
+    def __init__(self, keep=False, verbose=False, root=None):
         self.keep = keep
         self.verbose = verbose
         self.failures = []
         self.cases = 0
-        self.root = SCRATCH / "harness"
+        self.last = None
+        if root is None:
+            try:
+                SCRATCH.mkdir(parents=True, exist_ok=True)
+                root = tempfile.mkdtemp(prefix=f"import-stress-{os.getpid()}-", dir=SCRATCH)
+            except OSError as exc:
+                sys.exit(f"import_stress: cannot create a sandbox under {SCRATCH}: {exc}")
+        self.root = Path(root)
 
     def run(self, case, text, args=(), timeout=300, raw_bytes=None, prepare=None):
         base = self.root / case
@@ -120,6 +139,7 @@ class Harness:
         result = {
             "case": case, "rc": proc.returncode, "manifest": manifest,
             "folders": folders, "roster": roster, "stdout": out, "stderr": proc.stderr,
+            "dump": path,
             "traceback": "Traceback (most recent call last)" in proc.stderr,
             "hash": (root / "wow-sync/state/hermesaddon-last-hash").exists(),
             "seconds": round(elapsed, 2), "root": root,
@@ -127,33 +147,139 @@ class Harness:
         if self.verbose:
             print(f"    rc={result['rc']} ok={(manifest or {}).get('ok')} "
                   f"folders={folders} {result['seconds']}s")
+        self.last = result
         return result
 
-    def check(self, case, cond, detail=""):
+    @staticmethod
+    def diagnose(result):
+        """Why a run failed, in the importer's own words.
+
+        A per-character failure is named in the manifest (`characters[].error`,
+        e.g. a refused write or a slug collision) and stderr carries only notes,
+        so the manifest is read first and stderr is the fallback.
+        """
+        if not result or result.get("rc", 0) == 0:
+            return ""
+        manifest = result.get("manifest") or {}
+        cause = "; ".join(f"{c.get('character')}: {c['error']}"
+                          for c in manifest.get("characters") or [] if c.get("error"))
+        if not cause:
+            lines = (result.get("stderr") or "").strip().splitlines()
+            cause = (" | ".join(lines[-4:]) if lines
+                     else (manifest.get("item_table") or {}).get("error")
+                     or "(no stderr, no manifest error)")
+        notes = [f"importer rc={result['rc']}: {cause}"]
+        if not result.get("folders"):
+            notes.append("wrote no character folder, so nothing was imported")
+        return " — " + "; ".join(notes)
+
+    def check(self, case, cond, detail="", result=None):
+        """Record one assertion.
+
+        When the check describes the case just run (same name), its result is
+        picked up automatically so a red line carries the importer's own error
+        and never reports a bare `rc=1` with no cause.
+        """
+        if result is None and self.last and self.last["case"] == case:
+            result = self.last
         self.cases += 1
         if cond:
             print(f"PASS  {case}")
         else:
+            detail = f"{detail}{self.diagnose(result)}"
             self.failures.append(f"{case}: {detail}")
             print(f"FAIL  {case}  {detail}")
 
     def assert_no_traceback(self, case, result):
         self.check(case, not result["traceback"],
-                   f"traceback: {result['stderr'].strip().splitlines()[-1:]}")
+                   f"traceback: {result['stderr'].strip().splitlines()[-1:]}", result=result)
 
 
 def entries_by_key(manifest):
     return {c["character"]: c for c in (manifest or {}).get("characters") or []}
 
 
+def self_test():
+    """Plant the two defects this harness exists to report, and require each to
+    turn a check red with its cause attached.
+
+    Both are the shape of a real incident: two runs sharing one sandbox read as
+    a scale failure (`rc=1 folders=0` in 2.8 s), and a sandbox that refuses the
+    import read as the same thing. A harness that cannot name either is the
+    reason the flake survived as a mystery.
+    """
+    problems = []
+
+    def require(name, cond, detail=""):
+        print(f"{'PASS' if cond else 'FAIL'}  self_test_{name}"
+              + (f"  {detail}" if not cond else ""))
+        if not cond:
+            problems.append(name)
+
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+
+    # (a) Every run gets its own sandbox. Two processes asking must get two
+    #     different directories, or they delete each other's trees again.
+    roots = []
+    for _ in range(2):
+        proc = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--print-root"],
+                              capture_output=True, text=True, timeout=120)
+        roots.append(proc.stdout.strip())
+    require("sandbox_is_per_process",
+            all(roots) and roots[0] != roots[1], f"roots={roots}")
+
+    # (b) A sandbox that cannot accept the import is a named failure — rc, the
+    #     importer's own words and "wrote no character folder" — not a bare
+    #     `rc=1` that reads as a slow test.
+    h = Harness()
+
+    def read_only(root):
+        (root / "wow-character").mkdir()
+        (root / "wow-character").chmod(0o555)
+
+    try:
+        r = h.run("planted_read_only",
+                  dump({"Locked-6796": char("Locked", nameFull="Locked Out")}),
+                  prepare=read_only)
+    finally:
+        folder = h.root / "planted_read_only/root/wow-character"
+        if folder.is_dir():
+            folder.chmod(0o755)
+    h.check("planted_read_only", r["rc"] == 0 and (r["manifest"] or {}).get("ok"))
+    said = h.failures[0] if h.failures else ""
+    shutil.rmtree(h.root, ignore_errors=True)
+    require("planted_failure_is_named",
+            "importer rc=" in said and "wrote no character folder" in said
+            and "permission" in said.lower(),
+            f"failure line={said!r}")
+
+    print("\nevery planted defect was reported" if not problems
+          else f"\n{len(problems)} planted defect(s) went unreported")
+    return 1 if problems else 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--with-real", action="store_true",
                     help="also dry-run every HermesAddon*.lua in ~/.hermes/attachments")
-    ap.add_argument("--keep", action="store_true", help="keep sandbox trees")
+    ap.add_argument("--keep", action="store_true", help="keep the sandbox tree")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--self-test", action="store_true",
+                    help="plant the defects this harness must report and require each to fail")
+    ap.add_argument("--print-root", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
+    if args.self_test:
+        return self_test()
     h = Harness(keep=args.keep, verbose=args.verbose)
+    if args.print_root:
+        print(h.root)
+        shutil.rmtree(h.root, ignore_errors=True)
+        return 0
+    if args.keep:
+        print(f"sandbox: {h.root}")
+    else:
+        # A crash mid-suite must not leave a sandbox behind for the next run.
+        atexit.register(shutil.rmtree, h.root, ignore_errors=True)
     good = list(range(1, 51))
 
     # 1. Happy path
@@ -418,16 +544,16 @@ def main():
     r1 = h.run("idempotent", idem)
     root = r1["root"]
     proc = subprocess.run([sys.executable, str(IMPORTER), "--dump",
-                           str(SCRATCH / "harness/idempotent/dump.lua"),
+                           str(r1["dump"]),
                            "--root", str(root), "--no-render"],
                           capture_output=True, text=True)
     h.check("idempotent", r1["rc"] == 0 and "unchanged:" in proc.stdout,
-            f"second run stdout={proc.stdout.strip()[:80]!r}")
+            f"second run stdout={proc.stdout.strip()[:80]!r} stderr={proc.stderr.strip()[:120]!r}")
 
     # 15. Hash gate no longer hides a folder deleted after import
     shutil.rmtree(root / "wow-character/idem-hero", ignore_errors=True)
     proc = subprocess.run([sys.executable, str(IMPORTER), "--dump",
-                           str(SCRATCH / "harness/idempotent/dump.lua"),
+                           str(r1["dump"]),
                            "--root", str(root), "--no-render"],
                           capture_output=True, text=True)
     h.check("hash_gate_recovers",
@@ -446,8 +572,11 @@ def main():
     # 17. One character with 50k quests
     r = h.run("scale_50k_quests", dump({"Big-6796": char("Big", ["Big Hero"], range(1, 50001))}),
               timeout=300)
-    h.check("scale_50k_quests", r["rc"] == 0 and r["manifest"]["ok"] and r["seconds"] < 120,
-            f"rc={r['rc']} {r['seconds']}s")
+    h.check("scale_50k_quests",
+            r["rc"] == 0 and r["manifest"]["ok"] and r["folders"] == ["big-hero"]
+            and r["seconds"] < 120,
+            f"rc={r['rc']} folders={r['folders']} ok={(r['manifest'] or {}).get('ok')} "
+            f"{r['seconds']}s")
 
     # 18. Real dumps, dry-run only (never writes: no hash, no folders)
     if args.with_real:
@@ -546,7 +675,7 @@ def main():
     snap["dumpedAt"] = 1796250000
     r = h.run("snapshot_moves", dump({"Snap-6796": snap}))
     root = r["root"]
-    dump_path = SCRATCH / "harness/snapshot_moves/dump.lua"
+    dump_path = r["dump"]
     report = root / "wow-character/snap-shot/SNAP-SHOT-STATE-REPORT.md"
     first = report.read_text(encoding="utf-8") if report.exists() else ""
     moved = char("Snap", nameFull="Snap Shot", quests=good, gear=[("head", "Cap")],
@@ -622,7 +751,7 @@ def main():
     # 28. A later dump whose reputation section is gone removes the older table:
     # the old rows were not reconfirmed by this capture.
     root = r["root"]
-    dump_path = SCRATCH / "harness/reputations_absent/dump.lua"
+    dump_path = r["dump"]
     dump_path.write_text(dump({"Norep-6796": char(
         "Norep", nameFull="Norep Table", quests=good, reps=[
             {"name": "Stormwind", "standing": "Honored", "value": 7505,
