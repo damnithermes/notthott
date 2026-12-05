@@ -3597,6 +3597,38 @@ def case_timeline_page(ctx):
                     _fail("timeline-page", "a capped table states its cap",
                           f"{table['table']} is capped and says nothing")
 
+    # The patch notes are the same counts under a player's headings: every
+    # sentence the view builds has to be on the page, no script needed.
+    mapped = next((block for block in ctx.view.timeline_page(document)
+                   if block.get("kind") == "timeline"), {})
+    for node in mapped.get("nodes") or []:
+        for group in node.get("patch_notes") or []:
+            for line in group.get("lines") or []:
+                if escape_text(line) not in text:
+                    _fail("timeline-page", f"the {group.get('key')} patch note",
+                          f"{line!r} is missing from the static HTML")
+
+    # The server layer is the dump's own dated update log. The page names the
+    # dump and its sha256, every subject count, and the newest release files.
+    server = document.get("server") or {}
+    if server.get("available"):
+        if "Server patch log" not in text:
+            _fail("timeline-page", "the server layer's heading", "not on the page")
+        source = server.get("source") or {}
+        for needle in (source.get("dump"), source.get("sha256")):
+            if needle and escape_text(str(needle)) not in text:
+                _fail("timeline-page", f"the server source {needle!r}", "not on the page")
+        for group in server.get("groups") or []:
+            if int(group.get("updates") or 0) and escape_text(group["label"]) not in text:
+                _fail("timeline-page", f"the server subject {group['label']!r}",
+                      "not on the page")
+        for row in server.get("recent") or []:
+            if escape_text(str(row.get("name"))) not in text:
+                _fail("timeline-page", f"the released update {row.get('name')!r}",
+                      "not on the page")
+    elif server.get("note") and escape_text(server["note"]) not in text:
+        _fail("timeline-page", "an absent server log says so", server["note"])
+
     hotfixes = document.get("hotfixes") or {}
     if hotfixes.get("note") and escape_text(hotfixes["note"]) not in text:
         _fail("timeline-page", "the hotfix count says which zero it is",

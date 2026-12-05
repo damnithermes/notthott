@@ -3576,6 +3576,17 @@ TIMELINE_TABLES = {
 }
 TIMELINE_LEDE_PARTS = 5
 TIMELINE_NODE_MARKS = ("measured here", "reported by", "no data")
+# The player-facing grouping of a build's diff. Each table appears once, under
+# the one heading a player would look for; nothing is summed across tables
+# because two tables can carry the same entity, and a count that double-counts
+# is not arithmetic, it is a wrong sentence.
+TIMELINE_PATCH_NOTES = (
+    ("items", "Items", (("ItemSparse", "item details"), ("Item", "base item records"))),
+    ("spells", "Spells", (("SpellName", "spell names"),
+                          ("SpellEffect", "spell effects"),
+                          ("SpellReagents", "reagent rows"))),
+    ("quests", "Quests", (("QuestXP", "quest XP"),)),
+)
 
 
 def _timeline_date(iso):
@@ -3716,6 +3727,48 @@ def _timeline_groups(ledger):
     return groups
 
 
+def _timeline_patch_line(table, noun, diff_from, build):
+    """One table's movement as a sentence a player can read.
+
+    The verbs are fixed and the numbers are the ledger's own: renamed is taken
+    out of changed so the same row is not counted twice, exactly as the lede
+    does. A table that did not move says so instead of disappearing.
+    """
+    counts = table["counts"]
+    renamed = int(table.get("renamed") or 0)
+    bits = []
+    if renamed:
+        bits.append(f"{renamed:,} renamed")
+    changed = counts["changed"] - renamed
+    if changed:
+        bits.append(f"{changed:,} changed")
+    if counts["added"]:
+        bits.append(f"{counts['added']:,} added")
+    if counts["removed"]:
+        bits.append(f"{counts['removed']:,} removed")
+    if not bits:
+        return (f"Nothing in {noun} differs between {diff_from} and "
+                f"{build}; that is a result, not a missing comparison.")
+    return f"{noun}: " + "; ".join(bits) + "."
+
+
+def _timeline_patch_notes(ledger):
+    """The diff grouped by what a player would notice, not by table name."""
+    by_table = {table["table"]: table for table in ledger.get("tables") or []}
+    notes = []
+    for key, title, tables in TIMELINE_PATCH_NOTES:
+        lines = []
+        for name, noun in tables:
+            table = by_table.get(name)
+            if table is not None:
+                lines.append(_timeline_patch_line(table, noun,
+                                                  ledger.get("diff_from"),
+                                                  ledger["build"]))
+        if lines:
+            notes.append({"key": key, "title": title, "lines": lines})
+    return notes
+
+
 def _timeline_build_node(ledger, latest):
     version = ledger.get("version") or ledger["build"]
     node = {
@@ -3732,6 +3785,8 @@ def _timeline_build_node(ledger, latest):
         "tagline": "newest build this tree can read" if ledger is latest else "",
         "lede": _timeline_lede(ledger.get("tables") or [], ledger.get("baseline"),
                                ledger.get("diff_from")),
+        "patch_notes": ([] if ledger.get("baseline")
+                        else _timeline_patch_notes(ledger)),
         "baseline": bool(ledger.get("baseline")),
         "diff_from": ledger.get("diff_from"),
         "aggregates": [{"table": table["table"],
@@ -3826,6 +3881,67 @@ def _timeline_footer(document):
     return _footer_block(lines)
 
 
+def _timeline_server(document):
+    """The server layer: the world dump's dated update log, mapped for the page.
+
+    The document is `wow-timeline`'s projection of the dump's own `updates`
+    table. This function adds no fact: every number is a count in the
+    projection, and every sentence is a template over those counts.
+    """
+    server = document or {}
+    if not server.get("available"):
+        return {"available": False,
+                "note": server.get("note") or "No server update log is committed."}
+    source = server.get("source") or {}
+    counts = server.get("counts") or {}
+    groups = server.get("groups") or []
+    other = server.get("uncategorized") or {}
+    labels = {group["key"]: group["label"] for group in groups}
+    labels["other"] = "no subject in the file name"
+    total = int(counts.get("updates") or 0)
+    released = int(counts.get("released") or 0)
+    named = sum(int(group.get("released") or 0) for group in groups)
+    other_released = int(other.get("released") or 0)
+    first, last = (server.get("range") or {}).get("updates") or [None, None]
+    rfirst, _rlast = (server.get("range") or {}).get("released") or [None, None]
+    if first and last:
+        lede = (f"The pinned world dump records {total:,} applied server updates "
+                f"from {_timeline_date(first)} to {_timeline_date(last)}; "
+                f"{released:,} of them are released updates since {_timeline_date(rfirst)}."
+                if released else
+                f"The pinned world dump records {total:,} applied server updates "
+                f"from {_timeline_date(first)} to {_timeline_date(last)}; "
+                "none of them is a released update.")
+    else:
+        lede = f"The pinned world dump records {total:,} applied server updates."
+    if released:
+        lede += (f" {named:,} name a player-facing subject and "
+                 f"{other_released:,} carry only a generic file name.")
+    rows = [{"label": group["label"], "released": int(group.get("released") or 0),
+             "updates": int(group.get("updates") or 0)}
+            for group in groups if int(group.get("updates") or 0)]
+    if other.get("updates"):
+        rows.append({"label": labels["other"],
+                     "released": other_released,
+                     "updates": int(other.get("updates") or 0)})
+    recent = [{"date": row.get("date"), "name": row.get("name"),
+               "label": labels.get(row.get("group"), row.get("group"))}
+              for row in server.get("recent") or []]
+    days = len(server.get("days") or [])
+    if released and days:
+        lede += (f" The released updates land on {days} date"
+                 + ("s" if days != 1 else "") + ".")
+    source_line = (
+        f"{source.get('dump')}, {int(source.get('bytes') or 0):,} bytes, "
+        f"sha256 {source.get('sha256')}. {source.get('db_version') or 'version not recorded'}, "
+        f"core {source.get('core_revision') or 'not recorded'}, "
+        f"dumped {_timeline_date(source.get('dumped')) or 'with no recorded date'}."
+    )
+    return {"available": True, "title": "Server patch log", "lede": lede,
+            "rows": rows, "recent": recent, "source_line": source_line,
+            "notes": server.get("notes") or []}
+
+
 def timeline_page(document):
     """The patch timeline: builds, hotfixes and pre-history on one spine.
 
@@ -3874,6 +3990,7 @@ def timeline_page(document):
         "readout": readout,
         "hotfix_note": hotfix_note,
         "hotfix_snapshots": int((document.get("hotfixes") or {}).get("snapshots") or 0),
+        "server": _timeline_server(document.get("server") or {}),
         "prehistory_note": ("No node before the first export is recorded yet."
                             if not prehistory else ""),
         "empty": "" if nodes else ("No ledger is committed yet, so there is nothing "

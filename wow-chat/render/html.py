@@ -605,6 +605,20 @@ def _timeline_node(node, out):
                    + "</p>")
     if node.get("lede"):
         out.append(f'<p class="timeline__lede">{_esc(node.get("lede"))}</p>')
+    if node.get("patch_notes"):
+        out.append('<section class="timeline__patch" data-timeline-patch>')
+        out.append('<h3 class="timeline__group-title">Patch notes — what a player '
+                   'would notice</h3>')
+        out.append('<ul class="timeline__patch-list">')
+        for group in node["patch_notes"]:
+            out.append(f'<li data-patch-group="{_esc(group.get("key"))}">'
+                       f'<b>{_esc(group.get("title"))}</b>'
+                       '<ul class="timeline__patch-lines">')
+            for line in group.get("lines") or []:
+                out.append(f"<li>{_esc(line)}</li>")
+            out.append("</ul></li>")
+        out.append("</ul>")
+        out.append("</section>")
     if node.get("measured"):
         out.append(f'<p class="timeline__measured">{_esc(node.get("measured"))}</p>')
     if node.get("reason"):
@@ -685,6 +699,37 @@ def _timeline(block, out):
         for node in nodes:
             _timeline_node(node, out)
         out.append("</ol>")
+    server = block.get("server") or {}
+    out.append('<section class="timeline__server" data-timeline-server>')
+    out.append('<h2>Server patch log</h2>')
+    if not server.get("available"):
+        out.append(f'<p class="timeline__note">{_esc(server.get("note"))}</p>')
+    else:
+        out.append(f'<p class="timeline__lede">{_esc(server.get("lede"))}</p>')
+        if server.get("rows"):
+            out.append('<table class="timeline__table">')
+            out.append('<caption>Applied server updates, by what a player would notice</caption>')
+            out.append("<thead><tr><th>subject</th>"
+                       "<th class=\"timeline__num\">released</th>"
+                       "<th class=\"timeline__num\">all applied</th></tr></thead><tbody>")
+            for row in server["rows"]:
+                out.append(f'<tr><td>{_esc(row.get("label"))}</td>'
+                           f'<td class="timeline__num">{_number(row.get("released"))}</td>'
+                           f'<td class="timeline__num">{_number(row.get("updates"))}</td></tr>')
+            out.append("</tbody></table>")
+        if server.get("recent"):
+            out.append('<h3 class="timeline__group-title">Newest released updates</h3>')
+            out.append('<ul class="timeline__server-list">')
+            for row in server["recent"]:
+                out.append(f'<li><span class="timeline__server-date">{_esc(row.get("date"))}</span> '
+                           f'<span class="timeline__server-group">{_esc(row.get("label"))}</span> '
+                           f'<span class="timeline__server-name">{_esc(row.get("name"))}</span></li>')
+            out.append("</ul>")
+        if server.get("source_line"):
+            out.append(f'<p class="timeline__note">{_esc(server["source_line"])}</p>')
+        for note in server.get("notes") or []:
+            out.append(f'<p class="timeline__note">{_esc(note)}</p>')
+    out.append("</section>")
     if block.get("hotfix_note"):
         out.append(f'<p class="timeline__note timeline__note--hotfix">'
                    f'{_esc(block["hotfix_note"])}</p>')

@@ -8,6 +8,8 @@ What it pins, and why each one can fail:
                       the committed fixture goldens are those bytes
   document-assembly   `data/timeline.json` is what the committed ledgers
                       assemble to, so a checkout can prove it without exports
+  server-log          the world dump's `updates` table becomes a dated log,
+                      deterministically, and the dump's absence is refused
   ordering            builds by version tuple then id; tables by name; rows by
                       entity id; sorted keys; LF; no float drift
   caps                a cap travels with its rows (`cap`, `counts`, `listed`),
@@ -39,6 +41,8 @@ FIXTURES = TESTS / "fixtures" / "builds"
 GOLDEN = TESTS / "golden"
 COMMITTED = MODULE_DIR / "data"
 PREHISTORY = COMMITTED / "prehistory.json"
+SERVER_FIXTURE = TESTS / "fixtures" / "server" / "dump.sql"
+SERVER_GOLDEN = GOLDEN / "server.json"
 
 FORBIDDEN = (
     ("openai", "a model client"),
@@ -115,6 +119,57 @@ def case_rebuild_twice():
                 fail("rebuild-twice", f"{golden.name} is the rebuild", "bytes differ")
 
 
+def case_server_log():
+    """The dump's updates table becomes a dated log, twice, and it is the golden."""
+    if not SERVER_FIXTURE.is_file():
+        fail("server-log", "a synthetic dump to read", "missing")
+        return
+    with tempfile.TemporaryDirectory(prefix="server-a-") as first, \
+            tempfile.TemporaryDirectory(prefix="server-b-") as second:
+        for directory in (first, second):
+            code, output = run_build(["--server", str(SERVER_FIXTURE),
+                                      "--data", directory])
+            if code != 0:
+                fail("server-log", "the fixture dump builds", output.strip()[:400])
+                return
+        a = (Path(first) / "timeline" / "server.json").read_bytes()
+        b = (Path(second) / "timeline" / "server.json").read_bytes()
+        if a != b:
+            fail("server-log", "the server log is byte-identical across two builds",
+                 "the two rebuilds differ")
+        if not SERVER_GOLDEN.is_file():
+            fail("server-log", f"a golden at {SERVER_GOLDEN.name}", "missing")
+        elif SERVER_GOLDEN.read_bytes() != a:
+            fail("server-log", f"{SERVER_GOLDEN.name} is the rebuild", "bytes differ")
+        document = load(Path(first) / "timeline.json")
+        if document.get("server") != load(SERVER_GOLDEN):
+            fail("server-log", "the document embeds the committed server log",
+                 "the embedded projection differs")
+
+    with tempfile.TemporaryDirectory(prefix="server-refuse-") as tmp:
+        stage = Path(tmp)
+        kept = SERVER_FIXTURE.read_text(encoding="utf-8")
+
+        def expect(code_name, dump):
+            code, output = run_build(["--server", str(dump), "--data", str(stage / "out")])
+            if code == 0:
+                fail("server-log", f"{code_name} is refused", "exit 0")
+            elif f"REFUSED {code_name}" not in output:
+                fail("server-log", f"{code_name} is refused by name", output.strip()[:200])
+
+        expect("missing_dump", stage / "no-such-dump.sql")
+        no_updates = stage / "no-updates.sql"
+        no_updates.write_text(kept.replace("INSERT INTO `updates` VALUES ",
+                                           "INSERT INTO `other` VALUES "),
+                              encoding="utf-8")
+        expect("bad_dump", no_updates)
+        undated = stage / "undated.sql"
+        undated.write_text(kept.replace("'2026_09_01_00_world_vendors.sql'",
+                                        "'world_vendors.sql'"),
+                           encoding="utf-8")
+        expect("bad_dump", undated)
+
+
 def case_document_assembly():
     """The committed document is a pure function of the committed ledgers."""
     with tempfile.TemporaryDirectory(prefix="ledger-doc-") as tmp:
@@ -135,6 +190,10 @@ def case_document_assembly():
         fail("document-assembly", "kind timeline", document.get("kind"))
     if not document.get("builds"):
         fail("document-assembly", "at least one build", "none")
+    server_file = COMMITTED / "timeline" / "server.json"
+    if server_file.is_file() and document.get("server") != load(server_file):
+        fail("document-assembly", "the document embeds the committed server log",
+             "the embedded projection differs from data/timeline/server.json")
 
 
 def case_ordering():
@@ -280,6 +339,7 @@ CASES = (
     ("contract-files", case_contract_files),
     ("rebuild-twice", case_rebuild_twice),
     ("document-assembly", case_document_assembly),
+    ("server-log", case_server_log),
     ("ordering", case_ordering),
     ("caps", case_caps),
     ("provenance", case_provenance),

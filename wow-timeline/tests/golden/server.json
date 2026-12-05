@@ -1,0 +1,181 @@
+{
+  "available": true,
+  "counts": {
+    "archived": 2,
+    "released": 6,
+    "updates": 8
+  },
+  "days": [
+    {
+      "date": "2026-09-01",
+      "groups": {
+        "vendors": 1
+      },
+      "released": 1
+    },
+    {
+      "date": "2026-09-02",
+      "groups": {
+        "other": 1
+      },
+      "released": 1
+    },
+    {
+      "date": "2026-09-03",
+      "groups": {
+        "baseline": 1,
+        "instances": 1,
+        "loot": 1,
+        "spells": 1
+      },
+      "released": 4
+    }
+  ],
+  "groups": [
+    {
+      "first": "2026-09-03",
+      "key": "baseline",
+      "label": "server baseline updates",
+      "last": "2026-09-03",
+      "released": 1,
+      "updates": 1
+    },
+    {
+      "first": "2026-09-01",
+      "key": "vendors",
+      "label": "vendor updates",
+      "last": "2026-09-03",
+      "released": 1,
+      "updates": 2
+    },
+    {
+      "first": "2026-09-03",
+      "key": "loot",
+      "label": "loot updates",
+      "last": "2026-09-03",
+      "released": 1,
+      "updates": 1
+    },
+    {
+      "first": "2025-01-01",
+      "key": "quests",
+      "label": "quest updates",
+      "last": "2025-01-01",
+      "released": 0,
+      "updates": 1
+    },
+    {
+      "first": "2026-09-03",
+      "key": "spells",
+      "label": "spell and talent updates",
+      "last": "2026-09-03",
+      "released": 1,
+      "updates": 1
+    },
+    {
+      "first": null,
+      "key": "npcs",
+      "label": "NPC and spawn updates",
+      "last": null,
+      "released": 0,
+      "updates": 0
+    },
+    {
+      "first": "2026-09-03",
+      "key": "instances",
+      "label": "instance and battleground updates",
+      "last": "2026-09-03",
+      "released": 1,
+      "updates": 1
+    },
+    {
+      "first": null,
+      "key": "items",
+      "label": "item and shop updates",
+      "last": null,
+      "released": 0,
+      "updates": 0
+    },
+    {
+      "first": null,
+      "key": "locale",
+      "label": "localization updates",
+      "last": null,
+      "released": 0,
+      "updates": 0
+    }
+  ],
+  "kind": "server-log",
+  "notes": [
+    "the date is the update file's own name (YYYY_MM_DD); the dump's timestamp column is when it loaded the file, not when the update shipped",
+    "released = applied by the server's updater after the base dump; archived = folded into the base dump",
+    "the subject is read from the update's file name with a fixed keyword list; a name that carries none is counted as uncategorized, not guessed",
+    "one dump is held, so this is a dated log of applied updates, not a row-level diff between two dumps"
+  ],
+  "range": {
+    "released": [
+      "2026-09-01",
+      "2026-09-03"
+    ],
+    "updates": [
+      "2025-01-01",
+      "2026-09-03"
+    ]
+  },
+  "recent": [
+    {
+      "date": "2026-09-01",
+      "group": "vendors",
+      "name": "2026_09_01_00_world_vendors.sql"
+    },
+    {
+      "date": "2026-09-02",
+      "group": "other",
+      "name": "2026_09_02_00_world.sql"
+    },
+    {
+      "date": "2026-09-03",
+      "group": "loot",
+      "name": "2026_09_03_00_world_classic_ruins_of_lordaeron_loot.sql"
+    },
+    {
+      "date": "2026-09-03",
+      "group": "spells",
+      "name": "2026_09_03_02_world_classic_paladin_seals.sql"
+    },
+    {
+      "date": "2026-09-03",
+      "group": "instances",
+      "name": "2026_09_03_03_world_classic_hall_of_thanes_instance.sql"
+    },
+    {
+      "date": "2026-09-03",
+      "group": "baseline",
+      "name": "2026_09_03_04_world_forever_baseline_01.sql"
+    }
+  ],
+  "source": {
+    "bytes": 1744,
+    "core_revision": "abc+",
+    "db_version": "TDB 9999.1",
+    "dump": "dump.sql",
+    "dumped": "2026-10-14",
+    "sha256": "b490c95c91cfdf7d1a5e08693a59815a96e93be7f2ae0bbec5ecf5cc4a1b3d03"
+  },
+  "uncategorized": {
+    "released": 1,
+    "updates": 1
+  },
+  "years": [
+    {
+      "released": 0,
+      "updates": 1,
+      "year": "2025"
+    },
+    {
+      "released": 6,
+      "updates": 7,
+      "year": "2026"
+    }
+  ]
+}
