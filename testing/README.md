@@ -89,6 +89,43 @@ for is an entry nobody checked, and it goes red by name. `Sharable` /
 `Not sharable` are the client's flags bit, not an absence, and the page draws
 the row only where the bit was read.
 
+# The maps, and what each one covers
+
+`python3 testing/mapping_gate.py` sweeps every fixed table a renderer looks a
+datum up in: item quality (`QUALITY_CLASS`, `QUALITY_NAMES`), source kind
+(`SOURCE_SECTIONS`), NPC class (`NPC_CLASSES`), faction side (`FACTION_SIDES`),
+objective label (`OBJECTIVE_LABELS`), the client's `$X` tokens
+(`CLIENT_TOKENS`), the timeline's ledger tables (`TIMELINE_TABLES`) and the
+roadmap's states (`ROADMAP_STATES`). A value present in the pinned build and
+absent from its map is a finding that names the map, the value and the row
+count. The values are recorded once into `testing/fixtures/map-coverage/build.json`
+so CI sweeps the same set without the gitignored databases; `--verify` re-derives
+the recording from the build and refuses a stale one.
+
+```bash
+python3 testing/mapping_gate.py              # the committed recording
+python3 testing/mapping_gate.py --verify     # does the build still match?
+python3 testing/mapping_gate.py --record     # re-record after a build bump
+python3 testing/mapping_gate.py --self-test  # every planted defect
+```
+
+Two exemptions are declared with the counts they were measured at, and nothing
+else is exempt. The KB synthesizes one `item_sources` row per item standing in
+for sources nobody recorded one by one (`"458 creatures"`, `source_id = 0`,
+4,002 rows, 582 uncovered classes). It is not a creature and has no class, so
+both renderers drop it: the item page skips it and says the aggregate exists
+instead of drawing it, and the NPC page guards `source_id > 0` so a real
+creature never inherits it. The gate proves that by rendering — the value must
+not appear in the page and the aggregate sentence must — so removing either
+exclusion is red. NULL `friendly_to` is the other exemption: the column is
+optional and the fact row is omitted rather than guessed.
+
+The quality shield is separate because its uncovered value is NULL: 7,500
+items carry no recorded quality and every one of them is nameless. An uncovered
+quality is only allowed on a row no page draws, so a *named* row with an
+uncovered quality is red — `QUALITY_CLASS.get` would paint it as the
+neighbouring `common` tier.
+
 # The refusal census
 
 `testing/refusal_census.py` joins three facts that were each true and never
@@ -120,6 +157,50 @@ Scheduling it is the owner's call, not a gate's.
 `--live` reads HTTP and no database. The fixture mode builds the canary market
 in a temp directory with the auction module's own builder and deletes it, so a
 fresh clone needs neither the AH cache nor a running server.
+
+# The census
+
+`testing/census.py` is one implementation with two entry points, and it is the
+only place that turns a failing check into a *filed* defect. It imports the
+checks the gates already own (`site_gates`, `numbers_gate`, `issue_links`,
+`link_gate`, `refusal_census`, and `data_census` when the tree carries it); a
+check with no reusable function gets extracted inside its gate, never copied.
+
+```bash
+python3 testing/census.py --tree                     # CI's checks, no network
+python3 testing/census.py --live http://host:port    # the running site
+python3 testing/census.py --self-test                # the lifecycle, faked
+python3 testing/census.py --live --file-issues --close-fixed --json
+```
+
+A finding is `(check, subject)`, and its fingerprint is
+`sha256(check + "\x00" + subject)[:16]` — the subject is a route, an item id or
+a dependency name, never the message. Rewording a failure therefore does not
+open a second issue. The issue body carries the fingerprint, the check, the
+subject, the evidence and the run id as HTML comments and text; every
+`/home/<user>/` path is rewritten to `<home>/` before it reaches GitHub, because
+the tracker is public and the census reads a private machine.
+
+Closing needs two consecutive healthy runs with the fingerprint absent from
+both. One silent run is a flap. A run whose site is unreachable is unhealthy: it
+files exactly one `live` finding, skips every live check and disables closing,
+so a census that cannot see never claims something was fixed. Issues are matched
+by fingerprint *and* source, so a fixture run cannot close the live site's
+issues.
+
+Cards are capped at three per run-day (`card_cap` in `testing/census.toml`),
+counted in `~/.hermes/state/notthott-census.json` across runs, and keyed
+`census:<fingerprint>` so a retry cannot double-file. Over the cap the issue is
+still filed and gets a "card cap reached" comment — never dropped silently.
+
+Exit `0` clean or nothing new, `1` findings filed, `2` usage, `3` could not run.
+Cron delivers stdout on success and on failure, so `1` still delivers its
+report; a silent hour is a clean one.
+
+The hourly job runs `~/.hermes/scripts/notthott_census.py` (a cron `--script`
+must be a bare filename), which calls this census with `--file-issues
+--close-fixed` from the deploy checkout. The URL, repo, board and cap live in
+`testing/census.toml`, not in the wrapper.
 
 # Stress testing the importer
 

@@ -43,6 +43,9 @@ PRECEDENCE_URL = f"{SOURCE_URL}/blob/main/{PRECEDENCE_DOC}"
 # leading-slash constant as an absolute path outside the checkout, and it is
 # right to — from the source alone it cannot tell a route from a file.
 
+# The phrase for an item fact the row does not carry lives in `absence.py`, so
+# the drop Type cell, the quest Effect and this item's type slot cannot drift.
+
 # The page's word for each searchable kind, in the fixed order a mixed result
 # groups them. `search.KINDS` is the machine name; this is what the visitor
 # reads and what a `?kind=` link spells.
@@ -761,7 +764,11 @@ def _item_meta(item):
     if item.get("is_unique"):
         meta.append("Unique")
     second = " · ".join(
-        part for part in (item.get("slot"), item.get("subclass") or item.get("item_class"))
+        # The type slot: the slot a reader understands as the item's kind. A
+        # blank subclass is a missing type, not a licence to print the class
+        # (which is a different field, and stays one).
+        part for part in (item.get("slot"),
+                          item.get("subclass") or absence.TYPE_UNRECORDED)
         if part
     )
     if second:
@@ -1129,7 +1136,9 @@ def item_page(document):
             "subhead": " · ".join(
                 part for part in (
                     quality_name(item.get("quality"), item.get("quality_name")),
-                    item.get("subclass") or item.get("item_class"),
+                    # The same type slot as the card's, so it names the same
+                    # absence rather than lending the subhead the class.
+                    item.get("subclass") or absence.TYPE_UNRECORDED,
                 ) if part
             ),
         },
@@ -1307,20 +1316,60 @@ def _quest_gains(document):
     return blocks
 
 
-# The client's own markup inside quest prose: `$B` is a line break, and `$n`,
-# `$c`, `$r` and `$g` stand for the reader's name, class, race and gender. The
-# page is one paragraph, so a line break becomes a space and the reader tokens
-# become the second person rather than a class or race this visitor may not be.
+# The client's own markup inside quest prose. A token is `$` and one letter,
+# sometimes followed by an argument that ends at `;`:
+#
+#   $B                   a line break; the page is one paragraph, so a space
+#   $n $c $r             the reader's name, class and race; the page says "you",
+#                        "your class" and "your race" rather than a guess
+#   $g male:female;      the client's own pair for the reader's gender. The site
+#                        knows no gender, so both of the client's words are
+#                        drawn ("his/her") — never one of them, never a fragment
+#   $Tpayload;           a texture reference in the quest record with no text of
+#                        its own, so the whole construct goes: quest 1's
+#                        `$Tpunk;` was drawn as "punk;", the client's markup
+#                        presented as content
+#
+# A token with no handler is left verbatim, argument and all: the page then
+# shows the gap instead of a neighbouring token's meaning. `mapping_gate.py`
+# makes that state red before it ships.
 CLIENT_TOKENS = {"b": " ", "n": "you", "c": "your class", "r": "your race",
-                 "g": "you"}
-_TOKEN = re.compile(r"\$([A-Za-z])")
+                 "g": "you", "t": ""}
+
+# An argument-bearing token matches its argument, and only its argument: a bare
+# token has none, so `$BThe trolls turned their backs to us;` stays a line
+# break and its sentence instead of one swallowed "argument".
+_GENDER_TOKEN = re.compile(r"\$[gG]\s*([^:;$]{1,30}):([^:;$]{1,30});")
+_TAGGED_TOKEN = re.compile(r"\$[tT]([^;$]{1,40});")
+_TOKEN = re.compile(r"\$([A-Za-z]);?")
+
+
+def _gender(male, female):
+    """`his:her` as the client's own pair: "his/her", both words kept.
+
+    One word is picked only when the client offers the same word twice; a
+    missing half is an absence, not a reason to print `his:`.
+    """
+    male, female = male.strip(), female.strip()
+    if not male or not female:
+        return male or female
+    if male.lower() == female.lower():
+        return male
+    return f"{male}/{female}"
 
 
 def _quest_text(text):
     """Quest prose as one paragraph, with the client's own markup resolved."""
+    text = text or ""
+    text = _GENDER_TOKEN.sub(lambda match: _gender(match.group(1), match.group(2)),
+                             text)
+    text = _TAGGED_TOKEN.sub("", text)
+
     def _sub(match):
-        return CLIENT_TOKENS.get(match.group(1).lower(), "")
-    return " ".join(_TOKEN.sub(_sub, text or "").split())
+        letter = match.group(1).lower()
+        return CLIENT_TOKENS.get(letter, match.group(0))
+
+    return " ".join(_TOKEN.sub(_sub, text).split())
 
 
 def _quest_facts(document):

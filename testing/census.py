@@ -1,0 +1,947 @@
+#!/usr/bin/env python3
+"""census.py — the enforcement half: one implementation, two entry points.
+
+`--tree` runs the deterministic checks this repository already gates on.
+`--live URL` runs the same functions against the running server, plus the
+checks that only a running server can answer. There is exactly one copy of
+each rule: every check below is imported from the gate that owns it
+(`site_gates`, `numbers_gate`, `issue_links`, `link_gate`, `refusal_census`,
+`data_census`). A check with no reusable function gets one there; it is never
+copied here.
+
+The census is not an audit. It cannot judge whether a fallback is honest, and
+it does not try. It files an issue per finding, closes an issue once the
+finding has been absent from two consecutive healthy runs, and creates at most
+three cards a day. It never dispatches, promotes, blocks or completes a card.
+
+Fingerprint: sha256(check_id + "\\x00" + subject)[:16]. `subject` is the stable
+identity of the finding — a route, an item id, a dependency name. It is never
+derived from the message text, so rewording a failure cannot file a second
+issue.
+
+State lives in ~/.hermes/state/notthott-census.json, written atomically: the
+last run id, every seen fingerprint with its first/last sighting, the cards
+created today, and the close candidates. An unreachable server is one finding
+of its own, suppresses every live check (no "everything is broken" storm) and
+disables closing: a census that cannot see must not claim anything is fixed.
+
+Exit codes: 0 clean, 1 findings filed (or found, for --tree), 2 usage, 3 could
+not run (no server, no gh auth, an unreadable config or a gate whose shape
+drifted). A report-only `--live` run exits 0: nothing was filed, so there is
+nothing for the scheduler to deliver. Cron treats a non-zero exit as a failure
+to notify, so every non-zero path prints its report on stdout first: exit 1 is
+a delivered report, not a silent failure.
+
+Run:  python3 testing/census.py --tree --json
+      python3 testing/census.py --live http://127.0.0.1:8080
+      python3 testing/census.py --live URL --file-issues --close-fixed
+      python3 testing/census.py --self-test
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import http.client
+import io
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlsplit
+
+SCHEMA = "notthott-census/1"
+ROOT = Path(__file__).resolve().parents[1]
+TESTING = ROOT / "testing"
+DEFAULT_CONFIG = TESTING / "census.toml"
+DEFAULT_STATE = Path.home() / ".hermes" / "state" / "notthott-census.json"
+DEFAULT_URL = "http://127.0.0.1:8080"
+DEFAULT_REPO = "damnithermes/notthott"
+DEFAULT_ASSIGNEE = "default"
+DEFAULT_BOARD = "notthott"
+DEFAULT_CARD_CAP = 3
+DEFAULT_CARD_PRIORITY = 2
+FINGERPRINT_RE = re.compile(r"<!-- census-fingerprint: ([0-9a-f]{16}) -->")
+SOURCE_RE = re.compile(r"<!-- census-source: (.*?) -->")
+HOME_PATH = re.compile(r"/(?:home/[^\s/]+|root)/")
+
+
+# ------------------------------------------------------------------- findings
+
+@dataclass(frozen=True)
+class Finding:
+    """One thing the census can see, named by what it is about."""
+
+    check: str
+    subject: str
+    evidence: str
+
+    @property
+    def fingerprint(self) -> str:
+        basis = f"{self.check}\x00{self.subject}".encode("utf-8")
+        return hashlib.sha256(basis).hexdigest()[:16]
+
+    def order(self):
+        return (self.check, self.subject)
+
+
+def sanitize(text: str) -> str:
+    """A path under this machine's home becomes `<home>/`, before GitHub sees it."""
+    return HOME_PATH.sub("<home>/", str(text))
+
+
+def finding_row(finding: Finding) -> dict:
+    return {"check": finding.check, "subject": finding.subject,
+            "fingerprint": finding.fingerprint, "evidence": finding.evidence}
+
+
+# --------------------------------------------------------------------- config
+
+@dataclass
+class Config:
+    url: str = DEFAULT_URL
+    repo: str = DEFAULT_REPO
+    assignee: str = DEFAULT_ASSIGNEE
+    board: str = DEFAULT_BOARD
+    card_cap: int = DEFAULT_CARD_CAP
+    card_priority: int = DEFAULT_CARD_PRIORITY
+    state: Path = DEFAULT_STATE
+    timeout: int = 10
+    path: Path | None = None
+
+    @classmethod
+    def load(cls, path):
+        path = Path(path).expanduser()
+        values = {}
+        if path.is_file():
+            try:
+                import tomllib
+                values = tomllib.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                raise Unreadable(f"{path}: {exc}") from exc
+        known = {name: values[name] for name in values if name in cls.__dataclass_fields__}
+        known["state"] = Path(str(known.get("state", DEFAULT_STATE))).expanduser()
+        known["path"] = path
+        return cls(**known)
+
+
+class Unreadable(RuntimeError):
+    """The census cannot read what it needs, so it cannot decide: exit 3."""
+
+
+# ---------------------------------------------------------------------- state
+
+@dataclass
+class State:
+    path: Path
+    document: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        if not self.document:
+            try:
+                self.document = json.loads(self.path.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                self.document = {}
+            except (OSError, ValueError) as exc:
+                raise Unreadable(f"{self.path}: {exc}") from exc
+            self.document.setdefault("schema", SCHEMA)
+            self.document.setdefault("seen", {})
+            self.document.setdefault("cards", {})
+            self.document.setdefault("close_candidates", {})
+            self.document.setdefault("last_run", "")
+
+    def save(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(self.document, indent=2, sort_keys=True) + "\n"
+        handle = tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=str(self.path.parent),
+            prefix=self.path.name + ".", delete=False)
+        try:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+            handle.close()
+            os.replace(handle.name, self.path)
+        finally:
+            if not handle.closed:
+                handle.close()
+            if Path(handle.name).exists():
+                Path(handle.name).unlink()
+
+
+# -------------------------------------------------------------------- tracker
+
+class Tracker:
+    """The GitHub issue tracker, through `gh` and nothing else."""
+
+    def __init__(self, gh, repo, run_id, board=""):
+        self.gh = gh
+        self.repo = repo
+        self.run_id = run_id
+        self.board = board
+
+    def _gh(self, *args, stdin=None):
+        command = [self.gh, *args]
+        if self.repo:
+            command += ["--repo", self.repo]
+        done = subprocess.run(command, input=stdin, capture_output=True, text=True)
+        if done.returncode != 0:
+            raise Unreadable(f"{' '.join(command[:3])} failed: "
+                             f"{(done.stderr or done.stdout).strip()[:400]}")
+        return done.stdout
+
+    def auth_ok(self):
+        done = subprocess.run([self.gh, "auth", "status"],
+                              capture_output=True, text=True)
+        return done.returncode == 0
+
+    def ensure_label(self):
+        # A repo without the label refuses `issue create --label census`; the
+        # label is part of this census's contract, so it creates it once.
+        subprocess.run([self.gh, "label", "create", "census",
+                        "--description", "filed by testing/census.py",
+                        "--color", "fbca04"] + (["--repo", self.repo] if self.repo else []),
+                       capture_output=True, text=True)
+
+    def open_issues(self, source):
+        """Open issues this census filed for this source, keyed by fingerprint.
+
+        The source is part of the issue's identity. Two sites (the live one and
+        a fixture on another port) produce different findings from the same
+        fingerprints, and a clean fixture run must never close an issue the
+        live site opened.
+        """
+        raw = self._gh("issue", "list", "--state", "open", "--label", "census",
+                       "--json", "number,url,body", "--limit", "500")
+        try:
+            rows = json.loads(raw or "[]")
+        except ValueError as exc:
+            raise Unreadable(f"gh issue list is not JSON: {exc}") from exc
+        issues = {}
+        for row in rows:
+            body = row.get("body") or ""
+            match = FINGERPRINT_RE.search(body)
+            origin = SOURCE_RE.search(body)
+            if match and origin and origin.group(1) == sanitize(source):
+                issues[match.group(1)] = {"number": row["number"],
+                                          "url": row.get("url", "")}
+        return issues
+
+    def file(self, finding, source):
+        body = issue_body(finding, source, self.run_id)
+        url = self._gh("issue", "create", "--title", issue_title(finding),
+                       "--body-file", "-", "--label", "census", stdin=body).strip()
+        number = url.rstrip("/").rsplit("/", 1)[-1]
+        return {"number": int(number) if number.isdigit() else number, "url": url}
+
+    def comment(self, number, body):
+        self._gh("issue", "comment", str(number), "--body-file", "-", stdin=body)
+
+    def close(self, number, body):
+        self._gh("issue", "close", str(number), "--comment", body)
+
+
+def issue_title(finding):
+    title = f"census: {finding.check}: {finding.subject}"
+    return title if len(title) <= 240 else title[:237] + "..."
+
+
+def issue_body(finding, source, run_id):
+    return (
+        f"<!-- census-fingerprint: {finding.fingerprint} -->\n"
+        f"<!-- census-check: {sanitize(finding.check)} -->\n"
+        f"<!-- census-subject: {sanitize(finding.subject)} -->\n"
+        f"<!-- census-source: {sanitize(source)} -->\n\n"
+        f"The census saw this on `{sanitize(source)}` (run `{run_id}`).\n\n"
+        f"**Check:** `{sanitize(finding.check)}`\n\n"
+        f"**Subject:** `{sanitize(finding.subject)}`\n\n"
+        f"### Evidence\n\n```\n{sanitize(finding.evidence)}\n```\n"
+    )
+
+
+def card_title(finding):
+    title = f"census: {finding.check} — {finding.subject}"
+    return title if len(title) <= 240 else title[:237] + "..."
+
+
+def card_body(finding, issue, source, run_id):
+    return (
+        f"Filed by `testing/census.py` run `{run_id}` from {sanitize(source)}.\n\n"
+        f"Issue: #{issue['number']} {issue['url']}\n\n"
+        f"- check: `{sanitize(finding.check)}`\n"
+        f"- subject: `{sanitize(finding.subject)}`\n"
+        f"- fingerprint: `{finding.fingerprint}`\n\n"
+        f"```\n{sanitize(finding.evidence)}\n```\n"
+    )
+
+
+# ------------------------------------------------------------------- live side
+
+def reachable(base, timeout):
+    """(True, "") when the site answers /healthz; (False, why) when it does not."""
+    parts = urlsplit(base)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise Unreadable(f"--live is not an http(s) URL: {base!r}")
+    connection = (http.client.HTTPSConnection if parts.scheme == "https"
+                  else http.client.HTTPConnection)(
+        parts.hostname, parts.port or (443 if parts.scheme == "https" else 80),
+        timeout=timeout)
+    try:
+        connection.request("GET", "/healthz",
+                           headers={"User-Agent": f"notthott-census/{SCHEMA}"})
+        response = connection.getresponse()
+        response.read()
+        if response.status == 200:
+            return True, ""
+        return False, f"/healthz answered {response.status}"
+    except OSError as exc:
+        return False, str(exc)
+    finally:
+        connection.close()
+
+
+# One finding per page a human has to fix. `links-resolve` names the dead
+# target it could not reach; the two page-shaped rules name the page whose
+# rendering is wrong, and their evidence lists every row that is wrong on it.
+# Without this a single root cause (twelve removed items on one page) becomes
+# twelve issues, and the first run of the census reads as a storm.
+LINK_SUBJECTS = {
+    "links-resolve": lambda problem: problem.subject,
+    "roadmap-routes": lambda problem: "/roadmap",
+    "timeline-rows": lambda problem: "/timeline",
+    "dead-anchor-reason": lambda problem: problem.subject,
+}
+
+
+def link_findings(base, root):
+    """Every rule `testing/link_gate.py` owns, against the served instance."""
+    import link_gate
+    site = link_gate.Site(base)
+    findings = []
+    for name, check in link_gate.CHECKS:
+        policy = LINK_SUBJECTS.get(name)
+        if policy is None:
+            raise Unreadable(f"link_gate gained a check the census cannot "
+                             f"fingerprint: {name!r}")
+        problems, _note = check(site, root)
+        for problem in problems:
+            subject = getattr(problem, "subject", None)
+            if not subject:
+                raise Unreadable(
+                    f"link_gate.{name} returned a failure with no subject; the "
+                    "census fingerprints the subject, never the message, and "
+                    "will not guess it from prose")
+            findings.append(Finding(f"link:{name}", str(policy(problem)),
+                                    str(problem)))
+    return findings
+
+
+def refusal_findings(base):
+    """Every rule `testing/refusal_census.py` owns, against the served instance."""
+    import refusal_census as rc
+    pages = rc.probe_live(base)
+    moment = rc.utc_now()
+    findings = []
+    report = rc.Census()
+    for route in rc.CENSUS:
+        page = pages.get(route.path)
+        if page is None:
+            findings.append(Finding("refusal:route-answers", route.path,
+                                    f"{route.path} was not probed"))
+            continue
+        status, body = page
+        record = rc.read_page(route, status, body, moment, tolerance=1)
+        report.records.append(record)
+        for check, detail in rc.check_record(route, record, 1):
+            findings.append(Finding(f"refusal:{check}", route.path, detail))
+    for check, detail in rc.check_documented_bounds():
+        findings.append(Finding(f"refusal:{check}", "docs/AH-CONTRACT.md", detail))
+    try:
+        for check, detail in rc.check_gaps(report, pages["/gaps"][1]):
+            findings.append(Finding(f"refusal:{check}", "/gaps", detail))
+    except rc.GateGap as gap:
+        findings.append(Finding("refusal:gaps-freshness", "/gaps", str(gap)))
+    return findings
+
+
+def merge_duplicates(findings):
+    """One finding per fingerprint: the same subject seen twice is one issue."""
+    merged = {}
+    order = []
+    for finding in findings:
+        key = finding.fingerprint
+        if key not in merged:
+            merged[key] = finding
+            order.append(key)
+            continue
+        first = merged[key]
+        lines = []
+        for line in (first.evidence + "\n" + finding.evidence).splitlines():
+            if line not in lines:
+                lines.append(line)
+        merged[key] = Finding(first.check, first.subject, "\n".join(lines))
+    return [merged[key] for key in order]
+
+
+def live_findings(base, root, timeout):
+    ok, why = reachable(base, timeout)
+    if not ok:
+        # One finding, not one per route. See the docstring: a census that
+        # cannot see suppresses every live check and disables closing.
+        return [Finding("live", base, f"no site answered at {base}: {why}")], False
+    return merge_duplicates(link_findings(base, root) + refusal_findings(base)), True
+
+
+# ------------------------------------------------------------------- tree side
+
+def site_gate_findings(ctx, only=""):
+    import site_gates as sg
+    findings = []
+    for result in sg.case_results(ctx, only):
+        if result["outcome"] == "pass":
+            continue
+        evidence = f"expected: {result['expected']}\ngot: {result['got']}"
+        if result.get("artifact"):
+            evidence += f"\nartifact: {result['artifact']}"
+        findings.append(Finding(f"site-gates:{result['case']}", result["case"],
+                                evidence))
+    return findings
+
+
+def numbers_findings(ctx):
+    import numbers_gate as ng
+    return [Finding(f"numbers:{rule}", str(where), str(detail))
+            for rule, where, detail in ng.check(ctx)]
+
+
+def issue_link_findings():
+    import issue_links
+    numbers, _problems = issue_links.baseline()
+    problems, _covered, _planted = issue_links.check_cases()
+    findings = [Finding("issue-links:fixtures", "testing/issue_links.py", line)
+                for line in problems]
+    return findings, {"issue-links": f"{len(numbers)} pre-rule merge(s) recorded"}
+
+
+def data_census_findings():
+    """The data census t_57fe7cbc owns, when this tree carries it."""
+    try:
+        import data_census as dc
+    except ImportError:
+        return [], {"data-census": "not in this tree (t_57fe7cbc)"}
+    try:
+        document = dc.census()
+        findings = []
+        for row in document.get("rows") or []:
+            if row.get("status") in ("bad", "stale"):
+                findings.append(Finding(f"data-census:{row['id']}", str(row["id"]),
+                                        str(row.get("detail", row.get("status")))))
+        doc = ROOT / dc.DOC
+        problems = dc.check_doc(doc.read_text(encoding="utf-8")) if doc.is_file() else []
+        for problem in problems:
+            subject = problem.split(":", 1)[1].split(" ", 1)[0] if ":" in problem else dc.DOC
+            findings.append(Finding("data-census:doc", subject, problem))
+        return findings, {"data-census": f"{len(document.get('rows') or [])} rows"}
+    except Exception as exc:  # noqa: BLE001 - a gate that cannot run is a gap
+        raise Unreadable(f"data_census could not run: {exc}") from exc
+
+
+def tree_findings(root):
+    """Every deterministic check CI gates on, through the gates' own functions."""
+    import site_gates as sg
+    module_dir = Path(getattr(sg, "DEFAULT_MODULE"))
+    fixture = Path(getattr(sg, "DEFAULT_FIXTURE"))
+    client_fixture = Path(getattr(sg, "CLIENT_FIXTURE"))
+
+    def run(_args):
+        ctx = sg.load_context(module_dir, fixture, client_fixture=client_fixture)
+        return (site_gate_findings(ctx)
+                + numbers_findings(ctx))
+
+    # The gates resolve the client build and the import home from NOTTHOTT_HOME;
+    # this wrapper is the same one their own entry points use.
+    holder = type("Args", (), {"client_fixture": client_fixture})()
+    # The gate cases print their own PASS lines, and the crash fixture logs the
+    # engine's stderr; with --json the census owns its output, and cron reads an
+    # empty stdout as "nothing to report". Both streams are captured here and
+    # summarised; a failing case carries its own evidence.
+    captured, noise = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(noise):
+        findings = sg._with_fixture_home(run, holder)
+    issue_findings, notes = issue_link_findings()
+    notes["site-gates"] = f"{len(sg.CASES)} case(s), {len(findings)} finding(s)"
+    findings += issue_findings
+    data_findings, data_notes = data_census_findings()
+    findings += data_findings
+    notes.update(data_notes)
+    return findings, notes
+
+
+# ------------------------------------------------------------------ lifecycle
+
+def utc_stamp():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def run_id():
+    return datetime.now(timezone.utc).strftime("r-%Y%m%dT%H%M%SZ-") + secrets.token_hex(2)
+
+
+def today():
+    return datetime.now().astimezone().date().isoformat()
+
+
+def create_card(hermes, board, assignee, priority, finding, issue, source, run_id_value):
+    command = [hermes, "kanban", "--board", board, "create",
+               "--assignee", assignee, "--priority", str(priority),
+               "--idempotency-key", f"census:{finding.fingerprint}",
+               "--body-file", "-", "--json", card_title(finding)]
+    done = subprocess.run(command, input=card_body(finding, issue, source, run_id_value),
+                          capture_output=True, text=True)
+    if done.returncode != 0:
+        raise Unreadable(f"hermes kanban create failed: "
+                         f"{(done.stderr or done.stdout).strip()[:400]}")
+    try:
+        return json.loads(done.stdout).get("id", "")
+    except ValueError:
+        return ""
+
+
+def apply(state, findings, source, healthy, args, cfg):
+    """File, comment, close and create cards; return the actions and exit code."""
+    actions = {"filed": [], "already_open": [], "closed": [],
+               "cards_created": [], "card_cap_reached": [], "card_errors": []}
+    run = args.run_id
+    tracker = None
+    if args.file_issues or args.close_fixed:
+        if not args.gh:
+            raise Unreadable("no gh on PATH; the census cannot read or write issues")
+        tracker = Tracker(args.gh, args.repo or cfg.repo, run, cfg.board)
+        if not tracker.auth_ok():
+            raise Unreadable("gh is not authenticated (gh auth status is red)")
+
+    open_issues = tracker.open_issues(source) if tracker else {}
+    current = {finding.fingerprint for finding in findings}
+
+    if args.file_issues:
+        if tracker is None:
+            raise Unreadable("--file-issues needs a tracker")
+        tracker.ensure_label()
+        for finding in sorted(findings, key=Finding.order):
+            fp = finding.fingerprint
+            if fp in open_issues:
+                actions["already_open"].append({"fingerprint": fp, **open_issues[fp]})
+                continue
+            issue = tracker.file(finding, source)
+            actions["filed"].append({"fingerprint": fp, **issue})
+            open_issues[fp] = issue
+            created_today = state.document["cards"].setdefault(today(), [])
+            if len(created_today) < cfg.card_cap:
+                try:
+                    card = create_card(args.hermes, cfg.board, cfg.assignee,
+                                       cfg.card_priority, finding, issue, source, run)
+                except Unreadable as exc:
+                    # The issue is filed and is the durable record; a board that
+                    # refuses the card must not erase that.
+                    actions.setdefault("card_errors", []).append(
+                        {"fingerprint": fp, "issue": issue["number"],
+                         "detail": str(exc)})
+                else:
+                    created_today.append(fp)
+                    actions["cards_created"].append(
+                        {"fingerprint": fp, "issue": issue["number"], "card": card})
+            else:
+                actions["card_cap_reached"].append(
+                    {"fingerprint": fp, "issue": issue["number"]})
+                tracker.comment(
+                    issue["number"],
+                    f"census: card cap reached ({cfg.card_cap}/day). The issue is "
+                    f"filed; no card was created for it in run `{run}`.")
+
+    # Closing needs two consecutive healthy runs, and only healthy runs count.
+    previous = state.document.get("previous_healthy_run") or ""
+    if not healthy:
+        # A run that could not see breaks the pair: the next healthy run is the
+        # first of a new pair, not the second of an old one.
+        state.document["close_candidates"] = {}
+        state.document["previous_healthy_run"] = ""
+        previous = ""
+    elif args.close_fixed and tracker:
+        candidates = state.document["close_candidates"]
+        for fp, issue in sorted(open_issues.items()):
+            if fp in current:
+                candidates.pop(fp, None)
+                continue
+            if candidates.get(fp) and candidates[fp] == previous:
+                tracker.close(
+                    issue["number"],
+                    f"census: closed by run `{run}` — fingerprint `{fp}` was absent "
+                    f"from two consecutive healthy runs (`{previous}`, `{run}`).")
+                actions["closed"].append({"fingerprint": fp, **issue})
+                candidates.pop(fp, None)
+            else:
+                candidates[fp] = run
+        for fp in list(candidates):
+            if fp not in open_issues:
+                candidates.pop(fp, None)
+    if healthy:
+        state.document["previous_healthy_run"] = run
+
+    # Book-keeping: first/last sighting per fingerprint, pruned after 30 days.
+    seen = state.document["seen"]
+    stamp = utc_stamp()
+    for finding in findings:
+        row = seen.setdefault(finding.fingerprint,
+                              {"check": finding.check, "subject": finding.subject,
+                               "first": stamp})
+        row["last"] = stamp
+    for fp in list(seen):
+        if fp not in current and _days_old(seen[fp].get("last", "")) > 30:
+            seen.pop(fp)
+    state.document["last_run"] = run
+    state.document["last_healthy_run"] = run if healthy else state.document.get(
+        "last_healthy_run", "")
+    state.document["last_source"] = source
+    return actions
+
+
+def _days_old(stamp):
+    try:
+        moment = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=timezone.utc)
+    except ValueError:
+        return 0
+    return (datetime.now(timezone.utc) - moment).days
+
+
+# --------------------------------------------------------------------- report
+
+def human_report(mode, source, findings, healthy, actions, notes):
+    lines = []
+    head = f"census {mode} {source}: {len(findings)} finding(s)"
+    if actions:
+        head += (f"; {len(actions['filed'])} filed, "
+                 f"{len(actions['already_open'])} already open, "
+                 f"{len(actions['closed'])} closed, "
+                 f"{len(actions['cards_created'])} card(s) created")
+    lines.append(head)
+    for finding in sorted(findings, key=Finding.order):
+        lines.append(f"  {finding.fingerprint}  {finding.check}  {finding.subject}")
+        for line in str(finding.evidence).splitlines()[:4]:
+            lines.append(f"      {line}")
+    for row in actions.get("card_cap_reached", []):
+        lines.append(f"  card cap reached: #{row['issue']} ({row['fingerprint']})")
+    if not healthy:
+        lines.append("  the site did not answer: every live check is suppressed "
+                     "and nothing may be closed in this run")
+    for name, note in sorted(notes.items()):
+        lines.append(f"  note {name}: {note}")
+    return "\n".join(lines)
+
+
+def document(mode, source, run, findings, healthy, actions, notes, skipped):
+    stamp = utc_stamp()
+    return {
+        "schema": SCHEMA,
+        "header": {
+            "mode": mode,
+            "source": source,
+            "generated_at": stamp,
+            "content_checked_at": stamp,
+            "run": run,
+            "healthy": healthy,
+        },
+        "findings": [finding_row(finding) for finding in
+                     sorted(findings, key=Finding.order)],
+        "actions": actions,
+        "notes": notes,
+        "skipped": skipped,
+    }
+
+
+# ------------------------------------------------------------------ self-test
+
+FAKE_GH = '''#!/usr/bin/env python3
+"""A `gh` shaped exactly like the calls census makes, against a JSON store."""
+import json, os, sys
+from pathlib import Path
+store = Path(os.environ["CENSUS_FAKE_GH_STORE"])
+data = json.loads(store.read_text()) if store.is_file() else {"issues": [], "next": 100}
+args = sys.argv[1:]
+def save():
+    store.write_text(json.dumps(data, indent=2))
+def body_from(argv):
+    if "--body-file" in argv:
+        at = argv.index("--body-file")
+        if argv[at + 1] == "-":
+            return sys.stdin.read()
+        return Path(argv[at + 1]).read_text()
+    return ""
+def flag(argv, name, default=""):
+    return argv[argv.index(name) + 1] if name in argv else default
+if args[:2] == ["auth", "status"]:
+    sys.exit(0)
+if args[:2] == ["label", "create"]:
+    sys.exit(0)
+if args[:2] == ["issue", "list"]:
+    print(json.dumps([{"number": row["number"], "url": row["url"],
+                       "body": row["body"]} for row in data["issues"]
+                      if row["state"] == "open"]))
+    sys.exit(0)
+if args[:2] == ["issue", "create"]:
+    number = data["next"]; data["next"] += 1
+    row = {"number": number, "url": f"https://example.invalid/issues/{number}",
+           "title": flag(args, "--title"), "body": body_from(args), "state": "open"}
+    data["issues"].append(row); save()
+    print(row["url"]); sys.exit(0)
+if args[:2] == ["issue", "comment"]:
+    for row in data["issues"]:
+        if str(row["number"]) == args[2]:
+            row.setdefault("comments", []).append(flag(args, "--body") or body_from(args))
+    save(); sys.exit(0)
+if args[:2] == ["issue", "close"]:
+    for row in data["issues"]:
+        if str(row["number"]) == args[2]:
+            row["state"] = "closed"
+            row.setdefault("comments", []).append(flag(args, "--comment"))
+    save(); sys.exit(0)
+sys.exit(f"fake gh: unhandled {args}")
+'''
+
+FAKE_HERMES = '''#!/usr/bin/env python3
+"""A `hermes kanban` shaped like the create call census makes."""
+import json, os, sys
+from pathlib import Path
+store = Path(os.environ["CENSUS_FAKE_HERMES_STORE"])
+data = json.loads(store.read_text()) if store.is_file() else {"cards": []}
+args = sys.argv[1:]
+def flag(name, default=""):
+    return args[args.index(name) + 1] if name in args else default
+if "create" in args:
+    key = flag("--idempotency-key")
+    for card in data["cards"]:
+        if card["idempotency_key"] == key:
+            print(json.dumps({"id": card["id"]})); sys.exit(0)
+    card = {"id": f"t_{len(data['cards']) + 1:08x}",
+            "idempotency_key": key, "title": args[-1],
+            "body": sys.stdin.read() if "--body-file" in args else ""}
+    data["cards"].append(card); store.write_text(json.dumps(data, indent=2))
+    print(json.dumps({"id": card["id"]})); sys.exit(0)
+sys.exit(f"fake hermes: unhandled {args}")
+'''
+
+
+def _write_executable(path, text):
+    path.write_text(text, encoding="utf-8")
+    path.chmod(0o755)
+
+
+def self_test():
+    """The lifecycle, with a fake tracker: no network and no board pollution."""
+    failures = 0
+    canaries = []
+
+    def check(label, condition, detail=""):
+        nonlocal failures
+        canaries.append(label)
+        if condition:
+            print(f"PASS {label}")
+        else:
+            failures += 1
+            print(f"FAIL {label}: {detail}")
+
+    with tempfile.TemporaryDirectory(prefix="census-selftest-") as tmp:
+        tmp = Path(tmp)
+        gh = tmp / "gh"
+        hermes = tmp / "hermes"
+        _write_executable(gh, FAKE_GH)
+        _write_executable(hermes, FAKE_HERMES)
+        os.environ["CENSUS_FAKE_GH_STORE"] = str(tmp / "issues.json")
+        os.environ["CENSUS_FAKE_HERMES_STORE"] = str(tmp / "cards.json")
+
+        cfg = Config(state=tmp / "state.json", repo="", card_cap=3)
+        cfg.board = "selftest"
+
+        def run(findings, healthy=True, file_issues=True, close_fixed=True,
+                run="r-test-1", source="fixture://site"):
+            state = State(cfg.state)
+            args = type("Args", (), {
+                "run_id": run, "file_issues": file_issues,
+                "close_fixed": close_fixed, "gh": str(gh),
+                "hermes": str(hermes), "repo": ""})()
+            actions = apply(state, findings, source, healthy, args, cfg)
+            state.save()
+            return actions
+
+        first = Finding("link:links-resolve", "/credits",
+                        "/credits answers 404 (linked from /)")
+        same_after_reword = Finding("link:links-resolve", "/credits",
+                                    "/credits did not answer: HTTP 404")
+        check("fingerprint ignores the message",
+              first.fingerprint == same_after_reword.fingerprint,
+              f"{first.fingerprint} != {same_after_reword.fingerprint}")
+        check("sanitization", sanitize(
+            "read /home/ian/notthott/wow-site/view.py") ==
+            "read <home>/notthott/wow-site/view.py", sanitize("x"))
+        body = issue_body(first, "fixture://site", "r-test-1")
+        check("issue body carries the fingerprint and the check",
+              first.fingerprint in body and "link:links-resolve" in body, body[:200])
+
+        actions = run([first])
+        check("first run files once", len(actions["filed"]) == 1, actions)
+        store = json.loads(Path(os.environ["CENSUS_FAKE_GH_STORE"]).read_text())
+        check("the fixture tracker holds one issue", len(store["issues"]) == 1, store)
+        actions = run([same_after_reword], run="r-test-2")
+        check("a reworded finding is already open",
+              not actions["filed"] and len(actions["already_open"]) == 1, actions)
+        store = json.loads(Path(os.environ["CENSUS_FAKE_GH_STORE"]).read_text())
+        check("two runs still hold one issue", len(store["issues"]) == 1, store)
+
+        actions = run([], run="r-test-3")
+        check("one clean run does not close", not actions["closed"], actions)
+        actions = run([], run="r-test-4")
+        check("two consecutive clean runs close",
+              len(actions["closed"]) == 1, actions)
+        store = json.loads(Path(os.environ["CENSUS_FAKE_GH_STORE"]).read_text())
+        check("the close comment carries the run id",
+              "r-test-4" in " ".join(store["issues"][0].get("comments") or []),
+              store["issues"][0])
+
+        # A fourth finding on a full day is filed, refused, and commented.
+        Path(cfg.state).write_text(json.dumps({
+            "schema": SCHEMA, "seen": {}, "close_candidates": {},
+            "cards": {today(): ["a", "b", "c"]}, "last_run": ""}))
+        fourth = Finding("link:timeline-rows", "item 999",
+                         "row 999 links /item/999; /item/999 answers 404")
+        actions = run([fourth], run="r-test-5")
+        check("the cap files the issue", len(actions["filed"]) == 1, actions)
+        check("the cap refuses the fourth card",
+              not actions["cards_created"] and len(actions["card_cap_reached"]) == 1,
+              actions)
+
+        # An unhealthy run neither closes nor lets a candidate survive it.
+        Path(cfg.state).write_text(json.dumps({
+            "schema": SCHEMA, "seen": {}, "cards": {},
+            "close_candidates": {fourth.fingerprint: "r-test-5"},
+            "previous_healthy_run": "r-test-5", "last_run": "r-test-5"}))
+        actions = run([], healthy=False, run="r-test-6")
+        check("an outage closes nothing", not actions["closed"], actions)
+        actions = run([], run="r-test-7")
+        check("the outage broke the pair", not actions["closed"], actions)
+        actions = run([], run="r-test-8")
+        check("the pair starts again after the outage",
+              len(actions["closed"]) == 1, actions)
+
+        # Two sites do not share a ledger: a clean fixture run must not close an
+        # issue the live site opened, even when the fingerprints are unrelated.
+        other = Finding("link:links-resolve", "/other-site",
+                        "/other-site answers 404")
+        run([other], source="fixture://other", run="r-test-9")
+        actions = run([], source="fixture://site", run="r-test-10")
+        check("a clean run on another source closes nothing",
+              not actions["closed"], str(actions))
+
+    if failures:
+        print(f"self-test FAILED: {failures} of {len(canaries)} checks")
+        return 1
+    print(f"self-test ok: {len(canaries)} checks")
+    return 0
+
+
+# ----------------------------------------------------------------------- main
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description="The site's hourly enforcement half: one implementation, "
+                    "two entry points (--tree, --live).")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--tree", action="store_true",
+                      help="run the deterministic checks CI gates on")
+    mode.add_argument("--live", nargs="?", const="", metavar="URL",
+                      help="run the live checks against a running site "
+                           "(default: the url in the config file)")
+    mode.add_argument("--self-test", action="store_true",
+                      help="drive the lifecycle against a fake tracker")
+    parser.add_argument("--json", action="store_true", help="machine form")
+    parser.add_argument("--file-issues", action="store_true",
+                        help="file a labelled issue per new fingerprint")
+    parser.add_argument("--close-fixed", action="store_true",
+                        help="close census issues absent from two healthy runs")
+    parser.add_argument("--config", default=str(DEFAULT_CONFIG))
+    parser.add_argument("--state", help="override the state file")
+    parser.add_argument("--root", default=str(ROOT),
+                        help="the checkout the live checks read")
+    parser.add_argument("--repo", help="OWNER/REPO for the issue tracker")
+    parser.add_argument("--gh", default=os.environ.get("NOTTHOTT_CENSUS_GH", "gh"))
+    parser.add_argument("--hermes", default=os.environ.get("NOTTHOTT_CENSUS_HERMES",
+                                                          "hermes"))
+    parser.add_argument("--run-id", help=argparse.SUPPRESS)
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    if args.self_test:
+        return self_test()
+    try:
+        cfg = Config.load(args.config)
+        if args.state:
+            cfg.state = Path(args.state).expanduser()
+        args.run_id = args.run_id or run_id()
+        notes = {}
+        if args.live is not None:
+            source = args.live or cfg.url
+            findings, healthy = live_findings(source, Path(args.root),
+                                              cfg.timeout)
+            mode = "live"
+        else:
+            source = "tree"
+            findings, notes = tree_findings(Path(args.root))
+            healthy, mode = True, "tree"
+            if args.file_issues:
+                raise Usage("--file-issues needs --live: a finding a gate already "
+                            "blocks is a red CI, not a census issue")
+        state = State(cfg.state)
+        actions = {}
+        if args.file_issues or args.close_fixed:
+            actions = apply(state, findings, source, healthy, args, cfg)
+            state.save()
+        else:
+            state.document["last_run"] = args.run_id
+            state.save()
+        skipped = notes if mode == "tree" else {}
+        if args.json:
+            print(json.dumps(document(mode, source, args.run_id, findings,
+                                      healthy, actions, skipped, {}),
+                             indent=2, sort_keys=True))
+        elif findings or actions.get("closed"):
+            print(human_report(mode, source, findings, healthy, actions, skipped))
+        if mode == "live" and not healthy:
+            return 3
+        if mode == "tree":
+            # The gate entry point: a finding is a red gate.
+            return 1 if findings else 0
+        # The live entry point is silent while its findings are already open:
+        # the issue is the record, and the census only notifies on new work.
+        return 1 if actions.get("filed") else 0
+    except Usage as exc:
+        print(f"census: {exc}", file=sys.stderr)
+        return 2
+    except Unreadable as exc:
+        print(f"census: could not run — {exc}")
+        return 3
+
+
+class Usage(RuntimeError):
+    """The invocation cannot mean anything: exit 2."""
+
+
+if __name__ == "__main__":
+    sys.exit(main())
