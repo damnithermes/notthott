@@ -308,6 +308,16 @@ fixture, while capability coverage is a repository-level claim that spans
 modules and discovers `wow-*` directories at the root. Different input,
 different owner, one green line in CI.
 
+`testing/numbers_gate.py` owns the arithmetic. Every number a seeded page
+prints is frozen in a claim table with the SQL that produces it and the build it
+was measured on; the page must carry the pinned string, the recomputation must
+render the same bytes, a printed count must match the rows drawn under it, and a
+percentage or thousands-separated count that is neither claimed nor allowlisted
+with a reason turns the run red. `site_gates.py` runs its live half as the
+`numbers` case, so the renderer and its arithmetic fail together. The build is
+pinned, which makes a client bump a refusal here rather than a silent re-measure
+of old claims.
+
 ```bash
 python3 testing/capability_gate.py              # manifest rows → schema id + route
 python3 testing/capability_gate.py --self-test  # 7 planted defects must fail
