@@ -74,7 +74,10 @@ FIXTURE = ROOT / "testing/fixtures/ah-contract/snapshot-canary.json"
 # a CLI keeps the contract to a JSON document and an exit code instead of a
 # sibling directory's layout. The path below is the export's *data* path, not a
 # module path, and pins the child to the table that ships in this checkout.
-CLIENT_TABLES = ROOT / "wow-sync/databases/polestar/data/sources/client-tables"
+# The client export is a local install's (ATTRIBUTION.md), so the path can be
+# pointed elsewhere: the gates and the stress read the committed fixture build.
+CLIENT_TABLES = Path(os.environ.get("NOTTHOTT_CLIENT_TABLES")
+                     or ROOT / "wow-sync/databases/polestar/data/sources/client-tables")
 _VENDOR = {}           # item id -> the client's row, for this run
 _VENDOR_ABSENT = set() # ids the run asked the table for and it does not hold
 _VENDOR_TABLE = None   # the one table build this run read
@@ -681,6 +684,15 @@ def self_test():
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
+        # Vendor facts need a client table, and a checkout does not carry one
+        # (ATTRIBUTION.md: the export lives on the machine with the install).
+        # The committed fixture build stands in, so this self-test proves the
+        # property on any machine instead of passing only where a game client
+        # happens to be installed.
+        global CLIENT_TABLES
+        install_tables = CLIENT_TABLES
+        CLIENT_TABLES = ROOT / "testing/fixtures/client-build/read"
+        reset_vendor_cache()
 
         def build(mutate=None, name="canary.db"):
             payload = json.loads(json.dumps(doc))
@@ -744,8 +756,9 @@ def self_test():
         # vendor facts come through the client's documented CLI -----------
         check("the document names the client table build it read",
               priced["client_table"]["ok"] is True
-              and priced["client_table"]["build"] == "1.60.1.71139"
-              and priced["client_table"]["rows"] > 10000,
+              # the fixture's newest window; 71140 is 71139 with one SellPrice moved
+              and priced["client_table"]["build"] == "1.60.1.71140"
+              and priced["client_table"]["rows"] >= 3,
               str(priced["client_table"]))
         nameless = snapshot(good, now=moment, item_ids=[999999999])
         check("an id the client cannot name carries no vendor block",
@@ -757,7 +770,7 @@ def self_test():
         series = {item_id: vendor_block(item_id)
                   for item_id in (258882, 19019, 2589, 999999999)}
         check("three ids asked one at a time each get their own vendor block",
-              (series[258882] or {}).get("sell_copper") == 20
+              (series[258882] or {}).get("sell_copper") == 21  # the moved row, 71139 says 20
               and (series[19019] or {}).get("quality") == 5
               and (series[2589] or {}).get("sell_copper") == 13,
               json.dumps(series))
@@ -784,7 +797,6 @@ def self_test():
         check("a miss is asked once, then remembered: three new ids, three calls",
               len(dispatched) == 3, str(dispatched))
 
-        global CLIENT_TABLES
         original_tables = CLIENT_TABLES
         empty_tables = tmp / "no-client-tables"
         empty_tables.mkdir()
@@ -803,6 +815,9 @@ def self_test():
               str(blind["client_table"]))
 
         again = snapshot(good, now=moment, with_offers=True, include_items=True)
+        CLIENT_TABLES = install_tables
+        reset_vendor_cache()
+
         check("same cache and --now is byte-identical", priced.as_json() == again.as_json())
         check("json output keeps integer copper",
               '"market_unit": 400' in again.as_json())

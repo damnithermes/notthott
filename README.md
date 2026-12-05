@@ -152,6 +152,19 @@ database caches, generated guides, and the dump corpus the lab uses. Each is
 reproducible or fetched; the lab's corpus is pinned by
 `lab/storage-0.2/fixtures/dumps.sha256`.
 
+Two data sets deserve naming, because the pages read them and the tree does not
+carry them. The **client tables** (`ItemSparse`, `Item`, the appearance and
+customisation tables) are Blizzard's exports, read from a local install; the
+**Forever quest dumps** (`quests.json`, `quest-facts.json`, …) are the private
+server's. The read model carries the facts the pages show; the bytes stay on
+the machine that has the install. `python3 wow-sync/router/scripts/client_items.py
+--cache-build` reads a local export once and writes the per-build SQLite cache
+the item page uses, and `wow_read_build.py` imports the quest dump into the
+read model — both are what a checkout without the data does instead. Git
+ignores both paths, and `testing/vendor_gate.py` fails a build that tracks one
+(see `ATTRIBUTION.md`). The gates themselves run on the fixture build under
+`testing/fixtures/client-build/`, so a fresh clone is green with no install.
+
 ## How it got here
 
 The public history starts at a single commit, so the week that produced it is

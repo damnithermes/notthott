@@ -244,6 +244,14 @@ DEFAULT_CHARACTER_FIXTURE = ROOT / "testing" / "fixtures" / "character-state"
 DEFAULT_DUMP_FIXTURE = ROOT / "testing" / "fixtures" / "dumps" / "HermesAddon-fixture.lua"
 GPS_CANARY = ROOT / "testing" / "fixtures" / "gps-canary"
 QUEST_PACK_CANARY = ROOT / "testing" / "fixtures" / "quest-pack-canary"
+# The client build the axis, armour and item cases are answered from. It is a
+# fixture shaped like an export directory, not a copy of one: the real tables
+# are 14.7 MB of a local install and never enter this tree (ATTRIBUTION.md).
+# `read/` carries two windows and `looks/` the roster the looks producer draws.
+CLIENT_FIXTURE = ROOT / "testing" / "fixtures" / "client-build"
+CLIENT_READ = CLIENT_FIXTURE / "read"
+CLIENT_LOOKS = CLIENT_FIXTURE / "looks"
+CLIENT_FIXTURE_BUILD = "1.60.1.71139"
 IMPORTER = ROOT / "wow-sync" / "router" / "scripts" / "wow_character_sync.py"
 CLIENT_ICONS = ROOT / "wow-sync" / "router" / "scripts" / "client_icons.py"
 GOLDEN_ITEM = 868
@@ -368,7 +376,7 @@ class Context:
     def __init__(self, module_dir, fixture, server, view, search, html,
                  character_fixture=None, character=None, dump=None, lua=None,
                  dump_fixture=None, auction=None, quest=None, ask=None,
-                 credits=None):
+                 credits=None, client_fixture=None):
         self.module_dir = module_dir
         self.fixture = fixture
         self.read_db = fixture / "read.db"
@@ -385,6 +393,7 @@ class Context:
         self.quest = quest
         self.ask = ask
         self.credits = credits
+        self.client_fixture = Path(client_fixture or CLIENT_FIXTURE)
 
 
 # ---------------------------------------------------------------- search
@@ -888,44 +897,78 @@ def case_commenter_provenance(ctx):
 # ------------------------------------------------------- committed comment data
 
 LOOKS_PRODUCER = ROOT / "wow-sync" / "router" / "scripts" / "avatars" / "looks.py"
+# The real export lives in a local install and is ignored by git; this is the
+# rule's path, kept only so the case can prove no file under it is tracked.
 CLIENT_TABLES = (ROOT / "wow-sync" / "databases" / "polestar" / "data" / "sources"
                  / "client-tables")
+FOREVER_DATA = ROOT / "wow-sync" / "databases" / "polestar" / "data" / "forever"
 
 
-def _producer_check(command):
+def _producer_check(command, env=None):
     """Run a producer's `--check` and hand back (exit code, its output)."""
     result = subprocess.run([sys.executable] + [str(part) for part in command],
-                            cwd=ROOT, capture_output=True, text=True)
+                            cwd=ROOT, capture_output=True, text=True,
+                            env=env)
     return result.returncode, (result.stdout + result.stderr).strip()
 
 
-def _newest_client_tables():
-    """The build directory looks.py would default to, named if it is absent."""
-    if not CLIENT_TABLES.is_dir():
-        _fail("cast-bytes", f"{_display(CLIENT_TABLES)} is committed",
-              "the client tables are missing, so the looks cannot be rebuilt")
-    builds = sorted((d for d in CLIENT_TABLES.iterdir() if d.is_dir()),
-                    key=lambda d: [int(p) for p in
-                                   d.name.replace(".", "-").split("-") if p.isdigit()])
-    if not builds:
-        _fail("cast-bytes", f"{_display(CLIENT_TABLES)} holds a build",
-              "no build directory")
-    return builds[-1]
+def _fixture_home(parent: Path, base: "Path | None" = None,
+                  build: str = CLIENT_FIXTURE_BUILD) -> Path:
+    """A repo-shaped home for `NOTTHOTT_HOME`, composed from committed fixtures.
+
+    The item page reads its client facts through `client_items.py`, which
+    resolves the export from `NOTTHOTT_HOME`; the character import reads the
+    forever quest dump and the vendor manifest the same way. None of those are
+    in the tree, so the gate hands the subprocesses a small tree that is: a
+    fixture build window, the quest-pack canary as `quests.json`, and the
+    tracked manifest. It is composed into a temp directory, never into the
+    checkout, so the CLI's SQLite cache does not litter the fixture either.
+    """
+    base = Path(base or CLIENT_FIXTURE)
+    home = Path(parent) / "home"
+    tables = (home / "wow-sync" / "databases" / "polestar" / "data" / "sources"
+              / "client-tables" / build)
+    tables.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(base / "read" / build, tables)
+    forever = home / "wow-sync" / "databases" / "polestar" / "data" / "forever"
+    forever.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(QUEST_PACK_CANARY / "quests.json", forever / "quests.json")
+    (home / "vendor").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "vendor" / "MANIFEST.json", home / "vendor" / "MANIFEST.json")
+    return home
+
+
+def _tracked_under(root: Path, relative: str):
+    """Files git carries under `relative`, or None when git cannot answer."""
+    try:
+        done = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", relative],
+                              capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return [raw.decode("utf-8", "surrogateescape")
+            for raw in done.stdout.split(b"\0") if raw]
 
 
 def case_cast_bytes(ctx):
     """The roster and the looks are the bytes their producers emit.
 
     Two committed data files are visible to a visitor and each has a producer
-    that can rebuild it in memory: `make_cast.py` for `cast.json`, wow-sync's
-    `looks.py` for `character_looks.json`. Both grew a `--check` and the defect
-    this case closes is a check nobody runs. It runs both against the files
-    committed in *this* module, so a hand edit is a red gate rather than a
-    promise in a docstring, and each reports the first member that disagrees.
+    that can rebuild it: `make_cast.py` for `cast.json`, wow-sync's `looks.py`
+    for `character_looks.json`. Both grew a `--check` and the defect this case
+    closes is a check nobody runs.
 
-    The looks are rebuilt from the committed client-table export with `--cast`
-    and `--out` pointed at the module under test, because `looks.py`'s defaults
-    resolve from its own location and the self-test runs a copied tree.
+    The roster is rebuilt from the module under test, exactly as before. The
+    looks cannot be: `looks.py` reads eleven client tables, and this tree does
+    not carry them — it says so in `ATTRIBUTION.md`. So the byte-for-byte half
+    runs on the fixture build under `testing/fixtures/client-build/`, with a
+    committed fixture roster and its committed looks: the producer runs twice,
+    the two runs agree, and both equal the committed bytes. A hand edit to the
+    fixture is a red gate, and the same edit to the real `character_looks.json`
+    is still caught structurally by `commenter-provenance`. The case also
+    asserts the premise: no file under the real export path, and none under
+    `data/forever/`, is tracked by git.
     """
     data = ctx.module_dir / "data" / "comments"
     for name in ("cast.json", "character_looks.json", "make_cast.py"):
@@ -939,19 +982,69 @@ def case_cast_bytes(ctx):
         _fail("cast-bytes",
               "make_cast.py --check exits 0 on the committed cast.json",
               f"exit {code}: {output[:400]}")
+
     if not LOOKS_PRODUCER.is_file():
         _fail("cast-bytes", f"{_display(LOOKS_PRODUCER)} produces the looks",
               "the producer the file claims is missing")
-    tables = _newest_client_tables()
+    fixture_cast = ctx.client_fixture / "looks" / "cast.json"
+    fixture_looks = ctx.client_fixture / "looks" / "character_looks.json"
+    tables = ctx.client_fixture / "read" / CLIENT_FIXTURE_BUILD
+    for path in (fixture_cast, fixture_looks, tables / "ChrModel.csv",
+                 tables / "ItemSparse.csv"):
+        if not path.is_file():
+            _fail("cast-bytes", f"{_display(path)} is a committed fixture",
+                  "the looks cannot be rebuilt from this checkout without it")
     code, output = _producer_check([
         LOOKS_PRODUCER, "--check",
-        "--cast", data / "cast.json",
-        "--out", data / "character_looks.json",
+        "--cast", fixture_cast,
+        "--out", fixture_looks,
         "--tables", tables])
     if code != 0:
         _fail("cast-bytes",
-              "looks.py --check exits 0 on the committed character_looks.json",
+              "looks.py --check exits 0 on the committed fixture looks",
               f"exit {code}: {output[:400]}")
+    # Run twice, same bytes: the producer's determinism claim, not just its
+    # agreement with a file somebody could have hand-edited.
+    with tempfile.TemporaryDirectory(prefix="chat-gates-looks-") as tmp:
+        runs = []
+        for index in range(2):
+            out = Path(tmp) / f"looks-{index}.json"
+            result = subprocess.run(
+                [sys.executable, str(LOOKS_PRODUCER), "--quiet",
+                 "--cast", str(fixture_cast), "--tables", str(tables),
+                 "--out", str(out)],
+                cwd=ROOT, capture_output=True, text=True)
+            if result.returncode != 0:
+                _fail("cast-bytes", "looks.py rebuilds the fixture twice",
+                      (result.stdout + result.stderr).strip()[:400])
+                return
+            runs.append(out.read_bytes())
+        if runs[0] != runs[1]:
+            _fail("cast-bytes", "two producer runs are the same bytes",
+                  f"{sha256(runs[0])} vs {sha256(runs[1])}")
+        if runs[0] != fixture_looks.read_bytes():
+            _fail("cast-bytes",
+                  "the committed fixture looks are the producer's bytes",
+                  f"committed {sha256(fixture_looks.read_bytes())}, "
+                  f"produced {sha256(runs[0])}")
+
+    # The premise: the real export and the forever dumps are not carried. The
+    # checkout is the module's own parent, so the self-test's copy is policed
+    # exactly as the repository is. `vendor_gate` owns the same rule for the
+    # whole tree and is the gate that names it in the docs.
+    repo = ctx.module_dir.parent
+    if not (repo / ".git").exists():
+        # A self-test copy holds the module alone; the copy itself is the root.
+        repo = ctx.module_dir
+    for relative, suffix in (("wow-sync/databases/polestar/data/sources/client-tables", ".csv"),
+                             ("wow-sync/databases/polestar/data/forever", ".json")):
+        tracked = _tracked_under(repo, relative)
+        if tracked is None:
+            continue  # not a checkout: vendor_gate names the skip and owns the rule
+        carried = [rel for rel in tracked if rel.endswith(suffix)]
+        if carried:
+            _fail("cast-bytes", f"no game data is tracked under {relative}",
+                  "tracked: " + ", ".join(carried[:4]))
 
 
 # A maximal page per kind: every fact a producer can put on the page is present,
@@ -5465,6 +5558,7 @@ CANARY_LABELS = (
     "commenter-provenance canary",
     "cast-bytes cast.json canary",
     "cast-bytes looks canary",
+    "cast-bytes tracked-tables canary",
     "comment-vocabulary canary",
     "chat-page canary",
     "chat-boundary canary",
@@ -5690,6 +5784,8 @@ def parse_args(argv):
     parser.add_argument("--fixture", default=str(DEFAULT_FIXTURE))
     parser.add_argument("--character-fixture", default=str(DEFAULT_CHARACTER_FIXTURE),
                         help="character state folders for the character panel")
+    parser.add_argument("--client-fixture", default=str(CLIENT_FIXTURE),
+                        help="the fixture client build the item and looks cases read")
     parser.add_argument("--only", default="", help="comma-separated case names")
     parser.add_argument("--write-golden", action="store_true")
     parser.add_argument("--live", action="store_true")
@@ -5697,9 +5793,10 @@ def parse_args(argv):
     return parser.parse_args(argv)
 
 
-def load_context(module_dir, fixture, character_fixture=None):
+def load_context(module_dir, fixture, character_fixture=None, client_fixture=None):
     module_dir = Path(module_dir).resolve()
     fixture = Path(fixture).resolve()
+    client_fixture = Path(client_fixture or CLIENT_FIXTURE).resolve()
     character_fixture = (Path(character_fixture).resolve() if character_fixture
                          else DEFAULT_CHARACTER_FIXTURE)
     sys.path.insert(0, str(module_dir))
@@ -5723,7 +5820,7 @@ def load_context(module_dir, fixture, character_fixture=None):
     return Context(module_dir, fixture, server, view, search, html_render,
                    character_fixture=character_fixture, character=character,
                    dump=dump, lua=lua, auction=auction, quest=quest, ask=ask,
-                   credits=credits)
+                   credits=credits, client_fixture=client_fixture)
 
 
 def write_golden(ctx):
@@ -5872,12 +5969,15 @@ def run_gate(module_dir, fixture, only):
 
 # ---------------------------------------------------------------- self-test
 
-def _run_child(module_dir, fixture, case, character_fixture=None):
+def _run_child(module_dir, fixture, case, character_fixture=None,
+               client_fixture=None):
     command = [sys.executable, str(Path(__file__).resolve()),
                "--module-dir", str(module_dir), "--fixture", str(fixture),
                "--only", case]
     if character_fixture:
         command += ["--character-fixture", str(character_fixture)]
+    if client_fixture:
+        command += ["--client-fixture", str(client_fixture)]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
     return result.returncode, result.stdout + result.stderr
 
@@ -6350,15 +6450,38 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("cast-bytes cast.json canary", code, output,
                                "cast-bytes")
 
-        # Edit the looks' own source block — a field make_cast.py never embeds,
-        # so the roster check still passes in this copy and only looks.py
-        # --check can see the edit. Proves that half of the case is running.
+        # Edit the fixture looks' own source block — a field make_cast.py never
+        # embeds, so the roster check still passes and only looks.py --check can
+        # see the edit. The looks are rebuilt from the fixture build, so the
+        # plant goes into a copy of that fixture and the child is pointed at it.
+        client_copy = tmp / "client-fixture-looksbyte"
+        shutil.copytree(CLIENT_FIXTURE, client_copy)
+        _plant(client_copy, "looks/character_looks.json",
+               '"build": "1.60.1.71139"', '"build": "1.60.1.71140"')
         module_copy = tmp / "module-looksbyte"
         shutil.copytree(module_dir, module_copy)
-        _plant(module_copy, "data/comments/character_looks.json",
-               '"build": "1.60.1.71139"', '"build": "1.60.1.71140"')
-        code, output = _run_child(module_copy, fixture, "cast-bytes")
+        code, output = _run_child(module_copy, fixture, "cast-bytes",
+                                  client_fixture=client_copy)
         failures += expect_red("cast-bytes looks canary", code, output,
+                               "cast-bytes")
+
+        # And the premise canary: a client-table CSV left tracked in the copy
+        # must turn the case red. The copy is a checkout, so git answers.
+        module_copy = tmp / "module-trackedtables"
+        shutil.copytree(module_dir, module_copy)
+        subprocess.run(["git", "-C", str(module_copy), "init", "-q"], check=True)
+        subprocess.run(["git", "-C", str(module_copy), "-c", "user.name=chat-gate",
+                        "-c", "user.email=chat-gate@example.invalid",
+                        "commit", "-q", "--allow-empty", "-m", "base"], check=True)
+        table = (Path(module_copy) / "wow-sync/databases/polestar/data/sources"
+                 / "client-tables/1.60.1.71139/ItemSparse.csv")
+        table.parent.mkdir(parents=True, exist_ok=True)
+        table.write_text("ID,Display_lang\n1,Copper Cog\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(module_copy), "add", "--",
+                        "wow-sync/databases/polestar/data/sources/client-tables"],
+                       check=True)
+        code, output = _run_child(module_copy, fixture, "cast-bytes")
+        failures += expect_red("cast-bytes tracked-tables canary", code, output,
                                "cast-bytes")
 
         # Spell a fact wrong in one template: it would be filtered out of every
@@ -6554,32 +6677,54 @@ def main(argv=None):
     args = parse_args(argv)
     if args.self_test:
         return self_test(args.module_dir, args.fixture, args.character_fixture)
-    ctx = load_context(args.module_dir, args.fixture, args.character_fixture)
+    ctx = load_context(args.module_dir, args.fixture, args.character_fixture,
+                       args.client_fixture)
     if args.write_golden:
-        return write_golden(ctx)
-    # The goldens are drawn cold. A host that has rendered the cast holds PNGs
-    # in the default avatar cache (or in whatever NOTTHOTT_AVATARS names), and
-    # the frozen /item/<golden> page carries the class-coloured disc, not an
-    # <img>. The gate therefore runs every case against an empty directory and
-    # restores the operator's value afterwards; comments-isolation still swaps
-    # in its own cache for the warm branch, then restores this empty one.
-    pinned = os.environ.get("NOTTHOTT_AVATARS")
+        return _with_fixture_home(write_golden, ctx)
+    return _with_fixture_home(_gate_run, ctx, args)
+
+
+def _with_fixture_home(run, *args):
+    """Run a pass against the fixture home, and the empty avatar cache.
+
+    The item page asks `client_items.py` for the client's facts and the import
+    reads the forever dump; both resolve those from `NOTTHOTT_HOME`, and this
+    tree carries neither. So a pass that is not told otherwise runs against a
+    home composed from the committed fixtures (`_fixture_home`) — the same
+    export on a runner and on an operator's box. `--live` pops it for its one
+    probe so the live read model is still the live one.
+
+    The goldens are drawn cold too: a host that has rendered the cast holds
+    PNGs in the default avatar cache (or in whatever NOTTHOTT_AVATARS names),
+    and the frozen /item/<golden> page carries the class-coloured disc, not an
+    <img>. `comments-isolation` still swaps in its own cache for the warm
+    branch, then restores this empty one.
+    """
+    pinned_home = os.environ.get("NOTTHOTT_HOME")
+    pinned_avatars = os.environ.get("NOTTHOTT_AVATARS")
+    root = tempfile.mkdtemp(prefix="chat-gates-home-")
     cold = tempfile.mkdtemp(prefix="chat-gates-cold-avatars-")
+    client_fixture = getattr(args[0], "client_fixture", None) if args else None
+    os.environ["NOTTHOTT_HOME"] = str(_fixture_home(Path(root), client_fixture))
     os.environ["NOTTHOTT_AVATARS"] = cold
     try:
-        return _gate_run(ctx, args)
+        return run(*args)
     finally:
-        if pinned is None:
-            os.environ.pop("NOTTHOTT_AVATARS", None)
-        else:
-            os.environ["NOTTHOTT_AVATARS"] = pinned
+        for key, pinned in (("NOTTHOTT_HOME", pinned_home),
+                            ("NOTTHOTT_AVATARS", pinned_avatars)):
+            if pinned is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = pinned
+        shutil.rmtree(root, ignore_errors=True)
         shutil.rmtree(cold, ignore_errors=True)
 
 
 def _gate_run(ctx, args):
     failures = run_cases(ctx, args.only)
     if args.live:
-        live_probe(ctx)
+        with _env(NOTTHOTT_HOME=None):
+            live_probe(ctx)
     if failures:
         print(f"FAIL — {failures} case(s) failed")
         return 1

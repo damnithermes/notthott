@@ -47,6 +47,16 @@ TIMEOUT = 180
 sys.path.insert(0, str(SCRIPTS))
 
 import ah_contract  # noqa: E402
+
+# Vendor facts need a client table; a checkout does not carry one
+# (ATTRIBUTION.md). Point the contract at the committed fixture build so
+# the stress proves the same property on any machine.
+FIXTURE_CLIENT_TABLES = ROOT / "testing/fixtures/client-build/read"
+ah_contract.CLIENT_TABLES = FIXTURE_CLIENT_TABLES
+# the report runs ah_contract as a subprocess, so the fixture goes by env too
+os.environ["NOTTHOTT_CLIENT_TABLES"] = str(FIXTURE_CLIENT_TABLES)
+ah_contract.reset_vendor_cache()
+
 import ah_settings  # noqa: E402
 import auction_plan  # noqa: E402
 import auction_report  # noqa: E402
@@ -431,7 +441,8 @@ def main(argv=None):
               cloth.get("sell_copper") == 13, json.dumps(cloth))
         check("that row also carries quality, stack size, class and the table build",
               (cloth.get("quality"), cloth.get("stackable"), cloth.get("class_id"),
-               cloth.get("table_build")) == (1, 20, 7, "1.60.1.71139"),
+               # the fixture's newest window; both fixture builds carry this row
+               cloth.get("table_build")) == (1, 20, 7, "1.60.1.71140"),
               json.dumps(cloth))
         eye = (by_id.get(2944) or {}).get("vendor") or {}
         check("a table price of 0 renders as absent, never as 0g",
@@ -502,7 +513,7 @@ def main(argv=None):
         finally:
             ah_contract.reset_vendor_cache()
         check("three ids asked in sequence each return their own vendor block",
-              (series[0] or {}).get("sell_copper") == 20
+              (series[0] or {}).get("sell_copper") == 21  # 71140 moves it; 71139 says 20
               and (series[1] or {}).get("quality") == 5
               and (series[2] or {}).get("sell_copper") == 13
               and series[3] is None,

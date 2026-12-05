@@ -9,6 +9,22 @@ reputation table (a state-contract change).
 
 ## [Unreleased]
 
+### Changed
+
+- **The client tables and the Forever dumps leave git, and the gates run on a
+  fixture build.** `wow-sync/databases/polestar/data/sources/client-tables/`
+  (25 Blizzard CSVs, 14.7 MB) and `wow-sync/databases/polestar/data/forever/`
+  (4.6 MB of the private server's quest data) are untracked and ignored; the
+  read model keeps carrying their facts, which is what `ATTRIBUTION.md`
+  already said. `testing/chat_gates.py` runs every item and looks case against
+  `testing/fixtures/client-build/read/` (two build windows) and
+  `testing/fixtures/client-build/looks/` (a fixture roster and the looks the
+  producer emits for it), composed into a throwaway `NOTTHOTT_HOME`;
+  `serve_gate.py` proves the item cache over the two fixture windows, padded to
+  the real export's row count so the planted "cache ignored" defect still
+  blows the cold-page budget; `vendor_gate.py` gains the standing rule that a
+  tracked `client-tables/*.csv` or `data/forever/*.json` is a build failure.
+
 ### Added
 
 - **Merging proves a green head: `testing/merge_pr.py` is the only merge path.**

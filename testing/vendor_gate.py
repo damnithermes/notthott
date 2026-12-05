@@ -61,6 +61,13 @@ ALLOWED = {
 }
 # The registry describes itself; those two files are not third-party bytes.
 SKIP = {"vendor/README.md", "vendor/MANIFEST.json"}
+# The two roots this project reads from a local install and never redistributes
+# (ATTRIBUTION.md). The rule is about what git *carries*, so it is checked
+# against the index: a checkout with a local export on disk is the normal case.
+GAME_DATA = (
+    ("wow-sync/databases/polestar/data/sources/client-tables", ".csv"),
+    ("wow-sync/databases/polestar/data/forever", ".json"),
+)
 SHA = re.compile(r"^[0-9a-f]{40}$")
 # The addon's TOC is its manifest; `## Version: 0.25.0` is the shipped version.
 VERSION_LINE = re.compile(r"^##\s*Version:\s*(\S+)\s*$", re.M)
@@ -138,6 +145,24 @@ def check(root: Path) -> tuple[list[str], list[str]]:
 
     problems: list[str] = []
     notes: list[str] = []
+
+    # Game data is not third-party *source* — it is not ours to carry at all.
+    # The check reads git's index, the same source the covered walk trusts: a
+    # 14.7 MB export on an operator's disk is a local install, not a regression.
+    carried = _git_paths(root)
+    if carried is None:
+        notes.append(
+            "git-unavailable: the game-data rule could not read the index; "
+            "a checkout is where it means anything")
+    else:
+        for relative, suffix in GAME_DATA:
+            hits = sorted(path for path in carried
+                          if path.startswith(relative + "/") and path.endswith(suffix))
+            if hits:
+                problems.append(
+                    f"not-redistributed: {len(hits)} tracked game-data file(s) under "
+                    f"{relative}/ ({hits[0]}); the repository does not redistribute "
+                    f"game data; see ATTRIBUTION.md")
 
     scope = manifest.get("scope")
     if not isinstance(scope, list) or not [s for s in scope if str(s).strip()]:
@@ -501,6 +526,26 @@ def self_test() -> int:
     def clone_unrecorded(root: Path) -> None:
         rewrite(root, lambda data: data["clones"][0].pop("commit"))
 
+    def tracked_game_data(root: Path) -> None:
+        # The old defect: the client export carried in the index. Red.
+        _write(root, "wow-sync/databases/polestar/data/sources/client-tables/"
+                     "1.60.1.71139/ItemSparse.csv", "ID,Display_lang\n1,Copper Cog\n")
+        _git(root, "add", "wow-sync/databases/polestar/data/sources/client-tables")
+
+    def tracked_forever_dump(root: Path) -> None:
+        _write(root, "wow-sync/databases/polestar/data/forever/quests.json", "{}\n")
+        _git(root, "add", "wow-sync/databases/polestar/data/forever")
+
+    def ignored_game_data(root: Path) -> None:
+        # The normal case: a local install on disk, ignored by the rules. Green.
+        _write(root, ".gitignore",
+               "wow-sync/databases/polestar/data/sources/client-tables/*/*.csv\n"
+               "wow-sync/databases/polestar/data/forever/*.json\n")
+        _git(root, "add", ".gitignore")
+        _write(root, "wow-sync/databases/polestar/data/sources/client-tables/"
+                     "1.60.1.71139/ItemSparse.csv", "ID,Display_lang\n1,Copper Cog\n")
+        _write(root, "wow-sync/databases/polestar/data/forever/quests.json", "{}\n")
+
     root = fresh()
     try:
         problems, notes = check(root)
@@ -536,6 +581,9 @@ def self_test() -> int:
     plant("clone-at-recorded-commit", clone_matches, None)
     plant("clone-drifted", clone_drifts, "clone-drifted")
     plant("clone-unrecorded", clone_unrecorded, "clone-pinned")
+    plant("game-data-tracked", tracked_game_data, "not-redistributed")
+    plant("forever-dump-tracked", tracked_forever_dump, "not-redistributed")
+    plant("game-data-on-disk-is-ignored", ignored_game_data, None)
     print(f"PASS self-test: every planted defect turned the gate red "
           f"({len(reddened)}), every legit drop-in stayed green ({len(greened)})")
     return 0

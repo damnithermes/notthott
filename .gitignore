@@ -35,6 +35,18 @@ wow-sync/router/scripts/icons/node_modules/
 # the ids are facts we can ship, the pictures are not ours to redistribute.
 wow-sync/databases/polestar/data/sources/client-tables/**/icons/
 
+# The client tables themselves: Blizzard's exports, read from a local install.
+# The read model carries the facts; the bytes never enter the tree
+# (`ATTRIBUTION.md`, and `testing/vendor_gate.py` fails a build that adds one).
+# Narrow patterns, not the directory: the icons/ rule above still decides the
+# art, and a checkout with a local install keeps its export on disk.
+wow-sync/databases/polestar/data/sources/client-tables/*/*.csv
+wow-sync/databases/polestar/data/sources/client-tables/*/*.sqlite3
+wow-sync/databases/polestar/data/sources/client-tables/*/source.json
+
+# The private server's quest dumps: the same rule, the same source of truth.
+wow-sync/databases/polestar/data/forever/*.json
+
 # Character renders: Blizzard's CDN art, fetched from the armory on demand and
 # cropped for the about page's portrait. Display only, never committed — the
 # sync rewrites it from the snapshot's own render URL.

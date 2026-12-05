@@ -31,12 +31,17 @@ address the moment a reverse proxy is introduced.
 
 from __future__ import annotations
 
+import atexit
+import csv
 import os
+import shutil
 import socket
 import statistics
 import sys
+import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,6 +56,18 @@ FIXTURES = ROOT / "testing" / "fixtures"
 READ_DB = FIXTURES / "chat-read-model" / "read.db"
 KB_DB = FIXTURES / "chat-read-model" / "kb.db"
 CLIENT_SCRIPTS = ROOT / "wow-sync" / "router" / "scripts"
+# The two fixture build windows the cache cases read. The real export is a
+# local install's 14.7 MB and is not in this tree (ATTRIBUTION.md), so the
+# cache key is proven over two fixture windows: the same item id, two builds,
+# two answers and two cache entries.
+CLIENT_FIXTURE = ROOT / "testing" / "fixtures" / "client-build" / "read"
+WINDOW_A = "1.60.1.71139"
+WINDOW_B = "1.60.1.71140"
+# The real export's ItemSparse row count. The case measures "a cold page does
+# not pay the export parse", so the fixture is padded to it: a 27-row fixture
+# would parse in 3 ms and the planted "the cache is ignored" defect could not
+# blow the budget.
+PAD_ROWS = 19377
 
 # The cold-page budget. The defect it was written against is ~535 ms; 150 ms
 # leaves room for a loaded runner and still fails the moment the cache stops
@@ -141,7 +158,73 @@ def check_keepalive():
         srv.server_close()
 
 
+
+
+def _fixture_home(parent, build, pad=PAD_ROWS):
+    """A `NOTTHOTT_HOME` tree with one fixture build window in it.
+
+    `client_items.py` resolves the export from that tree, and the answer is
+    cached per (id, window, tree). Padding keeps the parse cost the case was
+    written against without carrying a client install.
+    """
+    home = Path(parent) / "home"
+    tables = (home / "wow-sync" / "databases" / "polestar" / "data" / "sources"
+              / "client-tables" / build)
+    tables.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(CLIENT_FIXTURE / build, tables)
+    if pad:
+        path = tables / "ItemSparse.csv"
+        with path.open(encoding="utf-8", newline="") as fh:
+            reader = csv.DictReader(fh)
+            header, rows = reader.fieldnames, list(reader)
+        filler = []
+        for index in range(pad - len(rows)):
+            row = {name: "0" for name in header}
+            row.update({"ID": str(990000000 + index),
+                        "Display_lang": f"Fixture Row {index:05d}",
+                        "OverallQualityID": "1", "ItemLevel": "1"})
+            filler.append(row)
+        with path.open("w", encoding="utf-8", newline="") as fh:
+            writer = csv.DictWriter(fh, fieldnames=header, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows + filler)
+    return home
+
+
+@contextmanager
+def _window(build):
+    """Point `NOTTHOTT_HOME` at one fixture build window."""
+    root = tempfile.mkdtemp(prefix="serve-gate-client-")
+    pinned = os.environ.get("NOTTHOTT_HOME")
+    os.environ["NOTTHOTT_HOME"] = str(_fixture_home(root, build))
+    clientdata.cache_clear()
+    try:
+        yield Path(root)
+    finally:
+        if pinned is None:
+            os.environ.pop("NOTTHOTT_HOME", None)
+        else:
+            os.environ["NOTTHOTT_HOME"] = pinned
+        clientdata.cache_clear()
+        shutil.rmtree(root, ignore_errors=True)
+
+
+_client_root = None
+
+
+def _ensure_client_home(build=WINDOW_A):
+    """The first cache check opens the fixture window; the rest inherit it."""
+    global _client_root
+    if os.environ.get("NOTTHOTT_HOME"):
+        return
+    _client_root = tempfile.mkdtemp(prefix="serve-gate-client-")
+    atexit.register(shutil.rmtree, _client_root, ignore_errors=True)
+    os.environ["NOTTHOTT_HOME"] = str(_fixture_home(_client_root, build))
+    clientdata.cache_clear()
+
+
 def check_client_cache():
+    _ensure_client_home()
     clientdata.cache_clear()
     before = clientdata.cache_stats()["entries"]
     first = clientdata.facts(868)
@@ -193,6 +276,7 @@ def check_unavailable_not_cached():
 
 
 def check_cache_window():
+    _ensure_client_home()
     clientdata.cache_clear()
     real = clientdata.time.time
     try:
@@ -220,6 +304,7 @@ def check_client_cold():
     what the first request after a deploy does. The measured call is an id the
     LRU has never held, with the cache in place.
     """
+    _ensure_client_home()
     clientdata.cache_clear()
     warm = clientdata.facts(COLD_ITEM)
     if warm.get("status") != clientdata.RESOLVED:
@@ -239,9 +324,36 @@ def check_client_cold():
         fail("client-cache cold", f"a cold id answers under {COLD_BUDGET_MS:.0f} ms",
              f"{elapsed:.1f} ms — the cache is not being read")
         return
+    # The key holds the tree, not just the id: the second fixture window must
+    # answer with the second build's number, as its own cache entry.
+    first_build = answer.get("build")
+    first_price = (answer.get("item") or {}).get("sell_price")
+    clientdata.cache_clear()
+    with _window(WINDOW_B):
+        second = clientdata.facts(COLD_ITEM)
+        entries = clientdata.cache_stats()["entries"]
+    clientdata.cache_clear()
+    if second.get("status") != clientdata.RESOLVED:
+        fail("client-cache cold", f"item {COLD_ITEM} resolves from build {WINDOW_B}",
+             str(second.get("status")))
+        return
+    if second.get("build") != WINDOW_B:
+        fail("client-cache cold", f"the answer names build {WINDOW_B}",
+             str(second.get("build")))
+        return
+    second_price = (second.get("item") or {}).get("sell_price")
+    if second_price == first_price:
+        fail("client-cache cold", "a different build window is a different answer",
+             f"both windows answered sell_price {first_price}")
+        return
+    if entries != 1:
+        fail("client-cache cold", "the second window fills its own cache entry",
+             f"{entries} entries")
+        return
     ok("client-cache cold",
        f"cold id {COLD_ITEM} in {elapsed:.1f} ms "
-       f"(baseline 535 ms, budget {COLD_BUDGET_MS:.0f} ms)")
+       f"(baseline 535 ms, budget {COLD_BUDGET_MS:.0f} ms); "
+       f"{first_build} {first_price}c vs {WINDOW_B} {second_price}c")
 
 
 def _handler_for(peer, headers):

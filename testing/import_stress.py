@@ -529,9 +529,13 @@ def main():
             # 803877a names an id the client cannot answer `unresolved (client)`
             # instead of `id N (name unresolved)`; the slot and the id are what
             # this case is about, so assert both rather than the label's wording.
+            # The label has two states and both are labelled, never blank: with a
+            # local client table the id is `unresolved (client)`, and on a
+            # checkout without one it is `name unresolved` (ATTRIBUTION.md — the
+            # tables are not shipped).
             and "| Equipment | 2 slots: id 5001 (" in text
             and "id 5002 (" in text
-            and "(unresolved" in text
+            and ("(unresolved" in text or "(name unresolved)" in text)
             and "unknown at capture" in text
             and "unresolved" in str(gear.get("head", {}).get("name", "")),
             f"rc={r['rc']} report={text.splitlines()[11:14]} gear={gear}")

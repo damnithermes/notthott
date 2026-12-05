@@ -1732,7 +1732,16 @@ def main():
         print(f"note: {dump_path.name} matches the last hash but {len(missing)} "
               f"character folder(s) are missing; re-importing", file=sys.stderr)
 
-    quest_db = json.loads(QUEST_DB.read_text(encoding="utf-8"))
+    # The quest dump is read from a local install and is not shipped with the
+    # repository (ATTRIBUTION.md), so a checkout without it still imports: the
+    # ids the dump carries stay unresolved and the page says so, which is the
+    # same state an id the database does not know already lands in.
+    if QUEST_DB.is_file():
+        quest_db = json.loads(QUEST_DB.read_text(encoding="utf-8"))
+    else:
+        quest_db = {}
+        print(f"note: {QUEST_DB} is absent; quest ids stay unresolved "
+              "(build it from a local install, see README)", file=sys.stderr)
     entries, all_ok = [], True
     for key, block, slug in resolved:
         if args.char:
