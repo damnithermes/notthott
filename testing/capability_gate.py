@@ -23,20 +23,23 @@ serves. This gate is why it stays true:
                      with a recorded baseline; loot rows lost in a KB import are
                      red even when the page still draws
   schema-orphans     every non-infrastructure schema id in SCHEMAS is claimed by
-                     a shipped row, so a page cannot appear with no capability
+                     a row, shipped or `not-yet`, so a page cannot appear with
+                     no capability; a `not-yet` row that names a drawable schema
+                     also names its route, or the page has no home
   not-yet-cards      a `not-yet` row names the card id that will build it
 
 A row that is neither shipped nor `not-yet` with a card id is the defect this
 file exists to catch: that is how wow-leveling dropped out of a roadmap while
 its three rows (four entry points) stayed reachable from the CLI.
 
-`--self-test` plants eight defects in a throwaway tree — a schema id SCHEMAS
+`--self-test` plants nine defects in a throwaway tree — a schema id SCHEMAS
 does not have, a route that 404s, a `not-yet` row with no card, a whole module
 dropped from the matrix, a declared module that is absent from the checkout and
-not gitignored, a schema with no capability row, a resolvable-objective count
-that falls while its total stands, and a deploy-shaped tree that answers no
-example line — and requires each to turn the gate red. A gate that cannot be
-shown to fail guards nothing.
+not gitignored, a schema with no capability row, a `not-yet` row parking a
+drawable schema with no route, a resolvable-objective count that falls while its
+total stands, and a deploy-shaped tree that answers no example line — and
+requires each to turn the gate red. A gate that cannot be shown to fail guards
+nothing.
 
 Exit 0 clean, 1 on any failure.
 
@@ -566,12 +569,29 @@ def check_objective_coverage(ctx, measure=None, baseline=None):
 
 
 def check_schema_orphans(ctx, matrix):
+    """Every drawable schema is claimed by a matrix row, shipped or waiting.
+
+    A `not-yet` row may name the schema the router will draw (the page exists;
+    its capability does not, because a dependency is absent). That is a claim
+    like any other: it must be a row, and the row must name the route the page
+    answers on, so a schema cannot be parked under a card with no home.
+    """
     failures = []
-    shipped = {row[3] for row in matrix
-               if len(row) == len(MATRIX_HEADER) and row[5] == "shipped"}
-    orphans = sorted(set(ctx["view"].SCHEMAS) - INFRASTRUCTURE_SCHEMAS - shipped)
+    claimed = set()
+    for row in matrix:
+        if len(row) != len(MATRIX_HEADER) or row[3] in ("", NO_ROUTE):
+            continue
+        status = row[5]
+        if status == "shipped" or status.startswith("not-yet"):
+            claimed.add(row[3])
+        if status.startswith("not-yet") and row[3] in ctx["view"].SCHEMAS \
+                and row[4] == NO_ROUTE:
+            failures.append(f"{row[0]!r} is not-yet but names view schema "
+                            f"{row[3]!r} with no route; a schema SCHEMAS can "
+                            "draw is a page, and a page needs a route")
+    orphans = sorted(set(ctx["view"].SCHEMAS) - INFRASTRUCTURE_SCHEMAS - claimed)
     for schema_id in orphans:
-        failures.append(f"schema {schema_id!r} is in SCHEMAS with no shipped row")
+        failures.append(f"schema {schema_id!r} is in SCHEMAS with no capability row")
     return failures
 
 
@@ -688,6 +708,21 @@ def _plant_bare_not_yet(root, filename):
     card id left to remove, and a canary that cannot plant its defect proves
     nothing. The row goes after the last table line so it lands inside the matrix.
     """
+    _append_row(root, filename,
+                "| a capability nobody has built yet | wow-site | — | — | — | not-yet |")
+
+
+def _plant_parked_schema(root, filename):
+    """Append a `not-yet` row that names a drawable schema and no route.
+
+    A page the router can draw needs somewhere to answer; parking it under a
+    card with `—` in the route column is a schema claim nothing can reach.
+    """
+    _append_row(root, filename, "| a page nobody routes | wow-site | — | "
+                                "`item-page` | — | not-yet t_11112222 |")
+
+
+def _append_row(root, filename, row):
     path = root / filename
     lines = path.read_text(encoding="utf-8").splitlines()
     header = next((i for i, line in enumerate(lines)
@@ -698,7 +733,7 @@ def _plant_bare_not_yet(root, filename):
     end = header
     while end + 1 < len(lines) and lines[end + 1].startswith("|"):
         end += 1
-    lines.insert(end + 1, "| a capability nobody has built yet | wow-site | — | — | — | not-yet |")
+    lines.insert(end + 1, row)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="")
 
 
@@ -731,7 +766,7 @@ def _expect_red(label, root, case):
 # behind in prose.
 CANARY_LABELS = ("schema-id-canary", "route-canary", "card-canary",
                  "module-canary", "typo-canary", "orphan-canary",
-                 "coverage-canary", "answer-canary")
+                 "parked-canary", "coverage-canary", "answer-canary")
 
 
 def self_test():
@@ -789,6 +824,12 @@ def self_test():
         _plant(root, "wow-site/view.py", '    "unavailable": unavailable,\n',
                '    "unavailable": unavailable,\n    "orphan-page": unavailable,\n')
         failures += expect_red("orphan-canary", root, "schema-orphans")
+
+        # 5b. A `not-yet` row that parks a drawable schema with no route: the
+        #     page exists in SCHEMAS but the matrix gives it nowhere to answer.
+        root = _build_tree(tmp / "parked")
+        _plant_parked_schema(root, "wow-site/CAPABILITIES.md")
+        failures += expect_red("parked-canary", root, "schema-orphans")
 
     # 6. The ratio rule, exercised without a database: the resolver count falls
     #    while the objective total holds. A total that falls with it is allowed,
