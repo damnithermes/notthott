@@ -6,8 +6,8 @@
 checks that only a running server can answer. There is exactly one copy of
 each rule: every check below is imported from the gate that owns it
 (`site_gates`, `numbers_gate`, `issue_links`, `link_gate`, `refusal_census`,
-`data_census`). A check with no reusable function gets one there; it is never
-copied here.
+`live_read`, `data_census`). A check with no reusable function gets one there;
+it is never copied here.
 
 The census is not an audit. It cannot judge whether a fallback is honest, and
 it does not try. It files an issue per finding, closes an issue once the
@@ -371,6 +371,21 @@ def refusal_findings(base):
     return findings
 
 
+def read_findings(base, root, timeout):
+    """Every rule `testing/live_read.py` owns, against the served instance.
+
+    The two failures here are the ones a visitor sees and the link/refusal
+    checks cannot: a published route that stopped answering, and a fact cell
+    filled with a placeholder instead of the value.
+    """
+    import live_read
+    try:
+        return [Finding(f"live:{check}", subject, evidence)
+                for check, subject, evidence in live_read.findings(base, root, timeout)]
+    except live_read.Unreadable as gap:
+        raise Unreadable(str(gap)) from gap
+
+
 def merge_duplicates(findings):
     """One finding per fingerprint: the same subject seen twice is one issue."""
     merged = {}
@@ -396,7 +411,8 @@ def live_findings(base, root, timeout):
         # One finding, not one per route. See the docstring: a census that
         # cannot see suppresses every live check and disables closing.
         return [Finding("live", base, f"no site answered at {base}: {why}")], False
-    return merge_duplicates(link_findings(base, root) + refusal_findings(base)), True
+    return merge_duplicates(link_findings(base, root) + refusal_findings(base)
+                            + read_findings(base, root, timeout)), True
 
 
 # ------------------------------------------------------------------- tree side

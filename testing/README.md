@@ -163,8 +163,9 @@ fresh clone needs neither the AH cache nor a running server.
 `testing/census.py` is one implementation with two entry points, and it is the
 only place that turns a failing check into a *filed* defect. It imports the
 checks the gates already own (`site_gates`, `numbers_gate`, `issue_links`,
-`link_gate`, `refusal_census`, and `data_census` when the tree carries it); a
-check with no reusable function gets extracted inside its gate, never copied.
+`link_gate`, `refusal_census`, `live_read`, and `data_census` when the tree
+carries it); a check with no reusable function gets extracted inside its gate,
+never copied.
 
 ```bash
 python3 testing/census.py --tree                     # CI's checks, no network
@@ -201,6 +202,20 @@ The hourly job runs `~/.hermes/scripts/notthott_census.py` (a cron `--script`
 must be a bare filename), which calls this census with `--file-issues
 --close-fixed` from the deploy checkout. The URL, repo, board and cap live in
 `testing/census.toml`, not in the wrapper.
+
+`testing/live_read.py` is the third live reader, next to the link and refusal
+checks: every placeholder-free route the capability manifest publishes must
+answer (200, a redirect that lands on 200, or the documented `data-refusal`),
+every fact cell must hold a value rather than `None` / `N/A` / `0 bytes`, and
+the served commit must be the pin the deploy names once the tick's grace has
+passed. Registry absence phrases are allowed in a cell; a *false* registry
+phrase needs an oracle this loop does not have, which is why it is named in
+`docs/qa/autonomy/CEILING.md` rather than guessed at.
+
+```bash
+python3 testing/live_read.py --self-test
+python3 testing/live_read.py --base http://127.0.0.1:8080 --root ~/notthott-live
+```
 
 # Stress testing the importer
 
