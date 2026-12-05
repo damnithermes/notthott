@@ -13,6 +13,21 @@ that made this tree public at all.
 
 ### Added
 
+- **A map that does not cover the build says so.** `testing/mapping_gate.py`
+  sweeps every fixed table a renderer looks a datum up in — item quality, source
+  kind, NPC class, faction side, objective kind, the client's `$X` tokens, the
+  timeline's ledger tables and the roadmap's states — against the pinned build's
+  recorded values, and fails for each value present in the data and absent from
+  its map. The values are recorded into `testing/fixtures/map-coverage/build.json`
+  so CI sweeps the same set without the databases; `--verify` refuses a stale
+  recording. Two exemptions are declared with their counts, and only two: the
+  KB's synthesized `source_id = 0` world-drop rows (582 uncovered
+  `"N creatures"` classes over 4,002 rows), proved by rendering — the item page
+  must not draw the value and must still name the aggregate, and
+  `search.npc_items(kb, 0, "drop")` must stay empty, so removing either
+  exclusion is red — and NULL `friendly_to`, an optional column the page omits.
+  An uncovered item quality is allowed only on a nameless row; a named one would
+  paint as the neighbouring `common` tier.
 - **One build id, or a named refusal.** `testing/provenance_gate.py` reads
   `meta.build` from `client_items.sqlite3` as the one authority and refuses a
   tree where the `client-tables/<build>/` directory, the icon cache or a build
@@ -75,6 +90,15 @@ that made this tree public at all.
   its own chip and notice; a canary restores the old literal and requires the
   case red. Found by the empty-value audit (`t_a555de4e`), built as
   `t_0e9d99b0`.
+- **An unknown client token is no longer stripped to its tail.** Quest 1's
+  `$Tpunk;` rendered as "punk;", a fragment of the client's own markup drawn as
+  content, and `$g his:her;` rendered as "you his:her;" on 83 quest instances.
+  The whole `$T…;` construct is now removed, `$g male:female;` draws both of the
+  client's words ("his/her") instead of picking one, and a token with no handler
+  is left verbatim rather than mapped to a neighbour. `mapping_gate.py`'s
+  `$X…;` sweep is what holds the corpus: a token with no handler is
+  `token-uncovered`, and a handled token that leaves its argument is
+  `token-tail`.
 - **An absence is a phrase from the registry, not a local string.** The item
   chip said "no known source" on 11,690 live items while the same page carried
   an "unverified — a coverage gap" notice; a missing quest reward effect
@@ -105,6 +129,18 @@ that made this tree public at all.
   deliberately blank detail cell stays blank; three canaries plant each parent
   expression in turn. Found by the empty-value audit (`t_a555de4e`), built as
   `t_c25d54d4`.
+
+- **A WoW Token's tooltip no longer calls its class a type.** Two named rows
+  (122270 and 122284) carry a blank `subclass`, and `item.get("subclass") or
+  item.get("item_class")` printed the class in the type slot: `Non-equippable ·
+  WoW Token` on the card and `Common · WoW Token` in the page subhead, telling
+  the reader a value that belongs to a different field. Both slots now say
+  `type not recorded` from the absence registry, and the row keeps its
+  `item_class`. `testing/site_gates.py`'s `absence-contract` case gains the
+  item-card type column: it renders item 122270 (inserted field for field, since
+  the fixture carries no token), requires the phrase in the tooltip and the
+  subhead with the class text in neither, and requires the golden item's
+  recorded subclass to still print. `t_9d0062f4`.
 
 - **Legendary items are legendary again, not epic.** `theme-2006.css` aliased
   `--legendary` to `--epic`'s `#8f2bd6`, and `tooltip.css` painted epic and
