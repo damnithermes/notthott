@@ -18,6 +18,15 @@ What this refuses:
                      `/search` when nothing matches
   search-nameless    a NULL-named row never reaches a page
   item-golden        /item/868 is byte-identical to the frozen page
+  item-unnamed       a row the read model holds but cannot name renders: the
+                     id, the registry's absence line and the fields the row
+                     carries, with no Python repr; an id neither table holds is
+                     still a 404, and the same branch on a row with a class, a
+                     tier and a price draws all three
+  timeline-item-links a /timeline row links an item page only when the read
+                     model (or the KB) holds the row: an id it lacks is drawn as
+                     text carrying its reason, and the same id becomes a link
+                     that answers 200 once a row is inserted
   comments-determinism the Archive is seeded, not sampled: the same page twice
                      is identical bytes, 3-6 comments, the fiction label is in
                      the HTML with no script, a comment cites the page's own
@@ -900,6 +909,167 @@ def case_item_golden(ctx):
               artifact)
     if content_type != "text/html; charset=utf-8":
         _fail("item-golden", "text/html; charset=utf-8", content_type)
+
+
+# The committed fixture holds two NULL-named rows in `r_items` (2761, 277117),
+# the shape 7,500 live rows have. The line an unnamed page says out loud is a
+# literal of the gate's own, not the renderer's constant: comparing the
+# renderer to itself would pass through any rewording.
+UNNAMED_ITEM = 2761
+UNNAMED_LINE = "the client tables carry no name for item 2761"
+UNNAMED_ABSENT_ID = 99999999
+
+
+def case_item_unnamed(ctx):
+    """A row the model holds but cannot name renders; an id it lacks is a 404.
+
+    The page, its hover card and the fields the row carries are all asked of the
+    real route. The second half renames the golden item in a copy of the model,
+    so a row with a class, a tier and a price is drawn by the same branch — an
+    unnamed page that showed only its id would pass the first half and fail
+    here. A third copy drops only the KB row's name, so a name the read model
+    holds is never denied by the page that renders it.
+    """
+    status, content_type, body, _ = ctx.server.respond(
+        f"/item/{UNNAMED_ITEM}", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("item-unnamed", f"200 for unnamed item {UNNAMED_ITEM}",
+              f"{status} {body[:300]!r}")
+    text = body.decode("utf-8")
+    if UNNAMED_LINE not in text:
+        _fail("item-unnamed", f"the line {UNNAMED_LINE!r}", text[:600])
+    if ctx.view.absence.phrase("not_recorded") not in text:
+        _fail("item-unnamed",
+              "the absence registry's own phrase for not_recorded",
+              "the page invented its wording")
+    if f">Item {UNNAMED_ITEM}<" not in text and f"Item {UNNAMED_ITEM} —" not in text:
+        _fail("item-unnamed", f"the id {UNNAMED_ITEM} as the heading", text[:400])
+    if "None" in text:
+        _fail("item-unnamed", "no Python repr on the page", "None leaked")
+    if content_type != "text/html; charset=utf-8":
+        _fail("item-unnamed", "text/html; charset=utf-8", content_type)
+
+    # The hover card is drawn from the same document; it must not 404 either.
+    status, _, body, _ = ctx.server.respond(
+        f"/item/{UNNAMED_ITEM}/tooltip", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("item-unnamed", "200 for the unnamed item's hover card", str(status))
+
+    # The fields the row carries. The golden item has a class, a subclass, a
+    # tier and a sell price; both tables lose the name and nothing else, so
+    # anything missing from the page is a field the unnamed branch dropped.
+    with tempfile.TemporaryDirectory(prefix="chat-gates-unnamed-") as tmp:
+        renamed = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, renamed)
+        conn = sqlite3.connect(str(renamed))
+        try:
+            for table in ("items", "r_items"):
+                conn.execute(f"UPDATE {table} SET name = NULL WHERE id = ?",
+                             (GOLDEN_ITEM,))
+            conn.commit()
+        finally:
+            conn.close()
+        status, _, body, _ = ctx.server.respond(
+            f"/item/{GOLDEN_ITEM}", {}, renamed, renamed)
+        text = body.decode("utf-8")
+        if status != 200:
+            _fail("item-unnamed", "200 for a renamed row with fields",
+                  f"{status} {text[:300]!r}")
+        for expected in ("What this row records", "Item class", "Weapon",
+                         "Quality", "Epic", "Sell price", "2g 15s 32c"):
+            if expected not in text:
+                _fail("item-unnamed", f"{expected!r} on the unnamed page",
+                      text[:800])
+        if f"carry no name for item {GOLDEN_ITEM}" not in text:
+            _fail("item-unnamed", "the absence line on the renamed row",
+                  "the page claims a name it does not hold")
+
+    # A name the read model kept is still a name: losing the KB row's copy must
+    # not turn a named item into "Item 868", or the absence line would be false.
+    with tempfile.TemporaryDirectory(prefix="chat-gates-kept-name-") as tmp:
+        kept = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, kept)
+        conn = sqlite3.connect(str(kept))
+        try:
+            conn.execute("UPDATE items SET name = NULL WHERE id = ?", (GOLDEN_ITEM,))
+            conn.commit()
+        finally:
+            conn.close()
+        status, _, body, _ = ctx.server.respond(
+            f"/item/{GOLDEN_ITEM}", {}, kept, kept)
+        text = body.decode("utf-8")
+        if status != 200 or "Ardent Custodian" not in text:
+            _fail("item-unnamed", "the name the read model kept",
+                  f"{status} {text[:400]!r}")
+        if f"carry no name for item {GOLDEN_ITEM}" in text:
+            _fail("item-unnamed", "no absence line where a table names the row",
+                  "the page denies a name it holds")
+
+    # An id neither table holds is still a 404 that says which item is absent.
+    status, _, body, _ = ctx.server.respond(
+        f"/item/{UNNAMED_ABSENT_ID}", {}, ctx.read_db, ctx.read_db)
+    if status != 404:
+        _fail("item-unnamed", f"404 for absent item {UNNAMED_ABSENT_ID}",
+              str(status))
+
+
+def _ledger_item_ids(ctx):
+    """The item ids a `/timeline` row would route, from the committed ledger."""
+    path = Path(ctx.module_dir).resolve().parent / "wow-timeline" / "data" / "timeline.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    ids = set()
+    for build in document.get("builds") or []:
+        for table in build.get("tables") or []:
+            if not (ctx.view.TIMELINE_TABLES.get(table.get("table")) or {}).get("route"):
+                continue
+            for row in table.get("rows") or []:
+                ids.add(int(row["id"]))
+    return sorted(ids)
+
+
+def case_timeline_item_links(ctx):
+    """A timeline row links an item page only when the read model holds the row.
+
+    Both directions are asked of the route: an id the model does not hold is
+    drawn as text carrying its reason, and the same id, once a row is inserted
+    into a copy of the model, becomes a link that answers 200. A check that only
+    ever saw the absent direction would pass with every row unlinked.
+    """
+    ledger = _ledger_item_ids(ctx)
+    if not ledger:
+        _fail("timeline-item-links", "an item row in the committed ledger",
+              "the ledger lists none, so the case is blind")
+    absent = ledger[0]
+    body = ctx.server.respond("/timeline", {}, ctx.read_db, ctx.read_db)[2]
+    text = body.decode("utf-8")
+    if f'href="/item/{absent}"' in text:
+        _fail("timeline-item-links",
+              f"no link for {absent}, which the read model does not hold",
+              f'href="/item/{absent}" is on the page')
+    if "no page in this database" not in text:
+        _fail("timeline-item-links",
+              "a named reason where a row has no page", "the reason is missing")
+
+    with tempfile.TemporaryDirectory(prefix="chat-gates-timeline-") as tmp:
+        served_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, served_db)
+        conn = sqlite3.connect(str(served_db))
+        try:
+            conn.execute("INSERT INTO r_items (id, name) VALUES (?, ?)",
+                         (absent, "A Pinned Row"))
+            conn.commit()
+        finally:
+            conn.close()
+        text = ctx.server.respond("/timeline", {}, served_db, served_db)[2].decode("utf-8")
+        if f'href="/item/{absent}"' not in text:
+            _fail("timeline-item-links",
+                  f"a link for {absent} once the model holds the row",
+                  "the row is text although the read model has it")
+        status, _, body, _ = ctx.server.respond(
+            f"/item/{absent}", {}, served_db, served_db)
+        if status != 200:
+            _fail("timeline-item-links",
+                  f"the linked page /item/{absent} answers 200", str(status))
 
 
 def _comments_section(text, case):
@@ -8943,6 +9113,9 @@ CANARY_LABELS = (
     "shape-build canary",
     "search-join canary",
     "item-golden canary",
+    "item-unnamed canary",
+    "item-unnamed-kept-name canary",
+    "timeline-item-links canary",
     "view-completeness canary",
     "block-renderer canary",
     "source-order canary",
@@ -9949,6 +10122,8 @@ CASES = (
     ("search-golden", case_search_golden),
     ("search-suggest", case_search_suggest),
     ("item-golden", case_item_golden),
+    ("item-unnamed", case_item_unnamed),
+    ("timeline-item-links", case_timeline_item_links),
     ("comments-determinism", case_comments_determinism),
     ("comments-isolation", case_comments_isolation),
     ("commenter-provenance", case_commenter_provenance),
@@ -10395,6 +10570,43 @@ def self_test(module_dir, fixture, character_fixture=None):
             conn.close()
         code, output = _run_child(module_dir, fixture_copy, "item-golden")
         failures += expect_red("item-golden canary", code, output, "item-golden")
+
+        # 2a. Drop the absence line an unnamed row gets: the page would draw an
+        #     id and a card with no statement of what it does not know, so
+        #     item-unnamed must go red. The registry phrase is asked for by the
+        #     case, so a renderer that invents its own wording fails here too.
+        module_copy = tmp / "module-unnamed-silent"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               "        } if not name else None,\n",
+               "        } if False else None,\n")
+        code, output = _run_child(module_copy, fixture, "item-unnamed")
+        failures += expect_red("item-unnamed canary", code, output, "item-unnamed")
+
+        # 2b. Ignore a name the read model kept when the KB row lost its own:
+        #     a named item would draw as "Item 868", so item-unnamed must go red
+        #     on the kept-name half.
+        module_copy = tmp / "module-unnamed-denies-name"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py",
+               "    elif not item.get(\"name\") and held and held.get(\"name\"):\n",
+               "    elif False:\n")
+        code, output = _run_child(module_copy, fixture, "item-unnamed")
+        failures += expect_red("item-unnamed-kept-name canary", code, output,
+                               "item-unnamed")
+
+        # 2c. Answer no item pages for the ledger at all: every timeline row
+        #     would fall back to text, so the case must go red on the row the
+        #     model does hold. A gate that only asked the absent direction would
+        #     pass with the whole ledger unlinked.
+        module_copy = tmp / "module-timeline-nolinks"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py",
+               "            return search.item_pages(read_conn, kb_conn, ids)\n",
+               "            return frozenset()\n")
+        code, output = _run_child(module_copy, fixture, "timeline-item-links")
+        failures += expect_red("timeline-item-links canary", code, output,
+                               "timeline-item-links")
 
         # 3. Drop a schema id: view-completeness must go red.
         module_copy = tmp / "module-noschema"

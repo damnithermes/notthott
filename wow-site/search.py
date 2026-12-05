@@ -502,24 +502,57 @@ def item(kb_conn, item_id):
     return dict(row) if row else None
 
 
-def item_pages(kb_conn, item_ids):
-    """The ids in `item_ids` whose item page can be drawn: a row with a name.
+# The read model's own columns for one item. It is the narrower row: the read
+# model stores what a search result needs, not the stats the full KB row holds.
+READ_ITEM_COLUMNS = ("id", "name", "item_class", "quality", "sell_price_copper",
+                     "starts_quest", "wowhead")
 
-    `_item_document` refuses a row with no name (7,500 live rows have none), so
-    this is the page's own existence test, batched. A link set computed anywhere
-    else would drift from the route it points at.
+
+def read_item(read_conn, item_id):
+    """The read model's row for `item_id`, or None.
+
+    This is the page's existence test: `r_items` holds a row for every item the
+    build knows, including the 7,500 the client tables never named. The KB row
+    is the fuller one and supplies the stats when it is there; a read-model row
+    with no KB row still has an id, a class, a tier and a price, which is
+    enough to draw a page rather than a 404.
+    """
+    columns = ", ".join(READ_ITEM_COLUMNS)
+    try:
+        row = read_conn.execute(
+            "SELECT " + columns + " FROM r_items WHERE id = ?", (item_id,)
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    return dict(row) if row else None
+
+
+def item_pages(read_conn, kb_conn, item_ids):
+    """The ids in `item_ids` this site answers an item page for: a held row.
+
+    `_item_document` draws a page for a row the read model holds (named or not)
+    and for a named row only the knowledge base holds, so those two tables are
+    the page's own existence test, batched. A link set computed anywhere else
+    would drift from the route it points at: an id absent from both has no page
+    and must be drawn as text with its reason, never linked to a 404.
     """
     wanted = sorted({int(item_id) for item_id in item_ids})
     if not wanted:
         return frozenset()
     found = set()
-    for start in range(0, len(wanted), 500):
-        chunk = wanted[start:start + 500]
-        marks = ",".join("?" * len(chunk))
-        rows = kb_conn.execute(
-            "SELECT id FROM items WHERE id IN (" + marks + ") "
-            "AND name IS NOT NULL AND name <> ''", chunk).fetchall()
-        found.update(int(row["id"]) for row in rows)
+    for conn, table in ((read_conn, "r_items"), (kb_conn, "items")):
+        if conn is None:
+            continue
+        try:
+            for start in range(0, len(wanted), 500):
+                chunk = wanted[start:start + 500]
+                marks = ",".join("?" * len(chunk))
+                rows = conn.execute(
+                    f"SELECT id FROM {table} WHERE id IN (" + marks + ")",
+                    chunk).fetchall()
+                found.update(int(row["id"]) for row in rows)
+        except sqlite3.Error:
+            continue
     return frozenset(found)
 
 
