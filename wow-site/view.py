@@ -3138,7 +3138,7 @@ ADDON_FOOTER = (
 
 # ------------------------------------------------------------ about
 
-# The page's words are Ian's, not this module's: they live in a TOML file a
+# The page's words are the owner's, not this module's: they live in a TOML file a
 # human edits, and the page shows them verbatim. The nameplate is the one thing
 # derived here — its level, race and class come from the armory snapshot the
 # render is kept in sync with, so the plate cannot disagree with the portrait.
@@ -3217,7 +3217,7 @@ def render_fetched(meta):
 
 
 def about_page(document):
-    """Who runs this and why: the render on the left, Ian's words on the right.
+    """Who runs this and why: the render on the left, the owner's words on the right.
 
     No database, no clock and no request input. The prose is the content file
     verbatim; the only reading is the cached render, so a host whose armory sync
@@ -3273,7 +3273,7 @@ def about_page(document):
 
 # ------------------------------------------------------------ thanks
 
-# The page's prose is Ian's, in a TOML beside the about page's; the names, links
+# The page's prose is the owner's, in a TOML beside the about page's; the names, links
 # and what we owe each one come from the credit ledger's committed projection.
 # Nothing here knows a credit by name — add a row to ATTRIBUTION.md, rebuild the
 # projection, and the page carries it.
