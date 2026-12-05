@@ -1,59 +1,127 @@
 # Where the loop stopped, and why
 
-Written after planting a fault and driving the loop until it would not go
-further. Every claim names a command, an issue, a card, a commit or a file.
+Written after planting three faults and driving each one until it would not go
+further. Every claim below names a receipt, a command, an issue, a card, a cron
+run or a file. Where a cycle did not finish, the row says so; nothing here is
+ticked on the strength of having been attempted.
 
-## What was proved
+## The three classes, as they actually stand
 
-- `route-answers`, `absence-words` and `stale-site` are on `origin/main` (`a54931d`, PR #130)
-  and in the beta's served tree (promoted `a54931d`; the tick printed
-  `serving a54931d21 (pin)`). A clean read is `0 finding(s)`.
-- `absence-words` was planted in the served tree: a served data row named its
-  table `None`, and `/timeline` drew 21 `<td>None</td>` cells. The standing
-  census detected it and filed **issue #131** (`live:absence-words:/timeline`,
-  fingerprint `cef4dd360d418074`).
-- The runner restored the path from the pin
-  (`git archive a54931d -- wow-timeline/data/timeline.json`) and the verifying
-  read went from one finding to zero. `verify` also **refused while the fault was
-  present**: the first verifying run passed because the runner compared
-  `live:absence-words` with a rule that reports `absence-words`. That false green
-  was a real defect in the runner, it is fixed, and the refusal is in the
-  receipt.
+| Class | Receipt | Planted | Who detected it | Fixed by | Verified | Status |
+|---|---|---|---|---|---|---|
+| `route-stops-answering` | `receipts/a-route-dead.*` | `/roadmap` 503 after the served projection was removed (21:58:17Z) | **nobody** — the census died in `FileNotFoundError` before filing | the planter, by hand (the fault was put back) | not reached | **aborted at detect** |
+| `absence-words` | `receipts/b-absence-words.*` | 21 fact cells on `/timeline` read `None` (21:58:37Z) | census run `r-20261205T215837Z-35b1`, **operator-invoked**, filed issue #131 at 21:58:48Z | restore `wow-timeline/data/timeline.json` from pin `a54931d` (21:59:08Z) | 0 findings, 21:59:11Z | **proven**, issue #131 closed |
+| `stale-site` | `receipts/c-stale-site.*` | pin promoted a54931d→2a5f85d and the deploy tick paused (22:02:45Z) | **hourly no-agent cron** `765a64c8705c`, run `9ba6076d`, filed issue #141 and card `t_00c87766` at 23:00:31Z | `hermes cron resume`; the catch-up run `6cc2cf73` served the pin at 23:02:36Z | 0 findings, 23:10:00Z | **proven**, card hop degraded |
 
-## The three walls
+Two details the table hides and the receipts carry:
 
-1. **The card hop cannot run from this worker.** The census shells out to
-   `hermes kanban create`, and this context is a delegate child:
-   `kanban: delegate_task child contexts cannot mutate Kanban tasks via the CLI`.
-   Detection and filing work; the board write is refused. A cron-invoked census
-   runs outside that context, so the loop can card on its own schedule but not
-   from a worker it did not dispatch.
-2. **A missing projection ends the census instead of carding it.** With
+- **`route-stops-answering` is the class name; the receipt file is still
+  `a-route-dead`.** The evidence is a route that stops answering (503). A true
+  404 is unreachable by merge — `capability_gate`'s `shipped-coverage` and
+  `site_gates` stop a handler removal at CI — which is a strength of the
+  pipeline, not a gap in the test.
+- **`absence-words` was detected by a census the operator started**, 11 seconds
+  after the plant. Only `stale-site` has an unattended scheduled detection, and
+  that is the strongest thing in this document.
+- **`absence-words`'s first verifying read was a false green, and the cycle
+  caught it.** The runner compared `live:absence-words` against a rule reporting
+  `absence-words`, so it passed while the fault was still served. The two
+  `verify` hops at 21:58:59 and 21:59:08 both refused; the comparison was fixed,
+  and the read after the restore is the one that counts.
+
+## Timings
+
+From the receipts (UTC), detection → verified being the only interval that
+describes the loop rather than the planting:
+
+| Cycle | detect | fix | verified | detect → fix | fix → verified | detect → verified |
+|---|---|---|---|---|---|---|
+| `absence-words` | 21:58:48 | 21:59:08 | 21:59:11 | 20 s | 3 s | **23 s** |
+| `stale-site` | 23:00:31 | 23:02:36 | 23:10:00 | 2 m 05 s | 7 m 24 s | **9 m 29 s** |
+| `route-stops-answering` | — | — | — | — | — | — (aborted) |
+
+`stale-site`'s 7 m 24 s from served to verified is when the verifying read was
+taken, not how long it took to work: the planter waited out the tick's next
+scheduled slot before reading, and the catch-up had already served the pin five
+seconds after the resume. The honest loop latency for that hop is seconds; the
+number in the table is the interval between two receipts, and it is the number
+the receipt has.
+
+The 57.7 minutes from the plant to the detection is not loop latency either: 30
+of them are the rule's own grace (a mismatch younger than two deploy ticks is a
+promotion in flight) and the rest is the hourly census's schedule. That wait is
+the price of not crying wolf on a promotion in progress.
+
+## Human touches
+
+**Zero owner touches in all three windows**, and the evidence is the receipt
+chain, not a counter: no hop in any cycle is an owner action. Detection is a
+cron run or a census the operator started; the fix is a runner invocation; the
+verifying read is `live_read.py`. The card comments and issue bodies were
+written by the census.
+
+The counter in `autonomy_runner.py score` prints `human_touches: 0`, and that
+line is **vacuous**: it counts a `human` field that no hop ever sets. Do not
+quote it as proof. What is proven is narrower and stated in
+[`PROTOCOL.md`](PROTOCOL.md) §1: zero human, not zero agent. In `stale-site` the
+fix hop was invoked by the planter's own session two minutes after the cron
+filed the card — a machine, but not a scheduled one.
+
+## The walls
+
+1. **A worker context cannot write the board.** `hermes kanban create` and
+   `hermes kanban complete` both answer `kanban: delegate_task child contexts
+   cannot mutate Kanban tasks via the CLI`. Evidence: `absence-words`'s detect
+   action `card_errors` (issue #131 filed, card refused) and `stale-site`'s
+   `close` hop, id `card-hop-refused`. The hop is recorded, not dropped —
+   a degraded hop, not a dead cycle. A **no-agent cron context is not a worker
+   context**: the 18:00 census created card `t_00c87766` (idempotency key
+   `census:abfe63725f4d1697`) without trouble.
+2. **One crashing check still ends the census.** With
    `wow-site/data/roadmap.json` removed, `/roadmap` answered 503 as designed and
-   the live census ended in `FileNotFoundError` for that file before it could
-   file anything. Detection is not total: one crashing check takes the run down.
-   The loop has no `gate-crash` finding.
-3. **A true 404 needs a unit reload this worker may not perform.** The unit's
-   restart verb is refused here, so the route fault was planted as a route that
-   *stops answering* (503) rather than answering 404, and the class is named
-   `a-route-dead` to say what was shown. A handler removal that would 404 is also
-   caught by CI (`capability_gate` `shipped-coverage`, `site_gates`), so it
-   cannot reach the beta through a merge.
+   the detecting run died in `FileNotFoundError` before filing anything
+   (`a-route-dead`, hop `abort`). `testing/census.py:384-386` re-raises
+   `live_read.Unreadable`, and the live entry point exits 3 — the cron records a
+   failed run and delivers it, but **no issue and no card exist for the crash**.
+   The decision to make this a `gate-crash` finding is taken; it is **not
+   built**, and until it is, a detector can stop reporting without the durable
+   record noticing.
+3. **A true 404 cannot reach the beta by merge.** `capability_gate`'s
+   `shipped-coverage` and `site_gates` refuse a handler removal at CI, so the
+   route class is evidenced at 503. This is the reason the class has no 404
+   instance, and it should be read as the pipeline being strict, not the test
+   being lenient.
+4. **`stale-site` reads served against the pin, not against main.** A tick that
+   stops while **no promotion is in flight** leaves `served == pin`, so the rule
+   is silent while the site is quietly serving yesterday. The fault this class
+   covers is "the beta is not what the pin says"; it is not "the beta is old".
+   `testing/live_read.py:255-264` only compares when a pin exists and the two
+   differ.
+5. **An issue closes late by design.** The census closes a fixed issue only
+   after two consecutive healthy runs (`--close-fixed`), so a fault fixed at
+   18:02 is closed at the 20:00 run at the earliest. The 18:00 run closed 17
+   issues that way; it is a lag, not a failure, but it means "fixed" and
+   "recorded as fixed" are up to two hours apart.
 
 ## The boundary score
 
 | Question | Verdict |
 |---|---|
-| Detects a planted wrong-word cell and files it | **yes** — issue #131, one rule, one subject |
-| Cards it without a human | **no** — the board CLI refuses this context |
-| Fixes it unattended | **partly** — the restore is mechanical; deciding the path is wrong is the worker's |
-| Verifies the fix on the served site | **yes**, and it now refuses a false green |
-| Detects a route that stops answering | **yes** when the census survives the missing file; **no** when it does not |
-| Detects a stopped deploy tick | rule on main, cycle not run: a promotion plus a paused job is the remaining test |
-| Closes the card itself | **no** — the same board-CLI refusal |
+| Detects a page that answers with the wrong words | **yes** — issue #131, one rule, one subject |
+| Detects a deploy that stopped, unattended | **yes** — issue #141 and card `t_00c87766` from the hourly cron |
+| Detects a route that stopped answering | **no** — the census crashed on the same run (`a-route-dead`, abort) |
+| Files without a human | **yes** — issue #141 and card `t_00c87766`, no owner input |
+| Cards without a human | **yes, from cron; no, from a worker** — `card-hop-refused` |
+| Fixes it unattended | **no** — the fix is the runner, invoked by an agent; zero human, not zero agent |
+| Verifies the fix on the served site | **yes**, 1 → 0, and it refuses a false green |
+| Closes the card itself | **no** — the board CLI refuses a worker context |
+| Detects a stopped tick with no promotion in flight | **no** — served == pin stays true |
 
-Headline: the loop sees more than it did (routes, cells, pin), it files, and it
-verifies. It cannot open or close its own card from a worker context, and one
-crashing check can silence a whole run. Calling that "self-healing end to end"
-would be a lie; it is self-detecting and self-verifying, human-gated at the
-board.
+Headline: the loop is **self-detecting** (one class unattended, one operator-run),
+**self-filing**, and **self-verifying**, and every hop carries an id. It is not
+self-closing from a worker, its census dies on one missing file, and its "fix"
+is a restore or a resume, not a repair. Calling it self-healing end to end would
+still be a lie; the honest sentence is *a scheduled machine detects an hour-late
+deploy and a wrong-word page, files and cards it, and a runner restores and
+verifies the fix with zero owner touches — and cannot yet repair a crash in its
+own detector.*
