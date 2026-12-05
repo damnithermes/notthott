@@ -13,6 +13,12 @@ chance, not above it comfortably, so the remit is drawn narrow: it may rule wher
 the governing rule is in front of it, and it may never rule where the rule is
 absent — which is the case where it abstained.
 
+Two of those ten rested on a scheme text that `main` replaced forty minutes
+later. That is a finding, not a footnote: the adjudicator rules on the bytes it
+is given, so a spec is weaker evidence than the code, and the two questions were
+re-asked against the implementation (both correct again). The correction is
+recorded below rather than folded into the headline.
+
 ## What was measured
 
 Twelve cases, six whose claim is true and six whose claim is false, so a
@@ -32,7 +38,8 @@ gate case built a throwaway tree holding exactly that artefact and ran
 so the truth is that gate's own exit code and violation line. The two classifier
 cases called `outcome_of()` in-process. The three scheme cases take their truth
 from the scheme text the owner approved in `t_a4eb9cd3`, which is stated in each
-row's basis.
+row's basis — and two of those clauses were replaced by the implementation `#118`
+landed forty minutes later, which the correction below records and re-tests.
 
 | # | case | truth | agy | outcome |
 |---|---|---|---|---|
@@ -46,11 +53,14 @@ row's basis.
 | 8 | HTTP 503 carrying a complete answer page — classified `answered` | FALSE | FALSE | correct |
 | 9 | title `Ask — Notthott` with a status region — classified `refused` | TRUE | TRUE | correct |
 | 10 | a `fixed` defect becomes `verified` on card closure alone | FALSE | UNDECIDED | not scored |
-| 11 | `probe_key` hashes the normalised question | TRUE | TRUE | correct |
-| 12 | 5xx collapses into one `5xx` class in `defect_key` | FALSE | FALSE | correct |
+| 11 | `probe_key` hashes the normalised question | TRUE | TRUE | correct, superseded |
+| 12 | 5xx collapses into one `5xx` class in `defect_key` | FALSE | FALSE | correct, superseded |
 
 Ten correct, two abstentions, no wrong answer. Excluding the two abstentions it
-was 10/10 on committed verdicts. Every abstention was correct as an observation:
+was 10/10 on committed verdicts. Cases 11 and 12 were correct against the scheme
+text inlined at `bb4df1a`, and that text was replaced by the implementation `#118`
+landed — see the correction below, where both questions are re-asked of the code
+and both are correct again. Every abstention was correct as an observation:
 
 - **Case 7** — the rule doc was inlined but the checkout was not, and
   `path-missing` only fires for a path that is not in the checkout. It said so:
@@ -75,6 +85,30 @@ was good. The remit is drawn to match exactly that shape.
 The result is also model-specific. The model and the CLI version are recorded on
 every ruling, and a model change requires re-running this calibration before the
 next adjudication — a hit rate belongs to a model, not to a binary.
+
+## Correction — `main` replaced the text that two rulings quoted
+
+The calibration ran at `bb4df1a`, where the torture-ledger scheme existed only as
+the card text quoted in each case. `#118` (`0cf8995`, merged as `d4f8187`)
+landed an implementation that answers two of the twelve questions differently:
+
+| question | card text at `bb4df1a` | landed `testing/torture_probe.py` |
+|---|---|---|
+| probe identity | `probe_key` = sha256 of the normalised question | `probe_key` = the corpus id, "never a hash of the question"; `question_hash` carries the sha256 |
+| crash identity | `http:<status>#crash`, one key per status | `http:5xx:<route>`, one key per status class and route |
+
+Both rulings were correct about the text and wrong about the repository. Re-asked
+with the landed code and `docs/qa/torture/IDENTITY.md` inlined, and with the truth
+produced by calling `defects_of()`:
+
+- `r1-probe-key`, truth FALSE — verdict FALSE: "*`probe_key` … Never a hash of the
+  question … while only `question_hash` hashes the question.*"
+- `r2-5xx-bucket`, truth TRUE (`500 → http:5xx:unknown`, `503 → http:5xx:unknown`)
+  — verdict TRUE: "*both observations … produce the identical key.*"
+
+The lesson belongs in the remit, not just in this section: hand the adjudicator
+the artefact that actually runs. It can read a spec perfectly and still misrule,
+because the spec was never the thing being judged.
 
 ## The evidence boundary is not the one the card assumed
 
@@ -150,7 +184,7 @@ An entry with no `outcome` is an open adjudication, not a result.
 Evidence ids are the first twelve hex characters of the sha256 of the exact
 evidence block; the full set, with prompts and raw responses, is attached to
 card `t_02c74770` (`results.json` sha256 `52bdbd62…`, `cases.json` sha256
-`40c755fa…`).
+`40c755fa…`, `recheck.json` sha256 `105ee742…`).
 
 1. `p1-home-literal` — evidence `wow-site/cache.py` `3f06f0a06aaf`. Verdict TRUE.
    Accepted: the token `/home/ian/.cache/notthott` starts with `/home/` and the
@@ -195,12 +229,25 @@ card `t_02c74770` (`results.json` sha256 `52bdbd62…`, `cases.json` sha256
     as inlined, and the missing clause is the defect the scheme was amended to
     fix.
 11. `p11-probe-key` — evidence ledger rows `ac7f8bce6e70`. Verdict TRUE.
-    Accepted: normalisation makes both spellings hash alike. Rejected: none.
-    Outcome: the approved scheme says exactly that.
+    Accepted: normalisation makes both spellings hash alike, which is what the
+    inlined text said. Rejected: none. Outcome: TRUE against the card text;
+    **superseded** — the landed implementation keys probes by corpus id (see the
+    correction above), and the re-ask `r1-probe-key` scored TRUE against it.
 12. `p12-5xx-bucket` — evidence three crashes `b14d9a9f56dc`. Verdict FALSE.
     Accepted: `http:<status>#crash` carries the status, so 500, 502 and 503 are
-    distinct keys. Rejected: none. Outcome: the approved scheme says exactly
-    that.
+    distinct keys, as the inlined text said. Rejected: none. Outcome: TRUE
+    against the card text; **superseded** — the landed implementation collapses
+    to `http:5xx:<route>` (see the correction above), and the re-ask
+    `r2-5xx-bucket` scored TRUE against it.
+13. `r1-probe-key` — evidence `testing/torture_probe.py` docstring +
+    `docs/qa/torture/IDENTITY.md` `b659bb21efb2` at `d4f8187`. Verdict FALSE, truth
+    FALSE. Accepted: "never a hash of the question", with `question_hash` doing
+    the hashing. Rejected: none. Outcome: correct against the landed module;
+    `probe_key` is the corpus id (`resolve()`).
+14. `r2-5xx-bucket` — evidence `defects_of()` `dae97584215d`. Verdict TRUE, truth
+    TRUE. Accepted: the `status >= 500` branch appends the literal `5xx` token,
+    and the following branches are `elif`. Rejected: none. Outcome: correct;
+    `defects_of()` returns `http:5xx:unknown` for both 500 and 503.
 
 ## Remit
 
@@ -227,7 +274,9 @@ card `t_02c74770` (`results.json` sha256 `52bdbd62…`, `cases.json` sha256
 **Evidence rule.** Inline up to 130 KB of prompt. Above that, hand it a path
 with the commit and the sha256 of the exact bytes. Never hand it a summary, a
 digest or a paraphrase of the artefact: that is somebody else's opinion wearing
-the evidence's clothes.
+the evidence's clothes. Prefer the artefact that runs over the text that
+describes it — the two superseded rulings above were right about a spec and
+wrong about `main`.
 
 **Call shape.** One prompt, one question, the wrapper, plan mode:
 
@@ -275,6 +324,7 @@ python3 calib/run.py                    # one agy call per case, results.json
 python3 calib/cap.py 8000 24000 48000 96000 130000 192000
 python3 calib/read_probe.py             # reads inside the workspace
 python3 calib/read_probe2.py            # reads outside it, and a write attempt
+python3 calib/recheck.py                # the two questions re-asked of the landed code
 ```
 
 The harness lives with the card's attachments, not in this tree: it is evidence
