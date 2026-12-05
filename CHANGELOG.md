@@ -90,6 +90,18 @@ that made this tree public at all.
   expression in turn. Found by the empty-value audit (`t_a555de4e`), built as
   `t_c25d54d4`.
 
+- **A WoW Token's tooltip no longer calls its class a type.** Two named rows
+  (122270 and 122284) carry a blank `subclass`, and `item.get("subclass") or
+  item.get("item_class")` printed the class in the type slot: `Non-equippable ·
+  WoW Token` on the card and `Common · WoW Token` in the page subhead, telling
+  the reader a value that belongs to a different field. Both slots now say
+  `type not recorded` from the absence registry, and the row keeps its
+  `item_class`. `testing/site_gates.py`'s `absence-contract` case gains the
+  item-card type column: it renders item 122270 (inserted field for field, since
+  the fixture carries no token), requires the phrase in the tooltip and the
+  subhead with the class text in neither, and requires the golden item's
+  recorded subclass to still print. `t_9d0062f4`.
+
 - **Legendary items are legendary again, not epic.** `theme-2006.css` aliased
   `--legendary` to `--epic`'s `#8f2bd6`, and `tooltip.css` painted epic and
   legendary with one merged rule (`#bd7bff`), so Thunderfury and the other 37
