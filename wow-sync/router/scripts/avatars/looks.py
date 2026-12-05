@@ -164,7 +164,19 @@ PROFICIENCY_LEVEL = 40
 ROBE_CLASSES = frozenset({"mage", "priest", "warlock"})
 CHEST = ("chest", (5,))
 ROBE = ("robe", (20,))
-SLOTS = (CHEST, ("legs", (7,)), ("feet", (8,)))
+# The five slots a forum portrait can carry: a chest or robe, legs, feet, and the
+# two the head wears. `Item.InventoryType` is the client's own numbering (1 head,
+# 3 shoulder, 5 chest, 7 legs, 8 feet, 20 robe).
+#
+# The last two are a different kind of object from the first three and must not
+# be treated as one: body armour is painted into the body page's component rects
+# (see `avatar_armour.py`), while a helm or a shoulder is a separate M2 attached
+# at an `ItemDisplayInfo` attachment point. `resolve_armour` picks the item the
+# same way for all five; the renderer is what differs, and a slot whose art it
+# cannot draw is named `missing: armour:<slot>` rather than silently left bare.
+HEAD = ("head", (1,))
+SHOULDER = ("shoulder", (3,))
+SLOTS = (CHEST, ("legs", (7,)), ("feet", (8,)), HEAD, SHOULDER)
 
 # `ChrModel.Sex`: 0 male, 1 female. The client numbers a race's two models
 # `2 * (ChrRaces.ID - 1) + 1` for male and `+ 2` for female — checked against
