@@ -6,5 +6,5 @@
   `dead-scheduler`, `dead-worker`, `blind-detector`, `dead-alert-channel` — plus
   `canary-retired` and `suspicious-health`. `--self-test` plants one silence per
   failure mode and requires each name; `docs/qa/autonomy/WATCHDOG.md` is the
-  contract, including the single-host limit and the external check it does not
-  cover.
+  contract, including the single-host limit, the external check it does not
+  cover, and the exact seam `/pulse` reads (`t_d719d13e`).

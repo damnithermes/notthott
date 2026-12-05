@@ -185,7 +185,28 @@ Debounce: one alert per `(finding, detail)` signature per 6 hours, state kept
 outside the repository. A watchdog that repeats itself hourly is one that gets
 muted.
 
-## 5. What this cannot see
+## 5. `/pulse` reads the receipt, and this card does not build it
+
+`/pulse` is owned by `t_d719d13e` (*site: /pulse — the loop's own record*), which
+is in triage and owns the export script, the generated `loop.json` artefact and
+the page renderer. This card does not touch any of them. The exact integration
+point, fixed here so the page and this watchdog cannot drift:
+
+- the watchdog writes `~/.hermes/cron/output/torture/last-receipt.json` (and one
+  `receipt-<utc>.json` per run) — the receipt schema in §2;
+- that card's export reads the file and copies
+  `{run_at, finished_at, probes_attempted, probes_expected, outcomes, canary.state}`
+  into its generated artefact under the `last_receipt` key (the artefact sits in
+  `wow-site/data/`, beside `world.json`, and is committed with a `generated_at`);
+- the page renders one line: `last receipt <run_at> · <canary.state> · <answered>/<probes_expected> answered`.
+
+The page needs nothing from this module at build time and the watchdog needs
+nothing from the page: the receipt file is the seam. `probes_attempted` and
+`canary.state` are the two fields the page must not omit — a run count without
+them shows activity, not sight. When that card lands, this section is updated
+from "the seam" to "the rendered line".
+
+## 6. What this cannot see
 
 Same host. A dead host, a dead network, a dead Telegram bot account, and a
 `hermes send` that lies all defeat this watchdog, and no amount of cleverness on
@@ -193,7 +214,7 @@ one machine changes that. The external check — a second machine polling a
 heartbeat endpoint — is **out of scope** and named here instead of pretended
 covered.
 
-## 6. Decisions agy ruled on
+## 7. Decisions agy ruled on
 
 The five decisions, and the verdict taken:
 
