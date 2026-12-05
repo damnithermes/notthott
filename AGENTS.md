@@ -61,6 +61,10 @@ Answering first and scripting never is the failure this rule exists to stop: a
 visitor has no agent, so an answer that lives only in chat does not exist. Never
 a plausible guess.
 
+The general form of this section is the `deterministic-answers` skill — the same
+law with no repository paths in it, for questions asked anywhere. This section
+is its WoW: Forever instance, and the capability manifest is where its rows live.
+
 The Wowhead MCP is a verification oracle with an hourly quota, never a runtime
 source. Needing it at answer time means a capability row or a data row is
 missing — card it. Resolve database paths through `db_paths.py`, never by
