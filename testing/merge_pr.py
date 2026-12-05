@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """merge_pr.py — the one way a worker merges: the head must prove itself green.
 
-`gh pr merge` does not read CI, and GitHub cannot require status checks on this
-repository: it is private on the free plan, and both branch protection and
-rulesets answer 403. A worker that merges a red head therefore hands `main` a
-broken tip and finds out from the run log afterwards — twice in one night, both
-times by a worker that had already stopped waiting.
+`gh pr merge` does not read CI, and it skips the duplicate check and the
+evidence line. GitHub itself refuses a red merge now: the `main protection`
+ruleset requires a pull request and the three checks (`pipeline`,
+`portability (static)`, `vendor (no client art in version control)`) green on
+the exact head sha. That refusal arrives at the merge attempt and names no
+check, so a worker learns "blocked", not which run failed. This script refuses
+earlier and with a better reason: it names the check that failed, refuses a
+change that already landed, and prints the one evidence line a card quotes. It
+is still the merge path because of those refusals, not because nothing else
+would stop a red head.
 
     python3 testing/merge_pr.py 170
 
