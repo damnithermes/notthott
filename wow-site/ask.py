@@ -181,9 +181,6 @@ INTENTS = (
     Intent(name="flip_scan", capability="flip scan",
            route="/flip-scan", slots=(), kind="query",
            examples=("flip scan", "scan the auction house for deals")),
-    Intent(name="vendor_watch", capability="vendor watch",
-           route="/vendor-watch", slots=(), kind="query",
-           examples=("vendor watch", "what should i flip from vendors")),
     Intent(name="addon_install", capability="install the Notthott.bot Addon",
            route="/addon", slots=(), kind="query",
            examples=("how do i install the addon",
@@ -334,9 +331,6 @@ RULES = (
     _rule("flip_scan", r"\bscan\s+(?:the\s+)?(?:auction|book|market|house|listings?)\b", 80),
     _rule("flip_scan", r"\b(?:mispriced|underpriced|dislocated)\b", 80),
     _rule("flip_scan", r"\bdislocations?\b", 80),
-    _rule("vendor_watch", r"\bvendor\s*watch\b", 80),
-    _rule("vendor_watch", r"\b(?:buy|flip)\b.*\bfrom\s+(?:a\s+)?vendors?\b", 80),
-    _rule("vendor_watch", r"\bvendor\s+(?:flips?|prices?|stock)\b", 80),
     # Who runs the place is our own tool's question, like the install page: it
     # has a page and the phrasings name the site, not a game entity. The object
     # is explicit so "who made thunderfury" never lands here.

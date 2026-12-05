@@ -149,7 +149,11 @@ def build(capabilities_text, design_text,
         capability, _module, entry, schema, route, status = cells
         schema = _plain(schema)
         route = _plain(route)
-        if status.strip() != "shipped" or schema == NO_ROUTE or route == NO_ROUTE:
+        # A `not-yet` row that names a page is still a page: it refuses by name
+        # until its card lands, and `/how` and the page's own footer carry the
+        # same receipt either way. A row that names no page — schema or route
+        # `—` — has nothing to receipt.
+        if schema == NO_ROUTE or route == NO_ROUTE:
             continue
         if schema in INFRASTRUCTURE:
             continue

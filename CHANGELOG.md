@@ -89,6 +89,25 @@ that made this tree public at all.
 
 ### Fixed
 
+- **`/roadmap` stopped calling a dead route shipped.** `/vendor-watch` has
+  refused `missing_dependency` since the `wow-forever` skill's `hud/scripts/`
+  left the host (`tsm_query` is not installed where `ah_settings.tools_dir()`
+  or `~/.hermes/scripts` look, and only skillopt harness copies remain), while
+  the capability matrix still called it `shipped` and `/gaps` said nothing. The
+  row is now `not-yet t_bf7fd299`, so `/roadmap` draws it `next` with
+  "waiting on data or a decision", `/gaps` names the missing import, and `/ask`
+  no longer dispatches "vendor watch" to a page that cannot answer — the intent
+  is gone from `ask.py` and its two corpus lines expect the menu. The refusal
+  itself is untouched: an undated vendor price file still refuses
+  `vendor_undated`, and the page still refuses by name rather than 404. A
+  `not-yet` row that names a page keeps that page's schema and route so its
+  provenance receipt survives; `capability_gate`'s orphan rule now reads "no
+  capability row names this schema" (with a not-yet row's schema required to
+  exist, planted as an eighth canary), and `receipts.py` receipts a page by its
+  schema rather than by its status. The census still prints `ROT /vendor-watch`
+  and still exits 0: the route is genuinely dark until the restore card lands,
+  and hiding that line would be the defect this gate exists to catch. `t_db53fdd2`.
+
 - **The importer suite got one sandbox per run, and a red case names its own
   cause.** `testing/import_stress.py` kept every case under one fixed host
   path and deleted a case's tree before running it, so two suites on this host

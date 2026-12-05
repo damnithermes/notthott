@@ -17,19 +17,23 @@ serves. This gate is why it stays true:
                      with a recorded baseline; loot rows lost in a KB import are
                      red even when the page still draws
   schema-orphans     every non-infrastructure schema id in SCHEMAS is claimed by
-                     a shipped row, so a page cannot appear with no capability
+                     a capability row (served by a shipped row, or named by the
+                     not-yet row whose card will restore that page), so a page
+                     cannot appear with no capability; a not-yet row naming a
+                     schema SCHEMAS lacks is red rather than a declaration
   not-yet-cards      a `not-yet` row names the card id that will build it
 
 A row that is neither shipped nor `not-yet` with a card id is the defect this
 file exists to catch: that is how wow-leveling dropped out of a roadmap while
 its three rows (four entry points) stayed reachable from the CLI.
 
-`--self-test` plants seven defects in a throwaway tree — a schema id SCHEMAS
+`--self-test` plants eight defects in a throwaway tree — a schema id SCHEMAS
 does not have, a route that 404s, a `not-yet` row with no card, a whole module
 dropped from the matrix, a declared module that is absent from the checkout and
-not gitignored, a schema with no capability row, and a resolvable-objective
-count that falls while its total stands — and requires each to turn the gate
-red. A gate that cannot be shown to fail guards nothing.
+not gitignored, a schema with no capability row, a `not-yet` row naming a schema
+SCHEMAS does not have, and a resolvable-objective count that falls while its
+total stands — and requires each to turn the gate red. A gate that cannot be
+shown to fail guards nothing.
 
 Exit 0 clean, 1 on any failure.
 
@@ -358,12 +362,30 @@ def check_objective_coverage(ctx, measure=None, baseline=None):
 
 
 def check_schema_orphans(ctx, matrix):
+    """Every schema `view.SCHEMAS` can draw is claimed by a capability row.
+
+    A row claims the page it is reached by. A `shipped` row claims it by serving
+    it; a `not-yet` row claims it by naming the page its card will restore,
+    because `/gaps` and `/roadmap` publish that row and its card. What remains —
+    a schema no row names at all — is a page with no capability, and that is
+    red. A `not-yet` row that names a schema SCHEMAS cannot draw is red too: a
+    page that does not exist is a typo, not a declaration.
+    """
     failures = []
-    shipped = {row[3] for row in matrix
-               if len(row) == len(MATRIX_HEADER) and row[5] == "shipped"}
-    orphans = sorted(set(ctx["view"].SCHEMAS) - INFRASTRUCTURE_SCHEMAS - shipped)
+    claimed = {row[3] for row in matrix
+               if len(row) == len(MATRIX_HEADER) and row[3] not in ("", NO_ROUTE)}
+    orphans = sorted(set(ctx["view"].SCHEMAS) - INFRASTRUCTURE_SCHEMAS - claimed)
     for schema_id in orphans:
-        failures.append(f"schema {schema_id!r} is in SCHEMAS with no shipped row")
+        failures.append(f"schema {schema_id!r} is in SCHEMAS with no capability row")
+    for row in matrix:
+        if len(row) != len(MATRIX_HEADER) or row[5] == "shipped":
+            continue
+        capability, _module, _entry, schema_id, _route, _status = row
+        if schema_id in ("", NO_ROUTE):
+            continue
+        if schema_id not in ctx["view"].SCHEMAS:
+            failures.append(f"{capability!r} is not-yet and names schema "
+                            f"{schema_id!r}, which view.SCHEMAS does not have")
     return failures
 
 
@@ -498,7 +520,7 @@ def _expect_red(label, root, case):
 # behind in prose.
 CANARY_LABELS = ("schema-id-canary", "route-canary", "card-canary",
                  "module-canary", "typo-canary", "orphan-canary",
-                 "coverage-canary")
+                 "not-yet-schema-canary", "coverage-canary")
 
 
 def self_test():
@@ -551,11 +573,20 @@ def self_test():
                "| wow-typo-probe | Not a module at all. |\n| wow-assistant |")
         failures += expect_red("typo-canary", root, "module-coverage")
 
-        # 5. A schema with no shipped capability row.
+        # 5. A schema with no capability row.
         root = _build_tree(tmp / "orphan")
         _plant(root, "wow-site/view.py", '    "unavailable": unavailable,\n',
                '    "unavailable": unavailable,\n    "orphan-page": unavailable,\n')
         failures += expect_red("orphan-canary", root, "schema-orphans")
+
+        # 5b. A not-yet row naming a schema SCHEMAS cannot draw: a typo in the
+        #     page its card will restore, which no surface probe would catch
+        #     because a not-yet row is not a surface.
+        root = _build_tree(tmp / "not-yet-schema")
+        _plant(root, "wow-site/CAPABILITIES.md",
+               "| `wow-auction-vendor-watch/1` | — | not-yet t_bf7fd299 |",
+               "| `wow-auction-vendor-page/1` | — | not-yet t_bf7fd299 |")
+        failures += expect_red("not-yet-schema-canary", root, "schema-orphans")
 
     # 6. The ratio rule, exercised without a database: the resolver count falls
     #    while the objective total holds. A total that falls with it is allowed,
