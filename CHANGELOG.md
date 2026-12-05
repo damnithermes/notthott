@@ -27,7 +27,9 @@ that made this tree public at all.
   roster no longer draws a nameless member or a grey disc for a missing class
   colour. `testing/site_gates.py`'s `absence-literal` renders each shape through
   the live renderer and refuses a page containing `None`, `nan`, `sha256 None`,
-  a `0 bytes` for an absent size, a `?` placeholder or the grey disc.
+  a `0 bytes` for an absent size, a `?` placeholder or the grey disc. It also
+  refuses a site that spells the auction contract's codes differently, or grows
+  a second code-to-phrase table in `wow-site`.
 - **One build id, or a named refusal.** `testing/provenance_gate.py` reads
   `meta.build` from `client_items.sqlite3` as the one authority and refuses a
   tree where the `client-tables/<build>/` directory, the icon cache or a build

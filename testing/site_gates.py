@@ -105,7 +105,10 @@ What this refuses:
                      dump row with no name, roster member with no colour) render
                      through the live view and renderer, and no page carries
                      `None`, `nan`, `sha256 None`, a `0 bytes` for an absent
-                     size, a `?` placeholder or the grey fallback disc
+                     size, a `?` placeholder or the grey fallback disc; the
+                     auction contract's code set, when it is on the tree, must
+                     match this site's verbatim, and no second code->phrase
+                     table may grow in wow-site
   spell-page         /spell/{id} draws the row's own name, subtext, description,
                      duration, cooldown, level band, category, dispel and
                      mechanic, each only when the row carries it; the effect rows
@@ -380,7 +383,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots", "absence",
                  "clientdata", "icons", "renders", "comments", "avatars",
-                 "possession", "credits", "receipts"}
+                 "possession", "credits", "receipts", "absence"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -6575,6 +6578,8 @@ CANARY_LABELS = (
     "absence-damage canary",
     "absence-type canary",
     "absence-effect canary",
+    "client-none canary",
+    "flag-false canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -7091,6 +7096,45 @@ def case_absence_literal(ctx):
         if status != 200:
             continue
         scan(f"live {path}", body.decode("utf-8"), live=True)
+
+    # 9. One vocabulary, two consumers. The auction contract owns the codes and
+    #    the phrases; this module mirrors them because `testing/portability.py`
+    #    refuses a cross-tree import, so nothing but a check stops the two from
+    #    drifting. If the auction module is on the tree its REASONS must be this
+    #    module's, and no site module may grow a second code->phrase table
+    #    (`ABSENT_TEXT` and friends) beside it.
+    vocab = None
+    try:
+        import absence as site_absence
+        vocab = site_absence.REASONS
+    except ImportError:
+        # A tree with no absence module has no vocabulary to compare; the
+        # literal checks above are what go red there.
+        site_absence = None
+    auction_absent = ROOT / "wow-auction" / "router" / "scripts" / "absent.py"
+    if site_absence is not None and auction_absent.is_file():
+        tree = ast.parse(auction_absent.read_text(encoding="utf-8"))
+        theirs = None
+        for node in tree.body:
+            if (isinstance(node, ast.Assign)
+                    and any(isinstance(target, ast.Name)
+                            and target.id == "REASONS" for target in node.targets)):
+                theirs = ast.literal_eval(node.value)
+        if theirs != vocab:
+            problems.append(
+                "vocabulary: wow-auction/router/scripts/absent.py's REASONS "
+                f"is {theirs!r}, but wow-site's is {vocab!r}; the site may not "
+                "spell a code or a phrase differently")
+    second_table = re.compile(r"^\s*(ABSENT_TEXT|ABSENCE_TEXT|ABSENT_REASONS)\s*=")
+    for path in sorted((ROOT / "wow-site").rglob("*.py")):
+        if path.name == "absence.py":
+            continue
+        for number, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), 1):
+            if second_table.match(line):
+                problems.append(
+                    f"vocabulary: {_display(path)}:{number} grows a second "
+                    "code->phrase table; wow-site/absence.py owns the phrases")
 
     if problems:
         _fail("absence-literal",
@@ -8218,6 +8262,41 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "absence-contract")
         failures += expect_red("absence-effect canary", code, output,
                                "absence-contract")
+
+        # 17. Print the export's null as the Python repr: the client section
+        #     would read `<td>None</td>`, which is the exact string the audit
+        #     found. absence-literal must go red naming the client shape.
+        module_copy = tmp / "module-clientnone"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    value = row[key]\n'
+               '    if value is None:\n'
+               '        return _absent_cell(absence.missing(\n'
+               '            "no_data", "the game client\'s ItemSparse export"))\n'
+               '    return _cell(render(value))',
+               '    value = row[key]\n'
+               '    return _cell(render(value))')
+        code, output = _run_child(module_copy, fixture, "absence-literal")
+        failures += expect_red("client-none canary", code, output, "absence-literal")
+
+        # 18. Coerce a missing flag to False again: a route with no startable
+        #     bit would print "no", a claim about the game. absence-literal must
+        #     go red naming the boolean shape, not merely exit non-zero.
+        module_copy = tmp / "module-flagfalse"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    if absence.is_missing(value):\n'
+               '        return _absent_cell(value)\n'
+               '    if value is None:\n'
+               '        return _absent_cell(absence.unnamed())\n'
+               '    return _cell(true_text if value else false_text)',
+               '    return _cell(true_text if value else false_text)')
+        code, output = _run_child(module_copy, fixture, "absence-literal")
+        failures += expect_red("flag-false canary", code, output, "absence-literal")
+        if "a missing startable" not in output and "a missing zone_differs" not in output:
+            failures += 1
+            print("FAIL flag-false canary: the case did not name the boolean it "
+                  "rendered as a claim")
 
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")
