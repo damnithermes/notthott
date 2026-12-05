@@ -54,7 +54,9 @@ that made this tree public at all.
   not exist, or a `data-dead` reason outside the pinned tuple or missing from
   the visible text; six planted defects prove each check can go red. It is
   wired as `site_gates.py`'s `link-resolution` case and as its own CI step.
-  Closes #22. `t_12ad55a2`.
+  `refusal_census.py` reads a route the page names as text as well as a linked
+  one, so a market screen it no longer links is still judged on the `shipped`
+  state it claims. Closes #22. `t_12ad55a2`.
 
 - **Legendary items are legendary again, not epic.** `theme-2006.css` aliased
   `--legendary` to `--epic`'s `#8f2bd6`, and `tooltip.css` painted epic and

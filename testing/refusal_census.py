@@ -158,6 +158,11 @@ ROADMAP_ITEM = re.compile(
     r'<li class="roadmap__item" data-roadmap-state="(?P<state>[a-z]+)">'
     r'(?P<body>.*?)</li>', re.S)
 ROADMAP_ROUTE = re.compile(r'<a class="roadmap__route" href="(?P<href>[^"]*)"')
+# A route the page names without linking it: a template, the CLI-first em dash,
+# or a market screen whose data the static page cannot promise. The census reads
+# it too, because the claim ("shipped") is what it judges, not the anchor.
+ROADMAP_ROUTE_TEXT = re.compile(
+    r'<span class="roadmap__route">(?P<route>.*?)</span>', re.S)
 ROADMAP_CAPABILITY = re.compile(
     r'<span class="roadmap__capability">(?P<capability>.*?)</span>', re.S)
 LINE_BREAK = re.compile(r"</(?:p|li|h[1-6]|div|section|tr|td|span)>|<br\s*/?>", re.I)
@@ -453,6 +458,10 @@ def roadmap_items(page):
     for match in ROADMAP_ITEM.finditer(page):
         href = ROADMAP_ROUTE.search(match.group("body"))
         route = unescape(href.group("href")) if href else ""
+        if not route:
+            named = ROADMAP_ROUTE_TEXT.search(match.group("body"))
+            route = (re.sub(r"\s+", " ", unescape(TAG.sub("", named.group("route"))))
+                     .strip() if named else "")
         name = ROADMAP_CAPABILITY.search(match.group("body"))
         capability = re.sub(r"\s+", " ",
                             unescape(TAG.sub("", name.group("capability")))
