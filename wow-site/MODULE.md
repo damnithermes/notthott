@@ -241,6 +241,9 @@ menu, as a form with a label and an answer region.
   (vanilla, same-origin, no build): it appends the `fragment=1` response, keeps
   the conversations in `localStorage`, mirrors them into `?t=`, and clears both
   on one control. With no script the page is the one-shot form it always was.
+  `suggest.js` is the search box's list: `/suggest` ranks the rows and the
+  script only draws them — arrows move, Enter opens the highlighted page,
+  Escape closes. With no script the form submits `/search` as it always did.
 - `lab/chat/DESIGN.md` (repository root) is the design.
 
 ## What it may write
