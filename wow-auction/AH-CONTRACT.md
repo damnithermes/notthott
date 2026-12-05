@@ -149,6 +149,7 @@ and `settings_file.sha256`. A number without a source is not a number.
 | `missing_snapshot` | no AH cache file, an unwritten cache, or a cache with no listings |
 | `stale_snapshot` | the oldest source (houses, commodities or professions) is past the freshness bound |
 | `no_player_snapshot` | no profession row for the resolved character slug |
+| `known_recipes_not_recorded` | the profession cache lists no `known_recipes` for the character, so no recipe can be classified |
 | `bad_max_age` | the freshness bound is not a number of minutes |
 | `bad_now` | `--now` is not an ISO-8601 instant |
 | `market_mismatch` | the cache holds a different `market_key` than the scope |
@@ -189,6 +190,66 @@ are not available:
 
 `items` maps item id to integer copper; `observed_at` is required, because the
 page renders the vendor price's age and it may not come from the clock.
+
+## Absences: a null with a reason, never a plausible number
+
+A figure this engine did not measure must not arrive at a page looking like one
+it did. "0 recipes in scope" and "0% margin" are measurements, and a document
+that never counted has no right to print either. The rule:
+
+> a watched field carries a value, or it carries `null` and a reason code in
+> the same block's `nulls` map — never a default.
+
+`router/scripts/absent.py` is the one owner. `REASONS` is the closed set and
+each code owns exactly one phrase:
+
+| code | means | the site says |
+|---|---|---|
+| `not_computed` | this document's own producer never measured it | "not computed for this document" |
+| `no_data` | the engine's input is missing (no known list, no observation) | "not recorded in this build" |
+| `not_applicable` | the request makes the figure meaningless (a return on nothing spent) | "not applicable to this request" |
+
+A fourth code is a decision, not a spelling: add it in `absent.py` and the
+site's `ABSENT_TEXT` table, and `testing/site_gates.py --only absence-phrases`
+holds the two tables equal.
+
+The shape is a sibling map, not a wrapper object, so an existing value stays a
+number:
+
+```json
+{"stats": {"Alchemy": {"total": 7, "priced": 6, "known": null,
+                       "nulls": {"known": "no_data"}}}}
+```
+
+`watched(document)` is the contract as a table: which field of which block is a
+watched measurement, its type, whether this build can measure it, and the code
+a missing source earns. `check(document)` walks a document and returns every
+violation — a watched field that is missing, null with no reason, null under a
+code outside the set, a reason on a field that holds a value, or a value for a
+figure whose source was never read.
+
+What that means for each producer:
+
+- **`known_recipes`.** A profession payload with no `known_recipes` key on a
+  tier is the payload declining to answer, not the character knowing zero. The
+  reader records `known_state: "recorded" | "absent"` and leaves every count
+  null under `no_data`. `auction_plan.py` refuses `known_recipes_not_recorded`
+  rather than pricing every recipe as unknown; `all_recipe_flips.py` carries
+  null `known` flags and stats and says so in its text run.
+- **A cap with no cost or no reagent list.** `max_crafts` and `depth_crafts`
+  are null `not_applicable`: zero would be a limit nobody applied.
+- **A return on nothing spent.** `totals.roi` and `totals.profit_per_gold` are
+  null `not_applicable`, not `0.0`.
+- **The floors.** `floor` (flip scan) and `limits` (vendor watch) always travel
+  with the document, so the page can show the threshold that produced the rows;
+  a page handed a document without one names what is missing instead of
+  inventing `0%` or `25` minutes.
+
+`absent.py --self-test` builds each schema's document from committed fixtures,
+proves it passes, then breaks it one watched field at a time and requires the
+check to name that field. CI runs it beside the other auction self-tests; the
+site's `absence-phrases` case proves the page renders the phrase, not a number.
+
 
 ## Price source and the one reader
 

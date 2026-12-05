@@ -185,6 +185,36 @@ def scan_rows(offers, vendors, sources, names, cut, min_net, min_ratio):
     return rows
 
 
+def build_document(cfg, snap, vendor_file, min_net, min_ratio, now=None,
+                   kb=None):
+    """The watch's own document: rows, the vendor's provenance, and the floor.
+
+    `limits` is the filter as applied, and `absent.check` reads it: a page that
+    rendered flips without the net, ratio and age bound would be quoting a
+    screen whose threshold it never showed. The three numbers come from the
+    arguments and the module's constant — never from a renderer's default.
+    """
+    cut = cfg['market']['cut']
+    vendors, vendor_age, vendor_source, vendor_observed = \
+        vendor_prices(vendor_file, now=now)
+    names, sources = vendor_sources(kb or ah_settings.kb_db())
+    rows = scan_rows(snap.offers, vendors, sources, names, cut,
+                     min_net, min_ratio)
+    return {
+        'schema': SCHEMA, 'ok': True,
+        'rows': rows,
+        'freshness': snap['freshness'],
+        'market': snap['market'],
+        'scope': snap['scope'],
+        'cut': cut, 'market_key': ah_settings.market_key(cfg),
+        'vendor': {'source': vendor_source, 'age': vendor_age,
+                   'observed_at': vendor_observed},
+        'limits': {'min_net': min_net, 'min_ratio': min_ratio,
+                   'max_age_minutes': MAX_CACHE_AGE_MIN},
+        'sources': snap['sources'],
+    }
+
+
 def main():
     ap = argparse.ArgumentParser(description=(__doc__ or "wow_vendor_watch").splitlines()[0])
     ah_settings.add_arguments(ap)
@@ -227,11 +257,9 @@ def main():
             snap = ah_contract.read(cfg, now=args.now,
                                     max_age_minutes=MAX_CACHE_AGE_MIN,
                                     with_offers=True)
-            vendors, vendor_age, vendor_source, vendor_observed = \
-                vendor_prices(vendor_file, now=snap['freshness']['now'])
-            names, sources = vendor_sources(ah_settings.kb_db())
-            rows = scan_rows(snap.offers, vendors, sources, names, cut,
-                             args.min_net, args.min_ratio)
+            document = build_document(cfg, snap, vendor_file, args.min_net,
+                                      args.min_ratio,
+                                      now=snap['freshness']['now'])
         except ah_settings.Refusal as exc:
             print(json.dumps({'ok': False, 'refused': exc.code,
                               'detail': exc.detail}, indent=2))
@@ -239,19 +267,6 @@ def main():
         except Exception as exc:  # noqa: BLE001 - operational, never a traceback to a page
             print(f'Vendor watch failed: {type(exc).__name__}: {exc}', file=sys.stderr)
             return 1
-        document = {
-            'schema': SCHEMA, 'ok': True,
-            'rows': rows,
-            'freshness': snap['freshness'],
-            'market': snap['market'],
-            'scope': snap['scope'],
-            'cut': cut, 'market_key': ah_settings.market_key(cfg),
-            'vendor': {'source': vendor_source, 'age': vendor_age,
-                       'observed_at': vendor_observed},
-            'limits': {'min_net': args.min_net, 'min_ratio': args.min_ratio,
-                       'max_age_minutes': MAX_CACHE_AGE_MIN},
-            'sources': snap['sources'],
-        }
         print(json.dumps(document, indent=2, sort_keys=True, default=str))
         return 0
 

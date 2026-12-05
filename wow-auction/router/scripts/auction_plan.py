@@ -44,6 +44,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
+import absent
 import ah_contract
 import ah_money
 import ah_settings
@@ -286,6 +287,16 @@ def plan(cfg, snap, kb_path=None, allow_cooldown=False, ledger="shared"):
         con.close()
 
     known = snap.known
+    if snap.known_state != "recorded":
+        # Every recipe would count as unknown, and "no known recipe is priced"
+        # would be this engine asserting a fact about the character that the
+        # cache never answered. Refuse by name instead of planning a guess.
+        raise ah_settings.Refusal(
+            "known_recipes_not_recorded",
+            f"the profession cache for {cfg['player']['character']} carries no "
+            f"known_recipe entries, so this plan cannot tell a recipe the "
+            f"character can craft from one it cannot; re-run "
+            f"wow_ah_sync.py --character {cfg['player']['character']}")
     budget = int(cfg["budget_copper"])
     cut = cfg["market"]["cut"]
 
@@ -489,6 +500,10 @@ def plan(cfg, snap, kb_path=None, allow_cooldown=False, ledger="shared"):
         "profit_per_gold": round((revenue - spent) / (spent / 10000), 4) if spent else None,
         "stopped_at_step_limit": steps >= MAX_STEPS,
     }
+    if not spent:
+        # A return on nothing spent is not zero percent: there is no ratio.
+        absent.null(totals, "roi", "not_applicable")
+        absent.null(totals, "profit_per_gold", "not_applicable")
 
     report = {
         "ok": True,
@@ -804,6 +819,16 @@ def self_test():
         forgetful_cache = ah_contract.build_fixture(forgetful, tmp / "forgetful.db")
         check("indexed recipes the character knows none of refuse no_known_recipes",
               refusal("no_known_recipes", lambda: run(both, forgetful_cache)))
+
+        unrecorded = json.loads(json.dumps(doc))
+        for group in unrecorded["players"]["canary-player"]["payload"]["primaries"]:
+            for tier in group["tiers"]:
+                tier.pop("known_recipes", None)
+        unrecorded_cache = ah_contract.build_fixture(
+            unrecorded, tmp / "unrecorded.db")
+        check("a cache that never listed known recipes refuses by name",
+              refusal("known_recipes_not_recorded",
+                      lambda: run(both, unrecorded_cache)))
 
         other_realm = ah_settings.resolve(
             settings_path=ah_settings.CANARY_SETTINGS,
