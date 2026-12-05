@@ -589,10 +589,16 @@ def main(argv=None):
               all(token in recipe for token in
                   ("auction_report.py", "auction_stress.py", REPORT_SCHEMA)))
         changelog = CHANGELOG.read_text(encoding="utf-8") if CHANGELOG.is_file() else ""
-        unreleased = (changelog.split("## [Unreleased]", 1)[1].split("\n## ", 1)[0]
-                      if "## [Unreleased]" in changelog else "")
-        check("CHANGELOG [Unreleased] names the report and the suite",
-              "auction_report.py" in unreleased and "auction_stress.py" in unreleased)
+        # The two newest sections: [Unreleased] and the release under it. While a
+        # change is pending the description sits in [Unreleased]; a release cut
+        # moves it under the version heading and leaves [Unreleased] empty, so
+        # reading only the first section would fail on a tree where the entry is
+        # present and shipped. Deleting the entry still fails both.
+        newest = re.findall(r"^## \[[^\]]+\][^\n]*\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)[:2]
+        documented = any("auction_report.py" in section and "auction_stress.py" in section
+                         for section in newest)
+        check("CHANGELOG names the report and the suite (newest section)",
+              documented)
 
         if args.keep:
             print(f"\nfixtures kept under {tmp}")
