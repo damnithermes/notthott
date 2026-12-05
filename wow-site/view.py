@@ -727,6 +727,15 @@ def _provenance_note(label, entry):
             f"dataset and are read from it on each rebuild.")
 
 
+def _has_quest_category(entries):
+    """True when a "Rewarded by" group has a sort word that is not a place.
+
+    The Category column appears only where it carries something: a section whose
+    reward rows all sit in real areas keeps the four columns it always had.
+    """
+    return any(entry.get("category") for entry in entries)
+
+
 def _source_rows(kind, entries):
     rows = []
     for entry in entries:
@@ -746,8 +755,16 @@ def _source_rows(kind, entries):
             rows.append([_cell(entry.get("name")), _cell(entry.get("zone")),
                          _cell(entry.get("extra"))])
         elif kind == "quest":
-            rows.append([_cell(entry.get("name")), _cell(entry.get("min_level")),
-                         _cell(entry.get("extra")), _cell(entry.get("zone"))])
+            # `zone` on a reward row is the quest's QuestSort, and on 619 live
+            # rows that is a category ("Seasonal", "Warrior"), not a where. The
+            # row's `place` is the quest's own turn-in area, so the word under
+            # "Zone" is always a zone of this build; a row whose sort is a
+            # category carries it in the section's own Category column.
+            row = [_cell(entry.get("name")), _cell(entry.get("min_level")),
+                   _cell(entry.get("extra")), _cell(entry.get("place"))]
+            if _has_quest_category(entries):
+                row.append(_cell(entry.get("category")))
+            rows.append(row)
         elif kind == "crafted":
             rows.append([_cell(entry.get("name")), _cell(entry.get("min_level")),
                          _cell(entry.get("extra"))])
@@ -1224,11 +1241,17 @@ def item_page(document):
             group = groups.get(label)
             if not group:
                 continue
+            columns = list(columns)
+            # A "Rewarded by" row's zone is the quest's QuestSort. Where any of
+            # them is a category rather than a place, the section carries it in
+            # its own column instead of under the word Zone.
+            if kind == "quest" and _has_quest_category(group):
+                columns.append("Category")
             blocks.append({
                 "kind": "section",
                 "title": (f"{heading} ({len(group)})" if not label
                           else f"{heading} ({len(group)}) · {label}"),
-                "columns": list(columns),
+                "columns": columns,
                 "rows": _source_rows(kind, group),
                 # A pinned-dataset group is its own source; the KB's rows keep
                 # the page default. The label is the section title's own suffix.
@@ -1497,7 +1520,12 @@ def quest_page(document):
     subhead = " · ".join(part for part in (
         f"Level {core['quest_level']}" if core.get("quest_level") else "",
         f"requires {core['required_level']}" if core.get("required_level") else "",
-        core.get("zone") or "",
+        # The place, not the QuestSort word that sat here: `zone` holds a
+        # category ("Legendary", "Warlock") on 983 live quests, and a category
+        # read as a where is the defect this line used to be. `place` comes from
+        # the map tables' own list; the category keeps its own label.
+        core.get("place") or "",
+        f"Category: {core['category']}" if core.get("category") else "",
         core.get("faction") or "",
         "Repeatable" if detail.get("repeatable") else "",
     ) if part)

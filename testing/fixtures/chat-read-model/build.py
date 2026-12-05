@@ -28,7 +28,14 @@ CREATE TABLE r_npcs(id INTEGER PRIMARY KEY,name TEXT,zone TEXT,faction TEXT,
       source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT);
 CREATE TABLE r_quests(id INTEGER PRIMARY KEY,name TEXT,quest_level INTEGER,
       required_level INTEGER,faction TEXT,zone TEXT,start_npc TEXT,end_npc TEXT,
-      wowhead TEXT,source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT);
+      wowhead TEXT,source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT,
+      start_where TEXT,end_where TEXT);
+-- The map tables' area names, as the live builder copies them: the list a
+-- renderer asks before it calls a value a zone. `zone` on a quest is a
+-- QuestSort (an area name for most, a category for 983 live rows), so the two
+-- are not the same question.
+CREATE TABLE r_zones(area_id INTEGER PRIMARY KEY,name TEXT NOT NULL,
+      parent_area_id INTEGER,continent_id INTEGER,built_at TEXT);
 CREATE TABLE r_spells(id INTEGER PRIMARY KEY, name TEXT, subtext TEXT,
       category_name TEXT, built_at TEXT);
 CREATE TABLE r_sets(id INTEGER PRIMARY KEY, name TEXT, profession TEXT,
@@ -58,7 +65,8 @@ CREATE VIEW v_items AS SELECT id,name,item_class,quality,sell_price_copper,
 CREATE VIEW v_npcs AS SELECT id,name,zone,faction,source_db,source_table,
       source_id,built_at FROM r_npcs;
 CREATE VIEW v_quests AS SELECT id,name,quest_level,required_level,faction,zone,
-      start_npc,end_npc,wowhead,source_db,source_table,source_id,built_at FROM r_quests;
+      start_npc,end_npc,wowhead,source_db,source_table,source_id,built_at,
+      start_where,end_where FROM r_quests;
 
 CREATE TABLE items (
         id INTEGER PRIMARY KEY, name TEXT, hidden INTEGER, junk INTEGER,
@@ -276,10 +284,14 @@ QUESTS = [
     {"id": 7787, "name": "Rise, Thunderfury!", "quest_level": 60,
      "required_level": 60, "faction": "Both", "zone": "Legendary",
      "start_npc": "the item Dormant Wind Kissed Blade",
-     "end_npc": "Highlord Demitrian", "wowhead": None, "repeatable": 0},
+     "end_npc": "Highlord Demitrian", "wowhead": None, "repeatable": 0,
+     # The live row verbatim: the QuestSort is "Legendary" and the place the
+     # page must draw is the KB's own `end_where`. `start_where` is NULL there.
+     "start_where": None, "end_where": "Silithus"},
     {"id": 100, "name": "Thunderbrew", "quest_level": 11, "required_level": 9,
      "faction": "Alliance", "zone": "Dun Morogh", "start_npc": "Nori Pridedrift",
-     "end_npc": "Nori Pridedrift", "wowhead": None, "repeatable": 0},
+     "end_npc": "Nori Pridedrift", "wowhead": None, "repeatable": 0,
+     "start_where": "Dun Morogh", "end_where": "Dun Morogh"},
     {
         # The quest page: a repeatable turn-in with counted item objectives, a
         # reputation gain, a required item and one follow-up.
@@ -287,7 +299,28 @@ QUESTS = [
         "required_level": 38, "faction": "Both", "zone": "The Barrens",
         "start_npc": "Brontus", "end_npc": "Brontus", "wowhead": None,
         "repeatable": 1,
+        # A quest whose QuestSort is an area: there is no category to draw, and
+        # the place is the same name in both columns.
+        "start_where": "The Barrens", "end_where": "The Barrens",
     },
+]
+
+# The map tables' area names the fixture pages draw, with their live ids. A
+# sample of `db2_areas`, not a second vocabulary: the page and the gate both
+# ask `r_zones` whether a string is a zone of this build.
+ZONES = [
+    ("1", "Dun Morogh", "0", "0"),
+    ("12", "Elwynn Forest", "0", "0"),
+    ("16", "Azshara", "0", "1"),
+    ("17", "The Barrens", "0", "1"),
+    ("85", "Tirisfal Glades", "0", "0"),
+    ("215", "Mulgore", "0", "1"),
+    ("331", "Ashenvale", "0", "1"),
+    ("405", "Desolace", "0", "1"),
+    ("1377", "Silithus", "0", "1"),
+    ("1519", "Stormwind City", "0", "0"),
+    ("1637", "Orgrimmar", "0", "1"),
+    ("1657", "Darnassus", "0", "1"),
 ]
 
 QUEST_OBJECTIVES = [
@@ -368,7 +401,7 @@ SOURCES = [
     # Vendor (#4001) — name NOCASE, then source id.
     (4242, "vendor", 4001, "zeta Vendor", None, None, "Orgrimmar", None, None),
     (4242, "drop", 20, "Beta Beast", 30, 30, "Desolace", "rare", None),
-    (4242, "vendor", 4000, "Alpha Vendor", None, None, "Stormwind", None, None),
+    (4242, "vendor", 4000, "Alpha Vendor", None, None, "Stormwind City", None, None),
     (4242, "drop", 10, "Zeta Warden", 28, 28, "Ashenvale", "elite", 9.5),
     (4242, "vendor", 3999, "alpha vendor", None, None, "Darnassus", None, None),
     (4242, "drop", 30, "alpha beast", 26, 26, "The Barrens", "rare", 2.0),
@@ -546,11 +579,12 @@ def build(path=DB):
         _insert(conn, "npcs", NPCS)
         conn.executemany(
             "INSERT INTO quests (id, name, quest_level, required_level, faction, "
-            "zone, repeatable, start_npc, end_npc, wowhead) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "zone, repeatable, start_npc, end_npc, wowhead, start_where, end_where) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [[q["id"], q["name"], q["quest_level"], q["required_level"],
               q["faction"], q["zone"], q["repeatable"], q["start_npc"],
-              q["end_npc"], q["wowhead"]] for q in QUESTS],
+              q["end_npc"], q["wowhead"], q["start_where"], q["end_where"]]
+             for q in QUESTS],
         )
         conn.executemany(
             "INSERT INTO item_sources (item_id, kind, source_id, name, min_level, "
@@ -602,11 +636,19 @@ def build(path=DB):
         conn.executemany(
             "INSERT INTO r_quests (id, name, quest_level, required_level, faction, "
             "zone, start_npc, end_npc, wowhead, source_db, source_table, source_id, "
-            "built_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "built_at, start_where, end_where) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [[q["id"], q["name"], q["quest_level"], q["required_level"],
               q["faction"], q["zone"], q["start_npc"], q["end_npc"],
-              q["wowhead"], "wow_forever.db", "quests", q["id"], BUILT_AT]
+              q["wowhead"], "wow_forever.db", "quests", q["id"], BUILT_AT,
+              q["start_where"], q["end_where"]]
              for q in QUESTS],
+        )
+        conn.executemany(
+            "INSERT INTO r_zones (area_id, name, parent_area_id, continent_id, "
+            "built_at) VALUES (?, ?, ?, ?, ?)",
+            [[int(area_id), name, int(parent), int(continent), BUILT_AT]
+             for area_id, name, parent, continent in ZONES],
         )
         # The search's spell and set rows, mirrored from the KB tables exactly
         # as `wow_read_build.py` mirrors them: named rows only, ids cast to the

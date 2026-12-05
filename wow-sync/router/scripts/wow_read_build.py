@@ -377,10 +377,10 @@ def _load_quests(dst, src, built):
         if (start_npc and not any(start_block.get(kind)
                                   for kind in ('npc', 'object', 'item'))):
             from_db_links += 1
-        dst.execute('insert into r_quests values (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        dst.execute('insert into r_quests values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                     (quest_id, title, row.get('level'), row.get('minLevel'),
                      None, zone_name(row), start_npc, end_npc, None,
-                     'quests.json', 'quests', quest_id, built))
+                     'quests.json', 'quests', quest_id, built, None, None))
         dst.execute('insert into quests_fts(rowid,name) values (?,?)',
                     (quest_id, title))
         names[quest_id] = title
@@ -748,16 +748,62 @@ def _ensure_search_tables(dst):
                     f"name, tokenize='trigram', content='')")
 
 
+def _ensure_quest_place_columns(dst):
+    """Add the place columns to a model that predates them.
+
+    A full build recreates `r_quests` from the DDL, but `--tables quests`
+    against an older model copies that model and rewrites the group, so the two
+    columns have to be added before the copy loop writes fifteen values into a
+    thirteen-column table.
+    """
+    columns = {row[1] for row in dst.execute('PRAGMA table_info(r_quests)')}
+    for name in ('start_where', 'end_where'):
+        if name not in columns:
+            dst.execute(f'ALTER TABLE r_quests ADD COLUMN {name} TEXT')
+
+
+def _load_zones(dst, src, built):
+    """The zone vocabulary: the map tables' area names, copied once per build.
+
+    `r_quests.zone` holds a QuestSort, which is an area name for most quests and
+    a category ("Legendary", "Warlock", "Seasonal") for 983 of 4,243 rows, so a
+    renderer cannot tell a place from a category without the list. It is copied
+    rather than joined because the site reads the read model and nothing else,
+    and it is the only copy: a renderer asks this table, never a constant.
+    """
+    dst.execute('DROP TABLE IF EXISTS r_zones')
+    dst.execute('CREATE TABLE r_zones(area_id INTEGER PRIMARY KEY, name TEXT NOT NULL, '
+                'parent_area_id INTEGER, continent_id INTEGER, built_at TEXT)')
+    rows = src.execute('select area_id, name, parent_area_id, continent_id from db2_areas '
+                       'where name is not null and name <> "" order by cast(area_id as integer), '
+                       'area_id').fetchall()
+    dst.executemany('insert into r_zones values (?,?,?,?,?)',
+                    [(int(row['area_id']), row['name'], _int_or_none(row['parent_area_id']),
+                      _int_or_none(row['continent_id']), built) for row in rows
+                     if _int_or_none(row['area_id']) is not None])
+    dst.execute('CREATE INDEX ix_r_zones_name ON r_zones(name)')
+    return dst.execute('select count(*) from r_zones').fetchone()[0]
+
+
+def _int_or_none(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def _has_search_tables(conn):
     """True when a model carries the spell and set rows and their indexes.
 
     The no-op check uses this: a model whose stamps agree but which has no
     `spells_fts` is stale in exactly the way this build exists to fix, so it
-    must rebuild once rather than answer "nothing changed".
+    must rebuild once rather than answer "nothing changed". `r_zones` is here
+    for the same reason: a model built before the zone vocabulary existed
+    cannot answer which quest values are places, so it is stale by shape.
     """
     names = {row[0] for row in conn.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table'")}
-    return {'r_spells', 'r_sets', 'spells_fts', 'sets_fts'} <= names
+    return {'r_spells', 'r_sets', 'spells_fts', 'sets_fts', 'r_zones'} <= names
 
 
 def main():
@@ -821,7 +867,16 @@ def main():
     CREATE TABLE read_model_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE r_quests(id INTEGER PRIMARY KEY,name TEXT,quest_level INTEGER,
       required_level INTEGER,faction TEXT,zone TEXT,start_npc TEXT,end_npc TEXT,
-      wowhead TEXT,source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT);
+      wowhead TEXT,source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT,
+      -- The KB's own turn-in and pickup places. `zone` holds the quest's
+      -- QuestSort: an area name for most quests, a category ("Legendary",
+      -- "Warlock", "Seasonal") for 983 of 4,243 rows. The place is here.
+      start_where TEXT,end_where TEXT);
+    -- The area names this build calls zones, copied from the map tables. A
+    -- renderer asks this table before it labels a value a zone; nothing in the
+    -- site holds a second list.
+    CREATE TABLE r_zones(area_id INTEGER PRIMARY KEY,name TEXT NOT NULL,
+      parent_area_id INTEGER,continent_id INTEGER,built_at TEXT);
     CREATE TABLE r_items(id INTEGER PRIMARY KEY,name TEXT,item_class TEXT,quality INTEGER,
       sell_price_copper INTEGER,starts_quest INTEGER,wowhead TEXT,
       source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT);
@@ -852,7 +907,8 @@ def main():
     CREATE VIRTUAL TABLE spells_fts USING fts5(name, tokenize='trigram', content='');
     CREATE VIRTUAL TABLE sets_fts USING fts5(name, tokenize='trigram', content='');
     CREATE VIEW v_quests AS SELECT id,name,quest_level,required_level,faction,zone,
-      start_npc,end_npc,wowhead,source_db,source_table,source_id,built_at FROM r_quests;
+      start_npc,end_npc,wowhead,source_db,source_table,source_id,built_at,
+      start_where,end_where FROM r_quests;
     CREATE VIEW v_items AS SELECT id,name,item_class,quality,sell_price_copper,
       starts_quest,wowhead,source_db,source_table,source_id,built_at FROM r_items;
     CREATE VIEW v_npcs AS SELECT id,name,zone,faction,source_db,source_table,
@@ -865,12 +921,15 @@ def main():
         for group in sorted(groups):
             clear_group(dst, group)
     _ensure_search_tables(dst)
+    _ensure_quest_place_columns(dst)
+    zones = _load_zones(dst, src, built) if 'quests' in groups else None
     if 'quests' in groups:
       for row in src.execute('select * from quests'):
-        dst.execute('insert into r_quests values (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        dst.execute('insert into r_quests values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                     (row['id'], row['name'], row['quest_level'], row['required_level'],
                      row['faction'], row['zone'], row['start_npc'], row['end_npc'],
-                     row['wowhead'], 'wow_forever.db', 'quests', row['id'], built))
+                     row['wowhead'], 'wow_forever.db', 'quests', row['id'], built,
+                     row['start_where'], row['end_where']))
         dst.execute('insert into quests_fts(rowid,name) values (?,?)', (row['id'], row['name']))
     if 'items' in groups:
       for row in src.execute('select * from items'):
@@ -955,6 +1014,7 @@ def main():
         'rewards': dst.execute('select count(*) from r_quest_rewards').fetchone()[0],
         'spells': dst.execute('select count(*) from r_spells').fetchone()[0],
         'sets': dst.execute('select count(*) from r_sets').fetchone()[0],
+        'zones': zones or 0,
     }
     by_source = {row[0]: row[1] for row in dst.execute(
         'select source_db, count(*) from r_quests group by 1 order by 1')}
