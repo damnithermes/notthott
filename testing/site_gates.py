@@ -25,6 +25,18 @@ What this refuses:
                      both exit 0 on the committed cast.json and
                      character_looks.json, with the producer named when they
                      drift — a check nobody runs is the defect this closes
+  avatar-bake-refuses the bake refuses a member whose look names armour this
+                     client cannot draw, instead of writing a bare bust for a
+                     plate-wearing warrior: the real driver, run against a
+                     fixture slice whose forge answers "encoding key … is not in
+                     the local storage", writes no PNG, names the display id and
+                     the texture page that failed, leaves the member on the
+                     site's class-disc path, and removes a stale render an
+                     earlier run left behind; a look that names no armour is not
+                     refused on armour; and the bake's own `--verify` goes red on
+                     the planted current state — a PNG written for that member
+                     with no armour drawn — and on a refused member whose PNG is
+                     still in the cache
   comment-vocabulary a template's `requires` names a fact its page kind
                      publishes: the vocabulary is `item_facts`/`quest_facts`
                      run over a maximal page, every committed template is read
@@ -1189,6 +1201,188 @@ def case_cast_bytes(ctx):
         if carried:
             _fail("cast-bytes", f"no game data is tracked under {relative}",
                   "tracked: " + ", ".join(carried[:4]))
+
+
+# ------------------------------------------------------------ the avatar bake
+
+AVATAR_BAKE = ROOT / "wow-sync" / "router" / "scripts" / "archive_avatars.py"
+AVATAR_BAKE_FIXTURE = ROOT / "testing" / "fixtures" / "avatar-bake"
+
+
+def case_avatar_bake_refuses(ctx):
+    """The bake refuses a look whose armour the client cannot draw.
+
+    The shipped defect: the pinned client copy decrypts none of the item texture
+    pages, so every armour slot resolved to nothing, and the bake drew the body
+    and wrote the PNG anyway — 200 files of plate-wearing warriors in bare skin.
+    That is not an absence on the page, it is an assertion about a design the
+    tables never named, and it is the one thing `avatars.py` forbids.
+
+    This case runs the real driver against a committed fixture slice
+    (`testing/fixtures/avatar-bake/`) whose stand-in forge answers the client's
+    own message for the page the look names. It requires:
+
+    * no PNG written, the member listed as refused, and the report naming the
+      display id and the texture page that failed — with the client's words;
+    * a look that names no armour is *not* refused on armour; its failure, when
+      there is one, is the body page's and it says so;
+    * the site's reader answers `has()` false for the refused member, which is
+      the class-coloured disc (`comments-isolation` owns the rendered page);
+    * a stale render an earlier run left under that id is removed, so the wrong
+      asset cannot keep being served;
+    * `--verify` goes red on the planted current state (a report line saying the
+      member rendered with no armour drawn, and the PNG on disk) and on a
+      refused line whose PNG is still in the cache, and green on the bake's own
+      report.
+    """
+    fixture = AVATAR_BAKE_FIXTURE
+    armoured = fixture / "cast-armoured.json"
+    bare = fixture / "cast-bare.json"
+    for path in (AVATAR_BAKE, fixture / "forge-unreadable", fixture / "listfile.csv",
+                 armoured, bare, fixture / "tables" / "ItemDisplayInfoMaterialRes.csv",
+                 fixture / "tables" / "TextureFileData.csv"):
+        if not path.is_file():
+            _fail("avatar-bake-refuses", f"{_display(path)} is part of this case",
+                  "the file the case must read is missing")
+
+    def bake(cast, root):
+        """The real driver on the fixture slice; (exit code, its JSON, report)."""
+        env = dict(os.environ, FORGE=str(fixture / "forge-unreadable"),
+                   LISTFILE=str(fixture / "listfile.csv"),
+                   WOW_CLIENT=str(root), DEFS="")
+        done = subprocess.run(
+            [sys.executable, str(AVATAR_BAKE), "--cast", str(cast),
+             "--tables", str(fixture / "tables"), "--raw", str(Path(root) / "raw"),
+             "--renders", str(Path(root) / "renders"),
+             "--report", str(Path(root) / "report.json"), "--sizes", "44", "88"],
+            cwd=ROOT, capture_output=True, text=True, env=env)
+        output = (done.stdout + done.stderr).strip()
+        try:
+            summary = json.loads(done.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            _fail("avatar-bake-refuses", f"the driver run on {_display(cast)} prints a summary",
+                  f"exit {done.returncode}: {output[:600]}")
+        return done.returncode, summary, output
+
+    def verify(report, cast, renders):
+        done = subprocess.run(
+            [sys.executable, str(AVATAR_BAKE), "--verify", "--cast", str(cast),
+             "--renders", str(renders), "--report", str(report)],
+            cwd=ROOT, capture_output=True, text=True)
+        return done.returncode, (done.stdout + done.stderr).strip()
+
+    with tempfile.TemporaryDirectory(prefix="site-gates-bake-") as tmp:
+        root = Path(tmp)
+        renders = root / "renders"
+        report = root / "report.json"
+
+        # The planted situation: a chest piece the tables name and the client
+        # cannot decrypt. No PNG, a refused line, the dependency named.
+        code, summary, output = bake(armoured, root)
+        if code != 0:
+            _fail("avatar-bake-refuses",
+                  "a refusal is the honest outcome and the run exits 0",
+                  f"exit {code}: {output[:600]}")
+        written = sorted(renders.glob("*.png"))
+        if written:
+            _fail("avatar-bake-refuses", "no PNG is written for a refused member",
+                  "wrote " + ", ".join(png.name for png in written))
+        if "plated" not in (summary.get("refused") or {}):
+            _fail("avatar-bake-refuses",
+                  "the member whose armour cannot resolve is reported as refused",
+                  f"refused={summary.get('refused')!r} summary={output[:400]}")
+        document = json.loads(report.read_text(encoding="utf-8"))
+        line = next((one for one in document.get("members") or []
+                     if one.get("id") == "plated"), None)
+        if not line or line.get("state") != "refused":
+            _fail("avatar-bake-refuses",
+                  "the report carries the refused member", repr(line))
+        detail = (line.get("armour_missing") or {}).get("chest") or {}
+        if detail.get("display") != 3278:
+            _fail("avatar-bake-refuses", "the report names the display id",
+                  f"chest={detail!r}")
+        if detail.get("textures") != [148822]:
+            _fail("avatar-bake-refuses", "the report names the texture page that failed",
+                  f"textures={detail.get('textures')!r}")
+        if "not in the local storage" not in (detail.get("why") or ""):
+            _fail("avatar-bake-refuses",
+                  "the report quotes the client's own reason for the missing page",
+                  f"why={detail.get('why')!r}")
+
+        # A look the tables say has no chest piece is not an armour refusal: the
+        # distinction is "the tables say no armour" against "the tables say a
+        # chest piece and we could not draw it".
+        bare_root = root / "bare-run"
+        bare_root.mkdir()
+        code, summary, output = bake(bare, bare_root)
+        bare_document = json.loads((bare_root / "report.json").read_text(encoding="utf-8"))
+        bare_line = (bare_document.get("members") or [{}])[0]
+        if bare_line.get("state") == "refused":
+            _fail("avatar-bake-refuses",
+                  "a look that names no armour is not refused on armour",
+                  f"{bare_line!r}")
+        if "plated" in (summary.get("refused") or {}):
+            _fail("avatar-bake-refuses",
+                  "the bare run refuses nobody for armour", output[:400])
+
+        # The site answers `has()` false, so the commenter draws the class disc
+        # instead of a wrong asset — the cold-cache branch, not an error state.
+        import avatars  # noqa: E402  (the module under test, from `module_dir`)
+        with _env(NOTTHOTT_AVATARS=str(renders)):
+            if avatars.has("plated"):
+                _fail("avatar-bake-refuses",
+                      "the site holds no render for the refused member",
+                      "has() answered true for a member nothing was drawn for")
+            (renders / "plated.png").write_bytes(b"\x89PNG\r\n\x1a\n not a real bust")
+            if not avatars.has("plated"):
+                _fail("avatar-bake-refuses",
+                      "a PNG in the cache is what the site serves",
+                      "has() answered false for a file that is there")
+
+        # A stale render from an earlier bake is removed: the refusal has to
+        # take the old asset out of the cache, or the site keeps serving it.
+        (renders / "plated@2x.png").write_bytes(b"\x89PNG\r\n\x1a\n not a real bust")
+        code, summary, output = bake(armoured, root)
+        if (renders / "plated.png").is_file() or (renders / "plated@2x.png").is_file():
+            _fail("avatar-bake-refuses",
+                  "a refused member's earlier renders are removed from the cache",
+                  "still on disk: " + ", ".join(p.name for p in renders.glob("plated*.png")))
+        if sorted(summary.get("removed") or []) != ["plated.png", "plated@2x.png"]:
+            _fail("avatar-bake-refuses", "the run reports the names it removed",
+                  f"removed={summary.get('removed')!r}")
+
+        # The bake's own record, re-read: green.
+        code, output = verify(report, armoured, renders)
+        if code != 0:
+            _fail("avatar-bake-refuses", "the bake's own report verifies",
+                  f"exit {code}: {output[:600]}")
+
+        # The planted current state: the report says the member rendered, the
+        # PNGs are on disk, and the render drew none of the armour the look
+        # names. This is the 200 files, in miniature.
+        (renders / "plated.png").write_bytes(b"\x89PNG\r\n\x1a\n not a real bust")
+        (renders / "plated@2x.png").write_bytes(b"\x89PNG\r\n\x1a\n not a real bust")
+        planted = {"cast": document.get("cast"), "sizes": [44, 88],
+                   "selected": ["plated"],
+                   "members": [{"id": "plated", "state": "rendered",
+                                "files": ["plated.png", "plated@2x.png"], "armour": {}}]}
+        (root / "planted.json").write_text(json.dumps(planted), encoding="utf-8")
+        code, output = verify(root / "planted.json", armoured, renders)
+        if code == 0:
+            _fail("avatar-bake-refuses",
+                  "--verify goes red on a PNG written for an armour-wearing member",
+                  "exit 0 with the planted report")
+        if "armour did not resolve" not in output or "plated" not in output:
+            _fail("avatar-bake-refuses",
+                  "--verify says which member was drawn without its armour",
+                  output[:600])
+
+        # And the other direction: the honest report, but the PNG is back.
+        code, output = verify(report, armoured, renders)
+        if code == 0 or "would be served" not in output:
+            _fail("avatar-bake-refuses",
+                  "--verify goes red when a refused member's PNG is in the cache",
+                  f"exit {code}: {output[:600]}")
 
 
 # A maximal page per kind: every fact a producer can put on the page is present,
@@ -9052,6 +9246,7 @@ CASES = (
     ("comments-isolation", case_comments_isolation),
     ("commenter-provenance", case_commenter_provenance),
     ("cast-bytes", case_cast_bytes),
+    ("avatar-bake-refuses", case_avatar_bake_refuses),
     ("comment-vocabulary", case_comment_vocabulary),
     ("comments-world", case_comments_world),
     ("item-sources", case_item_sources),

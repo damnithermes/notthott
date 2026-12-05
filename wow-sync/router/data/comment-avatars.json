@@ -1,0 +1,5803 @@
+{
+ "cast": "wow-site/data/comments/cast.json",
+ "sizes": [
+  44,
+  88
+ ],
+ "selected": [
+  "marlow",
+  "tusk",
+  "alenya",
+  "sephra",
+  "brannick",
+  "fen",
+  "nyx",
+  "korrin",
+  "rilla",
+  "durn",
+  "pim",
+  "zugra",
+  "torvald",
+  "cordelia",
+  "sable",
+  "halvor",
+  "grimmar",
+  "harwin",
+  "thokk",
+  "elspeth",
+  "wren",
+  "dannel",
+  "rook",
+  "bront",
+  "cassia",
+  "karn",
+  "tazra",
+  "ivo",
+  "bram",
+  "lorna",
+  "nell",
+  "tamsin",
+  "osric",
+  "rhaza",
+  "mahra",
+  "tahu",
+  "aldous",
+  "ogg",
+  "zekkal",
+  "grull",
+  "wuntu",
+  "rowan",
+  "targa",
+  "silas",
+  "kazrak",
+  "milo",
+  "jinna",
+  "verity",
+  "ahnka",
+  "quincy",
+  "corin",
+  "mogra",
+  "greta",
+  "jasper",
+  "koru",
+  "jindu",
+  "edda",
+  "petra",
+  "magnus",
+  "odo",
+  "ada",
+  "urza",
+  "sekki",
+  "durok",
+  "hester",
+  "mani",
+  "leda",
+  "perrin",
+  "ulric",
+  "walter",
+  "bertram",
+  "rastak",
+  "doran",
+  "ewan",
+  "nora",
+  "rosa",
+  "volni",
+  "sorrel",
+  "zugg",
+  "thea",
+  "vesta",
+  "zulmar",
+  "yara",
+  "hurl",
+  "etu",
+  "hakkan",
+  "molg",
+  "gideon",
+  "hollis",
+  "nark",
+  "wapha",
+  "cicely",
+  "imre",
+  "jory",
+  "urthak",
+  "lachlan",
+  "tahka",
+  "kaya",
+  "freya",
+  "maren"
+ ],
+ "members": [
+  {
+   "id": "marlow",
+   "state": "refused",
+   "why": "marlow: the look names armour this client cannot draw — chest (display 13181), feet (display 4493), legs (display 15766)",
+   "armour_missing": {
+    "chest": {
+     "display": 13181,
+     "item": 1810,
+     "name": "Tough Leather Armor",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151435,
+      160528,
+      163194
+     ],
+     "why": "forge gamedata: fileDataID 151435: encoding key b54c9bfd199656bfcb50f89e01002bdf is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 15766,
+     "item": 4832,
+     "name": "Mystic Sarong",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      156996,
+      159675
+     ],
+     "why": "forge gamedata: fileDataID 156996: encoding key 81e092246adbdae6452d3dce680673c7 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 4493,
+     "item": 4195,
+     "name": "Feathered Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153116,
+      155756
+     ],
+     "why": "forge gamedata: fileDataID 153116: encoding key 19429ba7681aad8e4d3e68deb6eaa977 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "tusk",
+   "state": "refused",
+   "why": "tusk: the look names armour this client cannot draw — chest (display 3278), feet (display 23354), legs (display 8160)",
+   "armour_missing": {
+    "chest": {
+     "display": 3278,
+     "item": 3807,
+     "name": "Hardened Leather Tunic",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      160546,
+      160547,
+      163211,
+      163212
+     ],
+     "why": "forge gamedata: fileDataID 160546: encoding key 81d975231ead9dda2d119b2e2079736a is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 8160,
+     "item": 5963,
+     "name": "Barbaric Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155367,
+      157959
+     ],
+     "why": "forge gamedata: fileDataID 155367: encoding key df255e1f89c339d9425524a9c05e8995 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 23354,
+     "item": 20157,
+     "name": "Defiler's Chain Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153195,
+      155927
+     ],
+     "why": "forge gamedata: fileDataID 153195: encoding key c0ca98f4591a0c0678e5fdc38842916e is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "alenya",
+   "state": "refused",
+   "why": "alenya: the look names armour this client cannot draw — chest (display 3843), feet (display 3827), legs (display 3844)",
+   "armour_missing": {
+    "chest": {
+     "display": 3843,
+     "item": 3547,
+     "name": "White Leather D03 Breastplate",
+     "sections": [
+      0,
+      1,
+      3,
+      4
+     ],
+     "textures": [
+      149194,
+      151511,
+      160642,
+      163309
+     ],
+     "why": "forge gamedata: fileDataID 149194: encoding key 3002ff7c2f53e25c69d3b09a894c82de is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 3844,
+     "item": 3548,
+     "name": "Unused White Leather D03 Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155254,
+      157844
+     ],
+     "why": "forge gamedata: fileDataID 155254: encoding key 2f392899b731771166ad232cb7e9821a is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 3827,
+     "item": 3533,
+     "name": "Red Leather C03 Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152852,
+      155213
+     ],
+     "why": "forge gamedata: fileDataID 152852: encoding key ae62785cc26175221954d9d740b84676 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "sephra",
+   "state": "refused",
+   "why": "sephra: the look names armour this client cannot draw — chest (display 9511), feet (display 4487), legs (display 5441)",
+   "armour_missing": {
+    "chest": {
+     "display": 9511,
+     "item": 4243,
+     "name": "Fine Leather Tunic",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151412,
+      160482,
+      160483,
+      163148,
+      163149
+     ],
+     "why": "forge gamedata: fileDataID 151412: encoding key f4eb5b475e2e0db3cf7cafb16a714729 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 5441,
+     "item": 845,
+     "name": "Tanned Leather Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155033,
+      157640
+     ],
+     "why": "forge gamedata: fileDataID 155033: encoding key d5a89d06bd09b035582f0b68d9e7c4b1 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 4487,
+     "item": 4789,
+     "name": "Stable Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152788,
+      155077
+     ],
+     "why": "forge gamedata: fileDataID 152788: encoding key 6c0d611f2bab24bbfd78164d5c56bb00 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "brannick",
+   "state": "refused",
+   "why": "brannick: the look names armour this client cannot draw — feet (display 10295), legs (display 2185), robe (display 17123)",
+   "armour_missing": {
+    "robe": {
+     "display": 17123,
+     "item": 6241,
+     "name": "White Linen Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150571,
+      152248,
+      156665,
+      159266,
+      161885,
+      161886,
+      164570,
+      164571
+     ],
+     "why": "forge gamedata: fileDataID 150571: encoding key fe0b085795075e8cf0fe4e3c9b6a45ce is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 2185,
+     "item": 794,
+     "name": "Knitted Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154741,
+      154742,
+      157360,
+      157361,
+      157362
+     ],
+     "why": "forge gamedata: fileDataID 154741: encoding key dc02b5f1bc2a9bceefd0be1bb6cd6a41 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 10295,
+     "item": 792,
+     "name": "Knitted Sandals",
+     "sections": [
+      7
+     ],
+     "textures": [
+      153529
+     ],
+     "why": "forge gamedata: fileDataID 153529: encoding key da363a5233aa5a05ea2beed2b2c08dc6 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "fen",
+   "state": "refused",
+   "why": "fen: the look names armour this client cannot draw — chest (display 5655), feet (display 4493), legs (display 5605)",
+   "armour_missing": {
+    "chest": {
+     "display": 5655,
+     "item": 2314,
+     "name": "Toughened Leather Armor",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151438,
+      160531,
+      163197
+     ],
+     "why": "forge gamedata: fileDataID 151438: encoding key 5d5844e6241e1a297c156cbaf5dc2c18 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 5605,
+     "item": 1800,
+     "name": "Rawhide Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155039,
+      157649
+     ],
+     "why": "forge gamedata: fileDataID 155039: encoding key e845c3370bca3d6add5d2b86dfc5cbc8 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 4493,
+     "item": 4195,
+     "name": "Feathered Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153116,
+      155756
+     ],
+     "why": "forge gamedata: fileDataID 153116: encoding key 19429ba7681aad8e4d3e68deb6eaa977 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "nyx",
+   "state": "refused",
+   "why": "nyx: the look names armour this client cannot draw — feet (display 15621), legs (display 1883), robe (display 16655)",
+   "armour_missing": {
+    "robe": {
+     "display": 16655,
+     "item": 3328,
+     "name": "Spider Web Robe",
+     "sections": [
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      156666,
+      159269,
+      161887,
+      161888,
+      164572,
+      164573
+     ],
+     "why": "forge gamedata: fileDataID 156666: encoding key 35ea33b01b56f2455ff5fa7c0c2c23df is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 1883,
+     "item": 4343,
+     "name": "Brown Linen Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154750,
+      154751,
+      154752,
+      157366,
+      157367,
+      157368
+     ],
+     "why": "forge gamedata: fileDataID 154750: encoding key c72e6df8f80f80e3a9dfff919a34549a is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 15621,
+     "item": 10046,
+     "name": "Simple Linen Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152646,
+      152647,
+      154739,
+      154740
+     ],
+     "why": "forge gamedata: fileDataID 152646: encoding key 75b4745caade8d5788778639f289c0db is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "korrin",
+   "state": "refused",
+   "why": "korrin: the look names armour this client cannot draw — feet (display 715269), legs (display 2308), robe (display 16614)",
+   "armour_missing": {
+    "robe": {
+     "display": 16614,
+     "item": 2614,
+     "name": "Robe of Apprenticeship",
+     "sections": [
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      156668,
+      159275,
+      161891,
+      161892,
+      164576,
+      164577
+     ],
+     "why": "forge gamedata: fileDataID 156668: encoding key 1ba4cc5683f22de55c959688ae25a21d is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 2308,
+     "item": 201,
+     "name": "Thick Cloth Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154826,
+      157440
+     ],
+     "why": "forge gamedata: fileDataID 154826: encoding key dfd9234213ca1a4deef34fed4a896a7e is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 715269,
+     "item": 253893,
+     "name": "Flame Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152656,
+      152657,
+      154762,
+      154763
+     ],
+     "why": "forge gamedata: fileDataID 152656: encoding key 8bf9deb37a582c58b4f38123d5431ba8 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "rilla",
+   "state": "refused",
+   "why": "rilla: the look names armour this client cannot draw — chest (display 8359), feet (display 23354), legs (display 6183)",
+   "armour_missing": {
+    "chest": {
+     "display": 8359,
+     "item": 4255,
+     "name": "Green Leather Armor",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151458,
+      151459,
+      160560,
+      160561,
+      163225,
+      163226
+     ],
+     "why": "forge gamedata: fileDataID 151458: encoding key 2b293675206749e003db94df3eef5773 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 6183,
+     "item": 4830,
+     "name": "Saber Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155375,
+      157967
+     ],
+     "why": "forge gamedata: fileDataID 155375: encoding key 5f5f708099afff96f0256191341e46f8 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 23354,
+     "item": 20157,
+     "name": "Defiler's Chain Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153195,
+      155927
+     ],
+     "why": "forge gamedata: fileDataID 153195: encoding key c0ca98f4591a0c0678e5fdc38842916e is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "durn",
+   "state": "refused",
+   "why": "durn: the look names armour this client cannot draw — feet (display 15621), legs (display 1883), robe (display 10465)",
+   "armour_missing": {
+    "robe": {
+     "display": 10465,
+     "item": 6238,
+     "name": "Brown Linen Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150563,
+      152240,
+      156657,
+      159243,
+      161869,
+      161870,
+      164554,
+      164555
+     ],
+     "why": "forge gamedata: fileDataID 150563: encoding key 8e82fa6680e4823673dfffc7d602f658 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 1883,
+     "item": 4343,
+     "name": "Brown Linen Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154750,
+      154751,
+      154752,
+      157366,
+      157367,
+      157368
+     ],
+     "why": "forge gamedata: fileDataID 154750: encoding key c72e6df8f80f80e3a9dfff919a34549a is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 15621,
+     "item": 10046,
+     "name": "Simple Linen Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152646,
+      152647,
+      154739,
+      154740
+     ],
+     "why": "forge gamedata: fileDataID 152646: encoding key 75b4745caade8d5788778639f289c0db is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "pim",
+   "state": "refused",
+   "why": "pim: the look names armour this client cannot draw — feet (display 16045), legs (display 6050), robe (display 9943)",
+   "armour_missing": {
+    "robe": {
+     "display": 9943,
+     "item": 6098,
+     "name": "Neophyte's Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150577,
+      152254,
+      156671,
+      159284,
+      161897,
+      161898,
+      164582,
+      164583
+     ],
+     "why": "forge gamedata: fileDataID 150577: encoding key f136aaa40a42db69a947604eb3dceac3 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 6050,
+     "item": 39,
+     "name": "Recruit's Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155103,
+      155104,
+      157712,
+      157713
+     ],
+     "why": "forge gamedata: fileDataID 155103: encoding key 2d6960ccc7545aef799061dcd78682db is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 16045,
+     "item": 2117,
+     "name": "Thin Cloth Shoes",
+     "sections": [
+      7
+     ],
+     "textures": [
+      152656,
+      152657
+     ],
+     "why": "forge gamedata: fileDataID 152656: encoding key 8bf9deb37a582c58b4f38123d5431ba8 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "zugra",
+   "state": "refused",
+   "why": "zugra: the look names armour this client cannot draw — chest (display 16871), legs (display 18452)",
+   "armour_missing": {
+    "chest": {
+     "display": 16871,
+     "item": 2370,
+     "name": "Battered Leather Harness",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151568,
+      160733,
+      160734,
+      163401,
+      163402
+     ],
+     "why": "forge gamedata: fileDataID 151568: encoding key 2e546672b092ad08278c74240faada0c is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 18452,
+     "item": 2372,
+     "name": "Battered Leather Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155356,
+      157948
+     ],
+     "why": "forge gamedata: fileDataID 155356: encoding key 84cb1cb816f3f15bc0a02107701ac17d is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "torvald",
+   "state": "refused",
+   "why": "torvald: the look names armour this client cannot draw — chest (display 714404), feet (display 4493), legs (display 714555)",
+   "armour_missing": {
+    "chest": {
+     "display": 714404,
+     "item": 252450,
+     "name": "Defender's Leather Tunic",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      160560,
+      160561,
+      163225,
+      163226
+     ],
+     "why": "forge gamedata: fileDataID 160560: encoding key 8a7554b0412b493f7881efefc0fe5018 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 714555,
+     "item": 252446,
+     "name": "Totemic Leather Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155037,
+      157646
+     ],
+     "why": "forge gamedata: fileDataID 155037: encoding key 0f0037b652f652c90eca310dd8b8c71c is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 4493,
+     "item": 4195,
+     "name": "Feathered Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153116,
+      155756
+     ],
+     "why": "forge gamedata: fileDataID 153116: encoding key 19429ba7681aad8e4d3e68deb6eaa977 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "cordelia",
+   "state": "refused",
+   "why": "cordelia: the look names armour this client cannot draw — chest (display 11487), feet (display 4487), legs (display 704)",
+   "armour_missing": {
+    "chest": {
+     "display": 11487,
+     "item": 6709,
+     "name": "Moonglow Vest",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151557,
+      160711,
+      160712,
+      163379,
+      163380
+     ],
+     "why": "forge gamedata: fileDataID 151557: encoding key ffe2553da1515be4566de9de461a59c4 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 704,
+     "item": 1792,
+     "name": "Patched Leather Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155029,
+      157634
+     ],
+     "why": "forge gamedata: fileDataID 155029: encoding key fef963418d9d6763a2bb8cc1c11ccc5a is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 4487,
+     "item": 4789,
+     "name": "Stable Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152788,
+      155077
+     ],
+     "why": "forge gamedata: fileDataID 152788: encoding key 6c0d611f2bab24bbfd78164d5c56bb00 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "sable",
+   "state": "refused",
+   "why": "sable: the look names armour this client cannot draw — feet (display 7949), legs (display 2185), robe (display 10465)",
+   "armour_missing": {
+    "robe": {
+     "display": 10465,
+     "item": 6238,
+     "name": "Brown Linen Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150563,
+      152240,
+      156657,
+      159243,
+      161869,
+      161870,
+      164554,
+      164555
+     ],
+     "why": "forge gamedata: fileDataID 150563: encoding key 8e82fa6680e4823673dfffc7d602f658 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 2185,
+     "item": 794,
+     "name": "Knitted Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154741,
+      154742,
+      157360,
+      157361,
+      157362
+     ],
+     "why": "forge gamedata: fileDataID 154741: encoding key dc02b5f1bc2a9bceefd0be1bb6cd6a41 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 7949,
+     "item": 2367,
+     "name": "Woven Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152727,
+      154956
+     ],
+     "why": "forge gamedata: fileDataID 152727: encoding key bcf0647eb6b17fb6c41afcf16db4c1f3 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "halvor",
+   "state": "refused",
+   "why": "halvor: the look names armour this client cannot draw — chest (display 12372), feet (display 32641), legs (display 5469)",
+   "armour_missing": {
+    "chest": {
+     "display": 12372,
+     "item": 6526,
+     "name": "Battle Harness",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      160742,
+      163413,
+      163414
+     ],
+     "why": "forge gamedata: fileDataID 160742: encoding key d20ffb8e8aa1236b66ef5a8f72413060 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 5469,
+     "item": 8193,
+     "name": "Nightscape Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155188,
+      155189,
+      155190,
+      157785,
+      157786
+     ],
+     "why": "forge gamedata: fileDataID 155188: encoding key 8bf3f440b9105aa8c4d4d81823b33015 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 32641,
+     "item": 20101,
+     "name": "Highlander's Lizardhide Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152999,
+      155515
+     ],
+     "why": "forge gamedata: fileDataID 152999: encoding key 31fec45dd3640df2d8c2d00e5a4e4724 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "grimmar",
+   "state": "refused",
+   "why": "grimmar: the look names armour this client cannot draw — chest (display 12971), feet (display 23354), legs (display 3409)",
+   "armour_missing": {
+    "chest": {
+     "display": 12971,
+     "item": 6773,
+     "name": "Kolkar Marauder Chain",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151719,
+      151720,
+      160990,
+      160991,
+      163665,
+      163666
+     ],
+     "why": "forge gamedata: fileDataID 151719: encoding key 98bf3e50fc525edcdbe4e56b90536eee is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 3409,
+     "item": 7920,
+     "name": "Mithril Plate Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155743,
+      158321
+     ],
+     "why": "forge gamedata: fileDataID 155743: encoding key e8a78b9828209b1d0f5b62893f70b4c0 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 23354,
+     "item": 20200,
+     "name": "Defiler's Mail Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153195,
+      155927
+     ],
+     "why": "forge gamedata: fileDataID 153195: encoding key c0ca98f4591a0c0678e5fdc38842916e is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "harwin",
+   "state": "refused",
+   "why": "harwin: the look names armour this client cannot draw — chest (display 5558), feet (display 3713), legs (display 18452)",
+   "armour_missing": {
+    "chest": {
+     "display": 5558,
+     "item": 1425,
+     "name": "Worn Leather Vest",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151417,
+      160492,
+      160493,
+      163158,
+      163159
+     ],
+     "why": "forge gamedata: fileDataID 151417: encoding key 525c51532150a3be544b54d668d52c2c is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 18452,
+     "item": 2372,
+     "name": "Battered Leather Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155356,
+      157948
+     ],
+     "why": "forge gamedata: fileDataID 155356: encoding key 84cb1cb816f3f15bc0a02107701ac17d is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 3713,
+     "item": 2302,
+     "name": "Handstitched Leather Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152771,
+      155032
+     ],
+     "why": "forge gamedata: fileDataID 152771: encoding key 18b4162e442b93f6a8df9cdf80bdeece is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "thokk",
+   "state": "refused",
+   "why": "thokk: the look names armour this client cannot draw — feet (display 715321), legs (display 11308), robe (display 4368)",
+   "armour_missing": {
+    "robe": {
+     "display": 4368,
+     "item": 10001,
+     "name": "Black Mageweave Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150656,
+      152346,
+      156778,
+      159442,
+      162060,
+      162061,
+      164745,
+      164746
+     ],
+     "why": "forge gamedata: fileDataID 150656: encoding key 0bd3751c50e77496e3398036c4961200 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 11308,
+     "item": 10035,
+     "name": "Tuxedo Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154869,
+      157491
+     ],
+     "why": "forge gamedata: fileDataID 154869: encoding key 9908bd04686241fcbabcf27ac581adab is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 715321,
+     "item": 254003,
+     "name": "Frothing Slippers",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152697,
+      154876
+     ],
+     "why": "forge gamedata: fileDataID 152697: encoding key f7ff58a4b18ed56a57c24a2bb1d2d916 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "elspeth",
+   "state": "refused",
+   "why": "elspeth: the look names armour this client cannot draw — chest (display 10883), feet (display 9750), legs (display 5469)",
+   "armour_missing": {
+    "chest": {
+     "display": 10883,
+     "item": 5739,
+     "name": "Barbaric Harness",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      160739,
+      160740,
+      163407,
+      163408
+     ],
+     "why": "forge gamedata: fileDataID 160739: encoding key 4775f040101ea36f5365abd261d5188c is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 5469,
+     "item": 8193,
+     "name": "Nightscape Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155188,
+      155189,
+      155190,
+      157785,
+      157786
+     ],
+     "why": "forge gamedata: fileDataID 155188: encoding key 8bf3f440b9105aa8c4d4d81823b33015 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 9750,
+     "item": 7391,
+     "name": "Swift Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152827,
+      155153
+     ],
+     "why": "forge gamedata: fileDataID 152827: encoding key b9d3dbf02d9cc0d3bf979233f3244112 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "wren",
+   "state": "refused",
+   "why": "wren: the look names armour this client cannot draw — chest (display 9511), feet (display 8086)",
+   "armour_missing": {
+    "chest": {
+     "display": 9511,
+     "item": 4243,
+     "name": "Fine Leather Tunic",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151412,
+      160482,
+      160483,
+      163148,
+      163149
+     ],
+     "why": "forge gamedata: fileDataID 151412: encoding key f4eb5b475e2e0db3cf7cafb16a714729 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 8086,
+     "item": 2975,
+     "name": "Hunting Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152772,
+      155034
+     ],
+     "why": "forge gamedata: fileDataID 152772: encoding key af08d35d356d3f25240d173328941ab8 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "dannel",
+   "state": "refused",
+   "why": "dannel: the look names armour this client cannot draw — chest (display 989), feet (display 945), legs (display 5605)",
+   "armour_missing": {
+    "chest": {
+     "display": 989,
+     "item": 2141,
+     "name": "Cuirboulli Vest",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      160532,
+      163198
+     ],
+     "why": "forge gamedata: fileDataID 160532: encoding key f594d2784abb53ffff17938e181d9b5a is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 5605,
+     "item": 1800,
+     "name": "Rawhide Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155039,
+      157649
+     ],
+     "why": "forge gamedata: fileDataID 155039: encoding key e845c3370bca3d6add5d2b86dfc5cbc8 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 945,
+     "item": 1804,
+     "name": "Tough Leather Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152806,
+      155113
+     ],
+     "why": "forge gamedata: fileDataID 152806: encoding key eb075225c3ea0ba75a3f3e4f643e3ace is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "rook",
+   "state": "refused",
+   "why": "rook: the look names armour this client cannot draw — chest (display 1975), feet (display 714559), legs (display 5605)",
+   "armour_missing": {
+    "chest": {
+     "display": 1975,
+     "item": 4244,
+     "name": "Hillman's Leather Vest",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      160534,
+      163200
+     ],
+     "why": "forge gamedata: fileDataID 160534: encoding key 0df090667a43b4d9801c347044aa8093 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 5605,
+     "item": 1800,
+     "name": "Rawhide Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155039,
+      157649
+     ],
+     "why": "forge gamedata: fileDataID 155039: encoding key e845c3370bca3d6add5d2b86dfc5cbc8 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 714559,
+     "item": 252440,
+     "name": "Trapper's Leather Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152772,
+      155034
+     ],
+     "why": "forge gamedata: fileDataID 152772: encoding key af08d35d356d3f25240d173328941ab8 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "bront",
+   "state": "refused",
+   "why": "bront: the look names armour this client cannot draw — chest (display 8071), feet (display 5875), legs (display 8416)",
+   "armour_missing": {
+    "chest": {
+     "display": 8071,
+     "item": 7374,
+     "name": "Dusky Leather Armor",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151454,
+      151455,
+      160556,
+      160557,
+      163221,
+      163222
+     ],
+     "why": "forge gamedata: fileDataID 151454: encoding key 2b6b58da230ba89918bedde77b2dfd07 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 8416,
+     "item": 2465,
+     "name": "Studded Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155152,
+      157752
+     ],
+     "why": "forge gamedata: fileDataID 155152: encoding key bac81fbe0134a6a2935519a27e2cd275 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 5875,
+     "item": 274490,
+     "name": "Centaur Hoofwarmers",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152701,
+      154885
+     ],
+     "why": "forge gamedata: fileDataID 152701: encoding key 624884176a5d44beadc625db75c17626 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "cassia",
+   "state": "refused",
+   "why": "cassia: the look names armour this client cannot draw — chest (display 10883), feet (display 9750), legs (display 743319)",
+   "armour_missing": {
+    "chest": {
+     "display": 10883,
+     "item": 5739,
+     "name": "Barbaric Harness",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      160739,
+      160740,
+      163407,
+      163408
+     ],
+     "why": "forge gamedata: fileDataID 160739: encoding key 4775f040101ea36f5365abd261d5188c is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 743319,
+     "item": 277225,
+     "name": "Feathered Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155757,
+      158335
+     ],
+     "why": "forge gamedata: fileDataID 155757: encoding key 4adff60afeccd77b27d806b08188fd1d is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 9750,
+     "item": 7391,
+     "name": "Swift Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152827,
+      155153
+     ],
+     "why": "forge gamedata: fileDataID 152827: encoding key b9d3dbf02d9cc0d3bf979233f3244112 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "karn",
+   "state": "refused",
+   "why": "karn: the look names armour this client cannot draw — legs (display 16658)",
+   "armour_missing": {
+    "legs": {
+     "display": 16658,
+     "item": 1507,
+     "name": "Warped Leather Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155092,
+      155093,
+      157701,
+      157702,
+      157703
+     ],
+     "why": "forge gamedata: fileDataID 155092: encoding key 4ab71476339df4c44023a49dcd15db02 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "tazra",
+   "state": "refused",
+   "why": "tazra: the look names armour this client cannot draw — chest (display 2106), feet (display 16980), legs (display 2176)",
+   "armour_missing": {
+    "chest": {
+     "display": 2106,
+     "item": 799,
+     "name": "Rough Leather Vest",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      160471,
+      163137
+     ],
+     "why": "forge gamedata: fileDataID 160471: encoding key 766ffa2a33a51c641fe1e093c14312df is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 2176,
+     "item": 798,
+     "name": "Rough Leather Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155031,
+      157637
+     ],
+     "why": "forge gamedata: fileDataID 155031: encoding key 8c96508a6fd94ff45c534e301c4ac663 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 16980,
+     "item": 2963,
+     "name": "Burnt Leather Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152780,
+      155059
+     ],
+     "why": "forge gamedata: fileDataID 152780: encoding key 4a2c9e71ef3f0e24b9e0f9c33cec5e73 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "ivo",
+   "state": "refused",
+   "why": "ivo: the look names armour this client cannot draw — feet (display 5868), robe (display 12089)",
+   "armour_missing": {
+    "robe": {
+     "display": 12089,
+     "item": 5110,
+     "name": "Dalaran Wizard's Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150581,
+      152258,
+      156679,
+      159294,
+      162630,
+      162631,
+      165324,
+      165325
+     ],
+     "why": "forge gamedata: fileDataID 150581: encoding key 75f5813e088d655a2858553bfb35e6d9 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 5868,
+     "item": 2971,
+     "name": "Spellbinder Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152661,
+      154790
+     ],
+     "why": "forge gamedata: fileDataID 152661: encoding key fc1a60c69f2da4b2bd4d119e39afcb08 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "bram",
+   "state": "refused",
+   "why": "bram: the look names armour this client cannot draw — chest (display 11487), feet (display 3749), legs (display 3248)",
+   "armour_missing": {
+    "chest": {
+     "display": 11487,
+     "item": 6709,
+     "name": "Moonglow Vest",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151557,
+      160711,
+      160712,
+      163379,
+      163380
+     ],
+     "why": "forge gamedata: fileDataID 151557: encoding key ffe2553da1515be4566de9de461a59c4 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 3248,
+     "item": 7282,
+     "name": "Light Leather Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155045,
+      155046,
+      155047,
+      157655,
+      157656,
+      157657
+     ],
+     "why": "forge gamedata: fileDataID 155045: encoding key c0d6cf68d0d0af1e8523448c1031a7aa is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 3749,
+     "item": 4788,
+     "name": "Agile Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152776,
+      155044
+     ],
+     "why": "forge gamedata: fileDataID 152776: encoding key 48979f690eda36ff7aec269a802a279b is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "lorna",
+   "state": "refused",
+   "why": "lorna: the look names armour this client cannot draw — chest (display 3843), feet (display 744845), legs (display 3826)",
+   "armour_missing": {
+    "chest": {
+     "display": 3843,
+     "item": 3547,
+     "name": "White Leather D03 Breastplate",
+     "sections": [
+      0,
+      1,
+      3,
+      4
+     ],
+     "textures": [
+      149194,
+      151511,
+      160642,
+      163309
+     ],
+     "why": "forge gamedata: fileDataID 149194: encoding key 3002ff7c2f53e25c69d3b09a894c82de is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 3826,
+     "item": 3532,
+     "name": "Unused Red Leather C03 Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155214,
+      157813
+     ],
+     "why": "forge gamedata: fileDataID 155214: encoding key 85382c88483f6f2f7cfc1b72b62500ea is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 744845,
+     "item": 279468,
+     "name": "Monster Feet (DNT)",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152823,
+      155145
+     ],
+     "why": "forge gamedata: fileDataID 152823: encoding key 1ede7e80b7a38adc7d6ce5ff515769d7 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "nell",
+   "state": "refused",
+   "why": "nell: the look names armour this client cannot draw — chest (display 3843), feet (display 744845), legs (display 8740)",
+   "armour_missing": {
+    "chest": {
+     "display": 3843,
+     "item": 3547,
+     "name": "White Leather D03 Breastplate",
+     "sections": [
+      0,
+      1,
+      3,
+      4
+     ],
+     "textures": [
+      149194,
+      151511,
+      160642,
+      163309
+     ],
+     "why": "forge gamedata: fileDataID 149194: encoding key 3002ff7c2f53e25c69d3b09a894c82de is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 8740,
+     "item": 153,
+     "name": "Primitive Kilt",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      156956,
+      159635
+     ],
+     "why": "forge gamedata: fileDataID 156956: encoding key e909d484b540519a3848c1e93247b764 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 744845,
+     "item": 279468,
+     "name": "Monster Feet (DNT)",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152823,
+      155145
+     ],
+     "why": "forge gamedata: fileDataID 152823: encoding key 1ede7e80b7a38adc7d6ce5ff515769d7 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "tamsin",
+   "state": "refused",
+   "why": "tamsin: the look names armour this client cannot draw — chest (display 714398), feet (display 4956), legs (display 2628)",
+   "armour_missing": {
+    "chest": {
+     "display": 714398,
+     "item": 252434,
+     "name": "Defender's Leather Armor",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151458,
+      151459,
+      160560,
+      160561,
+      163225,
+      163226
+     ],
+     "why": "forge gamedata: fileDataID 151458: encoding key 2b293675206749e003db94df3eef5773 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 2628,
+     "item": 5958,
+     "name": "Fine Leather Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155052,
+      155053,
+      155054,
+      157663,
+      157664,
+      157665
+     ],
+     "why": "forge gamedata: fileDataID 155052: encoding key 06bb28d97b8dd32bc1e123e5d459aeba is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 4956,
+     "item": 2315,
+     "name": "Gray Leather Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152787,
+      155075
+     ],
+     "why": "forge gamedata: fileDataID 152787: encoding key 052c91fea59efda4ce80127d1281f0b3 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "osric",
+   "state": "refused",
+   "why": "osric: the look names armour this client cannot draw — chest (display 4151), feet (display 27829), legs (display 16103)",
+   "armour_missing": {
+    "chest": {
+     "display": 4151,
+     "item": 7930,
+     "name": "Heavy Mithril Breastplate",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      161381,
+      164061
+     ],
+     "why": "forge gamedata: fileDataID 161381: encoding key 80bacfae37b97d9823481567146ec4ed is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 16103,
+     "item": 7926,
+     "name": "Ornate Mithril Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      156140,
+      156141,
+      158730,
+      158731
+     ],
+     "why": "forge gamedata: fileDataID 156140: encoding key 212be7a09f42dff750cfd77a9deb760c is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 27829,
+     "item": 20128,
+     "name": "Highlander's Plate Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153440,
+      156497
+     ],
+     "why": "forge gamedata: fileDataID 153440: encoding key 63d9c2f9dd94d06680e86dcf29c44c54 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "rhaza",
+   "state": "refused",
+   "why": "rhaza: the look names armour this client cannot draw — chest (display 5655), feet (display 14283), legs (display 4265)",
+   "armour_missing": {
+    "chest": {
+     "display": 5655,
+     "item": 2314,
+     "name": "Toughened Leather Armor",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151438,
+      160531,
+      163197
+     ],
+     "why": "forge gamedata: fileDataID 151438: encoding key 5d5844e6241e1a297c156cbaf5dc2c18 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 4265,
+     "item": 237,
+     "name": "Cured Leather Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155118,
+      157724
+     ],
+     "why": "forge gamedata: fileDataID 155118: encoding key 19ee42e28ee6415bed3124a21425dca3 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 14283,
+     "item": 238,
+     "name": "Cured Leather Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152808,
+      155117
+     ],
+     "why": "forge gamedata: fileDataID 152808: encoding key 5e76eae7a5319024327a440e12b3d9d3 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "mahra",
+   "state": "refused",
+   "why": "mahra: the look names armour this client cannot draw — chest (display 12755), feet (display 714472), legs (display 4388)",
+   "armour_missing": {
+    "chest": {
+     "display": 12755,
+     "item": 3968,
+     "name": "Thick Leather Tunic",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      160746,
+      160747,
+      163417,
+      163418
+     ],
+     "why": "forge gamedata: fileDataID 160746: encoding key bb606f5022b10b6b05a28a411d6f7242 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 4388,
+     "item": 8212,
+     "name": "Wild Leather Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155212,
+      157809,
+      157810
+     ],
+     "why": "forge gamedata: fileDataID 155212: encoding key c49ac68363e532f5993b7e59efc5f9f4 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 714472,
+     "item": 252465,
+     "name": "Prowler's Leather Shoes",
+     "sections": [
+      7
+     ],
+     "textures": [
+      152842
+     ],
+     "why": "forge gamedata: fileDataID 152842: encoding key c86c739a8eb3b5170ab69bdea1ac7e31 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "tahu",
+   "state": "refused",
+   "why": "tahu: the look names armour this client cannot draw — chest (display 12295), feet (display 2977), legs (display 12169)",
+   "armour_missing": {
+    "chest": {
+     "display": 12295,
+     "item": 8367,
+     "name": "Dragonscale Breastplate",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151697,
+      151698,
+      160962,
+      160963,
+      163637,
+      163638
+     ],
+     "why": "forge gamedata: fileDataID 151697: encoding key e90350bf846e4a457e04c9add8c5f3f0 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 12169,
+     "item": 8185,
+     "name": "Turtle Scale Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155621,
+      158206
+     ],
+     "why": "forge gamedata: fileDataID 155621: encoding key f07922a3a2b61caf2d1ab4746a2ff774 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 2977,
+     "item": 2426,
+     "name": "Brigandine Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153130,
+      155785
+     ],
+     "why": "forge gamedata: fileDataID 153130: encoding key a8b5894fb70bbdb3e93145e1bd624f2c is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "aldous",
+   "state": "refused",
+   "why": "aldous: the look names armour this client cannot draw — chest (display 14945), feet (display 744501), legs (display 9068)",
+   "armour_missing": {
+    "chest": {
+     "display": 14945,
+     "item": 7935,
+     "name": "Ornate Mithril Breastplate",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      161413,
+      161414,
+      164093,
+      164094
+     ],
+     "why": "forge gamedata: fileDataID 161413: encoding key 65e8bb708a66c70598e2c8c9725c29d7 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 9068,
+     "item": 277241,
+     "name": "Double-Plated Legplates",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      156230,
+      158821
+     ],
+     "why": "forge gamedata: fileDataID 156230: encoding key d4c523bd347a1f3120389073a8a718a5 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 744501,
+     "item": 250542,
+     "name": "Shining Mithril Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      366889,
+      366898
+     ],
+     "why": "forge gamedata: fileDataID 366889: encoding key d7bceda03c03ba44c2675a4a3b40337b is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "ogg",
+   "state": "refused",
+   "why": "ogg: the look names armour this client cannot draw — chest (display 12755), feet (display 714500), legs (display 4388)",
+   "armour_missing": {
+    "chest": {
+     "display": 12755,
+     "item": 3968,
+     "name": "Thick Leather Tunic",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      160746,
+      160747,
+      163417,
+      163418
+     ],
+     "why": "forge gamedata: fileDataID 160746: encoding key bb606f5022b10b6b05a28a411d6f7242 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 4388,
+     "item": 8212,
+     "name": "Wild Leather Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155212,
+      157809,
+      157810
+     ],
+     "why": "forge gamedata: fileDataID 155212: encoding key c49ac68363e532f5993b7e59efc5f9f4 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 714500,
+     "item": 252532,
+     "name": "Skycaller's Leather Shoes",
+     "sections": [
+      7
+     ],
+     "textures": [
+      152794,
+      152795
+     ],
+     "why": "forge gamedata: fileDataID 152794: encoding key 960f3e0f5637476cfba2e9f134c5de6d is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "zekkal",
+   "state": "refused",
+   "why": "zekkal: the look names armour this client cannot draw — feet (display 8418), legs (display 8974), robe (display 24612)",
+   "armour_missing": {
+    "robe": {
+     "display": 24612,
+     "item": 13868,
+     "name": "Frostweave Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150663,
+      152354,
+      152355,
+      156785,
+      159451,
+      162074,
+      162075,
+      164759,
+      164760
+     ],
+     "why": "forge gamedata: fileDataID 150663: encoding key ea1c39cc2bc37f11d50a18d1d57418f3 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 8974,
+     "item": 13871,
+     "name": "Frostweave Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154894,
+      154895,
+      157511,
+      157512
+     ],
+     "why": "forge gamedata: fileDataID 154894: encoding key 65dc9fb4f9b7e12f3af75cfdc3b76d8d is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 8418,
+     "item": 2438,
+     "name": "Embroidered Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152703,
+      154889
+     ],
+     "why": "forge gamedata: fileDataID 152703: encoding key 67afb70948125bd43257d0db85730369 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "grull",
+   "state": "refused",
+   "why": "grull: the look names armour this client cannot draw — chest (display 12971), feet (display 23354), legs (display 14787)",
+   "armour_missing": {
+    "chest": {
+     "display": 12971,
+     "item": 6773,
+     "name": "Kolkar Marauder Chain",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151719,
+      151720,
+      160990,
+      160991,
+      163665,
+      163666
+     ],
+     "why": "forge gamedata: fileDataID 151719: encoding key 98bf3e50fc525edcdbe4e56b90536eee is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 14787,
+     "item": 7929,
+     "name": "Orcish War Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      156407,
+      158992
+     ],
+     "why": "forge gamedata: fileDataID 156407: encoding key 1ab7dc4e76699aeac38b1cf9e6577249 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 23354,
+     "item": 20092,
+     "name": "Highlander's Chain Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153195,
+      155927
+     ],
+     "why": "forge gamedata: fileDataID 153195: encoding key c0ca98f4591a0c0678e5fdc38842916e is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "wuntu",
+   "state": "refused",
+   "why": "wuntu: the look names armour this client cannot draw — chest (display 2974), feet (display 23354), legs (display 3409)",
+   "armour_missing": {
+    "chest": {
+     "display": 2974,
+     "item": 2423,
+     "name": "Brigandine Vest",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      161099,
+      163775
+     ],
+     "why": "forge gamedata: fileDataID 161099: encoding key a4f57d8db4b94be15dfcf65dc3df47bb is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 3409,
+     "item": 7920,
+     "name": "Mithril Plate Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155743,
+      158321
+     ],
+     "why": "forge gamedata: fileDataID 155743: encoding key e8a78b9828209b1d0f5b62893f70b4c0 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 23354,
+     "item": 20092,
+     "name": "Highlander's Chain Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153195,
+      155927
+     ],
+     "why": "forge gamedata: fileDataID 153195: encoding key c0ca98f4591a0c0678e5fdc38842916e is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "rowan",
+   "state": "refused",
+   "why": "rowan: the look names armour this client cannot draw — chest (display 8435), feet (display 714472), legs (display 743319)",
+   "armour_missing": {
+    "chest": {
+     "display": 8435,
+     "item": 8175,
+     "name": "Nightscape Tunic",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151482,
+      160593,
+      160594,
+      163260,
+      163261
+     ],
+     "why": "forge gamedata: fileDataID 151482: encoding key 3c620f895c252130a071c3773acedd29 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 743319,
+     "item": 277225,
+     "name": "Feathered Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155757,
+      158335
+     ],
+     "why": "forge gamedata: fileDataID 155757: encoding key 4adff60afeccd77b27d806b08188fd1d is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 714472,
+     "item": 252465,
+     "name": "Prowler's Leather Shoes",
+     "sections": [
+      7
+     ],
+     "textures": [
+      152842
+     ],
+     "why": "forge gamedata: fileDataID 152842: encoding key c86c739a8eb3b5170ab69bdea1ac7e31 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "targa",
+   "state": "refused",
+   "why": "targa: the look names armour this client cannot draw — feet (display 9048), legs (display 7520), robe (display 24950)",
+   "armour_missing": {
+    "robe": {
+     "display": 24950,
+     "item": 10004,
+     "name": "Shadoweave Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150665,
+      152358,
+      152359,
+      156787,
+      159455,
+      162078,
+      162079,
+      164763,
+      164764
+     ],
+     "why": "forge gamedata: fileDataID 150665: encoding key 30a058722c60612e50a3297ec28d6714 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 7520,
+     "item": 10009,
+     "name": "Red Mageweave Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154892,
+      157509
+     ],
+     "why": "forge gamedata: fileDataID 154892: encoding key 5d1c4c333adb8bd9220faf22910777a5 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 9048,
+     "item": 10031,
+     "name": "Shadoweave Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152746,
+      154993
+     ],
+     "why": "forge gamedata: fileDataID 152746: encoding key 3f249d25bae54b492989e03c5a5518e1 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "silas",
+   "state": "refused",
+   "why": "silas: the look names armour this client cannot draw — chest (display 9563), feet (display 714491), legs (display 743319)",
+   "armour_missing": {
+    "chest": {
+     "display": 9563,
+     "item": 8211,
+     "name": "Wild Leather Vest",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151490,
+      160609,
+      160610,
+      163276,
+      163277
+     ],
+     "why": "forge gamedata: fileDataID 151490: encoding key 6bb51651428d8d4bcad8d55e919ad1c7 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 743319,
+     "item": 277225,
+     "name": "Feathered Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155757,
+      158335
+     ],
+     "why": "forge gamedata: fileDataID 155757: encoding key 4adff60afeccd77b27d806b08188fd1d is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 714491,
+     "item": 252531,
+     "name": "Skulker's Leather Shoes",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152842,
+      155185
+     ],
+     "why": "forge gamedata: fileDataID 152842: encoding key c86c739a8eb3b5170ab69bdea1ac7e31 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "kazrak",
+   "state": "refused",
+   "why": "kazrak: the look names armour this client cannot draw — feet (display 5875), legs (display 7520), robe (display 24612)",
+   "armour_missing": {
+    "robe": {
+     "display": 24612,
+     "item": 13868,
+     "name": "Frostweave Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150663,
+      152354,
+      152355,
+      156785,
+      159451,
+      162074,
+      162075,
+      164759,
+      164760
+     ],
+     "why": "forge gamedata: fileDataID 150663: encoding key ea1c39cc2bc37f11d50a18d1d57418f3 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 7520,
+     "item": 12256,
+     "name": "Cindercloth Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154892,
+      157509
+     ],
+     "why": "forge gamedata: fileDataID 154892: encoding key 5d1c4c333adb8bd9220faf22910777a5 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 5875,
+     "item": 10039,
+     "name": "Stormcloth Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152701,
+      154885
+     ],
+     "why": "forge gamedata: fileDataID 152701: encoding key 624884176a5d44beadc625db75c17626 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "milo",
+   "state": "refused",
+   "why": "milo: the look names armour this client cannot draw — feet (display 2496), legs (display 8974), robe (display 24612)",
+   "armour_missing": {
+    "robe": {
+     "display": 24612,
+     "item": 13868,
+     "name": "Frostweave Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150663,
+      152354,
+      152355,
+      156785,
+      159451,
+      162074,
+      162075,
+      164759,
+      164760
+     ],
+     "why": "forge gamedata: fileDataID 150663: encoding key ea1c39cc2bc37f11d50a18d1d57418f3 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 8974,
+     "item": 13871,
+     "name": "Frostweave Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154894,
+      154895,
+      157511,
+      157512
+     ],
+     "why": "forge gamedata: fileDataID 154894: encoding key 65dc9fb4f9b7e12f3af75cfdc3b76d8d is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 2496,
+     "item": 20094,
+     "name": "Highlander's Cloth Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152698,
+      154878
+     ],
+     "why": "forge gamedata: fileDataID 152698: encoding key 350d70e91bdfb433b654d984892d1aa9 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "jinna",
+   "state": "refused",
+   "why": "jinna: the look names armour this client cannot draw — chest (display 712871), feet (display 744501), legs (display 712973)",
+   "armour_missing": {
+    "chest": {
+     "display": 712871,
+     "item": 250540,
+     "name": "Shining Mithril Breastplate",
+     "sections": [
+      0,
+      1,
+      3,
+      4
+     ],
+     "textures": [
+      150193,
+      152047,
+      161513,
+      164194
+     ],
+     "why": "forge gamedata: fileDataID 150193: encoding key faa884a2a5df78839fe988436bcacc32 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 712973,
+     "item": 250544,
+     "name": "Shining Mithril Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      156262,
+      158849
+     ],
+     "why": "forge gamedata: fileDataID 156262: encoding key 7c76d31a889273094be3b3ae336310fb is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 744501,
+     "item": 250542,
+     "name": "Shining Mithril Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      366889,
+      366898
+     ],
+     "why": "forge gamedata: fileDataID 366889: encoding key d7bceda03c03ba44c2675a4a3b40337b is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "verity",
+   "state": "refused",
+   "why": "verity: the look names armour this client cannot draw — chest (display 14945), feet (display 27829), legs (display 5611)",
+   "armour_missing": {
+    "chest": {
+     "display": 14945,
+     "item": 7935,
+     "name": "Ornate Mithril Breastplate",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      161413,
+      161414,
+      164093,
+      164094
+     ],
+     "why": "forge gamedata: fileDataID 161413: encoding key 65e8bb708a66c70598e2c8c9725c29d7 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 5611,
+     "item": 7921,
+     "name": "Heavy Mithril Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      156096,
+      158682
+     ],
+     "why": "forge gamedata: fileDataID 156096: encoding key 43498239f44ef68d754c1179ee4bf701 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 27829,
+     "item": 20183,
+     "name": "Defiler's Lamellar Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153440,
+      156497
+     ],
+     "why": "forge gamedata: fileDataID 153440: encoding key 63d9c2f9dd94d06680e86dcf29c44c54 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "ahnka",
+   "state": "refused",
+   "why": "ahnka: the look names armour this client cannot draw — chest (display 12295), feet (display 23354), legs (display 741383)",
+   "armour_missing": {
+    "chest": {
+     "display": 12295,
+     "item": 8367,
+     "name": "Dragonscale Breastplate",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151697,
+      151698,
+      160962,
+      160963,
+      163637,
+      163638
+     ],
+     "why": "forge gamedata: fileDataID 151697: encoding key e90350bf846e4a457e04c9add8c5f3f0 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 741383,
+     "item": 276201,
+     "name": "Misplaced Pantaloons",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155635,
+      158220
+     ],
+     "why": "forge gamedata: fileDataID 155635: encoding key c218af2cc2e22fbe2b529dc3aa93c941 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 23354,
+     "item": 20122,
+     "name": "Highlander's Mail Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153195,
+      155927
+     ],
+     "why": "forge gamedata: fileDataID 153195: encoding key c0ca98f4591a0c0678e5fdc38842916e is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "quincy",
+   "state": "refused",
+   "why": "quincy: the look names armour this client cannot draw — chest (display 9695), feet (display 5615), legs (display 3414)",
+   "armour_missing": {
+    "chest": {
+     "display": 9695,
+     "item": 274758,
+     "name": "Coldmetal Guard",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151974,
+      151975,
+      161395,
+      161396,
+      164075,
+      164076
+     ],
+     "why": "forge gamedata: fileDataID 151974: encoding key ca03453a26af9ccfca908aa66096102d is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 3414,
+     "item": 8093,
+     "name": "Platemail Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      156104,
+      158690
+     ],
+     "why": "forge gamedata: fileDataID 156104: encoding key c028e77999a8a60291ea2125e2b2348a is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 5615,
+     "item": 7933,
+     "name": "Heavy Mithril Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153266,
+      156095
+     ],
+     "why": "forge gamedata: fileDataID 153266: encoding key c0457f18f14da92490205c6bd0020677 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "corin",
+   "state": "refused",
+   "why": "corin: the look names armour this client cannot draw — chest (display 21305), feet (display 5387), legs (display 712973)",
+   "armour_missing": {
+    "chest": {
+     "display": 21305,
+     "item": 12405,
+     "name": "Thorium Armor",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      152034,
+      161499,
+      161500,
+      164180,
+      164181
+     ],
+     "why": "forge gamedata: fileDataID 152034: encoding key a8c38f268929fd19d811d206c89ef472 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 712973,
+     "item": 250544,
+     "name": "Shining Mithril Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      156262,
+      158849
+     ],
+     "why": "forge gamedata: fileDataID 156262: encoding key 7c76d31a889273094be3b3ae336310fb is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 5387,
+     "item": 8089,
+     "name": "Platemail Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153270,
+      156103
+     ],
+     "why": "forge gamedata: fileDataID 153270: encoding key 1dfdc53c013de6f283bbc75a06c3931c is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "mogra",
+   "state": "refused",
+   "why": "mogra: the look names armour this client cannot draw — feet (display 8418), legs (display 7592), robe (display 21957)",
+   "armour_missing": {
+    "robe": {
+     "display": 21957,
+     "item": 13858,
+     "name": "Runecloth Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150667,
+      152362,
+      152363,
+      156789,
+      159459,
+      162082,
+      162083,
+      164767,
+      164768
+     ],
+     "why": "forge gamedata: fileDataID 150667: encoding key dcee09ae1f9affe3a83b4b4a58b6348e is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 7592,
+     "item": 2437,
+     "name": "Embroidered Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154890,
+      157507
+     ],
+     "why": "forge gamedata: fileDataID 154890: encoding key d64dd9571415cb27392d87207378bc90 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 8418,
+     "item": 2438,
+     "name": "Embroidered Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152703,
+      154889
+     ],
+     "why": "forge gamedata: fileDataID 152703: encoding key 67afb70948125bd43257d0db85730369 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "greta",
+   "state": "refused",
+   "why": "greta: the look names armour this client cannot draw — chest (display 9563), feet (display 32641), legs (display 5469)",
+   "armour_missing": {
+    "chest": {
+     "display": 9563,
+     "item": 8211,
+     "name": "Wild Leather Vest",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151490,
+      160609,
+      160610,
+      163276,
+      163277
+     ],
+     "why": "forge gamedata: fileDataID 151490: encoding key 6bb51651428d8d4bcad8d55e919ad1c7 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 5469,
+     "item": 8193,
+     "name": "Nightscape Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155188,
+      155189,
+      155190,
+      157785,
+      157786
+     ],
+     "why": "forge gamedata: fileDataID 155188: encoding key 8bf3f440b9105aa8c4d4d81823b33015 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 32641,
+     "item": 20168,
+     "name": "Defiler's Lizardhide Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152999,
+      155515
+     ],
+     "why": "forge gamedata: fileDataID 152999: encoding key 31fec45dd3640df2d8c2d00e5a4e4724 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "jasper",
+   "state": "refused",
+   "why": "jasper: the look names armour this client cannot draw — feet (display 9048), legs (display 4310), robe (display 24612)",
+   "armour_missing": {
+    "robe": {
+     "display": 24612,
+     "item": 13868,
+     "name": "Frostweave Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150663,
+      152354,
+      152355,
+      156785,
+      159451,
+      162074,
+      162075,
+      164759,
+      164760
+     ],
+     "why": "forge gamedata: fileDataID 150663: encoding key ea1c39cc2bc37f11d50a18d1d57418f3 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 4310,
+     "item": 14107,
+     "name": "Felcloth Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154852,
+      157469
+     ],
+     "why": "forge gamedata: fileDataID 154852: encoding key ee479a6a49ff2f3d1f97804c9c0c42c7 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 9048,
+     "item": 10031,
+     "name": "Shadoweave Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152746,
+      154993
+     ],
+     "why": "forge gamedata: fileDataID 152746: encoding key 3f249d25bae54b492989e03c5a5518e1 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "koru",
+   "state": "refused",
+   "why": "koru: the look names armour this client cannot draw — chest (display 23666), feet (display 27829), legs (display 3414)",
+   "armour_missing": {
+    "chest": {
+     "display": 23666,
+     "item": 7939,
+     "name": "Truesilver Breastplate",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      161411,
+      161412,
+      164091,
+      164092
+     ],
+     "why": "forge gamedata: fileDataID 161411: encoding key 96944d1c2e174ebe05a56a36c670ce4b is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 3414,
+     "item": 8093,
+     "name": "Platemail Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      156104,
+      158690
+     ],
+     "why": "forge gamedata: fileDataID 156104: encoding key c028e77999a8a60291ea2125e2b2348a is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 27829,
+     "item": 20183,
+     "name": "Defiler's Lamellar Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153440,
+      156497
+     ],
+     "why": "forge gamedata: fileDataID 153440: encoding key 63d9c2f9dd94d06680e86dcf29c44c54 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "jindu",
+   "state": "refused",
+   "why": "jindu: the look names armour this client cannot draw — feet (display 5875), legs (display 8974), robe (display 24612)",
+   "armour_missing": {
+    "robe": {
+     "display": 24612,
+     "item": 13868,
+     "name": "Frostweave Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150663,
+      152354,
+      152355,
+      156785,
+      159451,
+      162074,
+      162075,
+      164759,
+      164760
+     ],
+     "why": "forge gamedata: fileDataID 150663: encoding key ea1c39cc2bc37f11d50a18d1d57418f3 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 8974,
+     "item": 13871,
+     "name": "Frostweave Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154894,
+      154895,
+      157511,
+      157512
+     ],
+     "why": "forge gamedata: fileDataID 154894: encoding key 65dc9fb4f9b7e12f3af75cfdc3b76d8d is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 5875,
+     "item": 10039,
+     "name": "Stormcloth Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152701,
+      154885
+     ],
+     "why": "forge gamedata: fileDataID 152701: encoding key 624884176a5d44beadc625db75c17626 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "edda",
+   "state": "refused",
+   "why": "edda: the look names armour this client cannot draw — chest (display 712871), feet (display 27829), legs (display 3414)",
+   "armour_missing": {
+    "chest": {
+     "display": 712871,
+     "item": 250540,
+     "name": "Shining Mithril Breastplate",
+     "sections": [
+      0,
+      1,
+      3,
+      4
+     ],
+     "textures": [
+      150193,
+      152047,
+      161513,
+      164194
+     ],
+     "why": "forge gamedata: fileDataID 150193: encoding key faa884a2a5df78839fe988436bcacc32 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 3414,
+     "item": 8093,
+     "name": "Platemail Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      156104,
+      158690
+     ],
+     "why": "forge gamedata: fileDataID 156104: encoding key c028e77999a8a60291ea2125e2b2348a is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 27829,
+     "item": 20209,
+     "name": "Defiler's Plate Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153440,
+      156497
+     ],
+     "why": "forge gamedata: fileDataID 153440: encoding key 63d9c2f9dd94d06680e86dcf29c44c54 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "petra",
+   "state": "refused",
+   "why": "petra: the look names armour this client cannot draw — feet (display 8418), legs (display 7520), robe (display 21957)",
+   "armour_missing": {
+    "robe": {
+     "display": 21957,
+     "item": 13858,
+     "name": "Runecloth Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150667,
+      152362,
+      152363,
+      156789,
+      159459,
+      162082,
+      162083,
+      164767,
+      164768
+     ],
+     "why": "forge gamedata: fileDataID 150667: encoding key dcee09ae1f9affe3a83b4b4a58b6348e is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 7520,
+     "item": 12256,
+     "name": "Cindercloth Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154892,
+      157509
+     ],
+     "why": "forge gamedata: fileDataID 154892: encoding key 5d1c4c333adb8bd9220faf22910777a5 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 8418,
+     "item": 2438,
+     "name": "Embroidered Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152703,
+      154889
+     ],
+     "why": "forge gamedata: fileDataID 152703: encoding key 67afb70948125bd43257d0db85730369 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "magnus",
+   "state": "refused",
+   "why": "magnus: the look names armour this client cannot draw — chest (display 24348), feet (display 27829), legs (display 712973)",
+   "armour_missing": {
+    "chest": {
+     "display": 24348,
+     "item": 277237,
+     "name": "Inspiring Chestplate",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      161212,
+      161213,
+      163892,
+      163893
+     ],
+     "why": "forge gamedata: fileDataID 161212: encoding key 9bfd9589246cffe98239952d00ca5b23 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 712973,
+     "item": 250544,
+     "name": "Shining Mithril Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      156262,
+      158849
+     ],
+     "why": "forge gamedata: fileDataID 156262: encoding key 7c76d31a889273094be3b3ae336310fb is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 27829,
+     "item": 20183,
+     "name": "Defiler's Lamellar Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153440,
+      156497
+     ],
+     "why": "forge gamedata: fileDataID 153440: encoding key 63d9c2f9dd94d06680e86dcf29c44c54 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "odo",
+   "state": "refused",
+   "why": "odo: the look names armour this client cannot draw — chest (display 8331), feet (display 714579), legs (display 4388)",
+   "armour_missing": {
+    "chest": {
+     "display": 8331,
+     "item": 2470,
+     "name": "Reinforced Leather Vest",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151478,
+      160589,
+      163256
+     ],
+     "why": "forge gamedata: fileDataID 151478: encoding key 0a5a2e4a9a1b59c6a62229b579e91241 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 4388,
+     "item": 8212,
+     "name": "Wild Leather Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155212,
+      157809,
+      157810
+     ],
+     "why": "forge gamedata: fileDataID 155212: encoding key c49ac68363e532f5993b7e59efc5f9f4 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 714579,
+     "item": 252466,
+     "name": "Warden's Leather Shoes",
+     "sections": [
+      7
+     ],
+     "textures": [
+      152844
+     ],
+     "why": "forge gamedata: fileDataID 152844: encoding key 84a96bc76ccd0da276380eff83ffafd2 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "ada",
+   "state": "refused",
+   "why": "ada: the look names armour this client cannot draw — chest (display 35159), feet (display 36351), legs (display 35161)",
+   "armour_missing": {
+    "chest": {
+     "display": 35159,
+     "item": 22488,
+     "name": "Dreamwalker Tunic",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151624,
+      160842,
+      163520,
+      163521
+     ],
+     "why": "forge gamedata: fileDataID 151624: encoding key d22f3359bd8a089dda9ce2b669647a23 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35161,
+     "item": 22489,
+     "name": "Dreamwalker Legguards",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      149052,
+      151436,
+      155489,
+      158076,
+      160529,
+      163195
+     ],
+     "why": "forge gamedata: fileDataID 149052: encoding key 78c9f9eaeefa3fc4ca2880c6d104a260 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 36351,
+     "item": 22480,
+     "name": "Bonescythe Sabatons",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "textures": [
+      149010,
+      151404,
+      153007,
+      155531,
+      157637,
+      160471,
+      163137
+     ],
+     "why": "forge gamedata: fileDataID 149010: encoding key 80c91a3694137aadebd97f74416141a5 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "urza",
+   "state": "refused",
+   "why": "urza: the look names armour this client cannot draw — chest (display 22583), feet (display 27829), legs (display 27275)",
+   "armour_missing": {
+    "chest": {
+     "display": 22583,
+     "item": 269502,
+     "name": "Dwarven Plate",
+     "sections": [
+      0,
+      1,
+      3,
+      4
+     ],
+     "textures": [
+      150195,
+      152048,
+      161514,
+      164195
+     ],
+     "why": "forge gamedata: fileDataID 150195: encoding key be39ddc7785542a8eb9abbe95eccf33f is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 27275,
+     "item": 272481,
+     "name": "Premier Mortarplate Legguards",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      156550,
+      159136
+     ],
+     "why": "forge gamedata: fileDataID 156550: encoding key a9a1462b0e4425730247abc1ed362e2b is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 27829,
+     "item": 20109,
+     "name": "Highlander's Lamellar Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153440,
+      156497
+     ],
+     "why": "forge gamedata: fileDataID 153440: encoding key 63d9c2f9dd94d06680e86dcf29c44c54 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "sekki",
+   "state": "refused",
+   "why": "sekki: the look names armour this client cannot draw — chest (display 35618), feet (display 35067), legs (display 35051)",
+   "armour_missing": {
+    "chest": {
+     "display": 35618,
+     "item": 22425,
+     "name": "Redemption Tunic",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      152202,
+      161795,
+      161796,
+      164480,
+      164481
+     ],
+     "why": "forge gamedata: fileDataID 152202: encoding key 0328873e5b618a0ca8ce706796ff39ae is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35051,
+     "item": 22417,
+     "name": "Dreadnaught Legplates",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      151962,
+      156616,
+      159206,
+      161381,
+      164061
+     ],
+     "why": "forge gamedata: fileDataID 151962: encoding key ddf6ad0c7f4806c015b9fd04aeb62e83 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 35067,
+     "item": 22420,
+     "name": "Dreadnaught Sabatons",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "textures": [
+      151962,
+      153497,
+      156615,
+      158682,
+      161381,
+      164061
+     ],
+     "why": "forge gamedata: fileDataID 151962: encoding key ddf6ad0c7f4806c015b9fd04aeb62e83 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "durok",
+   "state": "refused",
+   "why": "durok: the look names armour this client cannot draw — chest (display 35054), feet (display 36351), legs (display 35065)",
+   "armour_missing": {
+    "chest": {
+     "display": 35054,
+     "item": 22476,
+     "name": "Bonescythe Breastplate",
+     "sections": [
+      0,
+      1,
+      3,
+      4
+     ],
+     "textures": [
+      149484,
+      151642,
+      160877,
+      160878,
+      163555,
+      163556
+     ],
+     "why": "forge gamedata: fileDataID 149484: encoding key d84fe7aab770200e93538ccc6e259406 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35065,
+     "item": 22477,
+     "name": "Bonescythe Legplates",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      149010,
+      151404,
+      155532,
+      158119,
+      160471,
+      163137
+     ],
+     "why": "forge gamedata: fileDataID 149010: encoding key 80c91a3694137aadebd97f74416141a5 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 36351,
+     "item": 22480,
+     "name": "Bonescythe Sabatons",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "textures": [
+      149010,
+      151404,
+      153007,
+      155531,
+      157637,
+      160471,
+      163137
+     ],
+     "why": "forge gamedata: fileDataID 149010: encoding key 80c91a3694137aadebd97f74416141a5 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "hester",
+   "state": "refused",
+   "why": "hester: the look names armour this client cannot draw — feet (display 8268), legs (display 25208), robe (display 15820)",
+   "armour_missing": {
+    "robe": {
+     "display": 15820,
+     "item": 14100,
+     "name": "Brightcloth Robe",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      152483,
+      157024,
+      157025,
+      159703,
+      159704,
+      162304,
+      162305,
+      165001,
+      165002,
+      622722
+     ],
+     "why": "forge gamedata: fileDataID 152483: encoding key 31fcb7fd860682ae5349f0c56de74439 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 25208,
+     "item": 13865,
+     "name": "Runecloth Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154897,
+      154898,
+      157513,
+      157514
+     ],
+     "why": "forge gamedata: fileDataID 154897: encoding key 5f69efb2e07b9760dcfef63fa85e61e0 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 8268,
+     "item": 3945,
+     "name": "Twill Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152691,
+      154865
+     ],
+     "why": "forge gamedata: fileDataID 152691: encoding key 8b1e8b8d63d053bc60382f9037b9c045 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "mani",
+   "state": "refused",
+   "why": "mani: the look names armour this client cannot draw — chest (display 35049), feet (display 35613), legs (display 35051)",
+   "armour_missing": {
+    "chest": {
+     "display": 35049,
+     "item": 22416,
+     "name": "Dreadnaught Breastplate",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      152220,
+      161829,
+      164514,
+      164515
+     ],
+     "why": "forge gamedata: fileDataID 152220: encoding key 7d39bc4ec2e13c933717b5444283d33e is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35051,
+     "item": 22417,
+     "name": "Dreadnaught Legplates",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      151962,
+      156616,
+      159206,
+      161381,
+      164061
+     ],
+     "why": "forge gamedata: fileDataID 151962: encoding key ddf6ad0c7f4806c015b9fd04aeb62e83 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 35613,
+     "item": 22430,
+     "name": "Redemption Boots",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "textures": [
+      151962,
+      153479,
+      156579,
+      158682,
+      161381,
+      164061
+     ],
+     "why": "forge gamedata: fileDataID 151962: encoding key ddf6ad0c7f4806c015b9fd04aeb62e83 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "leda",
+   "state": "refused",
+   "why": "leda: the look names armour this client cannot draw — chest (display 35049), feet (display 35613), legs (display 35051)",
+   "armour_missing": {
+    "chest": {
+     "display": 35049,
+     "item": 22416,
+     "name": "Dreadnaught Breastplate",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      152220,
+      161829,
+      164514,
+      164515
+     ],
+     "why": "forge gamedata: fileDataID 152220: encoding key 7d39bc4ec2e13c933717b5444283d33e is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35051,
+     "item": 22417,
+     "name": "Dreadnaught Legplates",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      151962,
+      156616,
+      159206,
+      161381,
+      164061
+     ],
+     "why": "forge gamedata: fileDataID 151962: encoding key ddf6ad0c7f4806c015b9fd04aeb62e83 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 35613,
+     "item": 22430,
+     "name": "Redemption Boots",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "textures": [
+      151962,
+      153479,
+      156579,
+      158682,
+      161381,
+      164061
+     ],
+     "why": "forge gamedata: fileDataID 151962: encoding key ddf6ad0c7f4806c015b9fd04aeb62e83 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "perrin",
+   "state": "refused",
+   "why": "perrin: the look names armour this client cannot draw — feet (display 35525), legs (display 35522), robe (display 35185)",
+   "armour_missing": {
+    "robe": {
+     "display": 35185,
+     "item": 22504,
+     "name": "Plagueheart Robe",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      152622,
+      157294,
+      159987,
+      162541,
+      162542,
+      165235,
+      165236
+     ],
+     "why": "forge gamedata: fileDataID 152622: encoding key 9d47880e3591b6056b23df0df288116b is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35522,
+     "item": 22497,
+     "name": "Frostfire Leggings",
+     "sections": [
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      148822,
+      151235,
+      157165,
+      159845,
+      160215,
+      160216,
+      162876,
+      162877
+     ],
+     "why": "forge gamedata: fileDataID 148822: encoding key 95c88bbcdf1024c1460adbf9e1b8a7aa is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 35525,
+     "item": 22500,
+     "name": "Frostfire Sandals",
+     "sections": [
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "textures": [
+      148822,
+      151235,
+      153693,
+      157164,
+      157456,
+      160215,
+      160216,
+      162876,
+      162877
+     ],
+     "why": "forge gamedata: fileDataID 148822: encoding key 95c88bbcdf1024c1460adbf9e1b8a7aa is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "ulric",
+   "state": "refused",
+   "why": "ulric: the look names armour this client cannot draw — chest (display 31241), feet (display 21181), legs (display 28447)",
+   "armour_missing": {
+    "chest": {
+     "display": 31241,
+     "item": 272734,
+     "name": "Premier Chainmail Hauberk",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151906,
+      161275,
+      161276,
+      163954,
+      163955
+     ],
+     "why": "forge gamedata: fileDataID 151906: encoding key 6fe42cd7d849bdc1e712c3b5b02c5c00 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 28447,
+     "item": 20295,
+     "name": "Blue Dragonscale Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155795,
+      155796,
+      158377,
+      158378
+     ],
+     "why": "forge gamedata: fileDataID 155795: encoding key f901c9f23f251e8438677179ea201079 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 21181,
+     "item": 12419,
+     "name": "Radiant Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153310,
+      156200
+     ],
+     "why": "forge gamedata: fileDataID 153310: encoding key 27b438401e43b9e635d5bd8a32d2b56f is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "walter",
+   "state": "refused",
+   "why": "walter: the look names armour this client cannot draw — chest (display 35054), feet (display 36351), legs (display 35065)",
+   "armour_missing": {
+    "chest": {
+     "display": 35054,
+     "item": 22476,
+     "name": "Bonescythe Breastplate",
+     "sections": [
+      0,
+      1,
+      3,
+      4
+     ],
+     "textures": [
+      149484,
+      151642,
+      160877,
+      160878,
+      163555,
+      163556
+     ],
+     "why": "forge gamedata: fileDataID 149484: encoding key d84fe7aab770200e93538ccc6e259406 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35065,
+     "item": 22477,
+     "name": "Bonescythe Legplates",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      149010,
+      151404,
+      155532,
+      158119,
+      160471,
+      163137
+     ],
+     "why": "forge gamedata: fileDataID 149010: encoding key 80c91a3694137aadebd97f74416141a5 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 36351,
+     "item": 22480,
+     "name": "Bonescythe Sabatons",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "textures": [
+      149010,
+      151404,
+      153007,
+      155531,
+      157637,
+      160471,
+      163137
+     ],
+     "why": "forge gamedata: fileDataID 149010: encoding key 80c91a3694137aadebd97f74416141a5 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "bertram",
+   "state": "refused",
+   "why": "bertram: the look names armour this client cannot draw — feet (display 29594), legs (display 35184), robe (display 35185)",
+   "armour_missing": {
+    "robe": {
+     "display": 35185,
+     "item": 22504,
+     "name": "Plagueheart Robe",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      152622,
+      157294,
+      159987,
+      162541,
+      162542,
+      165235,
+      165236
+     ],
+     "why": "forge gamedata: fileDataID 152622: encoding key 9d47880e3591b6056b23df0df288116b is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35184,
+     "item": 22505,
+     "name": "Plagueheart Leggings",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150685,
+      152391,
+      157293,
+      159986,
+      162148,
+      162149,
+      164829,
+      164830
+     ],
+     "why": "forge gamedata: fileDataID 150685: encoding key 5032b7f85abb4a5df2edf35818961aa3 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 29594,
+     "item": 20326,
+     "name": "90 Epic Frost Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153573,
+      156882
+     ],
+     "why": "forge gamedata: fileDataID 153573: encoding key 56d5a2bb7e60e9662e488a4d4e8c69d8 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "rastak",
+   "state": "refused",
+   "why": "rastak: the look names armour this client cannot draw — chest (display 35049), feet (display 35067), legs (display 35051)",
+   "armour_missing": {
+    "chest": {
+     "display": 35049,
+     "item": 22416,
+     "name": "Dreadnaught Breastplate",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      152220,
+      161829,
+      164514,
+      164515
+     ],
+     "why": "forge gamedata: fileDataID 152220: encoding key 7d39bc4ec2e13c933717b5444283d33e is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35051,
+     "item": 22417,
+     "name": "Dreadnaught Legplates",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      151962,
+      156616,
+      159206,
+      161381,
+      164061
+     ],
+     "why": "forge gamedata: fileDataID 151962: encoding key ddf6ad0c7f4806c015b9fd04aeb62e83 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 35067,
+     "item": 22420,
+     "name": "Dreadnaught Sabatons",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "textures": [
+      151962,
+      153497,
+      156615,
+      158682,
+      161381,
+      164061
+     ],
+     "why": "forge gamedata: fileDataID 151962: encoding key ddf6ad0c7f4806c015b9fd04aeb62e83 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "doran",
+   "state": "refused",
+   "why": "doran: the look names armour this client cannot draw — chest (display 740637), feet (display 27829), legs (display 28843)",
+   "armour_missing": {
+    "chest": {
+     "display": 740637,
+     "item": 250601,
+     "name": "Breastplate of Salvation",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      152069,
+      161545,
+      161546,
+      164226,
+      164227
+     ],
+     "why": "forge gamedata: fileDataID 152069: encoding key 91883eb49579ec22d47e73c33bc5f5a7 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 28843,
+     "item": 17013,
+     "name": "Dark Iron Leggings",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150201,
+      152051,
+      156266,
+      158853,
+      161517,
+      164198
+     ],
+     "why": "forge gamedata: fileDataID 150201: encoding key da867be87a1623771da23045d9434a07 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 27829,
+     "item": 20049,
+     "name": "Highlander's Lamellar Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153440,
+      156497
+     ],
+     "why": "forge gamedata: fileDataID 153440: encoding key 63d9c2f9dd94d06680e86dcf29c44c54 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "ewan",
+   "state": "refused",
+   "why": "ewan: the look names armour this client cannot draw — feet (display 715307), legs (display 15984), robe (display 15820)",
+   "armour_missing": {
+    "robe": {
+     "display": 15820,
+     "item": 14100,
+     "name": "Brightcloth Robe",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      152483,
+      157024,
+      157025,
+      159703,
+      159704,
+      162304,
+      162305,
+      165001,
+      165002,
+      622722
+     ],
+     "why": "forge gamedata: fileDataID 152483: encoding key 31fcb7fd860682ae5349f0c56de74439 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 15984,
+     "item": 14045,
+     "name": "Cindercloth Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154919,
+      157529,
+      157530
+     ],
+     "why": "forge gamedata: fileDataID 154919: encoding key 1776bfeb95760c92135f8f94ef12e14e is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 715307,
+     "item": 254093,
+     "name": "Earthenweave Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152691,
+      154865
+     ],
+     "why": "forge gamedata: fileDataID 152691: encoding key 8b1e8b8d63d053bc60382f9037b9c045 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "nora",
+   "state": "refused",
+   "why": "nora: the look names armour this client cannot draw — feet (display 27164), legs (display 8181), robe (display 30823)",
+   "armour_missing": {
+    "robe": {
+     "display": 30823,
+     "item": 18486,
+     "name": "Mooncloth Robe",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      152381,
+      156828,
+      156829,
+      159492,
+      159493,
+      162124,
+      162125,
+      164809,
+      164810
+     ],
+     "why": "forge gamedata: fileDataID 152381: encoding key 8919576af7a561599fca7cd4fbb967f7 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 8181,
+     "item": 272458,
+     "name": "Premier Magus Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154990,
+      157599
+     ],
+     "why": "forge gamedata: fileDataID 154990: encoding key fea17ab1aad3605245f82372d8d9b424 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 27164,
+     "item": 272701,
+     "name": "Premier Silk Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153670,
+      157116
+     ],
+     "why": "forge gamedata: fileDataID 153670: encoding key 7599a6ef8f7213d4bcc92dfe3a3b67c2 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "rosa",
+   "state": "refused",
+   "why": "rosa: the look names armour this client cannot draw — feet (display 2496), legs (display 8142), robe (display 25203)",
+   "armour_missing": {
+    "robe": {
+     "display": 25203,
+     "item": 14154,
+     "name": "Truefaith Vestments",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150667,
+      152362,
+      152363,
+      156789,
+      159459,
+      162082,
+      162083,
+      164767,
+      164768
+     ],
+     "why": "forge gamedata: fileDataID 150667: encoding key dcee09ae1f9affe3a83b4b4a58b6348e is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 8142,
+     "item": 17611,
+     "name": "Legionnaire's Satin Trousers",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154988,
+      157597
+     ],
+     "why": "forge gamedata: fileDataID 154988: encoding key 96e2eab0f26be6e19033f74d77550369 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 2496,
+     "item": 20054,
+     "name": "Highlander's Cloth Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152698,
+      154878
+     ],
+     "why": "forge gamedata: fileDataID 152698: encoding key 350d70e91bdfb433b654d984892d1aa9 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "volni",
+   "state": "refused",
+   "why": "volni: the look names armour this client cannot draw — chest (display 27282), feet (display 28760), legs (display 714465)",
+   "armour_missing": {
+    "chest": {
+     "display": 27282,
+     "item": 272625,
+     "name": "Premier Linked Hauberk",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151909,
+      151910,
+      161281,
+      161282,
+      163960,
+      163961
+     ],
+     "why": "forge gamedata: fileDataID 151909: encoding key 2b69c01649dc0f48023d43c6cc626457 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 714465,
+     "item": 252606,
+     "name": "Pristine Scorpid Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155755,
+      158333
+     ],
+     "why": "forge gamedata: fileDataID 155755: encoding key c93d11e7d9eac2e46d79effcac02f467 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 28760,
+     "item": 16984,
+     "name": "Black Dragonscale Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153333,
+      156497
+     ],
+     "why": "forge gamedata: fileDataID 153333: encoding key ea8bc8582cbe4028eb1581c3e8e37d3a is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "sorrel",
+   "state": "refused",
+   "why": "sorrel: the look names armour this client cannot draw — feet (display 8268), legs (display 4310), robe (display 24612)",
+   "armour_missing": {
+    "robe": {
+     "display": 24612,
+     "item": 14136,
+     "name": "Robe of Winter Night",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150663,
+      152354,
+      152355,
+      156785,
+      159451,
+      162074,
+      162075,
+      164759,
+      164760
+     ],
+     "why": "forge gamedata: fileDataID 150663: encoding key ea1c39cc2bc37f11d50a18d1d57418f3 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 4310,
+     "item": 14107,
+     "name": "Felcloth Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154852,
+      157469
+     ],
+     "why": "forge gamedata: fileDataID 154852: encoding key ee479a6a49ff2f3d1f97804c9c0c42c7 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 8268,
+     "item": 3945,
+     "name": "Twill Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152691,
+      154865
+     ],
+     "why": "forge gamedata: fileDataID 152691: encoding key 8b1e8b8d63d053bc60382f9037b9c045 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "zugg",
+   "state": "refused",
+   "why": "zugg: the look names armour this client cannot draw — chest (display 27282), feet (display 29652), legs (display 28447)",
+   "armour_missing": {
+    "chest": {
+     "display": 27282,
+     "item": 273357,
+     "name": "Premier Ringmail Chestpiece",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151909,
+      151910,
+      161281,
+      161282,
+      163960,
+      163961
+     ],
+     "why": "forge gamedata: fileDataID 151909: encoding key 2b69c01649dc0f48023d43c6cc626457 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 28447,
+     "item": 20295,
+     "name": "Blue Dragonscale Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155795,
+      155796,
+      158377,
+      158378
+     ],
+     "why": "forge gamedata: fileDataID 155795: encoding key f901c9f23f251e8438677179ea201079 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 29652,
+     "item": 272609,
+     "name": "Premier Linked Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153215,
+      155974
+     ],
+     "why": "forge gamedata: fileDataID 153215: encoding key 3148bee9cd6c1e16a22dff9fd900928e is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "thea",
+   "state": "refused",
+   "why": "thea: the look names armour this client cannot draw — chest (display 22583), feet (display 740611), legs (display 22545)",
+   "armour_missing": {
+    "chest": {
+     "display": 22583,
+     "item": 269502,
+     "name": "Dwarven Plate",
+     "sections": [
+      0,
+      1,
+      3,
+      4
+     ],
+     "textures": [
+      150195,
+      152048,
+      161514,
+      164195
+     ],
+     "why": "forge gamedata: fileDataID 150195: encoding key be39ddc7785542a8eb9abbe95eccf33f is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 22545,
+     "item": 12414,
+     "name": "Thorium Leggings",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      152034,
+      156244,
+      156245,
+      158835,
+      158836,
+      161499,
+      161500,
+      164180,
+      164181
+     ],
+     "why": "forge gamedata: fileDataID 152034: encoding key a8c38f268929fd19d811d206c89ef472 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 740611,
+     "item": 275627,
+     "name": "Clutchlord's Stompers",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153321,
+      156223
+     ],
+     "why": "forge gamedata: fileDataID 153321: encoding key ace912df2d98ab13a1d492df06dcf77c is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "vesta",
+   "state": "refused",
+   "why": "vesta: the look names armour this client cannot draw — feet (display 8268), legs (display 15984), robe (display 21957)",
+   "armour_missing": {
+    "robe": {
+     "display": 21957,
+     "item": 13858,
+     "name": "Runecloth Robe",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150667,
+      152362,
+      152363,
+      156789,
+      159459,
+      162082,
+      162083,
+      164767,
+      164768
+     ],
+     "why": "forge gamedata: fileDataID 150667: encoding key dcee09ae1f9affe3a83b4b4a58b6348e is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 15984,
+     "item": 14045,
+     "name": "Cindercloth Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154919,
+      157529,
+      157530
+     ],
+     "why": "forge gamedata: fileDataID 154919: encoding key 1776bfeb95760c92135f8f94ef12e14e is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 8268,
+     "item": 3945,
+     "name": "Twill Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152691,
+      154865
+     ],
+     "why": "forge gamedata: fileDataID 152691: encoding key 8b1e8b8d63d053bc60382f9037b9c045 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "zulmar",
+   "state": "refused",
+   "why": "zulmar: the look names armour this client cannot draw — chest (display 12837), feet (display 714512), legs (display 4339)",
+   "armour_missing": {
+    "chest": {
+     "display": 12837,
+     "item": 15045,
+     "name": "Green Dragonscale Breastplate",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151699,
+      151700,
+      160964,
+      160965,
+      163639,
+      163640
+     ],
+     "why": "forge gamedata: fileDataID 151699: encoding key 2fa9a3f8e69d38aa5345f78d31269909 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 4339,
+     "item": 3997,
+     "name": "Laminated Scale Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155629,
+      158214
+     ],
+     "why": "forge gamedata: fileDataID 155629: encoding key 176a110677d1e0a90dfbfdbfbbd3fba0 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 714512,
+     "item": 252576,
+     "name": "Stalker's Mail Sabatons",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153053,
+      155618
+     ],
+     "why": "forge gamedata: fileDataID 153053: encoding key 63650010f1a1adabc45650c875c88aec is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "yara",
+   "state": "refused",
+   "why": "yara: the look names armour this client cannot draw — feet (display 29594), legs (display 35184), robe (display 36354)",
+   "armour_missing": {
+    "robe": {
+     "display": 36354,
+     "item": 22512,
+     "name": "Robe of Faith",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      151020,
+      152599,
+      157229,
+      159916,
+      159917,
+      162495,
+      162496,
+      165189,
+      165190
+     ],
+     "why": "forge gamedata: fileDataID 151020: encoding key 71cfa295ac5857096545cdafa00f0845 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35184,
+     "item": 22505,
+     "name": "Plagueheart Leggings",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150685,
+      152391,
+      157293,
+      159986,
+      162148,
+      162149,
+      164829,
+      164830
+     ],
+     "why": "forge gamedata: fileDataID 150685: encoding key 5032b7f85abb4a5df2edf35818961aa3 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 29594,
+     "item": 20326,
+     "name": "90 Epic Frost Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153573,
+      156882
+     ],
+     "why": "forge gamedata: fileDataID 153573: encoding key 56d5a2bb7e60e9662e488a4d4e8c69d8 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "hurl",
+   "state": "refused",
+   "why": "hurl: the look names armour this client cannot draw — feet (display 30337), legs (display 8175), robe (display 18834)",
+   "armour_missing": {
+    "robe": {
+     "display": 18834,
+     "item": 14153,
+     "name": "Robe of the Void",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150861,
+      152523,
+      157079,
+      159758,
+      162364,
+      162365,
+      165061,
+      165062
+     ],
+     "why": "forge gamedata: fileDataID 150861: encoding key d23cc32e6a948aecaec23174862f7dd6 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 8175,
+     "item": 272630,
+     "name": "Premier Felweave Legguards",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154978,
+      157587
+     ],
+     "why": "forge gamedata: fileDataID 154978: encoding key d6d4d8adc4e92851c090bb7c3c72182b is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 30337,
+     "item": 272794,
+     "name": "Premier Dreadweave Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153671,
+      157118
+     ],
+     "why": "forge gamedata: fileDataID 153671: encoding key 4ce915cf8179b7c9130462f3fb85a4df is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "etu",
+   "state": "refused",
+   "why": "etu: the look names armour this client cannot draw — chest (display 35049), feet (display 35613), legs (display 35051)",
+   "armour_missing": {
+    "chest": {
+     "display": 35049,
+     "item": 22416,
+     "name": "Dreadnaught Breastplate",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      152220,
+      161829,
+      164514,
+      164515
+     ],
+     "why": "forge gamedata: fileDataID 152220: encoding key 7d39bc4ec2e13c933717b5444283d33e is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35051,
+     "item": 22417,
+     "name": "Dreadnaught Legplates",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      151962,
+      156616,
+      159206,
+      161381,
+      164061
+     ],
+     "why": "forge gamedata: fileDataID 151962: encoding key ddf6ad0c7f4806c015b9fd04aeb62e83 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 35613,
+     "item": 22430,
+     "name": "Redemption Boots",
+     "sections": [
+      0,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "textures": [
+      151962,
+      153479,
+      156579,
+      158682,
+      161381,
+      164061
+     ],
+     "why": "forge gamedata: fileDataID 151962: encoding key ddf6ad0c7f4806c015b9fd04aeb62e83 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "hakkan",
+   "state": "refused",
+   "why": "hakkan: the look names armour this client cannot draw — chest (display 740637), feet (display 27270), legs (display 28843)",
+   "armour_missing": {
+    "chest": {
+     "display": 740637,
+     "item": 250601,
+     "name": "Breastplate of Salvation",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      152069,
+      161545,
+      161546,
+      164226,
+      164227
+     ],
+     "why": "forge gamedata: fileDataID 152069: encoding key 91883eb49579ec22d47e73c33bc5f5a7 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 28843,
+     "item": 17013,
+     "name": "Dark Iron Leggings",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150201,
+      152051,
+      156266,
+      158853,
+      161517,
+      164198
+     ],
+     "why": "forge gamedata: fileDataID 150201: encoding key da867be87a1623771da23045d9434a07 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 27270,
+     "item": 16509,
+     "name": "Blood Guard's Plate Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153464,
+      156549
+     ],
+     "why": "forge gamedata: fileDataID 153464: encoding key 89cd091b755b5a5bd5847dc4775b6ab2 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "molg",
+   "state": "refused",
+   "why": "molg: the look names armour this client cannot draw — chest (display 35054), feet (display 35173), legs (display 35065)",
+   "armour_missing": {
+    "chest": {
+     "display": 35054,
+     "item": 22476,
+     "name": "Bonescythe Breastplate",
+     "sections": [
+      0,
+      1,
+      3,
+      4
+     ],
+     "textures": [
+      149484,
+      151642,
+      160877,
+      160878,
+      163555,
+      163556
+     ],
+     "why": "forge gamedata: fileDataID 149484: encoding key d84fe7aab770200e93538ccc6e259406 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35065,
+     "item": 22477,
+     "name": "Bonescythe Legplates",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      149010,
+      151404,
+      155532,
+      158119,
+      160471,
+      163137
+     ],
+     "why": "forge gamedata: fileDataID 149010: encoding key 80c91a3694137aadebd97f74416141a5 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 35173,
+     "item": 22492,
+     "name": "Dreamwalker Boots",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      6,
+      7
+     ],
+     "textures": [
+      149052,
+      151436,
+      152989,
+      155488,
+      160529,
+      163195
+     ],
+     "why": "forge gamedata: fileDataID 149052: encoding key 78c9f9eaeefa3fc4ca2880c6d104a260 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "gideon",
+   "state": "refused",
+   "why": "gideon: the look names armour this client cannot draw — feet (display 30337), legs (display 29457), robe (display 18834)",
+   "armour_missing": {
+    "robe": {
+     "display": 18834,
+     "item": 14153,
+     "name": "Robe of the Void",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150861,
+      152523,
+      157079,
+      159758,
+      162364,
+      162365,
+      165061,
+      165062
+     ],
+     "why": "forge gamedata: fileDataID 150861: encoding key d23cc32e6a948aecaec23174862f7dd6 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 29457,
+     "item": 272657,
+     "name": "Premier Dreadweave Legguards",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154920,
+      154921,
+      157529,
+      157530
+     ],
+     "why": "forge gamedata: fileDataID 154920: encoding key 57ec42e7582103ead4100f31b74eea6a is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 30337,
+     "item": 272794,
+     "name": "Premier Dreadweave Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153671,
+      157118
+     ],
+     "why": "forge gamedata: fileDataID 153671: encoding key 4ce915cf8179b7c9130462f3fb85a4df is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "hollis",
+   "state": "refused",
+   "why": "hollis: the look names armour this client cannot draw — feet (display 31027), legs (display 25198), robe (display 25203)",
+   "armour_missing": {
+    "robe": {
+     "display": 25203,
+     "item": 14154,
+     "name": "Truefaith Vestments",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150667,
+      152362,
+      152363,
+      156789,
+      159459,
+      162082,
+      162083,
+      164767,
+      164768
+     ],
+     "why": "forge gamedata: fileDataID 150667: encoding key dcee09ae1f9affe3a83b4b4a58b6348e is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 25198,
+     "item": 17599,
+     "name": "Knight-Captain's Satin Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      154925,
+      154926,
+      157533,
+      157534
+     ],
+     "why": "forge gamedata: fileDataID 154925: encoding key 5011284d4dc72bdf051853f41d1840cd is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 31027,
+     "item": 17616,
+     "name": "Blood Guard's Satin Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153678,
+      157132
+     ],
+     "why": "forge gamedata: fileDataID 153678: encoding key 5b4d993e88fb3668f2b05d52a13c98de is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "nark",
+   "state": "refused",
+   "why": "nark: the look names armour this client cannot draw — chest (display 35054), feet (display 35173), legs (display 35065)",
+   "armour_missing": {
+    "chest": {
+     "display": 35054,
+     "item": 22476,
+     "name": "Bonescythe Breastplate",
+     "sections": [
+      0,
+      1,
+      3,
+      4
+     ],
+     "textures": [
+      149484,
+      151642,
+      160877,
+      160878,
+      163555,
+      163556
+     ],
+     "why": "forge gamedata: fileDataID 149484: encoding key d84fe7aab770200e93538ccc6e259406 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35065,
+     "item": 22477,
+     "name": "Bonescythe Legplates",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      149010,
+      151404,
+      155532,
+      158119,
+      160471,
+      163137
+     ],
+     "why": "forge gamedata: fileDataID 149010: encoding key 80c91a3694137aadebd97f74416141a5 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 35173,
+     "item": 22492,
+     "name": "Dreamwalker Boots",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      6,
+      7
+     ],
+     "textures": [
+      149052,
+      151436,
+      152989,
+      155488,
+      160529,
+      163195
+     ],
+     "why": "forge gamedata: fileDataID 149052: encoding key 78c9f9eaeefa3fc4ca2880c6d104a260 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "wapha",
+   "state": "refused",
+   "why": "wapha: the look names armour this client cannot draw — chest (display 25676), feet (display 21181), legs (display 4339)",
+   "armour_missing": {
+    "chest": {
+     "display": 25676,
+     "item": 15048,
+     "name": "Blue Dragonscale Breastplate",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151799,
+      161104,
+      161105,
+      163780,
+      163781
+     ],
+     "why": "forge gamedata: fileDataID 151799: encoding key 2ac3cccb7d979877504e3966c606af9b is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 4339,
+     "item": 3997,
+     "name": "Laminated Scale Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155629,
+      158214
+     ],
+     "why": "forge gamedata: fileDataID 155629: encoding key 176a110677d1e0a90dfbfdbfbbd3fba0 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 21181,
+     "item": 12419,
+     "name": "Radiant Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153310,
+      156200
+     ],
+     "why": "forge gamedata: fileDataID 153310: encoding key 27b438401e43b9e635d5bd8a32d2b56f is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "cicely",
+   "state": "refused",
+   "why": "cicely: the look names armour this client cannot draw — chest (display 714396), feet (display 5489), legs (display 714420)",
+   "armour_missing": {
+    "chest": {
+     "display": 714396,
+     "item": 252483,
+     "name": "Dawn Armor",
+     "sections": [
+      0,
+      1,
+      3,
+      4
+     ],
+     "textures": [
+      149167,
+      151502,
+      160629,
+      160630,
+      163296,
+      163297
+     ],
+     "why": "forge gamedata: fileDataID 149167: encoding key 91050a71d936d6d8047a9bc44ace7112 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 714420,
+     "item": 252486,
+     "name": "Ironfeather Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155759,
+      158337
+     ],
+     "why": "forge gamedata: fileDataID 155759: encoding key 8c4ae029176906cf32aa6401d9402002 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 5489,
+     "item": 16982,
+     "name": "Corehound Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152871,
+      155251
+     ],
+     "why": "forge gamedata: fileDataID 152871: encoding key fd0b6b7dff6945733e0e5cf4ec4f11a8 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "imre",
+   "state": "refused",
+   "why": "imre: the look names armour this client cannot draw — chest (display 35054), feet (display 35173), legs (display 35065)",
+   "armour_missing": {
+    "chest": {
+     "display": 35054,
+     "item": 22476,
+     "name": "Bonescythe Breastplate",
+     "sections": [
+      0,
+      1,
+      3,
+      4
+     ],
+     "textures": [
+      149484,
+      151642,
+      160877,
+      160878,
+      163555,
+      163556
+     ],
+     "why": "forge gamedata: fileDataID 149484: encoding key d84fe7aab770200e93538ccc6e259406 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35065,
+     "item": 22477,
+     "name": "Bonescythe Legplates",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      149010,
+      151404,
+      155532,
+      158119,
+      160471,
+      163137
+     ],
+     "why": "forge gamedata: fileDataID 149010: encoding key 80c91a3694137aadebd97f74416141a5 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 35173,
+     "item": 22492,
+     "name": "Dreamwalker Boots",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      6,
+      7
+     ],
+     "textures": [
+      149052,
+      151436,
+      152989,
+      155488,
+      160529,
+      163195
+     ],
+     "why": "forge gamedata: fileDataID 149052: encoding key 78c9f9eaeefa3fc4ca2880c6d104a260 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "jory",
+   "state": "refused",
+   "why": "jory: the look names armour this client cannot draw — chest (display 740637), feet (display 27829), legs (display 28843)",
+   "armour_missing": {
+    "chest": {
+     "display": 740637,
+     "item": 250601,
+     "name": "Breastplate of Salvation",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      152069,
+      161545,
+      161546,
+      164226,
+      164227
+     ],
+     "why": "forge gamedata: fileDataID 152069: encoding key 91883eb49579ec22d47e73c33bc5f5a7 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 28843,
+     "item": 17013,
+     "name": "Dark Iron Leggings",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      150201,
+      152051,
+      156266,
+      158853,
+      161517,
+      164198
+     ],
+     "why": "forge gamedata: fileDataID 150201: encoding key da867be87a1623771da23045d9434a07 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 27829,
+     "item": 20048,
+     "name": "Highlander's Plate Greaves",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153440,
+      156497
+     ],
+     "why": "forge gamedata: fileDataID 153440: encoding key 63d9c2f9dd94d06680e86dcf29c44c54 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "urthak",
+   "state": "refused",
+   "why": "urthak: the look names armour this client cannot draw — chest (display 12295), feet (display 714535), legs (display 744348)",
+   "armour_missing": {
+    "chest": {
+     "display": 12295,
+     "item": 8367,
+     "name": "Dragonscale Breastplate",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151697,
+      151698,
+      160962,
+      160963,
+      163637,
+      163638
+     ],
+     "why": "forge gamedata: fileDataID 151697: encoding key e90350bf846e4a457e04c9add8c5f3f0 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 744348,
+     "item": 252580,
+     "name": "Supple Scorpid Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155804,
+      155805,
+      158386,
+      158387
+     ],
+     "why": "forge gamedata: fileDataID 155804: encoding key cb79643360336d87fd0109c333cf788b is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 714535,
+     "item": 252574,
+     "name": "Supple Scorpid Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153137,
+      155803
+     ],
+     "why": "forge gamedata: fileDataID 153137: encoding key 04e930632861ea901d0f8f650bb07f17 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "lachlan",
+   "state": "refused",
+   "why": "lachlan: the look names armour this client cannot draw — chest (display 714543), feet (display 5489), legs (display 714420)",
+   "armour_missing": {
+    "chest": {
+     "display": 714543,
+     "item": 252484,
+     "name": "Timbermaw Tunic",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151576,
+      160752,
+      160753,
+      163423,
+      163424
+     ],
+     "why": "forge gamedata: fileDataID 151576: encoding key 1c94c21fc40de92b37706cc7c77a4522 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 714420,
+     "item": 252486,
+     "name": "Ironfeather Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155759,
+      158337
+     ],
+     "why": "forge gamedata: fileDataID 155759: encoding key 8c4ae029176906cf32aa6401d9402002 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 5489,
+     "item": 16982,
+     "name": "Corehound Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      152871,
+      155251
+     ],
+     "why": "forge gamedata: fileDataID 152871: encoding key fd0b6b7dff6945733e0e5cf4ec4f11a8 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "tahka",
+   "state": "refused",
+   "why": "tahka: the look names armour this client cannot draw — chest (display 16726), feet (display 28760), legs (display 714475)",
+   "armour_missing": {
+    "chest": {
+     "display": 16726,
+     "item": 12641,
+     "name": "Invulnerable Mail",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151801,
+      151802,
+      161108,
+      161109,
+      163784,
+      163785
+     ],
+     "why": "forge gamedata: fileDataID 151801: encoding key 06f00ce0be6450e32054906da0bb1781 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 714475,
+     "item": 252603,
+     "name": "Red Dragonscale Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155777,
+      158357,
+      158358
+     ],
+     "why": "forge gamedata: fileDataID 155777: encoding key 4194e91e3913c763c6d65b21294f19e4 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 28760,
+     "item": 16984,
+     "name": "Black Dragonscale Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153333,
+      156497
+     ],
+     "why": "forge gamedata: fileDataID 153333: encoding key ea8bc8582cbe4028eb1581c3e8e37d3a is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "kaya",
+   "state": "refused",
+   "why": "kaya: the look names armour this client cannot draw — chest (display 13803), feet (display 31552), legs (display 746819)",
+   "armour_missing": {
+    "chest": {
+     "display": 13803,
+     "item": 15053,
+     "name": "Volcanic Breastplate",
+     "sections": [
+      3,
+      4
+     ],
+     "textures": [
+      160641,
+      163308
+     ],
+     "why": "forge gamedata: fileDataID 160641: encoding key 8d3b219bec6d381b1f881e499c9a424a is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 746819,
+     "item": 252478,
+     "name": "Blue Suede Pants",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155371,
+      157963
+     ],
+     "why": "forge gamedata: fileDataID 155371: encoding key a71150260a9a91656dd14438ad7d351d is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 31552,
+     "item": 19052,
+     "name": "Dawn Treaders",
+     "sections": [
+      5,
+      6,
+      7
+     ],
+     "textures": [
+      152863,
+      155235,
+      158875
+     ],
+     "why": "forge gamedata: fileDataID 152863: encoding key 31171220878e7b24ad90dfaf8ba339b0 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "freya",
+   "state": "refused",
+   "why": "freya: the look names armour this client cannot draw — feet (display 35186), legs (display 35522), robe (display 36354)",
+   "armour_missing": {
+    "robe": {
+     "display": 36354,
+     "item": 22512,
+     "name": "Robe of Faith",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      151020,
+      152599,
+      157229,
+      159916,
+      159917,
+      162495,
+      162496,
+      165189,
+      165190
+     ],
+     "why": "forge gamedata: fileDataID 151020: encoding key 71cfa295ac5857096545cdafa00f0845 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 35522,
+     "item": 22497,
+     "name": "Frostfire Leggings",
+     "sections": [
+      3,
+      4,
+      5,
+      6
+     ],
+     "textures": [
+      148822,
+      151235,
+      157165,
+      159845,
+      160215,
+      160216,
+      162876,
+      162877
+     ],
+     "why": "forge gamedata: fileDataID 148822: encoding key 95c88bbcdf1024c1460adbf9e1b8a7aa is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 35186,
+     "item": 22508,
+     "name": "Plagueheart Sandals",
+     "sections": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      7
+     ],
+     "textures": [
+      150685,
+      152391,
+      153738,
+      159517,
+      162148,
+      162149,
+      164829,
+      164830
+     ],
+     "why": "forge gamedata: fileDataID 150685: encoding key 5032b7f85abb4a5df2edf35818961aa3 is not in the local storage (not downloaded?)"
+    }
+   }
+  },
+  {
+   "id": "maren",
+   "state": "refused",
+   "why": "maren: the look names armour this client cannot draw — chest (display 16726), feet (display 28760), legs (display 714465)",
+   "armour_missing": {
+    "chest": {
+     "display": 16726,
+     "item": 12641,
+     "name": "Invulnerable Mail",
+     "sections": [
+      0,
+      3,
+      4
+     ],
+     "textures": [
+      151801,
+      151802,
+      161108,
+      161109,
+      163784,
+      163785
+     ],
+     "why": "forge gamedata: fileDataID 151801: encoding key 06f00ce0be6450e32054906da0bb1781 is not in the local storage (not downloaded?)"
+    },
+    "legs": {
+     "display": 714465,
+     "item": 252606,
+     "name": "Pristine Scorpid Leggings",
+     "sections": [
+      5,
+      6
+     ],
+     "textures": [
+      155755,
+      158333
+     ],
+     "why": "forge gamedata: fileDataID 155755: encoding key c93d11e7d9eac2e46d79effcac02f467 is not in the local storage (not downloaded?)"
+    },
+    "feet": {
+     "display": 28760,
+     "item": 16984,
+     "name": "Black Dragonscale Boots",
+     "sections": [
+      6,
+      7
+     ],
+     "textures": [
+      153333,
+      156497
+     ],
+     "why": "forge gamedata: fileDataID 153333: encoding key ea8bc8582cbe4028eb1581c3e8e37d3a is not in the local storage (not downloaded?)"
+    }
+   }
+  }
+ ]
+}

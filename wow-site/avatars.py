@@ -18,7 +18,11 @@ Two readers live here, and neither one decides anything:
   at request time and nothing is fetched from the network.
 
 A warm cache draws the render and its retina copy; a cold one draws the
-class-coloured disc from `cast.json`.
+class-coloured disc from `cast.json`. A member the bake refused — its look names
+armour the client could not draw — is cold by design: there is no file, so the
+disc is what a visitor sees, and the bake's report
+(`wow-sync/router/data/comment-avatars.json`) says why. That is the honest half
+of this module's rule; nothing here widens the cache to cover it.
 
 `NOTTHOTT_AVATARS` points the reader at a different cache directory; the gates
 use it to exercise both branches without the 49 GB client.
