@@ -5584,7 +5584,11 @@ def case_gaps_page(ctx):
     gap's `Recorded in` line is on the page and each path in it exists.
     """
     missing = ctx.fixture / "gaps-no-database.db"
-    status, _, body, _ = ctx.server.respond("/gaps", {}, missing, missing)
+    # The pinned canary market, not the host's cache: the freshness half of the
+    # page is an engine read, so a gate that left it on the host's live data
+    # would compare two clocks and prove nothing.
+    status, _, body, _ = ctx.server.respond("/gaps", {}, missing, missing,
+                                            auction=ctx.auction)
     if status != 200:
         _fail("gaps-page", "200 for /gaps with no database", str(status))
     text = body.decode("utf-8")
@@ -5614,7 +5618,8 @@ def case_gaps_page(ctx):
     promise = PROMISE.search(text)
     if promise:
         _fail("gaps-page", "no gap softened into a promise", promise.group(0))
-    again_status, _, again, _ = ctx.server.respond("/gaps", {}, missing, missing)
+    again_status, _, again, _ = ctx.server.respond("/gaps", {}, missing, missing,
+                                                   auction=ctx.auction)
     if again_status != status or again != body:
         _fail("gaps-page", "the same bytes twice", "the page moved between reads")
 
