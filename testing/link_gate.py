@@ -113,11 +113,28 @@ ITEM_ROW_ID = re.compile(r"^item (\d+)\b")
 
 # ----------------------------------------------------------------- fetching
 
+class Finding(str):
+    """One failure: the prose a human reads, and the subject it is about.
+
+    It *is* a `str`, so every printer and every self-test that reads the
+    message keeps working unchanged. `.subject` is the finding's stable
+    identity — the route, the item id, the seed page — and it is never parsed
+    back out of the message. A census built on these fingerprints cannot file a
+    second issue because somebody reworded a sentence.
+    """
+
+    def __new__(cls, subject, detail):
+        finding = super().__new__(cls, detail)
+        finding.subject = subject
+        return finding
+
+
 class Site:
     """One page fetcher against the served instance; no redirects followed."""
 
     def __init__(self, base):
         self.base = base
+        self.host = urllib.parse.urlsplit(base).hostname or HOST
         self._redirect = urllib.request.HTTPRedirectHandler()
         self._redirect.redirect_request = lambda *a, **k: None
         self._opener = urllib.request.build_opener(self._redirect)
@@ -162,12 +179,17 @@ def _quote(path):
     return urllib.parse.quote(path, safe="/?=&%:@,+")
 
 
-def _path(url):
-    """The same-host path of an already-resolved target, or None when external."""
+def _path(url, host=None):
+    """The same-host path of an already-resolved target, or None when external.
+
+    `host` is the served instance's own host: the gate starts a loopback server,
+    but a census reads the LAN address the operator's visitors use, and every
+    internal href on that site has the LAN hostname.
+    """
     parts = urllib.parse.urlsplit(url)
     if parts.scheme and parts.scheme not in ("http", "https"):
         return None
-    if parts.hostname and parts.hostname != HOST:
+    if parts.hostname and parts.hostname != (host or HOST):
         return None
     return urllib.parse.urlunsplit(("", "", parts.path or "/", parts.query, ""))
 
@@ -327,13 +349,14 @@ def check_links(site, root):
     for seed in SEEDS:
         status, _location, body = site.get(seed)
         if site.status(seed) != 200:
-            failures.append(f"{seed} answers {status} and does not land on 200")
+            failures.append(Finding(
+                seed, f"{seed} answers {status} and does not land on 200"))
             continue
         seeds.append(seed)
         for href, attributes, _text_value in anchors(body.decode("utf-8", "replace")):
             if _skip(href) or "data-dead" in attributes:
                 continue
-            target = _path(urllib.parse.urljoin(site.base + seed, href))
+            target = _path(urllib.parse.urljoin(site.base + seed, href), site.host)
             if target is None:
                 continue
             targets.setdefault(target, []).append(seed)
@@ -341,7 +364,8 @@ def check_links(site, root):
         if site.status(target) != 200:
             origin = ", ".join(sorted(set(targets[target])))
             status = site.get(target)[0]
-            failures.append(f"{target} answers {status} (linked from {origin})")
+            failures.append(Finding(
+                target, f"{target} answers {status} (linked from {origin})"))
     return failures, (
         f"{len(targets)} internal target(s) from {len(seeds)} seed(s) answer a page")
 
@@ -354,63 +378,76 @@ def check_roadmap(site, root):
     modules = matrix_rows(Path(root) / "wow-site" / "CAPABILITIES.md")
     failures, linked = [], 0
     if len(rows) != len(items):
-        failures.append(f"/roadmap draws {len(rows)} item(s); the committed "
-                        f"snapshot holds {len(items)}")
+        failures.append(Finding(
+            "/roadmap", f"/roadmap draws {len(rows)} item(s); the committed "
+                        f"snapshot holds {len(items)}"))
     for number, (item, (state, chunk)) in enumerate(zip(items, rows), 1):
         capability = str(item.get("capability") or "")
         label = capability[:60]
         route = item.get("route")
+        subject = (str(route) if route not in (None, NO_ROUTE)
+                   else f"roadmap item {number}")
         module = modules.get(capability)
         anchors_here = ROADMAP_LINK.findall(chunk)
         text_here = ROADMAP_TEXT.findall(chunk)
         if module is None:
-            failures.append(f"item {number} ({label!r}) is not a capability "
-                            "matrix cell")
+            failures.append(Finding(
+                subject, f"item {number} ({label!r}) is not a capability "
+                         "matrix cell"))
             continue
         if state != "shipped":
             if anchors_here:
-                failures.append(f"item {number} ({label!r}) is {state} and links "
-                                f"{anchors_here[0][0]!r}")
+                failures.append(Finding(
+                    subject, f"item {number} ({label!r}) is {state} and links "
+                             f"{anchors_here[0][0]!r}"))
             continue
         if route == NO_ROUTE:
             if anchors_here:
-                failures.append(f"item {number} ({label!r}) is CLI-first and "
-                                "publishes the em dash as a link")
+                failures.append(Finding(
+                    subject, f"item {number} ({label!r}) is CLI-first and "
+                             "publishes the em dash as a link"))
             continue
         if "{" in str(route):
             if anchors_here:
-                failures.append(f"item {number} ({label!r}) publishes the route "
-                                f"template {route!r} as a link")
+                failures.append(Finding(
+                    subject, f"item {number} ({label!r}) publishes the route "
+                             f"template {route!r} as a link"))
             elif str(route) not in [html.unescape(value) for value in text_here]:
-                failures.append(f"item {number} ({label!r}) names no route: "
-                                f"{route!r} is neither linked nor drawn as text")
+                failures.append(Finding(
+                    subject, f"item {number} ({label!r}) names no route: "
+                             f"{route!r} is neither linked nor drawn as text"))
             continue
         if module in MARKET_MODULES:
             if anchors_here:
-                failures.append(f"item {number} ({label!r}) links the market "
-                                f"screen {route!r}; it answers only from a "
-                                "pinned auction book")
+                failures.append(Finding(
+                    subject, f"item {number} ({label!r}) links the market "
+                             f"screen {route!r}; it answers only from a "
+                             "pinned auction book"))
                 continue
             condition = " ".join(ROADMAP_CONDITION.findall(chunk))
             if MARKET_CONDITION not in condition:
-                failures.append(f"item {number} ({label!r}) names the market "
-                                f"screen {route!r} with no condition; "
-                                f"expected {MARKET_CONDITION!r}")
+                failures.append(Finding(
+                    subject, f"item {number} ({label!r}) names the market "
+                             f"screen {route!r} with no condition; "
+                             f"expected {MARKET_CONDITION!r}"))
             continue
         if not anchors_here:
-            failures.append(f"item {number} ({label!r}) ships {route!r} and "
-                            "does not link it")
+            failures.append(Finding(
+                subject, f"item {number} ({label!r}) ships {route!r} and "
+                         "does not link it"))
             continue
         href, drawn = anchors_here[0]
         href = html.unescape(href)
         if href != str(route) or html.unescape(drawn) != str(route):
-            failures.append(f"item {number} ({label!r}) links {href!r} for "
-                            f"route {route!r}")
+            failures.append(Finding(
+                subject, f"item {number} ({label!r}) links {href!r} for "
+                         f"route {route!r}"))
             continue
         status = site.status(href)
         if status != 200:
-            failures.append(f"item {number} ({label!r}) links {href!r}, which "
-                            f"answers {status}")
+            failures.append(Finding(
+                subject, f"item {number} ({label!r}) links {href!r}, which "
+                         f"answers {status}"))
             continue
         linked += 1
     return failures, (f"{len(items)} item(s); {linked} shipped route(s) linked "
@@ -459,33 +496,46 @@ def check_timeline(site, root):
         servable = site.status(page) == 200
         row = rows.get(item_id)
         if row is None:
-            failures.append(f"row {item_id} is in the ledger and not on the page")
+            failures.append(Finding(
+                f"item {item_id}",
+                f"row {item_id} is in the ledger and not on the page"))
             continue
         if servable:
             if row["href"] != page:
-                failures.append(f"row {item_id} has a page and no link to it")
+                failures.append(Finding(
+                    f"item {item_id}", f"row {item_id} has a page and no link to it"))
             elif row["reason"]:
-                failures.append(f"row {item_id} links {page} and is marked dead")
+                failures.append(Finding(
+                    f"item {item_id}",
+                    f"row {item_id} links {page} and is marked dead"))
             else:
                 linked += 1
             continue
         if row["href"]:
-            failures.append(f"row {item_id} links {row['href']!r}; {page} "
-                            f"answers {site.get(page)[0]}")
+            failures.append(Finding(
+                f"item {item_id}",
+                f"row {item_id} links {row['href']!r}; {page} "
+                f"answers {site.get(page)[0]}"))
             continue
         expected = "removed" if "removed" in ledger[item_id] else "not-served"
         if row["reason"] != expected:
-            failures.append(f"row {item_id} has no page and declares "
-                            f"{row['reason']!r}, expected {expected!r}")
+            failures.append(Finding(
+                f"item {item_id}",
+                f"row {item_id} has no page and declares "
+                f"{row['reason']!r}, expected {expected!r}"))
             continue
         phrase = DEAD_REASONS[expected]
         if phrase not in _text(row["chunk"]):
-            failures.append(f"row {item_id} declares {expected!r} and does not "
-                            f"say {phrase!r} in its text")
+            failures.append(Finding(
+                f"item {item_id}",
+                f"row {item_id} declares {expected!r} and does not "
+                f"say {phrase!r} in its text"))
             continue
         named += 1
     for item_id in sorted(set(rows) - set(ledger)):
-        failures.append(f"row {item_id} is on the page and not in the ledger")
+        failures.append(Finding(
+            f"item {item_id}",
+            f"row {item_id} is on the page and not in the ledger"))
     return failures, (f"{len(ledger)} item row(s); {linked} linked, {named} "
                       "named as no page")
 
@@ -497,23 +547,27 @@ def check_dead_reasons(site, root):
         body = site.get(seed)[2].decode("utf-8", "replace")
         for tag, reason, text in dead_elements(body):
             if reason not in DEAD_REASONS:
-                failures.append(f"{seed}: <{tag} data-dead={reason!r}> is not "
-                                f"one of {tuple(sorted(DEAD_REASONS))}")
+                failures.append(Finding(
+                    seed, f"{seed}: <{tag} data-dead={reason!r}> is not "
+                          f"one of {tuple(sorted(DEAD_REASONS))}"))
                 continue
             phrase = DEAD_REASONS[reason]
             if phrase not in text:
-                failures.append(f"{seed}: <{tag} data-dead={reason!r}> does "
-                                f"not say {phrase!r} in its text")
+                failures.append(Finding(
+                    seed, f"{seed}: <{tag} data-dead={reason!r}> does "
+                          f"not say {phrase!r} in its text"))
                 continue
             declared += 1
         for href, attributes, text in anchors(body):
             if "data-dead" not in attributes:
                 continue
-            target = _path(urllib.parse.urljoin(site.base + seed, href))
+            target = _path(urllib.parse.urljoin(site.base + seed, href),
+                           site.host)
             if target is not None and not _skip(href) and site.status(target) == 200:
-                failures.append(f"{seed}: {href!r} is marked "
-                                f"data-dead={attributes['data-dead']!r} and "
-                                "resolves")
+                failures.append(Finding(
+                    seed, f"{seed}: {href!r} is marked "
+                          f"data-dead={attributes['data-dead']!r} and "
+                          "resolves"))
     return failures, (f"{declared} declared absence(s), each pinned and said")
 
 

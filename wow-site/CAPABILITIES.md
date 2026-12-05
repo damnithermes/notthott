@@ -50,7 +50,7 @@ Columns:
 | per-craft margins | wow-auction | `wow-auction/router/scripts/all_recipe_flips.py --json` prints `wow-auction-flips/1`; `wow-site/server.py` dispatches it | `wow-auction-flips/1` | `/flips?character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
 | which professions pay on this book, and why it is not a tier list | wow-auction | `wow-auction/router/scripts/profession_economics.py --json` projects `wow-auction/router/scripts/all_recipe_flips.py`'s per-craft rows by profession into `wow-auction-professions/1`; `wow-site/server.py` dispatches it market-wide, so no character is read | `wow-auction-professions/1` | `/professions` | shipped |
 | flip scan | wow-auction | `wow-auction/router/scripts/wow_blizzard_flip_scan.py --json` prints `wow-auction-flip-scan/1`; the same dispatch | `wow-auction-flip-scan/1` | `/flip-scan` | shipped |
-| vendor watch | wow-auction | `wow-auction/router/scripts/wow_vendor_watch.py --json` prints `wow-auction-vendor-watch/1`; the same dispatch | `wow-auction-vendor-watch/1` | `/vendor-watch` | shipped |
+| vendor watch | wow-auction | `wow-auction/router/scripts/wow_vendor_watch.py --json` prints `wow-auction-vendor-watch/1` when it can read a dated book and its prices; on this host the HUD skill scripts the screen imports (`tsm_query`) are not installed, so `/vendor-watch` refuses `missing_dependency` by name and has since the skill left | `wow-auction-vendor-watch/1` | `/vendor-watch` | not-yet t_bf7fd299 |
 | install the Notthott.bot Addon | wow-site | `wow-site/view.py` addon_install() states the addon's README install steps verbatim (close the game, copy the `HermesAddon` folder, enable it at character select, `/notthott`, upload the SavedVariables file); `wow-site/server.py` serves it with no database behind it | `addon-install` | `/addon` | shipped |
 | what changed between two client builds, and when | wow-timeline | `wow-timeline/build.py` diffs two cached exports table by table into a per-build ledger (`wow-timeline/data/timeline/<build>.json`), projects the world dump's own dated `updates` table into `wow-timeline/data/timeline/server.json`, and assembles the document (`wow-timeline/data/timeline.json`) from the ledgers, the pre-history, the hotfix snapshots and that server log; `wow-site/server.py` reads the document read-only and `wow-site/view.py` timeline_page() draws each build's patch notes (the same counts under Items / Spells / Quests) and the server patch log | `timeline-page` | `/timeline` | shipped |
 | the talent trees, and what a talent point buys — all nine classes, at any level | wow-talents | `wow-talents/build.py` reads the client's `Talent`, `TalentTab`, `NumTalentsAtLevel`, `Spell` and `SpellEffect` tables at one build into `wow-talents/data/talents-<build>.json`; `wow-site/server.py` reads the newest document read-only and `wow-site/view.py` talents_page() draws it, selecting a class and a level | `talents-page` | `/talents/{class}?level={level}` | shipped |
@@ -108,7 +108,9 @@ Three lines carry the Data rule from `CONTRIBUTING.md` onto the page itself:
   `source_id`s per kind from `item_sources` (plus the read model's quest-only
   overlay) and draws one of: `vendor · N sellers`, `drops · up to X% from N
   NPCs`, `quest only`, `crafted`, `found in N objects/containers`, `world drop ·
-  aggregate only` for a synthesized `source_id = 0` row, or `no known source`.
+  aggregate only` for a synthesized `source_id = 0` row, or `source not recorded
+  in this build` when the index holds no row for the item — the registry's
+  phrase with its subject, never a claim that the world knows of no source.
   A duplicate NPC listed twice is counted once, and the rate is worded "up to"
   because it is the server loot table's number, not a measured sample. No row
   is never "unobtainable".
@@ -141,7 +143,9 @@ Three lines carry the Data rule from `CONTRIBUTING.md` onto the page itself:
   JSON; no module imports a neighbour. What shipped needs Python plus the
   polestar checkout (`wow-leveling/router/polestar/polestar`, gitignored) for
   `data/route-levels.json`, the guides and `forever-db/data/quest.jsonl`. It
-  does **not** need Node.
+  does **not** need Node. The deploy checkout symlinks that tree in rather than
+  copying it, and `testing/capability_gate.py`'s `shipped-row-answers` fails
+  when the served tree cannot answer the example the front page prints.
 - `char_guide.py` is not on a request path. It shells out to `node
   tools/polestar.js` and writes `wow-leveling/out/<slug>/`, and a request path
   that writes is outside this module's contract. The shape is draft-ahead: an

@@ -32,6 +32,14 @@ What this refuses:
                      rely on must still be produced, and a planted
                      `requires: ["item-nam"]` fails naming the template, the
                      key and the known keys
+  comments-world     a comment's container accepts the item's binding: every
+                     template's `institutions` are in `data/world.json`, the
+                     phrases a template names match its declaration, a template
+                     that assumes a transferable item declares bindings that
+                     exclude bop, every item template is satisfied by a real
+                     item, and the sweep over every named fixture item (plus one
+                     page per binding the fixture lacks) renders zero comments
+                     that place an item in a container refusing its binding
   item-sources       every stored source kind is named in SOURCE_SECTIONS, and
                      drops/vendors render in the contract's order even though
                      the fixture stores them out of order
@@ -41,6 +49,18 @@ What this refuses:
                      carries none of them, and a disagreement names both sides
   item-client-unavailable an unreadable client table is named as unreadable,
                      never worded as "the client has no row"
+  client-block       the client block is fed by the table the build actually
+                     carries, and no page prints the machine: nine surfaces
+                     sweep clean of `Errno`, `No such file`, `Traceback`,
+                     `FileNotFoundError`, an absolute home path, `.csv` and
+                     `wow-sync/`; a genuinely missing table names the block
+                     without echoing the directory it looked in; the committed
+                     export cached once and then pruned renders the same client
+                     section from the SQLite; the reader's own reported path
+                     exists in the build; and, where the live build is present,
+                     one item per quality 0-7 plus 19019 draws the client's
+                     quality, item level and icon on disk, never the empty-card
+                     state
   item-zero-vendor   a zero vendor price is the client saying "no vendor
                      transaction": the page omits the line instead of quoting
                      0c, in both directions, while a real 20c sale renders
@@ -50,13 +70,22 @@ What this refuses:
                      route serves cached PNG bytes, answers a named placeholder
                      for an id it lacks, and 404s anything that is not one icon;
                      the exporter's resolved/unresolved counts add up
+  item-description   the item page draws `items.description`: a stored sentence
+                     reaches the page verbatim under a Description heading,
+                     markup in one is escaped instead of becoming an element, a
+                     trailing CRLF is stripped, a row with no description draws
+                     no block (no class of item is suppressed), and the live
+                     build's every described row — 232454's redemption text
+                     included — carries its own words
   unknown-source-kind an unlisted source kind is named on the page instead of
                      a false "no source recorded" notice
   absence-contract   a fact column names its absence and an optional detail
                      keeps its blank: the damage cell prints the one recorded
-                     end instead of "0 - 1 Damage", a drop with no Type and a
-                     reward with no Effect carry their pinned placeholders, and
-                     the page and the CLI print one "no effect recorded" phrase
+                     end instead of "0 - 1 Damage", a drop with no Type, a
+                     reward with no Effect and an item card whose subclass is
+                     blank carry their pinned placeholders (the last names the
+                     type and never the row's class), and the page and the CLI
+                     print one absence phrase for the missing effect
   quest-detail       /quest/{id} states objectives, rewards, the XP and
                      reputation the read model pays, the client's description,
                      completion text, provided items and quest flags, the items
@@ -64,6 +93,13 @@ What this refuses:
                      order, names an absent gain instead of drawing a zero, and
                      names the turn-in fee it cannot know instead of inventing
                      one; each client fact is proved by blanking its column
+  quest-zone-membership a value under the label Zone is a zone of this build:
+                     every Zone cell on the quest, item and NPC pages is a member
+                     of the read model's `r_zones` (the map tables' own area
+                     list), the quest header names the row's place instead of
+                     its QuestSort word, an area QuestSort still reads as the
+                     place, and the sort word that is not a place keeps its own
+                     Category label on both the header and the reward row
   npc-page           /npc/{id} draws identity, loot, vendor stock and quests
                      from the read model and the KB, links both directions,
                      names an absent section instead of drawing an empty table,
@@ -87,11 +123,18 @@ What this refuses:
                      carry none, and the hover fragment carries the availability
                      chip and no source line
   availability-badge the item card answers where it can be got before the click:
-                     vendor and drop counts (868), quest only (19019), no known
-                     source (11726), a synthesized world-drop aggregate named as
+                     vendor and drop counts (868), quest only (19019), an empty
+                     index (11726), a synthesized world-drop aggregate named as
                      an aggregate, a duplicate source counted once, the drop
                      rate worded "up to" and attributed to the server table,
                      and the same chip in the hover card
+  availability-honesty a page never says "no known source": the chip on an item
+                     with zero `item_sources` rows reads the pinned sentence
+                     ("source not recorded in this build"), the renderer holds
+                     the same sentence once, the old string appears nowhere on
+                     the page or its hover card, the page never carries both it
+                     and "Source is unverified", and an aggregate-only item
+                     keeps its own chip and notice unchanged
   receipt-line       the footer receipt is the committed projection, not a
                      hand-written mapping: receipts.py --check matches both
                      tables, every shipped page's receipt carries its entry
@@ -152,6 +195,16 @@ What this refuses:
                      empty screen says the filter found nothing
   vendor-watch-page  /vendor-watch draws the flips with the vendor source and
                      its own age; an undated price file is a named refusal
+  provenance-agreement a page cannot state a stamp and deny it: on every page
+                     whose own copy carries a snapshot, build or fetch stamp,
+                     no provenance detail on that page may say the same stamp
+                     is unrecorded, every auction screen repeats its snapshot
+                     stamp in a block chip, and one fact has one answer
+                     (t_b24bd066, t_f5a0901c)
+  absence-phrases    a document's null is a phrase, never a number: the four
+                     auction screens and the timeline name a missing count,
+                     flag, ratio, age or version instead of printing 0,
+                     "learn needed", 0%, 25 minutes or the build id
   screens-readonly   the three screens dispatch a list argv without --out and
                      leave the data root byte-identical
   tooltip            the tooltip endpoint is a fragment; the item page is not
@@ -165,7 +218,7 @@ What this refuses:
                      named refusal and an unreadable pack is a page, not a crash
   leveling-golden    the leveling page is byte-identical to the frozen page
   ask-menu           a line that matches nothing draws the menu, and the menu
-                     is exactly the manifest's shipped capabilities less /ask
+                     is exactly the manifest's routed capabilities less /ask
                      itself — every row's phrasing parses back to its intent
   ask-choice         a line that fits two intents offers both as a choice,
                      dispatches nothing, and turns a name into an id by search
@@ -209,6 +262,10 @@ What this refuses:
                      addon page, and that page is held to the addon's README:
                      every load-bearing fact on it, in the README's order, and
                      no download link the site cannot honour
+  voice-copy         the four owner-voiced blurbs — the refusal paragraph, the
+                     upload page, the addon page and the market screens — are
+                     TOML files, and each page carries its file's words
+                     verbatim with no system copy left in Python
   about-page         /about answers with no database: the prose is the one TOML
                      file verbatim, the portrait is the cropped render cache
                      (and a named 404 when this host has none), the nameplate
@@ -238,9 +295,31 @@ What this refuses:
                      no tooltip rule selects two quality classes at once, and the
                      theme's --legendary is not --epic — a colour is the tier's
                      only channel, so a shared one is a false claim
+  quality-paint      the value side of quality-colours: 0-7 wear their class and
+                     their word on every renderer, and a quality the client did
+                     not record wears neither — no `q-` class, no tier name, an
+                     honest empty data-quality — because "unrecorded" is the
+                     absence of a tier, not tier 1 (t_a24dd080)
   imports            wow-site imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
+  mapping-coverage   every fixed map a renderer looks a datum up in covers the
+                     pinned build's values, or a declared exemption proves the
+                     row is never drawn and the renderer still excludes it: an
+                     uncovered quality on a named row, a client `$X…;` token
+                     stripped to its argument, a ledger table or roadmap state
+                     with no name, and an exemption whose count moved each turn
+                     it red
   unavailable        a missing read model is a 503, not a traceback
+  shape-vs-host      a committed document that fails its shape is a 503 naming
+                     the document and the missing key, a database this host
+                     cannot read keeps the read-model message, and every
+                     committed document in the tree passes the same declaration
+  gaps-matrix-agreement a section of `/gaps` that names a capability states the
+                     state its `CAPABILITIES.md` row carries: the section
+                     declares the rows it is about, every declared row is named
+                     in its prose and agrees with `shipped` or `not-yet` plus
+                     the card id, and a route or schema id the section did not
+                     declare is refused
   doc-canary-count   the docs that document these two gates — the three
                      wow-site docs and capability_gate's own docstring — quote
                      the number their tool plants today when they quote one at
@@ -275,6 +354,7 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 import traceback
 import urllib.error
 import urllib.request
@@ -301,6 +381,11 @@ CLIENT_LOOKS = CLIENT_FIXTURE / "looks"
 CLIENT_FIXTURE_BUILD = "1.60.1.71139"
 IMPORTER = ROOT / "wow-sync" / "router" / "scripts" / "wow_character_sync.py"
 CLIENT_ICONS = ROOT / "wow-sync" / "router" / "scripts" / "client_icons.py"
+# The reader the site answers client facts with. The gate runs it for its own
+# checks and builds the cache-only fixture with it, so a reader/producer
+# disagreement is measured against the producer, not assumed.
+CLIENT_ITEMS = ROOT / "wow-sync" / "router" / "scripts" / "client_items.py"
+CLIENT_TABLES_REL = Path("wow-sync/databases/polestar/data/sources/client-tables")
 GOLDEN_ITEM = 868
 GOLDEN_LEVELING = "leveling-48-alliance.html"
 ORDERING_ITEM = 4242
@@ -308,6 +393,9 @@ ORDERING_ITEM = 4242
 # builder loses. Its rows live in the read model's overlay, from a pinned
 # dataset, so they are drawn only when the overlay is read.
 QUEST_ONLY_ITEM = 20028
+# The fixture item with zero `item_sources` rows and no overlay row: the shape
+# 11,690 live item pages had, where the chip used to call the item sourceless.
+ZERO_ROW_ITEM = 11726
 # The provenance the fixture overlay rows carry: the page must print it, and a
 # row whose provenance could not be printed would not be in the table at all.
 OVERLAY_SHA256 = hashlib.sha256(b"chat fixture item_source").hexdigest()
@@ -323,6 +411,18 @@ NO_ICON_ITEM = 19972
 # 258882 is a real 20c sale and a 1s 4c purchase.
 ZERO_PRICE_ITEM = 264908
 PAID_PRICE_ITEM = 258882
+# The description case. 232454 is the live row the reading pass found — quality
+# 7, "Emblem of the Wild Gods", whose redemption sentence no page drew — and
+# 215129 is the one live row whose description keeps a trailing CRLF.
+DESCRIPTION_ITEM = 232454
+DESCRIPTION_TEXT = ("Proof of assisting the Shadowtooth Emissary. Redeemable at "
+                    "the Rune Broker in capital cities.")
+# A stored description is the server's text, not markup: this one carries the
+# characters a page has to escape, in the shape live row 286274 has them.
+DESCRIPTION_MARKUP = ("<You sense the ringing of three tones in your head, the "
+                      "third barely audible under the others' din.>")
+# A fixture item with no description at all: the page must draw no block for it.
+NO_DESCRIPTION_ITEM = 11726
 PLAN_GOLDEN = "plan-canary.html"
 SET_GOLDEN = "set-1.html"
 # Set 1 is the live `db2_item_sets` row this host answers first
@@ -379,7 +479,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots", "absence",
                  "clientdata", "icons", "renders", "comments", "avatars",
-                 "possession", "credits", "receipts"}
+                 "possession", "credits", "receipts", "shape"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -425,7 +525,7 @@ class Context:
     def __init__(self, module_dir, fixture, server, view, search, html,
                  character_fixture=None, character=None, dump=None, lua=None,
                  dump_fixture=None, auction=None, quest=None, ask=None,
-                 credits=None, client_fixture=None, receipts=None):
+                 credits=None, client_fixture=None, receipts=None, shape=None):
         self.module_dir = module_dir
         self.fixture = fixture
         self.read_db = fixture / "read.db"
@@ -443,6 +543,7 @@ class Context:
         self.ask = ask
         self.credits = credits
         self.receipts = receipts
+        self.shape = shape
         self.client_fixture = Path(client_fixture or CLIENT_FIXTURE)
 
 
@@ -1214,6 +1315,233 @@ def case_comment_vocabulary(ctx):
               "no page_kind in any data/comments/*.json")
 
 
+# A binding the committed item fixture does not carry. `Quest item` is a real
+# phrase in the knowledge base (2,907 live rows) and the world model distinguishes
+# it from BoP and BoE, so the sweep would be blind to that half of the rule
+# without a page shaped like one.
+_QUEST_BINDING_ITEM = {
+    "item": {"id": 900001, "name": "Sealed Letter", "bonding": "Quest item",
+             "quality": 1, "quality_name": "Common", "item_level": 1,
+             "required_level": 1, "item_class": "Quest", "subclass": "Quest",
+             "slot": "Non-equippable"},
+    "sources": [],
+}
+
+
+def _load_world(module_dir):
+    """`data/world.json`, validated as the vocabulary every template reads."""
+    path = Path(module_dir) / "data" / "world.json"
+    if not path.is_file():
+        _fail("comments-world", "data/world.json describes the era and its containers",
+              "the world model is missing")
+    try:
+        model = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        _fail("comments-world", f"{_display(path)} is JSON", str(exc))
+    if not str(model.get("era") or "").strip():
+        _fail("comments-world", "data/world.json names its era", "era is empty")
+    bindings = model.get("bindings")
+    if not isinstance(bindings, dict) or not bindings:
+        _fail("comments-world", "data/world.json maps binding phrases to tokens",
+              "bindings is not a non-empty object")
+    tokens = set(bindings.values())
+    if len(tokens) < 2 or any(not isinstance(token, str) or not token
+                              for token in tokens):
+        _fail("comments-world", "every binding phrase maps to a named token",
+              f"tokens: {sorted(map(str, tokens))}")
+    institutions = model.get("institutions")
+    if not isinstance(institutions, dict) or not institutions:
+        _fail("comments-world", "data/world.json lists the era's containers",
+              "institutions is not a non-empty object")
+    for name, spec in sorted(institutions.items()):
+        accepts = (spec or {}).get("accepts")
+        if not isinstance(accepts, list) or not accepts:
+            _fail("comments-world", f"container {name!r} names what it accepts",
+                  repr(accepts))
+        unknown = sorted(set(accepts) - tokens)
+        if unknown:
+            _fail("comments-world",
+                  f"container {name!r} accepts only binding tokens",
+                  f"unknown token(s) {unknown}")
+        words = (spec or {}).get("words")
+        if (not isinstance(words, list) or not words
+                or not all(isinstance(word, str) and word for word in words)):
+            _fail("comments-world", f"container {name!r} names the phrases a "
+                  "template may use", repr(words))
+    return model, tokens
+
+
+def _template_institution_static(template_files, model, tokens):
+    """Every static rule a template must satisfy, as named violations."""
+    institutions = model["institutions"]
+    violations = []
+    count = 0
+    for path in template_files:
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as exc:
+            _fail("comments-world", f"{_display(path)} is JSON", str(exc))
+        if not document.get("page_kind"):
+            continue
+        for entry in document.get("templates") or []:
+            count += 1
+            template_id = entry.get("id")
+            text = entry.get("text") or ""
+            declared = entry.get("institutions") or []
+            binds = entry.get("binds")
+            allowed = set(binds) if binds is not None else set(tokens)
+            if binds is not None:
+                unknown = sorted(set(binds) - tokens)
+                if unknown:
+                    violations.append(
+                        f"{template_id!r} has unknown binding(s) {unknown}")
+            if entry.get("assumes_transferable") and "bop" in allowed:
+                violations.append(
+                    f"{template_id!r} assumes a transferable item but its "
+                    f"bindings include bop")
+            for institution in declared:
+                if institution not in institutions:
+                    violations.append(
+                        f"{template_id!r} names {institution!r}, which "
+                        f"data/world.json does not have")
+                    continue
+                refused = sorted(allowed - set(institutions[institution]["accepts"]))
+                if refused:
+                    violations.append(
+                        f"{template_id!r} places items in {institution!r} but "
+                        f"allows binding(s) it refuses: {refused}")
+                if "bop" not in institutions[institution]["accepts"] and \
+                        not entry.get("assumes_transferable"):
+                    violations.append(
+                        f"{template_id!r} uses {institution!r}, a transfer "
+                        f"container, without `assumes_transferable`")
+            folded = text.casefold()
+            detected = {name for name, spec in institutions.items()
+                        if any(word.casefold() in folded for word in spec["words"])}
+            missing = sorted(detected - set(declared))
+            extra = sorted(set(declared) - detected)
+            if missing:
+                violations.append(
+                    f"{template_id!r} names {missing} without declaring "
+                    f"it in `institutions`")
+            if extra:
+                violations.append(
+                    f"{template_id!r} declares {extra} without naming it in "
+                    f"its text")
+    return count, violations
+
+
+def case_comments_world(ctx):
+    """A comment's containers are the era's, and they accept the item's binding.
+
+    `data/world.json` is the model the templates were missing: the era's binding
+    phrases, the containers that exist, and which bindings each will hold. A
+    template that names a container declares it; a template that assumes the item
+    can be handed on declares the bindings it is true for. The case reads the
+    template files as data first (so the current tree fails by name, not by a
+    stack trace), then sweeps `comments.for_item` over every named fixture item
+    plus one page per binding the fixture does not carry, and counts the rendered
+    comments it checked against every container's `accepts` list.
+
+    The file rules and the sweep prove different halves: a template can be
+    well-declared and still be selected for the wrong item if the generator stops
+    reading the declaration, so the planted `_world_matches` canary requires the
+    sweep to go red on a BoP item.
+    """
+    import comments  # noqa: E402  (the module under test, from `module_dir`)
+
+    model, tokens = _load_world(ctx.module_dir)
+    institutions = model["institutions"]
+    template_files = sorted((Path(ctx.module_dir) / "data" / "comments").glob("*.json"))
+    if not template_files:
+        _fail("comments-world", "data/comments carries templates", "no JSON files")
+    template_count, violations = _template_institution_static(
+        template_files, model, tokens)
+    if violations:
+        _fail("comments-world",
+              "every template names only containers the world model has, and "
+              "only bindings those containers accept",
+              "; ".join(violations))
+
+    connection = ctx.search.connect(ctx.read_db)
+    try:
+        item_ids = [row[0] for row in connection.execute(
+            "SELECT id FROM items WHERE name IS NOT NULL AND trim(name) <> '' "
+            "ORDER BY id")]
+        samples = [{"item": ctx.search.item(connection, item_id),
+                    "sources": ctx.search.item_sources(connection, item_id, connection)}
+                   for item_id in item_ids]
+    finally:
+        connection.close()
+    if not samples:
+        _fail("comments-world", "the fixture carries named items to sweep",
+              "no named rows")
+    samples.append(_QUEST_BINDING_ITEM)
+
+    covered = {comments.binding_token(document["item"].get("bonding"), model)
+               for document in samples}
+    blind = sorted(tokens - covered)
+    if blind:
+        _fail("comments-world", "the sweep covers every binding the world names",
+              f"{blind} never appears; those rules would be checked against nothing")
+
+    reachable = set()
+    conflicts = []
+    for document in samples:
+        item_id = document["item"].get("id")
+        token = comments.binding_token(document["item"].get("bonding"), model)
+        facts = comments.item_facts(document)
+        for entry in comments.eligible("item", facts):
+            reachable.add(entry["id"])
+            if entry.get("assumes_transferable") and token == "bop":
+                conflicts.append(
+                    f"template {entry['id']!r} assumes a transferable item but "
+                    f"was eligible for BoP item {item_id}")
+            for institution in entry.get("institutions") or []:
+                if token not in institutions[institution]["accepts"]:
+                    conflicts.append(
+                        f"template {entry['id']!r} places {token} item {item_id} "
+                        f"in {institution!r}, which refuses {token}")
+    if conflicts:
+        _fail("comments-world",
+              "no eligible template puts an item in a container that refuses "
+              "its binding", "; ".join(conflicts))
+
+    unreachable = sorted({entry["id"] for entry in comments.templates("item")}
+                         - reachable)
+    if unreachable:
+        _fail("comments-world",
+              "every item template is satisfied by at least one real item",
+              f"unreachable template(s): {unreachable}")
+
+    rendered = 0
+    rendered_conflicts = []
+    for document in samples:
+        item_id = document["item"].get("id")
+        token = comments.binding_token(document["item"].get("bonding"), model)
+        block = comments.for_item(document)
+        if not block:
+            continue
+        for comment in block["items"]:
+            rendered += 1
+            body = comment["body"].casefold()
+            for institution, spec in institutions.items():
+                if any(word.casefold() in body for word in spec["words"]):
+                    if token not in spec["accepts"]:
+                        rendered_conflicts.append(
+                            f"item {item_id} ({token}) rendered "
+                            f"{institution!r}: {comment['body']!r}")
+    if rendered_conflicts:
+        _fail("comments-world",
+              "no rendered comment places an item in a container that refuses "
+              "its binding", "; ".join(rendered_conflicts))
+    if rendered < 20:
+        _fail("comments-world", "the sweep renders the block on most items",
+              f"only {rendered} comments across {len(samples)} pages")
+    print(f"comments-world: {template_count} templates, {len(samples)} pages, "
+          f"{rendered} rendered comments, 0 container conflicts")
+
+
 def case_item_sources(ctx):
     def page(item_id):
         status, _, body, _ = ctx.server.respond(f"/item/{item_id}", {},
@@ -1558,7 +1886,7 @@ def case_item_models(ctx):
     })
     cold_text = " ".join(block.get("text") or "" for block in cold
                          if block.get("kind") == "notice")
-    if "appearance tables could not be read" not in cold_text:
+    if "appearance tables are unavailable" not in cold_text:
         _fail("item-models", "a named unreadable-table notice", cold_text[:400])
 
 
@@ -1608,6 +1936,9 @@ def _item_page_text(ctx, item_id, read_db=None):
 # reader can tell which build answered; the gates pin the same string.
 CLIENT_BUILD = "1.60.1.71139"
 CLIENT_SECTION = f"<h2>From the game client ({CLIENT_BUILD})</h2>"
+# The same heading, with the build captured: the live sweep must read whatever
+# build the reader reported, not the fixture's pin.
+CLIENT_SECTION_RE = re.compile(r"<h2>From the game client \(([^)]*)\)</h2>")
 
 
 def case_item_client(ctx):
@@ -1684,18 +2015,19 @@ def case_item_client_unavailable(ctx):
     """A client table that cannot be read is not "the client has no row".
 
     `NOTTHOTT_HOME` points at an empty tree for one request, so the CLI that
-    reads the table finds no table at all. The page must still render, say what
-    could not be read, and never use the no-row sentence: one is a fact about
-    this host, the other about the item.
+    reads the table finds no table at all. The page must still render, name the
+    block as unavailable, and never use the no-row sentence: one is a fact about
+    this tree, the other about the item. It says the numbers above are the
+    knowledge base's and stops; the reason is the server log's, not the page's.
     """
     with tempfile.TemporaryDirectory(prefix="chat-gates-noclient-") as tmp:
         with _env(NOTTHOTT_HOME=tmp):
             status, text = _item_page_text(ctx, 19019)
     if status != 200:
         _fail("item-client-unavailable", "200 with no client table", str(status))
-    if "could not be read" not in text:
+    if CLIENT_BLOCK_TITLE not in text:
         _fail("item-client-unavailable",
-              "an unreadable client table, named as unreadable", text[:800])
+              "the unavailable block, named as unavailable", text[:800])
     if "has no row for this id" in text:
         _fail("item-client-unavailable",
               "an unreadable table is not reported as the client having no row",
@@ -1833,9 +2165,10 @@ def case_item_icon(ctx):
         text = page(NO_ICON_ITEM, str(read_db))
     if 'src="/icon/' in text:
         _fail("item-icon", "no icon link where the client records none", text[:800])
-    if "No icon recorded" not in text:
+    placeholder = "not recorded in this build"
+    if placeholder not in text:
         _fail("item-icon", "the named placeholder on the card", text[:800])
-    if "the client records no icon file id for this item" not in text:
+    if placeholder not in text:
         _fail("item-icon", "the client section's icon answer", text[:800])
 
     # The route, both branches, from a cache this case owns.
@@ -1896,6 +2229,580 @@ def case_item_icon(ctx):
               json.dumps(stats)[:400])
 
 
+def _type_slots(text):
+    """The two rendered type slots: the page subhead and every tooltip meta line."""
+    subheads = re.findall(r'<p class="page-subhead">(.*?)</p>', text, re.S)
+    metas = re.findall(r'<div class="wow-tooltip__meta">(.*?)</div>', text, re.S)
+    return subheads, metas
+
+
+def _absence_item_type(ctx):
+    """The item card's Type slot, held by `case_absence_contract`.
+
+    Item 122270 (`WoW Token`) carries `subclass = ''` and `item_class = 'WoW
+    Token'`, and `subclass or item_class` printed the class in the type slot —
+    on the tooltip's meta line and in the page's subhead, so a reader was told
+    the subclass field's value with the class field's value. Both slots must
+    say "type not recorded"; the class may appear only as the item's name. The
+    row keeps its `item_class`, and a recorded subclass still prints (the golden
+    item is the control, so the placeholder cannot pass by replacing every type
+    line). t_9d0062f4.
+    """
+    phrase = ctx.view.absence.TYPE_UNRECORDED
+    with tempfile.TemporaryDirectory(prefix="chat-gates-typetoken-") as tmp:
+        read_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, read_db)
+        conn = sqlite3.connect(str(read_db))
+        try:
+            # Item 122270's row field for field from pinned build 1.60.1.71139.
+            conn.execute(
+                "INSERT OR REPLACE INTO items(id, name, quality, quality_name, "
+                "item_level, required_level, item_class, subclass, slot, bonding) "
+                "VALUES (?, 'WoW Token', 1, 'Common', 1, 1, 'WoW Token', '', "
+                "'Non-equippable', 'Binds when picked up')",
+                (ABSENCE_ITEM_SUBCLASS,))
+            conn.commit()
+        finally:
+            conn.close()
+
+        status, text = _item_page_text(ctx, ABSENCE_ITEM_SUBCLASS, str(read_db))
+        if status != 200:
+            _fail("absence-contract", f"200 for item {ABSENCE_ITEM_SUBCLASS}",
+                  str(status))
+        subheads, metas = _type_slots(text)
+        subhead_rule = f"Common · {phrase}"
+        meta_rule = f"Non-equippable · {phrase}"
+        if subheads != [subhead_rule]:
+            _fail("absence-contract",
+                  f"the subhead is {subhead_rule!r}", str(subheads))
+        if meta_rule not in metas:
+            _fail("absence-contract", f"the meta line is {meta_rule!r}",
+                  str(metas))
+        if any("WoW Token" in part for part in subheads + metas):
+            _fail("absence-contract",
+                  "the class is in neither type slot", str(subheads + metas))
+
+        status, _, body, _ = ctx.server.respond(
+            f"/item/{ABSENCE_ITEM_SUBCLASS}/tooltip", {}, str(read_db),
+            str(read_db))
+        if status != 200:
+            _fail("absence-contract", "200 for the tooltip fragment", str(status))
+        _, tooltip_metas = _type_slots(body.decode("utf-8"))
+        if meta_rule not in tooltip_metas:
+            _fail("absence-contract",
+                  "the fragment's type line names the absence",
+                  str(tooltip_metas))
+        if any("WoW Token" in part for part in tooltip_metas):
+            _fail("absence-contract",
+                  "the fragment's type line is not the class",
+                  str(tooltip_metas))
+
+        # The class is still the row's, and the subclass is still blank: this
+        # change removes the substitution, not the information the row carries.
+        conn = ctx.search.connect(read_db)
+        try:
+            row = ctx.search.item(conn, ABSENCE_ITEM_SUBCLASS)
+        finally:
+            conn.close()
+        if row is None or row.get("item_class") != "WoW Token" \
+                or row.get("subclass") not in (None, ""):
+            _fail("absence-contract",
+                  "the row keeps its class and its blank subclass",
+                  str(dict(row) if row else row)[:400])
+
+        # The control: a recorded subclass still prints as itself.
+        conn = ctx.search.connect(ctx.read_db)
+        try:
+            control = ctx.search.item(conn, GOLDEN_ITEM)
+        finally:
+            conn.close()
+        control_subclass = (control or {}).get("subclass") or ""
+        if not control_subclass:
+            _fail("absence-contract",
+                  f"the control item {GOLDEN_ITEM} records a subclass",
+                  repr(control_subclass))
+        control_status, control_text = _item_page_text(ctx, GOLDEN_ITEM)
+        if control_status != 200:
+            _fail("absence-contract", f"200 for control item {GOLDEN_ITEM}",
+                  str(control_status))
+        control_subheads, control_metas = _type_slots(control_text)
+        if not any(control_subclass in part for part in control_subheads):
+            _fail("absence-contract", "the control subhead keeps its subclass",
+                  str(control_subheads))
+        if any(phrase in part for part in control_subheads + control_metas):
+            _fail("absence-contract",
+                  "no absence phrase on a row whose type is recorded",
+                  str(control_subheads + control_metas))
+
+    # The live build: the pinned row still carries a blank subclass beside its
+    # own class, and the real page states the same phrase. A runner has no
+    # build, so this half is a reported skip, never a silent pass.
+    live = _absence_live_rows(ctx)
+    if live is None:
+        print("absence-contract: live build absent — item "
+              f"{ABSENCE_ITEM_SUBCLASS} type slot pinned on the fixture only")
+        return
+    _, kb_db = live
+    conn = ctx.search.connect(kb_db)
+    try:
+        live_item = dict(ctx.search.item(conn, ABSENCE_ITEM_SUBCLASS) or {})
+    finally:
+        conn.close()
+    live_shape = {key: live_item.get(key) for key in ("subclass", "item_class")}
+    if live_shape["subclass"] not in (None, "") \
+            or live_shape["item_class"] != "WoW Token":
+        _fail("absence-contract",
+              f"live item {ABSENCE_ITEM_SUBCLASS} is still a blank subclass on "
+              "class 'WoW Token' (the pin moved)", str(live_shape))
+    live_page = ctx.html.render(ctx.view.item_page({"item": live_item,
+                                                    "sources": []}))
+    live_subheads, live_metas = _type_slots(live_page)
+    if not any(phrase in part for part in live_subheads + live_metas):
+        _fail("absence-contract",
+              f"the live item {ABSENCE_ITEM_SUBCLASS} page says {phrase!r}",
+              str(live_subheads + live_metas))
+    if any("WoW Token" in part for part in live_subheads + live_metas):
+        _fail("absence-contract",
+              f"the live item {ABSENCE_ITEM_SUBCLASS} page prints its class in "
+              "a type slot", str(live_subheads + live_metas))
+    print(f"absence-contract: live build read — item {ABSENCE_ITEM_SUBCLASS} "
+          "type slot")
+
+
+# ------------------------------------------------------------- client block
+
+# One reachable page per surface. The rule this sweeps is about the product, so
+# the sample is not an item-page patch: every surface a visitor can open is in
+# it.
+CLIENT_BLOCK_SAMPLE = ("/", "/item/19019", "/quest/7787", "/npc/2113", "/set/1",
+                       "/spell/1022", "/chat", "/timeline", "/gaps")
+
+# A machine talking, in the shapes a visitor must never meet: a Python
+# exception, its errno wording, a filesystem path, and the name of a file or a
+# directory inside this checkout. The home prefix is built from parts so this
+# file does not carry the literal it scans for, the same way
+# `testing/portability.py` builds its own.
+INTERNALS = ("Errno", "No such file", "Traceback", "FileNotFoundError",
+             "/" + "home/", ".csv", "wow-sync/")
+
+# The sentence the page uses when the table genuinely is not there. It names
+# the block and what the reader is looking at instead; it never names a path,
+# an exception or the machine. The needle avoids the apostrophe: rendered HTML
+# escapes it as `&#x27;`.
+CLIENT_BLOCK_TITLE = "item table is unavailable here"
+
+
+def _clientdata():
+    """The module the server imported; `load_context` put the module dir on path."""
+    import clientdata  # noqa: E402
+    return clientdata
+
+
+def _client_items_run(*args, expect=0):
+    """Run the producer/reader CLI and hand back its stdout, or fail by name."""
+    done = subprocess.run([sys.executable, str(CLIENT_ITEMS), *args],
+                          cwd=ROOT, capture_output=True, text=True,
+                          env=dict(os.environ))
+    if done.returncode != expect:
+        _fail("client-block",
+              f"client_items.py {' '.join(args)} exits {expect}",
+              (done.stderr or done.stdout).strip()[:400])
+    return done.stdout
+
+
+def _client_block_pages(ctx):
+    """The sweep sample, rendered against the fixture read model."""
+    pages = {}
+    for path in CLIENT_BLOCK_SAMPLE:
+        status, _, body, _ = ctx.server.respond(path, {}, ctx.read_db, ctx.read_db)
+        if status != 200:
+            _fail("client-block", f"200 for {path}", str(status))
+        pages[path] = body.decode("utf-8")
+    return pages
+
+
+# A link to a source file is a citation, not a filesystem path: the footer
+# receipt deliberately prints `wow-sync/router/scripts/wow_read_build.py` as the
+# label of a GitHub link, and that is the receipt doing its job. So a whole
+# external anchor is masked before the sweep; everything else — element text and
+# every other attribute, link targets inside this site included — is read.
+_EXTERNAL_ANCHOR = re.compile(r'<a\b[^>]*\bhref="https?://[^"]*"[^>]*>.*?</a>',
+                              re.DOTALL)
+_HREF_VALUE = re.compile(r'\bhref="[^"]*"')
+
+
+def _visible(text):
+    """The page minus its citations and link targets — what a visitor reads."""
+    return _HREF_VALUE.sub('href=""', _EXTERNAL_ANCHOR.sub("", text))
+
+
+def _sweep_internals(pages, where=""):
+    """No sampled page may print the machine's words."""
+    for path, text in pages.items():
+        visible = _visible(text)
+        for token in INTERNALS:
+            if token in visible:
+                at = visible.find(token)
+                _fail("client-block", f"no {token!r} in {where}{path}",
+                      visible[max(0, at - 200):at + 200])
+
+
+def _carries_item_table(build_dir):
+    """Does this build directory hold the table, in either documented shape?
+
+    The two names are `docs/data.md`'s: the export CSVs, or the SQLite built
+    from them. A directory with only `source.json` is the tracked husk a clone
+    gets, not a build.
+    """
+    build_dir = Path(build_dir)
+    return ((build_dir / "ItemSparse.csv").is_file()
+            or (build_dir / "client_items.sqlite3").is_file())
+
+
+def _client_section(text, where, build=None):
+    """The client block on a page, with the build it names checked when given."""
+    match = CLIENT_SECTION_RE.search(text)
+    if match is None:
+        _fail("client-block", f"a client section on {where}", text[:600])
+    if build is not None and match.group(1) != build:
+        _fail("client-block", f"the client section's build on {where}",
+              f"{match.group(1)!r}, the reader reported {build!r}")
+    start = match.start()
+    return text[start:text.find("</section>", start)]
+
+
+def case_client_block(ctx):
+    """The client block is fed by the build, and no page speaks the machine.
+
+    The defect this closes had two halves, so the case has three claims.
+
+    *No internals.* Nine surfaces, swept for a Python exception, its errno
+    wording, an absolute path and the name of a file or directory inside this
+    checkout. This is the general rule; the item page is where it was noticed.
+
+    *The block answers from where the table actually lives.* The committed
+    export is cached once by `client_items.py --cache-build`, the CSVs are then
+    removed — the build's real shape, since the export is pruned — and the item
+    page must render the same client section, byte for byte, from the SQLite.
+    The reader's own `--stats` names the file it opened; the case requires that
+    file to exist, which is the doc-vs-code check for the next layout change.
+
+    *The live build, where there is one.* One item per quality 0-7 whose icon is
+    on disk, plus 19019, drawn from the live read model: the page must show the
+    client's quality, item level and `/icon/<fdid>.png`, and must not draw the
+    empty-card state for an item whose PNG exists. The live tables are
+    gitignored, so on a CI runner this half is unverified and says so; the
+    cache-only half above runs everywhere and is what keeps the reader honest.
+    """
+    # 1. The committed export: every surface clean, and the icon drawn.
+    export_pages = _client_block_pages(ctx)
+    _sweep_internals(export_pages)
+    export_item = export_pages[f"/item/{ICON_ITEM}"]
+    export_section = _client_section(export_item, f"item {ICON_ITEM}")
+    if 'src="/icon/135349.png"' not in export_item:
+        _fail("client-block", "the icon the build records, drawn on the card",
+              export_item[:800])
+
+    # 2. A table that genuinely is not there: the page names the block, and
+    #    neither the directory the reader looked in nor the exception reaches it.
+    with tempfile.TemporaryDirectory(prefix="chat-gates-notable-") as tmp:
+        clientdata = _clientdata()
+        with _env(NOTTHOTT_HOME=tmp):
+            clientdata.cache_clear()
+            status, _, body, _ = ctx.server.respond(f"/item/{ICON_ITEM}", {},
+                                                    ctx.read_db, ctx.read_db)
+            clientdata.cache_clear()
+        text = body.decode("utf-8")
+    if status != 200:
+        _fail("client-block", "200 with no client table", str(status))
+    _sweep_internals({f"/item/{ICON_ITEM}": text}, "no-table home ")
+    if tmp in text:
+        _fail("client-block",
+              "the page does not echo the directory the reader looked in",
+              text[:800])
+    if CLIENT_BLOCK_TITLE not in text:
+        _fail("client-block", "the unavailable block, named as unavailable",
+              text[:800])
+    if "has no row for this id" in text:
+        _fail("client-block",
+              "an unreadable table is not reported as the client having no row",
+              text[:800])
+
+    # 3. The build's real shape: the export pruned, the SQLite the record.
+    with tempfile.TemporaryDirectory(prefix="chat-gates-cacheonly-") as tmp:
+        home = _fixture_home(Path(tmp))
+        tables = home / CLIENT_TABLES_REL
+        build_dir = tables / CLIENT_FIXTURE_BUILD
+        clientdata = _clientdata()
+        _client_items_run("--cache-build", "--tables-root", str(tables))
+        stats = json.loads(_client_items_run("--stats", "--tables-root", str(tables)))
+        if stats.get("build") != CLIENT_FIXTURE_BUILD:
+            _fail("client-block", "the reader names the fixture build", str(stats))
+        if not Path(str(stats.get("path") or "")).is_file():
+            _fail("client-block", "the reader's reported path exists (export)",
+                  json.dumps(stats)[:400])
+        for name in ("ItemSparse.csv", "Item.csv"):
+            (build_dir / name).unlink()
+        with _env(NOTTHOTT_HOME=str(home)):
+            clientdata.cache_clear()
+            cache_pages = _client_block_pages(ctx)
+            clientdata.cache_clear()
+        _sweep_internals(cache_pages, "cache-only home ")
+        cache_item = cache_pages[f"/item/{ICON_ITEM}"]
+        cache_section = _client_section(cache_item,
+                                        f"item {ICON_ITEM} in the cache-only home")
+        if cache_section != export_section:
+            _fail("client-block",
+                  "the SQLite answers the client section the export answered",
+                  f"{_first_difference(cache_section, export_section)}")
+        stats = json.loads(_client_items_run("--stats", "--tables-root", str(tables)))
+        if stats.get("source") != "cache":
+            _fail("client-block", "the reader answers from the cache without a CSV",
+                  json.dumps(stats)[:400])
+        if not Path(str(stats.get("path") or "")).is_file():
+            _fail("client-block", "the path the reader opens exists in the build",
+                  json.dumps(stats)[:400])
+
+    # 4. The live build, when this checkout has one. A tracked `source.json`
+    #    makes the directory exist on a fresh clone, so the test is the table
+    #    itself, in either shape `docs/data.md` names — not the folder.
+    live_tables = ROOT / CLIENT_TABLES_REL
+    builds = ([entry for entry in live_tables.iterdir()
+               if entry.is_dir() and _carries_item_table(entry)]
+              if live_tables.is_dir() else [])
+    if not builds:
+        print("client-block: no client tables in this checkout; the live sample "
+              "is unverified here")
+        return
+    # The live databases by path, not through `default_paths`: this case runs
+    # under `_with_fixture_home`, where NOTTHOTT_HOME is the fixture and the
+    # live read model is not what that helper resolves.
+    live_db = (ROOT / "wow-sync" / "databases" / "recipes" / "wow-forever-db")
+    read_db, kb_db = live_db / "wow_read.db", live_db / "wow_forever.db"
+    with _env(NOTTHOTT_HOME=None, NOTTHOTT_CLIENT_ITEMS_NO_CACHE=None,
+              NOTTHOTT_ICONS=None):
+        clientdata = _clientdata()
+        clientdata.cache_clear()
+        stats = json.loads(_client_items_run("--stats"))
+        if stats.get("source") not in ("csv", "cache"):
+            _fail("client-block", "the reader names what answered", str(stats))
+        reader_path = Path(str(stats.get("path") or ""))
+        if not reader_path.is_file():
+            _fail("client-block",
+                  "the path the reader opens exists in the live build",
+                  json.dumps(stats)[:400])
+        build = str(stats.get("build") or "")
+        if not (Path(read_db).is_file() and Path(kb_db).is_file()):
+            print(f"client-block: live tables at build {build}, but no live read "
+                  "model; the page sample is unverified here")
+            clientdata.cache_clear()
+            return
+        db = live_tables / build / "client_items.sqlite3"
+        if not db.is_file():
+            print(f"client-block: live build {build} answers from the export "
+                  "CSV; the quality sweep needs the SQLite and is unverified here")
+        else:
+            picks = _live_quality_picks(ctx, db, kb_db)
+            for quality, (item_id, level, fdid, _sell, _buy) in enumerate(picks):
+                where = f"live item {item_id} (quality {quality})"
+                icon_file = live_tables / build / "icons" / f"{fdid}.png"
+                if not icon_file.is_file():
+                    _fail("client-block", f"the icon file for {where} is on disk",
+                          f"{icon_file.name} is not in the build")
+                status, text = _live_item_page(ctx, item_id, read_db, kb_db)
+                if status != 200:
+                    _fail("client-block", f"200 for {where}", str(status))
+                section = _client_section(text, where, build)
+                quality_name = ctx.view.quality_name(quality) or str(quality)
+                for needle in (f"<td>{quality_name}</td>", f"<td>{level}</td>"):
+                    if needle not in section:
+                        _fail("client-block", f"{needle!r} on {where}",
+                              section[:800])
+                # The icon is the card's, above the section: the section says it
+                # is drawn there, and the card's own <img> points at the file.
+                if f"/icon/{fdid}.png" not in text:
+                    _fail("client-block", f"the card links /icon/{fdid}.png on {where}",
+                          text[:800])
+                if "wow-tooltip__icon--none" in text:
+                    _fail("client-block",
+                          f"the card draws the icon on disk for {where}", text[:800])
+
+        # The reported item, end to end: the KB agrees with the client, so this
+        # is an expectation read from neither side's guess.
+        status, text = _live_item_page(ctx, ICON_ITEM, read_db, kb_db)
+        if status != 200:
+            _fail("client-block", f"200 for live item {ICON_ITEM}", str(status))
+        section = _client_section(text, f"live item {ICON_ITEM}", build)
+        for needle in ("Legendary", f"<td>80</td>",
+                       "Vendor pays", "Vendor charges"):
+            if needle not in section:
+                _fail("client-block", f"{needle!r} on live item {ICON_ITEM}",
+                      section[:800])
+        if "/icon/135349.png" not in text:
+            _fail("client-block",
+                  f"the card links /icon/135349.png on live item {ICON_ITEM}",
+                  text[:800])
+        if "wow-tooltip__icon--none" in text:
+            _fail("client-block",
+                  f"no empty-card icon for live item {ICON_ITEM}", text[:800])
+        if not (live_tables / build / "icons" / "135349.png").is_file():
+            _fail("client-block", "the icon file live item 19019 names is on disk",
+                  "135349.png is not in the build")
+        clientdata.cache_clear()
+
+
+def _live_item_page(ctx, item_id, read_db, kb_db):
+    status, _, body, _ = ctx.server.respond(f"/item/{item_id}", {}, read_db, kb_db)
+    return status, body.decode("utf-8")
+
+
+def _live_quality_picks(ctx, db, kb_db):
+    """One item per quality 0-7: icon on the client's row, name in the KB.
+
+    The client has eight qualities and the page prints the client's answer, so
+    the sample is one of each. An id needs both a client row and a knowledge-base
+    row to have a page at all; the case names the quality it could not sample.
+    """
+    conn = sqlite3.connect(f"file:{Path(db).as_posix()}?mode=ro", uri=True)
+    kb = ctx.search.connect(kb_db)
+    try:
+        picks = []
+        for quality in range(8):
+            rows = conn.execute(
+                "SELECT id, item_level, icon_file_data_id, sell_price, buy_price "
+                "FROM items WHERE quality = ? AND icon_file_data_id IS NOT NULL "
+                "AND icon_file_data_id != 0 ORDER BY id", (quality,)).fetchall()
+            pick = None
+            for row in rows:
+                named = kb.execute(
+                    "SELECT 1 FROM items WHERE id = ? AND name IS NOT NULL "
+                    "AND name != ''", (row[0],)).fetchone()
+                if named:
+                    pick = tuple(row)
+                    break
+            if pick is None:
+                _fail("client-block",
+                      f"a live item of quality {quality} with an icon and a page",
+                      f"{len(rows)} client row(s), none the knowledge base names")
+            picks.append(pick)
+        return picks
+    finally:
+        conn.close()
+        kb.close()
+
+
+def case_item_description(ctx):
+    """An item's own description is drawn; a row without one draws no block.
+
+    `items.description` is populated on 4,875 live rows and the item branch read
+    none of them (docs/qa/2026-12-05-v0.9.md finding 11): 232454's redemption
+    sentence appeared nowhere on its page. No class of item is suppressed here —
+    every named row that carries a description gets the block — so the only
+    absence the page may draw is the row whose description is empty.
+
+    Three shapes on a copy of the fixture: a plain sentence reaches the page
+    verbatim, a sentence carrying markup reaches it escaped (a `<` in a stored
+    description is text, never an element) and a trailing CRLF is stripped, and
+    a row with no description draws no Description block at all. The live half
+    then reads every row the build holds a description for, because "the item
+    page draws descriptions" is a claim about the table, not about three ids.
+    """
+    def page(item_id, read_db):
+        status, text = _item_page_text(ctx, item_id, read_db)
+        if status != 200:
+            _fail("item-description", f"200 for item {item_id}", str(status))
+        return text
+
+    with tempfile.TemporaryDirectory(prefix="chat-gates-description-") as tmp:
+        read_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, read_db)
+        conn = sqlite3.connect(str(read_db))
+        try:
+            conn.execute("UPDATE items SET description = ? WHERE id = ?",
+                         (DESCRIPTION_TEXT, GOLDEN_ITEM))
+            # A stored description is the server's text, so markup in it is
+            # characters: the page must escape it, and the CRLF the world
+            # database keeps on one live row must not reach the HTML.
+            conn.execute("UPDATE items SET description = ? WHERE id = ?",
+                         (DESCRIPTION_MARKUP + "\r\n", ORDERING_ITEM))
+            conn.execute("UPDATE items SET description = NULL WHERE id = ?",
+                         (NO_DESCRIPTION_ITEM,))
+            conn.commit()
+        finally:
+            conn.close()
+
+        text = page(GOLDEN_ITEM, str(read_db))
+        if "<h2>Description</h2>" not in text:
+            _fail("item-description",
+                  f"item {GOLDEN_ITEM}'s page heads its description", text[:800])
+        if escape_text(DESCRIPTION_TEXT) not in text:
+            _fail("item-description",
+                  f"item {GOLDEN_ITEM}'s stored sentence on its page", text[:800])
+
+        text = page(ORDERING_ITEM, str(read_db))
+        if escape_text(DESCRIPTION_MARKUP) not in text:
+            _fail("item-description",
+                  f"item {ORDERING_ITEM}'s markup rendered as text", text[:800])
+        if "\r" in text:
+            _fail("item-description",
+                  "no carried CRLF in the page", repr(text[:400]))
+        if "<You sense" in text:
+            _fail("item-description",
+                  "no element built out of a stored description",
+                  "the description's own `<` became markup")
+
+        text = page(NO_DESCRIPTION_ITEM, str(read_db))
+        if "<h2>Description</h2>" in text:
+            _fail("item-description",
+                  f"no Description block on item {NO_DESCRIPTION_ITEM}, which "
+                  "has none", text[:800])
+
+    # 2. The live build: every row that carries a description draws it. The
+    #    renderer is given the row and no source rows — the source tables are
+    #    another case's question, and asking for them 4,875 times would make
+    #    this one about the query rather than about the description.
+    live = _absence_live_rows(ctx)
+    if live is None:
+        print("item-description: live build absent — pinned rows only")
+        return
+    read_db, kb_db = live
+    conn = ctx.search.connect(kb_db)
+    try:
+        columns = ", ".join(ctx.search.ITEM_COLUMNS)
+        rows = [dict(row) for row in conn.execute(
+            "SELECT " + columns + " FROM items "
+            "WHERE description IS NOT NULL AND trim(description) <> ''")]
+    finally:
+        conn.close()
+    if not rows:
+        _fail("item-description",
+              "the live build holds item rows with a description", "0 rows")
+    named = [row for row in rows if row.get("id") == DESCRIPTION_ITEM]
+    if not named:
+        _fail("item-description",
+              f"live item {DESCRIPTION_ITEM} still carries a description "
+              "(the pin moved)", "no such row")
+    dropped = []
+    for row in rows:
+        rendered = ctx.html.render(ctx.view.item_page({"item": row,
+                                                       "sources": []}))
+        if escape_text(str(row["description"]).strip()) not in rendered:
+            dropped.append(row["id"])
+    if dropped:
+        _fail("item-description",
+              f"all {len(rows)} described live items draw their own text",
+              f"{len(dropped)} dropped it, e.g. {dropped[:5]}")
+    # The route the finding used: the page a visitor gets, not just the view.
+    status, _content_type, body, _response = ctx.server.respond(
+        f"/item/{DESCRIPTION_ITEM}", {}, read_db, kb_db)
+    if status != 200 or "Shadowtooth Emissary" not in body.decode("utf-8"):
+        _fail("item-description",
+              f"live item {DESCRIPTION_ITEM} answers with its own text",
+              f"status {status}: {body.decode('utf-8')[:400]}")
+    print(f"item-description: {len(rows)} described live rows drawn, "
+          f"{DESCRIPTION_ITEM} served over the route")
+
+
 def case_unknown_source_kind(ctx):
     """A source kind SOURCE_SECTIONS does not name must be reported, not
     silently dropped, and never rendered as "no source recorded"."""
@@ -1938,6 +2845,11 @@ def case_unknown_source_kind(ctx):
 ABSENCE_ITEM_TYPE = 45        # Squire's Shirt
 ABSENCE_ITEM_DAMAGE = 1259    # JYoo test item
 ABSENCE_QUEST = 5501          # Bone Collector
+# The blank-subclass pin: item 122270 (`WoW Token`) carries `subclass = ''` and
+# `item_class = 'WoW Token'` in build 1.60.1.71139, and its sibling 122284 is
+# the only other row shaped that way. The type slot names the absence rather
+# than lending the row's class to a field it does not belong to.
+ABSENCE_ITEM_SUBCLASS = 122270
 # The fixture's own rows for two of the shapes: quest 868's reward carries no
 # effect, so the CLI and the page are compared on committed bytes, and item
 # 4242's vendor rows carry no title while item 117's object row carries no
@@ -1950,7 +2862,8 @@ ABSENCE_OBJECT_ITEM = 117
 # which is what makes the list a contract rather than a comment. The detail
 # columns are the other half: their cells stay blank, and a placeholder
 # appearing in one fails the case.
-FACT_COLUMNS = ("item-card/Damage", "item-drops/Type", "quest-rewards/Effect")
+FACT_COLUMNS = ("item-card/Type", "item-card/Damage", "item-drops/Type",
+                "quest-rewards/Effect")
 DETAIL_COLUMNS = ("item-vendors/Title", "item-objects/Detail")
 
 
@@ -2002,12 +2915,14 @@ def case_absence_contract(ctx):
     Three cells stated a falsehood before t_c25d54d4: a damage range printed a
     `0` low end the row never carried (49 items), a drop's Type was an empty
     cell, and a reward's Effect was empty while the CLI said "no effect
-    recorded". Each is rendered here from the pinned row's own values, and the
-    optional-detail half is proved too, because "name every absence" would turn
-    the site into a wall of placeholders.
+    recorded". A fourth shape (t_9d0062f4) printed the item's class in its type
+    slot because a blank subclass borrowed it. Each is rendered here from the
+    pinned row's own values, and the optional-detail half is proved too, because
+    "name every absence" would turn the site into a wall of placeholders.
     """
     absence = ctx.view.absence
     rules = {
+        "item-card/Type": absence.TYPE_UNRECORDED,
         "item-card/Damage": "the one recorded end, never a 0 - range",
         "item-drops/Type": absence.TYPE_UNRECORDED,
         "quest-rewards/Effect": absence.EFFECT_UNRECORDED,
@@ -2076,6 +2991,12 @@ def case_absence_contract(ctx):
     if "<td></td>" in type_page:
         _fail("absence-contract", "no empty fact cell on the pinned drop page",
               type_page[:600])
+
+    # 2b. Item card Type: a blank subclass names the absence in both slots and
+    #     the class stays where it belongs. Held here rather than in a case of
+    #     its own because `FACT_COLUMNS` is this contract's registry of fact
+    #     columns, and a column proved outside the registry is how it drifts.
+    _absence_item_type(ctx)
 
     # 3. Reward Effect: the page agrees with the CLI, proved on the fixture's
     #    own effectless reward so both callers run on committed bytes.
@@ -3220,6 +4141,13 @@ def case_flip_scan_page(ctx):
                    "One market, one book"):
         if needle not in text:
             _fail("flip-scan-page", f"{needle!r} on the scan page", text[:1800])
+    # The data chip in the footer is the page's own freshness claim, and it
+    # reads the same block the notice above the table reads: "when read" is
+    # `_auction_detail`'s wording and appears nowhere else, so a footer that
+    # says "snapshot time unrecorded" over a body that quotes the stamp is red.
+    if "when read" not in text or "snapshot time unrecorded" in text:
+        _fail("flip-scan-page", "the footer carries the snapshot stamp it was read at",
+              text[-1200:])
     for leak in ("Traceback", "None"):
         if leak in text:
             _fail("flip-scan-page", f"no {leak!r} on the page", "the page leaked it")
@@ -3274,6 +4202,155 @@ def case_vendor_watch_page(ctx):
               f"{status} {refused[:600]}")
 
 
+def _document_blocks_text(blocks):
+    """A block list as the words a reader would get, for a phrase assertion."""
+    return json.dumps(blocks, ensure_ascii=False)
+
+
+# One field name the phrase lookup is exercised on, and the phrase each code
+# must own. The site's table is compared with the engine's on every run.
+ABSENT_CASE_FIELD = "measurement"
+ABSENT_CASE_PHRASES = {
+    "not_computed": "not computed for this document",
+    "no_data": "not recorded in this build",
+    "not_applicable": "not applicable to this request",
+}
+
+
+def _absent_engine():
+    """The engine's own absence module, as the contract's one owner."""
+    scripts = str(ROOT / "wow-auction" / "router" / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import absent  # noqa: E402  (the module's own vocabulary)
+    return absent
+
+
+def _screen_document(ctx, script):
+    """The document an engine mode prints, straight from its own CLI.
+
+    `market_argv` carries the canary settings and the pinned instant; the three
+    screens beyond the plan have no `--out`, so the call asks for no file.
+    """
+    auction = _screen_auction(ctx)
+    argv = ctx.server.market_argv(auction)
+    completed = ctx.server.auction_call(script, argv, auction, out=False)
+    if completed.returncode != 0:
+        _fail("absence-phrases", f"{script} exits 0 on the canary market",
+              f"{completed.returncode} {completed.stdout[-300:]}"
+              f" {completed.stderr[-300:]}")
+    return json.loads(completed.stdout)
+
+
+def case_absence_phrases(ctx):
+    """An absent measurement is a phrase, never a plausible number.
+
+    Each of the four auction screens and the timeline is handed the engine's
+    own document with one watched field left null the way a producer emits it
+    when its source is absent. The page must print the phrase the reason code
+    owns — never "0 recipes", "learn needed", "0%", "25 minutes" or the build id
+    in the version slot — and the site's phrase table must be the engine's
+    closed set, which is what makes the renderer a lookup rather than a default.
+    """
+    absent = _absent_engine()
+    if dict(ctx.view.ABSENT_TEXT) != dict(absent.REASONS):
+        _fail("absence-phrases", "the site's phrases are the engine's set",
+              f"site {sorted(ctx.view.ABSENT_TEXT)} / engine "
+              f"{sorted(absent.REASONS)}")
+    for code, phrase in ABSENT_CASE_PHRASES.items():
+        probe = {"nulls": {ABSENT_CASE_FIELD: code}}
+        probe[ABSENT_CASE_FIELD] = None
+        if ctx.view._absent(probe, ABSENT_CASE_FIELD) != phrase:
+            _fail("absence-phrases", f"{code!r} renders {phrase!r}",
+                  ctx.view._absent(probe, ABSENT_CASE_FIELD))
+
+    # /plan: a recipe count the document never computed.
+    plan = plan_fixture.document(ctx.server, ctx.auction)
+    if plan.get("schema") != ctx.server.PLAN_SCHEMA:
+        _fail("absence-phrases", "the plan document on the canary market",
+              str(plan)[:400])
+    probe = json.loads(json.dumps(plan))
+    absent.null(probe["recipe_index"], "scoped_recipes", "no_data")
+    text = _document_blocks_text(ctx.view.auction_plan_page(probe))
+    if "recipes in scope: not recorded in this build" not in text:
+        _fail("absence-phrases", "the plan names the absent recipe count",
+              text[:1200])
+    if "0 recipes" in text:
+        _fail("absence-phrases", "no '0 recipes' for a missing count", "the "
+              "page asserted a measurement it does not have")
+
+    # /flips: a known flag the document never measured.
+    flips = plan_fixture.document(ctx.server, ctx.auction,
+                                  script=ctx.server.FLIPS_SCRIPT)
+    if not flips.get("rows"):
+        _fail("absence-phrases", "the flips document carries rows",
+              str(flips)[:400])
+    probe = json.loads(json.dumps(flips))
+    absent.null(probe["known_source"], "known_recipes", "no_data")
+    for row in probe["rows"]:
+        absent.null(row, "known", "no_data")
+    for block in probe["stats"].values():
+        absent.null(block, "known", "no_data")
+        absent.null(block, "unknown", "no_data")
+    text = _document_blocks_text(ctx.view.auction_flips_page(probe))
+    for needle in ("not recorded in this build", "known recipes: not recorded"):
+        if needle not in text:
+            _fail("absence-phrases", f"{needle!r} on the margins page",
+                  text[:1200])
+    if "learn needed" in text:
+        _fail("absence-phrases", "no 'learn needed' for a missing known flag",
+              "the page turned an absence into an instruction")
+
+    # /flip-scan and /vendor-watch: a floor the document does not carry.
+    scan = _screen_document(ctx, ctx.server.FLIP_SCAN_SCRIPT)
+    probe = json.loads(json.dumps(scan))
+    for name in ("min_listings", "max_ratio", "min_net_copper"):
+        absent.null(probe["floor"], name, "not_computed")
+    text = _document_blocks_text(ctx.view.auction_flip_scan_page(probe))
+    if ("cheapest-listing ceiling is not computed for this document"
+            not in text):
+        _fail("absence-phrases", "the scan names its missing floor", text[:1200])
+    if "no more than 0%" in text:
+        _fail("absence-phrases", "no '0%' for a missing ratio",
+              "a ratio nobody measured")
+
+    vendor = _screen_document(ctx, ctx.server.VENDOR_SCRIPT)
+    probe = json.loads(json.dumps(vendor))
+    for name in ("min_net", "min_ratio", "max_age_minutes"):
+        absent.null(probe["limits"], name, "not_computed")
+    text = _document_blocks_text(ctx.view.auction_vendor_watch_page(probe))
+    if "the book-age bound is not computed for this document" not in text:
+        _fail("absence-phrases", "the watch names its missing floor", text[:1200])
+    if "older than 25 minutes" in text:
+        _fail("absence-phrases", "no '25 minutes' for a missing age bound",
+              "an age nobody measured")
+
+    # /timeline: a build id is not a version.
+    path = (ROOT / "wow-timeline" / "data" / "timeline.json")
+    document = json.loads(path.read_text(encoding="utf-8"))
+    probe = json.loads(json.dumps(document))
+    target = probe["builds"][-1]
+    build = dict(target)
+    target.pop("version", None)
+    blocks = ctx.view.timeline_page(probe)
+    spine = next((block for block in blocks if block.get("kind") == "timeline"),
+                 {})
+    node = next((item for item in spine.get("nodes") or []
+                 if item.get("build") == build["build"]), None)
+    if node is None:
+        _fail("absence-phrases", "the timeline keeps its build node", "missing")
+    if node.get("version") is not None or (
+            node.get("nulls") or {}).get("version") != "no_data":
+        _fail("absence-phrases", "the version slot is null with no_data",
+              json.dumps({k: node.get(k) for k in ("version", "nulls")}))
+    if "not recorded in this build" not in (node.get("when") or ""):
+        _fail("absence-phrases", "the node's when line names the absence",
+              str(node.get("when")))
+    if node.get("headline") == build["build"]:
+        _fail("absence-phrases", "the build id is not printed as the version",
+              str(node.get("headline")))
+
+
 def case_professions_page(ctx):
     """/professions answers the gold half and refuses the ranking on that page.
 
@@ -3297,6 +4374,9 @@ def case_professions_page(ctx):
         if needle not in text:
             _fail("professions-page", f"{needle!r} on the professions page",
                   text[:1800])
+    if "when read" not in text or "snapshot time unrecorded" in text:
+        _fail("professions-page", "the footer carries the snapshot stamp it was read at",
+              text[-1200:])
     for leak in ("Traceback", "None"):
         if leak in text:
             _fail("professions-page", f"no {leak!r} on the page",
@@ -3523,6 +4603,94 @@ def case_quest_detail(ctx):
               f"{missing} {missing_body[:160]!r}")
 
 
+def case_quest_zone_membership(ctx):
+    """A value drawn under the label Zone is a zone of this build.
+
+    `r_quests.zone` is a QuestSort: the area a quest happens in for 3,260 of
+    4,243 live quests, and a category ("Legendary", "Warlock", "Seasonal") for
+    983. The page drew that word where it draws a place — the quest header and
+    the item page's "Rewarded by" Zone column — so "Legendary" read as a where.
+    The test is membership in `r_zones`, the map tables' own area list, and it
+    is asked in both directions: every value under a Zone heading is a member,
+    and a value that is not a member is drawn under its own label.
+
+    The page set is the fixture's: quest 7787 (a QuestSort with a real place in
+    `end_where`), quest 868 (a QuestSort that is an area), and the items and
+    creatures their rows name.
+    """
+    conn = ctx.search.connect(ctx.read_db)
+    try:
+        zones = {row[0] for row in conn.execute("SELECT name FROM r_zones")}
+    finally:
+        conn.close()
+    if not zones:
+        _fail("quest-zone-membership", "a zone list in r_zones", "empty")
+
+    def page(path):
+        status, _, body, _ = ctx.server.respond(path, {}, ctx.read_db, ctx.read_db)
+        if status != 200:
+            _fail("quest-zone-membership", f"200 for {path}",
+                  f"{status} {body[:200]!r}")
+        return body.decode("utf-8")
+
+    def zone_columns(text):
+        """Every cell in every table that carries a Zone column."""
+        found = []
+        for table in re.findall(r"<table.*?</table>", text, re.S):
+            heads = [unescape(re.sub(r"<[^>]+>", "", head)).strip()
+                     for head in re.findall(r"<th>(.*?)</th>", table, re.S)]
+            if "Zone" not in heads:
+                continue
+            index = heads.index("Zone")
+            cells = []
+            for row in re.findall(r"<tr>(.*?)</tr>", table, re.S)[1:]:
+                values = [unescape(re.sub(r"<[^>]+>", "", cell)).strip()
+                          for cell in re.findall(r"<td>(.*?)</td>", row, re.S)]
+                if len(values) > index:
+                    cells.append(values[index])
+            found.append(cells)
+        return found
+
+    for path in ("/item/19019", "/item/868", "/item/117", "/item/4242",
+                 "/npc/5827", "/quest/868"):
+        text = page(path)
+        for cells in zone_columns(text):
+            for value in cells:
+                if value and value not in zones:
+                    _fail("quest-zone-membership",
+                          f"every value under a Zone heading on {path} is a "
+                          "zone of this build", f"{value!r} is not")
+
+    # The quest header: the place, and a sort word only under its own label.
+    def subhead(path):
+        text = page(path)
+        found = re.search(r'<p class="page-subhead">(.*?)</p>', text, re.S)
+        if found is None:
+            _fail("quest-zone-membership", f"a subhead on {path}", text[:600])
+        return unescape(re.sub(r"<[^>]+>", "", found.group(1))).strip()
+
+    line = subhead("/quest/7787")
+    if "Silithus" not in line:
+        _fail("quest-zone-membership", "the quest header names its place", line)
+    if "Category: Legendary" not in line:
+        _fail("quest-zone-membership", "the sort word keeps its own label", line)
+    if "Legendary" in line.replace("Category: Legendary", ""):
+        _fail("quest-zone-membership", "no bare category word in the header",
+              line)
+    area = subhead("/quest/868")
+    if "The Barrens" not in area or "Category:" in area:
+        _fail("quest-zone-membership",
+              "an area QuestSort is a place, not a category", area)
+    # The item page's reward row: the place under Zone, the sort under Category.
+    reward = page("/item/19019")
+    if "<th>Zone</th><th>Category</th>" not in reward:
+        _fail("quest-zone-membership", "a Category column on the reward row",
+              reward[:900])
+    if "<td>Silithus</td><td>Legendary</td>" not in reward:
+        _fail("quest-zone-membership",
+              "Silithus under Zone and Legendary under Category", reward[:1200])
+
+
 def case_npc_page(ctx):
     """A creature page: identity, loot, stock, quests, and its honest absences.
 
@@ -3656,7 +4824,7 @@ def case_set_page(ctx):
     text = body.decode("utf-8")
     if status != 200:
         _fail("set-page", "200 for the test set", f"{status} {text[:300]}")
-    for needle in ("item 999999 (not in this database)",
+    for needle in ("item 999999 — not recorded in this build",
                    "Spell With No Row (no spell row in this database)"):
         if needle not in text:
             _fail("set-page", f"{needle!r} on the test set", text[:1600])
@@ -3768,7 +4936,7 @@ def case_spell_page(ctx):
     status, _, body, _ = ctx.server.respond(f"/spell/{SPELL_ITEM_MISSING}", {},
                                             ctx.read_db, ctx.read_db)
     text = body.decode("utf-8")
-    if status != 200 or "item 2840 (not in this database)" not in text:
+    if status != 200 or "item 2840 — not recorded in this build" not in text:
         _fail("spell-page", "an unnamed effect item printed by id", text[:1200])
     if 'href="/item/2840"' in text:
         _fail("spell-page", "no link to an item the KB lacks", "a link was drawn")
@@ -4215,6 +5383,177 @@ def case_quality_colours(ctx):
         _fail("quality-colours",
               "every sheet keeps the eight tiers distinct, one quality class "
               "per tooltip rule, and legendary its own token",
+              "; ".join(problems))
+
+
+# ------------------------------------------------------------- quality paint
+
+# The ninth state: a quality value the client never recorded. `quality-colours`
+# owns the eight hues, this case owns which values may wear one. `True` is here
+# because `True == 1` in Python, so a boolean column value would otherwise be
+# painted — and worded — as tier 1.
+QUALITY_UNRECORDED = (None, "", 8, -1, 9, "3", True)
+QUALITY_WORD = re.compile(r"\b(?:Poor|Common|Uncommon|Rare|Epic|Legendary|"
+                          r"Artifact|Heirloom)\b")
+# A literal that spells a quality class: a quote, then the prefix inside it.
+# `f"q-{tier}"` and `"q-common"` both match; a prose `q-` in a comment, with no
+# quote around it, does not.
+QUALITY_CLASS_LITERAL = re.compile(r"""["'][^"'\n]*\bq-""")
+# The one file and function allowed to spell it.
+QUALITY_CLASS_OWNER = ("render/html.py", "def _quality_class(")
+
+
+def _tier_class_tokens(markup):
+    """The `q-` class tokens of every class attribute in the markup."""
+    tokens = []
+    for value in re.findall(r'class="([^"]*)"', markup):
+        tokens.extend(token for token in value.split()
+                      if token.startswith("q-"))
+    return tokens
+
+
+def _paint_tooltip(ctx, quality):
+    """The hover card for one quality value, through the two owners.
+
+    Built by `view.item_tooltip` and drawn by the one renderer, so the tier word
+    and the tier class are whichever those two produce — the seam the defect sat
+    on, not a hand-assembled block that could diverge from it.
+    """
+    blocks = ctx.view.item_tooltip(
+        {"item": {"name": "Mystery Shard", "quality": quality}})
+    return ctx.html.render(blocks, fragment=True)
+
+
+def _quality_surfaces(ctx, quality):
+    """[(surface, markup)] — every renderer that can paint a tier.
+
+    Four, all through `render`: the tooltip's name (where the defect was found),
+    a page's own title, a turn's title (the answer's page block) and a table
+    cell. The case asks the renderer instead of grepping today's source, so a
+    renderer that grows its own answer for a quality is caught when it is
+    written, not when someone remembers to look.
+    """
+    page = ctx.html.render([{"kind": "page", "title": "paint",
+                             "heading": "Mystery Shard", "quality": quality}])
+    title = re.search(r"<h1\b[^>]*>.*?</h1>", page, re.S)
+    if title is None:
+        _fail("quality-paint", "a page title for the paint harness", page[:200])
+    return (
+        ("tooltip", _paint_tooltip(ctx, quality)),
+        ("page-title", title.group(0)),
+        ("turn-title", ctx.html.render(
+            [{"kind": "turn", "line": "item 1",
+              "blocks": [{"kind": "page", "heading": "Mystery Shard",
+                          "quality": quality}]}], fragment=True)),
+        ("table-cell", ctx.html.render(
+            [{"kind": "section", "title": "Paint", "columns": ["Name"],
+              "rows": [[{"text": "Mystery Shard", "quality": quality}]]}],
+            fragment=True)),
+    )
+
+
+def _quality_class_literals(module_dir):
+    """Every source line that spells a quality class: [(file, line, text)]."""
+    hits = []
+    for path in sorted(Path(module_dir).rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        relative = path.relative_to(module_dir).as_posix()
+        for number, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), 1):
+            if QUALITY_CLASS_LITERAL.search(line):
+                hits.append((relative, number, line.strip()))
+    return hits
+
+
+def _quality_class_span(module_dir):
+    """(first, last) line of the class helper's body, or None when absent."""
+    path = Path(module_dir) / QUALITY_CLASS_OWNER[0]
+    lines = path.read_text(encoding="utf-8").splitlines()
+    start = None
+    for number, line in enumerate(lines, 1):
+        if line.startswith(QUALITY_CLASS_OWNER[1]):
+            start = number
+            continue
+        if start is not None and line.startswith("def "):
+            return start, number - 1
+    if start is not None:
+        return start, len(lines)
+    return None
+
+
+def _paint_quote(markup):
+    return ": " + markup.strip()[:240]
+
+
+def case_quality_paint(ctx):
+    """An unrecorded quality wears no tier — it is not a neighbour's tier.
+
+    `quality_class(None)` answered "common", so a row whose quality the client
+    never recorded was painted white with `q-common` beside it: the client's
+    tier 1, invented by the renderer. That is the legendary-purple bug with a
+    different trigger (t_fca78319, t_a24dd080), and the fix is the same shape:
+    the absence of a tier is not a tier.
+
+    Four claims: the helper answers "" for every value that is not 0-7; no
+    renderer paints a class or a tier word for one (the honest spelling of "not
+    recorded" is `data-quality=""`, no class at all); every 0-7 still paints
+    its own class and word, so this cannot be bought by deleting the tier; and
+    the one place a `q-` class is spelled is the helper, so a second renderer
+    cannot grow its own.
+    """
+    problems = []
+    # 1. The helper's own answer, for every value that is not a tier.
+    for value in QUALITY_UNRECORDED:
+        got = ctx.view.quality_class(value)
+        if got:
+            problems.append(f"quality_class({value!r}) is {got!r}, not ''")
+    # 2. No renderer paints a class or a tier word for one.
+    for value in QUALITY_UNRECORDED:
+        for surface, markup in _quality_surfaces(ctx, value):
+            classes = _tier_class_tokens(markup)
+            if classes:
+                problems.append(f"{surface} paints {', '.join(classes)} for "
+                                f"quality={value!r}" + _paint_quote(markup))
+            word = QUALITY_WORD.search(markup)
+            if word:
+                problems.append(f"{surface} calls quality={value!r} "
+                                f"{word.group(0)!r}" + _paint_quote(markup))
+    # 3. Every tier the client does record still paints its class and its word,
+    #    taken from the two tables that own them: the class order the sheets
+    #    paint (`QUALITY_TIERS`) and the words the client's values map to.
+    for value in range(len(QUALITY_TIERS)):
+        tier = QUALITY_TIERS[value]
+        word = ctx.search.QUALITY_NAMES[value]
+        for surface, markup in _quality_surfaces(ctx, value):
+            if f"q-{tier}" not in _tier_class_tokens(markup):
+                problems.append(
+                    f"{surface} does not paint q-{tier} for quality={value}"
+                    + _paint_quote(markup))
+        tooltip = _paint_tooltip(ctx, value)
+        for needle, what in ((f'data-quality="{word}"', "the tier name"),
+                             (f">{word}<", "the tier word in its own line")):
+            if needle not in tooltip:
+                problems.append(f"tooltip loses {what} {word!r} for "
+                                f"quality={value}" + _paint_quote(tooltip))
+    # 4. One owner for the class spelling, and no second one anywhere.
+    hits = _quality_class_literals(ctx.module_dir)
+    span = _quality_class_span(ctx.module_dir)
+    if not hits:
+        problems.append("no source spells a quality class at all, so this "
+                        "scan is blind")
+    for relative, number, line in hits:
+        inside = (span is not None and relative == QUALITY_CLASS_OWNER[0]
+                  and span[0] <= number <= span[1])
+        if not inside:
+            problems.append(f"{relative}:{number} spells a quality class "
+                            f"outside {QUALITY_CLASS_OWNER[0]}'s "
+                            f"{QUALITY_CLASS_OWNER[1]!r}: {line}")
+    if problems:
+        _fail("quality-paint",
+              "an unrecorded quality wears no tier class and no tier word "
+              "while 0-7 keep theirs, and the one class spelling lives in the "
+              "helper",
               "; ".join(problems))
 
 
@@ -4766,14 +6105,13 @@ def case_how_page(ctx):
         _fail("how-page", "the same bytes twice", "the page moved between reads")
 
 
-def _manifest_not_yet(ctx):
-    """[(capability, reason, card)] for every `not-yet` row, read from the file.
+def _manifest_rows(ctx):
+    """Every row of the capability matrix, as dicts, read from the file.
 
-    Read here rather than through `view.not_yet_rows()`: the page's claim is
-    that it draws the matrix, so asking the view what the matrix says proves
-    nothing — a view that drops a row would also drop it from the expectation.
-    The reason is the row's entry-point cell with its backticks and the leading
-    dash dropped, exactly as the page renders it.
+    The `not-yet` list and the gaps agreement case both read this, from
+    `CAPABILITIES.md` itself rather than from the view that draws it: a view
+    that dropped a row would also drop it from any expectation built through
+    the view.
     """
     header = ("capability", "module", "entry point", "schema id", "route", "status")
     rows, inside = [], False
@@ -4794,16 +6132,35 @@ def _manifest_not_yet(ctx):
             continue
         if len(cells) != 6:
             continue
-        capability, _module, entry, _schema, _route, status = cells
+        capability, module, entry, schema, route, status = cells
+        rows.append({"capability": capability, "module": module,
+                     "entry": entry, "schema": schema, "route": route,
+                     "status": status})
+    return rows
+
+
+def _manifest_not_yet(ctx):
+    """[(capability, reason, card)] for every `not-yet` row, read from the file.
+
+    Read here rather than through `view.not_yet_rows()`: the page's claim is
+    that it draws the matrix, so asking the view what the matrix says proves
+    nothing — a view that drops a row would also drop it from the expectation.
+    The reason is the row's entry-point cell with its backticks and the leading
+    dash dropped, exactly as the page renders it.
+    """
+    found = []
+    for row in _manifest_rows(ctx):
+        status = row["status"]
         if not status.startswith("not-yet"):
             continue
         card = status[len("not-yet"):].strip()
-        reason = " ".join(entry.replace("`", "").split())
+        reason = " ".join(row["entry"].replace("`", "").split())
         if reason.startswith("\u2014 "):
             reason = reason[2:]
-        rows.append((capability, reason or "no reason is recorded for this row",
-                     card or "no card recorded"))
-    return rows
+        found.append((row["capability"],
+                      reason or "no reason is recorded for this row",
+                      card or "no card recorded"))
+    return found
 
 
 def case_gaps_page(ctx):
@@ -4816,7 +6173,11 @@ def case_gaps_page(ctx):
     gap's `Recorded in` line is on the page and each path in it exists.
     """
     missing = ctx.fixture / "gaps-no-database.db"
-    status, _, body, _ = ctx.server.respond("/gaps", {}, missing, missing)
+    # The pinned canary market, not the host's cache: the freshness half of the
+    # page is an engine read, so a gate that left it on the host's live data
+    # would compare two clocks and prove nothing.
+    status, _, body, _ = ctx.server.respond("/gaps", {}, missing, missing,
+                                            auction=ctx.auction)
     if status != 200:
         _fail("gaps-page", "200 for /gaps with no database", str(status))
     text = body.decode("utf-8")
@@ -4846,9 +6207,137 @@ def case_gaps_page(ctx):
     promise = PROMISE.search(text)
     if promise:
         _fail("gaps-page", "no gap softened into a promise", promise.group(0))
-    again_status, _, again, _ = ctx.server.respond("/gaps", {}, missing, missing)
+    again_status, _, again, _ = ctx.server.respond("/gaps", {}, missing, missing,
+                                                   auction=ctx.auction)
     if again_status != status or again != body:
         _fail("gaps-page", "the same bytes twice", "the page moved between reads")
+
+
+# A paragraph that names a capability has to say what its row in the matrix
+# carries, because `/gaps` opens with the claim that its list cannot drift from
+# `CAPABILITIES.md`. A section opts in by declaring the rows it is about
+# (`capabilities = [...]`): a schema id, a route as the matrix prints it, or
+# the capability cell verbatim. The declaration is not a bypass: prose that
+# names a route or a schema id the section did not declare fails too, so a new
+# sentence cannot mention a capability and skip the agreement.
+GAP_NOT_YET = re.compile(r"\bnot[\s-]+yet\b")
+GAP_SHIPPED = re.compile(r"\bshipped\b")
+GAP_MISSING = "\u2014"
+
+
+def _natural_marker(text):
+    """A regex for an identifier in prose, with no word glued to its edges."""
+    return re.compile(r"(?<![\w-])" + re.escape(text) + r"(?![\w-])")
+
+
+def _gap_markers(row):
+    """The names a paragraph could use for this row: route, schema id, card."""
+    markers = []
+    route = row["route"]
+    if route and route != GAP_MISSING:
+        head = route.split("?", 1)[0].split("{", 1)[0]
+        if len(head) >= 4:
+            markers.append(("route", head))
+    schema = row["schema"]
+    if schema and schema != GAP_MISSING:
+        markers.append(("schema id", schema))
+    if row["status"].startswith("not-yet"):
+        card = row["status"][len("not-yet"):].strip()
+        if card:
+            markers.append(("card id", card))
+    return markers
+
+
+def _gap_names(text, marker):
+    kind, token = marker
+    if kind == "route" and token.endswith("/"):
+        return token in text
+    return _natural_marker(token).search(text) is not None
+
+
+def _gap_state(row):
+    """[(what the prose must say, pattern)] for the row's status, or None."""
+    if row["status"] == "shipped":
+        return [("the word 'shipped'", GAP_SHIPPED)]
+    if row["status"].startswith("not-yet"):
+        card = row["status"][len("not-yet"):].strip()
+        required = [("the words 'not-yet'", GAP_NOT_YET)]
+        if card:
+            required.append((f"the card {card}", _natural_marker(card)))
+        return required
+    return None
+
+
+def case_gaps_matrix_agreement(ctx):
+    """`/gaps` prose states the state its capability rows carry.
+
+    The page says its list cannot drift from the capability matrix. That claim
+    covers the written sections too: a section declares the matrix rows it is
+    about, every declared row is named in at least one of its paragraphs, and
+    each paragraph that names it carries its state — `shipped`, or `not-yet`
+    and the card id. A paragraph that names a route or a schema id the section
+    did not declare fails, so silence is not a way to opt out. The declared
+    rows are read from the TOML (never through the view) and the states from
+    `CAPABILITIES.md`, so a stale sentence cannot pass by agreeing with itself.
+    """
+    case = "gaps-matrix-agreement"
+    source = ctx.module_dir / "content" / "gaps.toml"
+    if not source.is_file():
+        _fail(case, "the editable gaps source", _display(source))
+    content = tomllib.loads(source.read_text(encoding="utf-8"))
+    rows = _manifest_rows(ctx)
+    if not rows:
+        _fail(case, "a capability matrix to agree with", "no rows")
+    checked = 0
+    for section in content.get("sections") or []:
+        section_id = str(section.get("id") or "?")
+        paragraphs = [" ".join(str(paragraph).split())
+                      for paragraph in section.get("paragraphs") or []]
+        declared = set()
+        for name in section.get("capabilities") or []:
+            name = str(name)
+            hits = [row for row in rows
+                    if name in (row["capability"], row["schema"], row["route"])]
+            if not hits:
+                _fail(case, f"section {section_id!r} names a row that exists: "
+                            f"{name!r}", "no capability, schema id or route")
+            if len(hits) > 1:
+                _fail(case, f"section {section_id!r} names one row for {name!r}",
+                      f"{len(hits)} matrix rows match")
+            row = hits[0]
+            declared.add(id(row))
+            required = _gap_state(row)
+            if required is None:
+                _fail(case, f"{row['capability']!r} carries a state the page "
+                            "can restate", row["status"])
+            markers = _gap_markers(row)
+            if not markers:
+                _fail(case, f"{row['capability']!r} can be named in prose",
+                      "its row carries no route, schema id or card")
+            naming = [text for text in paragraphs
+                      if any(_gap_names(text, marker) for marker in markers)]
+            if not naming:
+                _fail(case, f"section {section_id!r} names {row['capability']!r} "
+                            "in its prose", "the declaration names nothing")
+            for text in naming:
+                for what, pattern in required:
+                    if not pattern.search(text):
+                        _fail(case, f"section {section_id!r} says "
+                                    f"{row['capability']!r} is "
+                                    f"{row['status']!r}: {what}", text[:240])
+                checked += 1
+        for text in paragraphs:
+            for row in rows:
+                if id(row) in declared:
+                    continue
+                markers = _gap_markers(row)
+                if any(_gap_names(text, marker) for marker in markers):
+                    _fail(case, f"section {section_id!r} declares every "
+                                f"capability it names, not {row['capability']!r}",
+                          text[:240])
+    if not checked:
+        _fail(case, "a gaps section that names a capability",
+              "no section declares one")
 
 
 # ---------------------------------------------------------------- thanks
@@ -5074,6 +6563,178 @@ def case_unavailable(ctx):
             _fail("unavailable", f"{path} does not need the database", str(status))
 
 
+# The four committed documents the site indexes directly, and the one field
+# each probe removes. The path the reader must name is the document first
+# (`timeline:ledger`), and the dotted key the page is told to fix second.
+SHAPE_DOCUMENTS = (
+    # (document, module attribute to point at a scratch copy, route, extra
+    #  respond() keyword, the key whose removal must be reported)
+    ("timeline:ledger", "TIMELINE_DOCUMENT", "/timeline", {}, "builds[1].build"),
+    ("talents:document", "TALENTS_DIR", "/talents", {}, "tiers[0].rank"),
+    ("roadmap:snapshot", "ROADMAP_DOCUMENT", "/roadmap", {}, "items[0].state"),
+    ("character:ada-lovelace", None, "/character/ada-lovelace", {}, None),
+)
+
+
+def _notice_text(body):
+    """The page's notice paragraph, so two notices can be compared as words."""
+    match = re.search(r'<p class="notice">([^<]{1,600})</p>', body.decode("utf-8"))
+    return match.group(1) if match else ""
+
+
+def _shape_scratch(ctx, scratch):
+    """One scratch copy per committed dataset, each with a required key removed."""
+    copies = {}
+
+    timeline = json.loads(ctx.server.TIMELINE_DOCUMENT.read_text(encoding="utf-8"))
+    timeline["builds"][1].pop("build")
+    copies["TIMELINE_DOCUMENT"] = scratch / "timeline.json"
+    copies["TIMELINE_DOCUMENT"].write_text(json.dumps(timeline), encoding="utf-8")
+
+    talents_source = ctx.server._talents_path()
+    if talents_source is None:
+        _fail("shape-vs-host", "a committed talent document", "none under TALENTS_DIR")
+    talents = json.loads(talents_source.read_text(encoding="utf-8"))
+    talents["tiers"][0].pop("rank")
+    talents_dir = scratch / "talents"
+    talents_dir.mkdir()
+    (talents_dir / talents_source.name).write_text(json.dumps(talents), encoding="utf-8")
+    copies["TALENTS_DIR"] = talents_dir
+
+    roadmap = json.loads(ctx.server.ROADMAP_DOCUMENT.read_text(encoding="utf-8"))
+    roadmap["items"][0].pop("state")
+    copies["ROADMAP_DOCUMENT"] = scratch / "roadmap.json"
+    copies["ROADMAP_DOCUMENT"].write_text(json.dumps(roadmap), encoding="utf-8")
+
+    state = scratch / "character-state"
+    shutil.copytree(ctx.character_fixture, state)
+    quests_path = state / "ada-lovelace" / "ada-completed-quests.json"
+    if not quests_path.is_file():
+        _fail("shape-vs-host", "the fixture character's quest file",
+              f"missing at {quests_path}")
+    quests = json.loads(quests_path.read_text(encoding="utf-8"))
+    quests.pop("quests")
+    quests_path.write_text(json.dumps(quests), encoding="utf-8")
+    copies["character_dir"] = state
+    return copies
+
+
+def case_shape_vs_host(ctx):
+    """A malformed committed document is answered as itself, not as the host.
+
+    Three facts, in the order a request meets them. One document per committed
+    dataset (timeline ledger, talents document, roadmap snapshot, character
+    folder) loses a required key in a scratch copy: the page must be a 503 that
+    names the document and the key, and it must not borrow the read-model
+    sentence. The same read model, genuinely unreadable, must still answer
+    "The read model is unavailable on this host." — the two diagnoses are
+    different sentences, not one sentence with a variable. And every committed
+    document in this tree must pass the declaration the reader holds it to, so
+    the build gate and the request path cannot disagree about well-shaped.
+    """
+    scratch = Path(tempfile.mkdtemp(prefix="shape-vs-host-"))
+    restore = {}
+    # The committed paths, read before any probe points a module at a scratch
+    # copy: the build half must check the tree, not the probe.
+    originals = {attribute: getattr(ctx.server, attribute)
+                 for _, attribute, _, _, _ in SHAPE_DOCUMENTS if attribute is not None}
+    try:
+        copies = _shape_scratch(ctx, scratch)
+        for document, attribute, route, extra, key in SHAPE_DOCUMENTS:
+            if attribute is None:
+                args = {"character_dir": copies["character_dir"]}
+                key = "ada-completed-quests.json.quests"
+            else:
+                restore.setdefault(attribute, getattr(ctx.server, attribute))
+                setattr(ctx.server, attribute, copies[attribute])
+                args = {}
+            status, _, body, _ = ctx.server.respond(
+                route, {}, ctx.read_db, ctx.read_db, **args, **extra)
+            text = body.decode("utf-8")
+            if status != 503:
+                _fail("shape-vs-host", f"503 for a malformed {document}", str(status))
+            if document not in text:
+                _fail("shape-vs-host", f"the page names {document}", text[:300])
+            if key not in text:
+                _fail("shape-vs-host", f"the page names the missing key {key}",
+                      text[:300])
+            if "The read model is unavailable" in text:
+                _fail("shape-vs-host",
+                      f"a malformed {document} is not reported as an unavailable host",
+                      _notice_text(body))
+
+        # The host branch keeps its own words. Same status, different sentence.
+        missing = ctx.fixture / "shape-vs-host-missing.db"
+        host_notices = []
+        for route, query in (("/item/868", {}), ("/search", {"q": ["thunder"]})):
+            status, _, body, _ = ctx.server.respond(route, query, missing, missing)
+            text = body.decode("utf-8")
+            if status != 503:
+                _fail("shape-vs-host", f"503 for {route} with no read model", str(status))
+            notice = _notice_text(body)
+            if notice != "The read model is unavailable on this host.":
+                _fail("shape-vs-host", "the read-model sentence, word for word", notice)
+            if "well-shaped" in text:
+                _fail("shape-vs-host", "the host branch never diagnoses a document",
+                      notice)
+            host_notices.append(notice)
+        if missing.exists():
+            _fail("shape-vs-host", "a missing database stays missing",
+                  f"the server created {missing}")
+
+        # Every committed document, through the same declaration the reader uses.
+        counts = {"timeline": 0, "talents": 0, "roadmap": 0, "character": 0}
+
+        def held(name, path, spec, family):
+            try:
+                document = json.loads(Path(path).read_text(encoding="utf-8"))
+            except ValueError as error:
+                _fail("shape-vs-host", f"{_display(path)} parses as JSON", str(error))
+            try:
+                ctx.shape.check(name, document, spec)
+            except ctx.shape.DocumentShapeError as error:
+                _fail("shape-vs-host", f"{name} is the shape the reader declares",
+                      error.notice())
+            counts[family] += 1
+
+        held("timeline:ledger", originals["TIMELINE_DOCUMENT"], ctx.shape.TIMELINE,
+             "timeline")
+        ledger_dir = Path(originals["TIMELINE_DOCUMENT"]).parent / "timeline"
+        for path in sorted(ledger_dir.glob("*.json")):
+            spec = (ctx.shape.TIMELINE_SERVER if path.name == "server.json"
+                    else ctx.shape.TIMELINE_LEDGER)
+            held("timeline:ledger:" + path.stem, path, spec, "timeline")
+        for path in sorted(Path(originals["TALENTS_DIR"]).glob("talents-*.json")):
+            held("talents:document", path, ctx.shape.TALENTS, "talents")
+        held("roadmap:snapshot", originals["ROADMAP_DOCUMENT"], ctx.shape.ROADMAP,
+             "roadmap")
+        folders = [folder for folder in sorted(Path(ctx.character_fixture).iterdir())
+                   if folder.is_dir()]
+        committed = Path(ctx.module_dir).resolve().parent / "wow-character"
+        if committed.is_dir():
+            folders.extend(folder for folder in sorted(committed.iterdir())
+                           if folder.is_dir())
+        for folder in folders:
+            for path in sorted(folder.glob("*.json")):
+                if path.name.endswith("-completed-quests.json"):
+                    spec = ctx.shape.CHARACTER_QUESTS
+                elif path.name.endswith("-reputations.json"):
+                    spec = ctx.shape.CHARACTER_REPUTATIONS
+                elif path.name.startswith("wow-armory-"):
+                    spec = ctx.shape.CHARACTER_ARMORY
+                else:
+                    continue
+                held(f"character:{folder.name}", path, spec, "character")
+        for family, count in counts.items():
+            if not count:
+                _fail("shape-vs-host", f"a committed {family} document in this tree",
+                      "none found, so the check is blind")
+    finally:
+        for attribute, value in restore.items():
+            setattr(ctx.server, attribute, value)
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
 def _vendored_modules(ctx):
     """The import names the vendoring manifest allows. Nothing installed."""
     manifest_path = ctx.module_dir.parent / "vendor" / "MANIFEST.json"
@@ -5215,6 +6876,15 @@ def case_leveling_refusals(ctx):
                       f" {text[:200]}")
             if "Traceback" in text:
                 _fail("leveling-refusals", f"no traceback for {query}", text[:400])
+            # A refusal is the visitor's text. The tools name this host's
+            # folders and the operator's environment in their own refusals
+            # (`NOTTHOTT_HOME`, `--dump`); the page prints the sentence above
+            # instead, and no repo path or operator command reaches the reader.
+            for block in re.findall(r'<div class="refusal".*?</div>', text, re.S):
+                if REPO_PATH.search(block) or "NOTTHOTT_HOME" in block or "--dump" in block:
+                    _fail("leveling-refusals",
+                          f"the {code} refusal is visitor text, with no host path "
+                          "or operator command", block[:300])
 
 
 def case_leveling_turnins(ctx):
@@ -5660,11 +7330,13 @@ def _assert_receipt(ctx, label, receipt, schema):
         _fail(label, "the receipt's projected gates", receipt["gates"])
 
 
-def _manifest_shipped(ctx):
-    """(capability, route) for every shipped row of CAPABILITIES.md, in order.
+def _manifest_routes(ctx):
+    """(capability, route) for every routed row of CAPABILITIES.md, in order.
 
-    Read here rather than through `ask.audit_manifest`: the menu's claim is
-    about the manifest, so a table agreeing with itself proves nothing.
+    Routed means a page exists: `shipped`, or `not-yet` with a route (built,
+    refusing by name until its data arrives). Read here rather than through
+    `ask.audit_manifest`: the menu's claim is about the manifest, so a table
+    agreeing with itself proves nothing.
     """
     header = ("capability", "module", "entry point", "schema id", "route", "status")
     rows, inside = [], False
@@ -5683,16 +7355,28 @@ def _manifest_shipped(ctx):
             continue
         rows.append(cells)
     return [(cells[0], cells[4]) for cells in rows
-            if len(cells) == 6 and cells[5] == "shipped"
-            and cells[4] != "\u2014"]  # CLI-first rows are not visit surfaces
+            if len(cells) == 6 and cells[4] != "\u2014"
+            and (cells[5] == "shipped" or cells[5].startswith("not-yet"))]
+
+
+def _refusal_expected(ctx):
+    """The refusal paragraph as the block the page draws, read from its TOML.
+
+    The expectation is the file's own text, never the view's output: a loader
+    that returned the wrong paragraph would otherwise be compared against
+    itself. The `voice-copy` canary edits the file and requires that case red.
+    """
+    content = ctx.view.refusals_content()
+    return {"kind": "prose", "title": content["title"],
+            "text": _prose_text(content["text"])}
 
 
 def case_ask_menu(ctx):
-    """Unmatched: the menu, and it is exactly the manifest's shipped answers.
+    """Unmatched: the menu, and it is exactly the manifest's routed answers.
 
     The state the design names first — no intent fits, so the answer is the
     menu and never a guess. Three claims hold it down: the blocks are quoted
-    below, the rows are the manifest's shipped rows less `/ask` itself, and
+    below, the rows are the manifest's routed rows less `/ask` itself, and
     every row's phrasing really parses back to that row's intent.
     """
     document = ctx.server.ask_menu_document(ctx.ask.parse("zxcvbnm"))
@@ -5706,6 +7390,7 @@ def case_ask_menu(ctx):
          "Nothing here reads \u201czxcvbnm\u201d as a question this site answers."},
         {"kind": "section", "title": "What a visit can reach",
          "columns": ["Say", "Get"], "rows": _menu_rows()},
+        _refusal_expected(ctx),
         _ask_footer(ctx, "menu"),
     ]
     if blocks != expected:
@@ -5713,7 +7398,7 @@ def case_ask_menu(ctx):
               _block_diff(expected, blocks))
     _assert_receipt(ctx, "ask-menu", receipt, "ask-menu")
 
-    shipped = _manifest_shipped(ctx)
+    shipped = _manifest_routes(ctx)
     surfaces = [route for _capability, route in shipped
                 if route == ctx.ask.SURFACE_ROUTE]
     if len(surfaces) != 1:
@@ -5723,7 +7408,7 @@ def case_ask_menu(ctx):
                if route != ctx.ask.SURFACE_ROUTE]
     quoted = [capability for _say, capability, _href in EXPECTED_MENU_ROWS]
     if quoted != answers:
-        _fail("ask-menu", "the quoted rows are the manifest's shipped answers",
+        _fail("ask-menu", "the quoted rows are the manifest's routed answers",
               f"quoted {quoted} != manifest {answers}")
     listed = [row["capability"] for row in document["intents"]]
     if listed != answers:
@@ -5763,6 +7448,7 @@ def case_ask_choice(ctx):
              [_ask_cell("search for \u201cthunderfury\u201d", "/search?q=thunderfury"),
               _ask_cell("search everything the database knows — items, quests, NPCs, spells, sets — and filter by kind")],
          ]},
+        _refusal_expected(ctx),
         _ask_footer(ctx, "ambiguous"),
     ]
     if blocks != expected:
@@ -5974,6 +7660,77 @@ def case_ask_addon(ctx):
     if "releases/download" in page or "download the addon" in page.lower():
         _fail("ask-addon", "no download link the site cannot honour",
               page[:600])
+
+
+def _voice_paragraph(content, key):
+    """One TOML paragraph as the renderer draws it: escaped and unwrapped."""
+    return f"<p>{escape_text(_prose_text(content[key]))}</p>"
+
+
+def case_voice_copy(ctx):
+    """The owner's four blurbs are files, and the pages read those files.
+
+    The refusal paragraph, the upload page's two paragraphs, the addon page's
+    what-and-why and the market screens' caveat and thin-book note each come
+    from one TOML file under `content/` and appear on their page verbatim. The
+    old system strings are checked as absent, because a copy left in Python
+    would let the owner edit a file and see nothing change. `--self-test` edits
+    `content/upload.toml` in a copy and requires this case to go red, which is
+    what proves the page is reading the file rather than quoting it.
+    """
+    upload = ctx.view.upload_content()
+    addon = ctx.view.addon_content()
+    refusals = ctx.view.refusals_content()
+    market = ctx.view.market_content()
+
+    status, body, _ = _captured(ctx, "/upload", {})
+    if status != 200:
+        _fail("voice-copy", "200 for the upload form", str(status))
+    form = body.decode("utf-8")
+    if _voice_paragraph(upload, "text") not in form:
+        _fail("voice-copy", "the upload form carries upload.toml 'text'",
+              form[:1500])
+    if "The upload is read in memory and dropped" in form:
+        _fail("voice-copy", "no system copy of the upload paragraph",
+              "the old string is still on the page")
+
+    status, text = _upload(ctx, ctx.dump_fixture.read_bytes())
+    if status != 200:
+        _fail("voice-copy", "200 for the upload plan", f"{status} {text[:300]}")
+    if _voice_paragraph(upload, "not_import") not in text:
+        _fail("voice-copy", "the upload plan carries upload.toml 'not_import'",
+              text[:1500])
+
+    status, body, _ = _captured(ctx, "/addon", {})
+    if status != 200:
+        _fail("voice-copy", "200 for /addon", str(status))
+    page = body.decode("utf-8")
+    for key in ("what", "why"):
+        if _voice_paragraph(addon, key) not in page:
+            _fail("voice-copy", f"the addon page carries addon.toml {key!r}",
+                  page[:1500])
+    if "and writes one Lua file to your SavedVariables folder" in page:
+        _fail("voice-copy", "no system copy of the addon paragraph",
+              "the old string is still on the page")
+
+    status, body, _ = _captured(ctx, "/ask", {"q": ["zxcvbnm"]})
+    if status != 200:
+        _fail("voice-copy", "200 for the ask menu", str(status))
+    page = body.decode("utf-8")
+    if _voice_paragraph(refusals, "text") not in page:
+        _fail("voice-copy", "the refusal menu carries refusals.toml 'text'",
+              page[:1500])
+
+    status, text = _plan_response(ctx)
+    if status != 200:
+        _fail("voice-copy", "200 for the plan page", f"{status} {text[:300]}")
+    for key in ("caveat", "thin"):
+        if _voice_paragraph(market, key) not in text:
+            _fail("voice-copy", f"the plan page carries market.toml {key!r}",
+                  text[:1500])
+    if "this figure is one auction house's snapshot priced" in text:
+        _fail("voice-copy", "no system copy of the market caveat",
+              "the old string is still on the page")
 
 
 # ---------------------------------------------------------------- /ask dispatch
@@ -6570,6 +8327,8 @@ def case_shell_landmarks(ctx):
 # if the executed canaries differ. A new canary therefore has to be named here,
 # which is what turns a doc that still quotes the old number red.
 CANARY_LABELS = (
+    "shape-vs-host canary",
+    "shape-build canary",
     "search-join canary",
     "item-golden canary",
     "view-completeness canary",
@@ -6597,9 +8356,15 @@ CANARY_LABELS = (
     "ask-guess canary",
     "ask-render canary",
     "ask-addon canary",
+    "voice-copy canary",
     "client-refusal canary",
     "zero-vendor canary",
     "item-icon canary",
+    "client-block detail canary",
+    "client-block reader canary",
+    "client-block icon canary",
+    "item-description canary",
+    "absence-subclass canary",
     "about-page canary",
     "about-page-stamp canary",
     "comments-determinism canary",
@@ -6609,28 +8374,45 @@ CANARY_LABELS = (
     "cast-bytes looks canary",
     "cast-bytes tracked-tables canary",
     "comment-vocabulary canary",
+    "comments-world canary",
+    "comments-world transfer canary",
+    "comments-world reachable canary",
     "chat-page canary",
     "chat-boundary canary",
     "chat-share canary",
     "chat-media canary",
     "quest-facts-source canary",
+    "quest-zone-header canary",
+    "quest-zone-column canary",
     "possession-claim canary",
     "possession-leak canary",
     "thanks-ledger canary",
     "thanks-copy canary",
     "source-chips canary",
     "availability-badge canary",
+    "availability-honesty canary",
     "receipt-line canary",
     "timeline-page canary",
     "timeline-token-wrap canary",
+    "absence-phrases canary",
     "quality-colours canary",
+    "quality-paint canary",
     "roadmap-page canary",
     "how-path canary",
     "gaps-row canary",
     "gaps-promise canary",
+    "gaps-state canary",
+    "gaps-undeclared canary",
     "absence-damage canary",
     "absence-type canary",
     "absence-effect canary",
+    "provenance-agreement canary",
+    "provenance-stamp canary",
+    "provenance-chip canary",
+    "plan-schema canary",
+    "traceback canary",
+    "plan-no-write canary",
+    "screen-machine-mode canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -6880,6 +8662,175 @@ def case_source_chips(ctx):
         _fail("source-chips", "the availability chip in the fragment", "absent")
 
 
+# ------------------------------------------------------- provenance agreement
+
+# One fact a page can state twice, and the two wordings that would contradict.
+# The page's own copy is matched without any `provenance` or `receipt` key, so a
+# chip's words never count as the page's statement; the denial is then looked
+# for in the chips alone. This is the page against itself, which is what makes
+# it catch a second reader appearing later: the day a descriptor resolves a
+# different key, the stamp the notice already printed becomes the evidence.
+PROVENANCE_FACTS = (
+    ("auction snapshot",
+     re.compile(r"auction snapshot\s+([0-9]{8}T[0-9]{6}Z)", re.I),
+     re.compile(r"auction snapshot time unrecorded", re.I),
+     re.compile(r"auction snapshot\s+([0-9]{8}T[0-9]{6}Z)", re.I)),
+    ("read model",
+     re.compile(r"\bBuilt\s+([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z)", re.I),
+     re.compile(r"(read model built_at unrecorded|no build or read-model stamp "
+                r"carried|both build stamps are unrecorded)", re.I),
+     re.compile(r"read model built\s+([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z)",
+                re.I)),
+    ("knowledge base",
+     re.compile(r"knowledge base build\s+([0-9][0-9.]*)", re.I),
+     re.compile(r"knowledge base build unrecorded", re.I),
+     re.compile(r"knowledge base build\s+([0-9][0-9.]*)", re.I)),
+    ("game client",
+     re.compile(r"game client build\s+([0-9][0-9.]*)", re.I),
+     re.compile(r"game client \(build unrecorded\)", re.I),
+     re.compile(r"game client build\s+([0-9][0-9.]*)", re.I)),
+    ("client export",
+     re.compile(r"export fetched\s+([0-9]{4}-[0-9]{2}-[0-9]{2})", re.I),
+     re.compile(r"export build and fetch stamp unrecorded", re.I),
+     re.compile(r"export fetched\s+([0-9]{4}-[0-9]{2}-[0-9]{2})", re.I)),
+)
+
+# Every page that carries a provenance chip, and how this harness draws it.
+# The six auction screens are the class the card found; the rest are the pages
+# the same descriptor pattern reaches. `screen` means the planted canary market.
+PROVENANCE_ROUTES = (
+    ("/professions", None, "screen"),
+    ("/flips", "visitor", "screen"),
+    ("/flip-scan", "visitor", "screen"),
+    ("/vendor-watch", "visitor", "screen"),
+    ("/plan", "visitor", "screen"),
+    ("/plan", "report", "screen"),
+    ("/item/868", None, None),
+    ("/item/19019", None, None),
+    ("/quest/868", None, None),
+    ("/npc/5827", None, None),
+    ("/timeline", None, None),
+    ("/gaps", None, None),
+    ("/set/1", None, None),
+    ("/spell/1022", None, None),
+)
+
+
+def _drawn_page(ctx, path, query, auction):
+    """The status and every (schema, blocks) the dispatcher drew for one request."""
+    drawn = []
+    original = ctx.view.blocks
+
+    def recorder(schema_id, document):
+        blocks = original(schema_id, document)
+        drawn.append({"schema": schema_id, "blocks": blocks})
+        return blocks
+
+    ctx.view.blocks = recorder
+    try:
+        response = ctx.server.respond(path, query or {}, ctx.read_db, ctx.read_db,
+                                      auction=auction)
+    finally:
+        ctx.view.blocks = original
+    return response.status, drawn
+
+
+def case_provenance_agreement(ctx):
+    """/professions and its neighbours cannot state a stamp and deny it.
+
+    The card's bug was two readers of one document: the age notice found the
+    snapshot and the descriptor above it did not, so the page printed the stamp
+    and "time unrecorded" three times. Tying this to a field being present would
+    pass the moment a third reader appeared; tying it to the page's own words
+    does not. Each auction screen must carry the stamp in its copy, so the
+    check cannot pass on a fixture that stopped carrying freshness, and no chip
+    anywhere on any page may deny a fact that page states.
+    """
+    screen = _screen_auction(ctx)
+    checked = 0
+    chips = 0
+    auction_pages = 0
+    for path, query_kind, auction_kind in PROVENANCE_ROUTES:
+        if query_kind == "visitor":
+            query = plan_fixture.visitor_query()
+        elif query_kind == "report":
+            query = plan_fixture.visitor_query(report="1")
+        else:
+            query = None
+        auction = screen if auction_kind == "screen" else None
+        status, drawn = _drawn_page(ctx, path, query, auction)
+        if status != 200 or not drawn:
+            _fail("provenance-agreement", f"200 and one drawing for {path}",
+                  f"status {status}, {len(drawn)} drawing(s)")
+        copy = " ".join(_block_text(_page_copy(record["blocks"]))
+                        for record in drawn)
+        details = []
+        chip_details = []
+        for record in drawn:
+            for block in record["blocks"]:
+                if not isinstance(block, dict):
+                    continue
+                provenance = block.get("provenance") or {}
+                if provenance.get("detail"):
+                    details.append(provenance["detail"])
+                    chip_details.append(provenance["detail"])
+                # The footer receipt repeats the page default's detail, so a
+                # stale receipt is the same contradiction by another name.
+                receipt = block.get("receipt") or {}
+                data = receipt.get("data") or {}
+                if data.get("text"):
+                    details.append(data["text"])
+        chips += len(details)
+        if auction_kind == "screen":
+            auction_pages += 1
+            label = path + ("?report=1" if query_kind == "report" else "")
+            _fact, statement, _denial, chip_stamp = PROVENANCE_FACTS[0]
+            stated = {stamp for stamp in statement.findall(copy) if stamp}
+            # A fixture that stopped carrying the stamp would let every check
+            # below skip; the gate would be green and blind. Each auction
+            # screen must still state the stamp its notice promised.
+            if not stated:
+                _fail("provenance-agreement",
+                      f"{path} states the snapshot its notice carries",
+                      "the page carries no auction snapshot stamp")
+            # A page with every chip dropped passes the detail checks below
+            # vacuously — there is no detail to deny the stamp or contradict
+            # it — and the footer receipt survives the drop while quoting it.
+            # So the chip half must exist on its own, once per auction route.
+            if not any(stated.issubset(set(chip_stamp.findall(detail)))
+                       for detail in chip_details):
+                _fail("provenance-agreement",
+                      f"{label} repeats the snapshot stamp in a block chip "
+                      f"({', '.join(sorted(stated))})",
+                      "; ".join(chip_details) or "no block carried a provenance chip")
+        for fact, statement, denial, chip_stamp in PROVENANCE_FACTS:
+            stamps = {stamp for stamp in statement.findall(copy) if stamp}
+            if not stamps:
+                continue
+            for detail in details:
+                if denial.search(detail):
+                    _fail("provenance-agreement",
+                          f"{path} states {fact!r} ({sorted(stamps)}) and no "
+                          "chip on it denies the same stamp",
+                          f"a provenance detail reads {detail!r}")
+                for quoted in chip_stamp.findall(detail):
+                    if quoted not in stamps:
+                        _fail("provenance-agreement",
+                              f"{path} states {fact!r} ({sorted(stamps)}) and a "
+                              "chip on it quotes one of them",
+                              f"a provenance detail quotes {quoted!r}: {detail!r}")
+        checked += 1
+    if checked != len(PROVENANCE_ROUTES):
+        _fail("provenance-agreement", f"{len(PROVENANCE_ROUTES)} pages checked",
+              f"{checked} rendered")
+    if auction_pages != 6:
+        _fail("provenance-agreement", "all six auction screens exercised",
+              f"{auction_pages} rendered")
+    if chips < 12:
+        _fail("provenance-agreement", "a chip on every page that carries one",
+              f"{chips} chips across {checked} pages")
+
+
 AVAILABILITY = re.compile(r'<p class="item-chip"([^>]*)>(.*?)</p>', re.S)
 
 
@@ -6896,10 +8847,11 @@ def case_availability_badge(ctx):
     """The item card answers "where can I get this?" before the click.
 
     The four answers the card promises are each a real fixture row: a vendor and
-    drops (868), a quest-only reward (19019), and no known source (11726). A
-    drop rate is the server table's number and says "up to", never "measured";
+    drops (868), a quest-only reward (19019), and an empty index (11726).
+    A drop rate is the server table's number and says "up to", never "measured";
     the synthesized world-drop aggregate is not counted as an NPC, and a
-    missing row is "no known source", never "unobtainable".
+    missing row names the source, never "unobtainable". The wording is
+    `absence.SOURCE_UNRECORDED`, so this case reads it instead of restating it.
     """
     attrs, text = _badge(ctx, GOLDEN_ITEM)
     if "vendor · 2 sellers" not in text:
@@ -6913,9 +8865,9 @@ def case_availability_badge(ctx):
     _, quest_only = _badge(ctx, 19019)
     if quest_only != "quest only":
         _fail("availability-badge", "quest only", quest_only)
-    _, none = _badge(ctx, 11726)
-    if none != "no known source":
-        _fail("availability-badge", "no known source", none)
+    _, none = _badge(ctx, ZERO_ROW_ITEM)
+    if none != ctx.view.absence.SOURCE_UNRECORDED:
+        _fail("availability-badge", ctx.view.absence.SOURCE_UNRECORDED, none)
     # A synthesized aggregate is one row standing in for sources nobody named,
     # so it is said as an aggregate and never counted as a creature.
     aggregate = ctx.view._availability([{"kind": "drop", "source_id": 0,
@@ -6923,8 +8875,8 @@ def case_availability_badge(ctx):
     if "aggregate only" not in aggregate["text"]:
         _fail("availability-badge", "the aggregate named as an aggregate",
               aggregate["text"])
-    if ctx.view._availability([])["text"] != "no known source":
-        _fail("availability-badge", "no rows reads as no known source",
+    if ctx.view._availability([])["text"] != ctx.view.absence.SOURCE_UNRECORDED:
+        _fail("availability-badge", "no rows names the source as unrecorded",
               ctx.view._availability([])["text"])
     # One NPC listed twice is one seller, not two.
     duplicate = ctx.view._availability([
@@ -6937,6 +8889,129 @@ def case_availability_badge(ctx):
     status, tip = _page(ctx, f"/item/{GOLDEN_ITEM}/tooltip")
     if status != 200 or "vendor · 2 sellers" not in tip:
         _fail("availability-badge", "the badge in the hover card", str(status))
+
+
+# The sentence the gate expects on its own side. A gate that read the
+# renderer's constant and compared it to itself would pass through any reworded
+# chip, so the literal lives here once and is compared to
+# `absence.SOURCE_UNRECORDED` below; the renderer holds the other copy, and
+# neither can drift alone.
+PINNED_INDEX_EMPTY = "source not recorded in this build"
+OLD_INDEX_EMPTY = "no known source"
+UNVERIFIED_NOTICE = "Source is unverified"
+AGGREGATE_CHIP = "world drop · aggregate only, no per-source row"
+
+
+def _sources_fixture(ctx, destination, item_id, rows=()):
+    """A fixture copy whose source tables hold exactly `rows` for `item_id`.
+
+    Both tables are cleared, because the page merges the KB's `item_sources`
+    with the read model's overlay: emptying one would leave the other drawn and
+    the case would answer on the fixture's overlay instead of on the chip.
+    """
+    fixture = Path(destination)
+    shutil.copytree(ctx.fixture, fixture)
+    conn = sqlite3.connect(str(fixture / "read.db"))
+    try:
+        for table in ("item_sources", "item_source_overlay"):
+            try:
+                conn.execute(f"DELETE FROM {table} WHERE item_id = ?", (item_id,))
+            except sqlite3.Error:
+                pass
+        for row in rows:
+            conn.execute(
+                "INSERT INTO item_sources (item_id, kind, source_id, name, chance) "
+                "VALUES (?, ?, ?, ?, ?)", (item_id, *row))
+        conn.commit()
+    finally:
+        conn.close()
+    return fixture / "read.db"
+
+
+def _one_verdict(case, page, where):
+    """One source verdict per page: the empty index or unverified, never both."""
+    if OLD_INDEX_EMPTY in page and UNVERIFIED_NOTICE in page:
+        _fail(case, f"one source verdict on {where}, not two", page[:600])
+
+
+def case_availability_honesty(ctx):
+    """A page never claims the world knows of no source for an item.
+
+    Zero rows in `item_sources` is a fact about this index: the KB's builder
+    discards every quest-only loot row, and the aggregate row often stands in
+    for sources nobody named. So the chip names the source and says it is not
+    recorded, the page's own unverified notice carries the rest, and the old
+    phrase — which contradicted that notice beside it on 11,690 pages — appears
+    nowhere. The aggregate-only item keeps the chip and the notice it had.
+    """
+    if getattr(ctx.view.absence, "SOURCE_UNRECORDED", None) != PINNED_INDEX_EMPTY:
+        _fail("availability-honesty",
+              f"the renderer's one constant to read {PINNED_INDEX_EMPTY!r}",
+              repr(getattr(ctx.view.absence, "SOURCE_UNRECORDED", None)))
+    with tempfile.TemporaryDirectory(prefix="chat-gates-availability-") as tmp:
+        tmp = Path(tmp)
+        # 1. Zero rows: the chip names the source, and the old phrase is gone
+        #    from the page and the hover card, not merely from the chip.
+        zero = _sources_fixture(ctx, tmp / "zero", ZERO_ROW_ITEM)
+        status, _content_type, body, _response = ctx.server.respond(
+            f"/item/{ZERO_ROW_ITEM}", {}, zero, zero)
+        if status != 200:
+            _fail("availability-honesty", "200 for the zero-row item",
+                  str(status))
+        page = body.decode("utf-8")
+        chip = AVAILABILITY.search(page)
+        if chip is None:
+            _fail("availability-honesty", "a chip on the zero-row item",
+                  "the page drew no chip")
+        if chip.group(2) != PINNED_INDEX_EMPTY:
+            _fail("availability-honesty",
+                  f"the chip to read {PINNED_INDEX_EMPTY!r}", chip.group(2))
+        if OLD_INDEX_EMPTY in page:
+            _fail("availability-honesty",
+                  f"no {OLD_INDEX_EMPTY!r} anywhere on the page", page[:600])
+        # The notice is the correct half and is not the thing this card changes:
+        # the chip must not have been fixed by deleting it.
+        if UNVERIFIED_NOTICE not in page or "item_sources" not in page:
+            _fail("availability-honesty",
+                  "the page's own unverified notice naming the index",
+                  page[:600])
+        _one_verdict("availability-honesty", page, "the zero-row item page")
+        status, _content_type, body, _response = ctx.server.respond(
+            f"/item/{ZERO_ROW_ITEM}/tooltip", {}, zero, zero)
+        tip = body.decode("utf-8")
+        if status != 200 or PINNED_INDEX_EMPTY not in tip:
+            _fail("availability-honesty",
+                  "the source-unrecorded chip in the hover card", str(status))
+        if OLD_INDEX_EMPTY in tip:
+            _fail("availability-honesty",
+                  f"no {OLD_INDEX_EMPTY!r} in the hover card", tip[:600])
+
+        # 2. Aggregate only: one synthesized row, no per-source row. That chip
+        #    already told the truth and must survive this change untouched.
+        aggregate = _sources_fixture(
+            ctx, tmp / "aggregate", ZERO_ROW_ITEM,
+            rows=[("drop", 0, "World drop", 0.0012)])
+        status, _content_type, body, _response = ctx.server.respond(
+            f"/item/{ZERO_ROW_ITEM}", {}, aggregate, aggregate)
+        if status != 200:
+            _fail("availability-honesty", "200 for the aggregate-only item",
+                  str(status))
+        page = body.decode("utf-8")
+        chip = AVAILABILITY.search(page)
+        if chip is None or chip.group(2) != AGGREGATE_CHIP:
+            _fail("availability-honesty", f"the chip to read {AGGREGATE_CHIP!r}",
+                  chip.group(2) if chip else "the page drew no chip")
+        if "synthesized aggregate" not in page:
+            _fail("availability-honesty", "the aggregate notice unchanged",
+                  page[:600])
+        if UNVERIFIED_NOTICE in page:
+            _fail("availability-honesty",
+                  "the aggregate item to keep its own notice, not the zero-row one",
+                  page[:600])
+        if OLD_INDEX_EMPTY in page:
+            _fail("availability-honesty",
+                  f"no {OLD_INDEX_EMPTY!r} on the aggregate page", page[:600])
+        _one_verdict("availability-honesty", page, "the aggregate item page")
 
 
 def case_receipt_line(ctx):
@@ -7013,6 +9088,8 @@ def case_link_resolution(ctx):
     finally:
         server.shutdown()
         server.server_close()
+
+
 def case_numbers(ctx):
     """Every number a seeded page prints recomputes from the pinned build.
 
@@ -7035,6 +9112,29 @@ def case_numbers(ctx):
               f"{where}: {detail}{more}")
 
 
+def case_mapping_coverage(ctx):
+    """Every fixed map covers the pinned build, and an exemption is proved.
+
+    `testing/mapping_gate.py` owns the sweep, the two declared exemptions, the
+    quality shield and the client `$X…;` token check; this case is the wiring,
+    so a run of the site's own gate — and the census over it — sees the
+    finding. A failure names the rule, the map and the value, in that order.
+    """
+    testing_dir = str(ROOT / "testing")
+    sys.path.insert(0, testing_dir)
+    try:
+        import mapping_gate  # noqa: E402
+    finally:
+        sys.path.remove(testing_dir)
+    findings = mapping_gate.check(ctx)
+    if findings:
+        rule, subject, detail = findings[0]
+        more = (f" (+{len(findings) - 1} more finding(s))"
+                if len(findings) > 1 else "")
+        _fail("mapping-coverage", f"{rule} — every map covers the build",
+              f"{subject}: {detail}{more}")
+
+
 CASES = (
     ("search-join", case_search_join),
     ("search-trap", case_search_trap),
@@ -7047,6 +9147,7 @@ CASES = (
     ("commenter-provenance", case_commenter_provenance),
     ("cast-bytes", case_cast_bytes),
     ("comment-vocabulary", case_comment_vocabulary),
+    ("comments-world", case_comments_world),
     ("item-sources", case_item_sources),
     ("item-unverified", case_item_unverified),
     ("item-source-attribution", case_item_source_attribution),
@@ -7056,10 +9157,13 @@ CASES = (
     ("item-client-unavailable", case_item_client_unavailable),
     ("item-zero-vendor", case_item_zero_vendor),
     ("item-icon", case_item_icon),
+    ("client-block", case_client_block),
+    ("item-description", case_item_description),
     ("unknown-source-kind", case_unknown_source_kind),
     ("absence-contract", case_absence_contract),
     ("quest-detail", case_quest_detail),
     ("quest-facts-source", case_quest_facts_source),
+    ("quest-zone-membership", case_quest_zone_membership),
     ("npc-page", case_npc_page),
     ("set-page", case_set_page),
     ("set-golden", case_set_golden),
@@ -7082,6 +9186,7 @@ CASES = (
     ("flips-refusals", case_flips_refusals),
     ("flip-scan-page", case_flip_scan_page),
     ("vendor-watch-page", case_vendor_watch_page),
+    ("absence-phrases", case_absence_phrases),
     ("professions-page", case_professions_page),
     ("screens-readonly", case_screens_readonly),
     ("upload-plan", case_upload_plan),
@@ -7100,6 +9205,7 @@ CASES = (
     ("timeline-page", case_timeline_page),
     ("timeline-token-wrap", case_timeline_token_wrap),
     ("quality-colours", case_quality_colours),
+    ("quality-paint", case_quality_paint),
     ("roadmap-page", case_roadmap_page),
     ("talents-page", case_talents_page),
     ("view-completeness", case_view_completeness),
@@ -7107,15 +9213,20 @@ CASES = (
     ("about-page", case_about_page),
     ("how-page", case_how_page),
     ("gaps-page", case_gaps_page),
+    ("gaps-matrix-agreement", case_gaps_matrix_agreement),
     ("thanks-page", case_thanks_page),
     ("thanks-golden", case_thanks_golden),
     ("source-chips", case_source_chips),
+    ("provenance-agreement", case_provenance_agreement),
     ("availability-badge", case_availability_badge),
+    ("availability-honesty", case_availability_honesty),
     ("receipt-line", case_receipt_line),
     ("numbers", case_numbers),
+    ("mapping-coverage", case_mapping_coverage),
     ("http-smoke", case_http_smoke),
     ("link-resolution", case_link_resolution),
     ("unavailable", case_unavailable),
+    ("shape-vs-host", case_shape_vs_host),
     ("imports", case_imports),
     ("ask-manifest", case_ask_manifest),
     ("ask-parse", case_ask_parse),
@@ -7124,6 +9235,7 @@ CASES = (
     ("ask-choice", case_ask_choice),
     ("ask-missing", case_ask_missing),
     ("ask-addon", case_ask_addon),
+    ("voice-copy", case_voice_copy),
     *ASK_CASES,
     ("ask-golden", case_ask_golden),
     ("chat-page", case_chat_page),
@@ -7192,6 +9304,7 @@ def load_context(module_dir, fixture, character_fixture=None, client_fixture=Non
     import quest  # noqa: E402
     import receipts  # noqa: E402
     import server  # noqa: E402
+    import shape  # noqa: E402
     import view  # noqa: E402
     import search  # noqa: E402
     from render import html as html_render  # noqa: E402
@@ -7203,7 +9316,7 @@ def load_context(module_dir, fixture, character_fixture=None, client_fixture=Non
                    character_fixture=character_fixture, character=character,
                    dump=dump, lua=lua, auction=auction, quest=quest, ask=ask,
                    credits=credits, client_fixture=client_fixture,
-                   receipts=receipts)
+                   receipts=receipts, shape=shape)
 
 
 def write_golden(ctx):
@@ -7303,27 +9416,51 @@ def write_golden(ctx):
     return 0
 
 
-def run_cases(ctx, only):
+def case_results(ctx, only):
+    """One record per case: the same run `run_cases` prints, as data.
+
+    `testing/census.py` is the second entry point into these checks, so it reads
+    this list instead of re-running anything its own way. The case name is the
+    stable subject a census fingerprint is built from.
+    """
     selected = {name.strip() for name in only.split(",") if name.strip()}
-    failures = 0
+    records = []
     for name, function in CASES:
         if selected and name not in selected:
             continue
         try:
             function(ctx)
         except CaseFailure as failure:
-            failures += 1
-            print(f"FAIL {failure.case}")
-            print(f"  expected: {failure.expected}")
-            print(f"  got:      {failure.got}")
-            if failure.artifact:
-                print(f"  artifact: {failure.artifact}")
+            records.append({"case": failure.case, "outcome": "fail",
+                            "expected": str(failure.expected),
+                            "got": str(failure.got),
+                            "artifact": failure.artifact, "traceback": ""})
         except Exception:
-            failures += 1
-            print(f"FAIL {name} (unexpected exception)")
-            traceback.print_exc()
+            records.append({"case": name, "outcome": "error", "expected": "",
+                            "got": "unexpected exception", "artifact": None,
+                            "traceback": traceback.format_exc()})
         else:
-            print(f"PASS {name}")
+            records.append({"case": name, "outcome": "pass", "expected": "",
+                            "got": "", "artifact": None, "traceback": ""})
+    return records
+
+
+def run_cases(ctx, only):
+    failures = 0
+    for result in case_results(ctx, only):
+        if result["outcome"] == "pass":
+            print(f"PASS {result['case']}")
+            continue
+        failures += 1
+        if result["outcome"] == "error":
+            print(f"FAIL {result['case']} (unexpected exception)")
+            print(result["traceback"], end="")
+            continue
+        print(f"FAIL {result['case']}")
+        print(f"  expected: {result['expected']}")
+        print(f"  got:      {result['got']}")
+        if result["artifact"]:
+            print(f"  artifact: {result['artifact']}")
     return failures
 
 
@@ -7398,6 +9535,32 @@ def self_test(module_dir, fixture, character_fixture=None):
         roadmap_doc = tmp / "docs" / "roadmap.md"
         roadmap_doc.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "docs" / "roadmap.md", roadmap_doc)
+
+        # 0a. Answer a malformed document with the host's sentence: the case must
+        #     go red on the diagnosis, not merely on the status code — the whole
+        #     point is that a document defect and an unreadable database are two
+        #     messages.
+        module_copy = tmp / "module-shape-as-host"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py",
+               "        return unavailable_response(error.document, notice=error.notice())\n",
+               "        return unavailable_response(\"database\")\n")
+        code, output = _run_child(module_copy, fixture, "shape-vs-host",
+                                  character_fixture)
+        failures += expect_red("shape-vs-host canary", code, output, "shape-vs-host")
+
+        # 0b. Break a committed document instead of the reader: the build half
+        #     of the case must go red, so a tree that ships a malformed document
+        #     cannot pass because the request path was never asked.
+        module_copy = tmp / "module-shape-committed"
+        shutil.copytree(module_dir, module_copy)
+        committed = module_copy / "data" / "roadmap.json"
+        broken = json.loads(committed.read_text(encoding="utf-8"))
+        broken["items"][0].pop("state")
+        committed.write_text(json.dumps(broken), encoding="utf-8")
+        code, output = _run_child(module_copy, fixture, "shape-vs-host",
+                                  character_fixture)
+        failures += expect_red("shape-build canary", code, output, "shape-vs-host")
 
         # 1. Drop the rowid join's name: search-join must go red.
         module_copy = tmp / "module-nojoin"
@@ -7542,7 +9705,8 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-norepfile"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "character.py",
-               '    reputations = _json(folder / f"{slug.split(\'-\')[0]}-reputations.json")',
+               '    reputations = _document(folder / f"{slug.split(\'-\')[0]}-reputations.json",\n'
+               '                            slug, shape.CHARACTER_REPUTATIONS)',
                "    reputations = None")
         code, output = _run_child(module_copy, fixture, "character-reputation-file",
                                   character_fixture)
@@ -7713,6 +9877,20 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "ask-addon")
         failures += expect_red("ask-addon canary", code, output, "ask-addon")
 
+        # 25b. Answer the upload page from a string in Python instead of the
+        #      content file: the owner could edit upload.toml and watch the page
+        #      not change, so voice-copy must go red.
+        module_copy = tmp / "module-voicecopy"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'return _voice_content("upload", ("title", "text", "not_import"), '
+               'path)',
+               'return {"title": "What this page does", "text": "The upload is '
+               'read in memory and dropped.", "not_import": "This is a reading, '
+               'not an import."}')
+        code, output = _run_child(module_copy, fixture, "voice-copy")
+        failures += expect_red("voice-copy canary", code, output, "voice-copy")
+
         # 26. Treat an unreadable client table as "the client has no row": the
         #     page would then say the install cannot answer for an item when
         #     the truth is that this host cannot read the install. The copy
@@ -7754,6 +9932,86 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "item-icon")
         failures += expect_red("item-icon canary", code, output, "item-icon")
 
+        # 28a. Put the exception back on the item page: the visitor would read
+        #      the directory the reader looked in. `client-block` sweeps for it
+        #      and must go red. The copy keeps the checkout's shape so the page
+        #      still renders with a working reader and only the text is wrong.
+        repo_copy = tmp / "repo-clientblock-detail"
+        repo_copy.mkdir()
+        module_copy = repo_copy / "wow-site"
+        shutil.copytree(module_dir, module_copy)
+        (repo_copy / "wow-sync").symlink_to(ROOT / "wow-sync",
+                                            target_is_directory=True)
+        _plant(module_copy, "view.py",
+               '        "text": ("The game client\'s item table is unavailable here, so this "',
+               '        "text": (str(client.get("detail") or "") +\n'
+               '                 "The game client\'s item table is unavailable here, so this "')
+        code, output = _run_child(module_copy, fixture, "client-block")
+        failures += expect_red("client-block detail canary", code, output,
+                               "client-block")
+
+        # 28b. Rename the SQLite the reader opens, and only the reader: the
+        #      producer still writes `client_items.sqlite3`, while the page asks
+        #      for another name. The cache-only shape must then go red — the
+        #      disagreement between reader and producer, not a missing table.
+        repo_copy = tmp / "repo-clientblock-reader"
+        repo_copy.mkdir()
+        module_copy = repo_copy / "wow-site"
+        shutil.copytree(module_dir, module_copy)
+        scripts = repo_copy / "wow-sync" / "router" / "scripts"
+        scripts.mkdir(parents=True)
+        shutil.copy2(CLIENT_ITEMS, scripts / "client_items.py")
+        _plant(repo_copy, "wow-sync/router/scripts/client_items.py",
+               'CACHE_NAME = "client_items.sqlite3"',
+               'CACHE_NAME = "client_items-v2.sqlite3"')
+        code, output = _run_child(module_copy, fixture, "client-block")
+        failures += expect_red("client-block reader canary", code, output,
+                               "client-block")
+
+        # 28c. Draw the empty-card state for an item whose icon is on disk: the
+        #      page would owe a visitor a picture and show a placeholder. The
+        #      case must go red naming the icon, not the layout.
+        repo_copy = tmp / "repo-clientblock-icon"
+        repo_copy.mkdir()
+        module_copy = repo_copy / "wow-site"
+        shutil.copytree(module_dir, module_copy)
+        (repo_copy / "wow-sync").symlink_to(ROOT / "wow-sync",
+                                            target_is_directory=True)
+        _plant(module_copy, "view.py",
+               '        return {"fdid": int(icon["icon_file_data_id"])}',
+               '        return {"none": "unreadable"}')
+        code, output = _run_child(module_copy, fixture, "client-block")
+        failures += expect_red("client-block icon canary", code, output,
+                               "client-block")
+
+        # 28d. Stop drawing the description block: the page would then carry the
+        #     card and none of the item's own words, which is the state 232454's
+        #     page shipped in. The case must go red.
+        module_copy = tmp / "module-nodesc"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    description = (item.get("description") or "").strip()\n'
+               "    if description:\n",
+               '    description = (item.get("description") or "").strip()\n'
+               "    if False:\n")
+        code, output = _run_child(module_copy, fixture, "item-description")
+        failures += expect_red("item-description canary", code, output,
+                               "item-description")
+
+        # 28e. Put the class back in the type slot: a blank subclass would print
+        #      the item's class as if it were the type, which is the substitution
+        #      this case exists to end. The case must go red.
+        module_copy = tmp / "module-typetoken"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '        part for part in (item.get("slot"),\n'
+               '                          item.get("subclass") or absence.TYPE_UNRECORDED)',
+               '        part for part in (item.get("slot"),\n'
+               '                          item.get("subclass") or item.get("item_class"))')
+        code, output = _run_child(module_copy, fixture, "absence-contract")
+        failures += expect_red("absence-subclass canary", code, output,
+                               "absence-contract")
+
         # 29. Route /about somewhere else: the page would 404 with no database,
         #     which is the one promise the about row makes. The case must go red.
         module_copy = tmp / "module-about404"
@@ -7770,7 +10028,7 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-aboutstamp"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
-               'f"fetched {fetched}" if fetched else ABOUT_FETCH_UNKNOWN)',
+               'f"fetched {fetched}" if fetched else "fetch time " + ABOUT_FETCH_UNKNOWN)',
                '"fetched 2020-01-01 00:00 UTC")')
         code, output = _run_child(module_copy, fixture, "about-page")
         failures += expect_red("about-page-stamp canary", code, output,
@@ -7885,6 +10143,46 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("comment-vocabulary canary", code, output,
                                "comment-vocabulary")
 
+        # A guild-bank sentence with no world declaration: the container exists
+        # in this server, so the binding rule is what must catch it. The old
+        # sentence, put back, is the shape.
+        module_copy = tmp / "module-worldguildbank"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "data/comments/item.json",
+               '{"id": "alliance-trade",',
+               '{"id": "world-guildbank", "requires": ["name"], "text": '
+               '"Somebody left one of these in the guild bank."},\n    '
+               '{"id": "alliance-trade",')
+        code, output = _run_child(module_copy, fixture, "comments-world")
+        failures += expect_red("comments-world canary", code, output,
+                               "comments-world")
+
+        # Stop reading the binding declaration: a BoP item becomes eligible for
+        # the bank-alt sentence, so the sweep must name the item and the
+        # container rather than trusting the file rules alone.
+        module_copy = tmp / "module-worldtransfer"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "comments.py",
+               '    allowed = entry.get("binds")',
+               '    return True\n    allowed = entry.get("binds")')
+        code, output = _run_child(module_copy, fixture, "comments-world")
+        failures += expect_red("comments-world transfer canary", code, output,
+                               "comments-world")
+
+        # A template no fixture item can satisfy: well-declared, and dead. The
+        # gate must name it, because a line nobody will ever read is a claim
+        # nobody will ever check.
+        module_copy = tmp / "module-worldunreachable"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "data/comments/item.json",
+               '{"id": "alliance-trade",',
+               '{"id": "world-unreachable", "requires": ["quest_name"], '
+               '"binds": ["unbound"], "text": "Never fires on a fixture item."},\n'
+               '    {"id": "alliance-trade",')
+        code, output = _run_child(module_copy, fixture, "comments-world")
+        failures += expect_red("comments-world reachable canary", code, output,
+                               "comments-world")
+
         # Point the composer at the one-shot door: /chat with no script would
         # leave the column instead of answering in it, so chat-page goes red.
         module_copy = tmp / "module-chatform"
@@ -7941,6 +10239,26 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "quest-facts-source")
         failures += expect_red("quest-facts-source canary", code, output,
                                "quest-facts-source")
+
+        # The quest header draws the QuestSort word again: the place is the
+        # thing under test, so the header half must go red.
+        module_copy = tmp / "module-questzone-header"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py", 'core.get("place") or "",',
+               'core.get("zone") or "",')
+        code, output = _run_child(module_copy, fixture, "quest-zone-membership")
+        failures += expect_red("quest-zone-header canary", code, output,
+                               "quest-zone-membership")
+
+        # The reward table's Zone cell draws the QuestSort word: a non-zone under
+        # the label Zone, which is the membership half.
+        module_copy = tmp / "module-questzone-column"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py", '_cell(entry.get("place"))',
+               '_cell(entry.get("zone"))')
+        code, output = _run_child(module_copy, fixture, "quest-zone-membership")
+        failures += expect_red("quest-zone-column canary", code, output,
+                               "quest-zone-membership")
         # 31. Never believe the claim: every character would read as a public
         #     profile and the owned/claim branch would never draw. The case must
         #     go red, or "your character" is a branch nothing tests.
@@ -8005,6 +10323,18 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("availability-badge canary", code, output,
                                "availability-badge")
 
+        # 35b. Put the old falsehood back on the chip: zero rows would read as a
+        #      claim about the world again, beside the page's own unverified
+        #      notice. availability-honesty must go red naming the chip.
+        module_copy = tmp / "module-availabilitylie"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "absence.py",
+               'SOURCE_UNRECORDED = "source " + phrase("not_recorded")',
+               'SOURCE_UNRECORDED = "no known source"')
+        code, output = _run_child(module_copy, fixture, "availability-honesty")
+        failures += expect_red("availability-honesty canary", code, output,
+                               "availability-honesty")
+
         # 36. Hand-write one receipt script: the footer would name a file the
         #     two tables do not, so receipt-line must go red.
         module_copy = tmp / "module-receipthard"
@@ -8041,6 +10371,18 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("timeline-token-wrap canary", code, output,
                                "timeline-token-wrap")
 
+        # Let the renderer default a missing count to zero: the page would say
+        # "0 recipes in scope" for a document that never counted them, so
+        # absence-phrases must go red on the first plausible number.
+        module_copy = tmp / "module-zerocount"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               "        bits = [f\"recipes in scope: {_absent(index, 'scoped_recipes')}\"]",
+               "        bits = [\"0 recipes in scope\"]")
+        code, output = _run_child(module_copy, fixture, "absence-phrases")
+        failures += expect_red("absence-phrases canary", code, output,
+                               "absence-phrases")
+
         # Restore the two defects t_fca78319 found: one tooltip rule for epic
         # and legendary, and the theme token aliased to epic's purple. The case
         # must go red naming all three checks — the merged selector, the
@@ -8064,6 +10406,29 @@ def self_test(module_dir, fixture, character_fixture=None):
             if needle not in output:
                 failures += 1
                 print(f"FAIL quality-colours canary: the case did not name "
+                      f"{needle!r}")
+
+        # Restore the two halves of the unrecorded-quality defect: the helper
+        # borrowing tier 1, and a renderer growing its own class literal for a
+        # cell. The case must go red naming the helper, the painted tooltip and
+        # the stray literal, or one half could be deleted and stay green.
+        module_copy = tmp / "module-qualitypaint"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    return QUALITY_CLASS.get(value, "")',
+               '    return QUALITY_CLASS.get(value, "common")')
+        _plant(module_copy, "render/html.py",
+               "    classes = _quality_class(quality)",
+               '    classes = _quality_class(quality) or "q-common"')
+        code, output = _run_child(module_copy, fixture, "quality-paint")
+        failures += expect_red("quality-paint canary", code, output,
+                               "quality-paint")
+        for needle in ("quality_class(None) is 'common'",
+                       "tooltip paints q-common for quality=None",
+                       "spells a quality class outside"):
+            if needle not in output:
+                failures += 1
+                print(f"FAIL quality-paint canary: the case did not name "
                       f"{needle!r}")
 
         # A snapshot item marked shipped with no route: the page must not draw a
@@ -8118,6 +10483,31 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "gaps-page")
         failures += expect_red("gaps-promise canary", code, output, "gaps-page")
 
+        # A page that names a shipped capability and still calls it unbuilt:
+        # gaps-matrix-agreement must go red, because the prose and the row
+        # would then disagree on the one word the page opens by promising.
+        module_copy = tmp / "module-gapsstate"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "content/gaps.toml",
+               "so the matrix records that page as shipped; the gap that "
+               "remains is the grant, not the tree.",
+               "but no surface reads it yet, so it is a not-yet row in the "
+               "matrix.")
+        code, output = _run_child(module_copy, fixture, "gaps-matrix-agreement")
+        failures += expect_red("gaps-state canary", code, output,
+                               "gaps-matrix-agreement")
+
+        # A paragraph that names a capability's route without declaring the
+        # row: the agreement case must go red, because silence about a name is
+        # how the page's claim would quietly stop covering a sentence.
+        module_copy = tmp / "module-gapsundeclared"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "content/gaps.toml",
+               'capabilities = [\n  "talents-page",\n]\n', "")
+        code, output = _run_child(module_copy, fixture, "gaps-matrix-agreement")
+        failures += expect_red("gaps-undeclared canary", code, output,
+                               "gaps-matrix-agreement")
+
         # The absence contract, one cell per canary, because the case's three
         # claims fail independently (t_c25d54d4).
         # A. The parent's `or 0` low end: the damage cell must go red saying it
@@ -8157,12 +10547,52 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("absence-effect canary", code, output,
                                "absence-contract")
 
-    if tuple(canaries) != CANARY_LABELS:
-        print("FAIL self-test: planted canaries do not match CANARY_LABELS")
-        print(f"  executed: {canaries}")
-        print(f"  declared: {list(CANARY_LABELS)}")
-        failures += 1
+        # A descriptor that reads a different key from the age notice: the
+        # professions document carries its freshness at the top level, so the
+        # old `as_of`/`snapshot.freshness` reader finds nothing and the chip
+        # denies the stamp the notice on the same page just printed. This is
+        # the regression the case exists for — a second reader, not a missing
+        # field.
+        module_copy = tmp / "module-secondreader"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'def _auction_detail(document):\n'
+               '    freshness = _auction_freshness(document)',
+               'def _auction_detail(document):\n'
+               '    freshness = document.get("as_of") or '
+               '(document.get("snapshot") or {}).get("freshness") or {}')
+        code, output = _run_child(module_copy, fixture, "provenance-agreement")
+        failures += expect_red("provenance-agreement canary", code, output,
+                               "provenance-agreement")
 
+        # A chip that quotes a different stamp from the notice above it: the
+        # page states one snapshot and the descriptor names another, which the
+        # wording check alone would pass. This is the equality half of the
+        # case, and it must go red on the quote, not on a denial.
+        module_copy = tmp / "module-wrongstamp"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'retrieved = freshness.get("retrieved_at") or ""',
+               'retrieved = "20200101T000000Z"')
+        code, output = _run_child(module_copy, fixture, "provenance-agreement")
+        failures += expect_red("provenance-stamp canary", code, output,
+                               "provenance-agreement")
+
+        # Every chip dropped from an auction page. "No chip denies the stamp"
+        # and "every chip agrees" both pass vacuously on a page that draws no
+        # chip, and the footer receipt survives the drop while quoting the
+        # stamp, so the per-route chip requirement is what catches this.
+        module_copy = tmp / "module-auctionnochip"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    if schema_id != "item-tooltip":\n',
+               '    if schema_id != "item-tooltip" and not schema_id.startswith("wow-auction-"):\n')
+        code, output = _run_child(module_copy, fixture, "provenance-agreement")
+        failures += expect_red("provenance-chip canary", code, output,
+                               "provenance-agreement")
+        if "repeats the snapshot stamp in a block chip" not in output:
+            failures += 1
+            print("FAIL provenance-chip canary: the case did not name the missing chip")
         # 12. Drop the plan schema from the map: /plan must stop rendering and
         # the case must go red. This is the "unmapped schema id" defect — the
         # page cannot fall back to a raw JSON dump or a generic block.
@@ -8196,15 +10626,27 @@ def self_test(module_dir, fixture, character_fixture=None):
 
         # 16. Drop the machine mode from the dispatch: every screen beyond the
         # plan must go red, because a text-mode engine answers something that
-        # is not the screen's schema.
+        # is not the screen's schema. The dispatch grew a `json_mode` switch
+        # (#82), so the plant closes that branch instead of editing a literal
+        # that no longer exists.
         module_copy = tmp / "module-nojson"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "server.py",
-               '    command = [sys.executable, str(Path(auction.scripts) / script), "--json"]',
-               '    command = [sys.executable, str(Path(auction.scripts) / script), ""]')
+               '        command.append("--json")\n',
+               '        pass\n')
         code, output = _run_child(module_copy, fixture, "flip-scan-page")
         failures += expect_red("screen-machine-mode canary", code, output,
                                 "flip-scan-page")
+
+    # The declared list is the doc contract's count, so compare after every
+    # plant has run. It sat before the plants above once, which silently made
+    # them conditional on the comparison failing: they executed only when the
+    # list was already wrong.
+    if tuple(canaries) != CANARY_LABELS:
+        print("FAIL self-test: planted canaries do not match CANARY_LABELS")
+        print(f"  executed: {canaries}")
+        print(f"  declared: {list(CANARY_LABELS)}")
+        failures += 1
 
     if failures:
         print(f"FAIL self-test: {failures} canary/canaries not caught")

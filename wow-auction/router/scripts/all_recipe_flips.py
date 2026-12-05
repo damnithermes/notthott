@@ -30,6 +30,7 @@ import statistics
 import sys
 from pathlib import Path
 
+import absent
 import ah_contract
 import ah_money
 import ah_settings
@@ -62,6 +63,7 @@ def screen(cfg, snap, no_cooldown=False, kb_path=None, learn=None):
     learn = learn if learn is not None else load_learn()
     offers = snap.offers
     known = snap.known
+    recorded = snap.known_state == "recorded"
     db = Path(kb_path) if kb_path is not None else ah_settings.kb_db()
     budget = cfg["budget_copper"]
     cut = cfg["market"]["cut"]
@@ -78,6 +80,11 @@ def screen(cfg, snap, no_cooldown=False, kb_path=None, learn=None):
                                        (prof,)))
             st = {"total": len(recipes), "priced": 0, "known": 0,
                   "unknown": 0, "cooldown": 0, "over_budget": 0, "no_price": 0}
+            if not recorded:
+                # The payload did not list this character's recipes: every row
+                # is unpriced-by-knowledge, not "learn needed".
+                absent.null(st, "known", "no_data")
+                absent.null(st, "unknown", "no_data")
             for r in recipes:
                 if r["cooldown_ms"]:
                     st["cooldown"] += 1
@@ -118,8 +125,9 @@ def screen(cfg, snap, no_cooldown=False, kb_path=None, learn=None):
                 lo = int(units[0] / per * (1 - cut))
                 med = int(statistics.median(units) / per * (1 - cut))
                 is_known = r["name"].casefold() in known
-                st["known" if is_known else "unknown"] += 1
-                rows.append({
+                if recorded:
+                    st["known" if is_known else "unknown"] += 1
+                row = {
                     "profession": prof, "name": r["name"], "spell_id": r["spell_id"],
                     "skill_tier": r["skill_tier"], "required_skill": r["required_skill"],
                     "skill_source": r["skill_source"], "cooldown_ms": r["cooldown_ms"],
@@ -135,7 +143,16 @@ def screen(cfg, snap, no_cooldown=False, kb_path=None, learn=None):
                     "listing_count": len(units), "net_min": lo - cost, "net_median": med - cost,
                     "max_crafts": budget // cost if cost else 0,
                     "book_units": book_units, "depth_crafts": depth_crafts or 0,
-                })
+                }
+                if not recorded:
+                    absent.null(row, "known", "no_data")
+                # A purse cap needs a cost to divide by, and a reagent cap needs
+                # a reagent list: with neither, zero is a limit nobody applied.
+                if not cost:
+                    absent.null(row, "max_crafts", "not_applicable")
+                if depth_crafts is None:
+                    absent.null(row, "depth_crafts", "not_applicable")
+                rows.append(row)
             stats[prof] = st
         build_line = con.execute("SELECT build FROM recipes LIMIT 1").fetchone()[0]
         generated = con.execute("SELECT generated_at FROM recipes LIMIT 1").fetchone()[0]
@@ -371,16 +388,40 @@ def main():
           f"{snapshot['sources']['commodities']['url']}")
     print(f"Recipe index: {report['recipe_index']['db']} | build "
           f"{report['recipe_index']['build']} | generated {report['recipe_index']['generated_at']}")
-    print(f"Known recipes: {known_source['known_recipes']} from {known_source['character']} "
+    known_count = known_source["known_recipes"]
+    known_line = ("not recorded in this build" if known_count is None else
+                  f"{known_count} from {known_source['character']}")
+    print(f"Known recipes: {known_line} "
           f"({known_source['retrieved_at']}, {known_source['url']})")
-    print(f"Learn sources on file: {report['learn_count']} records ({learn_sources().name}), "
-          f"{sum(1 for r in rows if not r['known'] and r['learn_source'])} learn-needed rows annotated")
+    if known_source.get("known_state") == "recorded":
+        print(f"Learn sources on file: {report['learn_count']} records "
+              f"({learn_sources().name}), "
+              f"{sum(1 for r in rows if not r['known'] and r['learn_source'])} "
+              f"learn-needed rows annotated")
+    else:
+        print(f"Learn sources on file: {report['learn_count']} records "
+              f"({learn_sources().name}); the profession cache listed no known "
+              f"recipes, so no row claims to need learning")
     print(f"Budget {ah_money.format_copper(report['budget'])} | AH cut {int(report['cut']*100)}% | "
           f"min/median are listing prices, not sale prices")
     for p, st in report["stats"].items():
-        print(f"  {p}: {st['total']} indexed, {st['priced']} priced, {st['known']} known, "
-              f"{st['unknown']} learn-needed, {st['cooldown']} cooldown, "
-              f"{st['over_budget']} over budget, {st['no_price']} no AH price")
+        base = (f"{st['total']} indexed, {st['priced']} priced, "
+                f"{st['cooldown']} cooldown, {st['over_budget']} over budget, "
+                f"{st['no_price']} no AH price")
+        if st.get("known") is None:
+            print(f"  {p}: {base}, known state not recorded in this build")
+        else:
+            print(f"  {p}: {base}, {st['known']} known, "
+                  f"{st['unknown']} learn-needed")
+
+    if known_source.get("known_state") != "recorded":
+        print("\nNo craftable or learn-needed list: the profession cache did not "
+              "record this character's known recipes, so no row can say which "
+              "side it is on.")
+        Path(args.out).write_text(json.dumps(report, indent=2, default=str) + "\n",
+                                  encoding="utf-8", newline="")
+        print("\nwrote", args.out)
+        return 0
 
     for label, predicate in (
         ("CRAFTABLE NOW (known recipes)", lambda r: r["known"] and r["net_min"] > 0),

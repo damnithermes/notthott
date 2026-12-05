@@ -1,0 +1,23 @@
+# The /addon page's words around the install steps. Ian owns this file: edit the
+# strings, not Python.
+#
+# The procedure on that page is held to the addon's README by
+# `testing/site_gates.py` (`ask-addon`), fact by fact; this file carries what the
+# addon is and why read-only matters. The README states both, so this is the
+# README's promise in the owner's voice, not a new one.
+
+what = """
+Notthott.bot Addon is a read-only addon for World of Warcraft: Forever. It reads
+the client's own API and writes one file to your SavedVariables folder: level,
+gear, bags, professions, talents, reputation, completed quests, and what you have
+open right now. It clicks nothing, trades nothing, sends nothing to any server,
+and never touches your credentials. No automation.
+"""
+
+why_title = "Why read-only matters"
+why = """
+Automation is what gets accounts banned, and you would be the one holding the
+ban. I am not shipping a tool that plays the game for you and then acting
+surprised when Blizzard notices. This one watches and writes a file; the playing
+is yours.
+"""
