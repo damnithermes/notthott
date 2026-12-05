@@ -375,7 +375,11 @@
         },
         {
           "path": "wow-character/router/hermes-addon/README.md",
-          "sha256": "974353626d03f34c2e6c3c87cce8d5bc29cfbb2ab9a60b7e0c0ecd7973771111"
+          "sha256": "d4f4b5ab86ea689da1cf95479427bea48e02dfb1232524298b8be75be4e5b935"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/SCOPE.md",
+          "sha256": "5c11e43d0456d7de0ae16b1b664aa744f80c71d483e05b9c28c42247a6262520"
         }
       ]
     },

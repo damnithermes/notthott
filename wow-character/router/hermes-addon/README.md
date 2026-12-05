@@ -13,6 +13,14 @@ addon by **Piekasz** (GitHub: `Piekario`), used and modified under
 GPL-3.0-or-later. See [NOTICE](NOTICE) and [LICENSE](LICENSE). The upstream
 author does not maintain or endorse this fork.
 
+## Scope
+
+The addon is the site's sensor: it reads the client's own API, writes the dump,
+and stops. What it may grow into, which names are frozen, and what a public
+listing will oblige are written down in [SCOPE.md](SCOPE.md), in the project
+repository (it is not part of the release archive). A change that cannot name a
+site page it serves or a bug it fixes does not touch this addon.
+
 ## Install
 
 1. Close the game. The client reads the TOC at startup only, so `/reload` after
