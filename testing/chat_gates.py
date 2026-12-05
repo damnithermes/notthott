@@ -1079,6 +1079,112 @@ def case_item_sources(ctx):
               notices[:400])
 
 
+def case_item_unverified(ctx):
+    """Zero rows in `item_sources` is a coverage gap, not "this item has none".
+
+    The KB's builder discards every quest-only loot row, so item 20028 has no
+    row here while a dataset we pin carries two 80% rows for it (t_bcbc8fbd).
+    The page must call the answer unverified, name the two build stamps it
+    consulted, and leave the aggregate-only item's own notice in place.
+    """
+    document = {
+        "item": {"id": 20028, "name": "Glittering Dust", "quality": 1},
+        "sources": [],
+        "built_at": "2026-12-02T04:53:37Z",
+        "build": "1.60.1.71139",
+    }
+    blocks = ctx.view.item_page(document)
+    notices = " ".join(block.get("text") or "" for block in blocks
+                       if block.get("kind") == "notice")
+    if "unverified" not in notices:
+        _fail("item-unverified", "an 'unverified' notice on zero rows",
+              notices[:400])
+    for stamp in ("2026-12-02T04:53:37Z", "1.60.1.71139"):
+        if stamp not in notices:
+            _fail("item-unverified",
+                  f"the consulted build stamp {stamp} in the notice",
+                  notices[:400])
+    for forbidden in ("No drop, vendor or other source is recorded",
+                      "has no source", "nothing drops", "cannot be obtained"):
+        if forbidden.lower() in notices.lower():
+            _fail("item-unverified", f"no {forbidden!r} claim", notices[:400])
+    # The tooltip is a hover card with no source claim at all: the page owns
+    # the provenance sentence, so the fragment must not grow a second one.
+    if any(block.get("kind") == "notice"
+           for block in ctx.view.item_tooltip(document)):
+        _fail("item-unverified", "no notice in the item tooltip",
+              str(ctx.view.item_tooltip(document))[:400])
+    # A read model built before the `build` key existed still says unverified
+    # and names the missing stamp instead of dropping it.
+    bare = ctx.view.item_page({
+        "item": {"id": 7, "name": "No Stamps", "quality": 0},
+        "sources": [],
+    })
+    bare_notices = " ".join(block.get("text") or "" for block in bare
+                            if block.get("kind") == "notice")
+    if "unverified" not in bare_notices or "unrecorded" not in bare_notices:
+        _fail("item-unverified", "an unrecorded stamp is named as such",
+              bare_notices[:400])
+
+    # The rendered page, from an item row with no `item_sources` row at all:
+    # the same shape item 20028 has in the live knowledge base.
+    with tempfile.TemporaryDirectory(prefix="chat-gates-unverified-") as tmp:
+        fixture_copy = Path(tmp) / "fixture"
+        shutil.copytree(ctx.fixture, fixture_copy)
+        conn = sqlite3.connect(str(fixture_copy / "read.db"))
+        try:
+            conn.execute("INSERT INTO items (id, name, quality) "
+                         "VALUES (20028, 'Glittering Dust', 1)")
+            conn.commit()
+        finally:
+            conn.close()
+        status, _, body, _ = ctx.server.respond(
+            "/item/20028", {}, fixture_copy / "read.db",
+            fixture_copy / "read.db")
+        if status != 200:
+            _fail("item-unverified", "200 for the zero-row item 20028",
+                  str(status))
+        page = body.decode("utf-8")
+        for needle in ("unverified", "2026-12-02T04:53:37Z",
+                       "1.60.1.71139", "item_sources"):
+            if needle not in page:
+                _fail("item-unverified", f"{needle!r} on the rendered page",
+                      page[:600])
+        if "No drop, vendor or other source is recorded" in page:
+            _fail("item-unverified", "no false 'no source recorded' notice",
+                  page[:600])
+
+    # The aggregate-only item keeps the sentence about the table it already had;
+    # the two cases are different claims and must not collapse into one.
+    aggregate = ctx.view.item_page({
+        "item": {"id": 868, "name": "Ardent Custodian", "quality": 2},
+        "sources": [{"kind": "drop", "source_id": 0, "name": "World drop"}],
+        "built_at": "2026-12-02T04:53:37Z",
+        "build": "1.60.1.71139",
+    })
+    aggregate_notices = " ".join(block.get("text") or "" for block in aggregate
+                                 if block.get("kind") == "notice")
+    if "synthesized aggregate" not in aggregate_notices:
+        _fail("item-unverified", "the aggregate-only notice is unchanged",
+              aggregate_notices[:400])
+    if "unverified" in aggregate_notices:
+        _fail("item-unverified", "the two zero-row cases keep their own notices",
+              aggregate_notices[:400])
+
+    # A quest-objective item the index does reach draws no source notice.
+    sourced = ctx.view.item_page({
+        "item": {"id": 19019, "name": "Thunderfury", "quality": 5},
+        "sources": [{"kind": "quest", "source_id": 7787,
+                     "name": "Rise, Thunderfury!"}],
+        "built_at": "2026-12-02T04:53:37Z",
+        "build": "1.60.1.71139",
+    })
+    if any("unverified" in (block.get("text") or "")
+           for block in sourced if block.get("kind") == "notice"):
+        _fail("item-unverified", "no source notice when the index has a row",
+              str(sourced)[:600])
+
+
 def case_item_models(ctx):
     """A shared model is client data, shown only where the KB can link it.
 
@@ -4880,6 +4986,7 @@ CANARY_LABELS = (
     "block-renderer canary",
     "source-order canary",
     "unlisted-kind canary",
+    "zero-row-unverified canary",
     "armory-caveat canary",
     "no-eval canary",
     "no-write canary",
@@ -5028,6 +5135,7 @@ CASES = (
     ("cast-bytes", case_cast_bytes),
     ("comment-vocabulary", case_comment_vocabulary),
     ("item-sources", case_item_sources),
+    ("item-unverified", case_item_unverified),
     ("item-models", case_item_models),
     ("item-aggregate-comments", case_item_aggregate_comments),
     ("item-client", case_item_client),
@@ -5377,6 +5485,18 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("unlisted-kind canary", code, output,
                                 "unknown-source-kind")
 
+        # 6b. Put the old negative claim back on zero rows: the page would
+        #     assert the item has no source when the index holding the rows is
+        #     what it never checked, so item-unverified must go red.
+        module_copy = tmp / "module-zeroclaim"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '"text": ("Source is unverified for this item: the "',
+               '"text": ("No drop, vendor or other source is recorded for this "')
+        code, output = _run_child(module_copy, fixture, "item-unverified")
+        failures += expect_red("zero-row-unverified canary", code, output,
+                               "item-unverified")
+
         # 7. Drop the armory caveat: an armory-only folder must stop reading as
         # "unknown source" and the character-armory case must go red, because
         # the page would then be free to render an empty quest list as a zero.
@@ -5685,11 +5805,9 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-commentleak"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
-               'def item_tooltip(document):\n'
                '    return [_item_card(document["item"], compact=True)]',
-               'def item_tooltip(document):\n'
-               '    return [{"kind": "notice", "text": "The Moonbrook Archive"},'
-               ' _item_card(document["item"], compact=True)]')
+               '    return [{"kind": "notice", "text": "The Moonbrook Archive"},\n'
+               '            _item_card(document["item"], compact=True)]')
         code, output = _run_child(module_copy, fixture, "comments-isolation")
         failures += expect_red("comments-isolation canary", code, output,
                                "comments-isolation")

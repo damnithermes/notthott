@@ -623,6 +623,23 @@ def _same_model_blocks(models):
     return blocks
 
 
+def _item_provenance(document):
+    """The two build stamps the zero-row notice names, or a name for the gap.
+
+    The notice is about what was checked, so a missing stamp is reported as
+    unrecorded rather than dropped: silence would read as older than it is.
+    """
+    built_at = (document.get("built_at") or "").strip()
+    build = (document.get("build") or "").strip()
+    if built_at and build:
+        return f"read model built {built_at} from knowledge base build {build}"
+    if built_at:
+        return f"read model built {built_at}, knowledge base build unrecorded"
+    if build:
+        return f"knowledge base build {build}, read model built_at unrecorded"
+    return "both build stamps are unrecorded"
+
+
 def item_page(document):
     item = document["item"]
     client = document.get("client")
@@ -703,14 +720,26 @@ def item_page(document):
                      + ", ".join(parts) + "."),
         })
     elif not rendered and not aggregates:
+        # Zero rows in `item_sources` is a fact about this index, not about the
+        # game. The builder discards every quest-only loot row, so 1,035 of
+        # 2,837 quest-objective items (t_bcbc8fbd) have a source in a dataset
+        # we pin while this table holds none for them. Say what was checked and
+        # that the answer is unverified; never say the item has no source.
         blocks.append({"kind": "notice",
-                       "text": "No drop, vendor or other source is recorded for this item."})
+                       "text": ("Source is unverified for this item: the "
+                                "knowledge base's item_sources index holds no "
+                                f"row for it ({_item_provenance(document)}). An "
+                                "absent row in a sampled index is a coverage "
+                                "gap, not evidence about the item.")})
     blocks.extend(_same_model_blocks(document.get("models")))
     blocks.append(_footer(document))
     return blocks
 
 
 def item_tooltip(document):
+    # The hover card is the item's own fields and makes no claim about
+    # sources, so the page's zero-row "unverified" notice has no counterpart
+    # here: a one-line hover card cannot carry the build stamps it names.
     return [_item_card(document["item"], compact=True)]
 
 

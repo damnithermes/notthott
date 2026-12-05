@@ -80,7 +80,7 @@ A document is a plain dict with a schema id. Shapes shipped now:
 | Schema id | Producer | Fields |
 |---|---|---|
 | `search-results` | `server.search_response` | `term`, `short`, `items`, `quests`, `npcs`, `total`, `counts`, `built_at` |
-| `item-page` | `server.item_response` | `item`, `sources`, `counts`, `built_at` |
+| `item-page` | `server.item_response` | `item`, `sources`, `counts`, `built_at`, `build` |
 | `item-tooltip` | `server.tooltip_response` | `item` |
 | `quest-page` | `server.quest_response` | `quest`, `objectives`, `rewards`, `requirements`, `chain`, `detail`, `header`, `counts`, `built_at` |
 | `npc-page` | `server.npc_response` | `npc`, `detail`, `loot`, `vendor`, `quests`, `name_matches`, `counts`, `built_at` |
@@ -101,8 +101,8 @@ A document is a plain dict with a schema id. Shapes shipped now:
 | `not-found` | `server.*_response` on a miss | `what`, `id`, `counts`, `built_at` |
 | `unavailable` | `server.unavailable_response` | `notice`, `counts`, `built_at` |
 
-`counts` and `built_at` come from `read_model_meta`, never from a live count or
-the clock. A page rendered twice from the same database is byte-identical.
+`counts`, `built_at` and `build` come from `read_model_meta`, never from a live
+count or the clock. A page rendered twice from the same database is byte-identical.
 
 The five auction schemas are the *engine's* documents, drawn as they arrive.
 The site does not recompute a spend, a price, a margin or a share of a book; it

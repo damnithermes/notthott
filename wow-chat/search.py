@@ -373,6 +373,17 @@ def built_at(read_conn):
     return row["value"] if row else ""
 
 
+def build(read_conn):
+    """The knowledge base build the read model was made from, or ""."""
+    try:
+        row = read_conn.execute(
+            "SELECT value FROM read_model_meta WHERE key = 'build'"
+        ).fetchone()
+    except sqlite3.Error:
+        return ""
+    return row["value"] if row else ""
+
+
 def item(kb_conn, item_id):
     """One full item row, or None."""
     columns = ", ".join(ITEM_COLUMNS)

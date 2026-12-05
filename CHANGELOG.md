@@ -924,6 +924,17 @@ reputation table (a state-contract change).
   <path>`), and an untracked file git does not ignore is red because it is either
   an unmanifested vendor file or litter. Two planted self-test cases pin both
   directions, and `vendor/README.md` states which files count.
+- **The item page says "unverified" instead of claiming an item has no source.** A
+  zero-row `item_sources` table made `wow-chat/view.py` print "No drop, vendor or
+  other source is recorded for this item", a claim the sampled index cannot
+  support: the KB's loot builder discards every quest-only loot row, so 2,287 of
+  2,837 quest-objective items have no usable source row and 1,035 of those carry
+  sources in a dataset this repository pins (t_bcbc8fbd). The notice now names the
+  `item_sources` index with the read model's `built_at` and the KB's build stamp
+  from `meta`, calls the source unverified, and leaves the `source_id = 0`
+  aggregate notice untouched. `chat_gates` gains `item-unverified` plus a canary
+  that puts the old sentence back; `--write-golden` reproduced every frozen page
+  byte-for-byte.
 
 - **The six AA failures the design system found are fixed, and the tooltip gets
   its own palette.** `wow-chat/static/theme-2006.css` carried `--uncommon`

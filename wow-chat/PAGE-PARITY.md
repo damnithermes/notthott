@@ -16,7 +16,7 @@ Compared 2026-12-04 against
 | **icon** | yes — but only when the server can see the cache | **was my preview, not the site** | client, already in hand |
 | **repair cost** (65s 62c) | nothing | **blocked — the cost tables ship with the client, the durability does not** | client `DurabilityCosts` × `DurabilityQuality` × per-item max durability; the first two are ours, the third is not in this build |
 | world drop band ("Level 40–46") | shows "191 creatures, lvl 39–47" | partly | KB |
-| **drop table: per NPC, level, zone, kills seen, %, Forever New/Unchanged** | the summary sentence, plus a notice that only a synthesized aggregate exists | **coverage, not shape** — the fake single-row table is gone | community data — see below |
+| **drop table: per NPC, level, zone, kills seen, %, Forever New/Unchanged** | the summary sentence; a synthesized-aggregate notice when the only row is `source_id = 0`, and an **unverified** provenance notice when no row exists | **coverage, not shape** — the fake single-row table is gone | community data — see below |
 | **disenchant results** | nothing | missing | server-side in vanilla; community data |
 | **"same models as"** | **yes** — "Same model as (N)", capped at 12 and narrowed to KB-known items | — | client `ItemModifiedAppearance` → `ItemAppearance` → `ItemDisplayInfo` |
 | added in patch (`1.60.1`) | nothing | not provable from one build | KB meta carries one build and no per-item provenance |
@@ -34,7 +34,17 @@ rows across the KB, but item 868 carries exactly one synthetic row with
 never had it. The page no longer draws that row as a table: a `source_id = 0` row is
 counted and named as a synthesized aggregate, and the same rule keeps it out of the
 Archive's `drop_npc` fact, where it had been turning a category ("World drop") into a
-creature that comments could kill. Any plan still has to improve coverage.
+creature that comments could kill.
+
+An item with **no row at all** is the other case, and the page now says only what the
+table can support. It calls the source **unverified**, names the `item_sources` index
+it checked with the read model's `built_at` and the KB's build stamp from `meta`, and
+says an absent row in a sampled index is a coverage gap, not evidence about the item.
+The gap is measured, not assumed: the KB's loot builder drops every quest-only loot
+row, so 2,287 of 2,837 quest-objective items have no usable source row and 1,035 of
+those carry sources in a dataset this repository pins (t_bcbc8fbd). Item 20028
+(Glittering Dust) is the live example. Any plan still has to improve coverage, starting
+with the fill card.
 
 ## Repair cost: the formula is known, one input is missing
 
