@@ -201,6 +201,20 @@ jobs:
           python testing/site_gates.py --self-test
           python testing/site_gates.py
 
+      # The claim every page repeats: there is no model anywhere in the loop.
+      # `site_gates.py`'s `imports` case proves nothing installed is imported,
+      # which lets every stdlib module through — `urllib.request` included.
+      # This gate owns the stdlib's network half and the dispatch targets: no
+      # HTTP client, no socket or DNS call, no model vendor, and every
+      # `subprocess` argv built from `sys.executable` on a script that resolves
+      # inside this checkout. Its self-test plants `import urllib.request` and a
+      # `curl` invocation and requires both to go red, plus a script outside the
+      # tree, `shell=True`, a stale exception and an empty tree.
+      - name: "No model, no outbound network at request time"
+        run: |
+          python testing/no_model_gate.py --self-test
+          python testing/no_model_gate.py
+
       # The intent corpus: the words a player types still reach the capability
       # they name. `--self-test` plants a third-party import beside a local
       # sibling module in a throwaway tree and requires only the dependency and

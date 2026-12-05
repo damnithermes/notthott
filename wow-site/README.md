@@ -114,6 +114,9 @@ python3 testing/site_gates.py --live        # optional: search the live read mod
 
 python3 testing/capability_gate.py --self-test  # 7 planted defects must fail
 python3 testing/capability_gate.py              # manifest → schema id + route
+
+python3 testing/no_model_gate.py --self-test    # every planted defect must fail
+python3 testing/no_model_gate.py                # no model, no outbound network
 ```
 
 The golden pages are `testing/fixtures/chat-read-model/golden/item-868.html`,

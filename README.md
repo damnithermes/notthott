@@ -118,6 +118,12 @@ because a gate that cannot be shown to fail guards nothing.
   schema id and a route that answers with it.
 - `testing/site_gates.py` — the site's contract: pages, search order, escaping,
   the upload's caps and refusal codes, and a byte-compared golden item page.
+- `testing/no_model_gate.py` — the claim every page repeats: no model and no
+  outbound network at request time. It refuses a network or model import in the
+  request path (`urllib.request`, `socket`, `http.client`, `openai`, …), a
+  socket or DNS call, a shell string, and an external program where a script in
+  this repository belongs; every `subprocess` dispatch must build its argv from
+  `sys.executable` on a path that resolves inside the checkout.
 - `testing/design_gate.py` — the design system's tables are true: every
   documented `--bs-` name exists in the pinned release, every documented colour
   pair clears its contrast floor when recomputed, every component is shipped or
