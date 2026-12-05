@@ -13,6 +13,19 @@ that made this tree public at all.
 
 ### Added
 
+- **A comment's container has to accept the item's binding.** The Moonbrook
+  Archive's item templates could say an item was "in the guild bank" on a
+  soulbound drop, a sentence that contradicts its own first clause. Guild banks
+  are real on this server, so the fix is not an era gate. `wow-site/data/world.json`
+  now names the era's binding phrases and what each container accepts; an item
+  template declares the containers it names (`institutions`) and the bindings
+  its sentence is true for (`binds`, with `assumes_transferable` for anything
+  handed on), and the generator only selects a template the item's binding
+  satisfies. `testing/site_gates.py`'s `comments-world` case refuses a template
+  that names a container without declaring it, puts a binding in a container
+  that will not hold it, assumes transfer for a soulbound item, or can never be
+  satisfied by a real item; its sweep reads every named fixture item plus one
+  page per binding the fixture lacks. Found by `t_49648f9f`.
 - **The census: one implementation, two entry points.** `testing/census.py`
   imports the checks the gates already own (`site_gates`, `numbers_gate`,
   `issue_links`, `link_gate`, `refusal_census`, `data_census`) instead of
