@@ -240,6 +240,11 @@ What this refuses:
                      no tooltip rule selects two quality classes at once, and the
                      theme's --legendary is not --epic — a colour is the tier's
                      only channel, so a shared one is a false claim
+  quality-paint      the value side of quality-colours: 0-7 wear their class and
+                     their word on every renderer, and a quality the client did
+                     not record wears neither — no `q-` class, no tier name, an
+                     honest empty data-quality — because "unrecorded" is the
+                     absence of a tier, not tier 1 (t_a24dd080)
   imports            wow-site imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
   mapping-coverage   every fixed map a renderer looks a datum up in covers the
@@ -4395,6 +4400,177 @@ def case_quality_colours(ctx):
               "; ".join(problems))
 
 
+# ------------------------------------------------------------- quality paint
+
+# The ninth state: a quality value the client never recorded. `quality-colours`
+# owns the eight hues, this case owns which values may wear one. `True` is here
+# because `True == 1` in Python, so a boolean column value would otherwise be
+# painted — and worded — as tier 1.
+QUALITY_UNRECORDED = (None, "", 8, -1, 9, "3", True)
+QUALITY_WORD = re.compile(r"\b(?:Poor|Common|Uncommon|Rare|Epic|Legendary|"
+                          r"Artifact|Heirloom)\b")
+# A literal that spells a quality class: a quote, then the prefix inside it.
+# `f"q-{tier}"` and `"q-common"` both match; a prose `q-` in a comment, with no
+# quote around it, does not.
+QUALITY_CLASS_LITERAL = re.compile(r"""["'][^"'\n]*\bq-""")
+# The one file and function allowed to spell it.
+QUALITY_CLASS_OWNER = ("render/html.py", "def _quality_class(")
+
+
+def _tier_class_tokens(markup):
+    """The `q-` class tokens of every class attribute in the markup."""
+    tokens = []
+    for value in re.findall(r'class="([^"]*)"', markup):
+        tokens.extend(token for token in value.split()
+                      if token.startswith("q-"))
+    return tokens
+
+
+def _paint_tooltip(ctx, quality):
+    """The hover card for one quality value, through the two owners.
+
+    Built by `view.item_tooltip` and drawn by the one renderer, so the tier word
+    and the tier class are whichever those two produce — the seam the defect sat
+    on, not a hand-assembled block that could diverge from it.
+    """
+    blocks = ctx.view.item_tooltip(
+        {"item": {"name": "Mystery Shard", "quality": quality}})
+    return ctx.html.render(blocks, fragment=True)
+
+
+def _quality_surfaces(ctx, quality):
+    """[(surface, markup)] — every renderer that can paint a tier.
+
+    Four, all through `render`: the tooltip's name (where the defect was found),
+    a page's own title, a turn's title (the answer's page block) and a table
+    cell. The case asks the renderer instead of grepping today's source, so a
+    renderer that grows its own answer for a quality is caught when it is
+    written, not when someone remembers to look.
+    """
+    page = ctx.html.render([{"kind": "page", "title": "paint",
+                             "heading": "Mystery Shard", "quality": quality}])
+    title = re.search(r"<h1\b[^>]*>.*?</h1>", page, re.S)
+    if title is None:
+        _fail("quality-paint", "a page title for the paint harness", page[:200])
+    return (
+        ("tooltip", _paint_tooltip(ctx, quality)),
+        ("page-title", title.group(0)),
+        ("turn-title", ctx.html.render(
+            [{"kind": "turn", "line": "item 1",
+              "blocks": [{"kind": "page", "heading": "Mystery Shard",
+                          "quality": quality}]}], fragment=True)),
+        ("table-cell", ctx.html.render(
+            [{"kind": "section", "title": "Paint", "columns": ["Name"],
+              "rows": [[{"text": "Mystery Shard", "quality": quality}]]}],
+            fragment=True)),
+    )
+
+
+def _quality_class_literals(module_dir):
+    """Every source line that spells a quality class: [(file, line, text)]."""
+    hits = []
+    for path in sorted(Path(module_dir).rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        relative = path.relative_to(module_dir).as_posix()
+        for number, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), 1):
+            if QUALITY_CLASS_LITERAL.search(line):
+                hits.append((relative, number, line.strip()))
+    return hits
+
+
+def _quality_class_span(module_dir):
+    """(first, last) line of the class helper's body, or None when absent."""
+    path = Path(module_dir) / QUALITY_CLASS_OWNER[0]
+    lines = path.read_text(encoding="utf-8").splitlines()
+    start = None
+    for number, line in enumerate(lines, 1):
+        if line.startswith(QUALITY_CLASS_OWNER[1]):
+            start = number
+            continue
+        if start is not None and line.startswith("def "):
+            return start, number - 1
+    if start is not None:
+        return start, len(lines)
+    return None
+
+
+def _paint_quote(markup):
+    return ": " + markup.strip()[:240]
+
+
+def case_quality_paint(ctx):
+    """An unrecorded quality wears no tier — it is not a neighbour's tier.
+
+    `quality_class(None)` answered "common", so a row whose quality the client
+    never recorded was painted white with `q-common` beside it: the client's
+    tier 1, invented by the renderer. That is the legendary-purple bug with a
+    different trigger (t_fca78319, t_a24dd080), and the fix is the same shape:
+    the absence of a tier is not a tier.
+
+    Four claims: the helper answers "" for every value that is not 0-7; no
+    renderer paints a class or a tier word for one (the honest spelling of "not
+    recorded" is `data-quality=""`, no class at all); every 0-7 still paints
+    its own class and word, so this cannot be bought by deleting the tier; and
+    the one place a `q-` class is spelled is the helper, so a second renderer
+    cannot grow its own.
+    """
+    problems = []
+    # 1. The helper's own answer, for every value that is not a tier.
+    for value in QUALITY_UNRECORDED:
+        got = ctx.view.quality_class(value)
+        if got:
+            problems.append(f"quality_class({value!r}) is {got!r}, not ''")
+    # 2. No renderer paints a class or a tier word for one.
+    for value in QUALITY_UNRECORDED:
+        for surface, markup in _quality_surfaces(ctx, value):
+            classes = _tier_class_tokens(markup)
+            if classes:
+                problems.append(f"{surface} paints {', '.join(classes)} for "
+                                f"quality={value!r}" + _paint_quote(markup))
+            word = QUALITY_WORD.search(markup)
+            if word:
+                problems.append(f"{surface} calls quality={value!r} "
+                                f"{word.group(0)!r}" + _paint_quote(markup))
+    # 3. Every tier the client does record still paints its class and its word,
+    #    taken from the two tables that own them: the class order the sheets
+    #    paint (`QUALITY_TIERS`) and the words the client's values map to.
+    for value in range(len(QUALITY_TIERS)):
+        tier = QUALITY_TIERS[value]
+        word = ctx.search.QUALITY_NAMES[value]
+        for surface, markup in _quality_surfaces(ctx, value):
+            if f"q-{tier}" not in _tier_class_tokens(markup):
+                problems.append(
+                    f"{surface} does not paint q-{tier} for quality={value}"
+                    + _paint_quote(markup))
+        tooltip = _paint_tooltip(ctx, value)
+        for needle, what in ((f'data-quality="{word}"', "the tier name"),
+                             (f">{word}<", "the tier word in its own line")):
+            if needle not in tooltip:
+                problems.append(f"tooltip loses {what} {word!r} for "
+                                f"quality={value}" + _paint_quote(tooltip))
+    # 4. One owner for the class spelling, and no second one anywhere.
+    hits = _quality_class_literals(ctx.module_dir)
+    span = _quality_class_span(ctx.module_dir)
+    if not hits:
+        problems.append("no source spells a quality class at all, so this "
+                        "scan is blind")
+    for relative, number, line in hits:
+        inside = (span is not None and relative == QUALITY_CLASS_OWNER[0]
+                  and span[0] <= number <= span[1])
+        if not inside:
+            problems.append(f"{relative}:{number} spells a quality class "
+                            f"outside {QUALITY_CLASS_OWNER[0]}'s "
+                            f"{QUALITY_CLASS_OWNER[1]!r}: {line}")
+    if problems:
+        _fail("quality-paint",
+              "an unrecorded quality wears no tier class and no tier word "
+              "while 0-7 keep theirs, and the one class spelling lives in the "
+              "helper",
+              "; ".join(problems))
+
+
 # ---------------------------------------------------------------- roadmap
 
 ROADMAP_STATES = ("shipped", "building", "next", "considering")
@@ -6746,6 +6922,7 @@ CANARY_LABELS = (
     "timeline-page canary",
     "timeline-token-wrap canary",
     "quality-colours canary",
+    "quality-paint canary",
     "roadmap-page canary",
     "how-path canary",
     "gaps-row canary",
@@ -7341,6 +7518,7 @@ CASES = (
     ("timeline-page", case_timeline_page),
     ("timeline-token-wrap", case_timeline_token_wrap),
     ("quality-colours", case_quality_colours),
+    ("quality-paint", case_quality_paint),
     ("roadmap-page", case_roadmap_page),
     ("talents-page", case_talents_page),
     ("view-completeness", case_view_completeness),
@@ -8356,6 +8534,29 @@ def self_test(module_dir, fixture, character_fixture=None):
             if needle not in output:
                 failures += 1
                 print(f"FAIL quality-colours canary: the case did not name "
+                      f"{needle!r}")
+
+        # Restore the two halves of the unrecorded-quality defect: the helper
+        # borrowing tier 1, and a renderer growing its own class literal for a
+        # cell. The case must go red naming the helper, the painted tooltip and
+        # the stray literal, or one half could be deleted and stay green.
+        module_copy = tmp / "module-qualitypaint"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    return QUALITY_CLASS.get(value, "")',
+               '    return QUALITY_CLASS.get(value, "common")')
+        _plant(module_copy, "render/html.py",
+               "    classes = _quality_class(quality)",
+               '    classes = _quality_class(quality) or "q-common"')
+        code, output = _run_child(module_copy, fixture, "quality-paint")
+        failures += expect_red("quality-paint canary", code, output,
+                               "quality-paint")
+        for needle in ("quality_class(None) is 'common'",
+                       "tooltip paints q-common for quality=None",
+                       "spells a quality class outside"):
+            if needle not in output:
+                failures += 1
+                print(f"FAIL quality-paint canary: the case did not name "
                       f"{needle!r}")
 
         # A snapshot item marked shipped with no route: the page must not draw a

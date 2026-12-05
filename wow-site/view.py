@@ -483,13 +483,33 @@ TOOLTIP_STAT_LIMIT = 8
 
 
 def quality_name(value, fallback=None):
+    """The client's word for a tier, or "" when it recorded none.
+
+    `fallback` is a name another column already holds (the KB's own
+    `quality_name`), which is a recorded fact and wins. A bool is not a tier:
+    `True == 1` in Python, so without the guard an export that carried a
+    boolean in this column would be worded "Common".
+    """
+    if isinstance(value, bool):
+        return fallback or ""
     if fallback:
         return fallback
     return search.QUALITY_NAMES.get(value, "")
 
 
 def quality_class(value):
-    return QUALITY_CLASS.get(value, "common")
+    """The tier's class name, or "" when the client recorded no tier.
+
+    The nine states are not nine tiers. 0-7 are the client's own quality
+    values; anything else — `None` from a row that never carried the column, or
+    a value past the client's range — is "not recorded", and it answers with an
+    empty class. Painting it as `common` said the client had called the item
+    common, which is the same false claim as painting legendary epic
+    (t_fca78319, t_a24dd080).
+    """
+    if isinstance(value, bool):
+        return ""
+    return QUALITY_CLASS.get(value, "")
 
 
 def money(copper):
