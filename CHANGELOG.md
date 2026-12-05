@@ -56,6 +56,13 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The roadmap, as an editorial document.** `docs/roadmap.md` states the five
+  themes the site answers in, in the owner's order, the outcome each one serves,
+  and the things this site is not going to do. Every item under a theme is a
+  capability quoted word for word from `wow-site/CAPABILITIES.md`: the matrix
+  keeps the words and the state, the board keeps the schedule, and the document
+  carries only the why and the order, so nothing in it can drift from either.
+
 - **The method pages: `/how` and `/gaps`.** `/how` states how an answer is made —
   the client → server → knowledge-base ladder, the one read and one render at
   request time, what is written versus generated versus projected, and how a
