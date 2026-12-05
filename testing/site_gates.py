@@ -58,6 +58,13 @@ What this refuses:
                      route serves cached PNG bytes, answers a named placeholder
                      for an id it lacks, and 404s anything that is not one icon;
                      the exporter's resolved/unresolved counts add up
+  item-description   the item page draws `items.description`: a stored sentence
+                     reaches the page verbatim under a Description heading,
+                     markup in one is escaped instead of becoming an element, a
+                     trailing CRLF is stripped, a row with no description draws
+                     no block (no class of item is suppressed), and the live
+                     build's every described row — 232454's redemption text
+                     included — carries its own words
   unknown-source-kind an unlisted source kind is named on the page instead of
                      a false "no source recorded" notice
   absence-contract   a fact column names its absence and an optional detail
@@ -355,6 +362,18 @@ NO_ICON_ITEM = 19972
 # 258882 is a real 20c sale and a 1s 4c purchase.
 ZERO_PRICE_ITEM = 264908
 PAID_PRICE_ITEM = 258882
+# The description case. 232454 is the live row the reading pass found — quality
+# 7, "Emblem of the Wild Gods", whose redemption sentence no page drew — and
+# 215129 is the one live row whose description keeps a trailing CRLF.
+DESCRIPTION_ITEM = 232454
+DESCRIPTION_TEXT = ("Proof of assisting the Shadowtooth Emissary. Redeemable at "
+                    "the Rune Broker in capital cities.")
+# A stored description is the server's text, not markup: this one carries the
+# characters a page has to escape, in the shape live row 286274 has them.
+DESCRIPTION_MARKUP = ("<You sense the ringing of three tones in your head, the "
+                      "third barely audible under the others' din.>")
+# A fixture item with no description at all: the page must draw no block for it.
+NO_DESCRIPTION_ITEM = 11726
 PLAN_GOLDEN = "plan-canary.html"
 SET_GOLDEN = "set-1.html"
 # Set 1 is the live `db2_item_sets` row this host answers first
@@ -2294,6 +2313,118 @@ def _absence_item_type(ctx):
               "a type slot", str(live_subheads + live_metas))
     print(f"absence-contract: live build read — item {ABSENCE_ITEM_SUBCLASS} "
           "type slot")
+
+
+def case_item_description(ctx):
+    """An item's own description is drawn; a row without one draws no block.
+
+    `items.description` is populated on 4,875 live rows and the item branch read
+    none of them (docs/qa/2026-12-05-v0.9.md finding 11): 232454's redemption
+    sentence appeared nowhere on its page. No class of item is suppressed here —
+    every named row that carries a description gets the block — so the only
+    absence the page may draw is the row whose description is empty.
+
+    Three shapes on a copy of the fixture: a plain sentence reaches the page
+    verbatim, a sentence carrying markup reaches it escaped (a `<` in a stored
+    description is text, never an element) and a trailing CRLF is stripped, and
+    a row with no description draws no Description block at all. The live half
+    then reads every row the build holds a description for, because "the item
+    page draws descriptions" is a claim about the table, not about three ids.
+    """
+    def page(item_id, read_db):
+        status, text = _item_page_text(ctx, item_id, read_db)
+        if status != 200:
+            _fail("item-description", f"200 for item {item_id}", str(status))
+        return text
+
+    with tempfile.TemporaryDirectory(prefix="chat-gates-description-") as tmp:
+        read_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, read_db)
+        conn = sqlite3.connect(str(read_db))
+        try:
+            conn.execute("UPDATE items SET description = ? WHERE id = ?",
+                         (DESCRIPTION_TEXT, GOLDEN_ITEM))
+            # A stored description is the server's text, so markup in it is
+            # characters: the page must escape it, and the CRLF the world
+            # database keeps on one live row must not reach the HTML.
+            conn.execute("UPDATE items SET description = ? WHERE id = ?",
+                         (DESCRIPTION_MARKUP + "\r\n", ORDERING_ITEM))
+            conn.execute("UPDATE items SET description = NULL WHERE id = ?",
+                         (NO_DESCRIPTION_ITEM,))
+            conn.commit()
+        finally:
+            conn.close()
+
+        text = page(GOLDEN_ITEM, str(read_db))
+        if "<h2>Description</h2>" not in text:
+            _fail("item-description",
+                  f"item {GOLDEN_ITEM}'s page heads its description", text[:800])
+        if escape_text(DESCRIPTION_TEXT) not in text:
+            _fail("item-description",
+                  f"item {GOLDEN_ITEM}'s stored sentence on its page", text[:800])
+
+        text = page(ORDERING_ITEM, str(read_db))
+        if escape_text(DESCRIPTION_MARKUP) not in text:
+            _fail("item-description",
+                  f"item {ORDERING_ITEM}'s markup rendered as text", text[:800])
+        if "\r" in text:
+            _fail("item-description",
+                  "no carried CRLF in the page", repr(text[:400]))
+        if "<You sense" in text:
+            _fail("item-description",
+                  "no element built out of a stored description",
+                  "the description's own `<` became markup")
+
+        text = page(NO_DESCRIPTION_ITEM, str(read_db))
+        if "<h2>Description</h2>" in text:
+            _fail("item-description",
+                  f"no Description block on item {NO_DESCRIPTION_ITEM}, which "
+                  "has none", text[:800])
+
+    # 2. The live build: every row that carries a description draws it. The
+    #    renderer is given the row and no source rows — the source tables are
+    #    another case's question, and asking for them 4,875 times would make
+    #    this one about the query rather than about the description.
+    live = _absence_live_rows(ctx)
+    if live is None:
+        print("item-description: live build absent — pinned rows only")
+        return
+    read_db, kb_db = live
+    conn = ctx.search.connect(kb_db)
+    try:
+        columns = ", ".join(ctx.search.ITEM_COLUMNS)
+        rows = [dict(row) for row in conn.execute(
+            "SELECT " + columns + " FROM items "
+            "WHERE description IS NOT NULL AND trim(description) <> ''")]
+    finally:
+        conn.close()
+    if not rows:
+        _fail("item-description",
+              "the live build holds item rows with a description", "0 rows")
+    named = [row for row in rows if row.get("id") == DESCRIPTION_ITEM]
+    if not named:
+        _fail("item-description",
+              f"live item {DESCRIPTION_ITEM} still carries a description "
+              "(the pin moved)", "no such row")
+    dropped = []
+    for row in rows:
+        rendered = ctx.html.render(ctx.view.item_page({"item": row,
+                                                       "sources": []}))
+        if escape_text(str(row["description"]).strip()) not in rendered:
+            dropped.append(row["id"])
+    if dropped:
+        _fail("item-description",
+              f"all {len(rows)} described live items draw their own text",
+              f"{len(dropped)} dropped it, e.g. {dropped[:5]}")
+    # The route the finding used: the page a visitor gets, not just the view.
+    status, _content_type, body, _response = ctx.server.respond(
+        f"/item/{DESCRIPTION_ITEM}", {}, read_db, kb_db)
+    if status != 200 or "Shadowtooth Emissary" not in body.decode("utf-8"):
+        _fail("item-description",
+              f"live item {DESCRIPTION_ITEM} answers with its own text",
+              f"status {status}: {body.decode('utf-8')[:400]}")
+    print(f"item-description: {len(rows)} described live rows drawn, "
+          f"{DESCRIPTION_ITEM} served over the route")
 
 
 def case_unknown_source_kind(ctx):
@@ -5372,7 +5503,11 @@ def case_gaps_page(ctx):
     gap's `Recorded in` line is on the page and each path in it exists.
     """
     missing = ctx.fixture / "gaps-no-database.db"
-    status, _, body, _ = ctx.server.respond("/gaps", {}, missing, missing)
+    # The pinned canary market, not the host's cache: the freshness half of the
+    # page is an engine read, so a gate that left it on the host's live data
+    # would compare two clocks and prove nothing.
+    status, _, body, _ = ctx.server.respond("/gaps", {}, missing, missing,
+                                            auction=ctx.auction)
     if status != 200:
         _fail("gaps-page", "200 for /gaps with no database", str(status))
     text = body.decode("utf-8")
@@ -5402,7 +5537,8 @@ def case_gaps_page(ctx):
     promise = PROMISE.search(text)
     if promise:
         _fail("gaps-page", "no gap softened into a promise", promise.group(0))
-    again_status, _, again, _ = ctx.server.respond("/gaps", {}, missing, missing)
+    again_status, _, again, _ = ctx.server.respond("/gaps", {}, missing, missing,
+                                                   auction=ctx.auction)
     if again_status != status or again != body:
         _fail("gaps-page", "the same bytes twice", "the page moved between reads")
 
@@ -7294,6 +7430,7 @@ CANARY_LABELS = (
     "client-refusal canary",
     "zero-vendor canary",
     "item-icon canary",
+    "item-description canary",
     "absence-subclass canary",
     "about-page canary",
     "about-page-stamp canary",
@@ -7878,6 +8015,7 @@ CASES = (
     ("item-client-unavailable", case_item_client_unavailable),
     ("item-zero-vendor", case_item_zero_vendor),
     ("item-icon", case_item_icon),
+    ("item-description", case_item_description),
     ("unknown-source-kind", case_unknown_source_kind),
     ("absence-contract", case_absence_contract),
     ("quest-detail", case_quest_detail),
@@ -8602,6 +8740,20 @@ def self_test(module_dir, fixture, character_fixture=None):
                "    icon = block.get(\"icon\")\n    if True:\n")
         code, output = _run_child(module_copy, fixture, "item-icon")
         failures += expect_red("item-icon canary", code, output, "item-icon")
+
+        # 28a. Stop drawing the description block: the page would then carry the
+        #     card and none of the item's own words, which is the state 232454's
+        #     page shipped in. The case must go red.
+        module_copy = tmp / "module-nodesc"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    description = (item.get("description") or "").strip()\n'
+               "    if description:\n",
+               '    description = (item.get("description") or "").strip()\n'
+               "    if False:\n")
+        code, output = _run_child(module_copy, fixture, "item-description")
+        failures += expect_red("item-description canary", code, output,
+                               "item-description")
 
         # 28b. Put the class back in the type slot: a blank subclass would print
         #      the item's class as if it were the type, which is the substitution
