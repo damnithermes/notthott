@@ -39,7 +39,17 @@ menu, as a form with a label and an answer region.
   folder through `wow-character/STATE-CONTRACT.md` (never the state report) and
   keeps `.lastsynced` (the import) apart from `identity.lastUpdated` (the
   capture). It never writes a state folder; the importer in `wow-sync` is the
-  only writer.
+  only writer. A state file that is present and wrong-shaped is refused by
+  document and file (`character:<slug>`), never read as a half-empty character.
+- `shape.py` — the one declaration of every committed document this module reads
+  directly: `wow-timeline/data/timeline.json` and the ledgers beside it, the
+  newest `wow-talents/data/talents-<build>.json`, `wow-site/data/roadmap.json`,
+  and the files in a character state folder. `server.py` asserts it when a route
+  loads a document; `character.py` asserts it per file; `testing/site_gates.py`
+  asserts it over every committed document in the tree. A document that fails is
+  a 503 naming the document and the missing key (`timeline:ledger`,
+  `talents:warrior`, `roadmap:snapshot`, `character:<slug>`). The read-model
+  message stays for its own case, a host that cannot read a database.
 - `view.py` — `(schema_id, document)` → blocks. An unmapped schema id raises.
   The five `wow-auction-*` schemas are the planner's and the screens' own
   documents; the site draws them and recomputes nothing about a market.
@@ -101,8 +111,11 @@ menu, as a form with a label and an answer region.
   once by `make_cast.py`; the templates are JSON beside it. A template declares
   the page facts it needs, so a comment can cite a drop NPC or a zone but cannot
   invent one, and `voice` narrows it to the commenter's class, level band and
-  faction so the line fits the person. A member under the page's level is not
-  drawn rather than being promoted. The block is appended by the server between
+  faction so the line fits the person. A template that names a container also
+  declares it and the bindings the sentence is true for; `data/world.json` owns
+  the era's containers and what each one accepts, so a soulbound item is never
+  placed in a guild bank tab or on a bank alt. A member under the page's level
+  is not drawn rather than being promoted. The block is appended by the server between
   the answer and the footer, never by `view.py`, and no tooltip, plan or `/ask`
   document can read it. `reply` and `report` are labels, not links: the site
   stores no visitor content.
@@ -161,7 +174,7 @@ menu, as a form with a label and an answer region.
   `/ask?q=what next at 43` and `/plan/leveling?level=43` are one document served
   through two doors. A line that matches nothing, fits two intents, or omits a
   slot its route takes is the `ask-menu` document — the only page `/ask` draws,
-  and three states drawn apart: the menu is the manifest's shipped answers, a
+  and three states drawn apart: the menu is the manifest's routed answers, a
   tie is its candidates plus the search that turns a name into an id, and a
   missing field is that field with the form carrying `intent` and `slots` so the
   next line completes the question. That page is the form a visitor types
@@ -176,7 +189,9 @@ menu, as a form with a label and an answer region.
   `/notthott`, upload the SavedVariables file — copied into `view.py` because
   the boundary forbids reading a neighbour's `router/` on a request.
   `site_gates.py` (`ask-addon`) holds the copy to the README's facts and their
-  order, so the page cannot drift from the procedure it names.
+  order, so the page cannot drift from the procedure it names. The prose around
+  the steps — what the addon is, and why read-only matters — is
+  `content/addon.toml`, shown verbatim.
 - `/about` — `server.about_response()`. Who runs this and why: the operator's
   own words from `content/about.toml`, shown verbatim, beside the armory's
   full-body render. The portrait is the cropped cache the armory sync writes
@@ -193,13 +208,23 @@ menu, as a form with a label and an answer region.
   names the file or the gate beside it; `site_gates.py` (`how-page`) fails the
   page when a repository path it names is not in the checkout. The page links
   `/gaps`, and it answers with both databases absent.
+- **The owner's four blurbs.** The refusal paragraph under the ask menu's
+  no-single-answer states, the upload privacy note, the addon's read-only
+  rationale and the market screens' thin-book note are `content/refusals.toml`,
+  `content/upload.toml`, `content/addon.toml` and `content/market.toml`, read by
+  `view.py` and shown verbatim on generated pages the way `/about` shows its own
+  file. `site_gates.py` (`voice-copy`) fails a page whose words drift from the
+  file, and its `--self-test` answers one of them from Python to prove the case
+  bites.
 - `/gaps` — `server.gaps_response()`. What this site cannot answer, and why:
   `view.gaps_page()` reads this directory's `CAPABILITIES.md` when the page is
   drawn and draws every `not-yet` row with its reason and the card that builds
   it, then the data gaps no row can carry from `content/gaps.toml`. A matrix it
   cannot read is a named notice, never an empty list, because an empty list of
   gaps reads as "there are none". `site_gates.py` (`gaps-page`) fails a page
-  that drops a row or softens one into a promise.
+  that drops a row or softens one into a promise, and
+  `site_gates.py` (`gaps-matrix-agreement`) holds a written section that names
+  a capability to the state its matrix row carries.
 - `/roadmap` — `server.roadmap_response()`. Where this is going, theme by theme:
   a heading and the outcome the theme serves, then the items under it. The
   themes, their order and Not doing are `docs/roadmap.md`; an item's words are
@@ -297,15 +322,34 @@ The plan and screen cases need no live auction cache or game client:
 with vendor sources, and a dated vendor-price file, then hands `server.py` the
 dispatch config for it.
 
+`shape-vs-host` removes one required key from a scratch copy of each of the four
+committed documents the site indexes (timeline ledger, talents document, roadmap
+snapshot, character folder). The page must be a 503 that names the document and
+the key, and must not borrow the read-model sentence. The same routes with a
+read model this host cannot open must still answer "The read model is unavailable
+on this host." The case also runs every committed document in the tree through
+`wow-site/shape.py`, the same declaration the reader uses, so a malformed
+document fails the build instead of arriving as a request.
+
 `testing/capability_gate.py` is the module's coverage gate and a separate file
 from `site_gates.py` on purpose: site_gates exercises this module against its
 fixture, while capability coverage is a repository-level claim that spans
 modules and discovers `wow-*` directories at the root. Different input,
 different owner, one green line in CI.
 
+`testing/numbers_gate.py` owns the arithmetic. Every number a seeded page
+prints is frozen in a claim table with the SQL that produces it and the build it
+was measured on; the page must carry the pinned string, the recomputation must
+render the same bytes, a printed count must match the rows drawn under it, and a
+percentage or thousands-separated count that is neither claimed nor allowlisted
+with a reason turns the run red. `site_gates.py` runs its live half as the
+`numbers` case, so the renderer and its arithmetic fail together. The build is
+pinned, which makes a client bump a refusal here rather than a silent re-measure
+of old claims.
+
 ```bash
 python3 testing/capability_gate.py              # manifest rows → schema id + route
-python3 testing/capability_gate.py --self-test  # 7 planted defects must fail
+python3 testing/capability_gate.py --self-test  # 9 planted defects must fail
 ```
 
 `testing/portability.py` scans this directory like any pipeline module; the

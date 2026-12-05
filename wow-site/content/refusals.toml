@@ -1,0 +1,16 @@
+# The refusal pages' words. Ian owns this file: edit the strings, not Python.
+#
+# The /ask menu shows this under its "no single answer" states, and that menu is
+# where every question the site cannot answer lands. The states and the refusals
+# themselves are the routes' and `ask.py`'s; only the why is written here.
+
+title = "Why you are getting a page instead of an answer"
+text = """
+Some questions don't have an answer here yet, and the site says so instead of
+inventing one. It names what it couldn't reach: a table nobody has imported, a
+page a card hasn't built, a value the game never exposes. I would rather refuse
+you than waste your evening — a confident wrong answer sends you to a vendor
+that doesn't stock the item, or a craft that loses money, and you find out after
+the flight. If you get a refusal and you are sure the data exists somewhere,
+tell me: that is a bug in the site, not a gap in the game.
+"""

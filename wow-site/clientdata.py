@@ -23,9 +23,11 @@ Three answers are kept apart, because two of them are different sentences:
 * `unknown` — the table was read, and it has no row for this id. The client
   cannot prove anything about the item, so the page says that and shows no
   client number for it.
-* `unavailable` — the table could not be read at all: no cache in this
-  checkout, an unreadable export, a timeout. That is a fact about this host,
-  never about the item, and the page must not report it as "unknown".
+* `unavailable` — the table could not be read at all: no table and no cache in
+  this checkout, an unreadable export, a timeout. The page names the block as
+  unavailable and stops there; the reason — a path, an exception — goes to the
+  server log, because it is ours to fix, not the visitor's to read. It is never
+  reported as "unknown".
 
 The icon is a fourth answer, carried beside the row because it is a different
 table's fact: `Item.csv` records an icon for ids `ItemSparse` does not name, so
@@ -48,6 +50,22 @@ import sys
 import time
 from collections import OrderedDict
 from pathlib import Path
+
+# Reasons already written to the log in this process. A degraded build answers
+# every one of 19,377 item pages with the same refusal; the log needs the path
+# once, not once per request. Keyed by (refused, detail) so a different failure
+# still gets its own line.
+_LOGGED: set[tuple[str, str]] = set()
+
+
+def _log_unavailable(refused, detail):
+    """Say why the client table could not be read, in the server log only."""
+    key = (str(refused), str(detail))
+    if key in _LOGGED:
+        return
+    _LOGGED.add(key)
+    print(f"clientdata: client table unavailable ({refused}): {detail}",
+          file=sys.stderr)
 
 # The checkout that ships wow-site, reached the way `leveling.py` reaches
 # wow-leveling: `wow-sync/router/scripts` is the neighbour's documented CLI
@@ -109,6 +127,7 @@ def _answer(status, build="", row=None, icon=None, **rest):
 
 
 def _unavailable(refused, detail):
+    _log_unavailable(refused, detail)
     return _answer(UNAVAILABLE, refused=refused, detail=detail)
 
 
@@ -137,9 +156,9 @@ def facts(item_id):
         _CACHE.move_to_end(key)
         return copy.deepcopy(hit)
     answer = _facts_uncached(item_id)
-    # `unavailable` is a fact about this host at this moment — an unreadable
-    # export, a missing mount. Caching it would keep the page broken for the
-    # window after the mount came back, so it is answered again next request.
+    # An unreadable table is a state of this tree at this moment — a missing
+    # mount, an export mid-copy. Caching it would keep the page broken for the
+    # window after it came back, so it is answered again next request.
     if answer.get("status") != UNAVAILABLE:
         _CACHE[key] = copy.deepcopy(answer)
         _CACHE.move_to_end(key)

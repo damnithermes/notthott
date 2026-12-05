@@ -1,65 +1,101 @@
-"""The site's one spelling of absence: a phrase, or a null with a reason.
+"""The one vocabulary for a fact this site does not hold.
 
-A page that prints "None", "sha256 None", "0 bytes" or "Not sharable" has turned
-a value the document does not contain into a fact. The audit (`t_a555de4e`)
-found six renderers doing exactly that, and the fix is not a placeholder in each
-one. This module owns both shapes a hole may take on this site.
+Eleven phrasings for the same idea — "no known source", "Icon not read",
+"level unrecorded", "no effect recorded" — is why every one of those bugs had to
+be found by hand: no single place owned the words, so no gate could ask "is
+every absence phrase true?". This module is that place. A renderer imports it
+and prints `phrase(code)`; it never writes its own wording for an absence.
 
-**A fixed phrase for a fact column** (``named``). A drop's Type is a fact about
-that row, so a row whose type was never recorded says so; a vendor's title line
-is detail, so a row without one keeps its blank cell. `0 - 1 Damage` claims a
-minimum the row never carried, and an empty `<td>` under a "Type" heading reads
-as a type nobody named (`t_c25d54d4`). One phrase, one home — the quest CLI
-(`quest.py`) and the page (`view.py`) both say `no effect recorded`, so they
-import it from here rather than each spelling it out.
+The reason set is closed on purpose. A fifth code is a decision, not a
+spelling, and the four already cover the site's facts:
 
-**A reason-coded wrapper for a key the builder has and a value it does not**
-(``missing``)::
+  not_recorded    the build has no value for this fact (a row or column absent,
+                  or the client recorded a null)
+  not_computed    this site owns the derivation and did not derive it (the fact
+                  is a function of a value the row does not carry)
+  no_data         the source cannot be read here (a table missing or unreadable,
+                  a dataset this host cannot open)
+  not_applicable  the request makes the fact meaningless (a return on a spend
+                  of nothing)
 
-    {"value": null, "reason": "<code>", "source": "<which index or export>"}
+Every fact column names its absence; an optional detail may stay blank. A
+vendor's title line is detail — a row without one keeps its blank cell — while
+a drop's Type and a quest reward's Effect are facts about the row and say so.
+A cell that states a value where the data has none is the defect this module
+exists for: `0 - 1 Damage` claims a minimum the row never carried.
 
-`reason` is a closed set, and it is the same closed set `wow-auction`'s
-`router/scripts/absent.py` owns: ``not_computed`` (the producer never measured
-it), ``no_data`` (the source the document reads has no row or no field) and
-``not_applicable`` (the request makes the figure meaningless). The site cannot
-import that module — AGENTS.md forbids a module reaching into a neighbour's
-tree, and `testing/portability.py` enforces it — so the codes and their phrases
-are copied verbatim rather than reinterpreted. A new code is a decision, not a
-spelling: add it in both files or neither, and `site_gates.py`'s
-`absence-literal` case refuses a drift in either direction.
+A hole has two shapes, and both live here:
 
-The reason owns the phrase, so a reader who has learned one page's wording has
-learned all of them. The source travels beside the phrase as a tooltip rather
-than in the sentence: it is evidence for the reviewer, not reading matter for
-the visitor.
+  - **a fixed phrase for a fact column** (`named`, and the module constants
+    built from `phrase`). One phrase, one home — the quest CLI (`quest.py`) and
+    the page (`view.py`) both say `no effect recorded`, so they import it from
+    here rather than each spelling it out.
+  - **a reason-carrying wrapper for a key the builder has and a value it does
+    not** (`missing`):::
+
+        {"value": null, "reason": "<code>", "source": "<which index or export>"}
+
+    A builder that receives a null from a JSON document cannot tell the
+    renderer *why* it is null, so the wrapper carries the closed-set code and
+    the index it looked in. The renderer resolves the code through `phrase`
+    and sends the source to a tooltip: evidence for a reviewer, not reading
+    matter for the visitor. `text_of` and `labelled` are the prose lookups that
+    used to be `str(value)`; `unnamed` is the safety net for a bare null a
+    builder let through, never the contract.
+
+What is not in here, deliberately:
+
+  - "Sharable"/"Not sharable" are facts, not absences: the client's flags bit
+    is a value, and the page draws it only where the bit was read.
+  - a zero is a value. A zero that means "the client records no transaction" is
+    `not_applicable` at the cell that would have shown it, not a phrase here.
+  - optional detail stays blank. The registry is for facts; an unrecorded
+    vendor's extra line is not a fact column and draws nothing.
+  - the auction documents' three codes are `view.ABSENT_TEXT`'s, and
+    `site_gates.py`'s `absence-phrases` case holds that table to the engine's
+    own set. This registry owns the site's fact-column wording, which is where
+    the four codes above earn their keep.
+
+`testing/absence_gate.py` owns the checks: every phrase a seeded page renders
+is a value from this table, no two codes share a phrase, and every code is
+consumed by at least one rendered page (an unused phrase is a phrase nobody
+checked).
 """
 from __future__ import annotations
 
-# A fact column's placeholder. Only ever used where the column is a fact about
-# the row itself; an optional detail keeps its blank instead.
-TYPE_UNRECORDED = "type not recorded"
-EFFECT_UNRECORDED = "no effect recorded"
+__all__ = ["REASONS", "PHRASES", "FIELDS", "phrase", "named",
+           "missing", "is_missing", "source_of", "unnamed", "text_of",
+           "labelled",
+           "TYPE_UNRECORDED", "EFFECT_UNRECORDED", "DAMAGE_MAX_UNRECORDED",
+           "SOURCE_UNRECORDED"]
 
-# A damage range needs both ends. When only the maximum is recorded the page
-# prints the one value it has (`1 Damage`); when only the *minimum* is recorded
-# no range can be stated, so the cell names the end that is missing. A row with
-# neither end recorded keeps no damage line at all: an item that deals no damage
-# is not missing a fact. (The client writes 0 for both ends on exactly two named
-# rows, and 0 for the minimum alone on 49, in the pinned build.)
-DAMAGE_MAX_UNRECORDED = "max not recorded"
+# The closed set, in the order a reader of a page meets them.
+REASONS = ("not_recorded", "not_computed", "no_data", "not_applicable")
 
-# The closed set, copied from wow-auction/router/scripts/absent.py. Keep the
-# phrases identical: a site that paraphrases a code has two spellings again.
-REASONS = {
-    "not_computed": "not computed for this document",
-    "no_data": "not recorded in this build",
-    "not_applicable": "not applicable to this request",
+# One phrase per code, each a sentence fragment that is true when its reason is
+# true. The text is plain and terminal-safe on purpose: the CLI and the page
+# print the same bytes, so "quest.py says X, the page says Y" cannot happen.
+PHRASES = {
+    "not_recorded": "not recorded in this build",
+    "not_computed": "not computed by this site",
+    "no_data": "no data available",
+    "not_applicable": "not applicable",
 }
 
 # The wrapper always has exactly these keys. A renderer that reads a value and
 # gets a bare `None` has a builder that forgot its contract; the renderer still
 # names the absence rather than printing the Python repr.
 FIELDS = ("value", "reason", "source")
+
+
+def phrase(code: str) -> str:
+    """The one phrase for `code`. An unknown code raises: the set is closed."""
+    try:
+        return PHRASES[code]
+    except KeyError:
+        raise KeyError(
+            "unknown absence reason {!r}; the set is {}".format(
+                code, ", ".join(REASONS))) from None
 
 
 def named(value, placeholder):
@@ -81,9 +117,9 @@ def missing(reason, source):
     Raises on an unknown code instead of rendering a phrase nobody wrote: the
     set is closed so a typo is a build failure, not a page.
     """
-    if reason not in REASONS:
+    if reason not in PHRASES:
         raise ValueError(f"unknown absence reason {reason!r}; "
-                         f"the set is {sorted(REASONS)}")
+                         f"the set is {sorted(PHRASES)}")
     return {"value": None, "reason": reason, "source": source}
 
 
@@ -91,12 +127,7 @@ def is_missing(value):
     """True only for the wrapper shape — a dict with a null and a legal code."""
     return (isinstance(value, dict)
             and value.get("value", 1) is None
-            and value.get("reason") in REASONS)
-
-
-def phrase(entry):
-    """The sentence the wrapper's reason owns."""
-    return REASONS[entry["reason"]]
+            and value.get("reason") in PHRASES)
 
 
 def source_of(entry):
@@ -109,10 +140,10 @@ def unnamed():
 
     This is the safety net, not the contract: a builder that forgot to call
     ``missing`` still must not leak the word "None" onto a page, so a bare
-    ``None`` reads as ``no_data`` against an unstated export. The gates assert
-    the builders emit their own wrappers with a real source.
+    ``None`` reads as ``not_recorded`` against an unstated export. The gates
+    assert the builders emit their own wrappers with a real source.
     """
-    return missing("no_data", "an unstated export")
+    return missing("not_recorded", "an unstated export")
 
 
 def text_of(value, render=None):
@@ -123,9 +154,9 @@ def text_of(value, render=None):
     the wrapper is not allowed to leak the word "None" onto a page.
     """
     if is_missing(value):
-        return phrase(value)
+        return phrase(value["reason"])
     if value is None:
-        return phrase(unnamed())
+        return phrase(unnamed()["reason"])
     return (render or str)(value)
 
 
@@ -140,3 +171,26 @@ def labelled(label, value, render=None):
     if is_missing(value) or value is None:
         return f"{label} {text_of(value)}"
     return (render or str)(value)
+
+
+# The named fact columns. Each is the registry value for its reason, never a
+# second spelling: the reward Effect is the phrase `quest.py` prints, so the CLI
+# and the page quote the same bytes.
+TYPE_UNRECORDED = phrase("not_recorded")
+EFFECT_UNRECORDED = phrase("not_recorded")
+# The item card's availability chip when `item_sources` holds no row for the
+# item. A bare fragment reads as an error message in a chip that otherwise
+# answers "where can I get this" (`vendor · 2 sellers`, `quest only`), so the
+# subject is part of the sentence. The claim stays the registry's: the row is
+# not in the build this page serves, which is not the same statement as "the
+# game has no source" — the page's notice says which index was checked.
+SOURCE_UNRECORDED = "source " + phrase("not_recorded")
+
+# A damage range needs both ends. When only the maximum is recorded the page
+# prints the one value it has (`1 Damage`); when only the *minimum* is recorded
+# no range can be stated, so the cell names the missing end with the registry
+# phrase for the same reason, not a private wording. A row with neither end
+# recorded keeps no damage line at all: an item that deals no damage is not
+# missing a fact. (The client writes 0 for both ends on exactly two named rows,
+# and 0 for the minimum alone on 49, in the pinned build.)
+DAMAGE_MAX_UNRECORDED = phrase("not_recorded")

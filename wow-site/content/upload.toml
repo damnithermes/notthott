@@ -1,0 +1,25 @@
+# The /upload page's words. Ian owns this file: edit the strings, not Python.
+#
+# The facts here are `wow-site/DUMP-UPLOAD.md`'s, and the route, its caps and its
+# refusal codes are held by `testing/site_gates.py` (`upload-plan`,
+# `upload-refusals`, `upload-no-writes`, `upload-no-exec`). This file is the same
+# contract in the owner's voice; it may not add a promise the route cannot keep.
+
+title = "What happens to your dump"
+text = """
+I read the file in memory, show you what is in it, and throw it away. Nothing is
+written to disk, nothing is kept for the next request, and the file never reaches
+my character folders — those belong to the importer, on my machine. The reader is
+a parser, not an interpreter, so your dump is data and data cannot run; every cap
+is checked while reading, and a broken or hostile file gets a named refusal
+instead of a hang. The one thing that outlives the request is a cookie holding a
+hash of your addon's install id, so this browser can recognise the characters
+that same installation captured. It is not a login, and deleting it costs you one
+re-upload.
+"""
+
+not_import = """
+This is a reading, not an import. I don't check your quest ids against the
+database, I don't build a leveling plan from what you have open, and I keep
+nothing that would let me build one later.
+"""

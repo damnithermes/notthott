@@ -60,7 +60,7 @@ SITE = {
     "faction_invalid": "The faction must be Alliance or Horde.",
     "character_invalid": "A character is a lowercase first-last slug.",
     "route_faction_unsupported":
-        "The route tool in this checkout reads the Alliance chain only; it "
+        "The route tool this site runs prices the Alliance chain only; it "
         "has no flag for the other faction.",
     "quest_state_required":
         "No quest log was supplied. The armory has no quest log, and only an "
@@ -77,12 +77,50 @@ SITE = {
         "The leveling tool printed something that is not the document this "
         "route reads.",
     "quest_pack_unavailable":
-        "This host has no complete quest data pack (the pack needs npcs.json "
-        "beside quests.json), so a turn-in cannot be resolved here.",
+        "This host has no complete quest data pack, so a turn-in cannot be "
+        "resolved here.",
     "ids_required": "At least one quest id is required: /plan/turnins?ids=1,2.",
     "ids_invalid": "Quest ids are whole numbers, comma separated.",
     "ids_too_many": f"At most {MAX_QUEST_IDS} quest ids per request.",
+    # The leveling CLIs name this host's files, folders and environment in
+    # their own refusals, which is right for an operator at a terminal and
+    # wrong for a page. Each code a visitor can reach gets a sentence here.
+    "no_route_levels":
+        "This host has no leveling route model, so no plan can be built here.",
+    "route_levels_corrupt":
+        "This host's leveling route model cannot be read, so no plan can be "
+        "built here.",
+    "no_faction_routes":
+        "This host's leveling route model carries no Alliance chain, so no "
+        "plan can be built here.",
+    "no_state_folder":
+        "No character state exists for that name on this host, so its open "
+        "quests cannot be read.",
+    "no_quest_state":
+        "That character's state folder carries no completed-quests file, so "
+        "its open quests cannot be read.",
+    "quest_state_ambiguous":
+        "That character's state folder carries more than one completed-quests "
+        "file, so its open quests cannot be read.",
+    "quest_state_corrupt":
+        "That character's completed-quests file cannot be read, so its open "
+        "quests cannot be presented.",
+    "quest_state_shape":
+        "That character's completed-quests file is not the documented shape, "
+        "so its open quests cannot be presented.",
 }
+
+# A code whose detail names this host's files, folders, binaries or
+# environment: the sentence above is the visitor's, and the tool's diagnostic
+# stays in the process log. Request refusals keep their detail, because that
+# detail names the field the visitor did not supply.
+HOST_CODES = frozenset({
+    "no_route_levels", "route_levels_corrupt", "no_faction_routes",
+    "no_state_folder", "no_quest_state", "quest_state_ambiguous",
+    "quest_state_corrupt", "quest_state_shape", "leveling_tool_missing",
+    "leveling_tool_timeout", "leveling_tool_failed", "leveling_tool_output",
+    "quest_pack_unavailable",
+})
 
 
 class Refusal(Exception):
@@ -94,8 +132,9 @@ class Refusal(Exception):
         self.detail = detail
 
     def block(self):
+        """The page's refusal: a sentence, and only a visitor's detail."""
         return {"code": self.code, "text": SITE.get(self.code, REFUSED_TEXT),
-                "detail": _clip(self.detail)}
+                "detail": "" if self.code in HOST_CODES else _clip(self.detail)}
 
 
 REFUSED_TEXT = "The leveling tool refused this request by name."
@@ -216,11 +255,11 @@ def quests_section(level, faction, slug):
              "total": row.get("total"),
              "open": [{"id": q.get("id"),
                        "title": (q.get("title") if q.get("title") not in (None, "")
-                                 else absence.missing("no_data",
+                                 else absence.missing("not_recorded",
                                                       "next_open_quests")),
                        "level": q.get("level"),
                        "startable": (q.get("startable") if q.get("startable") is not None
-                                     else absence.missing("not_computed",
+                                     else absence.missing("not_recorded",
                                                           "next_open_quests"))}
                       for q in (row.get("open") or []) if isinstance(q, dict)]}
             for row in guides if isinstance(row, dict)
@@ -297,14 +336,14 @@ def turnins(ids):
         resolved.append({
             "id": row.get("id"),
             "title": (row.get("title") if row.get("title") not in (None, "")
-                      else absence.missing("no_data", "quest_endpoints")),
+                      else absence.missing("not_recorded", "quest_endpoints")),
             "level": row.get("level"),
             "accept": _endpoint(row.get("accept")),
             "turnin": _endpoint(row.get("turnin")),
             "granted_in": row.get("granted_in"),
             "zone_differs": (row.get("turnin_zone_differs_from_grant")
                              if row.get("turnin_zone_differs_from_grant") is not None
-                             else absence.missing("not_computed", "quest_endpoints")),
+                             else absence.missing("not_recorded", "quest_endpoints")),
         })
     return {
         "ids": list(ids),
