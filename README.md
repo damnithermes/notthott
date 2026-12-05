@@ -148,6 +148,14 @@ database caches, generated guides, and the dump corpus the lab uses. Each is
 reproducible or fetched; the lab's corpus is pinned by
 `lab/storage-0.2/fixtures/dumps.sha256`.
 
+## How it got here
+
+The public history starts at a single commit, so the week that produced it is
+written down instead: [`docs/history.md`](docs/history.md) counts the commits,
+the days and the lines from the development mirror, and
+`lab/history/build_history.py` regenerates it so the page cannot drift from the
+record.
+
 ## Contributing
 
 Repository policy — issues, labels, commits, review and the gates — is in
