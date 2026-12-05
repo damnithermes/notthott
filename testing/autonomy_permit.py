@@ -572,12 +572,22 @@ RECEIPTS = ROOT / "docs" / "qa" / "autonomy" / "receipts"
 MERGE_EVIDENCE = re.compile(
     r"merge_pr:\s*pr=#(?P<pr>\d+)\s+head=(?P<head>[0-9a-f]{7,40})\s+"
     r"merge=(?P<merge>[0-9a-f]{7,40})\s+checks=(?P<checks>\S.*)")
-# A refusal a later read clears on its own. Anything else — a red check, a
-# duplicate patch, a BEHIND base, a non-CLEAN state — is a person's call or the
-# lander's job, and waiting on it only spends the tick.
+# A refusal a later read clears on its own: a check still running, a state
+# GitHub has not computed yet. Anything else — a red check, a duplicate patch, a
+# BEHIND base, an UNSTABLE rollup — is a person's call or the lander's job, and
+# waiting on it only spends the tick.
+#
+# The spellings are merge_pr's own: a check's status is `IN_PROGRESS` (the
+# underscore is why "in progress" alone failed to match on the first live run),
+# and an uncomputed merge state is `UNKNOWN`.
 TRANSIENT_REFUSAL = re.compile(
-    r"(?i)pending|queued|in progress|UNSTABLE|still evaluating|"
-    r"no check has run")
+    r"(?i)in[ _-]?progress|pending|queued|waiting|expected|UNKNOWN|"
+    r"not finished computing|still evaluating|no check has run")
+
+
+def transient(refusal):
+    """True when re-asking `merge_pr` could turn this refusal into a merge."""
+    return bool(TRANSIENT_REFUSAL.search(refusal or ""))
 COMMIT_SUBJECT = {
     "stale-ruleset-paragraph":
         "fix(testing): replace the frozen stale ruleset paragraph",
@@ -661,7 +671,7 @@ def _merge_with_wait(root, pr, wait):
         if proc.returncode == 0:
             return proc, ""
         text = (proc.stdout + proc.stderr).strip()
-        if not TRANSIENT_REFUSAL.search(text) or time.monotonic() >= deadline:
+        if not transient(text) or time.monotonic() >= deadline:
             return proc, text
         time.sleep(min(30, max(1, deadline - time.monotonic())))
 
@@ -669,7 +679,7 @@ def _merge_with_wait(root, pr, wait):
 def _pr_body(doc, keys, run_id, base="origin/main"):
     class_name = doc["class"]
     return "\n".join([
-        f"The permit `{class_name}` detected {keys} on `origin/main` and the",
+        f"The permit `{class_name}` detected {keys} on `{base}` and the",
         "fixer rewrote exactly what the detector named. This PR was opened and",
         "merged by the scheduled tick; no person ran or read it.",
         "",
@@ -1123,6 +1133,17 @@ def self_test():
             STALE_PARAGRAPH_TEXT + "\n", encoding="utf-8", newline="")
         lines = []
         code = run_cycles(run_root, dry_run=True, log=lines.append)
+        check("a running check is transient",
+              transient("REFUSED: #134 check 'pipeline' is IN_PROGRESS, "
+                        "not SUCCESS [check]"))
+        check("an uncomputed merge state is transient",
+              transient("mergeStateStatus is UNKNOWN: GitHub has not finished "
+                        "computing the merge state [merge-state]"))
+        check("a red check is not transient",
+              not transient("REFUSED: #134 check 'pipeline' is FAILURE, "
+                            "not SUCCESS [check]"))
+        check("an already-landed refusal is not transient",
+              not transient("REFUSED: #134 already landed [ancestor]"))
         check("the PR body names the base it started from",
               "Base: plant/x" in _pr_body({"class": "stale-ruleset-paragraph"},
                                           "key", "run", "plant/x"))
