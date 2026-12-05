@@ -813,6 +813,18 @@ reputation table (a state-contract change).
 - `testing/portability.py` now scans `wow-chat/` and plants a census defect in
   it, so the new module's "passes portability" is a measurement, not a
   directory the scanner never visited.
+- **A database you can see, and a gate that kills the empty impostor.**
+  `wow-sync/router/scripts/read_model_status.py` reports both databases
+  `db_paths.py` resolves — absolute path, bytes, table count, the row counts of
+  `r_items`, `r_quests`, `r_quest_objectives` and `item_sources`, and the newest
+  `built_at`/`generated_at` stamp with its age. It never globs, exits 1 when a
+  resolved path is missing or empty, and `--self-test` plants a 0-byte file, an
+  empty answer table, an absent file and a non-SQLite file. `testing/docs_gate.py`
+  gains `zero-byte-stub`: a 0-byte `.db` under `wow-sync/databases` that is not
+  a path `db_paths.py` resolves is red and names the file plus the resolved path
+  it should have been. The five empty stubs that caused a wrong-filename
+  misdiagnosis (`databases/wow_read.db` and four under `databases/recipes/`) are
+  deleted; no script wrote them, so no caller needed repointing.
 
 ### Changed
 

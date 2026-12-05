@@ -60,6 +60,11 @@ Answering first and scripting never is the failure this rule exists to stop: a
 visitor has no agent, so an answer that lives only in chat does not exist. Never
 a plausible guess.
 
+The Wowhead MCP is a verification oracle with an hourly quota, never a runtime
+source. Needing it at answer time means a capability row or a data row is
+missing — card it. Resolve database paths through `db_paths.py`, never by
+globbing `databases/*.db`.
+
 The test is not "is this question new" — it is **"is this about a class of
 objects"**. Spells, items, quests, recipes, characters, prices, zones: all
 classes. One instance is a sample of the class, so the capability must answer

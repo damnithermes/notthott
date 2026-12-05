@@ -31,6 +31,15 @@ What it refuses:
     unnamed. A design we took and did not credit is a debt; this makes the debt
     visible in a build instead of in an argument.
 
+  * a 0-byte `.db` under `wow-sync/databases` that is not one of the paths
+    `db_paths.py` resolves. Such a file is indistinguishable from a real,
+    freshly-reset database: it answers every query with "no rows", so the next
+    agent reads a wrong filename as a data gap. This happened (a quest answer
+    spent an hourly Wowhead quota because `wow-sync/databases/wow_read.db` was
+    an empty stub), so the shape is refused here, naming the file and the
+    resolved path it should have been. A canonical file that is empty is left
+    to `read_model_status.py`, which reports its rows and age.
+
 Why this is a separate file and not an extra check in `portability.py`: that
 gate scans Python source for home paths, line endings and cross-module imports.
 These are prose assertions over a different file set with their own allowlist,
@@ -43,6 +52,7 @@ tree that must pass.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import sys
@@ -89,6 +99,24 @@ CAVEAT = "one market, one book"
 
 COMMENT_MIN_CHARS = 40
 COMMENT_WORDS = ("operator", "identity")
+
+# The database namespace. `wow-sync/databases` holds live data (gitignored), so
+# a clean checkout has the directory absent or empty; the rule only has a
+# subject on a host that has databases, and there it must not see a stub.
+DB_ROOT = "wow-sync/databases"
+DB_NAMESPACE = "wow-sync/databases/recipes/wow-forever-db"
+DB_PATHS_MODULE = DB_NAMESPACE + "/db_paths.py"
+# The five files db_paths resolves. The module itself is gitignored data, so
+# those defaults are the only canonical set a fresh clone can know; when the
+# module is present it is imported as well, so an env override is honoured.
+CANONICAL_DB_DEFAULTS = (
+    DB_NAMESPACE + "/wow_forever.db",
+    DB_NAMESPACE + "/ah_cache.db",
+    DB_NAMESPACE + "/verified_recipes.db",
+    DB_NAMESPACE + "/wow_read.db",
+    DB_NAMESPACE + "/tsm.db",
+)
+CANONICAL_ATTRS = ("KB_DB", "AH_DB", "VERIFIED_DB", "READ_DB", "TSM_DB")
 
 
 def sections(text):
@@ -354,6 +382,73 @@ def check_attribution_terms(violations, root):
                 f"the row")
 
 
+def canonical_db_paths(violations, root):
+    """Absolute paths db_paths resolves, plus the documented defaults.
+
+    The resolver is gitignored data: it exists on the host that holds the
+    databases and never in a fresh clone. Importing it when present keeps the
+    gate honest about an env override; the defaults are what it resolves
+    otherwise, and the two sets are unioned so neither root is called a stub.
+    """
+    paths = {(root / rel).resolve() for rel in CANONICAL_DB_DEFAULTS}
+    module = root / DB_PATHS_MODULE
+    if not module.is_file():
+        return paths
+    try:
+        spec = importlib.util.spec_from_file_location("docs_gate_db_paths", module)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"no module spec for {module}")
+        loaded = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(loaded)
+    except Exception as exc:  # noqa: BLE001 - any failure means no answer
+        violations.append(
+            f"{DB_PATHS_MODULE}: db-paths-unimportable: the resolver is here but "
+            f"cannot be imported ({type(exc).__name__}: {exc}); the gate cannot "
+            f"name the canonical paths")
+        return paths
+    for attr in CANONICAL_ATTRS:
+        value = getattr(loaded, attr, None)
+        if value:
+            paths.add(Path(value).resolve())
+    return paths
+
+
+def check_zero_byte_databases(violations, root):
+    """A 0-byte .db outside the resolved paths is a trap, not a database.
+
+    SQLite treats a zero-length file as a valid empty database, so every query
+    answers "no rows". Nobody reading that answer can tell a wrong filename
+    from an empty dataset: it reads as a data gap and sends the next agent to
+    Wowhead. The stub named here is the exact failure this rule exists to stop.
+    """
+    base = root / DB_ROOT
+    if not base.is_dir():
+        return
+    canonical = canonical_db_paths(violations, root)
+    namespace = root / DB_NAMESPACE
+    for path in sorted(base.rglob("*.db")):
+        try:
+            if not path.is_file() or path.stat().st_size != 0:
+                continue
+            resolved = path.resolve()
+        except OSError:
+            continue
+        if resolved in canonical:
+            # Canonical emptiness is a freshness/row problem:
+            # read_model_status.py reports it with counts and age.
+            continue
+        rel = path.relative_to(root)
+        same_name = sorted(p for p in canonical if p.name == path.name)
+        if len(same_name) == 1:
+            hint = f"the resolved file is {same_name[0]}"
+        else:
+            hint = f"the resolved databases live in {namespace}"
+        violations.append(
+            f"{rel}: zero-byte-stub: 0 bytes at a path db_paths does not "
+            f"resolve; {hint}. An empty file answers every query with 'no "
+            f"rows', so it reads as a data gap instead of a wrong path")
+
+
 def run_checks(root):
     violations = []
     texts = check_docs(violations, root)
@@ -362,6 +457,7 @@ def run_checks(root):
     check_attribution(violations, root)
     check_attribution_terms(violations, root)
     check_named_files(violations, root, texts)
+    check_zero_byte_databases(violations, root)
     return violations
 
 
@@ -559,10 +655,46 @@ def self_test():
                       f"{ATTRIBUTION}, got {found}")
                 failures += 1
 
+        # The database-stub canary. A 0-byte .db at a path nothing resolves is
+        # the exact file that sent an agent to Wowhead: it must be red, named.
+        stub_case = base / "db-stub"
+        stub_case.mkdir()
+        _clean_tree(stub_case)
+        stub = stub_case / "wow-sync/databases/wow_read.db"
+        stub.parent.mkdir(parents=True)
+        stub.write_bytes(b"")
+        found = _codes(run_checks(stub_case))
+        hits = [code for path, code in found
+                if path == "wow-sync/databases/wow_read.db"]
+        if "zero-byte-stub" not in hits:
+            print(f"SELFTEST FAIL - 0-byte stub db: expected 'zero-byte-stub' on "
+                  f"the planted file, got {found}")
+            failures += 1
+        elif len(found) != 1:
+            print(f"SELFTEST FAIL - 0-byte stub db: expected exactly one "
+                  f"violation, got {found}")
+            failures += 1
+
+        # The exemption: the same emptiness at the canonical path is a freshness
+        # problem for read_model_status.py, not a stub. If this goes red the
+        # rule has started calling the real database a trap.
+        canonical_case = base / "db-stub-canonical"
+        canonical_case.mkdir()
+        _clean_tree(canonical_case)
+        canonical = (canonical_case / CANONICAL_DB_DEFAULTS[3])  # wow_read.db
+        canonical.parent.mkdir(parents=True)
+        canonical.write_bytes(b"")
+        found = run_checks(canonical_case)
+        if found:
+            print(f"SELFTEST FAIL - an empty canonical db must be exempt, got "
+                  f"{found}")
+            failures += 1
+
     if failures:
         print(f"FAIL - {failures} self-test failure(s)")
         return 1
-    print(f"PASS - clean tree green, every planted violation caught ({len(cases)})")
+    print(f"PASS - clean tree green, every planted violation caught "
+          f"({len(cases)} mutations, the terms and db-stub canaries)")
     return 0
 
 
