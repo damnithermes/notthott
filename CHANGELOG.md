@@ -102,6 +102,24 @@ that made this tree public at all.
 
 ### Fixed
 
+- **The importer suite got one sandbox per run, and a red case names its own
+  cause.** `testing/import_stress.py` kept every case under one fixed host
+  path and deleted a case's tree before running it, so two suites on this host
+  — the two self-hosted runners, or two dispatched workers sharing `$HOME` —
+  removed each other's character trees mid-import. Both then reported
+  `scale_40x2000 rc=1 folders=0` after 2.8 s, which reads as a scale failure
+  and is why the required `pipeline` check went red on diffs that never touch
+  the importer. Six concurrent suites reproduced it five red out of six, in
+  two shapes: the harness died `FileNotFoundError` on a path that had just
+  vanished, and the importer exited rc=1 when its own `.tmp` rename lost the
+  directory. Each run now gets `tempfile.mkdtemp()` under that scratch
+  directory and removes it on exit, so six concurrent suites and twenty
+  consecutive runs are green. A red case also quotes the importer's own words
+  — the manifest's per-character `error`, else stderr — and a run that wrote
+  no character folder says exactly that instead of reporting a bare `rc=1`;
+  `--self-test` plants a read-only character root and requires that message,
+  and requires two processes to get two sandboxes. `t_fd832a38`.
+
 - **The availability chip names its source, and a gate holds the claim.** The
   chip rendered `no known source` for any item with zero `item_sources` rows —
   11,690 live item pages — beside the page's own `Source is unverified ... index
