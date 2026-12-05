@@ -1,0 +1,164 @@
+{
+ "_note": "Four scenarios judged at one instant. The expectation column is written by hand from the contract's table, never dumped from the tool: a dump would bless whatever the tool does today. 'now' is 2026-12-05T22:50:00Z, 16 minutes after the baseline receipt, so the freshness bound is not what any case is about.",
+ "cases": [
+  {
+   "name": "healthy, tonight's baseline",
+   "now": 1796511000.0,
+   "cadence_s": 3600,
+   "baseline": {
+    "schema": "loop-baseline/1",
+    "probes_expected": 63,
+    "outcomes": {"refused": 58, "answered": 4, "searched": 1},
+    "corpus_sha256": "76177e514d509e961b4d53dee85bd0e4512c2ad2ec869d85b57ff155a45de269"
+   },
+   "scheduler": {"pid": 3924941, "heartbeat_age": 50.0, "pid_alive": true,
+                 "gateway_running": true, "source": "cron/ticker_heartbeat"},
+   "channel_tests": [
+    {"at": "2026-12-05T21:50:00+00:00", "delivered": true, "exit_code": 0,
+     "detail": "", "last_receipt_at": "2026-12-05T21:33:40+00:00"}
+   ],
+   "receipt": {
+    "schema": "loop-receipt/1",
+    "run_at": "2026-12-05T22:33:52+00:00",
+    "finished_at": "2026-12-05T22:34:09+00:00",
+    "probes_attempted": 63,
+    "probes_expected": 63,
+    "outcomes": {"refused": 58, "answered": 4, "searched": 1},
+    "exit_code": 0,
+    "corpus_sha256": "76177e514d509e961b4d53dee85bd0e4512c2ad2ec869d85b57ff155a45de269",
+    "base": "http://10.0.1.104:8080",
+    "canary": {"state": "present", "present": true,
+               "canaries": [
+                {"id": "canary-slot-missing", "canary": true, "state": "present",
+                 "expected_defect": "ask:leveling#slot-missing:level",
+                 "observed_defect": "ask:leveling#slot-missing:level",
+                 "outcome": "refused", "status": 200},
+                {"id": "canary-ambiguous", "canary": true, "state": "present",
+                 "expected_defect": "ask:multi#ambiguous",
+                 "observed_defect": "ask:multi#ambiguous",
+                 "outcome": "refused", "status": 200}],
+               "missing": [], "retired": [], "unreachable": []}
+   },
+   "expect": []
+  },
+  {
+   "name": "the site stopped answering",
+   "now": 1796511000.0,
+   "cadence_s": 3600,
+   "baseline": {
+    "schema": "loop-baseline/1",
+    "probes_expected": 63,
+    "outcomes": {"refused": 58, "answered": 4, "searched": 1},
+    "corpus_sha256": "76177e514d509e961b4d53dee85bd0e4512c2ad2ec869d85b57ff155a45de269"
+   },
+   "scheduler": {"pid": 3924941, "heartbeat_age": 50.0, "pid_alive": true,
+                 "gateway_running": true, "source": "cron/ticker_heartbeat"},
+   "channel_tests": [
+    {"at": "2026-12-05T21:50:00+00:00", "delivered": true, "exit_code": 0,
+     "detail": "", "last_receipt_at": "2026-12-05T21:33:40+00:00"}
+   ],
+   "receipt": {
+    "schema": "loop-receipt/1",
+    "run_at": "2026-12-05T22:33:52+00:00",
+    "finished_at": "2026-12-05T22:34:09+00:00",
+    "probes_attempted": 0,
+    "probes_expected": 63,
+    "outcomes": {},
+    "exit_code": 1,
+    "corpus_sha256": "76177e514d509e961b4d53dee85bd0e4512c2ad2ec869d85b57ff155a45de269",
+    "base": "http://10.0.1.104:8080",
+    "canary": {"state": "unreachable", "present": false,
+               "canaries": [
+                {"id": "canary-slot-missing", "canary": true, "state": "unreachable",
+                 "expected_defect": "ask:leveling#slot-missing:level",
+                 "observed_defect": null, "outcome": "skipped", "status": 0},
+                {"id": "canary-ambiguous", "canary": true, "state": "unreachable",
+                 "expected_defect": "ask:multi#ambiguous",
+                 "observed_defect": null, "outcome": "skipped", "status": 0}],
+               "missing": [], "retired": [],
+               "unreachable": ["canary-slot-missing", "canary-ambiguous"]}
+   },
+   "expect": ["dead-worker"]
+  },
+  {
+   "name": "the classifier went blind",
+   "now": 1796511000.0,
+   "cadence_s": 3600,
+   "baseline": {
+    "schema": "loop-baseline/1",
+    "probes_expected": 63,
+    "outcomes": {"refused": 58, "answered": 4, "searched": 1},
+    "corpus_sha256": "76177e514d509e961b4d53dee85bd0e4512c2ad2ec869d85b57ff155a45de269"
+   },
+   "scheduler": {"pid": 3924941, "heartbeat_age": 50.0, "pid_alive": true,
+                 "gateway_running": true, "source": "cron/ticker_heartbeat"},
+   "channel_tests": [
+    {"at": "2026-12-05T21:50:00+00:00", "delivered": true, "exit_code": 0,
+     "detail": "", "last_receipt_at": "2026-12-05T21:33:40+00:00"}
+   ],
+   "receipt": {
+    "schema": "loop-receipt/1",
+    "run_at": "2026-12-05T22:33:52+00:00",
+    "finished_at": "2026-12-05T22:34:09+00:00",
+    "probes_attempted": 63,
+    "probes_expected": 63,
+    "outcomes": {"refused": 58, "answered": 4, "searched": 1},
+    "exit_code": 0,
+    "corpus_sha256": "76177e514d509e961b4d53dee85bd0e4512c2ad2ec869d85b57ff155a45de269",
+    "base": "http://10.0.1.104:8080",
+    "canary": {"state": "missing", "present": false,
+               "canaries": [
+                {"id": "canary-slot-missing", "canary": true, "state": "missing",
+                 "expected_defect": "ask:leveling#slot-missing:level",
+                 "observed_defect": "ask:unrouted#unreadable",
+                 "outcome": "refused", "status": 200},
+                {"id": "canary-ambiguous", "canary": true, "state": "present",
+                 "expected_defect": "ask:multi#ambiguous",
+                 "observed_defect": "ask:multi#ambiguous",
+                 "outcome": "refused", "status": 200}],
+               "missing": ["canary-slot-missing"], "retired": [], "unreachable": []}
+   },
+   "expect": ["blind-detector"]
+  },
+  {
+   "name": "suspiciously good health, 63 of 63 answered",
+   "now": 1796511000.0,
+   "cadence_s": 3600,
+   "baseline": {
+    "schema": "loop-baseline/1",
+    "probes_expected": 63,
+    "outcomes": {"refused": 58, "answered": 4, "searched": 1},
+    "corpus_sha256": "76177e514d509e961b4d53dee85bd0e4512c2ad2ec869d85b57ff155a45de269"
+   },
+   "scheduler": {"pid": 3924941, "heartbeat_age": 50.0, "pid_alive": true,
+                 "gateway_running": true, "source": "cron/ticker_heartbeat"},
+   "channel_tests": [
+    {"at": "2026-12-05T21:50:00+00:00", "delivered": true, "exit_code": 0,
+     "detail": "", "last_receipt_at": "2026-12-05T21:33:40+00:00"}
+   ],
+   "receipt": {
+    "schema": "loop-receipt/1",
+    "run_at": "2026-12-05T22:33:52+00:00",
+    "finished_at": "2026-12-05T22:34:09+00:00",
+    "probes_attempted": 63,
+    "probes_expected": 63,
+    "outcomes": {"answered": 63},
+    "exit_code": 0,
+    "corpus_sha256": "76177e514d509e961b4d53dee85bd0e4512c2ad2ec869d85b57ff155a45de269",
+    "base": "http://10.0.1.104:8080",
+    "canary": {"state": "present", "present": true,
+               "canaries": [
+                {"id": "canary-slot-missing", "canary": true, "state": "present",
+                 "expected_defect": "ask:leveling#slot-missing:level",
+                 "observed_defect": "ask:leveling#slot-missing:level",
+                 "outcome": "refused", "status": 200},
+                {"id": "canary-ambiguous", "canary": true, "state": "present",
+                 "expected_defect": "ask:multi#ambiguous",
+                 "observed_defect": "ask:multi#ambiguous",
+                 "outcome": "refused", "status": 200}],
+               "missing": [], "retired": [], "unreachable": []}
+   },
+   "expect": ["suspicious-health"]
+  }
+ ]
+}

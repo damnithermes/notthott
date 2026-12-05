@@ -178,6 +178,7 @@ gates do not run there, so a change that breaks them is not caught.
 | Portability | `python3 testing/portability.py` | a literal home path, a CRLF artifact, a cross-module `router/` path |
 | Vendoring | `python3 testing/vendor_gate.py` | a file under `vendor/` with no manifest entry, a wrong hash, or a licence this tree cannot carry |
 | Card contract | `python3 testing/card_contract.py --self-test` | a card audit that stops catching a shared lane, the append-only ledger carve-out, or a card pointed at the primary checkout |
+| Process skills | `python3 testing/process_watchdog.py --self-test` and `--scope pr` | a change that reaches a capability script without a proof the skill was used, or a `not-applicable` claim over one |
 
 A new gate arrives with a canary that fails when the gate is blinded. A gate
 without a canary is decoration.

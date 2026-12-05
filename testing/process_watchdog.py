@@ -1,0 +1,1486 @@
+#!/usr/bin/env python3
+"""process_watchdog.py — did the skill get used, or only loaded?
+
+A session can load `deterministic-answers` and `adversarial-skill-validation`,
+quote both in its plan, and never apply either. Nothing in the repository could
+tell that apart from a session that did the work, because "the skill is in
+context" and "the skill changed the artifact" produce the same prose.
+
+This gate reads the artifact and asks for the proof. It has three scopes, and
+each one is responsible for a different question — none is a second copy of
+another:
+
+    card     review time. The card's body **and its comment thread** must carry a
+             machine-readable proof for every capability script the card touched,
+             or a one-line `not-applicable` reason. Uncommitted work is evidence:
+             review happens before the commit exists.
+    pr       CI. The pull request body only (comments are not the reviewed
+             bytes), the diff from the event's base to its head, HEAD equal to
+             the head sha, and a clean tree. A PR is bytes, not a workspace.
+    session  the compaction window. A read-only sweep of one session transcript:
+             a skill in context (`skills.auto_load` plus any `skill_view`) with
+             no application signal is a finding unless the session changed no
+             capability script, which is recorded as not-applicable.
+
+What the proof has to contain is fixed, not interpreted:
+
+    Skill-use: deterministic-answers
+    Script: testing/foo.py
+    Self-test: python3 testing/foo.py --self-test
+    Replay: python3 testing/foo.py --replay testing/fixtures/foo.json
+    Fixture source: testing/fixtures/foo.json, rows hand-checked from farm.csv
+    Bindings: python3 testing/foo.py --check-bindings
+    Header: python3 testing/foo.py --header
+
+    Skill-use: adversarial
+    Attack: replay a verdict under a second item id
+    Attack command: python3 testing/foo.py --attack replay-second-id
+    Attack output: exit 1, "self-test: 7/8 checks passed" (the seventh is the id)
+    Forced change: the cache key now hashes the item id, so a replayed id misses
+
+    Skill-use: not-applicable — docs-only: two paragraphs in docs/qa, no script
+
+The watchdog **runs** the declared commands, so a proof is a measurement, not a
+claim: `--self-test` must exit 0 and print an assertion count or a planted-defect
+line; `--replay` must pass against a fixture whose own `source` names where the
+rows came from; the script must declare `BINDINGS` and `--check-bindings` must
+pass; the header must carry an origin and an age. The adversarial block is a
+judgement no script can settle, so it is sent to `agy` — batched with every other
+ambiguous item on the same card into **one** content-addressed call.
+
+Fail closed. An unreachable, throttled or slow adjudicator is
+`adjudicator-unavailable` and never a pass. That makes `agy` a named single point
+of failure for promotion: a stopped board is honest, a green board that skipped
+its checks is not. The consequence is documented in `docs/qa/process/SKILL-USE.md`.
+
+    python3 testing/process_watchdog.py --scope card --card t_787d422d
+    python3 testing/process_watchdog.py --scope pr --event "$GITHUB_EVENT_PATH"
+    python3 testing/process_watchdog.py --scope session --session <id>
+    python3 testing/process_watchdog.py --self-test
+    python3 testing/process_watchdog.py --replay testing/fixtures/process-watchdog/replay.json
+    python3 testing/process_watchdog.py --check-bindings
+    python3 testing/process_watchdog.py --header
+
+Exit codes: 0 pass or not-applicable, 1 blocked by a finding, 2 usage or a failed
+self-test/replay, 3 blocked because the adjudicator could not answer. A dry run
+that would need adjudication exits 3: it cannot be used as a pass.
+
+Standard library only. The clock is read once in `main()`; `assess()` takes it as
+an argument, so the self-test and the replay are deterministic.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timezone
+from io import StringIO
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import agy_verdict  # noqa: E402  (sibling module)
+
+SCHEMA = "process-watchdog/1"
+SKILLS = ("deterministic-answers", "adversarial-skill-validation")
+DEFAULT_TIMEOUT = 120                 # one proof command
+ADJUDICATION_TIMEOUT = 300            # the decision record's call shape
+DEFAULT_CONFIG = Path.home() / ".hermes" / "config.yaml"
+DEFAULT_STATE_DB = Path.home() / ".hermes" / "state.db"
+
+# The fields this gate is built on. `--check-bindings` re-runs with a sentinel in
+# each varying read and requires the document to move: a read hard-coded into the
+# module would keep answering the first card while every other gate stayed green.
+BINDINGS = {
+    "reads": {
+        "body": "card body plus comment thread, or the PR body; varies with the subject",
+        "changed": "the changed-path list diffed from the base; varies with the branch",
+        "verdicts": "the cached adjudication keyed by the evidence bundle; varies with the proof",
+    },
+    "writes": ["scope", "subject", "changed_paths", "capability_paths", "proofs",
+               "not_applicable", "items", "adjudication", "findings", "verdict"],
+}
+
+# A capability script answers a question over data. Gates, fixtures, stress
+# harnesses and process tools do not, and are excluded by name; the exclusion is
+# a list rather than a mood so a new gate cannot quietly become a capability.
+CAPABILITY_EXCLUDE = re.compile(
+    r"(?i)(^|/)(tests?|fixtures|__pycache__|vendor)/"
+    r"|(^|/)test_[^/]*\.py$|_test\.py$|_gate\.py$|_eval\.py$|_stress\.py$|"
+    r"_contract\.py$|_census\.py$|"
+    r"^testing/(?:merge_pr|land|promote|worktree_sweep|changelog|serve|"
+    r"page_gallery|roadmap_snapshot|loop_watchdog|torture_loop|torture_probe|"
+    r"ask_eval|site_gates|docs_gate|precedence_gate|money_contract|numbers_gate|"
+    r"provenance_gate|link_gate|mapping_gate|absence_gate|design_gate|vendor_gate|"
+    r"capability_gate|question_gate|learning_gate|portability|refusal_census|"
+    r"search_eval|import_stress|auction_stress|auction_plan_fixture|data_census|"
+    r"census|issue_links|addon_release|autonomy_check|autonomy_permit|"
+    r"autonomy_runner|live_read)\.py$")
+CAPABILITY_PATH = re.compile(r"(?i)^(?:testing/[^/]+\.py|wow-[a-z]+/router/scripts/.+\.py)$")
+
+SKILL_DET = re.compile(r"^\s*skill-use:\s*deterministic-answers\s*$", re.I)
+SKILL_ADV = re.compile(r"^\s*skill-use:\s*adversarial(?:-skill-validation)?\s*$", re.I)
+SKILL_NA = re.compile(r"^\s*skill-use:\s*not-applicable\s*[—:-]+\s*(.+?)\s*$", re.I)
+PLAN_LINE = re.compile(r"^\s*(?:\*\*)?plan(?:\*\*)?\s*:\s*(\S.*)$", re.I)
+FIELD = re.compile(r"^\s*([A-Za-z][A-Za-z -]{1,30}):\s*(.*)$")
+HEADING = re.compile(r"^\s*#{1,6}\s")
+# "38/38 checks passed", "9 planted defects, all named", "12 assertions". A
+# self-test that prints "ok" only has asserted nothing this gate can see.
+ASSERTION = re.compile(
+    r"(?i)\b[1-9]\d*\s*(?:/\s*\d+\s*)?(?:checks?|planted|defects?|canar(?:y|ies)"
+    r"|assertions?|cases?)\b|"
+    r"\b(?:planted|checks?|assertions?|defects?)\D{0,12}[1-9]\d*\b")
+PLACEHOLDER = re.compile(r"(?i)^(?:n/?a|none|tbd|todo|\.\.\.|<[^>]*>)$")
+DET_APPLY = re.compile(r"--(?:self-test|replay|check-bindings)\b")
+SCRIPT_PATH = re.compile(r"(?i)(?:testing|wow-[a-z]+/router/scripts)/[A-Za-z0-9_./-]+\.py")
+
+PROOF_RULE = """The repository requires proof that a skill was applied, not loaded.
+For every capability script a change touches:
+  deterministic-answers — the script's --self-test exits 0 and prints an
+  assertion count or planted-defect line; --replay exits 0 against a fixture
+  whose own `source` names where its rows came from (never a dump of the
+  script's own output); the script declares BINDINGS and --check-bindings exits
+  0; the provenance header names a source and an age. A not-applicable claim is
+  true only when the changed paths contain no capability script.
+  adversarial-skill-validation — at least one attack recorded with the exact
+  command and the observed output, and one named change that attack forced in
+  the plan.
+A claim not established by the evidence is FALSE; evidence that does not settle
+it is UNDECIDED. Both block promotion."""
+
+NOT_APPLICABLE_MIN = 12
+ATTACK_MIN = {"attack": 8, "attack command": 10, "attack output": 20,
+              "forced change": 12}
+
+
+# --- small helpers ----------------------------------------------------------
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return ""
+
+
+def finding(code: str, detail: str = "", path: str = "") -> dict:
+    row = {"code": code, "detail": detail}
+    if path:
+        row["path"] = path
+    return row
+
+
+def codes(findings: list[dict]) -> list[str]:
+    return sorted(row["code"] for row in findings)
+
+
+def last_json(text: str) -> dict | None:
+    """The last JSON object printed. Gates often print a line first."""
+    text = (text or "").strip()
+    try:
+        document = json.loads(text)
+        return document if isinstance(document, dict) else None
+    except ValueError:
+        pass
+    for line in reversed(text.splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                document = json.loads(line)
+                return document if isinstance(document, dict) else None
+            except ValueError:
+                continue
+    return None
+
+
+def content_age(root: Path, changed: list[str]) -> str:
+    """The newest mtime among the changed paths that exist, in UTC.
+
+    The header's age is the artifact's, not the clock's: a run at midnight over
+    a file written at noon must not claim the file was checked at midnight.
+    """
+    newest = 0.0
+    for path in changed:
+        try:
+            newest = max(newest, (Path(root) / path).stat().st_mtime)
+        except OSError:
+            continue
+    if not newest:
+        return ""
+    return datetime.fromtimestamp(newest, timezone.utc).isoformat(timespec="seconds")
+
+
+def header_document(now: str, content_checked_at: str = "") -> dict:
+    try:
+        build = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short",
+                                "HEAD"], capture_output=True, text=True,
+                               timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        build = ""
+    return {"header": {"source": "testing/process_watchdog.py",
+                       "build": build or "no-git",
+                       "generated_at": now,
+                       "content_checked_at": content_checked_at or now,
+                       "bindings": BINDINGS}}
+
+
+# --- the body ---------------------------------------------------------------
+
+def parse_body(body: str) -> dict:
+    """Every `Skill-use:` block, plus the plan and not-applicable claims.
+
+    A field's value is its line and any continuation lines directly after it
+    (indented text or a fenced block), so an attack's observed output can be
+    quoted verbatim. A blank line ends a block.
+    """
+    parsed = {"deterministic": [], "adversarial": [], "not_applicable": None,
+              "plan": ""}
+    lines = (body or "").splitlines()
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        na = SKILL_NA.match(line)
+        if na:
+            parsed["not_applicable"] = na.group(1).strip()
+        plan = PLAN_LINE.match(line)
+        if plan and not parsed["plan"]:
+            parsed["plan"] = plan.group(1).strip()
+        kind = ("deterministic" if SKILL_DET.match(line)
+                else "adversarial" if SKILL_ADV.match(line) else None)
+        if kind:
+            block, index = _read_block(lines, index + 1)
+            parsed[kind].append(block)
+            continue
+        index += 1
+    return parsed
+
+
+def _read_block(lines: list[str], index: int) -> tuple[dict, int]:
+    block: dict[str, str] = {}
+    current = None
+    in_fence = False
+    while index < len(lines):
+        line = lines[index]
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            index += 1
+            continue
+        if not stripped and not in_fence:
+            break
+        if not in_fence and (SKILL_DET.match(line) or SKILL_ADV.match(line)
+                             or HEADING.match(line)):
+            break
+        field = None if in_fence else FIELD.match(line)
+        if field and not line[:1].isspace():
+            current = field.group(1).strip().lower()
+            block[current] = field.group(2).strip()
+        elif in_fence or line[:1].isspace():
+            if current:
+                block[current] = (block.get(current, "") + "\n" + stripped).strip()
+        index += 1
+    return block, index
+
+
+def capability_paths(changed: list[str]) -> list[str]:
+    """Executable answer surfaces, not gates, tests, fixtures or process tools."""
+    found = []
+    for path in changed:
+        path = path.replace("\\", "/").lstrip("./")
+        if CAPABILITY_PATH.match(path) and not CAPABILITY_EXCLUDE.search(path):
+            found.append(path)
+    return sorted(dict.fromkeys(found))
+
+
+# --- running a proof --------------------------------------------------------
+
+def run_command(command: str, root: Path, timeout: int = DEFAULT_TIMEOUT) -> dict:
+    try:
+        proc = subprocess.run(command, shell=True, cwd=str(root),
+                              capture_output=True, text=True, timeout=timeout)
+        return {"command": command, "exit": proc.returncode, "timed_out": False,
+                "output": (proc.stdout + proc.stderr)[-4000:]}
+    except subprocess.TimeoutExpired:
+        return {"command": command, "exit": 124, "timed_out": True,
+                "output": f"timed out after {timeout}s"}
+    except OSError as exc:
+        return {"command": command, "exit": 127, "timed_out": False,
+                "output": str(exc)}
+
+
+def _flag_value(command: str, flag: str) -> str:
+    try:
+        parts = shlex.split(command)
+    except ValueError:
+        return ""
+    for position, token in enumerate(parts):
+        if token == flag and position + 1 < len(parts):
+            return parts[position + 1]
+        if token.startswith(flag + "="):
+            return token.split("=", 1)[1]
+    return ""
+
+
+def check_deterministic(block: dict, root: Path, run=run_command,
+                        timeout: int = DEFAULT_TIMEOUT) -> tuple[list, dict]:
+    findings: list[dict] = []
+    outputs = {}
+    script = (block.get("script") or "").strip()
+    if not script:
+        findings.append(finding("deterministic-missing-script",
+                                "the block names no Script:"))
+    elif not (Path(root) / script).is_file():
+        findings.append(finding("deterministic-script-missing",
+                                f"{script} is not in the tree", script))
+    for key in ("self-test", "replay", "bindings", "header"):
+        command = (block.get(key) or "").strip()
+        if not command:
+            findings.append(finding(f"deterministic-missing-{key}",
+                                    f"no {key.title()}: line", script))
+            continue
+        if script and script not in command:
+            findings.append(finding(f"deterministic-{key}-other-script",
+                                    f"the command does not name {script}: {command}",
+                                    script))
+        result = run(command, root, timeout)
+        outputs[key] = result
+        if result["timed_out"]:
+            findings.append(finding(f"deterministic-{key}-timeout",
+                                    f"{timeout}s passed without an answer", script))
+        elif result["exit"] != 0:
+            findings.append(finding(f"deterministic-{key}-failed",
+                                    f"exit {result['exit']}: "
+                                    f"{result['output'].strip()[-240:]}", script))
+    self_out = (outputs.get("self-test") or {}).get("output", "")
+    if outputs.get("self-test") and not ASSERTION.search(self_out):
+        findings.append(finding("deterministic-self-test-asserts-nothing",
+                                "the self-test printed no assertion count or "
+                                "planted-defect line; a self-test that cannot "
+                                "fail proves nothing", script))
+    replay_command = (block.get("replay") or "")
+    fixture_arg = _flag_value(replay_command, "--replay")
+    if replay_command and not fixture_arg:
+        findings.append(finding("deterministic-replay-no-fixture",
+                                "--replay names no fixture", script))
+    elif fixture_arg:
+        fixture = Path(fixture_arg)
+        if not fixture.is_absolute():
+            fixture = Path(root) / fixture
+        if not fixture.is_file():
+            findings.append(finding("deterministic-replay-fixture-missing",
+                                    f"{fixture} does not exist", script))
+        else:
+            try:
+                data = json.loads(fixture.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                data = None
+            source = str((data or {}).get("source") or "").strip() if isinstance(data, dict) else ""
+            if not source:
+                findings.append(finding("deterministic-replay-fixture-names-no-source",
+                                        f"{fixture_arg} carries no `source`; a "
+                                        f"fixture dumped from the tool's own "
+                                        f"output is not an expectation", script))
+            elif PLACEHOLDER.match(source) or re.fullmatch(
+                    r"(?i)(tool output|generated|self|dump|output)", source):
+                findings.append(finding("deterministic-replay-fixture-names-no-source",
+                                        f"{fixture_arg} names {source!r} as its "
+                                        f"source", script))
+    declared_source = (block.get("fixture source") or "").strip()
+    if not declared_source:
+        findings.append(finding("deterministic-missing-fixture-source",
+                                "no `Fixture source:` line says where the "
+                                "expectation came from", script))
+    if (block.get("bindings") or "").strip() and "--check-bindings" not in block["bindings"]:
+        findings.append(finding("deterministic-bindings-command",
+                                "the Bindings: command does not call --check-bindings",
+                                script))
+    source_text = ""
+    if script and (Path(root) / script).is_file():
+        try:
+            source_text = (Path(root) / script).read_text(encoding="utf-8",
+                                                          errors="replace")
+        except OSError:
+            source_text = ""
+    if (block.get("bindings") or "").strip() and not re.search(
+            r"(?<![\w])BINDINGS\s*=", source_text):
+        findings.append(finding("deterministic-no-bindings",
+                                f"{script} declares no BINDINGS; the proof cannot "
+                                f"show what its answer is bound to", script))
+    header_result = outputs.get("header")
+    if header_result and header_result["exit"] == 0:
+        document = last_json(header_result["output"])
+        head = (document or {}).get("header") if isinstance(document, dict) else None
+        if not isinstance(head, dict):
+            head = document if isinstance(document, dict) else None
+        if not head:
+            findings.append(finding("deterministic-header-unreadable",
+                                    "the Header: command printed no JSON object",
+                                    script))
+        else:
+            if not str(head.get("source") or "").strip():
+                findings.append(finding("deterministic-header-no-source",
+                                        "the header names no source", script))
+            age = str(head.get("generated_at")
+                      or head.get("content_checked_at") or "").strip()
+            if not age:
+                findings.append(finding("deterministic-header-no-age",
+                                        "the header carries neither generated_at "
+                                        "nor content_checked_at", script))
+    evidence = {
+        "script": script,
+        "block": block,
+        "commands": {key: {"exit": row["exit"],
+                           "output_sha256": sha256_text(row["output"])}
+                     for key, row in outputs.items()},
+        "outputs": {key: row["output"][-1200:] for key, row in outputs.items()},
+    }
+    return findings, evidence
+
+
+def check_adversarial(block: dict) -> tuple[list, dict]:
+    findings = []
+    for key, minimum in ATTACK_MIN.items():
+        value = (block.get(key) or "").strip()
+        if len(value) < minimum or PLACEHOLDER.match(value):
+            code = ("adversarial-attack-output-empty" if key == "attack output"
+                    else f"adversarial-missing-{key.replace(' ', '-')}")
+            findings.append(finding(code,
+                                    f"`{key.title()}:` is missing, a placeholder, "
+                                    f"or shorter than {minimum} characters"))
+    return findings, {"block": block}
+
+
+# --- adjudication -----------------------------------------------------------
+
+class Adjudicator:
+    """One batched, cached call for every ambiguous item on the subject."""
+
+    def __init__(self, cache: Path | str, runner=None, at: str = "",
+                 timeout: int = ADJUDICATION_TIMEOUT, dry_run: bool = False):
+        self.cache = Path(cache)
+        self.runner = runner
+        self.at = at
+        self.timeout = timeout
+        self.dry_run = dry_run
+
+    def __call__(self, request: dict) -> dict:
+        if self.dry_run:
+            raise agy_verdict.AdjudicationUnavailable(
+                "dry-run", f"{len(request.get('items') or [])} item(s) would be "
+                           f"adjudicated; a dry run is never a pass")
+        kwargs = {"cache_dir": self.cache, "at": self.at, "timeout": self.timeout}
+        if self.runner is not None:
+            kwargs["runner"] = self.runner
+        return agy_verdict.adjudicate(request, **kwargs)
+
+
+def build_request(items: list[dict], model: str = agy_verdict.MODEL) -> dict:
+    return {"schema": agy_verdict.REQUEST_SCHEMA,
+            "rule_version": agy_verdict.RULE_VERSION, "model": model,
+            "rule": PROOF_RULE, "items": items}
+
+
+def _na_item(reason: str, changed: list[str], root: Path) -> dict:
+    heads = {}
+    for path in changed[:12]:
+        try:
+            heads[path] = "\n".join(
+                (Path(root) / path).read_text(encoding="utf-8",
+                                              errors="replace").splitlines()[:25])
+        except OSError:
+            heads[path] = "(unreadable)"
+    return {
+        "id": "not-applicable",
+        "question": "Are these changed paths free of capability scripts, so that "
+                    "the not-applicable claim is true?",
+        "claim": reason,
+        "evidence": {"definition": CAPABILITY_PATH.pattern,
+                     "changed_paths": changed, "file_heads": heads,
+                     "reason": reason},
+    }
+
+
+def _attack_item(block: dict, caps: list[str]) -> dict:
+    digest = sha256_text(json.dumps(block, sort_keys=True))[:12]
+    return {
+        "id": f"adversarial:{digest}",
+        "question": "Does the recorded attack establish adversarial validation: "
+                    "is the command runnable, is the output what that command "
+                    "observed, and did the attack force the named change?",
+        "claim": f"the attack forced: {block.get('forced change', '')}",
+        "evidence": {"attack": block.get("attack", ""),
+                     "command": block.get("attack command", ""),
+                     "observed_output": block.get("attack output", ""),
+                     "forced_change": block.get("forced change", ""),
+                     "capability_paths": caps},
+    }
+
+
+# --- the assessment ---------------------------------------------------------
+
+def assess(*, scope: str, subject: str, body: str, changed: list[str],
+           root: Path, adjudicator, run=run_command, timeout: int = DEFAULT_TIMEOUT,
+           now: str = "", transcript: list | None = None,
+           in_context: list[str] | None = None, context_problems: list | None = None,
+           extra_findings: list | None = None) -> dict:
+    """One document for one scope. Pure but for the proof commands it runs."""
+    findings = list(extra_findings or [])
+    contexts = list(context_problems or [])
+    changed = sorted(dict.fromkeys(path.replace("\\", "/").lstrip("./")
+                                   for path in changed))
+    caps = capability_paths(changed)
+    parsed = parse_body(body)
+    items: list[dict] = []
+    proofs = {"deterministic": [], "adversarial": []}
+    not_applicable = None
+
+    if scope == "session":
+        verdict = _assess_session(transcript or [], list(in_context or []),
+                                  contexts, items, findings)
+        return _document(scope=scope, subject=subject, changed=changed, caps=caps,
+                         proofs=proofs, not_applicable=verdict.get("not_applicable"),
+                         items=items, findings=findings, adjudicator=adjudicator,
+                         now=now, transcript=transcript, in_context=in_context)
+
+    na = (parsed.get("not_applicable") or "").strip()
+    plan = (parsed.get("plan") or "").strip()
+
+    if caps and na:
+        # The claim and the diff disagree; that is exactly the ambiguity `agy`
+        # owns. One item, one ruling, never a pre-judged finding.
+        items.append(_na_item(na, caps, root))
+    elif caps:
+        covered = {(block.get("script") or "").strip() for block in parsed["deterministic"]}
+        for path in caps:
+            if path not in covered:
+                findings.append(finding("missing-deterministic-proof",
+                                        f"{path} has no Skill-use: deterministic-answers block",
+                                        path))
+        for block in parsed["deterministic"]:
+            script = (block.get("script") or "").strip()
+            if script not in caps:
+                continue
+            problems, evidence = check_deterministic(block, root, run, timeout)
+            findings.extend(problems)
+            proofs["deterministic"].append({**evidence, "ok": not problems})
+        if not parsed["adversarial"]:
+            findings.append(finding("missing-adversarial-proof",
+                                    "a capability script was touched and no "
+                                    "Skill-use: adversarial block records an attack"))
+        for block in parsed["adversarial"]:
+            problems, evidence = check_adversarial(block)
+            findings.extend(problems)
+            proofs["adversarial"].append({**evidence, "ok": not problems})
+            if not problems:
+                items.append(_attack_item(block, caps))
+    elif na:
+        if len(na) < NOT_APPLICABLE_MIN or PLACEHOLDER.match(na):
+            findings.append(finding("not-applicable-without-reason",
+                                    f"{na!r} is not a one-line reason"))
+        elif parsed["deterministic"] or parsed["adversarial"]:
+            findings.append(finding("contradictory-not-applicable",
+                                    "not-applicable is claimed beside a proof "
+                                    "block; one of the two is false"))
+        else:
+            not_applicable = na
+    elif plan:
+        for block in parsed["adversarial"]:
+            problems, evidence = check_adversarial(block)
+            findings.extend(problems)
+            proofs["adversarial"].append({**evidence, "ok": not problems})
+            if not problems:
+                items.append(_attack_item(block, caps))
+        if not parsed["adversarial"]:
+            findings.append(finding("missing-adversarial-proof",
+                                    "the body states a Plan: and no adversarial "
+                                    "block records an attack on it"))
+    elif parsed["deterministic"] or parsed["adversarial"]:
+        findings.append(finding("proof-without-capability",
+                                "a proof block names no capability path this "
+                                "change touches; nothing was proven"))
+    else:
+        findings.append(finding(
+            "no-skill-use-evidence",
+            "the change states no Plan:, carries no proof block, and records no "
+            "not-applicable reason; a silent skip is indistinguishable from use"))
+
+    document = _document(scope=scope, subject=subject, changed=changed, caps=caps,
+                         proofs=proofs, not_applicable=not_applicable, items=items,
+                         findings=findings, adjudicator=adjudicator, now=now,
+                         transcript=transcript, in_context=in_context)
+    return document
+
+
+def _assess_session(transcript: list, in_context: list[str],
+                    contexts: list, items: list, findings: list) -> dict:
+    """Read-only: what the session loaded, and whether the work shows it."""
+    text = "\n".join(_tool_text(row) for row in transcript)
+    loaded = set(in_context)
+    for skill in SKILLS:
+        if "skill_view" in text and skill in text:
+            loaded.add(skill)
+    changed = sorted(set(SCRIPT_PATH.findall(text)))
+    caps = capability_paths(changed)
+    det_applied = bool(DET_APPLY.search(text)) and bool(caps)
+    code_edit = bool(caps) and bool(re.search(
+        r"(?i)(write_file|patch|\bgit commit\b|\bsed -i\b|tee |>)", text))
+    attack_signal = bool(re.search(r"(?i)\battack", text)) and bool(
+        re.search(r"(?i)(\bcp |sed -i|git apply|mutat|plant|fail)", text))
+
+    not_applicable = None
+    if not (loaded & set(SKILLS)):
+        not_applicable = "no skill in context for this session"
+    else:
+        if "deterministic-answers" in loaded and not det_applied:
+            if code_edit:
+                items.append({
+                    "id": "session:deterministic-answers",
+                    "question": "Did this session apply the deterministic-answers "
+                                "contract to the capability script it changed?",
+                    "claim": "the skill was loaded and a capability script changed",
+                    "evidence": {"loaded": sorted(loaded), "capability_paths": caps,
+                                 "excerpt": text[-60_000:]}})
+            else:
+                not_applicable = "session changed no capability script"
+        if "adversarial-skill-validation" in loaded and not attack_signal:
+            items.append({
+                "id": "session:adversarial-skill-validation",
+                "question": "Did this session attack the plan it was building, as "
+                            "the adversarial skill requires?",
+                "claim": "the skill was loaded and no attack is visible",
+                "evidence": {"loaded": sorted(loaded), "capability_paths": caps,
+                             "excerpt": text[-60_000:]}})
+    findings.extend(contexts)
+    return {"not_applicable": not_applicable}
+
+
+def _tool_text(row: dict) -> str:
+    return "\n".join(str(row.get(key) or "") for key in
+                     ("tool_name", "text", "calls", "output"))[:4000]
+
+
+def _document(*, scope: str, subject: str, changed: list[str], caps: list[str],
+              proofs: dict, not_applicable, items: list[dict], findings: list[dict],
+              adjudicator, now: str, transcript=None, in_context=None) -> dict:
+    adjudication: dict = {"items": len(items)}
+    verdict = "pass"
+    if findings:
+        verdict = "blocked"
+    if items:
+        request = build_request(items)
+        try:
+            result = adjudicator(request)
+        except agy_verdict.AdjudicationUnavailable as exc:
+            verdict = "adjudicator-unavailable"
+            findings.append(finding("adjudicator-unavailable",
+                                    f"{exc.code}: {exc.detail}"))
+            adjudication = {"items": len(items), "error": exc.code,
+                            "detail": exc.detail}
+        except agy_verdict.AdjudicationRefused as exc:
+            verdict = "adjudicator-unavailable"
+            findings.append(finding("adjudication-refused",
+                                    f"{exc.code}: {exc.detail}"))
+            adjudication = {"items": len(items), "error": exc.code,
+                            "detail": exc.detail}
+        else:
+            adjudication = {key: result.get(key) for key in
+                            ("key", "cache", "calls", "prompt_bytes", "verdicts")}
+            adjudication["items"] = len(items)
+            for item in items:
+                row = (result.get("verdicts") or {}).get(item["id"]) or {}
+                value = row.get("verdict")
+                if value == "FALSE":
+                    code = ("not-applicable-refuted" if item["id"] == "not-applicable"
+                            else "adversarial-refuted" if item["id"].startswith("adversarial:")
+                            else "session-skill-not-applied")
+                    findings.append(finding(code, f"{item['id']}: "
+                                                  f"{row.get('reason', '')}"))
+                    verdict = "blocked"
+                elif value == "UNDECIDED":
+                    findings.append(finding("adjudicator-undecided",
+                                            f"{item['id']}: "
+                                            f"{row.get('reason', '')}"))
+                    verdict = "blocked"
+                elif value != "TRUE":
+                    findings.append(finding("adjudicator-unreadable",
+                                            f"{item['id']} has no verdict"))
+                    verdict = "adjudicator-unavailable"
+            if verdict == "pass" and not_applicable:
+                verdict = "not-applicable"
+    elif not_applicable and not findings:
+        verdict = "not-applicable"
+
+    document = {
+        "scope": scope,
+        "subject": subject,
+        "changed_paths": changed[:400],
+        "capability_paths": caps[:200],
+        "proofs": proofs,
+        "not_applicable": not_applicable,
+        "items": [{"id": item["id"], "question": item["question"]}
+                  for item in items],
+        "adjudication": adjudication,
+        "findings": findings,
+        "verdict": verdict,
+    }
+    if transcript is not None:
+        document["transcript_messages"] = len(transcript)
+    if in_context is not None:
+        document["skills_in_context"] = sorted(set(in_context))
+    return document
+
+
+# --- scope loaders ----------------------------------------------------------
+
+def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True,
+                          text=True, timeout=60)
+
+
+def card_body(db: Path, card: str) -> tuple[str, str]:
+    uri = f"file:{Path(db)}?mode=ro"
+    try:
+        connection = sqlite3.connect(uri, uri=True)
+    except sqlite3.Error as exc:
+        raise SystemExit(f"process_watchdog: cannot open {db}: {exc}")
+    try:
+        row = connection.execute("select title, body from tasks where id=?",
+                                 (card,)).fetchone()
+        if not row:
+            raise SystemExit(f"process_watchdog: no card {card} in {db}")
+        title, body = row[0], row[1] or ""
+        comments = connection.execute(
+            "select author, body from task_comments where task_id=? order by id",
+            (card,)).fetchall()
+    finally:
+        connection.close()
+    thread = "\n\n".join(f"<!-- comment by {author} -->\n{text}"
+                         for author, text in comments)
+    return title, body + "\n\n" + thread
+
+
+def changed_from_git(root: Path, base: str) -> list[str]:
+    paths = set()
+    merge = _git(root, "merge-base", base, "HEAD")
+    if merge.returncode == 0 and merge.stdout.strip():
+        diff = _git(root, "diff", "--name-only", f"{merge.stdout.strip()}...HEAD")
+        if diff.returncode == 0:
+            paths.update(line for line in diff.stdout.splitlines() if line)
+    status = _git(root, "status", "--porcelain")
+    if status.returncode == 0:
+        for line in status.stdout.splitlines():
+            if len(line) > 3:
+                paths.add(line[3:].strip().strip('"'))
+    return sorted(paths)
+
+
+def load_pr(event_path: Path, root: Path) -> dict:
+    try:
+        event = json.loads(Path(event_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"process_watchdog: cannot read event: {exc}")
+    pr = event.get("pull_request")
+    if not event or not isinstance(pr, dict):
+        raise SystemExit("process_watchdog: the event is not a pull_request")
+    base = str((pr.get("base") or {}).get("sha") or "")
+    head = str((pr.get("head") or {}).get("sha") or "")
+    findings = []
+    now_head = _git(root, "rev-parse", "HEAD").stdout.strip()
+    # `actions/checkout` on a pull_request lands on `refs/pull/N/merge`, whose
+    # second parent is the PR head. Both checkouts are the bytes under test; any
+    # other HEAD is a proof against a tree the PR does not name.
+    second_parent = _git(root, "rev-parse", "HEAD^2").stdout.strip()
+    if not head or now_head != head and second_parent != head:
+        findings.append(finding("pr-head-mismatch",
+                                f"HEAD is {now_head[:12] or 'unknown'} (second "
+                                f"parent {second_parent[:12] or 'none'}), the PR "
+                                f"head is {head[:12] or 'unknown'}; a proof must "
+                                f"run on the bytes the PR names"))
+    dirty = _git(root, "status", "--porcelain").stdout.strip()
+    if dirty:
+        findings.append(finding("pr-tree-dirty",
+                                "the checkout carries uncommitted changes; a PR is "
+                                "bytes, not a workspace"))
+    changed = []
+    if base and head:
+        diff = _git(root, "diff", "--name-only", base, head)
+        if diff.returncode == 0:
+            changed = [line for line in diff.stdout.splitlines() if line]
+    body = str(pr.get("body") or "")
+    if not body.strip():
+        findings.append(finding("pr-body-empty",
+                                "the pull request body is empty; the proof has no "
+                                "home in the reviewed bytes"))
+    return {"subject": f"pr:{pr.get('number')}", "body": body, "changed": changed,
+            "extra": findings}
+
+
+def load_session(session: str, db: Path, transcript_path: str = "") -> list:
+    if transcript_path:
+        try:
+            data = json.loads(Path(transcript_path).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"process_watchdog: cannot read transcript: {exc}")
+        return data if isinstance(data, list) else data.get("messages") or []
+    if not Path(db).is_file():
+        raise SystemExit(f"process_watchdog: no session database at {db}")
+    uri = f"file:{Path(db)}?mode=ro"
+    connection = sqlite3.connect(uri, uri=True, timeout=30)
+    try:
+        rows = connection.execute(
+            "select role, tool_name, content, tool_calls from messages "
+            "where session_id=? order by id limit 800", (session,)).fetchall()
+    finally:
+        connection.close()
+    return [{"role": row[0], "tool_name": row[1] or "", "text": row[2] or "",
+             "calls": row[3] or ""} for row in rows]
+
+
+def auto_loaded(config: Path = DEFAULT_CONFIG) -> list[str]:
+    """`skills.auto_load` from the operator's config, read without YAML."""
+    try:
+        lines = Path(config).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    names = []
+    for index, line in enumerate(lines):
+        if re.match(r"^\s*auto_load:\s*(\[.*\])?\s*$", line):
+            inline = re.search(r"\[(.*)\]", line)
+            if inline:
+                names.extend(part.strip().strip("'\"")
+                             for part in inline.group(1).split(",") if part.strip())
+            for follow in lines[index + 1:]:
+                item = re.match(r"^\s*-\s*['\"]?([A-Za-z0-9_-]+)['\"]?\s*$", follow)
+                if not item:
+                    break
+                names.append(item.group(1))
+            break
+    return names
+
+
+# --- rendering --------------------------------------------------------------
+
+def render(document: dict, stream=sys.stdout) -> None:
+    head = document["header"]
+    print(f"process_watchdog: {document['verdict']} — {document['scope']} "
+          f"{document['subject']} — {len(document['capability_paths'])} "
+          f"capability path(s) — adjudication "
+          f"{document['adjudication'].get('cache', 'none')}"
+          f"/{document['adjudication'].get('calls', 0)} call(s)", file=stream)
+    print(f"  source {head['source']} build {head['build']} "
+          f"checked {head['content_checked_at']}", file=stream)
+    for path in document["capability_paths"]:
+        print(f"  capability: {path}", file=stream)
+    if document.get("not_applicable"):
+        print(f"  not-applicable: {document['not_applicable']}", file=stream)
+    for row in document["findings"]:
+        where = f" [{row['path']}]" if row.get("path") else ""
+        print(f"  {row['code']}{where}: {row['detail']}", file=stream)
+    for ident, row in sorted((document["adjudication"].get("verdicts") or {}).items()):
+        print(f"  agy {ident}: {row['verdict']} — {row['reason']}", file=stream)
+
+
+# --- offline proof ----------------------------------------------------------
+
+DEMO_SOURCE = """#!/usr/bin/env python3
+import argparse, hashlib, json, sys
+from pathlib import Path
+BINDINGS = {"reads": {"rows": "the fixture's rows"}, "writes": ["value"]}
+FIXTURE = Path(__file__).parent / "fixtures" / "demo.json"
+HEADER = {"source": "testing/fixtures/demo.json"@AGE@}
+
+
+def rows():
+    return json.loads(FIXTURE.read_text())["rows"]
+
+
+def answer():
+    return {"header": HEADER, "value": sum(rows()), "rows": len(rows())}
+
+
+def self_test():
+    checks = [("the answer reads the fixture", answer()["rows"] == len(rows())),
+              ("two runs agree", answer() == answer()),
+              ("a changed row moves the value", answer()["value"] == sum(rows()))]
+    failed = [name for name, ok in checks if not ok]
+    @ASSERTION@print(f"self-test: {len(checks) - len(failed)}/{len(checks)} checks passed")
+    return 0 if not failed else 2
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--replay")
+    parser.add_argument("--check-bindings", action="store_true")
+    parser.add_argument("--header", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    if args.self_test:
+        return self_test()
+    if args.replay:
+        data = json.loads(Path(args.replay).read_text())
+        ok = data.get("rows") == rows()
+        print(f"replay: {'PASS' if ok else 'FAIL'} {len(data.get('rows') or [])} row(s)")
+        return 0 if ok else 2
+    if args.check_bindings:
+        moved = hashlib.sha256(json.dumps(answer(), sort_keys=True).encode()).hexdigest()
+        print(f"check-bindings: rows move the answer ({moved[:12]})")
+        return 0
+    if args.header:
+        print(json.dumps({"header": HEADER}))
+        return 0
+    print(json.dumps(answer(), indent=1, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+"""
+
+
+def demo_tree(tmp: Path, *, bindings=True, header_age=True,
+              self_test_asserts=True, fixture_source=True) -> dict:
+    """A real capability script, so every proof check runs for real."""
+    (tmp / "testing" / "fixtures").mkdir(parents=True, exist_ok=True)
+    fixture = {"source": ("farm.csv, rows hand-checked 2026-12-05"
+                          if fixture_source else ""),
+               "rows": [3, 5, 8]}
+    (tmp / "testing" / "fixtures" / "demo.json").write_text(
+        json.dumps(fixture, indent=1), encoding="utf-8")
+    source = DEMO_SOURCE
+    source = source.replace(
+        "@AGE@", ',\n          "generated_at": "2026-12-05T00:00:00+00:00",'
+        '\n          "content_checked_at": "2026-12-05T00:00:00+00:00"'
+        if header_age else "")
+    source = source.replace(
+        "@ASSERTION@", "" if self_test_asserts
+        else "print('self-test: ok'); return 0\n    ")
+    if not bindings:
+        source = source.replace('BINDINGS = ', 'NOT_BINDINGS = ')
+    script = tmp / "testing" / "demo.py"
+    script.write_text(source, encoding="utf-8")
+    return {"root": tmp, "changed": ["testing/demo.py"],
+            "script": "testing/demo.py"}
+
+
+def deterministic_block(script="testing/demo.py") -> str:
+    return f"""Skill-use: deterministic-answers
+Script: {script}
+Self-test: python3 {script} --self-test
+Replay: python3 {script} --replay testing/fixtures/demo.json
+Fixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv
+Bindings: python3 {script} --check-bindings
+Header: python3 {script} --header
+"""
+
+
+ADVERSARIAL_BLOCK = """Skill-use: adversarial
+Attack: replay one verdict under an item id the caller did not ask for
+Attack command: python3 testing/demo.py --replay testing/fixtures/demo.json
+Attack output: exit 0, "replay: PASS 3 row(s)" — but the second id was never a row
+Forced change: the cache key now hashes the item id, so a replayed id misses
+"""
+
+
+class FakeAdjudicator:
+    """Recorded rulings plus the requests it was handed. No quota."""
+
+    def __init__(self, replies=None, fail: str = ""):
+        self.replies = replies or {}
+        self.fail = fail
+        self.requests = []
+
+    def __call__(self, request):
+        self.requests.append(request)
+        if self.fail:
+            raise agy_verdict.AdjudicationUnavailable(self.fail, "planted")
+        ids = [item["id"] for item in request["items"]]
+        verdicts = {}
+        for ident in ids:
+            value = self.replies.get(ident, self.replies.get("*", "TRUE"))
+            verdicts[ident] = {"verdict": value, "reason": f"planted {value}"}
+        return {"key": agy_verdict.request_key(request), "cache": "miss",
+                "calls": 1, "prompt_bytes": 1, "verdicts": verdicts}
+
+
+def _assess_fixture(body: str, changed: list[str], root: Path, adjudicator,
+                    scope: str = "card", transcript=None, in_context=None) -> dict:
+    return assess(scope=scope, subject="fixture", body=body, changed=changed,
+                  root=root, adjudicator=adjudicator,
+                  transcript=transcript, in_context=in_context,
+                  now="2026-12-05T23:59:00+00:00")
+
+
+def self_test(quiet: bool = False) -> int:
+    checks = []
+
+    def check(name, condition, detail=""):
+        checks.append((name, bool(condition), detail))
+
+    tmp = Path(tempfile.mkdtemp(prefix="watchdog-selftest-"))
+    try:
+        tree = demo_tree(tmp)
+        both = deterministic_block() + "\n" + ADVERSARIAL_BLOCK
+        fake = FakeAdjudicator()
+        document = _assess_fixture(both, tree["changed"], tree["root"], fake)
+        check("a card that used both skills passes",
+              document["verdict"] == "pass" and not document["findings"],
+              json.dumps(document["findings"]))
+        check("both items went to agy in one batched call",
+              len(fake.requests) == 1 and len(fake.requests[0]["items"]) == 1)
+
+        runner = agy_verdict.FakeRunner(
+            "ITEM adversarial:"
+            + sha256_text(json.dumps(parse_body(ADVERSARIAL_BLOCK)["adversarial"][0],
+                                     sort_keys=True))[:12]
+            + "\nVERDICT: TRUE\nREASON: planted")
+        cache = Path(tempfile.mkdtemp(prefix="watchdog-cache-"))
+        first = _assess_fixture(both, tree["changed"], tree["root"],
+                                Adjudicator(cache, runner=runner))
+        second = _assess_fixture(both, tree["changed"], tree["root"],
+                                 Adjudicator(cache, runner=runner))
+        check("an unchanged artifact re-checked costs zero agy calls",
+              first["verdict"] == "pass"
+              and second["verdict"] == "pass"
+              and second["adjudication"]["calls"] == 0
+              and runner.calls == 1,
+              json.dumps(second["adjudication"]))
+
+        neither = "Lane: implementation\n\nI edited the script.\n"
+        fake = FakeAdjudicator()
+        document = _assess_fixture(neither, tree["changed"], tree["root"], fake)
+        check("a card that used neither skill blocks",
+              document["verdict"] == "blocked"
+              and "missing-deterministic-proof" in codes(document["findings"])
+              and "missing-adversarial-proof" in codes(document["findings"]),
+              json.dumps(codes(document["findings"])))
+        check("a blocked card spends no adjudication",
+              document["adjudication"].get("calls", 0) == 0 and not fake.requests)
+
+        def mutant(name, expect, **options):
+            folder = Path(tempfile.mkdtemp(prefix=f"watchdog-{name}-"))
+            demo_tree(folder, **options)
+            doc = _assess_fixture(deterministic_block() + "\n" + ADVERSARIAL_BLOCK,
+                                  ["testing/demo.py"], folder, FakeAdjudicator())
+            check(name, expect in codes(doc["findings"]),
+                  json.dumps(codes(doc["findings"])))
+
+        mutant("a silent self-test asserts nothing",
+               "deterministic-self-test-asserts-nothing", self_test_asserts=False)
+        mutant("a script without BINDINGS is refused",
+               "deterministic-no-bindings", bindings=False)
+        mutant("a header without an age is refused",
+               "deterministic-header-no-age", header_age=False)
+        mutant("a replay fixture with no source is refused",
+               "deterministic-replay-fixture-names-no-source", fixture_source=False)
+
+        no_self = deterministic_block().replace(
+            "Self-test: python3 testing/demo.py --self-test", "Self-test: ")
+        doc = _assess_fixture(no_self + "\n" + ADVERSARIAL_BLOCK,
+                              ["testing/demo.py"], tree["root"], FakeAdjudicator())
+        check("a missing --self-test line blocks",
+              "deterministic-missing-self-test" in codes(doc["findings"]))
+
+        no_output = ADVERSARIAL_BLOCK.replace(
+            "Attack output: exit 0, \"replay: PASS 3 row(s)\" — but the second id "
+            "was never a row", "Attack output: n/a")
+        doc = _assess_fixture(deterministic_block() + "\n" + no_output,
+                              ["testing/demo.py"], tree["root"], FakeAdjudicator())
+        check("an attack without observed output blocks",
+              "adversarial-attack-output-empty" in codes(doc["findings"]))
+        doc = _assess_fixture(deterministic_block(), ["testing/demo.py"],
+                              tree["root"], FakeAdjudicator())
+        check("a proof with no attack blocks",
+              "missing-adversarial-proof" in codes(doc["findings"]))
+
+        doc = _assess_fixture(both, ["testing/demo.py"], tree["root"],
+                              FakeAdjudicator({"*": "FALSE"}))
+        check("an agy FALSE blocks the adversarial proof",
+              doc["verdict"] == "blocked"
+              and "adversarial-refuted" in codes(doc["findings"]))
+        doc = _assess_fixture(both, ["testing/demo.py"], tree["root"],
+                              FakeAdjudicator({"*": "UNDECIDED"}))
+        check("an UNDECIDED ruling never reads as a pass",
+              doc["verdict"] == "blocked"
+              and "adjudicator-undecided" in codes(doc["findings"]))
+        for code in ("no-cli", "timeout", "cli-failed", "bad-envelope"):
+            doc = _assess_fixture(both, ["testing/demo.py"], tree["root"],
+                                 FakeAdjudicator(fail=code))
+            check(f"an unreachable adjudicator ({code}) never reads as a pass",
+                  doc["verdict"] == "adjudicator-unavailable"
+                  and "adjudicator-unavailable" in codes(doc["findings"]))
+
+        na = ("Skill-use: not-applicable — docs-only: two paragraphs in "
+              "docs/qa/process, no script touched\n")
+        fake = FakeAdjudicator()
+        doc = _assess_fixture(na, ["docs/qa/process/SKILL-USE.md"],
+                              tree["root"], fake)
+        check("a card touching no capability records not-applicable and passes",
+              doc["verdict"] == "not-applicable"
+              and doc["not_applicable"].startswith("docs-only")
+              and not fake.requests)
+        short = "Skill-use: not-applicable — n/a\n"
+        doc = _assess_fixture(short, ["docs/qa/process/SKILL-USE.md"],
+                              tree["root"], FakeAdjudicator())
+        check("a not-applicable claim without a real reason blocks",
+              "not-applicable-without-reason" in codes(doc["findings"]))
+        doc = _assess_fixture(na, ["testing/demo.py"], tree["root"],
+                              FakeAdjudicator({"*": "TRUE"}))
+        check("a not-applicable claim over a capability path is adjudicated",
+              doc["verdict"] == "pass"
+              and doc["adjudication"]["items"] == 1)
+        doc = _assess_fixture(na, ["testing/demo.py"], tree["root"],
+                              FakeAdjudicator({"*": "FALSE"}))
+        check("an agy-refuted not-applicable blocks",
+              doc["verdict"] == "blocked"
+              and "not-applicable-refuted" in codes(doc["findings"]))
+
+        doc = _assess_fixture("Plan: add a cache key\n", ["docs/qa/process.md"],
+                              tree["root"], FakeAdjudicator())
+        check("a stated plan requires an attack",
+              "missing-adversarial-proof" in codes(doc["findings"]))
+
+        unapplied = [
+            {"role": "assistant", "tool_name": "",
+             "calls": '{"name": "skill_view", "arguments": '
+                      '{"name": "deterministic-answers"}}'},
+            {"role": "assistant", "tool_name": "write_file",
+             "text": '{"path": "testing/demo.py", "content": "..."}'},
+            {"role": "assistant", "tool_name": "terminal",
+             "text": '{"command": "python3 testing/demo.py --json"}'},
+        ]
+        applied = [dict(row) for row in unapplied]
+        applied[-1] = {"role": "assistant", "tool_name": "terminal",
+                       "text": '{"command": "python3 testing/demo.py --self-test"}'}
+        doc = _assess_fixture("", [], tree["root"], FakeAdjudicator({"*": "TRUE"}),
+                              scope="session", transcript=unapplied,
+                              in_context=["deterministic-answers"])
+        check("a session that loaded the skill and changed a capability is adjudicated",
+              doc["adjudication"]["items"] == 1 and doc["verdict"] == "pass",
+              json.dumps(doc))
+        doc = _assess_fixture("", [], tree["root"], FakeAdjudicator({"*": "FALSE"}),
+                              scope="session", transcript=unapplied,
+                              in_context=["deterministic-answers"])
+        check("a session that never applied the skill blocks",
+              doc["verdict"] == "blocked"
+              and "session-skill-not-applied" in codes(doc["findings"]))
+        silent = [{"role": "user", "text": "thanks"}]
+        fake = FakeAdjudicator()
+        doc = _assess_fixture("", [], tree["root"], fake, scope="session",
+                              transcript=silent, in_context=["deterministic-answers"])
+        check("a session that changed nothing records not-applicable",
+              doc["verdict"] == "not-applicable" and not fake.requests)
+        doc = _assess_fixture("", [], tree["root"], FakeAdjudicator(),
+                              scope="session", transcript=applied,
+                              in_context=["deterministic-answers"])
+        check("a session with applied commands is not sent to agy",
+              doc["adjudication"]["items"] == 0, json.dumps(doc["adjudication"]))
+
+        pr_root = Path(tempfile.mkdtemp(prefix="watchdog-pr-"))
+        subprocess.run(["git", "init", "-q"], cwd=pr_root, check=False)
+        subprocess.run(["git", "config", "user.email", "canary@example.invalid"],
+                       cwd=pr_root, check=False)
+        subprocess.run(["git", "config", "user.name", "canary"], cwd=pr_root,
+                       check=False)
+        (pr_root / "docs").mkdir()
+        (pr_root / "docs" / "x.md").write_text("one\n", encoding="utf-8")
+        subprocess.run(["git", "add", "."], cwd=pr_root, check=False)
+        subprocess.run(["git", "commit", "-qm", "one"], cwd=pr_root, check=False)
+        head = _git(pr_root, "rev-parse", "HEAD").stdout.strip()
+        base = _git(pr_root, "rev-parse", "HEAD~0").stdout.strip()
+        event = {"pull_request": {"number": 1, "body":
+                                  "Skill-use: not-applicable — docs-only: one line\n",
+                                  "base": {"sha": head}, "head": {"sha": head}}}
+        event_path = Path(tempfile.mkdtemp(prefix="watchdog-event-")) / "event.json"
+        event_path.write_text(json.dumps(event), encoding="utf-8")
+        pr = load_pr(event_path, pr_root)
+        check("a clean PR with a not-applicable body loads",
+              not pr["extra"] and pr["subject"] == "pr:1",
+              json.dumps(pr["extra"]))
+        (pr_root / "docs" / "x.md").write_text("two\n", encoding="utf-8")
+        pr = load_pr(event_path, pr_root)
+        check("a dirty PR checkout is refused",
+              "pr-tree-dirty" in codes(pr["extra"]))
+        (pr_root / "docs" / "x.md").write_text("one\n", encoding="utf-8")
+        bad_event = dict(event)
+        bad_event["pull_request"] = dict(event["pull_request"],
+                                          head={"sha": "0" * 40})
+        event_path.write_text(json.dumps(bad_event), encoding="utf-8")
+        pr = load_pr(event_path, pr_root)
+        check("a PR proof not run on its head sha is refused",
+              "pr-head-mismatch" in codes(pr["extra"]))
+        empty = dict(event)
+        empty["pull_request"] = dict(event["pull_request"], body="")
+        event_path.write_text(json.dumps(empty), encoding="utf-8")
+        pr = load_pr(event_path, pr_root)
+        check("a PR with an empty body is refused",
+              "pr-body-empty" in codes(pr["extra"]))
+
+        # `actions/checkout` on a pull_request lands on refs/pull/N/merge, whose
+        # second parent is the PR head. That checkout is the bytes CI tests, so
+        # it must be accepted, not refused as a mismatch.
+        (pr_root / "docs" / "x.md").write_text("two\n", encoding="utf-8")
+        subprocess.run(["git", "commit", "-qam", "two"], cwd=pr_root, check=False)
+        head2 = _git(pr_root, "rev-parse", "HEAD").stdout.strip()
+        subprocess.run(["git", "checkout", "-q", "-b", "pr-base", base],
+                       cwd=pr_root, check=False)
+        subprocess.run(["git", "merge", "-q", "--no-ff", "-m", "merge", head2],
+                       cwd=pr_root, check=False)
+        event_path.write_text(json.dumps({"pull_request": {
+            "number": 2, "body": "Skill-use: not-applicable — docs-only: one line\n",
+            "base": {"sha": base}, "head": {"sha": head2}}}), encoding="utf-8")
+        pr = load_pr(event_path, pr_root)
+        check("a pull_request merge checkout is accepted as the PR bytes",
+              not pr["extra"], json.dumps(pr["extra"]))
+
+        # Drive `main()`, not the helper: a canary that calls `content_age()`
+        # directly stays green when the wiring is swapped back to the clock,
+        # which is exactly the defect it is meant to catch (found by planting it).
+        stamped = Path(tempfile.mkdtemp(prefix="watchdog-age-"))
+        demo_tree(stamped)
+        planted = 1796520000.0
+        os.utime(stamped / "testing" / "demo.py", (planted, planted))
+        na_body = Path(tempfile.mkdtemp(prefix="watchdog-age-body-")) / "body.md"
+        na_body.write_text("Skill-use: not-applicable — docs-only: no script here\n",
+                           encoding="utf-8")
+        captured = StringIO()
+        with redirect_stdout(captured), redirect_stderr(captured):
+            exit_code = main(["--scope", "card", "--body-file", str(na_body),
+                              "--changed", "testing/demo.py", "--root", str(stamped),
+                              "--dry-run", "--json"])
+        document = json.loads(captured.getvalue())
+        aged = document["header"]["content_checked_at"]
+        check("main reports the artifact's mtime, not the clock",
+              exit_code == 3 and aged == datetime.fromtimestamp(
+                  planted, timezone.utc).isoformat(timespec="seconds"), aged)
+
+        generated = demo_tree(Path(tempfile.mkdtemp(prefix="watchdog-binding-")))
+        one = _assess_fixture(deterministic_block() + "\n" + ADVERSARIAL_BLOCK,
+                              generated["changed"], generated["root"],
+                              FakeAdjudicator())
+        two = _assess_fixture(deterministic_block() + "\n" + ADVERSARIAL_BLOCK.replace(
+            "the cache key now hashes", "the cache key now salts"),
+            generated["changed"], generated["root"], FakeAdjudicator())
+        check("a changed attack moves the adjudication request",
+              one["adjudication"]["key"] != two["adjudication"]["key"])
+        three = _assess_fixture(deterministic_block() + "\n" + ADVERSARIAL_BLOCK,
+                               ["docs/only.md"], generated["root"],
+                               FakeAdjudicator())
+        check("a changed path list moves the capability set",
+              three["capability_paths"] != one["capability_paths"])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    failed = [(name, detail) for name, ok, detail in checks if not ok]
+    if not quiet:
+        for name, ok, detail in checks:
+            print(f"{'PASS' if ok else 'FAIL'} {name}"
+                  + (f" ({detail})" if detail and not ok else ""))
+        print(f"\nself-test: {len(checks) - len(failed)}/{len(checks)} checks passed")
+    return 0 if not failed else 2
+
+
+def replay(path: Path) -> int:
+    """Recorded bodies and rulings, replayed. The fixture names its source."""
+    try:
+        document = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"cannot read {path}: {exc}", file=sys.stderr)
+        return 1
+    if not str(document.get("source") or "").strip():
+        print(f"replay: {path.name} names no source for its cases", file=sys.stderr)
+        return 1
+    failures = 0
+    for case in document.get("cases") or []:
+        root = Path(tempfile.mkdtemp(prefix="watchdog-replay-"))
+        demo_tree(root)
+        replies = case.get("replies") or {}
+        got = _assess_fixture(case.get("body") or "", case.get("changed") or [],
+                              root, FakeAdjudicator(replies),
+                              scope=case.get("scope", "card"),
+                              transcript=case.get("transcript"),
+                              in_context=case.get("in_context"))
+        expected = case.get("expect") or {}
+        ok = (got["verdict"] == expected.get("verdict")
+              and codes(got["findings"]) == sorted(expected.get("codes") or []))
+        failures += 0 if ok else 1
+        print(f"{'PASS' if ok else 'FAIL'} replay {case.get('name')}: "
+              f"{got['verdict']} {codes(got['findings'])}")
+        shutil.rmtree(root, ignore_errors=True)
+    if failures:
+        return 2
+    print(f"replay: {len(document.get('cases') or [])} case(s) from {Path(path).name}")
+    return 0
+
+
+def check_bindings() -> int:
+    """Every declared varying read must move the document."""
+    root = Path(tempfile.mkdtemp(prefix="watchdog-bindings-"))
+    failures = 0
+    try:
+        demo_tree(root)
+        body = deterministic_block() + "\n" + ADVERSARIAL_BLOCK
+        one = _assess_fixture(body, ["testing/demo.py"], root, FakeAdjudicator())
+        two = _assess_fixture(body.replace("hashes", "salts"), ["testing/demo.py"],
+                              root, FakeAdjudicator())
+        moved = one["adjudication"]["key"] != two["adjudication"]["key"]
+        failures += 0 if moved else 1
+        print(f"{'PASS' if moved else 'FAIL'} binding body: "
+              f"{'moves the request key' if moved else 'is hard-coded'}")
+        three = _assess_fixture(body, ["docs/only.md"], root, FakeAdjudicator())
+        moved = (three["capability_paths"], three["verdict"]) != (
+            one["capability_paths"], one["verdict"])
+        failures += 0 if moved else 1
+        print(f"{'PASS' if moved else 'FAIL'} binding changed: "
+              f"{'moves the capability set' if moved else 'is hard-coded'}")
+        cache = Path(tempfile.mkdtemp(prefix="watchdog-bindings-cache-"))
+        runner = agy_verdict.FakeRunner(
+            "ITEM adversarial:" + sha256_text(json.dumps(
+                parse_body(body)["adversarial"][0], sort_keys=True))[:12]
+            + "\nVERDICT: TRUE\nREASON: planted")
+        a = _assess_fixture(body, ["testing/demo.py"], root, Adjudicator(cache, runner=runner))
+        b = _assess_fixture(body, ["testing/demo.py"], root, Adjudicator(cache, runner=runner))
+        moved = a["adjudication"]["calls"] == 1 and b["adjudication"]["calls"] == 0
+        failures += 0 if moved else 1
+        print(f"{'PASS' if moved else 'FAIL'} binding verdicts: "
+              f"{'the cache moves with the bundle' if moved else 'is hard-coded'}")
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+    print(f"{'PASS' if not failures else 'FAIL'} bindings: 3 read(s)")
+    return 0 if not failures else 2
+
+
+# --- CLI --------------------------------------------------------------------
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Refuse promotion unless the skills in context were used.")
+    parser.add_argument("--scope", choices=("card", "pr", "session"))
+    parser.add_argument("--card", help="kanban card id (card scope)")
+    parser.add_argument("--body-file", help="a card or PR body from disk (card scope)")
+    parser.add_argument("--changed", help="comma-separated paths, with --body-file")
+    parser.add_argument("--db", default=os.environ.get("HERMES_KANBAN_DB")
+                        or str(Path.home() / ".hermes" / "kanban" / "boards"
+                               / os.environ.get("HERMES_KANBAN_BOARD", "notthott")
+                               / "kanban.db"))
+    parser.add_argument("--base", default="origin/main",
+                        help="the ref a card diff is taken against")
+    parser.add_argument("--event", help="the GitHub event JSON (pr scope)")
+    parser.add_argument("--session", help="the session id (session scope)")
+    parser.add_argument("--transcript", help="a transcript JSON, instead of the db")
+    parser.add_argument("--state-db", default=str(DEFAULT_STATE_DB))
+    parser.add_argument("--config", default=str(DEFAULT_CONFIG))
+    parser.add_argument("--root", default=str(ROOT))
+    parser.add_argument("--cache", default=str(agy_verdict.DEFAULT_CACHE))
+    parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
+    parser.add_argument("--model", default=agy_verdict.MODEL)
+    parser.add_argument("--dry-run", action="store_true",
+                        help="evaluate and print; a needed adjudication exits 3")
+    parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--replay", help="replay recorded cases from this fixture")
+    parser.add_argument("--check-bindings", action="store_true")
+    parser.add_argument("--header", action="store_true",
+                        help="print the provenance header and exit")
+    parser.add_argument("--json", action="store_true")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    now = utc_now()
+    if args.self_test:
+        return self_test()
+    if args.replay:
+        return replay(Path(args.replay))
+    if args.check_bindings:
+        return check_bindings()
+    if args.header:
+        print(json.dumps(header_document(now), indent=1, sort_keys=True))
+        return 0
+    if not args.scope:
+        print("process_watchdog: --scope is required", file=sys.stderr)
+        return 2
+
+    root = Path(args.root).resolve()
+    adjudicator = Adjudicator(args.cache, at=now, timeout=args.timeout,
+                              dry_run=args.dry_run)
+
+    if args.scope == "card":
+        if args.body_file:
+            body = Path(args.body_file).read_text(encoding="utf-8")
+            subject = Path(args.body_file).stem
+            changed = [part.strip() for part in (args.changed or "").split(",")
+                       if part.strip()]
+            extra = []
+        elif args.card:
+            title, body = card_body(Path(args.db), args.card)
+            subject = f"{args.card} {title}"
+            changed = changed_from_git(root, args.base)
+            extra = []
+        else:
+            print("process_watchdog: card scope needs --card or --body-file",
+                  file=sys.stderr)
+            return 2
+        document = assess(scope="card", subject=subject, body=body, changed=changed,
+                          root=root, adjudicator=adjudicator, timeout=args.timeout,
+                          now=now, extra_findings=extra)
+        checked = content_age(root, changed)
+    elif args.scope == "pr":
+        if not args.event:
+            print("process_watchdog: pr scope needs --event", file=sys.stderr)
+            return 2
+        loaded = load_pr(Path(args.event), root)
+        document = assess(scope="pr", subject=loaded["subject"], body=loaded["body"],
+                          changed=loaded["changed"], root=root,
+                          adjudicator=adjudicator, timeout=args.timeout, now=now,
+                          extra_findings=loaded["extra"])
+        checked = content_age(root, loaded["changed"])
+    else:
+        if not (args.session or args.transcript):
+            print("process_watchdog: session scope needs --session or --transcript",
+                  file=sys.stderr)
+            return 2
+        transcript = load_session(args.session or "", Path(args.state_db),
+                                  args.transcript or "")
+        loaded = auto_loaded(Path(args.config))
+        problems = []
+        if not loaded:
+            problems.append(finding(
+                "auto-load-unreadable",
+                f"no skills.auto_load list at {args.config}; a session whose "
+                f"context cannot be read is not a pass"))
+        document = assess(scope="session", subject=f"session:{args.session or args.transcript}",
+                          body="", changed=[], root=root, adjudicator=adjudicator,
+                          now=now, transcript=transcript, in_context=loaded,
+                          context_problems=problems)
+        checked = ""
+    document["header"] = header_document(now, checked)["header"]
+    if args.json:
+        print(json.dumps({"header": document.pop("header"), **document},
+                         indent=1, sort_keys=True))
+    else:
+        render(document)
+    return {"pass": 0, "not-applicable": 0, "blocked": 1,
+            "adjudicator-unavailable": 3}.get(document["verdict"], 2)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

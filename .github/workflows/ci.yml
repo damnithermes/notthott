@@ -42,7 +42,12 @@ jobs:
     # No GitHub ceiling applies here, and a hung job would hold the only worker.
     timeout-minutes: 30
     steps:
+      # Full history: the process-watchdog PR step diffs the event's base..head
+      # and has to see the pull request's second parent. A depth-1 checkout
+      # holds only the merge commit, which would read as a head mismatch.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # No setup-python here: that action has no 3.12 build for Ubuntu 26.10 and
       # refuses before it checks anything else. The runner is the development
@@ -52,6 +57,29 @@ jobs:
         run: |
           command -v python3 >/dev/null || { echo "python3 missing on this runner"; exit 1; }
           python3 -V
+
+      - name: Loop watchdog self-test (every planted silence must be named)
+        run: python testing/loop_watchdog.py --self-test
+
+      # A skill that is loaded and never applied looks exactly like one whose
+      # work landed, in prose. The self-test plants every failure this gate can
+      # name; the replay fixes the expectations to hand-written cases, never to
+      # this tool's own output (the fixture says where its cases came from).
+      - name: Process watchdog self-test (planted skill-use failures must be named)
+        run: |
+          python testing/agy_verdict.py --self-test
+          python testing/agy_verdict.py --replay testing/fixtures/process-watchdog/verdict-replay.json
+          python testing/process_watchdog.py --self-test
+          python testing/process_watchdog.py --replay testing/fixtures/process-watchdog/replay.json
+
+      # Promotion is the merge, so the pull request is where the proof has to
+      # exist. Skipped on a push to main: that commit was gated by the
+      # pull_request run the ruleset requires, and the event carries no PR body.
+      # Deliberately fail-closed — an unreachable adjudicator exits 3 and this
+      # job goes red. The consequence is named in docs/qa/process/SKILL-USE.md.
+      - name: Process watchdog — the pull request proves the skills were used
+        if: github.event_name == 'pull_request'
+        run: python testing/process_watchdog.py --scope pr --event "$GITHUB_EVENT_PATH"
 
       - name: Importer mutation suite
         run: |
