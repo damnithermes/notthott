@@ -203,6 +203,17 @@ jobs:
           python testing/torture_probe.py --self-test
           python testing/torture_probe.py --verify
 
+      # The autonomy permit set. A permit may auto-merge only when its fix is a
+      # function of its finding; the self-test plants the red/fix/green cycle,
+      # an over-cap fix, a judge-file allowlist and a not-deterministic permit,
+      # and requires each refusal. `--check-permits` then validates every
+      # committed permit, including the live three-check names.
+      - name: "Autonomy: permits prove the four conditions"
+        run: |
+          python testing/autonomy_permit.py --self-test
+          python testing/autonomy_permit.py --check-permits
+          python testing/autonomy_permit.py --check-live
+
       # The census is the enforcement half, not a gate: it files one issue per
       # fingerprint, closes after two consecutive healthy runs, and creates at
       # most three cards a day. It blocks nothing, so CI runs only its canaries

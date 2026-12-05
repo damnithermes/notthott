@@ -1,0 +1,52 @@
+{
+  "class": "crlf-in-generated-artifact",
+  "status": "B",
+  "finding_key": "crlf-in-generated-artifact:<path>",
+  "detector": "python3 testing/autonomy_permit.py --detect crlf-in-generated-artifact --json  (wraps testing/portability.py's own CRLF check)",
+  "fixer": "python3 testing/autonomy_permit.py --fix crlf-in-generated-artifact  (byte rewrite of the named file; exists, but not enrolled for auto-merge)",
+  "gate": "testing/portability.py (a required check) and the detector; red-before and green-after were captured",
+  "proof": {
+    "red_before": {
+      "command": "python3 testing/portability.py",
+      "exit_code": 1,
+      "output": "FAIL - 1 portability violation(s)\\n  wow-leveling/out/t687-proof/plan.md: CRLF line endings"
+    },
+    "green_after": {
+      "command": "python3 testing/portability.py",
+      "exit_code": 0,
+      "output": "PASS - no literal home paths, no CRLF artifacts, no cross-module router/ reaches"
+    },
+    "captured_at": "2026-12-05T21:16:23+00:00",
+    "commit": "d4f8187",
+    "note": "the defect was planted in a scratch copy under wow-leveling/out/t687-proof/; the fixer changed only line endings (od -c showed \\n only)"
+  },
+  "auto_merge": false,
+  "missing_condition": "owner-free revert: reverting the fix restores the CRLF, so testing/portability.py goes red and the revert PR cannot pass the three required checks",
+  "rate_limit": {
+    "merges_per_hour": 0,
+    "window": "1h",
+    "counter": "not applicable: the class does not merge unattended"
+  },
+  "blast_radius": {
+    "files": "exactly the files the detector named, under */out/* or */tests/golden/*",
+    "max_findings_per_run": 5,
+    "forbidden": "ci.yml, merge_pr.py, the ruleset, AGENTS.md, wow-site/absence.py"
+  },
+  "revert": {
+    "command": "not available through the ruleset: git revert restores the CRLF and re-reds portability (static)",
+    "owner_free": false
+  },
+  "owner_gate": "a human decides the rollback: delete the generated artifact and card the generator, or accept the red and bypass with the owner",
+  "enrolled_by": "default (Hermes agent), card t_e687eab6",
+  "enrolled_at": "2026-12-05T21:29:00+00:00",
+  "agy": {
+    "ruling": "not deterministic",
+    "objection": "The REVERT step breaks condition (4) because reverting <merge-sha> restores the CRLF line endings that make testing/portability.py exit 1, causing the revert PR to fail the canonical gate so testing/merge_pr.py cannot merge it unattended (and git revert --no-edit <merge-sha> also fails without -m 1 if <merge-sha> is a merge commit).",
+    "rebuttal": "Accepted. The objection is exact: a class whose defect is a required check's finding cannot be un-fixed through a ruleset that requires that check green. The fixer is a function and the gate is real, but condition (4) is not met, so this class stays on a card. Enrolable when the revert removes the generated artifact (green) and cards the generator, or when the detector is a loop-owned check rather than a required one; both are owner decisions about what main may lose during a rollback. Squash merges are single-parent, so -m 1 does not apply here, but the red gate does.",
+    "submitted_at": "2026-12-05T21:20:00+00:00",
+    "context": "agy -p --mode plan, fresh context, no session history"
+  },
+  "allowed_paths": [],
+  "max_findings": 0,
+  "card": "stays on a card; the objection above is the enrolment condition"
+}

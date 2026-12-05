@@ -1,0 +1,41 @@
+{
+  "class": "stale-ruleset-clause",
+  "status": "B",
+  "finding_key": "stale-ruleset-clause:<path>:<line>",
+  "detector": "python3 testing/autonomy_permit.py --detect stale-ruleset-clause --json  (exit 1 with any finding)",
+  "fixer": "none for unattended use; the splice fixer exists in testing/autonomy_permit.py for a human-run card, but agy refused it as a merge class",
+  "gate": "none can prove the fixed sentence is true: the detector only proves the false phrase is gone, and the surrounding prose is free-form",
+  "proof": {
+    "note": "no captured red-before/green-after pair is offered for auto-merge: the class was refused at enrolment, so its proof is the objection, not a gate",
+    "evidence": "the clause existed at 655c1b2 (testing/card_contract.py:74) and was fixed by the human change d4f8187 (PR #119); the broad detector is 0 findings on main now"
+  },
+  "auto_merge": false,
+  "missing_condition": "a gate that proves the resulting comment is true, not merely that the stale phrase is absent",
+  "rate_limit": {
+    "merges_per_hour": 0,
+    "window": "1h",
+    "counter": "not applicable: the class does not merge unattended"
+  },
+  "blast_radius": {
+    "files": "testing/*.py comments only, if a human runs the splice fixer",
+    "max_findings_per_run": 5,
+    "forbidden": "ci.yml, merge_pr.py, the ruleset, AGENTS.md, wow-site/absence.py"
+  },
+  "revert": {
+    "command": "not applicable: no unattended merge",
+    "owner_free": false
+  },
+  "owner_gate": "a human reads the rewritten comment; the class stays on a card",
+  "enrolled_by": "default (Hermes agent), card t_e687eab6",
+  "enrolled_at": "2026-12-05T21:29:00+00:00",
+  "agy": {
+    "ruling": "not deterministic",
+    "objection": "FIXER is the weakest step because splicing a constant affirmative sentence over a matched span inside free-form comment prose ignores surrounding clauses and continuation lines, which can produce ungrammatical or self-contradictory comments that the detector-only GATE still passes merely because the old phrase is gone.",
+    "rebuttal": "Accepted. The objection is why this class stays on a card and why the enrolled form is stale-ruleset-paragraph: a whole frozen block replaced by a whole frozen block, with the canonical text present asserted after the write. This class remains the broad detector that cards variants the frozen-block class must not touch. Enrolable when a gate parses each comment's claims against the live ci.yml (every check a comment names must exist) and the fixer replaces the whole comment, not a span.",
+    "submitted_at": "2026-12-05T21:18:00+00:00",
+    "context": "agy -p --mode plan, fresh context, no session history"
+  },
+  "allowed_paths": [],
+  "max_findings": 0,
+  "card": "stays on a card; the objection above is the enrolment condition"
+}
