@@ -52,6 +52,13 @@ What this refuses:
                      the exporter's resolved/unresolved counts add up
   unknown-source-kind an unlisted source kind is named on the page instead of
                      a false "no source recorded" notice
+  absence-contract   a fact column names its absence and an optional detail
+                     keeps its blank: the damage cell prints the one recorded
+                     end instead of "0 - 1 Damage", a drop with no Type, a
+                     reward with no Effect and an item card whose subclass is
+                     blank carry their pinned placeholders (the last names the
+                     type and never the row's class), and the page and the CLI
+                     print one absence phrase for the missing effect
   quest-detail       /quest/{id} states objectives, rewards, the XP and
                      reputation the read model pays, the client's description,
                      completion text, provided items and quest flags, the items
@@ -82,11 +89,18 @@ What this refuses:
                      carry none, and the hover fragment carries the availability
                      chip and no source line
   availability-badge the item card answers where it can be got before the click:
-                     vendor and drop counts (868), quest only (19019), no known
-                     source (11726), a synthesized world-drop aggregate named as
+                     vendor and drop counts (868), quest only (19019), an empty
+                     index (11726), a synthesized world-drop aggregate named as
                      an aggregate, a duplicate source counted once, the drop
                      rate worded "up to" and attributed to the server table,
                      and the same chip in the hover card
+  availability-honesty a page never says "no known source": the chip on an item
+                     with zero `item_sources` rows reads the pinned sentence
+                     ("source not recorded in this build"), the renderer holds
+                     the same sentence once, the old string appears nowhere on
+                     the page or its hover card, the page never carries both it
+                     and "Source is unverified", and an aggregate-only item
+                     keeps its own chip and notice unchanged
   receipt-line       the footer receipt is the committed projection, not a
                      hand-written mapping: receipts.py --check matches both
                      tables, every shipped page's receipt carries its entry
@@ -228,6 +242,13 @@ What this refuses:
                      only channel, so a shared one is a false claim
   imports            wow-site imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
+  mapping-coverage   every fixed map a renderer looks a datum up in covers the
+                     pinned build's values, or a declared exemption proves the
+                     row is never drawn and the renderer still excludes it: an
+                     uncovered quality on a named row, a client `$X…;` token
+                     stripped to its argument, a ledger table or roadmap state
+                     with no name, and an exemption whose count moved each turn
+                     it red
   unavailable        a missing read model is a 503, not a traceback
   doc-canary-count   the docs that document these two gates — the three
                      wow-site docs and capability_gate's own docstring — quote
@@ -252,6 +273,7 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
+import io
 import json
 import os
 import re
@@ -265,7 +287,7 @@ import time
 import traceback
 import urllib.error
 import urllib.request
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 from html import escape as escape_text, unescape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -295,6 +317,9 @@ ORDERING_ITEM = 4242
 # builder loses. Its rows live in the read model's overlay, from a pinned
 # dataset, so they are drawn only when the overlay is read.
 QUEST_ONLY_ITEM = 20028
+# The fixture item with zero `item_sources` rows and no overlay row: the shape
+# 11,690 live item pages had, where the chip used to call the item sourceless.
+ZERO_ROW_ITEM = 11726
 # The provenance the fixture overlay rows carry: the page must print it, and a
 # row whose provenance could not be printed would not be in the table at all.
 OVERLAY_SHA256 = hashlib.sha256(b"chat fixture item_source").hexdigest()
@@ -364,9 +389,9 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "roadmap-page",
                     "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
-                 "lua", "leveling", "drafted", "quest", "ask", "slots",
+                 "lua", "leveling", "drafted", "quest", "ask", "slots", "absence",
                  "clientdata", "icons", "renders", "comments", "avatars",
-                 "possession", "credits", "receipts"}
+                 "possession", "credits", "receipts", "absence"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -1820,9 +1845,10 @@ def case_item_icon(ctx):
         text = page(NO_ICON_ITEM, str(read_db))
     if 'src="/icon/' in text:
         _fail("item-icon", "no icon link where the client records none", text[:800])
-    if "No icon recorded" not in text:
+    placeholder = "not recorded in this build"
+    if placeholder not in text:
         _fail("item-icon", "the named placeholder on the card", text[:800])
-    if "the client records no icon file id for this item" not in text:
+    if placeholder not in text:
         _fail("item-icon", "the client section's icon answer", text[:800])
 
     # The route, both branches, from a cache this case owns.
@@ -1883,6 +1909,146 @@ def case_item_icon(ctx):
               json.dumps(stats)[:400])
 
 
+def _type_slots(text):
+    """The two rendered type slots: the page subhead and every tooltip meta line."""
+    subheads = re.findall(r'<p class="page-subhead">(.*?)</p>', text, re.S)
+    metas = re.findall(r'<div class="wow-tooltip__meta">(.*?)</div>', text, re.S)
+    return subheads, metas
+
+
+def _absence_item_type(ctx):
+    """The item card's Type slot, held by `case_absence_contract`.
+
+    Item 122270 (`WoW Token`) carries `subclass = ''` and `item_class = 'WoW
+    Token'`, and `subclass or item_class` printed the class in the type slot —
+    on the tooltip's meta line and in the page's subhead, so a reader was told
+    the subclass field's value with the class field's value. Both slots must
+    say "type not recorded"; the class may appear only as the item's name. The
+    row keeps its `item_class`, and a recorded subclass still prints (the golden
+    item is the control, so the placeholder cannot pass by replacing every type
+    line). t_9d0062f4.
+    """
+    phrase = ctx.view.absence.TYPE_UNRECORDED
+    with tempfile.TemporaryDirectory(prefix="chat-gates-typetoken-") as tmp:
+        read_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, read_db)
+        conn = sqlite3.connect(str(read_db))
+        try:
+            # Item 122270's row field for field from pinned build 1.60.1.71139.
+            conn.execute(
+                "INSERT OR REPLACE INTO items(id, name, quality, quality_name, "
+                "item_level, required_level, item_class, subclass, slot, bonding) "
+                "VALUES (?, 'WoW Token', 1, 'Common', 1, 1, 'WoW Token', '', "
+                "'Non-equippable', 'Binds when picked up')",
+                (ABSENCE_ITEM_SUBCLASS,))
+            conn.commit()
+        finally:
+            conn.close()
+
+        status, text = _item_page_text(ctx, ABSENCE_ITEM_SUBCLASS, str(read_db))
+        if status != 200:
+            _fail("absence-contract", f"200 for item {ABSENCE_ITEM_SUBCLASS}",
+                  str(status))
+        subheads, metas = _type_slots(text)
+        subhead_rule = f"Common · {phrase}"
+        meta_rule = f"Non-equippable · {phrase}"
+        if subheads != [subhead_rule]:
+            _fail("absence-contract",
+                  f"the subhead is {subhead_rule!r}", str(subheads))
+        if meta_rule not in metas:
+            _fail("absence-contract", f"the meta line is {meta_rule!r}",
+                  str(metas))
+        if any("WoW Token" in part for part in subheads + metas):
+            _fail("absence-contract",
+                  "the class is in neither type slot", str(subheads + metas))
+
+        status, _, body, _ = ctx.server.respond(
+            f"/item/{ABSENCE_ITEM_SUBCLASS}/tooltip", {}, str(read_db),
+            str(read_db))
+        if status != 200:
+            _fail("absence-contract", "200 for the tooltip fragment", str(status))
+        _, tooltip_metas = _type_slots(body.decode("utf-8"))
+        if meta_rule not in tooltip_metas:
+            _fail("absence-contract",
+                  "the fragment's type line names the absence",
+                  str(tooltip_metas))
+        if any("WoW Token" in part for part in tooltip_metas):
+            _fail("absence-contract",
+                  "the fragment's type line is not the class",
+                  str(tooltip_metas))
+
+        # The class is still the row's, and the subclass is still blank: this
+        # change removes the substitution, not the information the row carries.
+        conn = ctx.search.connect(read_db)
+        try:
+            row = ctx.search.item(conn, ABSENCE_ITEM_SUBCLASS)
+        finally:
+            conn.close()
+        if row is None or row.get("item_class") != "WoW Token" \
+                or row.get("subclass") not in (None, ""):
+            _fail("absence-contract",
+                  "the row keeps its class and its blank subclass",
+                  str(dict(row) if row else row)[:400])
+
+        # The control: a recorded subclass still prints as itself.
+        conn = ctx.search.connect(ctx.read_db)
+        try:
+            control = ctx.search.item(conn, GOLDEN_ITEM)
+        finally:
+            conn.close()
+        control_subclass = (control or {}).get("subclass") or ""
+        if not control_subclass:
+            _fail("absence-contract",
+                  f"the control item {GOLDEN_ITEM} records a subclass",
+                  repr(control_subclass))
+        control_status, control_text = _item_page_text(ctx, GOLDEN_ITEM)
+        if control_status != 200:
+            _fail("absence-contract", f"200 for control item {GOLDEN_ITEM}",
+                  str(control_status))
+        control_subheads, control_metas = _type_slots(control_text)
+        if not any(control_subclass in part for part in control_subheads):
+            _fail("absence-contract", "the control subhead keeps its subclass",
+                  str(control_subheads))
+        if any(phrase in part for part in control_subheads + control_metas):
+            _fail("absence-contract",
+                  "no absence phrase on a row whose type is recorded",
+                  str(control_subheads + control_metas))
+
+    # The live build: the pinned row still carries a blank subclass beside its
+    # own class, and the real page states the same phrase. A runner has no
+    # build, so this half is a reported skip, never a silent pass.
+    live = _absence_live_rows(ctx)
+    if live is None:
+        print("absence-contract: live build absent — item "
+              f"{ABSENCE_ITEM_SUBCLASS} type slot pinned on the fixture only")
+        return
+    _, kb_db = live
+    conn = ctx.search.connect(kb_db)
+    try:
+        live_item = dict(ctx.search.item(conn, ABSENCE_ITEM_SUBCLASS) or {})
+    finally:
+        conn.close()
+    live_shape = {key: live_item.get(key) for key in ("subclass", "item_class")}
+    if live_shape["subclass"] not in (None, "") \
+            or live_shape["item_class"] != "WoW Token":
+        _fail("absence-contract",
+              f"live item {ABSENCE_ITEM_SUBCLASS} is still a blank subclass on "
+              "class 'WoW Token' (the pin moved)", str(live_shape))
+    live_page = ctx.html.render(ctx.view.item_page({"item": live_item,
+                                                    "sources": []}))
+    live_subheads, live_metas = _type_slots(live_page)
+    if not any(phrase in part for part in live_subheads + live_metas):
+        _fail("absence-contract",
+              f"the live item {ABSENCE_ITEM_SUBCLASS} page says {phrase!r}",
+              str(live_subheads + live_metas))
+    if any("WoW Token" in part for part in live_subheads + live_metas):
+        _fail("absence-contract",
+              f"the live item {ABSENCE_ITEM_SUBCLASS} page prints its class in "
+              "a type slot", str(live_subheads + live_metas))
+    print(f"absence-contract: live build read — item {ABSENCE_ITEM_SUBCLASS} "
+          "type slot")
+
+
 def case_unknown_source_kind(ctx):
     """A source kind SOURCE_SECTIONS does not name must be reported, not
     silently dropped, and never rendered as "no source recorded"."""
@@ -1912,6 +2078,275 @@ def case_unknown_source_kind(ctx):
         if "No drop, vendor or other source is recorded" in text:
             _fail("unknown-source-kind",
                   "no false 'no source recorded' notice", text[:600])
+
+
+# ---------------------------------------------------------------- absence
+
+# The three fact cells the audit found stating a falsehood (t_c25d54d4), pinned
+# to the rows that carry them in the pinned build (1.60.1.71139): item 45's one
+# drop row has `extra = NULL`; item 1259 is `min_damage 0, max_damage 1`; quest
+# 5501's reward has `effect = NULL`. The case renders each shape from its own
+# values, and the live half re-reads the rows, so a pin that drifts from the
+# data is named rather than quietly kept.
+ABSENCE_ITEM_TYPE = 45        # Squire's Shirt
+ABSENCE_ITEM_DAMAGE = 1259    # JYoo test item
+ABSENCE_QUEST = 5501          # Bone Collector
+# The blank-subclass pin: item 122270 (`WoW Token`) carries `subclass = ''` and
+# `item_class = 'WoW Token'` in build 1.60.1.71139, and its sibling 122284 is
+# the only other row shaped that way. The type slot names the absence rather
+# than lending the row's class to a field it does not belong to.
+ABSENCE_ITEM_SUBCLASS = 122270
+# The fixture's own rows for two of the shapes: quest 868's reward carries no
+# effect, so the CLI and the page are compared on committed bytes, and item
+# 4242's vendor rows carry no title while item 117's object row carries no
+# detail, so the optional-detail half is proved without a live build.
+ABSENCE_FIXTURE_QUEST = 868
+ABSENCE_VENDOR_ITEM = 4242
+ABSENCE_OBJECT_ITEM = 117
+# The fact columns this case holds to a rule. Every column named here must have
+# one in `case_absence_contract` (a placeholder constant or a stated reading),
+# which is what makes the list a contract rather than a comment. The detail
+# columns are the other half: their cells stay blank, and a placeholder
+# appearing in one fails the case.
+FACT_COLUMNS = ("item-card/Type", "item-card/Damage", "item-drops/Type",
+                "quest-rewards/Effect")
+DETAIL_COLUMNS = ("item-vendors/Title", "item-objects/Detail")
+
+
+def _absence_cells(text, heading):
+    """(column names, [row cells as text]) for the section headed `heading`."""
+    start = text.find(f"<h2>{heading}")
+    if start < 0:
+        _fail("absence-contract", f"a {heading} section", text[:600])
+    end = text.find("</section>", start)
+    chunk = text[start:end]
+    columns = re.findall(r"<th>(.*?)</th>", chunk)
+    rows = []
+    for row in re.findall(r"<tr>(.*?)</tr>", chunk, re.S)[1:]:
+        cells = [unescape(re.sub(r"<[^>]+>", "", cell)).strip()
+                 for cell in re.findall(r"<td>(.*?)</td>", row, re.S)]
+        rows.append(cells)
+    return columns, rows
+
+
+def _absence_item_page(ctx, item_id, db):
+    """The item page for one stored row, drawn by the module's own reader."""
+    conn = ctx.search.connect(db)
+    try:
+        item = dict(ctx.search.item(conn, item_id))
+        sources = [dict(row) for row in ctx.search.item_sources(conn, item_id)]
+    finally:
+        conn.close()
+    return ctx.html.render(ctx.view.item_page({"item": item,
+                                               "sources": sources}))
+
+
+def _absence_live_rows(ctx):
+    """The live build's paths, or None when this host has no read model.
+
+    `_with_fixture_home` pins NOTTHOTT_HOME at the committed fixtures so every
+    case is host-independent; this half deliberately steps outside it to read
+    the operator's own build, which a CI runner does not have.
+    """
+    with _env(NOTTHOTT_HOME=None):
+        read_db, kb_db = ctx.search.default_paths()
+    if not Path(read_db).is_file() or not Path(kb_db).is_file():
+        return None
+    return Path(read_db), Path(kb_db)
+
+
+def case_absence_contract(ctx):
+    """A fact column names its absence; an optional detail may stay blank.
+
+    Three cells stated a falsehood before t_c25d54d4: a damage range printed a
+    `0` low end the row never carried (49 items), a drop's Type was an empty
+    cell, and a reward's Effect was empty while the CLI said "no effect
+    recorded". A fourth shape (t_9d0062f4) printed the item's class in its type
+    slot because a blank subclass borrowed it. Each is rendered here from the
+    pinned row's own values, and the optional-detail half is proved too, because
+    "name every absence" would turn the site into a wall of placeholders.
+    """
+    absence = ctx.view.absence
+    rules = {
+        "item-card/Type": absence.TYPE_UNRECORDED,
+        "item-card/Damage": "the one recorded end, never a 0 - range",
+        "item-drops/Type": absence.TYPE_UNRECORDED,
+        "quest-rewards/Effect": absence.EFFECT_UNRECORDED,
+    }
+    unruly = [column for column in FACT_COLUMNS if not rules.get(column)]
+    if unruly:
+        _fail("absence-contract", "every fact column has a placeholder rule",
+              "no rule for: " + ", ".join(unruly))
+    for name in ("TYPE_UNRECORDED", "EFFECT_UNRECORDED",
+                 "DAMAGE_MAX_UNRECORDED"):
+        value = getattr(absence, name, "")
+        if not isinstance(value, str) or not value.strip():
+            _fail("absence-contract", f"absence.{name} is a non-empty phrase",
+                  repr(value))
+
+    # 1. Damage: only the max was recorded, so the card states one value.
+    damage_page = ctx.html.render(ctx.view.item_page({
+        "item": {"id": ABSENCE_ITEM_DAMAGE, "name": "JYoo test item",
+                 "quality": 0, "quality_name": "Poor", "item_class": "Weapon",
+                 "subclass": "One-Handed Axe", "min_damage": 0,
+                 "max_damage": 1, "dps": 0.5, "speed": 1.0},
+        "sources": [],
+    }))
+    match = re.search(r'wow-tooltip__damage-value">([^<]*)<', damage_page)
+    if not match:
+        _fail("absence-contract", "a damage line on the pinned damage row",
+              damage_page[:600])
+    if match.group(1) != "1 Damage":
+        _fail("absence-contract",
+              "the damage cell says '1 Damage' when only the max was recorded",
+              match.group(1))
+    if "0 - " in damage_page:
+        _fail("absence-contract", "no '0 - ' range on the pinned damage page",
+              damage_page[:600])
+    # Only the minimum recorded: a range cannot be stated, so the cell names the
+    # end the data does not carry instead of printing half of one.
+    low_only = ctx.html.render(ctx.view.item_page({
+        "item": {"id": 1, "name": "Low Only", "quality": 2,
+                 "min_damage": 7, "max_damage": 0},
+        "sources": [],
+    }))
+    match = re.search(r'wow-tooltip__damage-value">([^<]*)<', low_only)
+    if not match or match.group(1) != absence.DAMAGE_MAX_UNRECORDED:
+        _fail("absence-contract",
+              "a min-only row says " + repr(absence.DAMAGE_MAX_UNRECORDED),
+              match.group(1) if match else low_only[:600])
+
+    # 2. Drop Type: a fact about the row, so the placeholder is drawn and no
+    #    fact cell in the table is empty.
+    type_page = ctx.html.render(ctx.view.item_page({
+        "item": {"id": ABSENCE_ITEM_TYPE, "name": "Squire's Shirt",
+                 "quality": 1, "quality_name": "Common",
+                 "item_class": "Armor", "subclass": "Miscellaneous"},
+        "sources": [{"kind": "drop", "source_id": 5623,
+                     "name": "Wastewander Assassin", "extra": None,
+                     "zone": "Tanaris", "chance": 0.02,
+                     "min_level": 44, "max_level": 45}],
+    }))
+    columns, rows = _absence_cells(type_page, "Dropped by")
+    if "Type" not in columns:
+        _fail("absence-contract", "a Type column in the drop table", str(columns))
+    if not rows or rows[0][columns.index("Type")] != absence.TYPE_UNRECORDED:
+        _fail("absence-contract",
+              "item 45's drop row says " + repr(absence.TYPE_UNRECORDED),
+              str(rows))
+    if "<td></td>" in type_page:
+        _fail("absence-contract", "no empty fact cell on the pinned drop page",
+              type_page[:600])
+
+    # 2b. Item card Type: a blank subclass names the absence in both slots and
+    #     the class stays where it belongs. Held here rather than in a case of
+    #     its own because `FACT_COLUMNS` is this contract's registry of fact
+    #     columns, and a column proved outside the registry is how it drifts.
+    _absence_item_type(ctx)
+
+    # 3. Reward Effect: the page agrees with the CLI, proved on the fixture's
+    #    own effectless reward so both callers run on committed bytes.
+    fixture_doc = ctx.quest.answer(ctx.read_db, ABSENCE_FIXTURE_QUEST)
+    reward_page = ctx.html.render(ctx.view.quest_page(fixture_doc))
+    columns, rows = _absence_cells(reward_page, "Rewards")
+    if "Effect" not in columns:
+        _fail("absence-contract", "an Effect column in the reward table",
+              str(columns))
+    page_phrase = rows[0][columns.index("Effect")]
+    out = io.StringIO()
+    with redirect_stdout(out):
+        code = ctx.quest.main(["--quest", str(ABSENCE_FIXTURE_QUEST),
+                               "--read-db", str(ctx.read_db)])
+    if code != 0:
+        _fail("absence-contract",
+              f"quest.py --quest {ABSENCE_FIXTURE_QUEST} exits 0", str(code))
+    cli_phrases = [line.split("— ", 1)[1]
+                   for line in out.getvalue().splitlines()
+                   if line.strip().startswith("reward:")]
+    if (page_phrase != absence.EFFECT_UNRECORDED or not cli_phrases
+            or set(cli_phrases) != {page_phrase}):
+        _fail("absence-contract",
+              "the page and the CLI print one phrase, "
+              + repr(absence.EFFECT_UNRECORDED),
+              f"page {page_phrase!r}, CLI {cli_phrases!r}")
+
+    # 4. Optional detail keeps its blank. The fixture's vendor rows carry no
+    #    title and an object row carries no detail: a placeholder in either is
+    #    the wall of "not recorded" this rule exists to prevent.
+    blank_details = 0
+    for item_id, heading, column in (
+            (ABSENCE_VENDOR_ITEM, "Sold by", "Title"),
+            (ABSENCE_OBJECT_ITEM, "Found in objects", "Detail")):
+        detail_page = _absence_item_page(ctx, item_id, ctx.read_db)
+        columns, rows = _absence_cells(detail_page, heading)
+        if column not in columns:
+            _fail("absence-contract",
+                  f"a {column} column under {heading}", str(columns))
+        for row in rows:
+            cell = row[columns.index(column)]
+            if cell in (absence.TYPE_UNRECORDED, absence.EFFECT_UNRECORDED):
+                _fail("absence-contract",
+                      f"the blank {column} detail stays blank", str(row))
+            if cell == "":
+                blank_details += 1
+    if not blank_details:
+        _fail("absence-contract",
+              "a deliberately blank detail cell that stays blank", "")
+
+    # 5. The live build: the pinned rows still carry these shapes, and the real
+    #    page states the same placeholders. A runner has no build, so this half
+    #    is a reported skip, never a silent pass.
+    live = _absence_live_rows(ctx)
+    if live is None:
+        print("absence-contract: live build absent — pinned documents only")
+        return
+    read_db, kb_db = live
+    conn = ctx.search.connect(kb_db)
+    try:
+        type_item = dict(ctx.search.item(conn, ABSENCE_ITEM_TYPE))
+        type_sources = [dict(row) for row in
+                        ctx.search.item_sources(conn, ABSENCE_ITEM_TYPE)]
+        damage_item = dict(ctx.search.item(conn, ABSENCE_ITEM_DAMAGE))
+    finally:
+        conn.close()
+    drops = [row for row in type_sources if row.get("kind") == "drop"]
+    if not drops or drops[0].get("extra") not in (None, ""):
+        _fail("absence-contract",
+              f"item {ABSENCE_ITEM_TYPE}'s live drop row still carries no type "
+              "(the pin moved)", str(drops[:1]))
+    if (damage_item.get("min_damage"), damage_item.get("max_damage")) != (0, 1):
+        _fail("absence-contract",
+              f"item {ABSENCE_ITEM_DAMAGE}'s live row is still min 0, max 1 "
+              "(the pin moved)",
+              f"min {damage_item.get('min_damage')}, "
+              f"max {damage_item.get('max_damage')}")
+    live_type = ctx.html.render(ctx.view.item_page({"item": type_item,
+                                                    "sources": type_sources}))
+    columns, rows = _absence_cells(live_type, "Dropped by")
+    if rows and rows[0][columns.index("Type")] != absence.TYPE_UNRECORDED:
+        _fail("absence-contract",
+              f"the live item {ABSENCE_ITEM_TYPE} page says "
+              + repr(absence.TYPE_UNRECORDED), str(rows))
+    live_damage = ctx.html.render(ctx.view.item_page({"item": damage_item,
+                                                      "sources": []}))
+    if "0 - " in live_damage or "1 Damage" not in live_damage:
+        _fail("absence-contract",
+              f"the live item {ABSENCE_ITEM_DAMAGE} page says '1 Damage'",
+              live_damage[:600])
+    live_quest = ctx.quest.answer(read_db, ABSENCE_QUEST)
+    effects = [row.get("effect") for row in live_quest.get("rewards") or []]
+    if None not in effects:
+        _fail("absence-contract",
+              f"quest {ABSENCE_QUEST}'s live reward still carries no effect "
+              "(the pin moved)", str(effects))
+    live_reward = ctx.html.render(ctx.view.quest_page(live_quest))
+    if absence.EFFECT_UNRECORDED not in live_reward:
+        _fail("absence-contract",
+              f"the live quest {ABSENCE_QUEST} page says "
+              + repr(absence.EFFECT_UNRECORDED), live_reward[:600])
+    print(f"absence-contract: live build read — item {ABSENCE_ITEM_TYPE} drop "
+          f"type, item {ABSENCE_ITEM_DAMAGE} damage, quest {ABSENCE_QUEST} "
+          "reward effect")
 
 
 # ---------------------------------------------------------------- character
@@ -3398,7 +3833,7 @@ def case_set_page(ctx):
     text = body.decode("utf-8")
     if status != 200:
         _fail("set-page", "200 for the test set", f"{status} {text[:300]}")
-    for needle in ("item 999999 (not in this database)",
+    for needle in ("item 999999 — not recorded in this build",
                    "Spell With No Row (no spell row in this database)"):
         if needle not in text:
             _fail("set-page", f"{needle!r} on the test set", text[:1600])
@@ -3510,7 +3945,7 @@ def case_spell_page(ctx):
     status, _, body, _ = ctx.server.respond(f"/spell/{SPELL_ITEM_MISSING}", {},
                                             ctx.read_db, ctx.read_db)
     text = body.decode("utf-8")
-    if status != 200 or "item 2840 (not in this database)" not in text:
+    if status != 200 or "item 2840 — not recorded in this build" not in text:
         _fail("spell-page", "an unnamed effect item printed by id", text[:1200])
     if 'href="/item/2840"' in text:
         _fail("spell-page", "no link to an item the KB lacks", "a link was drawn")
@@ -6285,6 +6720,7 @@ CANARY_LABELS = (
     "client-refusal canary",
     "zero-vendor canary",
     "item-icon canary",
+    "absence-subclass canary",
     "about-page canary",
     "about-page-stamp canary",
     "comments-determinism canary",
@@ -6305,6 +6741,7 @@ CANARY_LABELS = (
     "thanks-copy canary",
     "source-chips canary",
     "availability-badge canary",
+    "availability-honesty canary",
     "receipt-line canary",
     "timeline-page canary",
     "timeline-token-wrap canary",
@@ -6313,6 +6750,9 @@ CANARY_LABELS = (
     "how-path canary",
     "gaps-row canary",
     "gaps-promise canary",
+    "absence-damage canary",
+    "absence-type canary",
+    "absence-effect canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -6578,10 +7018,11 @@ def case_availability_badge(ctx):
     """The item card answers "where can I get this?" before the click.
 
     The four answers the card promises are each a real fixture row: a vendor and
-    drops (868), a quest-only reward (19019), and no known source (11726). A
-    drop rate is the server table's number and says "up to", never "measured";
+    drops (868), a quest-only reward (19019), and an empty index (11726).
+    A drop rate is the server table's number and says "up to", never "measured";
     the synthesized world-drop aggregate is not counted as an NPC, and a
-    missing row is "no known source", never "unobtainable".
+    missing row names the source, never "unobtainable". The wording is
+    `absence.SOURCE_UNRECORDED`, so this case reads it instead of restating it.
     """
     attrs, text = _badge(ctx, GOLDEN_ITEM)
     if "vendor · 2 sellers" not in text:
@@ -6595,9 +7036,9 @@ def case_availability_badge(ctx):
     _, quest_only = _badge(ctx, 19019)
     if quest_only != "quest only":
         _fail("availability-badge", "quest only", quest_only)
-    _, none = _badge(ctx, 11726)
-    if none != "no known source":
-        _fail("availability-badge", "no known source", none)
+    _, none = _badge(ctx, ZERO_ROW_ITEM)
+    if none != ctx.view.absence.SOURCE_UNRECORDED:
+        _fail("availability-badge", ctx.view.absence.SOURCE_UNRECORDED, none)
     # A synthesized aggregate is one row standing in for sources nobody named,
     # so it is said as an aggregate and never counted as a creature.
     aggregate = ctx.view._availability([{"kind": "drop", "source_id": 0,
@@ -6605,8 +7046,8 @@ def case_availability_badge(ctx):
     if "aggregate only" not in aggregate["text"]:
         _fail("availability-badge", "the aggregate named as an aggregate",
               aggregate["text"])
-    if ctx.view._availability([])["text"] != "no known source":
-        _fail("availability-badge", "no rows reads as no known source",
+    if ctx.view._availability([])["text"] != ctx.view.absence.SOURCE_UNRECORDED:
+        _fail("availability-badge", "no rows names the source as unrecorded",
               ctx.view._availability([])["text"])
     # One NPC listed twice is one seller, not two.
     duplicate = ctx.view._availability([
@@ -6619,6 +7060,129 @@ def case_availability_badge(ctx):
     status, tip = _page(ctx, f"/item/{GOLDEN_ITEM}/tooltip")
     if status != 200 or "vendor · 2 sellers" not in tip:
         _fail("availability-badge", "the badge in the hover card", str(status))
+
+
+# The sentence the gate expects on its own side. A gate that read the
+# renderer's constant and compared it to itself would pass through any reworded
+# chip, so the literal lives here once and is compared to
+# `absence.SOURCE_UNRECORDED` below; the renderer holds the other copy, and
+# neither can drift alone.
+PINNED_INDEX_EMPTY = "source not recorded in this build"
+OLD_INDEX_EMPTY = "no known source"
+UNVERIFIED_NOTICE = "Source is unverified"
+AGGREGATE_CHIP = "world drop · aggregate only, no per-source row"
+
+
+def _sources_fixture(ctx, destination, item_id, rows=()):
+    """A fixture copy whose source tables hold exactly `rows` for `item_id`.
+
+    Both tables are cleared, because the page merges the KB's `item_sources`
+    with the read model's overlay: emptying one would leave the other drawn and
+    the case would answer on the fixture's overlay instead of on the chip.
+    """
+    fixture = Path(destination)
+    shutil.copytree(ctx.fixture, fixture)
+    conn = sqlite3.connect(str(fixture / "read.db"))
+    try:
+        for table in ("item_sources", "item_source_overlay"):
+            try:
+                conn.execute(f"DELETE FROM {table} WHERE item_id = ?", (item_id,))
+            except sqlite3.Error:
+                pass
+        for row in rows:
+            conn.execute(
+                "INSERT INTO item_sources (item_id, kind, source_id, name, chance) "
+                "VALUES (?, ?, ?, ?, ?)", (item_id, *row))
+        conn.commit()
+    finally:
+        conn.close()
+    return fixture / "read.db"
+
+
+def _one_verdict(case, page, where):
+    """One source verdict per page: the empty index or unverified, never both."""
+    if OLD_INDEX_EMPTY in page and UNVERIFIED_NOTICE in page:
+        _fail(case, f"one source verdict on {where}, not two", page[:600])
+
+
+def case_availability_honesty(ctx):
+    """A page never claims the world knows of no source for an item.
+
+    Zero rows in `item_sources` is a fact about this index: the KB's builder
+    discards every quest-only loot row, and the aggregate row often stands in
+    for sources nobody named. So the chip names the source and says it is not
+    recorded, the page's own unverified notice carries the rest, and the old
+    phrase — which contradicted that notice beside it on 11,690 pages — appears
+    nowhere. The aggregate-only item keeps the chip and the notice it had.
+    """
+    if getattr(ctx.view.absence, "SOURCE_UNRECORDED", None) != PINNED_INDEX_EMPTY:
+        _fail("availability-honesty",
+              f"the renderer's one constant to read {PINNED_INDEX_EMPTY!r}",
+              repr(getattr(ctx.view.absence, "SOURCE_UNRECORDED", None)))
+    with tempfile.TemporaryDirectory(prefix="chat-gates-availability-") as tmp:
+        tmp = Path(tmp)
+        # 1. Zero rows: the chip names the source, and the old phrase is gone
+        #    from the page and the hover card, not merely from the chip.
+        zero = _sources_fixture(ctx, tmp / "zero", ZERO_ROW_ITEM)
+        status, _content_type, body, _response = ctx.server.respond(
+            f"/item/{ZERO_ROW_ITEM}", {}, zero, zero)
+        if status != 200:
+            _fail("availability-honesty", "200 for the zero-row item",
+                  str(status))
+        page = body.decode("utf-8")
+        chip = AVAILABILITY.search(page)
+        if chip is None:
+            _fail("availability-honesty", "a chip on the zero-row item",
+                  "the page drew no chip")
+        if chip.group(2) != PINNED_INDEX_EMPTY:
+            _fail("availability-honesty",
+                  f"the chip to read {PINNED_INDEX_EMPTY!r}", chip.group(2))
+        if OLD_INDEX_EMPTY in page:
+            _fail("availability-honesty",
+                  f"no {OLD_INDEX_EMPTY!r} anywhere on the page", page[:600])
+        # The notice is the correct half and is not the thing this card changes:
+        # the chip must not have been fixed by deleting it.
+        if UNVERIFIED_NOTICE not in page or "item_sources" not in page:
+            _fail("availability-honesty",
+                  "the page's own unverified notice naming the index",
+                  page[:600])
+        _one_verdict("availability-honesty", page, "the zero-row item page")
+        status, _content_type, body, _response = ctx.server.respond(
+            f"/item/{ZERO_ROW_ITEM}/tooltip", {}, zero, zero)
+        tip = body.decode("utf-8")
+        if status != 200 or PINNED_INDEX_EMPTY not in tip:
+            _fail("availability-honesty",
+                  "the source-unrecorded chip in the hover card", str(status))
+        if OLD_INDEX_EMPTY in tip:
+            _fail("availability-honesty",
+                  f"no {OLD_INDEX_EMPTY!r} in the hover card", tip[:600])
+
+        # 2. Aggregate only: one synthesized row, no per-source row. That chip
+        #    already told the truth and must survive this change untouched.
+        aggregate = _sources_fixture(
+            ctx, tmp / "aggregate", ZERO_ROW_ITEM,
+            rows=[("drop", 0, "World drop", 0.0012)])
+        status, _content_type, body, _response = ctx.server.respond(
+            f"/item/{ZERO_ROW_ITEM}", {}, aggregate, aggregate)
+        if status != 200:
+            _fail("availability-honesty", "200 for the aggregate-only item",
+                  str(status))
+        page = body.decode("utf-8")
+        chip = AVAILABILITY.search(page)
+        if chip is None or chip.group(2) != AGGREGATE_CHIP:
+            _fail("availability-honesty", f"the chip to read {AGGREGATE_CHIP!r}",
+                  chip.group(2) if chip else "the page drew no chip")
+        if "synthesized aggregate" not in page:
+            _fail("availability-honesty", "the aggregate notice unchanged",
+                  page[:600])
+        if UNVERIFIED_NOTICE in page:
+            _fail("availability-honesty",
+                  "the aggregate item to keep its own notice, not the zero-row one",
+                  page[:600])
+        if OLD_INDEX_EMPTY in page:
+            _fail("availability-honesty",
+                  f"no {OLD_INDEX_EMPTY!r} on the aggregate page", page[:600])
+        _one_verdict("availability-honesty", page, "the aggregate item page")
 
 
 def case_receipt_line(ctx):
@@ -6667,6 +7231,51 @@ def case_receipt_line(ctx):
               RECEIPT_LINE.findall(about)[0][:300])
 
 
+def case_numbers(ctx):
+    """Every number a seeded page prints recomputes from the pinned build.
+
+    `testing/numbers_gate.py` owns the claim table and its four rules (`pin`,
+    `claim`, `sum`, `coverage`); this case is the wiring, so a CI run of the
+    site's own gate runs the arithmetic too. A finding names the rule, the page
+    or the claim id, and what moved, so a red run says which number to look at.
+    """
+    testing_dir = str(ROOT / "testing")
+    sys.path.insert(0, testing_dir)
+    try:
+        import numbers_gate  # noqa: E402
+    finally:
+        sys.path.remove(testing_dir)
+    findings = numbers_gate.check(ctx)
+    if findings:
+        rule, where, detail = findings[0]
+        more = f" (+{len(findings) - 1} more finding(s))" if len(findings) > 1 else ""
+        _fail("numbers", f"every published number recomputes ({rule})",
+              f"{where}: {detail}{more}")
+
+
+def case_mapping_coverage(ctx):
+    """Every fixed map covers the pinned build, and an exemption is proved.
+
+    `testing/mapping_gate.py` owns the sweep, the two declared exemptions, the
+    quality shield and the client `$X…;` token check; this case is the wiring,
+    so a run of the site's own gate — and the census over it — sees the
+    finding. A failure names the rule, the map and the value, in that order.
+    """
+    testing_dir = str(ROOT / "testing")
+    sys.path.insert(0, testing_dir)
+    try:
+        import mapping_gate  # noqa: E402
+    finally:
+        sys.path.remove(testing_dir)
+    findings = mapping_gate.check(ctx)
+    if findings:
+        rule, subject, detail = findings[0]
+        more = (f" (+{len(findings) - 1} more finding(s))"
+                if len(findings) > 1 else "")
+        _fail("mapping-coverage", f"{rule} — every map covers the build",
+              f"{subject}: {detail}{more}")
+
+
 CASES = (
     ("search-join", case_search_join),
     ("search-trap", case_search_trap),
@@ -6689,6 +7298,7 @@ CASES = (
     ("item-zero-vendor", case_item_zero_vendor),
     ("item-icon", case_item_icon),
     ("unknown-source-kind", case_unknown_source_kind),
+    ("absence-contract", case_absence_contract),
     ("quest-detail", case_quest_detail),
     ("quest-facts-source", case_quest_facts_source),
     ("npc-page", case_npc_page),
@@ -6742,7 +7352,10 @@ CASES = (
     ("thanks-golden", case_thanks_golden),
     ("source-chips", case_source_chips),
     ("availability-badge", case_availability_badge),
+    ("availability-honesty", case_availability_honesty),
     ("receipt-line", case_receipt_line),
+    ("numbers", case_numbers),
+    ("mapping-coverage", case_mapping_coverage),
     ("http-smoke", case_http_smoke),
     ("unavailable", case_unavailable),
     ("imports", case_imports),
@@ -6932,27 +7545,51 @@ def write_golden(ctx):
     return 0
 
 
-def run_cases(ctx, only):
+def case_results(ctx, only):
+    """One record per case: the same run `run_cases` prints, as data.
+
+    `testing/census.py` is the second entry point into these checks, so it reads
+    this list instead of re-running anything its own way. The case name is the
+    stable subject a census fingerprint is built from.
+    """
     selected = {name.strip() for name in only.split(",") if name.strip()}
-    failures = 0
+    records = []
     for name, function in CASES:
         if selected and name not in selected:
             continue
         try:
             function(ctx)
         except CaseFailure as failure:
-            failures += 1
-            print(f"FAIL {failure.case}")
-            print(f"  expected: {failure.expected}")
-            print(f"  got:      {failure.got}")
-            if failure.artifact:
-                print(f"  artifact: {failure.artifact}")
+            records.append({"case": failure.case, "outcome": "fail",
+                            "expected": str(failure.expected),
+                            "got": str(failure.got),
+                            "artifact": failure.artifact, "traceback": ""})
         except Exception:
-            failures += 1
-            print(f"FAIL {name} (unexpected exception)")
-            traceback.print_exc()
+            records.append({"case": name, "outcome": "error", "expected": "",
+                            "got": "unexpected exception", "artifact": None,
+                            "traceback": traceback.format_exc()})
         else:
-            print(f"PASS {name}")
+            records.append({"case": name, "outcome": "pass", "expected": "",
+                            "got": "", "artifact": None, "traceback": ""})
+    return records
+
+
+def run_cases(ctx, only):
+    failures = 0
+    for result in case_results(ctx, only):
+        if result["outcome"] == "pass":
+            print(f"PASS {result['case']}")
+            continue
+        failures += 1
+        if result["outcome"] == "error":
+            print(f"FAIL {result['case']} (unexpected exception)")
+            print(result["traceback"], end="")
+            continue
+        print(f"FAIL {result['case']}")
+        print(f"  expected: {result['expected']}")
+        print(f"  got:      {result['got']}")
+        if result["artifact"]:
+            print(f"  artifact: {result['artifact']}")
     return failures
 
 
@@ -7383,6 +8020,20 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "item-icon")
         failures += expect_red("item-icon canary", code, output, "item-icon")
 
+        # 28b. Put the class back in the type slot: a blank subclass would print
+        #      the item's class as if it were the type, which is the substitution
+        #      this case exists to end. The case must go red.
+        module_copy = tmp / "module-typetoken"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '        part for part in (item.get("slot"),\n'
+               '                          item.get("subclass") or absence.TYPE_UNRECORDED)',
+               '        part for part in (item.get("slot"),\n'
+               '                          item.get("subclass") or item.get("item_class"))')
+        code, output = _run_child(module_copy, fixture, "absence-contract")
+        failures += expect_red("absence-subclass canary", code, output,
+                               "absence-contract")
+
         # 29. Route /about somewhere else: the page would 404 with no database,
         #     which is the one promise the about row makes. The case must go red.
         module_copy = tmp / "module-about404"
@@ -7399,7 +8050,7 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-aboutstamp"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
-               'f"fetched {fetched}" if fetched else ABOUT_FETCH_UNKNOWN)',
+               'f"fetched {fetched}" if fetched else "fetch time " + ABOUT_FETCH_UNKNOWN)',
                '"fetched 2020-01-01 00:00 UTC")')
         code, output = _run_child(module_copy, fixture, "about-page")
         failures += expect_red("about-page-stamp canary", code, output,
@@ -7634,6 +8285,18 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("availability-badge canary", code, output,
                                "availability-badge")
 
+        # 35b. Put the old falsehood back on the chip: zero rows would read as a
+        #      claim about the world again, beside the page's own unverified
+        #      notice. availability-honesty must go red naming the chip.
+        module_copy = tmp / "module-availabilitylie"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "absence.py",
+               'SOURCE_UNRECORDED = "source " + phrase("not_recorded")',
+               'SOURCE_UNRECORDED = "no known source"')
+        code, output = _run_child(module_copy, fixture, "availability-honesty")
+        failures += expect_red("availability-honesty canary", code, output,
+                               "availability-honesty")
+
         # 36. Hand-write one receipt script: the footer would name a file the
         #     two tables do not, so receipt-line must go red.
         module_copy = tmp / "module-receipthard"
@@ -7746,6 +8409,45 @@ def self_test(module_dir, fixture, character_fixture=None):
                'closing = "Coming soon. A gap is closed by')
         code, output = _run_child(module_copy, fixture, "gaps-page")
         failures += expect_red("gaps-promise canary", code, output, "gaps-page")
+
+        # The absence contract, one cell per canary, because the case's three
+        # claims fail independently (t_c25d54d4).
+        # A. The parent's `or 0` low end: the damage cell must go red saying it
+        #    found a "0 - " range again.
+        module_copy = tmp / "module-damagezero"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    if not low:\n        return f"{high} Damage"',
+               '    if not low:\n        return f"{low or 0} - {high} Damage"')
+        code, output = _run_child(module_copy, fixture, "absence-contract")
+        failures += expect_red("absence-damage canary", code, output,
+                               "absence-contract")
+
+        # B. A drop's Type rendered empty again: the case must go red on the
+        #    blank fact cell, not on the damage claim above.
+        module_copy = tmp / "module-typenul"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '                _cell(absence.named(entry.get("extra"), '
+               'absence.TYPE_UNRECORDED)),',
+               '                _cell(entry.get("extra")),')
+        code, output = _run_child(module_copy, fixture, "absence-contract")
+        failures += expect_red("absence-type canary", code, output,
+                               "absence-contract")
+
+        # C. The reward's Effect rendered empty again: the case must go red on
+        #    the phrase the page and the CLI are supposed to share.
+        module_copy = tmp / "module-effectnul"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '                      _cell(absence.named(row.get("effect"),\n'
+               '                                          absence.EFFECT_UNRECORDED))] '
+               'for row in rewards],',
+               '                      _cell(row.get("effect") or "")] '
+               'for row in rewards],')
+        code, output = _run_child(module_copy, fixture, "absence-contract")
+        failures += expect_red("absence-effect canary", code, output,
+                               "absence-contract")
 
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")

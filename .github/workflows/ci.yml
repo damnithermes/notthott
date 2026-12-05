@@ -1,13 +1,29 @@
 name: ci
 
 on:
+  # `main` only. A run on the commit main actually holds is what makes "main is
+  # green" a checkable statement, and no PR run reports on that commit. Every
+  # other branch is covered by its `pull_request` run, which builds
+  # `refs/pull/<N>/merge` — the head merged into main — and that catches the
+  # combined breakage a branch-head run cannot. Running both was the doubled
+  # queue this file used to hold: one PR, two runs of three jobs.
   push:
+    branches: [main]
+  # No path filters. The ruleset requires `pipeline`, `portability (static)` and
+  # `vendor (no client art in version control)` by name, and a required check
+  # that sometimes does not run blocks the merge it was meant to protect.
   pull_request:
 
-# One run per branch, newest wins. Without this a push and its pull_request
-# event each queue a full pipeline (three jobs), so one PR holds two runs and a
-# superseded commit keeps a worker busy for six minutes on code that moved on.
-# Self-hosted runners are serial: the queue, not the workers, becomes the limit.
+# Cancels superseded runs of the same ref, and that is the whole of what it
+# does: `github.ref` is a different string per event, `refs/heads/<branch>` for
+# a push and `refs/pull/<N>/merge` for a pull request, so this block cannot
+# collapse a push/PR pair. Quick pushes to one PR cancel the earlier merge-ref
+# run; quick merges cancel the earlier `main` run. Self-hosted runners are
+# serial: the queue, not the workers, becomes the limit, which is why
+# `push: branches: [main]` is doing the deduplication, not this block.
+# Do not add `github.head_ref` to the group key: the merge-ref run and the
+# branch-head run test different trees, so cancelling one of them on purpose
+# kills a real check at random.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -145,6 +161,47 @@ jobs:
           python testing/roadmap_gate.py --self-test
           python testing/roadmap_gate.py
 
+      # A refusing route must be visible. `/professions` refused stale_snapshot
+      # for 21 hours while `/roadmap` called it shipped and `/gaps` said nothing,
+      # and nothing joined those three facts. The census probes the market routes
+      # over the canary market, classifies every refusal (a bare `/plan` or
+      # `/flips` must refuse settings_incomplete, or the route has started
+      # guessing with the operator's defaults), recomputes each stale age from
+      # the page's own timestamp against the documented 180/25 minute bounds,
+      # and fails a roadmap that calls a rotting route shipped or a `/gaps` with
+      # no freshness line. The self-test plants 181/179 minutes either side of
+      # the bound, an age lie, a bound drift, an unclassified code, a roadmap
+      # contradiction, a silent `/gaps`, and the monitor's exit codes both ways.
+      # The live half is the monitor; scheduling it is the owner's call, so CI
+      # runs the canary.
+      - name: "Refusals: classified, aged from their own timestamp, and visible"
+        run: |
+          python testing/refusal_census.py --self-test
+          python testing/refusal_census.py
+
+      # The census is the enforcement half, not a gate: it files one issue per
+      # fingerprint, closes after two consecutive healthy runs, and creates at
+      # most three cards a day. It blocks nothing, so CI runs only its canaries
+      # — a reworded finding that keeps its fingerprint, one clean run that
+      # closes nothing, an outage that breaks the close pair, the card cap, and
+      # a fixture run that cannot close the live site's issues.
+      - name: "Census: deduped issues, two-run close, capped cards"
+        run: python testing/census.py --self-test
+
+      # One vocabulary for every absence. Eleven phrasings for "this site does
+      # not know" is why each missing-value bug had to be found by hand: no
+      # single place owned the words. `wow-site/absence.py` is that place and
+      # `absence_gate.py` renders the fixture's pages plus documents with one
+      # fact removed, lists every phrase with its reason code, fails on any
+      # other known absence wording (or N/A/None/null), fails a duplicate
+      # phrase, and fails a registry entry no seeded page consumes (counted at
+      # render time, so a code nobody asks for cannot hide). Its self-test
+      # plants each defect in a throwaway copy and requires the red.
+      - name: "Absences: one registry, every phrase consumed by a page"
+        run: |
+          python testing/absence_gate.py --self-test
+          python testing/absence_gate.py
+
       # Precedence: docs/data-precedence.md is the authority on which tier
       # answers which field. The self-test plants one defect per rule; the live
       # run fails on a renderer key with no tier, or a tier order that drifts.
@@ -162,6 +219,15 @@ jobs:
         run: |
           python testing/vendor_gate.py --self-test
           python testing/vendor_gate.py
+
+      # Provenance: the build id is quoted in four places that are written
+      # independently, and a mixed build looks exactly like a correct one. The
+      # live run needs the gitignored client cache and export, so CI runs the
+      # canaries only: a renamed icon directory, a corrupted recorded hash, a
+      # second build directory and an absent export must each change the verdict
+      # (fail, fail, fail, unverified-exit-3).
+      - name: "Provenance: one build id, or a named refusal"
+        run: python testing/provenance_gate.py --self-test
 
       # Serving: the process behind the reverse proxy keeps its own promises.
       # TCP_NODELAY (a 40 ms per-response stall without it), a listen backlog
@@ -227,6 +293,36 @@ jobs:
         run: |
           python testing/site_gates.py --self-test
           python testing/site_gates.py
+
+      # The site's numbers are claims, and nothing else compares them to the
+      # data. `numbers_gate.py` freezes each published string with the SQL that
+      # produces it and the build it was measured on, recomputes it byte for
+      # byte, checks a printed count against the rows drawn under it, and turns
+      # red on a percentage or thousands-separated count nobody can attribute.
+      # `site_gates.py`'s `numbers` case runs the live half inside the chat gate;
+      # this step runs the gate's own planted defects (a count moved by one, an
+      # unattributed percentage, a broken parts-sum, a build bump) and prints the
+      # claim table it verified.
+      - name: "Numbers: every published number recomputes from the pinned build"
+        run: |
+          python testing/numbers_gate.py --self-test
+          python testing/numbers_gate.py
+
+      # Every fixed table a renderer looks a datum up in is swept against the
+      # pinned build's recorded values (`testing/fixtures/map-coverage/build.json`).
+      # Two exemptions are declared with their row counts and nothing else is:
+      # the KB's synthesized `source_id = 0` world-drop rows, which both
+      # renderers drop (the item page must still name the aggregate, and the NPC
+      # lookup must stay empty), and NULL `friendly_to`. The self-test plants a
+      # named NULL-quality row, an unlisted source kind, an exempt value on a
+      # drawn row, a moved exemption count, each removed exclusion, the two
+      # client-token defects, a ledger table and a roadmap state with no name;
+      # each must go red, so a sweep that stops looking cannot pass.
+      # `site_gates.py`'s `mapping-coverage` case runs it too.
+      - name: "Maps: every fixed table covers the build or names the gap"
+        run: |
+          python testing/mapping_gate.py --self-test
+          python testing/mapping_gate.py
 
       # The claim every page repeats: there is no model anywhere in the loop.
       # `site_gates.py`'s `imports` case proves nothing installed is imported,

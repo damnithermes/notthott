@@ -40,9 +40,22 @@ menu, as a form with a label and an answer region.
   keeps `.lastsynced` (the import) apart from `identity.lastUpdated` (the
   capture). It never writes a state folder; the importer in `wow-sync` is the
   only writer.
+- `absence.py` — the one vocabulary for a fact the site does not hold. Four
+  reason codes (`not_recorded`, `not_computed`, `no_data`, `not_applicable`)
+  and one phrase each; every renderer prints `absence.phrase(code)` and never
+  writes its own wording, and `quest.py` prints the same phrase so the CLI and
+  the page cannot drift. A fifth code is a decision, not a spelling.
 - `view.py` — `(schema_id, document)` → blocks. An unmapped schema id raises.
   The five `wow-auction-*` schemas are the planner's and the screens' own
   documents; the site draws them and recomputes nothing about a market.
+- `absence.py` — the words a page uses when a fact is absent. A fact column
+  names its absence (`type not recorded`, `no effect recorded`, and the end a
+  one-sided damage range does not carry); an optional detail keeps its blank
+  cell, so a vendor with no title line does not become a wall of placeholders.
+  The reward phrase is one constant with two callers — `view.py`'s reward table
+  and `quest.py`'s CLI — so the page cannot improve on the tool that answers the
+  same question. `site_gates.py` (`absence-contract`) holds the three cells and
+  the blank detail.
 - `render/html.py` — blocks → HTML. An unmapped block kind raises.
 - `server.py` — the only file that knows a URL, and the only file that runs the
   auction engines (`/plan`, `/flips`, `/flip-scan`, `/vendor-watch`). It passes
@@ -294,6 +307,16 @@ from `site_gates.py` on purpose: site_gates exercises this module against its
 fixture, while capability coverage is a repository-level claim that spans
 modules and discovers `wow-*` directories at the root. Different input,
 different owner, one green line in CI.
+
+`testing/numbers_gate.py` owns the arithmetic. Every number a seeded page
+prints is frozen in a claim table with the SQL that produces it and the build it
+was measured on; the page must carry the pinned string, the recomputation must
+render the same bytes, a printed count must match the rows drawn under it, and a
+percentage or thousands-separated count that is neither claimed nor allowlisted
+with a reason turns the run red. `site_gates.py` runs its live half as the
+`numbers` case, so the renderer and its arithmetic fail together. The build is
+pinned, which makes a client bump a refusal here rather than a silent re-measure
+of old claims.
 
 ```bash
 python3 testing/capability_gate.py              # manifest rows → schema id + route

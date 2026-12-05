@@ -13,6 +13,80 @@ that made this tree public at all.
 
 ### Added
 
+- **The census: one implementation, two entry points.** `testing/census.py`
+  imports the checks the gates already own (`site_gates`, `numbers_gate`,
+  `issue_links`, `link_gate`, `refusal_census`, `data_census`) instead of
+  copying a rule. `--tree` runs the deterministic half; `--live URL` reads the
+  running site. It files one issue per fingerprint
+  (`sha256(check + "\x00" + subject)[:16]`, never the message text), closes an
+  issue only after the fingerprint is absent from two consecutive healthy runs,
+  and creates at most three cards a day with `--idempotency-key census:<fp>`.
+  An unreachable site is one finding, suppresses every live check and disables
+  closing. `link_gate` failures now carry a `.subject` so the fingerprint is
+  never parsed back out of prose, and its probes accept the LAN host the
+  operator serves. The hourly no-agent job runs
+  `~/.hermes/scripts/notthott_census.py`, whose only job is to call the census:
+  the URL and the policy live in `testing/census.toml`.
+
+- **A map that does not cover the build says so.** `testing/mapping_gate.py`
+  sweeps every fixed table a renderer looks a datum up in — item quality, source
+  kind, NPC class, faction side, objective kind, the client's `$X` tokens, the
+  timeline's ledger tables and the roadmap's states — against the pinned build's
+  recorded values, and fails for each value present in the data and absent from
+  its map. The values are recorded into `testing/fixtures/map-coverage/build.json`
+  so CI sweeps the same set without the databases; `--verify` refuses a stale
+  recording. Two exemptions are declared with their counts, and only two: the
+  KB's synthesized `source_id = 0` world-drop rows (582 uncovered
+  `"N creatures"` classes over 4,002 rows), proved by rendering — the item page
+  must not draw the value and must still name the aggregate, and
+  `search.npc_items(kb, 0, "drop")` must stay empty, so removing either
+  exclusion is red — and NULL `friendly_to`, an optional column the page omits.
+  An uncovered item quality is allowed only on a nameless row; a named one would
+  paint as the neighbouring `common` tier.
+- **One build id, or a named refusal.** `testing/provenance_gate.py` reads
+  `meta.build` from `client_items.sqlite3` as the one authority and refuses a
+  tree where the `client-tables/<build>/` directory, the icon cache or a build
+  id rendered into the pages disagrees with it. When the export CSVs are present
+  it checks the recorded sha256 against their bytes; when they are absent it
+  reports `unverified` and exits 3, so a caller can never read "could not check"
+  as green.
+- **A refusing route must be visible: `testing/refusal_census.py`.** A 409 is
+  correct design and an invisible one is the defect, so the census probes the
+  five market routes, classifies every refusal as the request's fault
+  (`settings_incomplete` and its neighbours — a bare `/plan` or `/flips` must
+  keep refusing, or the route has started pricing the operator's defaults for a
+  stranger) or this host's data going bad (`stale_snapshot`, `missing_snapshot`,
+  `market_mismatch`, …), and recomputes each stale age from the snapshot id on
+  the page instead of trusting the minutes it printed: 1500 min against the
+  documented 180 is checked field by field, and 179 against 180 is caught as a
+  route refusing inside its own bound. `/roadmap` may not advertise a route that
+  is refusing for an operational reason as `shipped`, and `/gaps` must carry one
+  line per stale dependency with the live age and `wow_ah_sync.py`. `--live`
+  reads the running site over HTTP and opens no database; `--monitor` runs the
+  same census as a check the owner can schedule, exiting non-zero when an
+  operational refusal is past a pinned threshold (6 h by default) and reporting
+  only — it never syncs and never writes. The self-test plants 32 defects,
+  including the 181/179 minute pair either side of the bound, an age lie, a
+  bound drift, an unclassified code, a roadmap contradiction, a silent `/gaps`,
+  and the monitor's exit code both ways. Found by `t_945caa7d`.
+
+- **One registry owns every absence phrase, and a gate makes every entry earn
+  its place.** The audit of missing values found eleven phrasings for "this
+  site does not know" ("no known source", "Icon not read", "level unrecorded",
+  "no effect recorded", …), which is why each one had to be found by hand: no
+  single place knew the words, so nothing could ask whether each phrase was
+  true. `wow-site/absence.py` is that place now — four closed reason codes
+  (`not_recorded`, `not_computed`, `no_data`, `not_applicable`) and one phrase
+  each — and the renderers and `quest.py` print `absence.phrase(code)` instead
+  of their own wording, so the CLI and the page quote the same bytes for a
+  missing quest reward effect. `testing/absence_gate.py` renders the fixture's
+  pages plus documents with one fact removed, lists every registry phrase and
+  its reason code, fails on any other known absence wording or on `N/A`,
+  `None` and `null`, fails two entries that share a phrase, and counts
+  `phrase()` calls at render time so an entry no page consumes fails by name.
+  Its self-test plants each of those defects in a throwaway copy and requires
+  the red. `t_d776d2cf`.
+
 - **`docs/data.md` — the data story, written down, and a gate that keeps it
   true.** The beta answered `409 stale_snapshot` on `/professions` and
   `/flip-scan` while the site could not answer "which data is stale right now":
@@ -50,7 +124,73 @@ that made this tree public at all.
   to carry the stamp and refuses the "unrecorded" wording on those two pages.
   `t_57fe7cbc`.
 
-### Fixed
+- **The availability chip names its source, and a gate holds the claim.** The
+  chip rendered `no known source` for any item with zero `item_sources` rows —
+  11,690 live item pages — beside the page's own `Source is unverified ... index
+  holds no row for it` notice: two verdicts, and the chip's was the one the
+  index cannot support. It now prints `absence.SOURCE_UNRECORDED`, the absence
+  registry's `not_recorded` phrase with its subject (`source not recorded in
+  this build`), so it stays inside the one vocabulary instead of introducing a
+  twelfth phrasing. The aggregate-only chip and the unverified notice are
+  untouched; `CAPABILITIES.md` and `/gaps` no longer quote the old phrase.
+  `testing/site_gates.py` gains `availability-honesty`: item 11726 with both
+  source tables cleared renders the pinned chip, the old string appears nowhere
+  on the page or the hover card, the unverified notice survives and still names
+  the index, no page carries both verdicts, and an aggregate-only fixture keeps
+  its own chip and notice; a canary restores the old literal and requires the
+  case red. Found by the empty-value audit (`t_a555de4e`), built as
+  `t_0e9d99b0`.
+- **An unknown client token is no longer stripped to its tail.** Quest 1's
+  `$Tpunk;` rendered as "punk;", a fragment of the client's own markup drawn as
+  content, and `$g his:her;` rendered as "you his:her;" on 83 quest instances.
+  The whole `$T…;` construct is now removed, `$g male:female;` draws both of the
+  client's words ("his/her") instead of picking one, and a token with no handler
+  is left verbatim rather than mapped to a neighbour. `mapping_gate.py`'s
+  `$X…;` sweep is what holds the corpus: a token with no handler is
+  `token-uncovered`, and a handled token that leaves its argument is
+  `token-tail`.
+- **An absence is a phrase from the registry, not a local string.** The item
+  chip said "no known source" on 11,690 live items while the same page carried
+  an "unverified — a coverage gap" notice; a missing quest reward effect
+  rendered an empty cell on the page while `quest.py` printed "no effect
+  recorded"; the icon placeholder said "Icon not read"/"No icon recorded"; the
+  client table leaked `str(None)` and the timeline leaked `sha256 None`. Each
+  now prints the registry phrase for its reason: the chip and the reward effect
+  are `not_recorded`, the unreadable client table is `no_data`, a quest whose
+  client record has no level says its difficulty bands were `not_computed`, and
+  the plan report's return over a zero spend is `not_applicable` (over a real
+  spend it is `not_computed`). `Sharable`/`Not sharable` stay as they are: that
+  is the client's flags bit, and the row is drawn only when the bit was read.
+  `t_d776d2cf`.
+
+- **Three fact cells stopped stating a falsehood.** A drop's damage line printed
+  `0 - 1 Damage` on 49 items: the client writes 0 for a minimum it never
+  recorded, and `min_damage or 0` turned that absence into a claim about the low
+  end. The card now prints `1 Damage` when only the max was recorded, names the
+  missing end when only the minimum was, and draws no damage line when neither
+  was. A drop's Type and a quest reward's Effect were empty `<td>`s; they read
+  the registry's `not recorded in this build` now, the second being the phrase
+  `quest.py` also prints — one constant, two callers, in
+  `wow-site/absence.py`. Optional detail keeps its blank cell: a vendor with no
+  title line is still a vendor. `testing/site_gates.py` gains
+  `absence-contract`, which renders the damage shape (item 1259), the drop Type
+  (item 45) and the reward Effect (quest 5501, and fixture quest 868 for the CLI
+  comparison), requires no `0 - ` range and no empty fact cell, and proves a
+  deliberately blank detail cell stays blank; three canaries plant each parent
+  expression in turn. Found by the empty-value audit (`t_a555de4e`), built as
+  `t_c25d54d4`.
+
+- **A WoW Token's tooltip no longer calls its class a type.** Two named rows
+  (122270 and 122284) carry a blank `subclass`, and `item.get("subclass") or
+  item.get("item_class")` printed the class in the type slot: `Non-equippable ·
+  WoW Token` on the card and `Common · WoW Token` in the page subhead, telling
+  the reader a value that belongs to a different field. Both slots now say
+  `type not recorded` from the absence registry, and the row keeps its
+  `item_class`. `testing/site_gates.py`'s `absence-contract` case gains the
+  item-card type column: it renders item 122270 (inserted field for field, since
+  the fixture carries no token), requires the phrase in the tooltip and the
+  subhead with the class text in neither, and requires the golden item's
+  recorded subclass to still print. `t_9d0062f4`.
 
 - **Legendary items are legendary again, not epic.** `theme-2006.css` aliased
   `--legendary` to `--epic`'s `#8f2bd6`, and `tooltip.css` painted epic and

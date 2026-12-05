@@ -18,6 +18,7 @@ import re
 import tomllib
 from urllib.parse import quote
 
+import absence
 import character as character_state
 import credits
 import clientdata
@@ -25,6 +26,7 @@ import receipts
 import renders
 import search
 
+import absence
 import quest as quest_data
 
 # The AGPL source offer lives in every footer, so it cannot drift from the
@@ -40,6 +42,9 @@ PRECEDENCE_URL = f"{SOURCE_URL}/blob/main/{PRECEDENCE_DOC}"
 # it goes into rather than a module constant: `testing/no_model_gate.py` reads a
 # leading-slash constant as an absolute path outside the checkout, and it is
 # right to — from the source alone it cannot tell a route from a file.
+
+# The phrase for an item fact the row does not carry lives in `absence.py`, so
+# the drop Type cell, the quest Effect and this item's type slot cannot drift.
 
 # The page's word for each searchable kind, in the fixed order a mixed result
 # groups them. `search.KINDS` is the machine name; this is what the visitor
@@ -373,8 +378,9 @@ def _availability(sources):
     an NPC once per difficulty in some builds, and "4 sources" must not become
     "12 sources" because of it. The drop rate is the highest chance the server's
     table records, worded "up to" because it is that table's number, not a
-    measured sample. A missing row is never "unobtainable": the chip has a
-    "no known source" answer for exactly that reason.
+    measured sample. A missing row is never "unobtainable": the chip names the
+    source and says it is not recorded in the build, from the one absence
+    vocabulary, and the page's notice says which index was checked.
     """
     seen, counts = set(), {}
     best_chance = None
@@ -418,7 +424,7 @@ def _availability(sources):
                                            "containers"))
     if not parts and aggregate:
         parts.append("world drop · aggregate only, no per-source row")
-    text = " · ".join(parts) or "no known source"
+    text = " · ".join(parts) or absence.SOURCE_UNRECORDED
     if counts.get("drop") or counts.get("vendor"):
         source = "server loot table"
     elif parts:
@@ -524,9 +530,14 @@ def _vendor_price(copper):
 
 
 def _vendor_text(copper):
-    """A vendor price for a sentence; a zero is named, never quoted as `0c`."""
+    """A vendor price for a sentence; a zero is named, never quoted as `0c`.
+
+    A stored zero is the client saying no vendor transaction exists, so the
+    phrase is `not_applicable`, not "the price is missing": the question has no
+    answer, which is a different claim from an answer this build never got.
+    """
     value = _vendor_price(copper)
-    return money(value) if value else "no vendor price"
+    return money(value) if value else absence.phrase("not_applicable")
 
 
 def percent(chance):
@@ -704,7 +715,11 @@ def _source_rows(kind, entries):
                 _cell(entry.get("name") or "(name unresolved)"),
                 _cell(level_range(entry.get("min_level"),
                                   entry.get("max_level"))),
-                _cell(entry.get("zone")), _cell(entry.get("extra")),
+                _cell(entry.get("zone")),
+                # Type is a fact about the drop row, so an unrecorded one is
+                # named. The vendor's title and the container's detail below are
+                # extra detail and keep their blank cells instead.
+                _cell(absence.named(entry.get("extra"), absence.TYPE_UNRECORDED)),
                 _cell(percent(entry.get("chance"))),
             ])
         elif kind == "vendor":
@@ -738,10 +753,20 @@ def _stat_lines(item):
 
 
 def _damage(item):
-    if not item.get("min_damage") and not item.get("max_damage"):
+    """The card's damage line: a range only when both ends were recorded.
+
+    The client writes 0 for a minimum it never recorded, so `min_damage or 0`
+    printed "0 - 1 Damage" on 49 items — a claim about a low end the row does
+    not carry (t_c25d54d4). One recorded end is one value, not a range.
+    """
+    low = item.get("min_damage")
+    high = item.get("max_damage")
+    if not low and not high:
         return ""
-    low = item.get("min_damage") or 0
-    high = item.get("max_damage") or low
+    if not high:
+        return absence.DAMAGE_MAX_UNRECORDED
+    if not low:
+        return f"{high} Damage"
     return f"{low} - {high} Damage"
 
 
@@ -756,7 +781,11 @@ def _item_meta(item):
     if item.get("is_unique"):
         meta.append("Unique")
     second = " · ".join(
-        part for part in (item.get("slot"), item.get("subclass") or item.get("item_class"))
+        # The type slot: the slot a reader understands as the item's kind. A
+        # blank subclass is a missing type, not a licence to print the class
+        # (which is a different field, and stays one).
+        part for part in (item.get("slot"),
+                          item.get("subclass") or absence.TYPE_UNRECORDED)
         if part
     )
     if second:
@@ -910,8 +939,8 @@ def _client_conflicts(item, row):
 
 def _client_value(row, key, render):
     """One client cell: the fact it holds, or that the export did not carry it."""
-    if key not in row:
-        return _cell("not recorded in this export")
+    if key not in row or row.get(key) is None:
+        return _cell(absence.phrase("not_recorded"))
     return _cell(render(row.get(key)))
 
 
@@ -924,7 +953,7 @@ def _client_price(row, key):
     as `0c`.
     """
     if key not in row:
-        return _cell("not recorded in this export")
+        return _cell(absence.phrase("not_recorded"))
     value = _vendor_price(row.get(key))
     return _cell(money(value)) if value else None
 
@@ -954,7 +983,7 @@ def _icon_cell(client):
     icon = client.get("icon") or {}
     if icon.get("resolved") and icon.get("icon_file_data_id"):
         return _cell(f"file id {icon['icon_file_data_id']}, drawn on the card above")
-    return _cell("the client records no icon file id for this item")
+    return _cell(absence.phrase("not_recorded"))
 
 
 def _client_blocks(item, client):
@@ -1124,7 +1153,9 @@ def item_page(document):
             "subhead": " · ".join(
                 part for part in (
                     quality_name(item.get("quality"), item.get("quality_name")),
-                    item.get("subclass") or item.get("item_class"),
+                    # The same type slot as the card's, so it names the same
+                    # absence rather than lending the subhead the class.
+                    item.get("subclass") or absence.TYPE_UNRECORDED,
                 ) if part
             ),
         },
@@ -1302,20 +1333,60 @@ def _quest_gains(document):
     return blocks
 
 
-# The client's own markup inside quest prose: `$B` is a line break, and `$n`,
-# `$c`, `$r` and `$g` stand for the reader's name, class, race and gender. The
-# page is one paragraph, so a line break becomes a space and the reader tokens
-# become the second person rather than a class or race this visitor may not be.
+# The client's own markup inside quest prose. A token is `$` and one letter,
+# sometimes followed by an argument that ends at `;`:
+#
+#   $B                   a line break; the page is one paragraph, so a space
+#   $n $c $r             the reader's name, class and race; the page says "you",
+#                        "your class" and "your race" rather than a guess
+#   $g male:female;      the client's own pair for the reader's gender. The site
+#                        knows no gender, so both of the client's words are
+#                        drawn ("his/her") — never one of them, never a fragment
+#   $Tpayload;           a texture reference in the quest record with no text of
+#                        its own, so the whole construct goes: quest 1's
+#                        `$Tpunk;` was drawn as "punk;", the client's markup
+#                        presented as content
+#
+# A token with no handler is left verbatim, argument and all: the page then
+# shows the gap instead of a neighbouring token's meaning. `mapping_gate.py`
+# makes that state red before it ships.
 CLIENT_TOKENS = {"b": " ", "n": "you", "c": "your class", "r": "your race",
-                 "g": "you"}
-_TOKEN = re.compile(r"\$([A-Za-z])")
+                 "g": "you", "t": ""}
+
+# An argument-bearing token matches its argument, and only its argument: a bare
+# token has none, so `$BThe trolls turned their backs to us;` stays a line
+# break and its sentence instead of one swallowed "argument".
+_GENDER_TOKEN = re.compile(r"\$[gG]\s*([^:;$]{1,30}):([^:;$]{1,30});")
+_TAGGED_TOKEN = re.compile(r"\$[tT]([^;$]{1,40});")
+_TOKEN = re.compile(r"\$([A-Za-z]);?")
+
+
+def _gender(male, female):
+    """`his:her` as the client's own pair: "his/her", both words kept.
+
+    One word is picked only when the client offers the same word twice; a
+    missing half is an absence, not a reason to print `his:`.
+    """
+    male, female = male.strip(), female.strip()
+    if not male or not female:
+        return male or female
+    if male.lower() == female.lower():
+        return male
+    return f"{male}/{female}"
 
 
 def _quest_text(text):
     """Quest prose as one paragraph, with the client's own markup resolved."""
+    text = text or ""
+    text = _GENDER_TOKEN.sub(lambda match: _gender(match.group(1), match.group(2)),
+                             text)
+    text = _TAGGED_TOKEN.sub("", text)
+
     def _sub(match):
-        return CLIENT_TOKENS.get(match.group(1).lower(), "")
-    return " ".join(_TOKEN.sub(_sub, text or "").split())
+        letter = match.group(1).lower()
+        return CLIENT_TOKENS.get(letter, match.group(0))
+
+    return " ".join(_TOKEN.sub(_sub, text).split())
 
 
 def _quest_facts(document):
@@ -1325,11 +1396,13 @@ def _quest_facts(document):
     flags (bit 3 is sharable) and the bands are the quest level's, computed the
     way Wowhead's Quick Facts prints them. A quest the client cache does not
     cover draws the bands only — the sharable row is the flag, so it is absent
-    rather than guessed.
+    rather than guessed. The bands are this site's arithmetic over the quest
+    level, so a client record whose level is absent says they were not computed
+    instead of drawing nothing.
     """
     facts = document.get("facts") or {}
     rows = []
-    if facts.get("flags") is not None:
+    if facts.get("sharable") is not None:
         rows.append([_cell("Sharable"),
                      _cell("Sharable" if facts.get("sharable") else "Not sharable")])
     bands = facts.get("difficulty") or []
@@ -1337,6 +1410,8 @@ def _quest_facts(document):
         rows.append([_cell("Difficulty"),
                      _cell(", ".join(f"{entry['band']} at {entry['at']}"
                                      for entry in bands))])
+    elif facts.get("flags") is not None:
+        rows.append([_cell("Difficulty"), _cell(absence.phrase("not_computed"))])
     if not rows:
         return []
     return [{
@@ -1480,7 +1555,10 @@ def quest_page(document):
             "columns": ["Reward", "Effect"],
             "rows": [[_cell(row.get("name") or "", href=f"/item/{row['item_id']}",
                             item_id=row["item_id"]),
-                      _cell(row.get("effect") or "")] for row in rewards],
+                      # The CLI prints the same value (quest.py), and one
+                      # phrase serves both callers.
+                      _cell(absence.named(row.get("effect"),
+                                          absence.EFFECT_UNRECORDED))] for row in rewards],
         })
     blocks.extend(_quest_gains(document))
     requirements = document.get("requirements") or {}
@@ -1526,8 +1604,8 @@ def _quest_footer(document):
                      + header["content_checked_at"] + ": objectives, required "
                      "items, the experience and reputation the quest pays, and "
                      "the chain.")
-    lines.append("A turn-in fee in money is not recorded in either dataset, so "
-                 "this page states no price.")
+    lines.append("A turn-in fee in money is " + absence.phrase("not_recorded")
+                 + ", so this page states no price.")
     facts = document.get("facts") or {}
     source = facts.get("source") or ""
     if source.startswith("client/"):
@@ -1835,14 +1913,16 @@ def _dump_rows(document):
     for row in document.get("characters") or []:
         identity = " ".join(part for part in (row.get("race"), row.get("class")) if part)
         completed = row.get("completed")
-        quests = "not captured" if completed is None else f"{completed:,}"
+        quests = (absence.phrase("not_recorded") if completed is None
+                  else f"{completed:,}")
         rows.append([
             _cell(row.get("name") or row.get("key")),
-            _cell(f"Level {row['level']}" if row.get("level") else "level unrecorded"),
+            _cell(f"Level {row['level']}" if row.get("level")
+                  else absence.phrase("not_recorded")),
             _cell(identity),
             _cell(row.get("realm")),
             _cell(quests),
-            _cell(row.get("captured") or "time unrecorded"),
+            _cell(row.get("captured") or absence.phrase("not_recorded")),
         ])
     return rows
 
@@ -2184,13 +2264,27 @@ def _report_verdict_text(headline):
             f"({reason}).")
 
 
+def _return_cell(headline):
+    """The report's return on spend: a percentage, or why there is none.
+
+    A return is a ratio over a spend. With nothing spent the ratio has no
+    meaning (`not_applicable`); with a spend and no ratio the report's producer
+    never computed it (`not_computed`). Neither is a blank cell, which would
+    read as zero.
+    """
+    roi = headline.get("roi")
+    if isinstance(roi, (int, float)):
+        return _cell(f"{round(roi * 100)}% on spend")
+    if headline.get("spend_copper"):
+        return _cell(absence.phrase("not_computed"))
+    return _cell(absence.phrase("not_applicable"))
+
+
 def auction_report_page(document):
     if document.get("ok") is False:
         return _auction_refusal(document)
     headline = document.get("headline") or {}
     scope = document.get("scope") or {}
-    roi = headline.get("roi")
-    return_value = f"{round(roi * 100)}% on spend" if isinstance(roi, (int, float)) else ""
     return [
         {
             "kind": "page",
@@ -2212,8 +2306,8 @@ def auction_report_page(document):
                 _cell(headline.get("distinct_recipes")),
                 _cell(_auction_money(headline.get("spend_copper"))),
                 _cell(_auction_money(headline.get("revenue_copper"))),
-                _cell(_auction_money(headline.get("profit_copper"))),
-                _cell(return_value),
+                _cell(headline.get("profit_copper")),
+                _return_cell(headline),
             ]],
         },
         {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
@@ -2755,7 +2849,7 @@ def _about_nameplate(content):
 # What the page says about a render whose sidecar carries no parsible stamp: a
 # cache copied here by hand, or a sidecar older than the stamp. It is an
 # absence, not an age, and the page says which.
-ABOUT_FETCH_UNKNOWN = "fetch time not recorded"
+ABOUT_FETCH_UNKNOWN = absence.phrase("not_recorded")
 
 
 def render_fetched(meta):
@@ -2805,7 +2899,7 @@ def about_page(document):
         fetched = render_fetched(meta)
         sync_line = str(content["sync"]).replace(
             "{fetched}",
-            f"fetched {fetched}" if fetched else ABOUT_FETCH_UNKNOWN)
+            f"fetched {fetched}" if fetched else "fetch time " + ABOUT_FETCH_UNKNOWN)
         portrait = {
             "src": "/about/portrait.png",
             "alt": name,
@@ -3767,7 +3861,8 @@ def _npc_item_rows(entries, priced=False):
     rows = []
     for entry in entries:
         ident = entry.get("item_id")
-        name = entry.get("name") or f"item {ident} (not in this database)"
+        name = (entry.get("name") or
+                f"item {ident} — " + absence.phrase("not_recorded"))
         if ident:
             first = _cell(name, href=f"/item/{ident}", quality=entry.get("quality"),
                           item_id=ident)
@@ -3778,7 +3873,8 @@ def _npc_item_rows(entries, priced=False):
         if priced:
             price = _vendor_price(entry.get("buy_price_copper"))
             rows.append([first, _cell(item_level or ""), _cell(slot),
-                         _cell(money(price) if price else "price not recorded")])
+                         _cell(money(price) if price
+                               else absence.phrase("not_recorded"))])
         else:
             rows.append([first, _cell(item_level or ""), _cell(slot),
                          _cell(percent(entry.get("chance")))])
@@ -3912,7 +4008,7 @@ def _set_piece_rows(pieces):
         elif piece.get("row"):
             first = _cell(f"item {ident} (unnamed in this database)")
         else:
-            first = _cell(f"item {ident} (not in this database)")
+            first = _cell(f"item {ident} — " + absence.phrase("not_recorded"))
         rows.append([first, _cell(piece.get("item_level") or ""),
                      _cell(piece.get("slot") or "")])
     return rows
@@ -4087,7 +4183,7 @@ def _spell_effect_table(effects):
         elif effect.get("item_row"):
             cells.append(_cell(f"item {item['id']} (unnamed in this database)"))
         else:
-            cells.append(_cell(f"item {item['id']} (not in this database)"))
+            cells.append(_cell(f"item {item['id']} — " + absence.phrase("not_recorded")))
         rows.append(cells)
     return columns, rows
 
@@ -4436,7 +4532,11 @@ def _timeline_hotfix_node(node):
 
 
 def _timeline_prehistory_node(node):
+    # The ledger's mark `no data` is a classification, so the page words it with
+    # the site's one absence phrase rather than printing the ledger's shorthand.
     mark = node.get("mark") or "no data"
+    if mark == "no data":
+        mark = absence.phrase("no_data")
     return {
         "id": "pre-" + str(node.get("id")),
         "kind": "prehistory",
@@ -4537,9 +4637,11 @@ def _timeline_server(document):
                  + ("s" if days != 1 else "") + ".")
     source_line = (
         f"{source.get('dump')}, {int(source.get('bytes') or 0):,} bytes, "
-        f"sha256 {source.get('sha256')}. {source.get('db_version') or 'version not recorded'}, "
-        f"core {source.get('core_revision') or 'not recorded'}, "
-        f"dumped {_timeline_date(source.get('dumped')) or 'with no recorded date'}."
+        f"sha256 {source.get('sha256') or absence.phrase('not_recorded')}. "
+        f"{source.get('db_version') or absence.phrase('not_recorded')}, "
+        f"core {source.get('core_revision') or absence.phrase('not_recorded')}, "
+        f"dumped " + (_timeline_date(source.get("dumped"))
+                     or "at a time " + absence.phrase("not_recorded")) + "."
     )
     return {"available": True, "title": "Server patch log", "lede": lede,
             "rows": rows, "recent": recent, "source_line": source_line,
