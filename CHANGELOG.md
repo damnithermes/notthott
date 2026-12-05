@@ -11,6 +11,16 @@ that made this tree public at all.
 
 ## [Unreleased]
 
+### Added
+
+- **One build id, or a named refusal.** `testing/provenance_gate.py` reads
+  `meta.build` from `client_items.sqlite3` as the one authority and refuses a
+  tree where the `client-tables/<build>/` directory, the icon cache or a build
+  id rendered into the pages disagrees with it. When the export CSVs are present
+  it checks the recorded sha256 against their bytes; when they are absent it
+  reports `unverified` and exits 3, so a caller can never read "could not check"
+  as green.
+
 ### Fixed
 
 - **`/timeline` fits a 390px phone again.** The server patch log's provenance
