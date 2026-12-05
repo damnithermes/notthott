@@ -39,12 +39,17 @@ menu, as a form with a label and an answer region.
   folder through `wow-character/STATE-CONTRACT.md` (never the state report) and
   keeps `.lastsynced` (the import) apart from `identity.lastUpdated` (the
   capture). It never writes a state folder; the importer in `wow-sync` is the
-  only writer.
-- `absence.py` — the one vocabulary for a fact the site does not hold. Four
-  reason codes (`not_recorded`, `not_computed`, `no_data`, `not_applicable`)
-  and one phrase each; every renderer prints `absence.phrase(code)` and never
-  writes its own wording, and `quest.py` prints the same phrase so the CLI and
-  the page cannot drift. A fifth code is a decision, not a spelling.
+  only writer. A state file that is present and wrong-shaped is refused by
+  document and file (`character:<slug>`), never read as a half-empty character.
+- `shape.py` — the one declaration of every committed document this module reads
+  directly: `wow-timeline/data/timeline.json` and the ledgers beside it, the
+  newest `wow-talents/data/talents-<build>.json`, `wow-site/data/roadmap.json`,
+  and the files in a character state folder. `server.py` asserts it when a route
+  loads a document; `character.py` asserts it per file; `testing/site_gates.py`
+  asserts it over every committed document in the tree. A document that fails is
+  a 503 naming the document and the missing key (`timeline:ledger`,
+  `talents:warrior`, `roadmap:snapshot`, `character:<slug>`). The read-model
+  message stays for its own case, a host that cannot read a database.
 - `view.py` — `(schema_id, document)` → blocks. An unmapped schema id raises.
   The five `wow-auction-*` schemas are the planner's and the screens' own
   documents; the site draws them and recomputes nothing about a market.
@@ -316,6 +321,15 @@ The plan and screen cases need no live auction cache or game client:
 `testing/auction_plan_fixture.py` materialises a pinned snapshot, a recipe index
 with vendor sources, and a dated vendor-price file, then hands `server.py` the
 dispatch config for it.
+
+`shape-vs-host` removes one required key from a scratch copy of each of the four
+committed documents the site indexes (timeline ledger, talents document, roadmap
+snapshot, character folder). The page must be a 503 that names the document and
+the key, and must not borrow the read-model sentence. The same routes with a
+read model this host cannot open must still answer "The read model is unavailable
+on this host." The case also runs every committed document in the tree through
+`wow-site/shape.py`, the same declaration the reader uses, so a malformed
+document fails the build instead of arriving as a request.
 
 `testing/capability_gate.py` is the module's coverage gate and a separate file
 from `site_gates.py` on purpose: site_gates exercises this module against its
