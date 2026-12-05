@@ -2,7 +2,7 @@
   "schema": "notthott-receipts/1",
   "sources": {
     "wow-site/CAPABILITIES.md": "1bdacda97d342465a3ef857ca31beb750ac90570208e95b894e3ea4017da5cc2",
-    "docs/design-system.md": "646c6efe6214bebc15c421f877befcfac4f73db19c479740819ec6efb827b8e6"
+    "docs/design-system.md": "06217c5efd42f60e469679f3e63d0da7d47d9584d25cf59ff9d9c30c7e574b19"
   },
   "pages": {
     "about-page": {

@@ -368,15 +368,19 @@ One scale, in px, no step larger than the next by more than a factor of two:
 | `--nt-q-common` | `#1f1f1f` | quality 1 |
 | `--nt-q-uncommon` | `#177717` | quality 2 |
 | `--nt-q-rare` | `#0064c4` | quality 3 |
-| `--nt-q-epic` | `#8f2bd6` | quality 4 and 5 |
+| `--nt-q-epic` | `#8f2bd6` | quality 4 |
+| `--nt-q-legendary` | `#a8560f` | quality 5 |
 | `--nt-q-artifact` | `#966000` | quality 6 |
 | `--nt-q-heirloom` | `#0070a0` | quality 7 |
 
 The quality colours are the game's own hues, darkened until they pass AA on
 cream. They are canon at the hue, ours at the lightness — that is the whole
-concession the joke needs. The tooltip is the one surface that cannot take that
-lightness (its card is `#080e28`), so it repeats each hue lighter and audits the
-result rather than inheriting a colour it cannot show.
+concession the joke needs. Each tier gets its own: epic is violet and legendary
+is warm orange, because the colour is the only channel that carries the tier
+and two tiers on one hue is a false claim about the game. The tooltip is the one
+surface that cannot take that lightness (its card is `#080e28`), so it repeats
+each hue lighter and audits the result rather than inheriting a colour it cannot
+show — one class per rule, same rule.
 
 ### 3.4 Borders, focus, density
 
@@ -475,6 +479,7 @@ boundaries, which are non-text.
 | uncommon on page | `#177717` | `#f4f1e8` | 4.5 |
 | rare on page | `#0064c4` | `#f4f1e8` | 4.5 |
 | epic on page | `#8f2bd6` | `#f4f1e8` | 4.5 |
+| legendary on page | `#a8560f` | `#f4f1e8` | 4.5 |
 | poor on page | `#6b6b6b` | `#f4f1e8` | 4.5 |
 | artifact on page | `#966000` | `#f4f1e8` | 4.5 |
 | heirloom on page | `#0070a0` | `#f4f1e8` | 4.5 |
