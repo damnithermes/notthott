@@ -121,11 +121,17 @@ class Finding(str):
     identity — the route, the item id, the seed page — and it is never parsed
     back out of the message. A census built on these fingerprints cannot file a
     second issue because somebody reworded a sentence.
+
+    `.klass` is the failure class the check measured — the HTTP status a link
+    answered — and is empty when the check measured nothing finer than the
+    gate itself. The census groups by `(case, class)`, so a class is read off
+    the measurement, never parsed back out of the message either.
     """
 
-    def __new__(cls, subject, detail):
+    def __new__(cls, subject, detail, klass=""):
         finding = super().__new__(cls, detail)
         finding.subject = subject
+        finding.klass = str(klass or "")
         return finding
 
 
@@ -350,7 +356,8 @@ def check_links(site, root):
         status, _location, body = site.get(seed)
         if site.status(seed) != 200:
             failures.append(Finding(
-                seed, f"{seed} answers {status} and does not land on 200"))
+                seed, f"{seed} answers {status} and does not land on 200",
+                klass=str(status)))
             continue
         seeds.append(seed)
         for href, attributes, _text_value in anchors(body.decode("utf-8", "replace")):
@@ -365,7 +372,8 @@ def check_links(site, root):
             origin = ", ".join(sorted(set(targets[target])))
             status = site.get(target)[0]
             failures.append(Finding(
-                target, f"{target} answers {status} (linked from {origin})"))
+                target, f"{target} answers {status} (linked from {origin})",
+                klass=str(status)))
     return failures, (
         f"{len(targets)} internal target(s) from {len(seeds)} seed(s) answer a page")
 
@@ -447,7 +455,7 @@ def check_roadmap(site, root):
         if status != 200:
             failures.append(Finding(
                 subject, f"item {number} ({label!r}) links {href!r}, which "
-                         f"answers {status}"))
+                         f"answers {status}", klass=str(status)))
             continue
         linked += 1
     return failures, (f"{len(items)} item(s); {linked} shipped route(s) linked "
@@ -515,7 +523,8 @@ def check_timeline(site, root):
             failures.append(Finding(
                 f"item {item_id}",
                 f"row {item_id} links {row['href']!r}; {page} "
-                f"answers {site.get(page)[0]}"))
+                f"answers {site.get(page)[0]}",
+                klass=str(site.get(page)[0])))
             continue
         expected = "removed" if "removed" in ledger[item_id] else "not-served"
         if row["reason"] != expected:
