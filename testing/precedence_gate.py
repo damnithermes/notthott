@@ -4,11 +4,14 @@
 `docs/data-precedence.md` is the authority on which source answers which field.
 This gate is why the table stays true after the card that wrote it:
 
-  1. field coverage — every document key the item, quest and NPC renderers read is
-     mapped to a matrix field, and every mapped field is a matrix row. A new
-     `item.get("...")` with no tier is red. The module-level field lists
-     (`STAT_LABELS`, `SOURCE_SECTIONS`) are read as field surfaces too, because a
-     key held in a tuple is read by `.get(key)` and a literal scan would miss it.
+  1. field coverage — every document key the item, quest, NPC, spell and set
+     renderers read is mapped to a matrix field, and every mapped field is a
+     matrix row. A new `item.get("...")` with no tier is red. The module-level
+     field lists (`STAT_LABELS`, `SOURCE_SECTIONS`) are read as field surfaces
+     too, because a key held in a tuple is read by `.get(key)` and a literal scan
+     would miss it. A `(label, key)` table inside a renderer is read the same
+     way: `_spell_facts` walks `(("Duration", "duration_ms"), ...)` and calls
+     `spell.get(key)`, so the timer keys never appear beside a `.get`.
   2. tier order — a row whose answering tier ranks below a tier that can answer, in
      the row's own order, must carry a `reason:`; a row whose order deviates from
      the global ladder must carry one too. A silent downgrade is red.
@@ -42,23 +45,27 @@ AVAILABLE = ("client", "server", "kb", "computed")
 # The renderers whose document keys are answer fields. The auction and timeline
 # screens carry their own aged documents and are out of this ladder's scope.
 SCAN_SURFACES = ("item-page", "item-tooltip", "quest-page", "npc-page",
-                 "search-results")
+                 "spell-page", "set-page", "search-results")
 ANSWER_FUNCTIONS = (
     "item_page", "item_tooltip", "_item_card", "_item_meta", "_stat_lines",
     "_damage", "_client_blocks", "_client_conflicts", "_icon_cell",
     "_quest_cell", "_quest_gains", "_quest_facts", "_quest_client_prose",
     "_quest_items", "quest_page", "npc_page", "_npc_facts",
     "_npc_classification", "_npc_item_rows", "_npc_quest_rows",
-    "_source_rows", "_search_rows",
+    "_source_rows", "spell_page", "_spell_facts", "_spell_effect_table",
+    "_spell_grant_rows", "set_page", "_set_skill_line", "_set_piece_rows",
+    "_set_bonus_rows", "_search_rows",
 )
 # A field list in a tuple is a field surface: `for key, label in STAT_LABELS:
 # item.get(key)` never spells the key beside `.get`.
 FIELD_TUPLES = ("STAT_LABELS", "SOURCE_SECTIONS")
 
 # Document keys that are envelope, provenance or presentation, not answer fields.
+# `pieces_status` is the readability flag on the set's stored JSON, and `counts`
+# and `built_at` are the footer's provenance; none of them is a game fact.
 PRESENTATION = {
     "item", "npc", "quest", "items", "npcs", "quests", "spells", "sets", "detail",
-    "facts", "gains",
+    "facts", "gains", "spell", "set", "pieces_status", "counts", "built_at",
     "client", "sources", "status", "build", "resolved", "source", "source_id",
     "stale", "name_matches", "columns", "rows", "title", "text", "kind_label",
 }
@@ -67,7 +74,7 @@ PRESENTATION = {
 # field it can draw; all of them must stay in the matrix.
 FIELD_OF = {
     "id": ("entity.id",),
-    "name": ("item.name", "quest.name", "npc.name"),
+    "name": ("item.name", "quest.name", "npc.name", "spell.name", "set.name"),
     "quality": ("item.quality",),
     "quality_name": ("item.quality",),
     "item_class": ("item.class",),
@@ -82,7 +89,7 @@ FIELD_OF = {
     "dps_approx": ("item.dps",),
     "armor": ("item.armor",),
     "other_stats": ("item.stats",),
-    "effects": ("item.effects",),
+    "effects": ("item.effects", "spell.effects"),
     "sell_price_copper": ("item.sell_price",),
     "sell_price": ("item.sell_price",),
     "buy_price_copper": ("item.buy_price",),
@@ -96,7 +103,7 @@ FIELD_OF = {
     "chance": ("source.chance",),
     "extra": ("source.extra",),
     "min_level": ("source.level_band", "npc.level"),
-    "max_level": ("source.level_band", "npc.level"),
+    "max_level": ("source.level_band", "npc.level", "spell.level_band"),
     "zone": ("quest.zone", "npc.zone", "source.zone"),
     "quest_level": ("quest.level",),
     "faction": ("quest.faction", "npc.faction", "quest.reputation"),
@@ -120,7 +127,7 @@ FIELD_OF = {
     "chain": ("quest.chain",),
     "pre": ("quest.chain",),
     "next": ("quest.chain",),
-    "description": ("quest.description",),
+    "description": ("quest.description", "spell.description"),
     "completion_text": ("quest.completion_text",),
     "flags": ("quest.flags",),
     "sharable": ("quest.flags",),
@@ -143,8 +150,31 @@ FIELD_OF = {
     "quest": ("source.quest",),
     "subtext": ("spell.subtext",),
     "category_name": ("spell.category",),
+    "category_id": ("spell.category",),
+    "base_level": ("spell.level_band",),
+    "duration_ms": ("spell.duration",),
+    "cooldown_ms": ("spell.cooldown",),
+    "dispel": ("spell.dispel",),
+    "mechanic": ("spell.mechanic",),
+    "grants": ("spell.grants",),
+    "set_name": ("set.name",),
     "pieces": ("set.pieces",),
     "profession": ("set.profession",),
+    "required_skill": ("set.profession",),
+    "required_skill_name": ("set.profession",),
+    "required_skill_rank": ("set.profession",),
+    "bonuses": ("set.bonuses",),
+    "threshold": ("set.bonuses",),
+    "spell_name": ("set.bonuses",),
+    "spell_row": ("set.bonuses",),
+    "effect_index": ("spell.effects",),
+    "effect_type": ("spell.effects",),
+    "base_points": ("spell.effects",),
+    "radius": ("spell.effects",),
+    "item_row": ("spell.effects",),
+    "row": ("set.pieces",),
+    "spell_id": ("entity.id",),
+    "set_id": ("entity.id",),
 }
 # STAT_LABELS keys: every stat column the item card draws.
 STAT_KEYS = ("agility", "strength", "stamina", "intellect", "spirit",
@@ -254,6 +284,39 @@ def view_ast(path):
     return ast.parse(path.read_text(encoding="utf-8"))
 
 
+def tuple_loop_keys(node):
+    """Keys a renderer reads through a local `(label, key)` table.
+
+    `_spell_facts` spells its timers as
+    `for label, key in (("Duration", "duration_ms"), ...): _ms(spell.get(key))`,
+    so the document key is a loop variable and never sits beside a `.get`. Only
+    a second target that the loop body passes to a `.get(...)` counts; a table
+    of pre-read values (`for label, value in (("Level", level), ...)`) is not a
+    field surface.
+    """
+    keys = set()
+    for loop in ast.walk(node):
+        if not isinstance(loop, ast.For) or not isinstance(loop.target, ast.Tuple):
+            continue
+        targets = loop.target.elts
+        if len(targets) < 2 or not isinstance(targets[1], ast.Name):
+            continue
+        read = {call.args[0].id for call in ast.walk(loop)
+                if isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Attribute)
+                and call.func.attr == "get" and call.args
+                and isinstance(call.args[0], ast.Name)}
+        if targets[1].id not in read:
+            continue
+        picked = [pair.elts[1].value for pair in getattr(loop.iter, "elts", ())
+                  if isinstance(pair, ast.Tuple) and len(pair.elts) >= 2
+                  and isinstance(pair.elts[1], ast.Constant)
+                  and isinstance(pair.elts[1].value, str)]
+        if picked:
+            keys.update(picked)
+    return keys
+
+
 def renderer_keys(tree):
     """Keys read by the answer renderers, plus the field-list tuples."""
     found, missing = {}, []
@@ -265,6 +328,9 @@ def renderer_keys(tree):
             continue
         node = next(n for n in ast.walk(tree)
                     if isinstance(n, ast.FunctionDef) and n.name == name)
+        loop_keys = tuple_loop_keys(node)
+        for key in loop_keys:
+            found.setdefault(key, set()).add(name)
         for sub in ast.walk(node):
             if (isinstance(sub, ast.Call)
                     and isinstance(sub.func, ast.Attribute)
@@ -446,6 +512,7 @@ def report(violations):
 
 def self_test():
     failures = 0
+    planted = 0
     with tempfile.TemporaryDirectory(prefix="precedence-gate-") as tmp:
         base = Path(tmp)
         clean = base / "clean"
@@ -462,7 +529,8 @@ def self_test():
             failures += 1
 
         def case(name, rel, mutate, expected):
-            nonlocal failures
+            nonlocal failures, planted
+            planted += 1
             tree = base / ("case-" + name.replace(" ", "-"))
             (tree / DOC).parent.mkdir(parents=True)
             (tree / VIEW).parent.mkdir(parents=True)
@@ -477,6 +545,14 @@ def self_test():
                 for line in run_checks(tree):
                     print(f"  {line}")
                 failures += 1
+
+        def drop_matrix_row(field):
+            """The planted form of "this renderer's key lost its tier"."""
+            def mutate(text):
+                return "\n".join(
+                    line for line in text.splitlines()
+                    if not line.startswith(f"| `{field}` |")) + "\n"
+            return mutate
 
         case("a new document key with no tier", VIEW,
              lambda t: t.replace(
@@ -499,10 +575,35 @@ def self_test():
              lambda t: t.replace("From the game client (", "Client rows"),
              "tier-label")
 
+        # One case per §5 growth renderer: drop the row its key maps to and the
+        # gate must name the key. A row that no renderer read would otherwise
+        # be deletable without a word.
+        for field in ("spell.grants", "spell.effects", "set.pieces",
+                      "set.bonuses", "set.profession", "set.name"):
+            case(f"the tier for {field} is gone", DOC,
+                 drop_matrix_row(field), f"'{field}', which has no matrix row")
+        # `_spell_facts` reads its timers from a `(label, key)` table, so this
+        # case is the one that proves the tuple scan, not just the `.get` scan.
+        case("the tier for spell.duration is gone (a tuple-held key)", DOC,
+             drop_matrix_row("spell.duration"),
+             "'duration_ms' is mapped to 'spell.duration', which has no matrix row")
+
+        # The scan has to reach the helpers, not only the page functions.
+        case("a new spell fact with no tier", VIEW,
+             lambda t: t.replace(
+                 "def _spell_facts(spell):",
+                 "def _spell_facts(spell):\n    spell.get(\"made_up_spell_fact\")"),
+             "reads 'made_up_spell_fact' with no tier")
+        case("a new set-bonus key with no tier", VIEW,
+             lambda t: t.replace(
+                 "def _set_bonus_rows(bonuses):",
+                 "def _set_bonus_rows(bonuses):\n    bonuses[0].get(\"made_up_bonus_fact\")"),
+             "reads 'made_up_bonus_fact' with no tier")
+
     if failures:
         print(f"FAIL - {failures} self-test failure(s)")
         return 1
-    print("PASS - clean tree green, every planted defect caught (3)")
+    print(f"PASS - clean tree green, every planted defect caught ({planted})")
     return 0
 
 

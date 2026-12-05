@@ -993,6 +993,18 @@ reputation table (a state-contract change).
 
 ### Fixed
 
+- **The precedence matrix now covers the spell and set pages, and the gate scans
+  them.** `docs/data-precedence.md` gains `spell.name` (the one spell field the
+  client export names), `spell.description`, its level band, duration, cooldown,
+  dispel, mechanic, effects and grants, plus `set.name` and `set.bonuses`, each
+  with the availability measured on `1.60.1.71139`, the hotfix overlay and the
+  KB. `testing/precedence_gate.py` adds `spell_page`, `_spell_facts`,
+  `_spell_effect_table`, `_spell_grant_rows`, `set_page`, `_set_skill_line`,
+  `_set_piece_rows` and `_set_bonus_rows` to the scanned renderers, reads a
+  renderer-local `(label, key)` table as a field surface so `duration_ms`,
+  `cooldown_ms`, `dispel` and `mechanic` are visible, and moves `spell-page` and
+  `set-page` into the scanned surfaces and the tier-label table. The self-test
+  grows from 3 planted defects to 12. No page renders a different value.
 - **Serving, measured: 41 ms of delayed ACK on every response, an interpreter
   per item page, and a listen backlog of five.** `Handler` now sets
   `disable_nagle_algorithm` (`/ask` 24 → 3,051 rps on one keep-alive

@@ -78,7 +78,7 @@ this field's rank, highest first; **note** carries the measured evidence and any
 
 | field | surfaces | client | server | kb | computed | answers today | order | note |
 |---|---|---|---|---|---|---|---|---|
-| `entity.id` | item-page, item-tooltip, quest-page, npc-page, search-results | yes | yes | yes | no | kb | client>server>kb | reason: ids are the join key in every tier, and the read model carries KB ids; a cross-tier id diff is not observable until a server extract exists. |
+| `entity.id` | item-page, item-tooltip, quest-page, npc-page, spell-page, set-page, search-results | yes | yes | yes | no | kb | client>server>kb | reason: ids are the join key in every tier, and the read model carries KB ids; a cross-tier id diff is not observable until a server extract exists. |
 | `item.name` | item-page, item-tooltip, search-results | yes | partial | yes | no | client+kb | client>server>kb | 19,377 named client rows against 32,011 KB rows; 0 differ over the intersection. The card draws KB; the client block prints the client row and its build. 12,634 KB ids have no client row (TACT chunks and ids the export never named). |
 | `item.quality` | item-page, item-tooltip, search-results | yes | no | yes | no | client+kb | client>kb>void | 0 differ over 19,377. |
 | `item.item_level` | item-page, item-tooltip | yes | no | yes | no | client+kb | client>kb>void | 0 differ over 19,377. |
@@ -98,10 +98,21 @@ this field's rank, highest first; **note** carries the measured evidence and any
 | `item.effects` | item-page, item-tooltip | yes | no | yes | no | kb | client>kb>void | reason: `SpellEffect` has 43,075 rows across 32,136 spells; `db2_spell_effects` has 43,551 across 32,500 (364 spells only in the KB). The page reads the KB; no field-level diff has run, so flipping is a separate card. |
 | `item.model` | item-page | yes | no | no | no | client | client>void | `ItemAppearance`/`ItemModifiedAppearance`; the same-model block is client-only and says how many ids it could not link. |
 | `item.set` | — | yes | no | yes | no | void | client>kb>void | reason: `ItemSet` is an id in the export and a sentence in the KB; no page draws either today. |
-| `spell.subtext` | spell-page, search-results | no | no | yes | no | kb | kb>void | The pinned export carries `SpellName.csv` with `ID, Name_lang` only, so the rank line is the KB's `db2_spells.subtext`. |
-| `spell.category` | spell-page, search-results | no | no | yes | no | kb | kb>void | Same export gap: `SpellName` has no category column and no `Spell` table is extracted; the KB's `category_name` answers. |
-| `set.pieces` | set-page, search-results | no | no | yes | no | kb | kb>void | No `ItemSet` table in the pinned export; the piece count is the KB's `item_ids_json` length. |
-| `set.profession` | set-page, search-results | no | no | yes | no | kb | kb>void | No `ItemSet` table in the pinned export; the profession is a `db2_item_sets` column. |
+| `spell.name` | spell-page, search-results | yes | partial | yes | no | kb | client>server>kb | `SpellName.csv` carries `ID, Name_lang` and names 32,143 spells on `1.60.1.71139`; `db2_spells` names 32,498 of 32,511 rows, and the hotfix overlay's `spell_name` names 517. The page reads the KB. reason: no name diff has run, so the flip is a provenance card. |
+| `spell.subtext` | spell-page, search-results | no | no | yes | no | kb | kb>void | The pinned export carries `SpellName.csv` with `ID, Name_lang` only, so the rank line is the KB's `db2_spells.subtext` (4,776 rows carry one). |
+| `spell.category` | spell-page, search-results | no | no | yes | no | kb | kb>void | Same export gap: `SpellName` has no category column and no `Spell` table is extracted; the hotfix overlay's `spell_category` holds 1 row. The KB's `category_name` answers (2,704 rows). |
+| `spell.description` | spell-page | no | no | yes | no | kb | kb>void | `SpellName` carries two columns, and neither the world dump nor the hotfix overlay has a `spell`/`spell_template` row set. 18,034 of 32,511 KB rows carry a description; the page prints it verbatim, never a generated summary. |
+| `spell.level_band` | spell-page | no | no | yes | no | kb | kb>void | `base_level`/`max_level` are `db2_spells` columns (2,518 rows carry a base level); no client or server table in this build carries the spell level band. |
+| `spell.duration` | spell-page | no | no | yes | no | kb | kb>void | 15,236 KB rows carry `duration_ms`; the hotfix overlay's `spell_duration` holds 0 rows and the world dump has none, and `SpellName` carries no timer. |
+| `spell.cooldown` | spell-page | no | no | yes | no | kb | kb>void | 2,354 KB rows carry `cooldown_ms`; the hotfix overlay's `spell_cooldowns` holds 0 rows and the world dump has none. |
+| `spell.dispel` | spell-page | no | no | yes | no | kb | kb>void | 2,862 KB rows carry `dispel`; no client table in the export and no server row set carries it. |
+| `spell.mechanic` | spell-page | partial | no | yes | no | kb | client>kb>void | reason: `SpellEffect.EffectMechanic` is non-zero on 374 of 43,075 effect rows (15 distinct values) and is a per-effect column, not the spell row's; the page prints `db2_spells.mechanic` (1,266 rows). |
+| `spell.effects` | spell-page | yes | partial | yes | no | kb | client>server>kb | reason: `SpellEffect` has 43,075 rows across 32,136 spells and `db2_spell_effects` 43,551; the hotfix overlay's `spell_effect` holds 30 rows. The page reads the KB; no effect-level diff has run. |
+| `spell.grants` | spell-page | no | no | yes | no | kb | kb>void | No `ItemSet` table in the client export; the hotfix overlay's `item_set`/`item_set_spell` hold 0 rows and the world dump has none. The 1,505 `db2_item_set_spells` rows answer. |
+| `set.name` | set-page, search-results | no | no | yes | no | kb | kb>void | No `ItemSet` table in the client export, and the server's `item_set` holds 0 rows; all 545 `db2_item_sets` rows are named. |
+| `set.pieces` | set-page, search-results | no | no | yes | no | kb | kb>void | No `ItemSet` table in the pinned export and the server's is empty; the piece list is `db2_item_sets.item_ids_json`, joined to the KB for each piece's name, quality, item level and slot. |
+| `set.profession` | set-page, search-results | no | no | yes | no | kb | kb>void | Same export and server gap; `required_skill`/`required_skill_rank` name a `db2_skill_lines` row, and 4 of 545 sets carry a skill. |
+| `set.bonuses` | set-page | no | no | yes | no | kb | kb>void | No client `ItemSet` table and 0 server rows; the 1,505 `db2_item_set_spells` threshold rows answer, and 1,496 name their spell (the rest print the spell id). |
 | `item.wowhead` | item-page, item-tooltip | no | no | yes | no | kb | kb>void | A URL the KB records; no client table carries it. |
 | `item.source_summary` | item-page | no | yes | yes | yes | kb | server>kb | reason: the summary is composed from `item_sources`, which the KB builds from loot tables; the server owns the facts behind it (see `source.drop`). |
 | `source.drop` | item-page, npc-page | no | yes | yes | no | kb | server>kb>void | reason: 24,649 KB pairs across 3,081 NPCs; with loot references expanded, 24,587 match the server (62 differ, 0.25%), all 5,273 KB drop items appear in the server table, and 2,505 server drop items have no KB row. Migration card is ordered first. |
@@ -162,6 +173,8 @@ renamed section title or a deleted footer line is a red gate, not a cosmetic edi
 | `item-tooltip` | the footer `Data from the WoW Forever database` | no client tier by design: the tooltip is built from the KB document and must not query the client |
 | `quest-page` | `outranks the campaign merge` (client and snapshot footers), `It ranks below the client's cache`, and the footer `Data from the WoW Forever database` | the merge's objective wording is named in a notice only when the client displaced it |
 | `npc-page` | `Read model: ` and the footer `Data from the WoW Forever database` | no per-section tier; loot and vendor are KB rows and say so only in the footer |
+| `spell-page` | `Read model: ` and the footer `Data from the WoW Forever database` | no per-section tier; the facts, effect and grant rows are KB rows and the footer names the database once for the page |
+| `set-page` | `Read model: ` and the footer `Data from the WoW Forever database` | no per-section tier; pieces and thresholds are KB rows and the footer names the database once for the page |
 | `search-results` | `Read model: ` and the footer `Data from the WoW Forever database` | a search hit names the read model, not the KB or the client |
 
 The other schema ids in `wow-chat/view.py` (`ask-menu`, `chat-page`, `addon-install`,
@@ -279,6 +292,26 @@ those are KB-only item ids, not a reagent disagreement.
 across 32,500, with 364 spells only in the KB. No field-level diff has run, so
 `item.effects` keeps KB as the answering tier with the gap recorded.
 
+### Spell and set availability: counted, nothing switched
+
+Taken 2026-12-04 ET on the host with the same sources as above. The export's 23
+tables carry `SpellName.csv` (32,143 rows, `ID, Name_lang`), `SpellEffect.csv`
+(43,075 rows across 32,136 spells, `EffectMechanic` non-zero on 374 of them across
+15 values) and `SpellReagents.csv`; there is no `ItemSet`, `ItemSetSpell` or
+`Spell` table, so every set cell on the new pages is `no` for the client and so is
+every spell cell but the name and the per-effect mechanic. The hotfix overlay
+(`TDB_full_hotfixes_forever_2026_10_14.sql`) is thin where it is not empty:
+`spell_name` 517 rows, `spell_effect` 30, `spell_category` 1, `spell_cast_times` 1,
+and `spell_duration`, `spell_cooldowns`, `item_set`, `item_set_locale` and
+`item_set_spell` all 0; the world dump has none of these row sets at all. The KB
+answers the rest: `db2_spells` 32,511 rows (32,498 named, 18,034 with a
+description, 15,236 with a duration, 2,354 with a cooldown, 2,518 with a level
+band, 4,776 with a rank, 2,862 with a dispel type, 1,266 with a mechanic and 2,704
+with a category), `db2_item_sets` 545 (all named, 4 with a required skill),
+`db2_item_set_spells` 1,505 (1,496 naming their spell) and `db2_spell_effects`
+43,551. Nothing was switched: the spell and set pages keep KB as the answering
+tier, and the two rows where a higher tier can answer carry the reason.
+
 ## What the diff report orders next
 
 1. **Drops and vendor stock from the server dump.** The server owns both fields and
@@ -313,10 +346,12 @@ across 32,500, with 364 spells only in the KB. No field-level diff has run, so
 `python3 testing/precedence_gate.py --self-test` then
 `python3 testing/precedence_gate.py`. Three rules, each with a planted defect:
 
-1. **field coverage** — every document key the item, quest and NPC renderers read is
-   mapped to a matrix field, and every mapped field is a matrix row. A new
-   `item.get("...")` with no mapping is red; the module-level field lists
-   (`STAT_LABELS`, `SOURCE_SECTIONS`) are read as field surfaces too.
+1. **field coverage** — every document key the item, quest, NPC, spell and set
+   renderers read is mapped to a matrix field, and every mapped field is a matrix
+   row. A new `item.get("...")` with no mapping is red; the module-level field lists
+   (`STAT_LABELS`, `SOURCE_SECTIONS`) are read as field surfaces too, and so is a
+   `(label, key)` table inside a renderer, because `_spell_facts` reads its timers
+   through one.
 2. **tier order** — a row whose answering tier ranks below an available tier in its
    own order must carry a `reason:`, and a row whose order deviates from the global
    ladder must carry one too. A silent downgrade is red.
