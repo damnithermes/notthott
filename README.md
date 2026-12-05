@@ -148,6 +148,13 @@ because a gate that cannot be shown to fail guards nothing.
   and requires a red, pending, unstable, duplicate or moved head to refuse.
 - `testing/portability.py` — no literal home paths, no CRLF artifacts, no module
   reaching into a neighbour's `router/`.
+- `testing/refusal_census.py` — a route that refuses must be visible: every
+  refusal classified (a bare `/plan` or `/flips` must refuse
+  `settings_incomplete`), every stale age recomputed from the page's own
+  snapshot id against the documented bound, a `/roadmap` that may not advertise
+  a rotting route as shipped, and one `/gaps` line per stale dependency carrying
+  the live age and the refresh command. `--live` reads the running site;
+  `--monitor` is the same census as a check the owner can schedule.
 - `testing/serve_gate.py` — the process behind the reverse proxy: TCP_NODELAY, a
   listen backlog above five, an item page that does not start an interpreter per
   request, and a log line that names the visitor rather than the proxy.
