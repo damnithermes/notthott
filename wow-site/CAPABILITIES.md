@@ -82,6 +82,40 @@ roadmap.
    trusting the table.
 3. A new `wow-*` module at the root turns CI red until it is either a capability
    row or a line in the table above. That is deliberate.
+4. The footer receipt is projected from this file's `entry point` column and the
+   gate table in `docs/design-system.md`. A shipped row's edit is not complete
+   until `python3 wow-site/receipts.py --write` rebuilds
+   `wow-site/data/receipts.json`; `receipts.py --check` (run by
+   `testing/site_gates.py`) is what turns a forgotten rebuild red.
+
+## The provenance layer
+
+Three lines carry the Data rule from `CONTRIBUTING.md` onto the page itself:
+
+- **A source chip under every block that shows a number.** `view.blocks()` adds
+  it in one pass, from stamps the document already carried: the knowledge base
+  build and the read model's `built_at`, the game client's build, a pinned
+  dataset's label and version, an auction snapshot's `retrieved_at`, a character
+  folder's capture and import times. The chip links `/credits` for the source
+  and `docs/data-precedence.md` for the order. There is no clock in the view: a
+  page that carries no stamp says the stamp is unrecorded, and a block that
+  mixes sources is split by the builder (`tier=`), never covered by one blanket
+  line at the top.
+- **The availability chip on the item card.** `_availability()` counts distinct
+  `source_id`s per kind from `item_sources` (plus the read model's quest-only
+  overlay) and draws one of: `vendor · N sellers`, `drops · up to X% from N
+  NPCs`, `quest only`, `crafted`, `found in N objects/containers`, `world drop ·
+  aggregate only` for a synthesized `source_id = 0` row, or `no known source`.
+  A duplicate NPC listed twice is counted once, and the rate is worded "up to"
+  because it is the server loot table's number, not a measured sample. No row
+  is never "unobtainable".
+- **The receipt in the footer.** `wow-site/receipts.py` joins this file's
+  `entry point` column to the module → gate table in `docs/design-system.md`
+  and writes `wow-site/data/receipts.json`. The footer draws the scripts and
+  gates as links to the file on GitHub, plus the age from the block's own
+  source descriptor. Nothing in the mapping is hand-written: editing one of the
+  two tables and forgetting `receipts.py --write` is a red `receipt-line` case,
+  not a page that quietly disagrees with the file it claims to render.
 
 ## Notes the rows cannot carry
 

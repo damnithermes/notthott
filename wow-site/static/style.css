@@ -588,3 +588,38 @@ section.credits h2 {
     transition: none;
   }
 }
+
+/* ------------------------------------------------------------ provenance */
+
+/* One source line under every block, the availability chip inside an item
+   card, and the page receipt in the footer. The chip is the card's own fact;
+   the line says whose number the block just showed, and the receipt names the
+   script, the gate and the data's age so a reader can check the page. */
+.provenance {
+  margin: 2px 0 8px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.provenance a {
+  color: var(--link);
+}
+
+.item-chip {
+  display: inline-block;
+  margin: 4px 0 2px;
+  padding: 1px 6px;
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  font-size: 11px;
+  color: var(--ink);
+}
+
+footer.site .receipt {
+  margin-bottom: 6px;
+  color: var(--ink);
+}
+
+footer.site .receipt a {
+  color: var(--link);
+}

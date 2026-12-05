@@ -37,6 +37,24 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The provenance layer: a source line on every block, an availability chip on
+  every item card, and a receipt in every footer.** `view.blocks()` attaches one
+  source descriptor per block from stamps the document already carried — the
+  knowledge base build and read model `built_at`, the game client's build, a
+  pinned dataset's label, an auction snapshot's `retrieved_at`, a character
+  folder's capture and import times — linking `/credits` and
+  `docs/data-precedence.md`; a page with no stamp says so instead of inventing
+  an age. The item card answers where an item is got from `item_sources` rows:
+  `vendor · N sellers`, `drops · up to X% from N NPCs` (the server table's
+  number, never "measured"), `quest only`, `crafted`, `found in …`, `aggregate
+  only` for the synthesized world-drop row, or `no known source` — never
+  "unobtainable". The footer receipt is the new `wow-site/receipts.py`
+  projection of `CAPABILITIES.md`'s entry-point column and
+  `docs/design-system.md`'s module → gate table: `wow-site/data/receipts.json`
+  names the script, the gates and the data's age as GitHub links.
+  `testing/site_gates.py` gains `source-chips`, `availability-badge` and
+  `receipt-line` (with a planted-defect canary each) and refroze the goldens.
+
 - **A gate for the claim every page repeats: no model, no outbound network at
   request time.** `testing/no_model_gate.py` reads `wow-site/*.py` and
   `wow-site/render/*.py` and refuses a network or model import (`urllib.request`,
