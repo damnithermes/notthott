@@ -4,6 +4,14 @@ on:
   push:
   pull_request:
 
+# One run per branch, newest wins. Without this a push and its pull_request
+# event each queue a full pipeline (three jobs), so one PR holds two runs and a
+# superseded commit keeps a worker busy for six minutes on code that moved on.
+# Self-hosted runners are serial: the queue, not the workers, becomes the limit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   pipeline:
     # Linux only. The product is a website served from one Linux host and
