@@ -63,6 +63,19 @@ CREATE TABLE quests (id INTEGER PRIMARY KEY, name TEXT, quest_level INTEGER, req
         start_where TEXT, end_where TEXT);
 CREATE TABLE item_sources (item_id INTEGER, kind TEXT, source_id INTEGER, name TEXT,
         min_level INTEGER, max_level INTEGER, zone TEXT, extra TEXT, chance REAL);
+-- The item-set surface's tables, in the KB's own shape: every id is text, and
+-- `item_ids_json` is a JSON array of item ids rather than a join table.
+CREATE TABLE db2_item_sets (set_id TEXT, name TEXT, required_skill TEXT,
+        required_skill_rank TEXT, item_ids_json TEXT, source TEXT, build TEXT,
+        generated_at TEXT);
+CREATE TABLE db2_item_set_spells (set_id TEXT, spell_id TEXT, threshold TEXT,
+        spell_name TEXT, source TEXT, build TEXT, generated_at TEXT);
+CREATE TABLE db2_skill_lines (skill_line_id TEXT, name TEXT, description TEXT,
+        category_id TEXT, parent_id TEXT, source TEXT, build TEXT, generated_at TEXT);
+CREATE TABLE db2_spells (spell_id TEXT, name TEXT, subtext TEXT, description TEXT,
+        duration_ms TEXT, cooldown_ms TEXT, base_level TEXT, max_level TEXT,
+        category_id TEXT, category_name TEXT, dispel TEXT, mechanic TEXT,
+        source TEXT, build TEXT, generated_at TEXT);
 """
 
 ITEMS = [
@@ -163,6 +176,51 @@ ITEMS = [
         # A nameless row: the live model has 7,500 of these. Search must never
         # emit one, and a query that skips the rowid join cannot tell them apart.
         "id": 2761, "name": None, "hidden": 1, "junk": 1, "quality": None,
+    },
+    # Set 1's five named pieces, exactly as `db2_item_sets.set_id = '1'` records
+    # them (skills 0/0, six ids). Without them the golden set page could only
+    # print unknown ids, which is the opposite of what the page draws.
+    {"id": 11729, "name": "Savage Gladiator Helm", "hidden": 0, "junk": 0,
+     "quality": 3, "quality_name": "Rare", "item_level": 57,
+     "required_level": 52, "item_class": "Armor", "subclass": "Mail",
+     "slot": "Head", "class_mask": -1, "bonding": "Binds when picked up",
+     "sell_price_copper": 18942,
+     "wowhead": "https://www.wowhead.com/forever/item=11729",
+     "level_hint": 52},
+    {"id": 11726, "name": "Savage Gladiator Chain", "hidden": 0, "junk": 0,
+     "quality": 4, "quality_name": "Epic", "item_level": 57,
+     "required_level": 52, "item_class": "Armor", "subclass": "Mail",
+     "slot": "Chest", "class_mask": -1, "bonding": "Binds when picked up",
+     "sell_price_copper": 25611,
+     "wowhead": "https://www.wowhead.com/forever/item=11726",
+     "level_hint": 52},
+    {"id": 11728, "name": "Savage Gladiator Leggings", "hidden": 0, "junk": 0,
+     "quality": 3, "quality_name": "Rare", "item_level": 57,
+     "required_level": 52, "item_class": "Armor", "subclass": "Mail",
+     "slot": "Legs", "class_mask": -1, "bonding": "Binds when picked up",
+     "sell_price_copper": 23118,
+     "wowhead": "https://www.wowhead.com/forever/item=11728",
+     "level_hint": 52},
+    {"id": 11731, "name": "Savage Gladiator Greaves", "hidden": 0, "junk": 0,
+     "quality": 3, "quality_name": "Rare", "item_level": 57,
+     "required_level": 52, "item_class": "Armor", "subclass": "Mail",
+     "slot": "Feet", "class_mask": -1, "bonding": "Binds when picked up",
+     "sell_price_copper": 17508,
+     "wowhead": "https://www.wowhead.com/forever/item=11731",
+     "level_hint": 52},
+    {"id": 11730, "name": "Savage Gladiator Grips", "hidden": 0, "junk": 0,
+     "quality": 3, "quality_name": "Rare", "item_level": 57,
+     "required_level": 52, "item_class": "Armor", "subclass": "Mail",
+     "slot": "Hands", "class_mask": -1, "bonding": "Binds when picked up",
+     "sell_price_copper": 15573,
+     "wowhead": "https://www.wowhead.com/forever/item=11730",
+     "level_hint": 52},
+    {
+        # Set 1's sixth piece. It exists in `items` with no name — the live row
+        # is a shoulder with every other column NULL — so the set page prints
+        # `item 277117 (unnamed in this database)` instead of dropping it.
+        "id": 277117, "name": None, "hidden": 0, "junk": 0, "quality": None,
+        "slot": "Shoulder",
     },
 ]
 
@@ -284,6 +342,72 @@ SOURCES = [
     (4242, "drop", 30, "alpha beast", 26, 26, "The Barrens", "rare", 2.0),
 ]
 
+SET_BUILD = "1.60.1.71139"
+
+# `db2_item_sets` and its companions. Sets 1 and 421 are the live rows verbatim
+# (id 1, "The Gladiator", is the golden page); 9001 and 9002 are synthetic in
+# the fixture's own style and name the states the live data has: a piece the KB
+# cannot name, a threshold whose spell has no `db2_spells` row, and a set that
+# records neither pieces nor bonuses.
+ITEM_SETS = [
+    {"set_id": "1", "name": "The Gladiator", "required_skill": "0",
+     "required_skill_rank": "0",
+     "item_ids_json": "[11729, 11726, 11728, 11731, 11730, 277117]",
+     "source": "https://wago.tools/db2/ItemSet/csv?build=" + SET_BUILD,
+     "build": SET_BUILD, "generated_at": BUILT_AT},
+    {"set_id": "421", "name": "Bloodvine Garb", "required_skill": "197",
+     "required_skill_rank": "300", "item_ids_json": "[19682, 19683, 19684]",
+     "source": "https://wago.tools/db2/ItemSet/csv?build=" + SET_BUILD,
+     "build": SET_BUILD, "generated_at": BUILT_AT},
+    {"set_id": "9001", "name": "Piece Test Set", "required_skill": "0",
+     "required_skill_rank": "0",
+     "item_ids_json": "[868, 13349, 999999]",
+     "source": "fixture", "build": SET_BUILD, "generated_at": BUILT_AT},
+    {"set_id": "9002", "name": "Empty Test Set", "required_skill": "0",
+     "required_skill_rank": "0", "item_ids_json": "[]",
+     "source": "fixture", "build": SET_BUILD, "generated_at": BUILT_AT},
+]
+
+SET_SPELLS = [
+    # Set 1's four live thresholds; 9001's second row names a spell with no
+    # `db2_spells` row, which is the state the page prints as a fact.
+    {"set_id": "1", "threshold": "2", "spell_id": "1301126",
+     "spell_name": "Resist Fear 08"},
+    {"set_id": "1", "threshold": "3", "spell_id": "9331",
+     "spell_name": "Attack Power 20"},
+    {"set_id": "1", "threshold": "4", "spell_id": "1301123",
+     "spell_name": "Roar of the Crowd"},
+    {"set_id": "1", "threshold": "5", "spell_id": "1314795",
+     "spell_name": "Increased Critical 1 - All - Gladiator Set"},
+    {"set_id": "9001", "threshold": "2", "spell_id": "9331",
+     "spell_name": "Attack Power 20"},
+    {"set_id": "9001", "threshold": "3", "spell_id": "999999",
+     "spell_name": "Spell With No Row"},
+]
+
+# The profession a set asks for, by the skill line's own name.
+SKILL_LINES = [
+    {"skill_line_id": "164", "name": "Blacksmithing", "category_id": "11",
+     "parent_id": "0"},
+    {"skill_line_id": "165", "name": "Leatherworking", "category_id": "11",
+     "parent_id": "0"},
+    {"skill_line_id": "197", "name": "Tailoring", "category_id": "11",
+     "parent_id": "0"},
+]
+
+# Every spell set 1's thresholds name, so the golden page can say the row
+# exists; 999999 is deliberately absent.
+SPELLS = [
+    {"spell_id": "9331", "name": "Attack Power 20", "subtext": "",
+     "description": "+$s1 Attack Power."},
+    {"spell_id": "1301123", "name": "Roar of the Crowd", "subtext": "",
+     "description": "Chance on hit to gain $s1% attack speed."},
+    {"spell_id": "1301126", "name": "Resist Fear 08", "subtext": "",
+     "description": "Reduces the hit chance of Fear effects against you by $s1%."},
+    {"spell_id": "1314795", "name": "Increased Critical 1 - All - Gladiator Set",
+     "subtext": "", "description": "Improves your chance to get a critical strike."},
+]
+
 COUNTS = {"items": len(ITEMS), "quests": len(QUESTS), "npcs": len(NPCS),
           "objectives": len(QUEST_OBJECTIVES), "rewards": 2}
 
@@ -323,6 +447,10 @@ def build(path=DB):
             "max_level, zone, extra, chance) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             SOURCES,
         )
+        _insert(conn, "db2_item_sets", ITEM_SETS)
+        _insert(conn, "db2_item_set_spells", SET_SPELLS)
+        _insert(conn, "db2_skill_lines", SKILL_LINES)
+        _insert(conn, "db2_spells", SPELLS)
         r_items = [row for row in ITEMS if row.get("name")]
         conn.executemany(
             "INSERT INTO r_items (id, name, item_class, quality, sell_price_copper, "

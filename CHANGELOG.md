@@ -25,6 +25,19 @@ reputation table (a state-contract change).
   prerequisites, both commands, the clean-skip/pass distinction and the proxy
   paragraph from `docs/serving.md`.
 
+- **Item sets: `/set/{id}`.** The first of the design system's §5 growth
+  surfaces, drawing what its data already answers: the set's name and the
+  profession it asks for (`required_skill` joined to `db2_skill_lines`), its
+  pieces from `item_ids_json` joined to `items` with the item page's own links
+  and quality classes, and the `db2_item_set_spells` rows as a dense table in
+  threshold order. Only rows in that table are printed — no bonus is derived —
+  and a threshold whose spell has no `db2_spells` row says so. A piece the KB
+  cannot name is printed as `item <id>` rather than dropped (set 1's sixth
+  piece, 277117, is a live row with no name); a set with no pieces or no
+  bonuses names the absence; an unreadable piece list is named; an unknown id is
+  a 404 with the search field as the next step. Schema `set-page`, one `/ask`
+  intent, golden `golden/set-1.html` over the live set 1 row ("The Gladiator"),
+  and corpus case `item-set-by-id`. No new component: card, dense table, nav.
 - **Quest objectives with their sources (CLI).** `wow-chat/quest_sources.py`
   joins a quest's `r_quest_objectives` to the KB's `item_sources`, so one call
   answers what an objective asks for, where it drops or who sells it, and who to

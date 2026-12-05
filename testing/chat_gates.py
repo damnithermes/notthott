@@ -62,6 +62,16 @@ What this refuses:
                      names an absent section instead of drawing an empty table,
                      never lends a creature the synthesized `source_id = 0`
                      world drop, and 404s an unknown or non-numeric id
+  set-page           /set/{id} draws the set's name and profession line, its
+                     pieces joined from `item_ids_json` with the item page's
+                     links and quality classes, and the threshold rows
+                     `db2_item_set_spells` carries in threshold order; a piece
+                     or a spell the KB cannot name is printed as unknown, a set
+                     with no pieces or no bonuses names the absence, an
+                     unreadable piece list is named, and an unknown id is a 404
+                     that says which set is absent
+  set-golden         /set/1 (the live "The Gladiator" row) is byte-identical to
+                     the frozen page
   view-completeness  every schema id maps to blocks; unknown ids and unknown
                      block kinds raise instead of dumping raw JSON
   character-panel    /character/{slug} renders professions, the quest log and
@@ -239,6 +249,11 @@ NO_ICON_ITEM = 19972
 ZERO_PRICE_ITEM = 264908
 PAID_PRICE_ITEM = 258882
 PLAN_GOLDEN = "plan-canary.html"
+SET_GOLDEN = "set-1.html"
+# Set 1 is the live `db2_item_sets` row this host answers first
+# (`select set_id, name from db2_item_sets order by set_id limit 1`), and the
+# fixture carries it verbatim: "The Gladiator", six pieces, thresholds 2-5.
+GOLDEN_SET = 1
 THANKS_GOLDEN = "thanks.html"
 TIMELINE_GOLDEN = "timeline.html"
 # A 1x1 transparent PNG: the gate needs bytes with the right signature and
@@ -259,7 +274,7 @@ SLOT_CASE_IDS = (
     "slot-gold-with-space", "slot-gold-is-not-a-level", "slot-faction-optional",
 )
 EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
-                    "npc-page",
+                    "npc-page", "set-page",
                     "character-page", "dump-plan", "leveling-plan",
                     "quest-endpoints", "drafted-guide", "wow-auction-plan/1",
                     "wow-auction-report/1", "wow-auction-flips/1",
@@ -3025,6 +3040,120 @@ def case_npc_page(ctx):
               f"got item ids {[row['item_id'] for row in rows]}")
 
 
+def case_set_page(ctx):
+    """An item set: its pieces, its threshold rows, and every honest absence.
+
+    Set 1 is the live row ("The Gladiator", six piece ids, four thresholds) and
+    is the page in both directions: five pieces link with their quality class,
+    the sixth exists in `items` with no name and is printed by id, and the
+    bonuses are the rows `db2_item_set_spells` carries. Set 421 proves the
+    profession line comes from the skill table, not from the id. Set 9001 has a
+    piece and a spell the KB does not hold, set 9002 records neither pieces nor
+    bonuses, an unknown id and a non-numeric one are 404s that say which set is
+    absent, and an unreadable piece list is named instead of drawn empty.
+    """
+    status, _, body, _ = ctx.server.respond("/set/1", {}, ctx.read_db,
+                                            ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200:
+        _fail("set-page", "200 for the fixture set", f"{status} {text[:300]}")
+    for needle in ("The Gladiator", "Item set 1", "Pieces (6)",
+                   "Set bonuses (4)", "Savage Gladiator Helm",
+                   'data-item-id="11729" class="q-rare item-link"',
+                   'data-item-id="11726" class="q-epic item-link"',
+                   "item 277117 (unnamed in this database)",
+                   "Resist Fear 08", "1301126"):
+        if needle not in text:
+            _fail("set-page", f"{needle!r} on the set page", text[:1600])
+    # A piece the KB cannot name is printed, never dropped and never linked:
+    # a link promises a page the item route would 404.
+    if "item 277117" not in text or 'href="/item/277117"' in text:
+        _fail("set-page", "the unnamed piece printed by id, unlinked",
+              text[text.find("Pieces ("):text.find("Set bonuses (")][:600])
+    # The bonus rows are the recorded thresholds, in threshold order, and
+    # nothing is derived: set 1 has 2, 3, 4 and 5, so a 6-piece row is invented.
+    bonuses = text[text.find("Set bonuses ("):]
+    marks = [bonuses.find(f"{n} pieces") for n in (2, 3, 4, 5)]
+    if -1 in marks or marks != sorted(marks):
+        _fail("set-page", "threshold rows in threshold order", str(marks))
+    if "6 pieces" in bonuses:
+        _fail("set-page", "no bonus beyond the recorded thresholds",
+              "a 6-piece row was drawn")
+    # The profession line joins the skill table; the id alone is not a name.
+    status, _, body, _ = ctx.server.respond("/set/421", {}, ctx.read_db,
+                                            ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200 or "Item set 421 · Tailoring 300" not in text:
+        _fail("set-page", "set 421 names Tailoring 300",
+              f"{status} {text[:400]}")
+    # A piece and a spell the KB does not hold are both named as unknown.
+    status, _, body, _ = ctx.server.respond("/set/9001", {}, ctx.read_db,
+                                            ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200:
+        _fail("set-page", "200 for the test set", f"{status} {text[:300]}")
+    for needle in ("item 999999 (not in this database)",
+                   "Spell With No Row (no spell row in this database)"):
+        if needle not in text:
+            _fail("set-page", f"{needle!r} on the test set", text[:1600])
+    # A set that records neither says so, twice, and draws no empty table.
+    status, _, body, _ = ctx.server.respond("/set/9002", {}, ctx.read_db,
+                                            ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200:
+        _fail("set-page", "200 for the empty set", f"{status} {text[:300]}")
+    for needle in ("This set records no pieces.",
+                   "No set bonus is recorded for this set."):
+        if needle not in text:
+            _fail("set-page", f"{needle!r} on the empty set", text[:1200])
+    if "Pieces (" in text or "Set bonuses (" in text:
+        _fail("set-page", "no empty table on a set with no rows",
+              "a section heading was drawn")
+    # An unreadable piece list is a named state, not an empty set.
+    blocks = ctx.view.blocks("set-page", {
+        "set": {"set_id": "9", "name": "Broken List", "required_skill": "0",
+                "required_skill_rank": "0", "item_ids_json": "not json",
+                "required_skill_name": None},
+        "pieces": [], "pieces_status": "unreadable", "bonuses": [],
+        "counts": {}, "built_at": ""})
+    notices = [block["text"] for block in blocks if block.get("kind") == "notice"]
+    if not any("not a readable JSON array" in text for text in notices):
+        _fail("set-page", "an unreadable piece list is named", str(notices))
+    # An unknown id is a 404 naming the set, with the search field as the way
+    # on; a non-numeric id and the bare route are 404s too.
+    status, _, body, _ = ctx.server.respond("/set/999999", {}, ctx.read_db,
+                                            ctx.read_db)
+    if status != 404 or b"No item set 999999" not in body:
+        _fail("set-page", "404 'No item set 999999'", f"{status} {body[:200]!r}")
+    status, _, body, _ = ctx.server.respond("/set/gladiator", {}, ctx.read_db,
+                                            ctx.read_db)
+    if status != 404:
+        _fail("set-page", "404 for a non-numeric id", str(status))
+    status, _, body, _ = ctx.server.respond("/set", {}, ctx.read_db,
+                                            ctx.read_db)
+    if status != 404:
+        _fail("set-page", "404 for the bare route", str(status))
+
+
+def case_set_golden(ctx):
+    """The real set's page is frozen: a diff means the page changed."""
+    status, content_type, body, _ = ctx.server.respond(
+        f"/set/{GOLDEN_SET}", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("set-golden", "200 for the golden set", f"{status} {body[:200]!r}")
+    golden_path = ctx.fixture / "golden" / SET_GOLDEN
+    if not golden_path.is_file():
+        _fail("set-golden", f"a frozen page at {golden_path.name}", "missing")
+    expected = golden_path.read_bytes()
+    if body != expected:
+        _fail("set-golden",
+              f"sha256 {sha256(expected)} ({len(expected)} bytes)",
+              f"sha256 {sha256(body)} ({len(body)} bytes)",
+              _artifact(body))
+    if content_type != "text/html; charset=utf-8":
+        _fail("set-golden", "text/html; charset=utf-8", content_type)
+
+
 def case_timeline_page(ctx):
     """The patch timeline: every listed row in the static HTML, no script needed.
 
@@ -3125,6 +3254,18 @@ def case_view_completeness(ctx):
         "npc-page": {"npc": npc, "detail": None, "loot": [], "vendor": [],
                      "quests": [], "name_matches": 1, "counts": counts,
                      "built_at": ""},
+        "set-page": {"set": {"set_id": "1", "name": "The Gladiator",
+                             "required_skill": "0", "required_skill_rank": "0",
+                             "item_ids_json": "[11729]",
+                             "required_skill_name": None},
+                     "pieces": [{"id": 11729, "name": "Savage Gladiator Helm",
+                                 "quality": 3, "item_level": 57, "slot": "Head",
+                                 "row": True}],
+                     "pieces_status": "ok",
+                     "bonuses": [{"threshold": 2, "spell_id": "1301126",
+                                  "spell_name": "Resist Fear 08",
+                                  "spell_row": True}],
+                     "counts": counts, "built_at": ""},
         "character-page": ctx.character.load("ada-lovelace",
                                            ctx.character_fixture),
         "leveling-plan": {"level": 48, "faction": "Alliance", "character": None,
@@ -4045,6 +4186,8 @@ EXPECTED_MENU_ROWS = (
     ("item 19019",
      "item detail \u2014 stats, drops, vendors, quests, crafted", None),
     ("tooltip for 19019", "item hover card", None),
+    ("set 1", "an item set \u2014 its pieces and what wearing 2/4/6 unlocks",
+     None),
     ("quest 3371", "quest detail \u2014 objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
      None),
     ("npc 14322", "NPC detail \u2014 level, faction, drops, vendor stock, quests",
@@ -5146,6 +5289,8 @@ CASES = (
     ("quest-detail", case_quest_detail),
     ("quest-facts-source", case_quest_facts_source),
     ("npc-page", case_npc_page),
+    ("set-page", case_set_page),
+    ("set-golden", case_set_golden),
     ("character-panel", case_character_panel),
     ("character-armory", case_character_armory),
     ("character-unknown", case_character_unknown),
@@ -5280,6 +5425,17 @@ def write_golden(ctx):
         print(f"FAIL write-golden: item status {status}")
         return 1
     path = golden_dir / f"item-{GOLDEN_ITEM}.html"
+    path.write_bytes(body)
+    print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
+    # The set golden is a real set (`db2_item_sets` id 1) drawn from the
+    # fixture's copy of that row, so its thresholds and piece ids are the
+    # table's, not an invented set.
+    status, _, body, _ = ctx.server.respond(f"/set/{GOLDEN_SET}", {},
+                                            ctx.read_db, ctx.read_db)
+    if status != 200:
+        print(f"FAIL write-golden: set status {status}")
+        return 1
+    path = golden_dir / SET_GOLDEN
     path.write_bytes(body)
     print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
     # The leveling golden renders the committed gps-canary slice, never the

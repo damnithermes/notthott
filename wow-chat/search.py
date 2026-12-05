@@ -543,3 +543,158 @@ def npc_name_count(read_conn, name):
         "SELECT COUNT(*) FROM r_npcs WHERE name = ?", (name,)
     ).fetchone()
     return int(row[0]) if row else 0
+
+
+# ---------------------------------------------------------------- item sets
+
+# `db2_item_sets` stores every id as text, and a text column never equals an
+# integer parameter in SQLite, so each lookup binds `str(id)` deliberately.
+ITEM_SET_COLUMNS = ("set_id", "name", "required_skill", "required_skill_rank",
+                    "item_ids_json")
+PIECE_COLUMNS = ("id", "name", "quality", "quality_name", "item_level", "slot")
+ITEM_SET_SPELL_COLUMNS = ("t.threshold AS threshold", "t.spell_id AS spell_id",
+                          "t.spell_name AS spell_name",
+                          "s.name AS spell_row_name")
+
+
+def _skill_name(kb_conn, skill_id):
+    """The profession a set asks for, by the skill line's own name.
+
+    `required_skill = '0'` means the set asks for no profession, which is 541
+    of the 545 live rows. A KB without `db2_skill_lines` leaves the name
+    unknown; the id is still what the row records, and the page prints it.
+    """
+    if skill_id in (None, "", "0"):
+        return None
+    try:
+        row = kb_conn.execute(
+            "SELECT name FROM db2_skill_lines WHERE skill_line_id = ?",
+            (str(skill_id),),
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    return row["name"] if row and row["name"] else None
+
+
+def item_set(kb_conn, set_id):
+    """One item set's own row, or None when no set carries that id.
+
+    A set with no name is not a page — the heading would be empty — and the
+    same rule already keeps nameless items and NPCs off their pages. A KB with
+    no `db2_item_sets` table raises, which the router answers as `unavailable`:
+    an absent table is a database that cannot be read, not an unknown set.
+    """
+    row = kb_conn.execute(
+        "SELECT " + ", ".join(ITEM_SET_COLUMNS) + " FROM db2_item_sets "
+        "WHERE set_id = ? AND name IS NOT NULL AND name <> ''",
+        (str(set_id),),
+    ).fetchone()
+    if row is None:
+        return None
+    detail = dict(row)
+    detail["required_skill_name"] = _skill_name(kb_conn, detail.get("required_skill"))
+    return detail
+
+
+def _piece_ids(item_ids_json):
+    """The ids one set records, in the set's own order, de-duplicated.
+
+    The column is a JSON array of item ids. `None` and `[]` are both a set with
+    no pieces. A value that is not a JSON array is `None`: the set's piece list
+    cannot be read, which is different from a set that records none.
+    """
+    try:
+        ids = json.loads(item_ids_json if item_ids_json else "[]")
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(ids, list):
+        return None
+    ordered = []
+    for raw in ids:
+        try:
+            ident = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if ident not in ordered:
+            ordered.append(ident)
+    return ordered
+
+
+def item_set_pieces(kb_conn, item_ids_json):
+    """A set's pieces joined to `items`, in the order the set records them.
+
+    Three outcomes, kept apart on purpose: `ok` with rows, `ok` with no rows (a
+    set that records no pieces), and `unreadable` (the stored list is not a
+    JSON array). Each piece carries `row`, which is False when `items` has no
+    row for that id — the page prints the id rather than dropping it, because
+    a silent gap reads as a complete set.
+    """
+    ids = _piece_ids(item_ids_json)
+    if ids is None:
+        return {"status": "unreadable", "pieces": []}
+    if not ids:
+        return {"status": "ok", "pieces": []}
+    rows = {}
+    placeholders = ", ".join("?" for _ in ids)
+    for row in kb_conn.execute(
+        "SELECT " + ", ".join(PIECE_COLUMNS) + " FROM items "
+        "WHERE id IN (" + placeholders + ")", ids
+    ):
+        rows[row["id"]] = dict(row)
+    pieces = []
+    for ident in ids:
+        piece = rows.get(ident) or {"id": ident, "name": None, "quality": None,
+                                    "quality_name": None, "item_level": None,
+                                    "slot": None}
+        piece = dict(piece)
+        piece["row"] = ident in rows
+        pieces.append(piece)
+    return {"status": "ok", "pieces": pieces}
+
+
+def item_set_spells(kb_conn, set_id):
+    """One set's `threshold -> spell` rows, ordered by threshold.
+
+    `db2_item_set_spells` carries the threshold and the spell's name itself;
+    `db2_spells` is joined only to say whether the bonus has a spell row. That
+    third state matters: `spell_row` is True/False when the spell table was
+    read, and None when the KB has no `db2_spells` table at all, because "no
+    row" and "cannot tell" are not the same answer.
+
+    Ties on a threshold are real (set 121 carries two rows at threshold 3), so
+    the order is threshold, then spell id, both numerically.
+    """
+    order = ("ORDER BY CAST(t.threshold AS INTEGER), "
+             "CAST(t.spell_id AS INTEGER), t.spell_id")
+    plain_order = ("ORDER BY CAST(threshold AS INTEGER), "
+                   "CAST(spell_id AS INTEGER), spell_id")
+    try:
+        rows = kb_conn.execute(
+            "SELECT " + ", ".join(ITEM_SET_SPELL_COLUMNS) + " "
+            "FROM db2_item_set_spells AS t "
+            "LEFT JOIN db2_spells AS s ON s.spell_id = t.spell_id "
+            "WHERE t.set_id = ? " + order, (str(set_id),)
+        ).fetchall()
+        joined = True
+    except sqlite3.Error:
+        # No `db2_spells` table: the thresholds are still the set's own rows.
+        rows = kb_conn.execute(
+            "SELECT threshold, spell_id, spell_name, NULL AS spell_row_name "
+            "FROM db2_item_set_spells WHERE set_id = ? " + plain_order,
+            (str(set_id),),
+        ).fetchall()
+        joined = False
+    bonuses = []
+    for row in rows:
+        threshold = row["threshold"]
+        try:
+            threshold = int(threshold)
+        except (TypeError, ValueError):
+            pass
+        bonuses.append({
+            "threshold": threshold,
+            "spell_id": row["spell_id"],
+            "spell_name": row["spell_name"] or row["spell_row_name"] or None,
+            "spell_row": (bool(row["spell_row_name"]) if joined else None),
+        })
+    return bonuses

@@ -46,6 +46,7 @@ cannot draw.
 | search results | `/search?q={q}` | `search-results` | `wow-sync` | — |
 | item detail | `/item/{id}` | `item-page` | `wow-chat` | `item-868.html` |
 | item hover card | `/item/{id}/tooltip` | `item-tooltip` | `wow-chat` | — |
+| item set detail | `/set/{id}` | `set-page` | `wow-chat` | `set-1.html` |
 | quest detail | `/quest/{id}` | `quest-page` | `wow-chat` | — |
 | NPC detail | `/npc/{id}` | `npc-page` | `wow-chat` | — |
 | leveling chain | `/plan/leveling?level={level}` | `leveling-plan` | `wow-leveling` | `leveling-48-alliance.html` |
@@ -87,8 +88,8 @@ the tree at `2891f26` — not from an intention.
 `ask.audit_manifest`, which fails when a shipped row has no intent. The click
 count is then read off the two doors, not counted by hand.
 
-*Measured:* 23 shipped capability rows, 22 schema ids, 22 visitor intents (the
-23rd row is `/ask` itself — the door names no answer of its own). `audit_manifest`
+*Measured:* 24 shipped capability rows, 23 schema ids, 23 visitor intents (the
+24th row is `/ask` itself — the door names no answer of its own). `audit_manifest`
 returns no problem, so every capability except the door is one menu link on
 `/ask`, and one link to `/ask` from `/search` puts any of them at two clicks.
 
@@ -101,10 +102,10 @@ a component in section 4 and not decoration: without it the first criterion is a
 claim about two pages.
 
 The measurement, stated so it can be repeated: every shipped route in the
-manifest was fetched with the gate's own probe values. Seventeen answered 200 and
+manifest was fetched with the gate's own probe values. Eighteen answered 200 and
 were read for `href="/ask"`; the six that need a configured market answered the
 engine's refusal page (409) and were read at that page, which also carries no
-link to the doors. All 23 carry no `nav`.
+link to the doors. All 24 carry no `nav`.
 
 *Second gap, measured the same way:* the site has no `<nav>` landmark at all. The
 shell is `header.site`, `main.page`, `footer.site`. A visitor arriving on an item

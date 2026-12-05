@@ -1017,6 +1017,19 @@
         "slots": {}
       },
       "why": "The page's own name, said plainly. It must win over the game-entity routes rather than becoming a bare-name ambiguity."
+    },
+    {
+      "id": "item-set-by-id",
+      "q": "item set 1",
+      "group": "item-set",
+      "expect": {
+        "status": "matched",
+        "intent": "item_set",
+        "slots": {
+          "id": 1
+        }
+      },
+      "why": "The set is its own page and the line names one by id. `set 1` and `what does set 1 unlock` are the other two phrasings the table declares; a bare `set` is still a name the menu cannot resolve, which is why the templates anchor on the set noun with an id."
     }
   ]
 }

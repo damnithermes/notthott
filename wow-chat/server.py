@@ -215,6 +215,50 @@ def _npc_document(read_conn, kb_conn, npc_id):
     }
 
 
+def _set_document(read_conn, kb_conn, set_id):
+    """One item set's page document, or None when the id names no set.
+
+    The set row and its thresholds are the KB's own `db2_*` rows; the pieces
+    are that row's `item_ids_json` joined to `items`. Nothing here derives a
+    bonus or a rank — a threshold the table does not carry is not printed.
+    """
+    item_set = search.item_set(kb_conn, set_id)
+    if item_set is None:
+        return None
+    pieces = search.item_set_pieces(kb_conn, item_set.get("item_ids_json"))
+    return {
+        "set": item_set,
+        "pieces": pieces["pieces"],
+        "pieces_status": pieces["status"],
+        "bonuses": search.item_set_spells(kb_conn, set_id),
+        "counts": search.counts(read_conn),
+        "built_at": search.built_at(read_conn),
+    }
+
+
+def set_response(set_id, read_db, kb_db):
+    """`/set/{id}`: the set's name, its pieces, and what wearing 2/4/6 unlocks.
+
+    An id with no set row is a 404 that says which set is absent, with the
+    search field as the next step; a set row whose pieces or thresholds are
+    empty is the page, with each absent section named.
+    """
+    if _missing(read_db, kb_db):
+        return unavailable_response("database")
+    with closing(search.connect(read_db)) as read_conn, \
+            closing(search.connect(kb_db)) as kb_conn:
+        document = _set_document(read_conn, kb_conn, set_id)
+        counts = search.counts(read_conn)
+        built_at = search.built_at(read_conn)
+    if document is None:
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "item set", "id": set_id,
+                                  "counts": counts, "built_at": built_at}),
+        )
+    return _html(HTTPStatus.OK, _render("set-page", document))
+
+
 def npc_response(npc_id, read_db, kb_db):
     """`/npc/{id}`: identity, loot, vendor stock and quests for one creature.
 
@@ -1372,6 +1416,24 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "NPC", "id": None,
+                                  "counts": {}, "built_at": ""}),
+        )
+    if path == "/set" or path == "/set/":
+        # An item set: the pieces and the thresholds that name its bonuses.
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "item set", "id": None,
+                                  "counts": {}, "built_at": ""}),
+        )
+    if path.startswith("/set/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 2:
+            set_id = _parse_id(parts[1])
+            if set_id is not None:
+                return set_response(set_id, read_db, kb_db)
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "page", "id": None,
                                   "counts": {}, "built_at": ""}),
         )
     return _html(

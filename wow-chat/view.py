@@ -3143,6 +3143,121 @@ def npc_page(document):
     return blocks
 
 
+def _set_skill_line(item_set):
+    """`Tailoring 300` when the set asks for a profession, else "".
+
+    `required_skill = '0'` is how the table says "no profession", and 541 of
+    the 545 live sets say it. A skill id whose name the KB does not carry is
+    still printed as the id: the row records it, so the page does not drop it.
+    """
+    skill = item_set.get("required_skill")
+    if skill in (None, "", "0"):
+        return ""
+    name = item_set.get("required_skill_name") or f"skill {skill}"
+    rank = item_set.get("required_skill_rank")
+    if rank not in (None, "", "0"):
+        return f"{name} {rank}"
+    return name
+
+
+def _set_piece_rows(pieces):
+    """One row per piece, in the order the set records them.
+
+    A named piece is the item page's own link and quality class. A piece the
+    KB cannot name is printed by id — `unnamed` when `items` holds the row with
+    no name (7,500 live rows do), `not in this database` when it holds none —
+    and neither is linked, because a link promises a page that would 404.
+    """
+    rows = []
+    for piece in pieces:
+        ident = piece.get("id")
+        name = piece.get("name")
+        if name:
+            first = _cell(name, href=f"/item/{ident}",
+                          quality=piece.get("quality"), item_id=ident)
+        elif piece.get("row"):
+            first = _cell(f"item {ident} (unnamed in this database)")
+        else:
+            first = _cell(f"item {ident} (not in this database)")
+        rows.append([first, _cell(piece.get("item_level") or ""),
+                     _cell(piece.get("slot") or "")])
+    return rows
+
+
+def _set_bonus_rows(bonuses):
+    """The threshold rows, as the set records them.
+
+    `spell_row` is False when `db2_spells` has no row for the spell and None
+    when the KB has no spell table at all; only the first is a fact about the
+    spell, so only the first is printed per row.
+    """
+    rows = []
+    for bonus in bonuses:
+        name = bonus.get("spell_name") or f"spell {bonus['spell_id']}"
+        if bonus.get("spell_row") is False:
+            name += " (no spell row in this database)"
+        rows.append([_cell(f"{bonus['threshold']} pieces"), _cell(name),
+                     _cell(bonus.get("spell_id") or "")])
+    return rows
+
+
+def _set_footer(document):
+    block = _footer(document)
+    block["lines"].insert(
+        len(block["lines"]) - 1,
+        "Pieces and thresholds are the set's own rows; no bonus is computed.",
+    )
+    return block
+
+
+def set_page(document):
+    """One item set: its pieces and the threshold rows that name its bonuses.
+
+    Every section degrades by naming its absence: a set with no pieces or no
+    threshold rows says so instead of drawing an empty table, and a piece or a
+    spell the KB cannot name is printed as unknown rather than dropped. Only
+    rows in `db2_item_set_spells` are printed — nothing here derives a bonus,
+    and a set with one threshold at 2 does not get a 4 for appearing full.
+    """
+    item_set = document["set"]
+    pieces = document.get("pieces") or []
+    bonuses = document.get("bonuses") or []
+    name = item_set["name"]
+    skill = _set_skill_line(item_set)
+    subhead = " · ".join(part for part in (f"Item set {item_set['set_id']}", skill)
+                         if part)
+    blocks = [
+        {"kind": "page", "title": f"{name} — Notthott", "heading": name,
+         "subhead": subhead},
+        _search_block(""),
+    ]
+    if document.get("pieces_status") == "unreadable":
+        blocks.append({"kind": "notice", "text": (
+            "The piece list stored for this set is not a readable JSON array, "
+            "so its pieces cannot be shown. The thresholds below are the rows "
+            "the set records.")})
+    elif pieces:
+        blocks.append({"kind": "section", "title": f"Pieces ({len(pieces)})",
+                       "columns": ["Item", "Item level", "Slot"],
+                       "rows": _set_piece_rows(pieces)})
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "This set records no pieces."})
+    if bonuses:
+        blocks.append({"kind": "section", "title": f"Set bonuses ({len(bonuses)})",
+                       "columns": ["Pieces worn", "Spell", "Spell id"],
+                       "rows": _set_bonus_rows(bonuses)})
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No set bonus is recorded for this set."})
+    if any(bonus.get("spell_row") is None for bonus in bonuses):
+        blocks.append({"kind": "notice", "text": (
+            "The knowledge base has no spell table, so whether these bonuses "
+            "have spell rows is unverified.")})
+    blocks.append(_set_footer(document))
+    return blocks
+
+
 TIMELINE_MONTHS = ("January", "February", "March", "April", "May", "June", "July",
                    "August", "September", "October", "November", "December")
 # What a table's rows are called in a sentence, and how one row is named. The
@@ -3471,6 +3586,7 @@ SCHEMAS = {
     "item-tooltip": item_tooltip,
     "quest-page": quest_page,
     "npc-page": npc_page,
+    "set-page": set_page,
     "character-page": character_page,
     "dump-plan": dump_plan,
     "leveling-plan": leveling_plan,

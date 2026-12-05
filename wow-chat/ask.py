@@ -116,6 +116,10 @@ INTENTS = (
     Intent(name="item_tooltip", capability="item hover card",
            route="/item/{id}/tooltip", slots=("id",), kind="query",
            examples=("tooltip for 19019", "hover card 19019")),
+    Intent(name="item_set",
+           capability="an item set — its pieces and what wearing 2/4/6 unlocks",
+           route="/set/{id}", slots=("id",), kind="query",
+           examples=("set 1", "item set 1", "what does set 1 unlock")),
     Intent(name="quest", capability="quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
            route="/quest/{id}", slots=("id",), kind="query",
            examples=("quest 3371", "show quest 3371")),
@@ -278,6 +282,15 @@ RULES = (
     _rule("item_tooltip", r"\btooltip\s+(?:for\s+|of\s+)?(?:item\s+)?#?(?P<id>\d{1,7})\b", 80),
     _rule("item_tooltip", r"\bhover\s*(?:card|text)?\s+(?:for\s+)?(?:item\s+)?"
                           r"#?(?P<id>\d{1,7})\b", 80),
+    # A set is its own page and its own word. The templates are anchored on
+    # `set` as a noun — a bare `set <n>` or `item set <n>`, or the question a
+    # player asks about one — because `set` is also a verb and an unanchored
+    # pattern would take "set my hearth at 43" for a page.
+    _rule("item_set", r"^(?:show\s+|tell\s+me\s+about\s+)?(?:the\s+)?(?:item\s+)?"
+                      r"set\s*:?\s*(?:id\s*|#)?(?P<id>\d{1,7})$", 66),
+    _rule("item_set", r"\b(?:item\s+)?set\s+(?:id\s*|#)(?P<id>\d{1,7})\b", 66),
+    _rule("item_set", r"\bwhat\s+does\s+(?:the\s+)?(?:item\s+)?set\s*:?\s*"
+                      r"(?:id\s*|#)?(?P<id>\d{1,7})\s+(?:unlock|do)\b", 66),
     _rule("flip_scan", r"\bflip[\s-]*scan\b", 80),
     _rule("flip_scan", r"\bscan\s+(?:the\s+)?(?:auction|book|market|house|listings?)\b", 80),
     _rule("flip_scan", r"\b(?:mispriced|underpriced|dislocated)\b", 80),
