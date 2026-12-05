@@ -70,12 +70,14 @@ TEMPLATE_CUTOFF = 1796409360
 SHARED_APPEND_ONLY = frozenset({"CHANGELOG.md"})
 
 # A card that claims a merge has to quote the evidence `testing/merge_pr.py`
-# printed. `AGENTS.md` makes that script the only merge path because `gh pr
-# merge` does not read CI and this repository's plan cannot require checks, so
-# a card saying "merged as #170" without the line is a merge nobody can point
-# at a green head for. The claim form is the one workers already write
-# ("squash-merged as #168"); a mention of history ("#161 merged with a failing
-# check") is prose, not a claim, and does not match.
+# printed. `AGENTS.md` makes that script the only merge path: `gh pr merge`
+# does not read CI, and the `main protection` ruleset requires `pipeline`,
+# `portability (static)` and `vendor (no client art in version control)` on
+# the exact head sha (see `.github/workflows/ci.yml`). A card saying "merged
+# as #170" without the line is a merge nobody can point at a green head for.
+# The claim form is the one workers already write ("squash-merged as #168"); a
+# mention of history ("#161 merged with a failing check") is prose, not a
+# claim, and does not match.
 MERGE_CLAIM = re.compile(r"(?i)\bmerg\w*\s+(?:as|in|via)\s+(?:pr\s*)?#\d+")
 MERGE_EVIDENCE = re.compile(
     r"merge_pr:\s*pr=#\d+\s+head=[0-9a-f]{7,40}\s+merge=[0-9a-f]{7,40}\s+checks=\S.*"
