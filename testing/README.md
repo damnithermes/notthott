@@ -239,3 +239,31 @@ Pull real characters from the WoW Forever Armory and generate one's expected to 
 Run through everything this stack can provide to the user to make sure its feature complete and ready to assist regardless
 of character level, faction, race, or class. This will be good way to make sure all of our rules and structure is properly
 paramatized.
+
+# Landing the queue
+
+`python3 testing/land.py` is the integrator: no model, no board access, one PR at
+a time, oldest first. It reads the head, skips a red, draft or conflicting PR by
+name, updates a green `BEHIND` branch against `origin/main` through the API,
+waits for the required checks on the new head and merges through
+`testing/merge_pr.py` the moment they are green - the same refusal set, so there
+is still exactly one merge path. `--dry-run` prints the decisions and touches
+nothing; `--max-prs 1` makes a tick land at most one PR.
+
+It holds a `flock` outside the tree for the whole tick. A second invocation
+prints `land: lock held by ...; nothing to do this tick` and exits 0, which is
+what makes a cron entry safe at any interval: a tick longer than the interval
+turns into a no-op instead of a pile-up. A killed lander releases the lock in
+the kernel, so there is never a stale lock to clear by hand.
+
+**Never run two landers in parallel.** The `main protection` ruleset sets
+`strict_required_status_checks_policy`, so a head is mergeable only while it
+contains the current tip of `main`. Two landers each move `main` under the
+other's head; both then wait on a CI run the other has just invalidated. That is
+a race by construction, and the lock is the answer, not a workaround.
+
+The changelog half of the same problem is `changelog.d/`: one fragment per
+change, folded into `CHANGELOG.md` at release by `python3 testing/changelog.py
+--write`. `--check` parses every fragment and requires the assembled file to
+keep its `## [Unreleased]` section; `docs_gate.py` imports that parser instead of
+restating the heading set.
