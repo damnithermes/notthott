@@ -138,7 +138,7 @@ def _item_document(read_conn, kb_conn, item_id):
         return None
     return {
         "item": item,
-        "sources": search.item_sources(kb_conn, item_id),
+        "sources": search.item_sources(kb_conn, item_id, read_conn),
         "counts": search.counts(read_conn),
         "built_at": search.built_at(read_conn),
         # The KB's own build stamp, so the page can say which build answered

@@ -3,9 +3,10 @@
 
 Not authority: every row carries source provenance. Trigram FTS gives exact
 substring phrase matching with LIKE-equivalent results and much lower latency.
-Default --if-changed is silent unless one of the four inputs changed, and it
+Default --if-changed is silent unless one of the five inputs changed, and it
 tests that by content hash (the KB, the quest merge, the entity index, the quest
-facts) rather than mtime: a re-copy resets mtime without changing a byte.
+facts, the pinned quest-only drop dataset) rather than mtime: a re-copy resets
+mtime without changing a byte.
 """
 import hashlib
 import json
@@ -51,6 +52,70 @@ QUEST_ENTITIES = (REPO_ROOT / 'wow-sync/databases/polestar/data/forever'
 # the merge's is recorded as stale on the row.
 QUEST_FACTS = (REPO_ROOT / 'wow-sync/databases/polestar/data/forever'
                / 'quest-facts.json')
+# The vendor manifest pins the third-party clones. It is the contract this file
+# reads instead of embedding a neighbour's path: `testing/portability.py` fails a
+# module that names another module's `router/`, and a dataset's manifest is the
+# documented way in (AGENTS.md).
+VENDOR_MANIFEST = REPO_ROOT / 'vendor/MANIFEST.json'
+
+# The quest-only drop overlay.
+#
+# `wow_forever.db`'s `item_sources` is built upstream (`gBlaku/wow-forever-kb`,
+# `vmangos_loot.py`) with `if chance < 0: continue  # quest-only drop`. A
+# negative `ChanceOrQuestChance` in the mangos schema means a quest-only drop,
+# so every such row is discarded before the item enters the builder's map and
+# the item gets no source record at all. 1,940 of the 2,837 distinct
+# quest-objective items have zero `item_sources` rows because of it.
+#
+# The pinned polestar dataset normalises that sign (-80 becomes chance: 80) and
+# still holds the rows. This overlay reads them into `wow_read.db` and never
+# into `wow_forever.db`: the KB is a downloaded artifact that
+# `wow_kb_refresh.py` replaces wholesale, so a row written into it dies at the
+# next tick, and it is not ours to edit.
+#
+# Every overlay row carries the dataset, its version, its release and the
+# sha256 of the file it came from. A row whose provenance cannot be printed is
+# indistinguishable from a hand-entered one, so it is not allowed in: the
+# columns are NOT NULL and the insert only runs once the hash is verified
+# against the dataset's own `datapackage.json`.
+#
+# Scope is the quest-objective item set with no usable KB source, not the whole
+# 38,105-row dataset. A whole-table import is a different decision with its own
+# blast radius on the item and NPC pages.
+OVERLAY_CLONE = 'polestar'
+OVERLAY_DATASET = 'polestar'
+OVERLAY_SOURCE_FILE = 'forever-db/data/item_source.jsonl'
+OVERLAY_PACKAGE_FILE = 'forever-db/datapackage.json'
+# The object table is a name authority only: the KB has no object rows, so a
+# row found in an object would otherwise print as an unresolved id. It never
+# contributes a source row of its own.
+OVERLAY_NAME_FILE = 'forever-db/data/object.jsonl'
+# The page's vocabulary. The dataset names what the target is; the page groups
+# by what the rows mean to a visitor, so an npc is a drop, an object is found in
+# the world, and a container item is opened.
+OVERLAY_KIND = {'npc': 'drop', 'object': 'object', 'item': 'container'}
+# A kind here is a source a visitor can act on. 'quest' is a reward and
+# 'crafted' is a recipe output, so neither counts as a source this overlay can
+# stand in for: an item with only those stays in the gap, and its page says so.
+USEFUL_SOURCE_KINDS = ('drop', 'vendor', 'object', 'container')
+OVERLAY_EXTRA = 'quest-only drop'
+
+OVERLAY_DDL = '''
+    CREATE TABLE item_source_overlay(
+      item_id INTEGER NOT NULL,      -- the item the page is for
+      kind TEXT NOT NULL,            -- page vocabulary: drop / object / container
+      source_kind TEXT NOT NULL,     -- dataset vocabulary: npc / object / item
+      source_id INTEGER NOT NULL,    -- the creature, object or container id
+      name TEXT,                     -- resolved name; NULL is an honest absence
+      zone TEXT, min_level INTEGER, max_level INTEGER,
+      extra TEXT, chance REAL,       -- the dataset's value, sign already normalised
+      dataset TEXT NOT NULL, dataset_version TEXT NOT NULL,
+      dataset_release TEXT NOT NULL, dataset_commit TEXT NOT NULL,
+      source_file TEXT NOT NULL, source_sha256 TEXT NOT NULL,
+      built_at TEXT NOT NULL,
+      PRIMARY KEY(item_id, source_kind, source_id));
+    CREATE INDEX ix_item_source_overlay_item ON item_source_overlay(item_id);
+'''
 
 # A placeholder title is not content. The merge carries 126 of them; they must
 # never gain a page, because a page titled `<NYI> ...` would look like coverage.
@@ -342,18 +407,201 @@ def _load_quests(dst, src, built):
     return meta
 
 
+def _jsonl(path):
+    """Every non-blank line of a jsonl file, parsed."""
+    rows = []
+    with open(path, encoding='utf-8') as handle:
+        for line in handle:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+    return rows
+
+
+def overlay_stamp():
+    """Where the pinned asset is and what it hashes to, or why there is none.
+
+    Read before the no-op check so a re-pinned dataset rebuilds the model, and
+    again by the loader: the same answer both times, with no second source of
+    truth. The clone is located through `vendor/MANIFEST.json` (the pin is a
+    manifest fact) or `WOW_POLESTAR_ROOT`, which is how a worktree or a test
+    reaches a clone that is not beside the checkout.
+    """
+    stamp = {'root': None, 'asset': None, 'sha256': '', 'version': '',
+             'release': '', 'commit': '', 'absent': ''}
+    # The pin is a manifest fact, so its release and commit are read from there
+    # even when the root comes from an override: a row's provenance names the
+    # revision the manifest pins, never "a checkout somewhere".
+    pin = None
+    try:
+        manifest = json.loads(VENDOR_MANIFEST.read_text(encoding='utf-8'))
+        pin = next((clone for clone in manifest.get('clones') or []
+                    if clone.get('name') == OVERLAY_CLONE), None)
+    except (OSError, ValueError):
+        if not os.environ.get('WOW_POLESTAR_ROOT'):
+            stamp['absent'] = f'{VENDOR_MANIFEST.name} is unreadable'
+            return stamp
+    if pin is not None:
+        stamp['release'] = pin.get('tag') or ''
+        stamp['commit'] = pin.get('commit') or ''
+    override = os.environ.get('WOW_POLESTAR_ROOT')
+    if override:
+        root = Path(override)
+        if not root.is_dir():
+            stamp['absent'] = f'WOW_POLESTAR_ROOT {root} is not a directory'
+            return stamp
+    elif pin is None:
+        stamp['absent'] = f'no {OVERLAY_CLONE} clone in vendor/MANIFEST.json'
+        return stamp
+    else:
+        root = (REPO_ROOT / (pin.get('path') or '')).resolve()
+    asset = root / OVERLAY_SOURCE_FILE
+    if not asset.is_file():
+        stamp['absent'] = f'pinned {OVERLAY_CLONE} clone has no {OVERLAY_SOURCE_FILE}'
+        return stamp
+    stamp.update(root=root, asset=asset, sha256=sha(asset))
+    try:
+        package = json.loads((root / OVERLAY_PACKAGE_FILE)
+                             .read_text(encoding='utf-8'))
+        stamp['version'] = str(package.get('version') or '')
+    except (OSError, ValueError):
+        # The loader names the absence; the stamp only has to not claim a
+        # version it could not read, or the no-op test would pass a rebuild.
+        stamp['version'] = ''
+    return stamp
+
+
+def _overlay_package(stamp):
+    """(version, declared sha256) from the dataset's own datapackage.json."""
+    package = json.loads((stamp['root'] / OVERLAY_PACKAGE_FILE)
+                         .read_text(encoding='utf-8'))
+    resource = next((entry for entry in package.get('resources') or []
+                     if entry.get('path', '').endswith('item_source.jsonl')),
+                    None)
+    declared = str((resource or {}).get('hash') or '')
+    if declared.startswith('sha256:'):
+        declared = declared[len('sha256:'):]
+    return str(package.get('version') or ''), declared
+
+
+def _load_item_source_overlay(dst, src, built, stamp):
+    """Fill `item_source_overlay` with the quest-only drops the KB discards.
+
+    The scope is computed here rather than read from the model: the objective
+    items come from the quest merge (the same rows `r_quest_objectives` is built
+    from) and the already-served items from the KB, so a partial rebuild of one
+    table group does not need the other group to be rebuilt first.
+
+    An absent clone or an unreadable package is a named absence: CI has no
+    polestar checkout and the read model must still serve every other row. A
+    present asset whose bytes are not the ones `datapackage.json` declares is
+    not an absence, it is corruption, and the build refuses rather than import
+    rows it cannot attribute.
+    """
+    meta = {'item_source_overlay': '', 'item_source_overlay_sha256': '',
+            'item_source_overlay_version': '', 'item_source_overlay_release': '',
+            'item_source_overlay_commit': '', 'item_source_overlay_rows': '0',
+            'item_source_overlay_items': '0', 'item_source_overlay_scope': '0',
+            'item_source_overlay_absent': ''}
+    if stamp['absent']:
+        meta['item_source_overlay_absent'] = stamp['absent']
+        return meta
+    if not QUESTS_JSON.is_file():
+        meta['item_source_overlay_absent'] = ('no quest merge, so no objective '
+                                              'set to scope the overlay to')
+        return meta
+    try:
+        version, declared = _overlay_package(stamp)
+    except (OSError, ValueError):
+        meta['item_source_overlay_absent'] = (
+            f'{OVERLAY_PACKAGE_FILE} is unreadable')
+        return meta
+    if not declared:
+        meta['item_source_overlay_absent'] = (
+            f'{OVERLAY_PACKAGE_FILE} declares no sha256 for '
+            f'{OVERLAY_SOURCE_FILE}')
+        return meta
+    if declared != stamp['sha256']:
+        raise SystemExit(
+            f'WOW_READ_BUILD FAIL: {stamp["asset"]} is sha256 '
+            f'{stamp["sha256"]}, but {OVERLAY_PACKAGE_FILE} declares '
+            f'{declared}. The pinned dataset is corrupt; no overlay row is '
+            f'imported from it.')
+    meta.update(item_source_overlay=str(stamp['asset']),
+                item_source_overlay_sha256=stamp['sha256'],
+                item_source_overlay_version=version,
+                item_source_overlay_release=stamp['release'],
+                item_source_overlay_commit=stamp['commit'])
+
+    objectives = set()
+    for row in json.loads(QUESTS_JSON.read_text(encoding='utf-8')).values():
+        for objective in row.get('objectives') or []:
+            if objective.get('type') == 'item' and objective.get('id') is not None:
+                objectives.add(int(objective['id']))
+    served = {row[0] for row in src.execute(
+        'select distinct item_id from item_sources where kind in (%s)'
+        % ','.join('?' * len(USEFUL_SOURCE_KINDS)), USEFUL_SOURCE_KINDS)}
+    scope = objectives - served
+    meta['item_source_overlay_scope'] = str(len(scope))
+
+    npcs = {row['id']: row for row in src.execute(
+        'select id, name, zone, min_level, max_level from npcs')}
+    items = {row['id']: row['name'] for row in src.execute(
+        "select id, name from items where name is not null and name <> ''")}
+    objects = {}
+    name_file = stamp['root'] / OVERLAY_NAME_FILE
+    if name_file.is_file():
+        for row in _jsonl(name_file):
+            if row.get('id') is not None and row.get('name'):
+                objects[int(row['id'])] = row['name']
+
+    covered = set()
+    rows = 0
+    for row in _jsonl(stamp['asset']):
+        item_id = row.get('item')
+        kind = row.get('kind')
+        target = row.get('id')
+        if item_id is None or target is None:
+            continue
+        item_id, target = int(item_id), int(target)
+        if item_id not in scope or kind not in OVERLAY_KIND:
+            continue
+        name = zone = low = high = None
+        if kind == 'npc':
+            found = npcs.get(target)
+            if found:
+                name, zone = found['name'], found['zone']
+                low, high = found['min_level'], found['max_level']
+        elif kind == 'object':
+            name = objects.get(target)
+        else:
+            name = items.get(target)
+        dst.execute('insert or replace into item_source_overlay values '
+                    '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                    (item_id, OVERLAY_KIND[kind], kind, target, name, zone,
+                     low, high, OVERLAY_EXTRA, row.get('chance'),
+                     OVERLAY_DATASET, version, stamp['release'],
+                     stamp['commit'], OVERLAY_SOURCE_FILE, stamp['sha256'],
+                     built))
+        covered.add(item_id)
+        rows += 1
+    meta['item_source_overlay_rows'] = str(rows)
+    meta['item_source_overlay_items'] = str(len(covered))
+    return meta
+
+
 GROUP_OF = {
     'r_quests': 'quests', 'r_quest_objectives': 'quests',
     'r_quest_rewards': 'quests', 'r_quest_detail': 'quests',
     'quests_fts': 'quests',
-    'r_items': 'items', 'items_fts': 'items',
+    'r_items': 'items', 'items_fts': 'items', 'item_source_overlay': 'items',
     'r_npcs': 'npcs', 'npcs_fts': 'npcs',
 }
 GROUPS = ('quests', 'items', 'npcs')
 TABLE_OF_GROUP = {
     'quests': ('r_quests', 'r_quest_objectives', 'r_quest_rewards',
                'r_quest_detail', 'quests_fts'),
-    'items': ('r_items', 'items_fts'),
+    'items': ('r_items', 'items_fts', 'item_source_overlay'),
     'npcs': ('r_npcs', 'npcs_fts'),
 }
 
@@ -402,6 +650,12 @@ def clear_group(dst, group):
             dst.execute(f"CREATE VIRTUAL TABLE {table} USING fts5("
                         f"name, tokenize='trigram', content='')")
             continue
+        if table == 'item_source_overlay':
+            # The overlay's shape belongs to this file, and a model built before
+            # the table existed has none. Drop and recreate rather than assume.
+            dst.execute('DROP TABLE IF EXISTS item_source_overlay')
+            dst.executescript(OVERLAY_DDL)
+            continue
         dst.execute(f'DELETE FROM {table}')
 
 
@@ -417,6 +671,10 @@ def main():
     objectives_sha = sha(QUESTS_JSON) if QUESTS_JSON.is_file() else ''
     entities_sha = sha(QUEST_ENTITIES) if QUEST_ENTITIES.is_file() else ''
     facts_sha = sha(QUEST_FACTS) if QUEST_FACTS.is_file() else ''
+    # The pinned dataset is an input like any other: a re-pin that changes its
+    # bytes or its version must rebuild, or the overlay would keep serving rows
+    # whose provenance no longer matches the file they claim to come from.
+    overlay = overlay_stamp()
     objectives_mtime = QUESTS_JSON.stat().st_mtime if QUESTS_JSON.is_file() else 0.0
     entities_mtime = (QUEST_ENTITIES.stat().st_mtime
                       if QUEST_ENTITIES.is_file() else 0.0)
@@ -432,7 +690,11 @@ def main():
         hashed = (stored.get('source_sha256') == digest
                   and stored.get('quests_json_sha256') == objectives_sha
                   and stored.get('quest_entities_sha256') == entities_sha
-                  and stored.get('quest_facts_sha256') == facts_sha)
+                  and stored.get('quest_facts_sha256') == facts_sha
+                  and stored.get('item_source_overlay_sha256', '')
+                  == overlay['sha256']
+                  and stored.get('item_source_overlay_version', '')
+                  == overlay['version'])
         stamped = (stored.get('source_mtime')
                    and abs(float(stored['source_mtime']) - mtime) < 0.001
                    and stored.get('quests_json_mtime')
@@ -493,7 +755,7 @@ def main():
     CREATE INDEX ix_r_quests_zone ON r_quests(zone);
     CREATE INDEX ix_r_items_class ON r_items(item_class);
     CREATE INDEX ix_r_npcs_zone ON r_npcs(zone);
-    ''')
+    ''' + OVERLAY_DDL)
     else:
         for group in sorted(groups):
             clear_group(dst, group)
@@ -530,6 +792,10 @@ def main():
                     (row['quest_id'], row['item_id'], row['name'], row['effect'], built))
 
     quests_meta = _load_quests(dst, src, built) if 'quests' in groups else {}
+    # The overlay is item data, so it belongs to the items group: a hotfix that
+    # rebuilds items rebuilds it, and a quests-only rebuild leaves it alone.
+    overlay_meta = (_load_item_source_overlay(dst, src, built, overlay)
+                    if 'items' in groups else {})
 
     counts = {
         'quests': dst.execute('select count(*) from r_quests').fetchone()[0],
@@ -566,6 +832,18 @@ def main():
         ('quests_by_source', json.dumps(by_source, sort_keys=True)),
         ('objectives_checked_at', quests_meta['objectives_checked_at']),
         ]
+    if 'items' in groups:
+        pairs += [
+        ('item_source_overlay', overlay_meta['item_source_overlay']),
+        ('item_source_overlay_sha256', overlay_meta['item_source_overlay_sha256']),
+        ('item_source_overlay_version', overlay_meta['item_source_overlay_version']),
+        ('item_source_overlay_release', overlay_meta['item_source_overlay_release']),
+        ('item_source_overlay_commit', overlay_meta['item_source_overlay_commit']),
+        ('item_source_overlay_rows', overlay_meta['item_source_overlay_rows']),
+        ('item_source_overlay_items', overlay_meta['item_source_overlay_items']),
+        ('item_source_overlay_scope', overlay_meta['item_source_overlay_scope']),
+        ('item_source_overlay_absent', overlay_meta['item_source_overlay_absent']),
+        ]
     for key, value in pairs:
         dst.execute('insert or replace into read_model_meta values (?,?)', (key, value))
     dst.commit()
@@ -573,6 +851,18 @@ def main():
     os.replace(TMP, OUT)
     print(f'WOW_READ_BUILD OK built_at={built} counts={counts} '
           f'quests_by_source={by_source}')
+    if 'items' in groups:
+        absent = overlay_meta['item_source_overlay_absent']
+        if absent:
+            print(f'WOW_READ_OVERLAY absent: {absent}')
+        else:
+            print(f"WOW_READ_OVERLAY rows={overlay_meta['item_source_overlay_rows']} "
+                  f"items={overlay_meta['item_source_overlay_items']} "
+                  f"scope={overlay_meta['item_source_overlay_scope']} "
+                  f"dataset={OVERLAY_DATASET} "
+                  f"version={overlay_meta['item_source_overlay_version']} "
+                  f"release={overlay_meta['item_source_overlay_release']} "
+                  f"sha256={overlay_meta['item_source_overlay_sha256']}")
     return 0
 
 

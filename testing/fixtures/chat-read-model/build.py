@@ -11,6 +11,7 @@ Then regenerate the golden with: python3 testing/chat_gates.py --write-golden
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from pathlib import Path
@@ -39,6 +40,15 @@ CREATE TABLE r_quest_detail(quest_id INTEGER PRIMARY KEY,xp INTEGER,repeatable I
       description TEXT,completion_text TEXT,flags INTEGER,provided_items TEXT,
       client_build TEXT,stale TEXT,facts_source TEXT);
 CREATE TABLE read_model_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE item_source_overlay(
+      item_id INTEGER NOT NULL, kind TEXT NOT NULL, source_kind TEXT NOT NULL,
+      source_id INTEGER NOT NULL, name TEXT, zone TEXT, min_level INTEGER,
+      max_level INTEGER, extra TEXT, chance REAL,
+      dataset TEXT NOT NULL, dataset_version TEXT NOT NULL,
+      dataset_release TEXT NOT NULL, dataset_commit TEXT NOT NULL,
+      source_file TEXT NOT NULL, source_sha256 TEXT NOT NULL,
+      built_at TEXT NOT NULL,
+      PRIMARY KEY(item_id, source_kind, source_id));
 CREATE VIEW v_items AS SELECT id,name,item_class,quality,sell_price_copper,
       starts_quest,wowhead,source_db,source_table,source_id,built_at FROM r_items;
 CREATE VIEW v_npcs AS SELECT id,name,zone,faction,source_db,source_table,
@@ -171,6 +181,18 @@ ITEMS = [
         "source_types": "drop,vendor",
         "source_summary": "Drop and vendor fixture for source ordering",
         "level_hint": 25,
+    },
+    {
+        # A quest-objective item whose only sources are quest-only drops: the
+        # shape the KB's upstream builder loses (it discards every negative
+        # ChanceOrQuestChance row). Its two rows live in item_source_overlay,
+        # which is why the page can show them at all.
+        "id": 20028, "name": "Glittering Dust", "hidden": 0, "junk": 0,
+        "quality": 1, "quality_name": "Common", "item_level": 1,
+        "required_level": 1, "item_class": "Quest", "subclass": "Quest",
+        "slot": "Non-equippable", "class_mask": -1, "sell_price_copper": 0,
+        "wowhead": "https://www.wowhead.com/forever/item=20028",
+        "source_types": "quest", "source_summary": None, "level_hint": None,
     },
     {
         # A nameless row: the live model has 7,500 of these. Search must never
@@ -411,6 +433,29 @@ SPELLS = [
 COUNTS = {"items": len(ITEMS), "quests": len(QUESTS), "npcs": len(NPCS),
           "objectives": len(QUEST_OBJECTIVES), "rewards": 2}
 
+# The read model's quest-only drop overlay, shaped exactly as `wow_read_build.py`
+# writes it: page vocabulary in `kind`, the dataset's word in `source_kind`, and
+# the provenance a page prints on every row. The sha256 is well formed but
+# synthetic — the fixture is not the dataset, and a real hash here would claim
+# these rows came from those bytes.
+OVERLAY_DATASET = "polestar"
+OVERLAY_VERSION = "2026.11.2"
+OVERLAY_RELEASE = "v0.4.3.1"
+OVERLAY_COMMIT = "3862c3dd7b5ecc7770c98711499321f2a0b770db"
+OVERLAY_FILE = "forever-db/data/item_source.jsonl"
+OVERLAY_SHA256 = hashlib.sha256(b"chat fixture item_source").hexdigest()
+
+OVERLAY = [
+    (20028, "drop", "npc", 6198, "Blood Elf Surveyor", "Azshara", 51, 52,
+     "quest-only drop", 80.0),
+    (20028, "drop", "npc", 6199, "Blood Elf Reclaimer", "Azshara", 52, 53,
+     "quest-only drop", 80.0),
+    # An object the dataset names and the KB cannot: the page must print an
+    # unresolved name rather than an empty cell.
+    (20028, "object", "object", 178104, None, None, None, None,
+     "quest-only drop", None),
+]
+
 
 def _insert(conn, table, rows):
     if not rows:
@@ -451,6 +496,16 @@ def build(path=DB):
         _insert(conn, "db2_item_set_spells", SET_SPELLS)
         _insert(conn, "db2_skill_lines", SKILL_LINES)
         _insert(conn, "db2_spells", SPELLS)
+        conn.executemany(
+            "INSERT INTO item_source_overlay (item_id, kind, source_kind, "
+            "source_id, name, zone, min_level, max_level, extra, chance, "
+            "dataset, dataset_version, dataset_release, dataset_commit, "
+            "source_file, source_sha256, built_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [row + (OVERLAY_DATASET, OVERLAY_VERSION, OVERLAY_RELEASE,
+                    OVERLAY_COMMIT, OVERLAY_FILE, OVERLAY_SHA256, BUILT_AT)
+             for row in OVERLAY],
+        )
         r_items = [row for row in ITEMS if row.get("name")]
         conn.executemany(
             "INSERT INTO r_items (id, name, item_class, quality, sell_price_copper, "

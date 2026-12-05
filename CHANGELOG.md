@@ -59,6 +59,18 @@ reputation table (a state-contract change).
   this host the client has no `Cache/ADB` and there is no `forge`, so the first
   run answered "no hotfix layer here" and `wow-sync/databases/hotfix/` stays
   absent until there is one.
+- **Quest-only drops reach the item page.** The knowledge base's upstream
+  builder discards every negative `ChanceOrQuestChance` row (`if chance < 0:
+  continue  # quest-only drop`), so 1,940 of the 2,837 quest-objective items had
+  no source at all. `wow_read_build.py` now fills a new `item_source_overlay`
+  table in `wow_read.db` from the pinned polestar dataset (sha256 verified
+  against its own `datapackage.json` before a row is written), scoped to the
+  objective items the KB cannot serve: 1,038 items, 3,183 rows. Items with no
+  usable source drop from 2,287 to 1,249. Every row carries its dataset,
+  version, release, commit, file and hash, and `/item/{id}` draws those rows in
+  their own section labelled with that dataset instead of passing them off as
+  the KB's. `wow_forever.db` is untouched: it is replaced wholesale on every
+  refresh.
 - **Bootstrap 5.3.3, pinned (CSS only).** `vendor/bootstrap/bootstrap.min.css`
   and its MIT licence, hashed in `vendor/MANIFEST.json` alongside the npm
   tarball's sha512. Served at `/vendor/bootstrap.min.css` from a closed name map

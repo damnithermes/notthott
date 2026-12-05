@@ -123,6 +123,20 @@ SOURCE_COLUMNS = (
     "chance",
 )
 
+# Every source row names the dataset it came from. The KB's rows are the
+# knowledge base's own; its age is the read model's `built_at`, which the page
+# footer prints, so it carries no version of its own.
+KB_DATASET = "wow_forever.db"
+# The read model's quest-only drop overlay holds rows the KB's upstream builder
+# discards (see `wow_read_build.py`). Each one carries the dataset, its version,
+# release and the sha256 of the file it was read from, so the page can print
+# provenance for every row it draws.
+OVERLAY_COLUMNS = (
+    "kind", "source_id", "name", "min_level", "max_level", "zone", "extra",
+    "chance", "dataset", "dataset_version", "dataset_release",
+    "dataset_commit", "source_file", "source_sha256",
+)
+
 
 def module_root():
     """The repository root, or the NOTTHOTT_HOME override."""
@@ -393,13 +407,58 @@ def item(kb_conn, item_id):
     return dict(row) if row else None
 
 
-def item_sources(kb_conn, item_id):
+def _overlay_sources(read_conn, item_id):
+    """The read model's own source rows for an item, or [] without the table.
+
+    A read model built before the overlay existed still serves every other row:
+    a missing table is an absence, not a failed page.
+    """
+    try:
+        rows = read_conn.execute(
+            "SELECT " + ", ".join(OVERLAY_COLUMNS) + " FROM item_source_overlay "
+            "WHERE item_id = ?", (item_id,)
+        ).fetchall()
+    except sqlite3.Error:
+        return []
+    return [dict(row) for row in rows]
+
+
+def _source_order(entry):
+    """The documented source order as a sort key, for a union of two tables.
+
+    `item_sources` states its order in SQL; a union cannot be ordered by one of
+    the two tables, so the same key is written out here: kind, then a known
+    chance before an unknown one, then chance descending, then name (NOCASE),
+    then source id.
+    """
+    kind = entry.get("kind")
+    chance = entry.get("chance")
+    if kind == "drop" and chance is not None:
+        rank = (0, -float(chance))
+    else:
+        rank = (1, 0.0)
+    return (
+        str(kind),
+        rank[0],
+        rank[1],
+        str(entry.get("name") or "").casefold(),
+        int(entry.get("source_id") or 0),
+    )
+
+
+def item_sources(kb_conn, item_id, read_conn=None):
     """Every drop, vendor, quest, object, container and craft for an item.
 
     The order lives here, not in the view, so every renderer sees the same
     document: drops by chance descending (an unknown chance last), then name
     (NOCASE), then source id; every other kind by name (NOCASE), then source
     id. `item_sources` has no storage order worth keeping.
+
+    With `read_conn`, the read model's overlay is unioned in. Every row says
+    which dataset it came from: the KB's rows name `wow_forever.db`, and an
+    overlay row names its dataset, version, release, file and sha256. The two
+    are never merged into one unattributed list, because a third-party row
+    drawn as a KB row is a lie about its provenance.
     """
     columns = ", ".join(SOURCE_COLUMNS)
     rows = kb_conn.execute(
@@ -410,7 +469,17 @@ def item_sources(kb_conn, item_id):
         "name COLLATE NOCASE, source_id",
         (item_id,),
     ).fetchall()
-    return [dict(row) for row in rows]
+    entries = []
+    for row in rows:
+        entry = dict(row)
+        entry["dataset"] = KB_DATASET
+        entries.append(entry)
+    if read_conn is None:
+        return entries
+    overlay = _overlay_sources(read_conn, item_id)
+    if not overlay:
+        return entries
+    return sorted(entries + overlay, key=_source_order)
 
 
 NPC_COLUMNS = (

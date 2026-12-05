@@ -252,13 +252,51 @@ def _search_block(term):
     }
 
 
+def _dataset_label(entry):
+    """The dataset a source row came from, with its version; "" for the KB.
+
+    The knowledge base is the page's default attribution (its footer names it),
+    so only a second dataset needs a label.
+    """
+    dataset = entry.get("dataset")
+    if not dataset or dataset == search.KB_DATASET:
+        return ""
+    version = entry.get("dataset_version") or ""
+    return f"{dataset} {version}".strip()
+
+
+def _provenance_note(label, entry):
+    """One line naming what a labelled section is and where its rows came from.
+
+    Every overlay row carries this, so the text is read off the row rather than
+    looked up: a row whose provenance could not be printed would not be in the
+    table at all.
+    """
+    file = entry.get("source_file") or "an unnamed file"
+    revision = ""
+    release = entry.get("dataset_release") or ""
+    commit = entry.get("dataset_commit") or ""
+    if release and commit:
+        revision = f" at {release} ({commit[:12]})"
+    elif release or commit:
+        revision = f" at {release or commit[:12]}"
+    digest = entry.get("source_sha256") or ""
+    hash_line = f", file sha256 {digest}" if digest else ""
+    return (f"The rows marked {label} are not knowledge-base rows. They come "
+            f"from {file} in the pinned dataset{revision}{hash_line}. The "
+            f"builder that produces the knowledge base's item sources discards "
+            f"every quest-only loot row, so these rows exist only in that "
+            f"dataset and are read from it on each rebuild.")
+
+
 def _source_rows(kind, entries):
     rows = []
     for entry in entries:
         if kind == "drop":
             rows.append([
-                _cell(entry.get("name")), _cell(level_range(entry.get("min_level"),
-                                                            entry.get("max_level"))),
+                _cell(entry.get("name") or "(name unresolved)"),
+                _cell(level_range(entry.get("min_level"),
+                                  entry.get("max_level"))),
                 _cell(entry.get("zone")), _cell(entry.get("extra")),
                 _cell(percent(entry.get("chance"))),
             ])
@@ -272,7 +310,8 @@ def _source_rows(kind, entries):
             rows.append([_cell(entry.get("name")), _cell(entry.get("min_level")),
                          _cell(entry.get("extra"))])
         else:
-            rows.append([_cell(entry.get("name")), _cell(entry.get("extra"))])
+            rows.append([_cell(entry.get("name") or "(name unresolved)"),
+                         _cell(entry.get("extra"))])
     return rows
 
 
@@ -682,18 +721,33 @@ def item_page(document):
         if kind not in known_kinds:
             unlisted[kind] = unlisted.get(kind, 0) + 1
     rendered = False
+    provenance = {}
     for kind, heading, columns in SOURCE_SECTIONS:
         entries = [entry for entry in sources
                    if entry.get("kind") == kind and entry.get("source_id") != 0]
         if not entries:
             continue
-        blocks.append({
-            "kind": "section",
-            "title": f"{heading} ({len(entries)})",
-            "columns": list(columns),
-            "rows": _source_rows(kind, entries),
-        })
-        rendered = True
+        # One section per dataset. The knowledge base's rows keep the heading
+        # they have always had; a row from a pinned dataset is its own section,
+        # labelled with the dataset and its version, so a visitor can tell a
+        # third-party fact from the KB's own without reading the note below it.
+        groups = {}
+        for entry in entries:
+            groups.setdefault(_dataset_label(entry), []).append(entry)
+        for label in [""] + [key for key in groups if key]:
+            group = groups.get(label)
+            if not group:
+                continue
+            blocks.append({
+                "kind": "section",
+                "title": (f"{heading} ({len(group)})" if not label
+                          else f"{heading} ({len(group)}) · {label}"),
+                "columns": list(columns),
+                "rows": _source_rows(kind, group),
+            })
+            rendered = True
+            if label:
+                provenance.setdefault(label, group[0])
     if aggregates:
         parts = []
         for kind, count in sorted(aggregates.items(), key=lambda pair: str(pair[0])):
@@ -731,6 +785,8 @@ def item_page(document):
                                 f"row for it ({_item_provenance(document)}). An "
                                 "absent row in a sampled index is a coverage "
                                 "gap, not evidence about the item.")})
+    for label, entry in provenance.items():
+        blocks.append({"kind": "notice", "text": _provenance_note(label, entry)})
     blocks.extend(_same_model_blocks(document.get("models")))
     blocks.append(_footer(document))
     return blocks

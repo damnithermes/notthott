@@ -269,6 +269,17 @@ jobs:
           python wow-sync/router/scripts/hotfix_sweep.py --self-test
           python wow-sync/router/scripts/test_hotfix_sweep.py
 
+      # The read model's quest-only drop overlay. The KB's upstream builder does
+      # `if chance < 0: continue`, so a quest-only drop never reaches
+      # `item_sources` and the item has no source at all. The step imports those
+      # rows from a pinned dataset only after the asset's sha256 matches its own
+      # datapackage, scopes them to the objective items the KB cannot serve, and
+      # writes provenance on every row. The test builds its own pinned dataset,
+      # so a checkout with no polestar claim is exercised too: an absent clone is
+      # a named absence, never an empty page and never a failed build.
+      - name: "Read model: quest-only drop overlay, hash-verified before it writes"
+        run: python wow-sync/router/scripts/test_item_source_overlay.py
+
       # The capability manifest is the only enumeration of what a visit can
       # reach, so the gate owns two claims chat_gates cannot: every wow-* module
       # at the root is either a capability row or a declared non-capability

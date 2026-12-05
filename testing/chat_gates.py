@@ -236,6 +236,13 @@ CLIENT_ICONS = ROOT / "wow-sync" / "router" / "scripts" / "client_icons.py"
 GOLDEN_ITEM = 868
 GOLDEN_LEVELING = "leveling-48-alliance.html"
 ORDERING_ITEM = 4242
+# The item whose only sources are quest-only drops: the shape the KB's upstream
+# builder loses. Its rows live in the read model's overlay, from a pinned
+# dataset, so they are drawn only when the overlay is read.
+QUEST_ONLY_ITEM = 20028
+# The provenance the fixture overlay rows carry: the page must print it, and a
+# row whose provenance could not be printed would not be in the table at all.
+OVERLAY_SHA256 = hashlib.sha256(b"chat fixture item_source").hexdigest()
 # The icon pipeline's three answers, all real ids in the committed exports:
 # 19019 has an ItemSparse row and icon 135349; 868 has no ItemSparse row (TACT
 # encrypted) and still has icon 133488 in Item.csv; 19972 is named and the client
@@ -1148,8 +1155,18 @@ def case_item_unverified(ctx):
         shutil.copytree(ctx.fixture, fixture_copy)
         conn = sqlite3.connect(str(fixture_copy / "read.db"))
         try:
-            conn.execute("INSERT INTO items (id, name, quality) "
+            # `OR REPLACE`: the overlay case seeds this same id, and a case
+            # must not depend on which of the two ran first.
+            conn.execute("INSERT OR REPLACE INTO items (id, name, quality) "
                          "VALUES (20028, 'Glittering Dust', 1)")
+            # The fixture's overlay carries this item's quest-only drops, and
+            # with a source row the page is right to draw them. The case is
+            # about a zero-row item, so empty every source table first.
+            for table in ("item_sources", "item_source_overlay"):
+                try:
+                    conn.execute(f"DELETE FROM {table} WHERE item_id = 20028")
+                except sqlite3.Error:
+                    pass
             conn.commit()
         finally:
             conn.close()
@@ -1198,6 +1215,77 @@ def case_item_unverified(ctx):
            for block in sourced if block.get("kind") == "notice"):
         _fail("item-unverified", "no source notice when the index has a row",
               str(sourced)[:600])
+def case_item_source_attribution(ctx):
+    """A row the KB's builder discards is drawn, attributed, and never borrowed.
+
+    The KB's upstream builder does `if chance < 0: continue  # quest-only drop`,
+    so a quest-only drop never becomes an `item_sources` row and the item has no
+    source at all. The read model's overlay carries those rows from the pinned
+    polestar dataset. The page must draw them, label the dataset and its
+    version, print the file and hash they came from, and never let a KB-only
+    item grow a dataset label it does not have.
+    """
+    def page(item_id):
+        status, _, body, _ = ctx.server.respond(f"/item/{item_id}", {},
+                                                ctx.read_db, ctx.read_db)
+        if status != 200:
+            _fail("item-source-attribution", f"200 for item {item_id}",
+                  str(status))
+        return body.decode("utf-8")
+
+    conn = ctx.search.connect(ctx.read_db)
+    try:
+        rows = ctx.search.item_sources(conn, QUEST_ONLY_ITEM, conn)
+    finally:
+        conn.close()
+    if any(not row.get("dataset") for row in rows):
+        _fail("item-source-attribution",
+              "every source row names the dataset it came from",
+              str([row.get("dataset") for row in rows]))
+    drops = [(row["name"], row["kind"], row["chance"], row["dataset"],
+              row["dataset_version"])
+             for row in rows if row["kind"] == "drop"]
+    expected = [("Blood Elf Reclaimer", "drop", 80.0, "polestar", "2026.11.2"),
+                ("Blood Elf Surveyor", "drop", 80.0, "polestar", "2026.11.2")]
+    if drops != expected:
+        _fail("item-source-attribution",
+              f"item {QUEST_ONLY_ITEM} keeps both quest-only drops in page order",
+              str(drops))
+
+    text = page(QUEST_ONLY_ITEM)
+    heading = "Dropped by (2) · polestar 2026.11.2"
+    if heading not in text:
+        _fail("item-source-attribution", f"the labelled section {heading!r}",
+              text[:900])
+    for name, level, zone in (("Blood Elf Surveyor", "51-52", "Azshara"),
+                              ("Blood Elf Reclaimer", "52-53", "Azshara")):
+        row = (f"<tr><td>{name}</td><td>{level}</td><td>{zone}</td>"
+               f"<td>quest-only drop</td><td>80%</td></tr>")
+        if row not in text:
+            _fail("item-source-attribution", f"the row for {name}", row)
+    for fragment in ("forever-db/data/item_source.jsonl", OVERLAY_SHA256,
+                     "v0.4.3.1"):
+        if fragment not in text:
+            _fail("item-source-attribution",
+                  f"the provenance fragment {fragment!r}", text[:900])
+    if "No drop, vendor or other source is recorded" in text:
+        _fail("item-source-attribution",
+              "no negative 'no source recorded' notice once a row exists",
+              text[:900])
+
+    # An object the KB cannot name is still a row, and says so.
+    object_heading = "Found in objects (1) · polestar 2026.11.2"
+    if object_heading not in text:
+        _fail("item-source-attribution", f"the labelled section {object_heading!r}",
+              text[:900])
+    if "(name unresolved)" not in text:
+        _fail("item-source-attribution",
+              "an unresolved object name is named, not left blank", text[:900])
+
+    # The label is not decoration on every page: a KB-only item keeps its own.
+    if "polestar" in page(GOLDEN_ITEM):
+        _fail("item-source-attribution",
+              f"no dataset label on KB-only item {GOLDEN_ITEM}", "labelled")
 
 
 def case_item_models(ctx):
@@ -5130,6 +5218,7 @@ CANARY_LABELS = (
     "source-order canary",
     "unlisted-kind canary",
     "zero-row-unverified canary",
+    "source-attribution canary",
     "armory-caveat canary",
     "no-eval canary",
     "no-write canary",
@@ -5279,6 +5368,7 @@ CASES = (
     ("comment-vocabulary", case_comment_vocabulary),
     ("item-sources", case_item_sources),
     ("item-unverified", case_item_unverified),
+    ("item-source-attribution", case_item_source_attribution),
     ("item-models", case_item_models),
     ("item-aggregate-comments", case_item_aggregate_comments),
     ("item-client", case_item_client),
@@ -5652,6 +5742,18 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "item-unverified")
         failures += expect_red("zero-row-unverified canary", code, output,
                                "item-unverified")
+        # 6b. Draw a pinned dataset's row under the knowledge base's heading: the
+        # attribution case must go red. A label that never appears is the defect
+        # the case exists for — the page would credit the KB with a row it lost.
+        module_copy = tmp / "module-nolabel"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '                "title": (f"{heading} ({len(group)})" if not label\n'
+               '                          else f"{heading} ({len(group)}) · {label}"),',
+               '                "title": f"{heading} ({len(group)})",')
+        code, output = _run_child(module_copy, fixture, "item-source-attribution")
+        failures += expect_red("source-attribution canary", code, output,
+                                "item-source-attribution")
 
         # 7. Drop the armory caveat: an armory-only folder must stop reading as
         # "unknown source" and the character-armory case must go red, because
