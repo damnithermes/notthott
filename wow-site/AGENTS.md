@@ -64,14 +64,14 @@ No install step, no build system, no dependency file.
 
 ## Gates
 
-`testing/chat_gates.py` is this module's contract test. It runs on the
+`testing/site_gates.py` is this module's contract test. It runs on the
 committed fixture, because the live databases are gitignored:
 
 ```bash
-python3 testing/chat_gates.py                 # all cases, then the fingerprint
-python3 testing/chat_gates.py --self-test     # every planted defect must fail
-python3 testing/chat_gates.py --live          # additionally searches the live DB
-python3 testing/chat_gates.py --write-golden  # deliberate golden change only
+python3 testing/site_gates.py                 # all cases, then the fingerprint
+python3 testing/site_gates.py --self-test     # every planted defect must fail
+python3 testing/site_gates.py --live          # additionally searches the live DB
+python3 testing/site_gates.py --write-golden  # deliberate golden change only
 ```
 
 `testing/portability.py` scans this directory like any pipeline module; the
