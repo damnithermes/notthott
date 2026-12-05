@@ -3791,12 +3791,12 @@ def case_auction_detail_agreement(ctx):
     for path, query in AUCTION_DETAIL_PAGES:
         label = "/plan?report=1" if query.get("report") else path
         status, _body, drawn = _captured(ctx, path, query)
-        schemas = [entry["schema"] for entry in drawn
+        matched = [entry for entry in drawn
                    if entry["schema"].startswith("wow-auction-")]
-        if status != 200 or len(schemas) != 1:
+        if status != 200 or len(matched) != 1:
             _fail("auction-detail-agreement", f"one auction document for {label}",
-                  f"{status} {schemas}")
-        blocks = drawn[0]["blocks"]
+                  f"{status} {[entry['schema'] for entry in drawn]}")
+        blocks = matched[0]["blocks"]
         notices = [block for block in blocks
                    if block.get("kind") == "notice"
                    and str(block.get("text") or "").startswith("Auction snapshot ")]
@@ -3807,21 +3807,34 @@ def case_auction_detail_agreement(ctx):
                   f"an age notice carrying the snapshot stamp on {label}",
                   " · ".join(str(block.get("text")) for block in notices)
                   or "no auction age notice drew")
-        details = []
+        chips, receipts = [], []
         for block in blocks:
             provenance = block.get("provenance") or {}
             if provenance:
-                details.append((f"{block.get('kind')} chip",
-                                str(provenance.get("detail") or "")))
+                chips.append((f"{block.get('kind')} chip",
+                              str(provenance.get("detail") or "")))
             receipt = (block.get("receipt") or {}).get("data") or {}
             if receipt:
-                details.append(("footer receipt", str(receipt.get("text") or "")))
+                receipts.append(("footer receipt", str(receipt.get("text") or "")))
+        details = chips + receipts
         denied = [f"{where}: {detail}" for where, detail in details
                   if "time unrecorded" in detail]
         if denied:
             _fail("auction-detail-agreement",
                   f"no chip on {label} denies the stamp its notice states "
                   f"({', '.join(sorted(stamps))})", "; ".join(denied))
+        # The checks above are satisfied by a page that draws no chip at all,
+        # and the footer receipt survives a dropped chip while quoting the
+        # stamp. So the chip half has to exist on its own: at least one block
+        # provenance chip repeats the stamp the notice states.
+        quoting = [detail for _where, detail in chips
+                   if stamps.issubset(set(AUCTION_STAMP.findall(detail)))]
+        if not quoting:
+            _fail("auction-detail-agreement",
+                  f"at least one provenance chip on {label} quotes the notice's "
+                  f"stamp ({', '.join(sorted(stamps))})",
+                  "; ".join(f"{where}: {detail}" for where, detail in chips)
+                  or "no block carried a provenance chip")
         silent = [(where, detail) for where, detail in details
                   if "auction snapshot" in detail.lower()
                   and not stamps.issubset(set(AUCTION_STAMP.findall(detail)))]
@@ -7242,6 +7255,7 @@ CANARY_LABELS = (
     "screen-machine-mode canary",
     "auction-detail-denial canary",
     "auction-detail-stamp canary",
+    "auction-detail-nochip canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -9079,6 +9093,22 @@ def self_test(module_dir, fixture, character_fixture=None):
         if "quotes the notice's stamp" not in output:
             failures += 1
             print("FAIL auction-detail-stamp canary: the case did not name the disagreement")
+
+        # Drop every chip from an auction page. "No chip denies the stamp" and
+        # "every chip agrees" both pass on a page that draws no chip, and the
+        # footer receipt survives the drop quoting the stamp, so this is the
+        # plant that proves the case requires the chip half to exist.
+        module_copy = tmp / "module-auctionnochip"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    if schema_id != "item-tooltip":\n',
+               '    if schema_id != "item-tooltip" and not schema_id.startswith("wow-auction-"):\n')
+        code, output = _run_child(module_copy, fixture, "auction-detail-agreement")
+        failures += expect_red("auction-detail-nochip canary", code, output,
+                               "auction-detail-agreement")
+        if "at least one provenance chip" not in output:
+            failures += 1
+            print("FAIL auction-detail-nochip canary: the case did not name the missing chip")
 
     # The declared list is the doc contract's count, so compare after every
     # plant has run. It sat before the plants above once, which silently made

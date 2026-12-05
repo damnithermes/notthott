@@ -7,9 +7,10 @@
   is what printed the age and "time unrecorded" on the same page. `site_gates.py`
   now has `auction-detail-agreement`, which asserts the page against itself on
   all six routes: wherever a notice carries the snapshot stamp, no chip on that
-  page may deny it, and every chip naming the snapshot must quote the same
-  stamp. Two canaries plant the pre-fix second reader and a chip quoting another
-  stamp. `t_f5a0901c`.
+  page may deny it, at least one block chip must repeat the stamp (the footer
+  receipt does not count), and every chip naming the snapshot must quote the
+  same stamp. Three canaries plant the pre-fix second reader, a chip quoting
+  another stamp, and a page whose chips were dropped entirely. `t_f5a0901c`.
 
 ### Fixed
 
