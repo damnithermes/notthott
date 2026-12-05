@@ -275,6 +275,12 @@ What this refuses:
                      with no name, and an exemption whose count moved each turn
                      it red
   unavailable        a missing read model is a 503, not a traceback
+  gaps-matrix-agreement a section of `/gaps` that names a capability states the
+                     state its `CAPABILITIES.md` row carries: the section
+                     declares the rows it is about, every declared row is named
+                     in its prose and agrees with `shipped` or `not-yet` plus
+                     the card id, and a route or schema id the section did not
+                     declare is refused
   doc-canary-count   the docs that document these two gates — the three
                      wow-site docs and capability_gate's own docstring — quote
                      the number their tool plants today when they quote one at
@@ -309,6 +315,7 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 import traceback
 import urllib.error
 import urllib.request
@@ -5640,14 +5647,13 @@ def case_how_page(ctx):
         _fail("how-page", "the same bytes twice", "the page moved between reads")
 
 
-def _manifest_not_yet(ctx):
-    """[(capability, reason, card)] for every `not-yet` row, read from the file.
+def _manifest_rows(ctx):
+    """Every row of the capability matrix, as dicts, read from the file.
 
-    Read here rather than through `view.not_yet_rows()`: the page's claim is
-    that it draws the matrix, so asking the view what the matrix says proves
-    nothing — a view that drops a row would also drop it from the expectation.
-    The reason is the row's entry-point cell with its backticks and the leading
-    dash dropped, exactly as the page renders it.
+    The `not-yet` list and the gaps agreement case both read this, from
+    `CAPABILITIES.md` itself rather than from the view that draws it: a view
+    that dropped a row would also drop it from any expectation built through
+    the view.
     """
     header = ("capability", "module", "entry point", "schema id", "route", "status")
     rows, inside = [], False
@@ -5668,16 +5674,35 @@ def _manifest_not_yet(ctx):
             continue
         if len(cells) != 6:
             continue
-        capability, _module, entry, _schema, _route, status = cells
+        capability, module, entry, schema, route, status = cells
+        rows.append({"capability": capability, "module": module,
+                     "entry": entry, "schema": schema, "route": route,
+                     "status": status})
+    return rows
+
+
+def _manifest_not_yet(ctx):
+    """[(capability, reason, card)] for every `not-yet` row, read from the file.
+
+    Read here rather than through `view.not_yet_rows()`: the page's claim is
+    that it draws the matrix, so asking the view what the matrix says proves
+    nothing — a view that drops a row would also drop it from the expectation.
+    The reason is the row's entry-point cell with its backticks and the leading
+    dash dropped, exactly as the page renders it.
+    """
+    found = []
+    for row in _manifest_rows(ctx):
+        status = row["status"]
         if not status.startswith("not-yet"):
             continue
         card = status[len("not-yet"):].strip()
-        reason = " ".join(entry.replace("`", "").split())
+        reason = " ".join(row["entry"].replace("`", "").split())
         if reason.startswith("\u2014 "):
             reason = reason[2:]
-        rows.append((capability, reason or "no reason is recorded for this row",
-                     card or "no card recorded"))
-    return rows
+        found.append((row["capability"],
+                      reason or "no reason is recorded for this row",
+                      card or "no card recorded"))
+    return found
 
 
 def case_gaps_page(ctx):
@@ -5723,6 +5748,133 @@ def case_gaps_page(ctx):
     again_status, _, again, _ = ctx.server.respond("/gaps", {}, missing, missing)
     if again_status != status or again != body:
         _fail("gaps-page", "the same bytes twice", "the page moved between reads")
+
+
+# A paragraph that names a capability has to say what its row in the matrix
+# carries, because `/gaps` opens with the claim that its list cannot drift from
+# `CAPABILITIES.md`. A section opts in by declaring the rows it is about
+# (`capabilities = [...]`): a schema id, a route as the matrix prints it, or
+# the capability cell verbatim. The declaration is not a bypass: prose that
+# names a route or a schema id the section did not declare fails too, so a new
+# sentence cannot mention a capability and skip the agreement.
+GAP_NOT_YET = re.compile(r"\bnot[\s-]+yet\b")
+GAP_SHIPPED = re.compile(r"\bshipped\b")
+GAP_MISSING = "\u2014"
+
+
+def _natural_marker(text):
+    """A regex for an identifier in prose, with no word glued to its edges."""
+    return re.compile(r"(?<![\w-])" + re.escape(text) + r"(?![\w-])")
+
+
+def _gap_markers(row):
+    """The names a paragraph could use for this row: route, schema id, card."""
+    markers = []
+    route = row["route"]
+    if route and route != GAP_MISSING:
+        head = route.split("?", 1)[0].split("{", 1)[0]
+        if len(head) >= 4:
+            markers.append(("route", head))
+    schema = row["schema"]
+    if schema and schema != GAP_MISSING:
+        markers.append(("schema id", schema))
+    if row["status"].startswith("not-yet"):
+        card = row["status"][len("not-yet"):].strip()
+        if card:
+            markers.append(("card id", card))
+    return markers
+
+
+def _gap_names(text, marker):
+    kind, token = marker
+    if kind == "route" and token.endswith("/"):
+        return token in text
+    return _natural_marker(token).search(text) is not None
+
+
+def _gap_state(row):
+    """[(what the prose must say, pattern)] for the row's status, or None."""
+    if row["status"] == "shipped":
+        return [("the word 'shipped'", GAP_SHIPPED)]
+    if row["status"].startswith("not-yet"):
+        card = row["status"][len("not-yet"):].strip()
+        required = [("the words 'not-yet'", GAP_NOT_YET)]
+        if card:
+            required.append((f"the card {card}", _natural_marker(card)))
+        return required
+    return None
+
+
+def case_gaps_matrix_agreement(ctx):
+    """`/gaps` prose states the state its capability rows carry.
+
+    The page says its list cannot drift from the capability matrix. That claim
+    covers the written sections too: a section declares the matrix rows it is
+    about, every declared row is named in at least one of its paragraphs, and
+    each paragraph that names it carries its state — `shipped`, or `not-yet`
+    and the card id. A paragraph that names a route or a schema id the section
+    did not declare fails, so silence is not a way to opt out. The declared
+    rows are read from the TOML (never through the view) and the states from
+    `CAPABILITIES.md`, so a stale sentence cannot pass by agreeing with itself.
+    """
+    case = "gaps-matrix-agreement"
+    source = ctx.module_dir / "content" / "gaps.toml"
+    if not source.is_file():
+        _fail(case, "the editable gaps source", _display(source))
+    content = tomllib.loads(source.read_text(encoding="utf-8"))
+    rows = _manifest_rows(ctx)
+    if not rows:
+        _fail(case, "a capability matrix to agree with", "no rows")
+    checked = 0
+    for section in content.get("sections") or []:
+        section_id = str(section.get("id") or "?")
+        paragraphs = [" ".join(str(paragraph).split())
+                      for paragraph in section.get("paragraphs") or []]
+        declared = set()
+        for name in section.get("capabilities") or []:
+            name = str(name)
+            hits = [row for row in rows
+                    if name in (row["capability"], row["schema"], row["route"])]
+            if not hits:
+                _fail(case, f"section {section_id!r} names a row that exists: "
+                            f"{name!r}", "no capability, schema id or route")
+            if len(hits) > 1:
+                _fail(case, f"section {section_id!r} names one row for {name!r}",
+                      f"{len(hits)} matrix rows match")
+            row = hits[0]
+            declared.add(id(row))
+            required = _gap_state(row)
+            if required is None:
+                _fail(case, f"{row['capability']!r} carries a state the page "
+                            "can restate", row["status"])
+            markers = _gap_markers(row)
+            if not markers:
+                _fail(case, f"{row['capability']!r} can be named in prose",
+                      "its row carries no route, schema id or card")
+            naming = [text for text in paragraphs
+                      if any(_gap_names(text, marker) for marker in markers)]
+            if not naming:
+                _fail(case, f"section {section_id!r} names {row['capability']!r} "
+                            "in its prose", "the declaration names nothing")
+            for text in naming:
+                for what, pattern in required:
+                    if not pattern.search(text):
+                        _fail(case, f"section {section_id!r} says "
+                                    f"{row['capability']!r} is "
+                                    f"{row['status']!r}: {what}", text[:240])
+                checked += 1
+        for text in paragraphs:
+            for row in rows:
+                if id(row) in declared:
+                    continue
+                markers = _gap_markers(row)
+                if any(_gap_names(text, marker) for marker in markers):
+                    _fail(case, f"section {section_id!r} declares every "
+                                f"capability it names, not {row['capability']!r}",
+                          text[:240])
+    if not checked:
+        _fail(case, "a gaps section that names a capability",
+              "no section declares one")
 
 
 # ---------------------------------------------------------------- thanks
@@ -6089,6 +6241,15 @@ def case_leveling_refusals(ctx):
                       f" {text[:200]}")
             if "Traceback" in text:
                 _fail("leveling-refusals", f"no traceback for {query}", text[:400])
+            # A refusal is the visitor's text. The tools name this host's
+            # folders and the operator's environment in their own refusals
+            # (`NOTTHOTT_HOME`, `--dump`); the page prints the sentence above
+            # instead, and no repo path or operator command reaches the reader.
+            for block in re.findall(r'<div class="refusal".*?</div>', text, re.S):
+                if REPO_PATH.search(block) or "NOTTHOTT_HOME" in block or "--dump" in block:
+                    _fail("leveling-refusals",
+                          f"the {code} refusal is visitor text, with no host path "
+                          "or operator command", block[:300])
 
 
 def case_leveling_turnins(ctx):
@@ -7511,6 +7672,8 @@ CANARY_LABELS = (
     "how-path canary",
     "gaps-row canary",
     "gaps-promise canary",
+    "gaps-state canary",
+    "gaps-undeclared canary",
     "absence-damage canary",
     "absence-type canary",
     "absence-effect canary",
@@ -8112,6 +8275,7 @@ CASES = (
     ("about-page", case_about_page),
     ("how-page", case_how_page),
     ("gaps-page", case_gaps_page),
+    ("gaps-matrix-agreement", case_gaps_matrix_agreement),
     ("thanks-page", case_thanks_page),
     ("thanks-golden", case_thanks_golden),
     ("source-chips", case_source_chips),
@@ -9288,6 +9452,31 @@ def self_test(module_dir, fixture, character_fixture=None):
                'closing = "Coming soon. A gap is closed by')
         code, output = _run_child(module_copy, fixture, "gaps-page")
         failures += expect_red("gaps-promise canary", code, output, "gaps-page")
+
+        # A page that names a shipped capability and still calls it unbuilt:
+        # gaps-matrix-agreement must go red, because the prose and the row
+        # would then disagree on the one word the page opens by promising.
+        module_copy = tmp / "module-gapsstate"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "content/gaps.toml",
+               "so the matrix records that page as shipped; the gap that "
+               "remains is the grant, not the tree.",
+               "but no surface reads it yet, so it is a not-yet row in the "
+               "matrix.")
+        code, output = _run_child(module_copy, fixture, "gaps-matrix-agreement")
+        failures += expect_red("gaps-state canary", code, output,
+                               "gaps-matrix-agreement")
+
+        # A paragraph that names a capability's route without declaring the
+        # row: the agreement case must go red, because silence about a name is
+        # how the page's claim would quietly stop covering a sentence.
+        module_copy = tmp / "module-gapsundeclared"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "content/gaps.toml",
+               'capabilities = [\n  "talents-page",\n]\n', "")
+        code, output = _run_child(module_copy, fixture, "gaps-matrix-agreement")
+        failures += expect_red("gaps-undeclared canary", code, output,
+                               "gaps-matrix-agreement")
 
         # The absence contract, one cell per canary, because the case's three
         # claims fail independently (t_c25d54d4).
