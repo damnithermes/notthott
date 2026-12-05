@@ -173,6 +173,11 @@ the days and the lines from the development mirror, and
 `lab/history/build_history.py` regenerates it so the page cannot drift from the
 record.
 
+The commits themselves are in a private archive,
+`damnithermes/notthott-dev`, opened on request. The public tree is the working
+repository: a clone of it needs nothing from the archive, and no fork inherits
+the old history.
+
 ## Contributing
 
 Repository policy — issues, labels, commits, review and the gates — is in

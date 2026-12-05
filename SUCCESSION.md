@@ -8,7 +8,8 @@ is not the maintainer.
 
 | Asset | Where | Notes |
 |---|---|---|
-| Source | `github.com/damnithermes/notthott` | Public. AGPL-3.0 (see `LICENSE`); the addon subdirectory stays GPL-3.0-or-later. |
+| Source, public | `github.com/damnithermes/notthott` | The working repository. AGPL-3.0 (see `LICENSE`); the addon subdirectory stays GPL-3.0-or-later. Its history begins at one snapshot commit, deliberately. |
+| Source, history | `github.com/damnithermes/notthott-dev` | **Private**, invite-only. Every commit up to the split, including the client tables and the Forever dumps the public tree does not carry. A fork of the public repo cannot clone it; access is a request to the maintainer. |
 | Domain | `notthott.bot` | Namecheap. Expires 2027-12-03. Transfer-locked until about 2027-02-01. Nameservers still Namecheap's, not Cloudflare. |
 | DNS and TLS | Cloudflare DNS → DDNS name → NPM `:443` → app port | Plan recorded in `lab/chat/DESIGN.md`. Only the app port is public-facing. |
 | Host | The maintainer's machine | `python3 wow-chat/server.py --port 8765`. No container, no cloud dependency. |
@@ -16,6 +17,48 @@ is not the maintainer.
 | Market cache | `wow-sync/databases/recipes/wow-forever-db/ah_cache.db` | Rebuilt from the AH sync; never the source of truth. |
 | Addon | `wow-character/router/hermes-addon/dist` | GPL-3.0-or-later upstream; `NOTICE` carries the attribution. Built by `testing/addon_release.py`. |
 | Character state | `wow-character/<slug>/` | Rebuilt from an armory pull or a `HermesAddon.lua` dump. |
+
+## Where the history lives
+
+The public tree is shallow by design. The development mirror carried bytes that
+must not be redistributed — the game client's tables and the private server's
+quest dumps — and a git history keeps every byte it ever saw. So the public
+repository begins at a single snapshot commit, and those paths were never in it.
+
+The commits that produced the snapshot are in `damnithermes/notthott-dev`, which
+is private: a clone of the public repo, and any fork of it, has no route to that
+history. Naming it here is not a promise it can be cloned. With an invitation,
+fetch it into an existing clone rather than re-cloning:
+
+```bash
+git remote add archive https://github.com/damnithermes/notthott-dev.git
+git fetch archive main          # archive/main is the history tip
+git log --oneline archive/main  # what the snapshot was cut from
+```
+
+Nothing in the working tree needs it. The snapshot builds, runs and passes its
+gates on its own, and `docs/history.md` carries the counts a reader of the old
+history wants. If the archive is ever lost, the mirror checkpoint taken at the
+split is the fallback, and handing that over is the maintainer's act.
+
+Do not graft the old history back into the public repository, and do not add a
+file out of the archive to the public tree. Replaying the mirror is the
+data-leak path the split closed.
+
+## Merging changes
+
+`main` on the public repository is covered by the `main protection` ruleset: a
+pull request is required, a force-push is refused, and three checks must be
+green on the exact head sha — `pipeline`, `portability (static)` and
+`vendor (no client art in version control)`. GitHub enforces that itself, which
+is new; before the split the repository was private on a plan where neither
+branch protection nor a ruleset could be set, so a script was the only guard.
+
+`testing/merge_pr.py <pr>` is still the only merge path, and now for a better
+reason than necessity: it refuses earlier, names the check that failed, refuses
+a change that already landed, and prints the one evidence line a handoff quotes.
+A direct `gh pr merge` is a review defect because it skips the duplicate check
+and the evidence, not because nothing would stop it.
 
 ## Getting the domain
 
