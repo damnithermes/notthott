@@ -71,7 +71,7 @@ DOCS = ("AGENTS.md", "wow-auction/AGENTS.md", "wow-auction/AH-CONTRACT.md")
 # Rule files whose named artifacts are checked. Every doc here is read; only
 # DOCS above is required to exist.
 RULE_DOCS = DOCS + (".hermes.md", "wow-site/AGENTS.md", "RUNNING.md",
-                        "docs/data.md")
+                        "docs/data.md", "docs/qa/autonomy/ITERATIONS.md")
 CONTRACT = "wow-auction/AH-CONTRACT.md"
 SETTINGS = "wow-auction/router/settings/defaults.json"
 ATTRIBUTION = "ATTRIBUTION.md"

@@ -264,6 +264,35 @@ conditions missing, an `agy` ruling of `not deterministic`, or an
 (`stale-ruleset-paragraph`); the rest carry the objection that would make them
 enrolable and stay on a card.
 
+# The autonomy loop: iterations until a cycle closes itself
+
+`testing/autonomy_check.py` is the gate over the loop. A permit says a class
+*may* fix itself; this gate asks whether a scheduled cycle actually did, and
+refuses to let the loop pretend. `docs/qa/autonomy/ITERATIONS.md` is the chain:
+one `iteration` block per card, each carrying `proved:` (a command output), the
+one `blocker:` that stopped the cycle, and the one `change:` the next iteration
+makes. `CONFIRMED.md` is written by this gate and only for a cycle that passes
+all four conditions and an `agy` ruling of `verdict: confirm`.
+
+```bash
+python3 testing/autonomy_check.py --iterations             # the chain parses, proves itself, no repeated pair
+python3 testing/autonomy_check.py --conditions             # the four stopping conditions, each with its evidence
+python3 testing/autonomy_check.py --stage proposal.txt     # stage the next iteration, or refuse and print the block document
+python3 testing/autonomy_check.py --agy-prompt             # the bundle agy adjudicates, once all four pass
+python3 testing/autonomy_check.py --confirm --ruling R     # write CONFIRMED.md; refuses anything but a confirmed cycle
+python3 testing/autonomy_check.py --self-test              # one planted defect per rule, each must go red
+```
+
+The frozen four conditions live between markers in `ITERATIONS.md` and are
+compared byte for byte against the script's constant, so a successor card that
+edits them turns the gate red. A repeated `(blocker, change)` pair is refused
+with the chain attached, and a fifth iteration gets the halt document naming the
+furthest point and the repeated blocker — the loop blocks for the owner instead
+of spending another run on the same experiment. The board half reads the kanban
+database (`$HERMES_KANBAN_DB`, or the default board path) and the tick's run
+files (`$TORTURE_OUT`); a condition that cannot be shown is a failure, never a
+pass.
+
 # Landing the queue
 
 `python3 testing/land.py` is the integrator: no model, no board access, one PR at
