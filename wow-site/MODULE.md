@@ -169,7 +169,7 @@ menu, as a form with a label and an answer region.
   `/ask?q=what next at 43` and `/plan/leveling?level=43` are one document served
   through two doors. A line that matches nothing, fits two intents, or omits a
   slot its route takes is the `ask-menu` document — the only page `/ask` draws,
-  and three states drawn apart: the menu is the manifest's shipped answers, a
+  and three states drawn apart: the menu is the manifest's routed answers, a
   tie is its candidates plus the search that turns a name into an id, and a
   missing field is that field with the form carrying `intent` and `slots` so the
   next line completes the question. That page is the form a visitor types
@@ -325,7 +325,7 @@ of old claims.
 
 ```bash
 python3 testing/capability_gate.py              # manifest rows → schema id + route
-python3 testing/capability_gate.py --self-test  # 8 planted defects must fail
+python3 testing/capability_gate.py --self-test  # 9 planted defects must fail
 ```
 
 `testing/portability.py` scans this directory like any pipeline module; the

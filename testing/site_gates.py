@@ -201,7 +201,7 @@ What this refuses:
                      named refusal and an unreadable pack is a page, not a crash
   leveling-golden    the leveling page is byte-identical to the frozen page
   ask-menu           a line that matches nothing draws the menu, and the menu
-                     is exactly the manifest's shipped capabilities less /ask
+                     is exactly the manifest's routed capabilities less /ask
                      itself — every row's phrasing parses back to its intent
   ask-choice         a line that fits two intents offers both as a choice,
                      dispatches nothing, and turns a name into an id by search
@@ -6588,11 +6588,13 @@ def _assert_receipt(ctx, label, receipt, schema):
         _fail(label, "the receipt's projected gates", receipt["gates"])
 
 
-def _manifest_shipped(ctx):
-    """(capability, route) for every shipped row of CAPABILITIES.md, in order.
+def _manifest_routes(ctx):
+    """(capability, route) for every routed row of CAPABILITIES.md, in order.
 
-    Read here rather than through `ask.audit_manifest`: the menu's claim is
-    about the manifest, so a table agreeing with itself proves nothing.
+    Routed means a page exists: `shipped`, or `not-yet` with a route (built,
+    refusing by name until its data arrives). Read here rather than through
+    `ask.audit_manifest`: the menu's claim is about the manifest, so a table
+    agreeing with itself proves nothing.
     """
     header = ("capability", "module", "entry point", "schema id", "route", "status")
     rows, inside = [], False
@@ -6611,16 +6613,16 @@ def _manifest_shipped(ctx):
             continue
         rows.append(cells)
     return [(cells[0], cells[4]) for cells in rows
-            if len(cells) == 6 and cells[5] == "shipped"
-            and cells[4] != "\u2014"]  # CLI-first rows are not visit surfaces
+            if len(cells) == 6 and cells[4] != "\u2014"
+            and (cells[5] == "shipped" or cells[5].startswith("not-yet"))]
 
 
 def case_ask_menu(ctx):
-    """Unmatched: the menu, and it is exactly the manifest's shipped answers.
+    """Unmatched: the menu, and it is exactly the manifest's routed answers.
 
     The state the design names first — no intent fits, so the answer is the
     menu and never a guess. Three claims hold it down: the blocks are quoted
-    below, the rows are the manifest's shipped rows less `/ask` itself, and
+    below, the rows are the manifest's routed rows less `/ask` itself, and
     every row's phrasing really parses back to that row's intent.
     """
     document = ctx.server.ask_menu_document(ctx.ask.parse("zxcvbnm"))
@@ -6641,7 +6643,7 @@ def case_ask_menu(ctx):
               _block_diff(expected, blocks))
     _assert_receipt(ctx, "ask-menu", receipt, "ask-menu")
 
-    shipped = _manifest_shipped(ctx)
+    shipped = _manifest_routes(ctx)
     surfaces = [route for _capability, route in shipped
                 if route == ctx.ask.SURFACE_ROUTE]
     if len(surfaces) != 1:
@@ -6651,7 +6653,7 @@ def case_ask_menu(ctx):
                if route != ctx.ask.SURFACE_ROUTE]
     quoted = [capability for _say, capability, _href in EXPECTED_MENU_ROWS]
     if quoted != answers:
-        _fail("ask-menu", "the quoted rows are the manifest's shipped answers",
+        _fail("ask-menu", "the quoted rows are the manifest's routed answers",
               f"quoted {quoted} != manifest {answers}")
     listed = [row["capability"] for row in document["intents"]]
     if listed != answers:
