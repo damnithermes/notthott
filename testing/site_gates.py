@@ -58,6 +58,13 @@ What this refuses:
                      route serves cached PNG bytes, answers a named placeholder
                      for an id it lacks, and 404s anything that is not one icon;
                      the exporter's resolved/unresolved counts add up
+  item-description   the item page draws `items.description`: a stored sentence
+                     reaches the page verbatim under a Description heading,
+                     markup in one is escaped instead of becoming an element, a
+                     trailing CRLF is stripped, a row with no description draws
+                     no block (no class of item is suppressed), and the live
+                     build's every described row — 232454's redemption text
+                     included — carries its own words
   unknown-source-kind an unlisted source kind is named on the page instead of
                      a false "no source recorded" notice
   absence-contract   a fact column names its absence and an optional detail
@@ -263,6 +270,12 @@ What this refuses:
                      with no name, and an exemption whose count moved each turn
                      it red
   unavailable        a missing read model is a 503, not a traceback
+  gaps-matrix-agreement a section of `/gaps` that names a capability states the
+                     state its `CAPABILITIES.md` row carries: the section
+                     declares the rows it is about, every declared row is named
+                     in its prose and agrees with `shipped` or `not-yet` plus
+                     the card id, and a route or schema id the section did not
+                     declare is refused
   doc-canary-count   the docs that document these two gates — the three
                      wow-site docs and capability_gate's own docstring — quote
                      the number their tool plants today when they quote one at
@@ -297,6 +310,7 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 import traceback
 import urllib.error
 import urllib.request
@@ -348,6 +362,18 @@ NO_ICON_ITEM = 19972
 # 258882 is a real 20c sale and a 1s 4c purchase.
 ZERO_PRICE_ITEM = 264908
 PAID_PRICE_ITEM = 258882
+# The description case. 232454 is the live row the reading pass found — quality
+# 7, "Emblem of the Wild Gods", whose redemption sentence no page drew — and
+# 215129 is the one live row whose description keeps a trailing CRLF.
+DESCRIPTION_ITEM = 232454
+DESCRIPTION_TEXT = ("Proof of assisting the Shadowtooth Emissary. Redeemable at "
+                    "the Rune Broker in capital cities.")
+# A stored description is the server's text, not markup: this one carries the
+# characters a page has to escape, in the shape live row 286274 has them.
+DESCRIPTION_MARKUP = ("<You sense the ringing of three tones in your head, the "
+                      "third barely audible under the others' din.>")
+# A fixture item with no description at all: the page must draw no block for it.
+NO_DESCRIPTION_ITEM = 11726
 PLAN_GOLDEN = "plan-canary.html"
 SET_GOLDEN = "set-1.html"
 # Set 1 is the live `db2_item_sets` row this host answers first
@@ -2287,6 +2313,118 @@ def _absence_item_type(ctx):
               "a type slot", str(live_subheads + live_metas))
     print(f"absence-contract: live build read — item {ABSENCE_ITEM_SUBCLASS} "
           "type slot")
+
+
+def case_item_description(ctx):
+    """An item's own description is drawn; a row without one draws no block.
+
+    `items.description` is populated on 4,875 live rows and the item branch read
+    none of them (docs/qa/2026-12-05-v0.9.md finding 11): 232454's redemption
+    sentence appeared nowhere on its page. No class of item is suppressed here —
+    every named row that carries a description gets the block — so the only
+    absence the page may draw is the row whose description is empty.
+
+    Three shapes on a copy of the fixture: a plain sentence reaches the page
+    verbatim, a sentence carrying markup reaches it escaped (a `<` in a stored
+    description is text, never an element) and a trailing CRLF is stripped, and
+    a row with no description draws no Description block at all. The live half
+    then reads every row the build holds a description for, because "the item
+    page draws descriptions" is a claim about the table, not about three ids.
+    """
+    def page(item_id, read_db):
+        status, text = _item_page_text(ctx, item_id, read_db)
+        if status != 200:
+            _fail("item-description", f"200 for item {item_id}", str(status))
+        return text
+
+    with tempfile.TemporaryDirectory(prefix="chat-gates-description-") as tmp:
+        read_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, read_db)
+        conn = sqlite3.connect(str(read_db))
+        try:
+            conn.execute("UPDATE items SET description = ? WHERE id = ?",
+                         (DESCRIPTION_TEXT, GOLDEN_ITEM))
+            # A stored description is the server's text, so markup in it is
+            # characters: the page must escape it, and the CRLF the world
+            # database keeps on one live row must not reach the HTML.
+            conn.execute("UPDATE items SET description = ? WHERE id = ?",
+                         (DESCRIPTION_MARKUP + "\r\n", ORDERING_ITEM))
+            conn.execute("UPDATE items SET description = NULL WHERE id = ?",
+                         (NO_DESCRIPTION_ITEM,))
+            conn.commit()
+        finally:
+            conn.close()
+
+        text = page(GOLDEN_ITEM, str(read_db))
+        if "<h2>Description</h2>" not in text:
+            _fail("item-description",
+                  f"item {GOLDEN_ITEM}'s page heads its description", text[:800])
+        if escape_text(DESCRIPTION_TEXT) not in text:
+            _fail("item-description",
+                  f"item {GOLDEN_ITEM}'s stored sentence on its page", text[:800])
+
+        text = page(ORDERING_ITEM, str(read_db))
+        if escape_text(DESCRIPTION_MARKUP) not in text:
+            _fail("item-description",
+                  f"item {ORDERING_ITEM}'s markup rendered as text", text[:800])
+        if "\r" in text:
+            _fail("item-description",
+                  "no carried CRLF in the page", repr(text[:400]))
+        if "<You sense" in text:
+            _fail("item-description",
+                  "no element built out of a stored description",
+                  "the description's own `<` became markup")
+
+        text = page(NO_DESCRIPTION_ITEM, str(read_db))
+        if "<h2>Description</h2>" in text:
+            _fail("item-description",
+                  f"no Description block on item {NO_DESCRIPTION_ITEM}, which "
+                  "has none", text[:800])
+
+    # 2. The live build: every row that carries a description draws it. The
+    #    renderer is given the row and no source rows — the source tables are
+    #    another case's question, and asking for them 4,875 times would make
+    #    this one about the query rather than about the description.
+    live = _absence_live_rows(ctx)
+    if live is None:
+        print("item-description: live build absent — pinned rows only")
+        return
+    read_db, kb_db = live
+    conn = ctx.search.connect(kb_db)
+    try:
+        columns = ", ".join(ctx.search.ITEM_COLUMNS)
+        rows = [dict(row) for row in conn.execute(
+            "SELECT " + columns + " FROM items "
+            "WHERE description IS NOT NULL AND trim(description) <> ''")]
+    finally:
+        conn.close()
+    if not rows:
+        _fail("item-description",
+              "the live build holds item rows with a description", "0 rows")
+    named = [row for row in rows if row.get("id") == DESCRIPTION_ITEM]
+    if not named:
+        _fail("item-description",
+              f"live item {DESCRIPTION_ITEM} still carries a description "
+              "(the pin moved)", "no such row")
+    dropped = []
+    for row in rows:
+        rendered = ctx.html.render(ctx.view.item_page({"item": row,
+                                                       "sources": []}))
+        if escape_text(str(row["description"]).strip()) not in rendered:
+            dropped.append(row["id"])
+    if dropped:
+        _fail("item-description",
+              f"all {len(rows)} described live items draw their own text",
+              f"{len(dropped)} dropped it, e.g. {dropped[:5]}")
+    # The route the finding used: the page a visitor gets, not just the view.
+    status, _content_type, body, _response = ctx.server.respond(
+        f"/item/{DESCRIPTION_ITEM}", {}, read_db, kb_db)
+    if status != 200 or "Shadowtooth Emissary" not in body.decode("utf-8"):
+        _fail("item-description",
+              f"live item {DESCRIPTION_ITEM} answers with its own text",
+              f"status {status}: {body.decode('utf-8')[:400]}")
+    print(f"item-description: {len(rows)} described live rows drawn, "
+          f"{DESCRIPTION_ITEM} served over the route")
 
 
 def case_unknown_source_kind(ctx):
@@ -5297,14 +5435,13 @@ def case_how_page(ctx):
         _fail("how-page", "the same bytes twice", "the page moved between reads")
 
 
-def _manifest_not_yet(ctx):
-    """[(capability, reason, card)] for every `not-yet` row, read from the file.
+def _manifest_rows(ctx):
+    """Every row of the capability matrix, as dicts, read from the file.
 
-    Read here rather than through `view.not_yet_rows()`: the page's claim is
-    that it draws the matrix, so asking the view what the matrix says proves
-    nothing — a view that drops a row would also drop it from the expectation.
-    The reason is the row's entry-point cell with its backticks and the leading
-    dash dropped, exactly as the page renders it.
+    The `not-yet` list and the gaps agreement case both read this, from
+    `CAPABILITIES.md` itself rather than from the view that draws it: a view
+    that dropped a row would also drop it from any expectation built through
+    the view.
     """
     header = ("capability", "module", "entry point", "schema id", "route", "status")
     rows, inside = [], False
@@ -5325,16 +5462,35 @@ def _manifest_not_yet(ctx):
             continue
         if len(cells) != 6:
             continue
-        capability, _module, entry, _schema, _route, status = cells
+        capability, module, entry, schema, route, status = cells
+        rows.append({"capability": capability, "module": module,
+                     "entry": entry, "schema": schema, "route": route,
+                     "status": status})
+    return rows
+
+
+def _manifest_not_yet(ctx):
+    """[(capability, reason, card)] for every `not-yet` row, read from the file.
+
+    Read here rather than through `view.not_yet_rows()`: the page's claim is
+    that it draws the matrix, so asking the view what the matrix says proves
+    nothing — a view that drops a row would also drop it from the expectation.
+    The reason is the row's entry-point cell with its backticks and the leading
+    dash dropped, exactly as the page renders it.
+    """
+    found = []
+    for row in _manifest_rows(ctx):
+        status = row["status"]
         if not status.startswith("not-yet"):
             continue
         card = status[len("not-yet"):].strip()
-        reason = " ".join(entry.replace("`", "").split())
+        reason = " ".join(row["entry"].replace("`", "").split())
         if reason.startswith("\u2014 "):
             reason = reason[2:]
-        rows.append((capability, reason or "no reason is recorded for this row",
-                     card or "no card recorded"))
-    return rows
+        found.append((row["capability"],
+                      reason or "no reason is recorded for this row",
+                      card or "no card recorded"))
+    return found
 
 
 def case_gaps_page(ctx):
@@ -5380,6 +5536,133 @@ def case_gaps_page(ctx):
     again_status, _, again, _ = ctx.server.respond("/gaps", {}, missing, missing)
     if again_status != status or again != body:
         _fail("gaps-page", "the same bytes twice", "the page moved between reads")
+
+
+# A paragraph that names a capability has to say what its row in the matrix
+# carries, because `/gaps` opens with the claim that its list cannot drift from
+# `CAPABILITIES.md`. A section opts in by declaring the rows it is about
+# (`capabilities = [...]`): a schema id, a route as the matrix prints it, or
+# the capability cell verbatim. The declaration is not a bypass: prose that
+# names a route or a schema id the section did not declare fails too, so a new
+# sentence cannot mention a capability and skip the agreement.
+GAP_NOT_YET = re.compile(r"\bnot[\s-]+yet\b")
+GAP_SHIPPED = re.compile(r"\bshipped\b")
+GAP_MISSING = "\u2014"
+
+
+def _natural_marker(text):
+    """A regex for an identifier in prose, with no word glued to its edges."""
+    return re.compile(r"(?<![\w-])" + re.escape(text) + r"(?![\w-])")
+
+
+def _gap_markers(row):
+    """The names a paragraph could use for this row: route, schema id, card."""
+    markers = []
+    route = row["route"]
+    if route and route != GAP_MISSING:
+        head = route.split("?", 1)[0].split("{", 1)[0]
+        if len(head) >= 4:
+            markers.append(("route", head))
+    schema = row["schema"]
+    if schema and schema != GAP_MISSING:
+        markers.append(("schema id", schema))
+    if row["status"].startswith("not-yet"):
+        card = row["status"][len("not-yet"):].strip()
+        if card:
+            markers.append(("card id", card))
+    return markers
+
+
+def _gap_names(text, marker):
+    kind, token = marker
+    if kind == "route" and token.endswith("/"):
+        return token in text
+    return _natural_marker(token).search(text) is not None
+
+
+def _gap_state(row):
+    """[(what the prose must say, pattern)] for the row's status, or None."""
+    if row["status"] == "shipped":
+        return [("the word 'shipped'", GAP_SHIPPED)]
+    if row["status"].startswith("not-yet"):
+        card = row["status"][len("not-yet"):].strip()
+        required = [("the words 'not-yet'", GAP_NOT_YET)]
+        if card:
+            required.append((f"the card {card}", _natural_marker(card)))
+        return required
+    return None
+
+
+def case_gaps_matrix_agreement(ctx):
+    """`/gaps` prose states the state its capability rows carry.
+
+    The page says its list cannot drift from the capability matrix. That claim
+    covers the written sections too: a section declares the matrix rows it is
+    about, every declared row is named in at least one of its paragraphs, and
+    each paragraph that names it carries its state — `shipped`, or `not-yet`
+    and the card id. A paragraph that names a route or a schema id the section
+    did not declare fails, so silence is not a way to opt out. The declared
+    rows are read from the TOML (never through the view) and the states from
+    `CAPABILITIES.md`, so a stale sentence cannot pass by agreeing with itself.
+    """
+    case = "gaps-matrix-agreement"
+    source = ctx.module_dir / "content" / "gaps.toml"
+    if not source.is_file():
+        _fail(case, "the editable gaps source", _display(source))
+    content = tomllib.loads(source.read_text(encoding="utf-8"))
+    rows = _manifest_rows(ctx)
+    if not rows:
+        _fail(case, "a capability matrix to agree with", "no rows")
+    checked = 0
+    for section in content.get("sections") or []:
+        section_id = str(section.get("id") or "?")
+        paragraphs = [" ".join(str(paragraph).split())
+                      for paragraph in section.get("paragraphs") or []]
+        declared = set()
+        for name in section.get("capabilities") or []:
+            name = str(name)
+            hits = [row for row in rows
+                    if name in (row["capability"], row["schema"], row["route"])]
+            if not hits:
+                _fail(case, f"section {section_id!r} names a row that exists: "
+                            f"{name!r}", "no capability, schema id or route")
+            if len(hits) > 1:
+                _fail(case, f"section {section_id!r} names one row for {name!r}",
+                      f"{len(hits)} matrix rows match")
+            row = hits[0]
+            declared.add(id(row))
+            required = _gap_state(row)
+            if required is None:
+                _fail(case, f"{row['capability']!r} carries a state the page "
+                            "can restate", row["status"])
+            markers = _gap_markers(row)
+            if not markers:
+                _fail(case, f"{row['capability']!r} can be named in prose",
+                      "its row carries no route, schema id or card")
+            naming = [text for text in paragraphs
+                      if any(_gap_names(text, marker) for marker in markers)]
+            if not naming:
+                _fail(case, f"section {section_id!r} names {row['capability']!r} "
+                            "in its prose", "the declaration names nothing")
+            for text in naming:
+                for what, pattern in required:
+                    if not pattern.search(text):
+                        _fail(case, f"section {section_id!r} says "
+                                    f"{row['capability']!r} is "
+                                    f"{row['status']!r}: {what}", text[:240])
+                checked += 1
+        for text in paragraphs:
+            for row in rows:
+                if id(row) in declared:
+                    continue
+                markers = _gap_markers(row)
+                if any(_gap_names(text, marker) for marker in markers):
+                    _fail(case, f"section {section_id!r} declares every "
+                                f"capability it names, not {row['capability']!r}",
+                          text[:240])
+    if not checked:
+        _fail(case, "a gaps section that names a capability",
+              "no section declares one")
 
 
 # ---------------------------------------------------------------- thanks
@@ -7140,6 +7423,7 @@ CANARY_LABELS = (
     "client-refusal canary",
     "zero-vendor canary",
     "item-icon canary",
+    "item-description canary",
     "absence-subclass canary",
     "about-page canary",
     "about-page-stamp canary",
@@ -7174,6 +7458,8 @@ CANARY_LABELS = (
     "how-path canary",
     "gaps-row canary",
     "gaps-promise canary",
+    "gaps-state canary",
+    "gaps-undeclared canary",
     "absence-damage canary",
     "absence-type canary",
     "absence-effect canary",
@@ -7722,6 +8008,7 @@ CASES = (
     ("item-client-unavailable", case_item_client_unavailable),
     ("item-zero-vendor", case_item_zero_vendor),
     ("item-icon", case_item_icon),
+    ("item-description", case_item_description),
     ("unknown-source-kind", case_unknown_source_kind),
     ("absence-contract", case_absence_contract),
     ("quest-detail", case_quest_detail),
@@ -7774,6 +8061,7 @@ CASES = (
     ("about-page", case_about_page),
     ("how-page", case_how_page),
     ("gaps-page", case_gaps_page),
+    ("gaps-matrix-agreement", case_gaps_matrix_agreement),
     ("thanks-page", case_thanks_page),
     ("thanks-golden", case_thanks_golden),
     ("source-chips", case_source_chips),
@@ -8446,6 +8734,20 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "item-icon")
         failures += expect_red("item-icon canary", code, output, "item-icon")
 
+        # 28a. Stop drawing the description block: the page would then carry the
+        #     card and none of the item's own words, which is the state 232454's
+        #     page shipped in. The case must go red.
+        module_copy = tmp / "module-nodesc"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    description = (item.get("description") or "").strip()\n'
+               "    if description:\n",
+               '    description = (item.get("description") or "").strip()\n'
+               "    if False:\n")
+        code, output = _run_child(module_copy, fixture, "item-description")
+        failures += expect_red("item-description canary", code, output,
+                               "item-description")
+
         # 28b. Put the class back in the type slot: a blank subclass would print
         #      the item's class as if it were the type, which is the substitution
         #      this case exists to end. The case must go red.
@@ -8898,6 +9200,31 @@ def self_test(module_dir, fixture, character_fixture=None):
                'closing = "Coming soon. A gap is closed by')
         code, output = _run_child(module_copy, fixture, "gaps-page")
         failures += expect_red("gaps-promise canary", code, output, "gaps-page")
+
+        # A page that names a shipped capability and still calls it unbuilt:
+        # gaps-matrix-agreement must go red, because the prose and the row
+        # would then disagree on the one word the page opens by promising.
+        module_copy = tmp / "module-gapsstate"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "content/gaps.toml",
+               "so the matrix records that page as shipped; the gap that "
+               "remains is the grant, not the tree.",
+               "but no surface reads it yet, so it is a not-yet row in the "
+               "matrix.")
+        code, output = _run_child(module_copy, fixture, "gaps-matrix-agreement")
+        failures += expect_red("gaps-state canary", code, output,
+                               "gaps-matrix-agreement")
+
+        # A paragraph that names a capability's route without declaring the
+        # row: the agreement case must go red, because silence about a name is
+        # how the page's claim would quietly stop covering a sentence.
+        module_copy = tmp / "module-gapsundeclared"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "content/gaps.toml",
+               'capabilities = [\n  "talents-page",\n]\n', "")
+        code, output = _run_child(module_copy, fixture, "gaps-matrix-agreement")
+        failures += expect_red("gaps-undeclared canary", code, output,
+                               "gaps-matrix-agreement")
 
         # The absence contract, one cell per canary, because the case's three
         # claims fail independently (t_c25d54d4).
