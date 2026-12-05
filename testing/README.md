@@ -404,3 +404,30 @@ a card id erased from a row whose body names one, a pin that moved under the
 page, and a range row dropped from the recorded promotion, and requires each to
 be caught. It hashes every ref before and after, so "never tags, merges or
 pushes" is checked rather than claimed.
+
+
+# Skill use is a measurement
+
+`testing/process_watchdog.py` refuses promotion unless the skills in context
+were *used*. Three scopes read three different surfaces: a card body plus its
+comment thread at review time, the PR body and the event's base..head diff in
+CI, and one session transcript over the compaction window. The deterministic
+proof is executed, not trusted — `--self-test` must print an assertion count or
+a planted-defect line, `--replay` must pass against a fixture whose own `source`
+names the derivation, the script must declare `BINDINGS` and pass
+`--check-bindings`, and the header must name an origin and an age. The
+adversarial block's command and observed output go to `agy` with the rest of the
+card's ambiguous items, in one content-addressed call.
+
+`python3 testing/process_watchdog.py --self-test` plants every failure it names
+(a silent self-test, a dumped replay fixture, an invented verdict, an
+unreachable adjudicator, a session that loaded and never applied) and requires
+each to go red. **The adjudicator is a named single point of failure**: when
+`agy` cannot answer, the gate exits 3 and the PR is red. A stopped board is
+honest; a green board that skipped its checks is not. The proof formats, the
+anti-ritual table and the cache rules are in `docs/qa/process/SKILL-USE.md`;
+the call shape and remit are `docs/decisions/agy-as-adjudicator.md`.
+
+`testing/agy_verdict.py` is the adjudication module: one prompt per bundle, plan
+mode, 130 KB wall, cache keyed by `sha256(canonical request)`, and a refusal
+(`unavailable`) for every shape that is not a complete verdict.

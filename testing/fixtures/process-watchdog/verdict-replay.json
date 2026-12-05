@@ -1,0 +1,77 @@
+{
+  "source": "hand-written from docs/decisions/agy-as-adjudicator.md's required reply shape (ITEM / VERDICT / REASON); the responses are the format the record fixes, not output dumped from this tool",
+  "cases": [
+    {
+      "name": "two-true",
+      "request": {
+        "schema": "agy-request/1",
+        "rule_version": "skill-use/1",
+        "model": "gemini-4-neon-high",
+        "rule": "Evidence rule: rule/1",
+        "items": [
+          {"id": "a", "question": "Does a hold?", "claim": "the claim holds", "evidence": {"artifact": "a.py"}},
+          {"id": "b", "question": "Does b hold?", "claim": "the claim holds", "evidence": {"artifact": "b.py"}}
+        ]
+      },
+      "response": "ITEM a\nVERDICT: TRUE\nREASON: a.py carries the token\n\nITEM b\nVERDICT: TRUE\nREASON: b.py carries the token",
+      "expect": {"a": "TRUE", "b": "TRUE"}
+    },
+    {
+      "name": "one-false",
+      "request": {
+        "schema": "agy-request/1",
+        "rule_version": "skill-use/1",
+        "model": "gemini-4-neon-high",
+        "rule": "Evidence rule: rule/1",
+        "items": [
+          {"id": "a", "question": "Does a hold?", "claim": "the claim holds", "evidence": {"artifact": "a.py"}}
+        ]
+      },
+      "response": "ITEM a\nVERDICT: FALSE\nREASON: the command never ran",
+      "expect": {"a": "FALSE"}
+    },
+    {
+      "name": "undecided-is-a-result",
+      "request": {
+        "schema": "agy-request/1",
+        "rule_version": "skill-use/1",
+        "model": "gemini-4-neon-high",
+        "rule": "Evidence rule: rule/1",
+        "items": [
+          {"id": "a", "question": "Does a hold?", "claim": "the claim holds", "evidence": {"artifact": "a.py"}}
+        ]
+      },
+      "response": "ITEM a\nVERDICT: UNDECIDED\nREASON: the checkout was not supplied",
+      "expect": {"a": "UNDECIDED"}
+    },
+    {
+      "name": "a-missing-item-is-unavailable",
+      "request": {
+        "schema": "agy-request/1",
+        "rule_version": "skill-use/1",
+        "model": "gemini-4-neon-high",
+        "rule": "Evidence rule: rule/1",
+        "items": [
+          {"id": "a", "question": "Does a hold?", "claim": "the claim holds", "evidence": {"artifact": "a.py"}},
+          {"id": "b", "question": "Does b hold?", "claim": "the claim holds", "evidence": {"artifact": "b.py"}}
+        ]
+      },
+      "response": "ITEM a\nVERDICT: TRUE\nREASON: only one answer came back",
+      "expect": {"error": "missing-item"}
+    },
+    {
+      "name": "an-invented-item-is-unavailable",
+      "request": {
+        "schema": "agy-request/1",
+        "rule_version": "skill-use/1",
+        "model": "gemini-4-neon-high",
+        "rule": "Evidence rule: rule/1",
+        "items": [
+          {"id": "a", "question": "Does a hold?", "claim": "the claim holds", "evidence": {"artifact": "a.py"}}
+        ]
+      },
+      "response": "ITEM a\nVERDICT: TRUE\nREASON: fine\n\nITEM ghost\nVERDICT: TRUE\nREASON: invented",
+      "expect": {"error": "unknown-item"}
+    }
+  ]
+}
