@@ -29,6 +29,10 @@ CREATE TABLE r_npcs(id INTEGER PRIMARY KEY,name TEXT,zone TEXT,faction TEXT,
 CREATE TABLE r_quests(id INTEGER PRIMARY KEY,name TEXT,quest_level INTEGER,
       required_level INTEGER,faction TEXT,zone TEXT,start_npc TEXT,end_npc TEXT,
       wowhead TEXT,source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT);
+CREATE TABLE r_spells(id INTEGER PRIMARY KEY, name TEXT, subtext TEXT,
+      category_name TEXT, built_at TEXT);
+CREATE TABLE r_sets(id INTEGER PRIMARY KEY, name TEXT, profession TEXT,
+      pieces INTEGER, built_at TEXT);
 CREATE TABLE r_quest_objectives(quest_id INTEGER NOT NULL,ordinal INTEGER NOT NULL,
       kind TEXT,target_id INTEGER,target_name TEXT,count INTEGER,text TEXT,built_at TEXT,
       PRIMARY KEY(quest_id,ordinal));
@@ -490,7 +494,9 @@ SPELL_EFFECTS = [
 ]
 
 COUNTS = {"items": len(ITEMS), "quests": len(QUESTS), "npcs": len(NPCS),
-          "objectives": len(QUEST_OBJECTIVES), "rewards": 2}
+          "objectives": len(QUEST_OBJECTIVES), "rewards": 2,
+          "spells": len([row for row in SPELLS if row.get("name")]),
+          "sets": len([row for row in ITEM_SETS if row.get("name")])}
 
 # The read model's quest-only drop overlay, shaped exactly as `wow_read_build.py`
 # writes it: page vocabulary in `kind`, the dataset's word in `source_kind`, and
@@ -602,6 +608,26 @@ def build(path=DB):
               q["wowhead"], "wow_forever.db", "quests", q["id"], BUILT_AT]
              for q in QUESTS],
         )
+        # The search's spell and set rows, mirrored from the KB tables exactly
+        # as `wow_read_build.py` mirrors them: named rows only, ids cast to the
+        # integers their routes take, a set's profession resolved by skill line.
+        skills = {row["skill_line_id"]: row["name"] for row in SKILL_LINES}
+        conn.executemany(
+            "INSERT INTO r_spells (id, name, subtext, category_name, built_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            [[int(spell["spell_id"]), spell["name"], spell.get("subtext"),
+              spell.get("category_name"), BUILT_AT]
+             for spell in SPELLS if spell.get("name")],
+        )
+        conn.executemany(
+            "INSERT INTO r_sets (id, name, profession, pieces, built_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            [[int(item_set["set_id"]), item_set["name"],
+              (skills.get(item_set.get("required_skill") or "")
+               if item_set.get("required_skill") not in (None, "", "0") else None),
+              len(json.loads(item_set.get("item_ids_json") or "[]")), BUILT_AT]
+             for item_set in ITEM_SETS if item_set.get("name")],
+        )
         conn.executemany(
             "INSERT INTO r_quest_objectives (quest_id, ordinal, kind, target_id, "
             "target_name, count, text, built_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -637,9 +663,13 @@ def build(path=DB):
 
         conn.execute("CREATE VIRTUAL TABLE quests_fts USING fts5(name, tokenize='trigram', content='')")
         conn.execute("CREATE VIRTUAL TABLE npcs_fts USING fts5(name, tokenize='trigram', content='')")
+        conn.execute("CREATE VIRTUAL TABLE spells_fts USING fts5(name, tokenize='trigram', content='')")
+        conn.execute("CREATE VIRTUAL TABLE sets_fts USING fts5(name, tokenize='trigram', content='')")
         conn.execute("INSERT INTO items_fts(rowid, name) SELECT id, name FROM r_items")
         conn.execute("INSERT INTO quests_fts(rowid, name) SELECT id, name FROM r_quests")
         conn.execute("INSERT INTO npcs_fts(rowid, name) SELECT id, name FROM r_npcs")
+        conn.execute("INSERT INTO spells_fts(rowid, name) SELECT id, name FROM r_spells")
+        conn.execute("INSERT INTO sets_fts(rowid, name) SELECT id, name FROM r_sets")
         conn.executemany(
             "INSERT INTO read_model_meta (key, value) VALUES (?, ?)",
             [("built_at", BUILT_AT), ("source_db", "fixture"),
@@ -653,7 +683,8 @@ def build(path=DB):
         conn.commit()
         print(f"built {path}")
         print(f"  items {len(ITEMS)} (named {len(r_items)}), quests {len(QUESTS)}, "
-              f"npcs {len(NPCS)}, sources {len(SOURCES)}")
+              f"npcs {len(NPCS)}, spells {COUNTS['spells']}, "
+              f"sets {COUNTS['sets']}, sources {len(SOURCES)}")
     finally:
         conn.close()
 

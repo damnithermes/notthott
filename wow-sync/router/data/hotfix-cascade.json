@@ -104,7 +104,7 @@
       ],
       "capabilities": [
         {
-          "capability": "search items, quests and NPCs",
+          "capability": "search everything the database knows — items, quests, NPCs, spells, sets — and filter by kind",
           "route": "/search?q={q}",
           "module": "wow-chat",
           "entry_point": "wow-chat/search.py",

@@ -153,6 +153,39 @@
       "expect": {"empty": true},
       "rule": "below-minimum-term",
       "why": "Two characters is below MIN_TERM. The page asks for a third character instead of returning a guess."
+    },
+    {
+      "id": "spell-by-name",
+      "query": "Attack Power 20",
+      "kind": "spell",
+      "expect": {"id": 9331, "name": "Attack Power 20"},
+      "rule": "exact-match-first",
+      "why": "A spell the fixture mirrors from db2_spells is found by its whole name; the row joins r_spells on the contentless index's rowid, the same rule the other kinds use."
+    },
+    {
+      "id": "set-by-name",
+      "query": "Piece Test Set",
+      "kind": "set",
+      "expect": {"id": 9001, "name": "Piece Test Set"},
+      "rule": "exact-match-first",
+      "why": "A set's name is indexed on sets_fts and joined back to r_sets; a whole-name query tops its own kind and links to /set/9001."
+    },
+    {
+      "id": "kind-narrows",
+      "query": "gladiator",
+      "kind": "set",
+      "filter": "sets",
+      "expect": {"id": 1, "name": "The Gladiator"},
+      "rule": "kind-filter",
+      "why": "The same word names set 1 and a spell. kind=sets must answer with the set and leave every other kind empty, so a filtered page cannot smuggle in a hit the visitor excluded."
+    },
+    {
+      "id": "unknown-kind-refuses",
+      "query": "gladiator",
+      "filter": "toasters",
+      "expect": {"refusal": true},
+      "rule": "unknown-kind-refusal",
+      "why": "A kind the site cannot search is a refusal naming the kinds it can, not an empty page. search() raises UnknownKind and the message lists all five."
     }
   ]
 }

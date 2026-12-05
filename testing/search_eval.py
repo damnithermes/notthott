@@ -64,8 +64,11 @@ RULES = {
     "below-minimum-term",
     "empty-query",
     "id-typed-directly",
+    "kind-filter",
+    "unknown-kind-refusal",
 }
-KINDS = {"item": "items", "quest": "quests", "npc": "npcs"}
+KINDS = {"item": "items", "quest": "quests", "npc": "npcs",
+         "spell": "spells", "set": "sets"}
 QUERY_WIDTH = 34
 
 
@@ -113,6 +116,17 @@ def load_corpus(path):
             raise CorpusError(f"{where}: unknown rule {case['rule']!r}")
         expect = case["expect"]
         empty = isinstance(expect, dict) and expect.get("empty") is True
+        refusal = isinstance(expect, dict) and expect.get("refusal") is True
+        if refusal:
+            # A refusal case asks the search to reject a `kind`; only a filter
+            # the site does not know can do that, so the case must carry one.
+            if case.get("filter") not in (None, ""):
+                continue
+            raise CorpusError(f"{where}: a refusal case needs a `filter` kind")
+        filter_kind = case.get("filter")
+        if filter_kind is not None and filter_kind not in KINDS.values():
+            raise CorpusError(
+                f"{where}: filter must be one of {sorted(KINDS.values())}")
         if empty:
             continue
         if not isinstance(expect, dict) or "id" not in expect or "name" not in expect:
@@ -124,18 +138,46 @@ def load_corpus(path):
 
 
 def run_case(search, conn, case):
-    """(ok, (list, row) for the actual top hit or None, unstable kind names)."""
-    document = search.search(conn, case["query"])
-    again = search.search(conn, case["query"])
-    unstable = [key for key in ("items", "quests", "npcs")
-                if document[key] != again[key]]
+    """(ok, (list, row) for the actual top hit or None, unstable kind names).
 
+    A case may carry `filter`, the `kind` it asks the search to narrow to. The
+    document must then have every other kind empty: that is the narrowing
+    claim, not merely the presence of a hit. A case may also expect a refusal
+    (`expect: {"refusal": true}`), which only an unknown filter produces.
+    """
     expect = case["expect"]
+    filter_kind = case.get("filter")
+    error = None
+    document = again = None
+    try:
+        document = search.search(conn, case["query"], kind=filter_kind)
+        again = search.search(conn, case["query"], kind=filter_kind)
+    except search.UnknownKind as exc:
+        error = exc
+    if expect.get("refusal") is True:
+        if error is None:
+            return False, None, []
+        missing = [kind for kind in search.KINDS if kind not in str(error)]
+        hit = ("refused", {"id": error.raw, "name": "refusal"})
+        return not missing, hit, []
+    if error is not None:
+        # A refusal the case did not ask for is a miss, never a pass.
+        return False, ("refused", {"id": error.raw, "name": "refusal"}), []
+    if document is None or again is None:
+        return False, None, []
+    unstable = [key for key in search.KINDS
+                if document[key] != again[key]]
+    if filter_kind:
+        others = [key for key in search.KINDS if key != filter_kind
+                  and document[key]]
+        if others:
+            return False, ("narrow", {"id": filter_kind, "name": ",".join(others)}), unstable
+
     if expect.get("empty") is True:
         # A case that names a kind asserts emptiness of that list only; a case
         # with no kind asserts that the query found nothing anywhere.
         keys = (KINDS[case["kind"]],) if case.get("kind") in KINDS \
-            else ("items", "quests", "npcs")
+            else search.KINDS
         actual = next(((key, document[key][0]) for key in keys if document[key]),
                       None)
         return actual is None, actual, unstable
@@ -153,17 +195,23 @@ SINGULAR = {value: key for key, value in KINDS.items()}
 
 
 def describe(hit):
-    """`item 868 "Ardent Custodian"`, or `nothing` for no hit."""
+    """`item 868 "Ardent Custodian"`, `refused 'toasters'`, or `nothing`."""
     if hit is None:
         return "nothing"
     key, row = hit
+    if key == "refused":
+        return f'refused {row.get("id")!r}'
+    if key == "narrow":
+        return f'narrow {row.get("id")} leaked into {row.get("name")}'
     return f'{SINGULAR[key]} {row.get("id")} "{row.get("name")}"'
 
 
 def describe_expected(case):
     expect = case["expect"]
+    if expect.get("refusal") is True:
+        return f'a refusal of kind {case.get("filter")!r}'
     if expect.get("empty") is True:
-        return "no hits"
+        return f'no hits in {case.get("kind") or "any kind"}'
     return f'{case["kind"]} {expect["id"]} "{expect["name"]}"'
 
 
@@ -241,7 +289,11 @@ def self_test(search, conn, cases):
     failures = 0
     for case in cases:
         corrupt = json.loads(json.dumps(case))
-        if corrupt["expect"].get("empty") is True:
+        if corrupt["expect"].get("refusal") is True:
+            # A refusal case corrupted into "no hits" must miss: the search
+            # still refuses, and an unexpected refusal is not a pass.
+            corrupt["expect"] = {"empty": True}
+        elif corrupt["expect"].get("empty") is True:
             corrupt["expect"] = {"id": -1, "name": "no such row"}
             corrupt["kind"] = "item"
         else:

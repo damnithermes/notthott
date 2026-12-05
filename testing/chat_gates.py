@@ -7,7 +7,9 @@ What this refuses:
                      contentless-FTS trap, asserted against the real query
   search-trap        the fixture really does return NULL when the rowid join
                      is skipped, so `search-join` cannot pass on an empty table
-  search-wire        /search renders one results list with item links
+  search-wire        /search renders one results list with item links, and
+                     spells, sets, a kind filter and an unknown-kind refusal
+  search-golden      /search?q=thunder is byte-identical to the frozen page
   search-nameless    a NULL-named row never reaches a page
   item-golden        /item/868 is byte-identical to the frozen page
   comments-determinism the Archive is seeded, not sampled: the same page twice
@@ -286,6 +288,9 @@ SPELL_GRANTED = 9331
 SPELL_ITEM = 3759
 SPELL_ITEM_MISSING = 2657
 SPELL_NO_EFFECTS = 6671
+# The search page's frozen bytes: /search?q=thunder, the mixed item+quest
+# document the fixture has always answered, now carrying the kind filter.
+SEARCH_GOLDEN = "search-thunder.html"
 THANKS_GOLDEN = "thanks.html"
 TIMELINE_GOLDEN = "timeline.html"
 # A 1x1 transparent PNG: the gate needs bytes with the right signature and
@@ -462,6 +467,34 @@ def case_search_wire(ctx):
         if empty_status != 200 or b"No results" not in empty_body:
             _fail("search-wire", "an unmatched term gets an empty state",
                   f"{empty_status} {empty_body[:200]!r}")
+        # Richer search: the same box finds spells and sets and reaches their
+        # own pages. "gladiator" names set 1 and a spell, so the default page
+        # carries both kinds.
+        mixed_status, _, mixed = _get(port, "/search?q=gladiator")
+        mixed_text = mixed.decode("utf-8")
+        if mixed_status != 200:
+            _fail("search-wire", "200 for a mixed term", str(mixed_status))
+        if 'href="/spell/1314795"' not in mixed_text:
+            _fail("search-wire", "a spell result links to /spell/1314795",
+                  mixed_text[:600])
+        if 'href="/set/1"' not in mixed_text:
+            _fail("search-wire", "a set result links to /set/1", mixed_text[:600])
+        spell_status, _, only_spells = _get(port, "/search?q=gladiator&kind=spells")
+        only_text = only_spells.decode("utf-8")
+        if spell_status != 200 or 'href="/spell/1314795"' not in only_text:
+            _fail("search-wire", "kind=spells keeps the spell row", only_text[:400])
+        if 'href="/set/1"' in only_text or 'href="/item/11729"' in only_text:
+            _fail("search-wire", "kind=spells drops every other kind",
+                  only_text[:600])
+        bad_status, _, bad = _get(port, "/search?q=gladiator&kind=toasters")
+        bad_text = bad.decode("utf-8")
+        if bad_status != 400:
+            _fail("search-wire", "400 for an unknown kind", str(bad_status))
+        if 'data-refusal="unknown_kind"' not in bad_text:
+            _fail("search-wire", "a named unknown-kind refusal", bad_text[:400])
+        for kind in ("items", "quests", "npcs", "spells", "sets"):
+            if f"kind={kind}" not in bad_text:
+                _fail("search-wire", f"the refusal lists {kind}", bad_text[:600])
         for hostile in ("*", '"', "OR", "NEAR(", "-", "%"):
             status, _, body, _ = ctx.server.respond(
                 "/search", {"q": [hostile]}, ctx.read_db, ctx.read_db)
@@ -473,6 +506,26 @@ def case_search_wire(ctx):
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+def case_search_golden(ctx):
+    """The results document is frozen: a change to its bytes is deliberate."""
+    status, content_type, body, _ = ctx.server.respond(
+        "/search", {"q": ["thunder"]}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("search-golden", "200 for the golden search",
+              f"{status} {body[:200]!r}")
+    golden_path = ctx.fixture / "golden" / SEARCH_GOLDEN
+    if not golden_path.is_file():
+        _fail("search-golden", f"a frozen page at {golden_path.name}", "missing")
+    expected = golden_path.read_bytes()
+    if body != expected:
+        _fail("search-golden",
+              f"sha256 {sha256(expected)} ({len(expected)} bytes)",
+              f"sha256 {sha256(body)} ({len(body)} bytes)",
+              _artifact(body))
+    if content_type != "text/html; charset=utf-8":
+        _fail("search-golden", "text/html; charset=utf-8", content_type)
 
 
 # ---------------------------------------------------------------- item page
@@ -4433,7 +4486,7 @@ def case_ask_slots(ctx):
 # reorders or rewords a capability cannot pass by agreeing with itself.
 EXPECTED_MENU_ROWS = (
     ("open the conversation", "hold a conversation with history", "/chat"),
-    ("search for thunderfury", "search items, quests and NPCs", None),
+    ("search for thunderfury", "search everything the database knows — items, quests, NPCs, spells, sets — and filter by kind", None),
     ("item 19019",
      "item detail \u2014 stats, drops, vendors, quests, crafted", None),
     ("tooltip for 19019", "item hover card", None),
@@ -4604,7 +4657,7 @@ def case_ask_choice(ctx):
              [_ask_cell("quest detail \u2014 objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain"),
               _ask_cell("quest <id>")],
              [_ask_cell("search for \u201cthunderfury\u201d", "/search?q=thunderfury"),
-              _ask_cell("search items, quests and NPCs")],
+              _ask_cell("search everything the database knows — items, quests, NPCs, spells, sets — and filter by kind")],
          ]},
         _ask_footer(ctx, "ambiguous"),
     ]
@@ -5524,6 +5577,7 @@ CASES = (
     ("search-trap", case_search_trap),
     ("search-nameless", case_search_nameless),
     ("search-wire", case_search_wire),
+    ("search-golden", case_search_golden),
     ("item-golden", case_item_golden),
     ("comments-determinism", case_comments_determinism),
     ("comments-isolation", case_comments_isolation),
@@ -5703,6 +5757,16 @@ def write_golden(ctx):
         print(f"FAIL write-golden: spell status {status}")
         return 1
     path = golden_dir / SPELL_GOLDEN
+    path.write_bytes(body)
+    print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
+    # The search golden is the mixed result document for "thunder": every row
+    # a link, the kind filter above it, and the read model's counts below.
+    status, _, body, _ = ctx.server.respond("/search", {"q": ["thunder"]},
+                                            ctx.read_db, ctx.read_db)
+    if status != 200:
+        print(f"FAIL write-golden: search status {status}")
+        return 1
+    path = golden_dir / SEARCH_GOLDEN
     path.write_bytes(body)
     print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
     # The leveling golden renders the committed gps-canary slice, never the

@@ -2,8 +2,9 @@
 
 The FTS5 tables in ``wow_read.db`` are contentless (``content=''``): a MATCH
 returns rowids and every selected column is NULL. Names live in ``r_items``,
-``r_quests`` and ``r_npcs`` and must be joined back on ``rowid``. That join is
-the reason this module exists; drop it and search silently returns blanks.
+``r_quests``, ``r_npcs``, ``r_spells`` and ``r_sets`` and must be joined back on
+``rowid``. That join is the reason this module exists; drop it and search
+silently returns blanks.
 
 Nothing here knows what a page looks like. Functions return plain dicts and
 lists; ``view.py`` turns those documents into blocks.
@@ -17,6 +18,38 @@ from pathlib import Path
 
 MIN_TERM = 3
 SEARCH_LIMIT = 50
+
+# The kinds a visitor can search, in the fixed order a mixed page groups them.
+# One name is the whole vocabulary: an unknown `kind` is a refusal, never an
+# empty result, and the page lists these names as the next step.
+KINDS = ("items", "quests", "npcs", "spells", "sets")
+
+
+class UnknownKind(ValueError):
+    """A `kind` the site cannot search; the message names the ones it can."""
+
+    def __init__(self, raw):
+        self.raw = "" if raw is None else str(raw)
+        super().__init__(
+            f"unknown search kind {self.raw!r}; this site searches "
+            + ", ".join(KINDS[:-1]) + " and " + KINDS[-1])
+
+
+def parse_kind(raw):
+    """The kind a query names, or None for every kind.
+
+    Absent and empty both mean every kind: a form that carries no `kind` slot
+    and a link that leaves it blank are the same request. Anything else must be
+    one of the five, so a typo cannot silently return nothing.
+    """
+    if raw is None:
+        return None
+    value = str(raw).strip()
+    if not value:
+        return None
+    if value not in KINDS:
+        raise UnknownKind(value)
+    return value
 
 QUALITY_NAMES = {
     0: "Poor",
@@ -102,6 +135,48 @@ SELECT """ + NPC_SEARCH_COLUMNS + """
 NPC_ID_SQL = ("""
 SELECT """ + NPC_SEARCH_COLUMNS + """
   FROM r_npcs AS r
+ WHERE r.id = :id AND r.name IS NOT NULL AND r.name <> ''
+""")
+
+SPELL_SEARCH_COLUMNS = """r.id AS id, r.name AS name, r.subtext AS subtext,
+       r.category_name AS category_name"""
+
+SPELL_SEARCH_SQL = ("""
+SELECT """ + SPELL_SEARCH_COLUMNS + """
+  FROM (SELECT rowid AS id FROM spells_fts
+         WHERE spells_fts MATCH :match LIMIT :inner_limit) AS hits
+  JOIN r_spells AS r ON r.id = hits.id
+ WHERE r.name IS NOT NULL AND r.name <> ''
+ ORDER BY (lower(r.name) = lower(:term)) DESC,
+          (instr(lower(r.name), lower(:term)) = 1) DESC,
+          length(r.name), r.name COLLATE NOCASE, r.id
+ LIMIT :limit
+""")
+
+SPELL_ID_SQL = ("""
+SELECT """ + SPELL_SEARCH_COLUMNS + """
+  FROM r_spells AS r
+ WHERE r.id = :id AND r.name IS NOT NULL AND r.name <> ''
+""")
+
+SET_SEARCH_COLUMNS = """r.id AS id, r.name AS name, r.profession AS profession,
+       r.pieces AS pieces"""
+
+SET_SEARCH_SQL = ("""
+SELECT """ + SET_SEARCH_COLUMNS + """
+  FROM (SELECT rowid AS id FROM sets_fts
+         WHERE sets_fts MATCH :match LIMIT :inner_limit) AS hits
+  JOIN r_sets AS r ON r.id = hits.id
+ WHERE r.name IS NOT NULL AND r.name <> ''
+ ORDER BY (lower(r.name) = lower(:term)) DESC,
+          (instr(lower(r.name), lower(:term)) = 1) DESC,
+          length(r.name), r.name COLLATE NOCASE, r.id
+ LIMIT :limit
+""")
+
+SET_ID_SQL = ("""
+SELECT """ + SET_SEARCH_COLUMNS + """
+  FROM r_sets AS r
  WHERE r.id = :id AND r.name IS NOT NULL AND r.name <> ''
 """)
 
@@ -314,6 +389,8 @@ def identity(read_conn, term):
         "items": _identity_rows(read_conn, ITEM_ID_SQL, value),
         "quests": _identity_rows(read_conn, QUEST_ID_SQL, value),
         "npcs": _identity_rows(read_conn, NPC_ID_SQL, value),
+        "spells": _identity_rows(read_conn, SPELL_ID_SQL, value),
+        "sets": _identity_rows(read_conn, SET_ID_SQL, value),
     }
 
 
@@ -325,39 +402,57 @@ def _with_identity(address, rows, limit):
     return (address + [row for row in rows if row["id"] not in seen])[:limit]
 
 
-def search(read_conn, term, limit=SEARCH_LIMIT):
-    """Search items, quests and NPCs. Returns a document, not a page."""
+def search(read_conn, term, limit=SEARCH_LIMIT, kind=None):
+    """Search every kind, or one kind when `kind` names it.
+
+    Returns a document, not a page. Every kind's list is present even when the
+    query named another kind, so a narrowed page proves the narrowing by the
+    four empty lists rather than by absence. Each kind keeps the one ranking
+    rule (exact, prefix, length, name, id); the kinds never share a rank, and a
+    mixed page groups them in `KINDS` order. `kind` is validated at the door:
+    an unknown name raises `UnknownKind` instead of returning nothing.
+    """
+    if kind is not None and kind not in KINDS:
+        raise UnknownKind(kind)
     term = normalise(term)
     document = {
         "term": term,
         "short": len(term) < MIN_TERM,
+        "kind": kind or "",
+        "kinds": list(KINDS),
         "items": [],
         "quests": [],
         "npcs": [],
+        "spells": [],
+        "sets": [],
         "matched": "",
     }
     if document["short"]:
         return document
     address = identity(read_conn, term)
+    selected = (kind,) if kind else KINDS
+    queries = {
+        "items": ITEM_SEARCH_SQL,
+        "quests": QUEST_SEARCH_SQL,
+        "npcs": NPC_SEARCH_SQL,
+        "spells": SPELL_SEARCH_SQL,
+        "sets": SET_SEARCH_SQL,
+    }
     for variant in query_variants(term):
-        items = _with_identity(address.get("items"),
-                               _rows(read_conn, ITEM_SEARCH_SQL, variant, limit),
-                               limit)
-        quests = _with_identity(address.get("quests"),
-                                _rows(read_conn, QUEST_SEARCH_SQL, variant, limit),
-                                limit)
-        npcs = _with_identity(address.get("npcs"),
-                              _rows(read_conn, NPC_SEARCH_SQL, variant, limit),
-                              limit)
-        if items or quests or npcs:
-            document["items"] = items
-            document["quests"] = quests
-            document["npcs"] = npcs
+        found = {
+            name: _with_identity(address.get(name),
+                                 _rows(read_conn, queries[name], variant, limit),
+                                 limit)
+            for name in selected
+        }
+        # A narrowed page stops at the first variant that answers the kind it
+        # was asked for: a hit in a kind the visitor excluded is not this
+        # page's answer.
+        if any(found.values()):
+            document.update(found)
             document["matched"] = variant
             break
-    document["total"] = (
-        len(document["items"]) + len(document["quests"]) + len(document["npcs"])
-    )
+    document["total"] = sum(len(document[name]) for name in KINDS)
     return document
 
 

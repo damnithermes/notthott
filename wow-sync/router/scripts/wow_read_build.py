@@ -117,6 +117,24 @@ OVERLAY_DDL = '''
     CREATE INDEX ix_item_source_overlay_item ON item_source_overlay(item_id);
 '''
 
+# The search index's two KB-only row tables. Spells and sets live in
+# `wow_forever.db` and nowhere in the read model, while the FTS tables are
+# contentless: a MATCH returns rowids and every selected column is NULL. The
+# names therefore have to be mirrored here, in the same shape `r_items`,
+# `r_quests` and `r_npcs` already have, so the search's rowid join has a row to
+# join to. The ids are the tables' own text columns cast to integers; both are
+# numeric and unique in the live KB, and a row whose id is not a number cannot
+# be addressed by a route either, so it is skipped rather than invented.
+SPELLS_DDL = '''
+    CREATE TABLE r_spells(id INTEGER PRIMARY KEY, name TEXT, subtext TEXT,
+      category_name TEXT, built_at TEXT);
+'''
+SETS_DDL = '''
+    CREATE TABLE r_sets(id INTEGER PRIMARY KEY, name TEXT, profession TEXT,
+      pieces INTEGER, built_at TEXT);
+'''
+SEARCH_GROUP_DDL = {'spells': SPELLS_DDL, 'sets': SETS_DDL}
+
 # A placeholder title is not content. The merge carries 126 of them; they must
 # never gain a page, because a page titled `<NYI> ...` would look like coverage.
 # `<TEST>` is the 126th: id 241, "<TEST> HEY MISTER WILSON!".
@@ -133,6 +151,44 @@ def placeholder_title(title):
     low = (title or '').strip().lower()
     return (any(marker in low for marker in PLACEHOLDER_MARKERS)
             or any(phrase in low for phrase in PLACEHOLDER_PHRASES))
+
+
+def _int_id(raw):
+    """A spell or set id as the integer its route takes, or None.
+
+    The two tables store every id as text. SQLite silently refuses a text
+    column against an integer parameter, and a non-numeric id has no page to
+    link to, so an unreadable value is skipped rather than guessed at.
+    """
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
+
+
+def _piece_count(raw):
+    """How many item ids one set records, or None when the list is unreadable.
+
+    The column is a JSON array of item ids. An empty list is zero pieces; a
+    value that is not an array is `None`, because "records no pieces" and
+    "the list cannot be read" are different facts and the search row prints
+    the count only when it knows it.
+    """
+    try:
+        ids = json.loads(raw if raw else '[]')
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(ids, list):
+        return None
+    count = 0
+    for value in ids:
+        try:
+            int(value)
+        except (TypeError, ValueError):
+            continue
+        count += 1
+    return count
 
 
 def _load_entities():
@@ -596,13 +652,17 @@ GROUP_OF = {
     'quests_fts': 'quests',
     'r_items': 'items', 'items_fts': 'items', 'item_source_overlay': 'items',
     'r_npcs': 'npcs', 'npcs_fts': 'npcs',
+    'r_spells': 'spells', 'spells_fts': 'spells',
+    'r_sets': 'sets', 'sets_fts': 'sets',
 }
-GROUPS = ('quests', 'items', 'npcs')
+GROUPS = ('quests', 'items', 'npcs', 'spells', 'sets')
 TABLE_OF_GROUP = {
     'quests': ('r_quests', 'r_quest_objectives', 'r_quest_rewards',
                'r_quest_detail', 'quests_fts'),
     'items': ('r_items', 'items_fts', 'item_source_overlay'),
     'npcs': ('r_npcs', 'npcs_fts'),
+    'spells': ('r_spells', 'spells_fts'),
+    'sets': ('r_sets', 'sets_fts'),
 }
 
 
@@ -643,6 +703,18 @@ def table_selection(argv):
 
 def clear_group(dst, group):
     """Empty one group in a copied model so only that group is rewritten."""
+    if group in SEARCH_GROUP_DDL:
+        # A model built before these tables existed has neither the row table
+        # nor the index, and `DELETE FROM` would fail on the absent one. Drop
+        # and recreate both, the way the overlay does.
+        table = 'r_' + group[:-1]
+        index = group + '_fts'
+        dst.execute(f'DROP TABLE IF EXISTS {index}')
+        dst.execute(f"CREATE VIRTUAL TABLE {index} USING fts5("
+                    f"name, tokenize='trigram', content='')")
+        dst.execute(f'DROP TABLE IF EXISTS {table}')
+        dst.executescript(SEARCH_GROUP_DDL[group])
+        return
     for table in TABLE_OF_GROUP[group]:
         if table.endswith('_fts'):
             dst.execute(f'DROP TABLE IF EXISTS {table}')
@@ -657,6 +729,35 @@ def clear_group(dst, group):
             dst.executescript(OVERLAY_DDL)
             continue
         dst.execute(f'DELETE FROM {table}')
+
+
+def _ensure_search_tables(dst):
+    """Create the spelling and set tables in a model that predates them.
+
+    A partial rebuild copies the existing model and rewrites one group; if that
+    copy was built before these tables existed, the counts and the `--tables`
+    path would meet missing tables. `IF NOT EXISTS` is the whole fix, and on a
+    full build the DDL already created them.
+    """
+    dst.execute('CREATE TABLE IF NOT EXISTS r_spells(id INTEGER PRIMARY KEY, '
+                'name TEXT, subtext TEXT, category_name TEXT, built_at TEXT)')
+    dst.execute('CREATE TABLE IF NOT EXISTS r_sets(id INTEGER PRIMARY KEY, '
+                'name TEXT, profession TEXT, pieces INTEGER, built_at TEXT)')
+    for index in ('spells_fts', 'sets_fts'):
+        dst.execute(f"CREATE VIRTUAL TABLE IF NOT EXISTS {index} USING fts5("
+                    f"name, tokenize='trigram', content='')")
+
+
+def _has_search_tables(conn):
+    """True when a model carries the spell and set rows and their indexes.
+
+    The no-op check uses this: a model whose stamps agree but which has no
+    `spells_fts` is stale in exactly the way this build exists to fix, so it
+    must rebuild once rather than answer "nothing changed".
+    """
+    names = {row[0] for row in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table'")}
+    return {'r_spells', 'r_sets', 'spells_fts', 'sets_fts'} <= names
 
 
 def main():
@@ -681,6 +782,7 @@ def main():
     if OUT.exists() and not force and not partial:
         con = sqlite3.connect(f'file:{OUT}?mode=ro', uri=True)
         stored = dict(con.execute('SELECT key, value FROM read_model_meta').fetchall())
+        complete = _has_search_tables(con)
         con.close()
         # Both gates are content, not clock: a re-copy resets mtime without
         # changing a byte, and a model stamped before the hashes existed carries
@@ -701,7 +803,7 @@ def main():
                    and abs(float(stored['quests_json_mtime']) - objectives_mtime) < 0.001
                    and stored.get('quest_entities_mtime')
                    and abs(float(stored['quest_entities_mtime']) - entities_mtime) < 0.001)
-        if hashed or stamped:
+        if (hashed or stamped) and complete:
             return 0
     if TMP.exists():
         TMP.unlink()
@@ -725,6 +827,7 @@ def main():
       source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT);
     CREATE TABLE r_npcs(id INTEGER PRIMARY KEY,name TEXT,zone TEXT,faction TEXT,
       source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT);
+    ''' + SPELLS_DDL + SETS_DDL + '''
     CREATE TABLE r_quest_objectives(quest_id INTEGER NOT NULL,ordinal INTEGER NOT NULL,
       kind TEXT,target_id INTEGER,target_name TEXT,count INTEGER,text TEXT,built_at TEXT,
       PRIMARY KEY(quest_id,ordinal));
@@ -746,6 +849,8 @@ def main():
     CREATE VIRTUAL TABLE quests_fts USING fts5(name, tokenize='trigram', content='');
     CREATE VIRTUAL TABLE items_fts USING fts5(name, tokenize='trigram', content='');
     CREATE VIRTUAL TABLE npcs_fts USING fts5(name, tokenize='trigram', content='');
+    CREATE VIRTUAL TABLE spells_fts USING fts5(name, tokenize='trigram', content='');
+    CREATE VIRTUAL TABLE sets_fts USING fts5(name, tokenize='trigram', content='');
     CREATE VIEW v_quests AS SELECT id,name,quest_level,required_level,faction,zone,
       start_npc,end_npc,wowhead,source_db,source_table,source_id,built_at FROM r_quests;
     CREATE VIEW v_items AS SELECT id,name,item_class,quality,sell_price_copper,
@@ -759,6 +864,7 @@ def main():
     else:
         for group in sorted(groups):
             clear_group(dst, group)
+    _ensure_search_tables(dst)
     if 'quests' in groups:
       for row in src.execute('select * from quests'):
         dst.execute('insert into r_quests values (?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -779,6 +885,50 @@ def main():
                     (row['id'], row['name'], row['zone'], row['faction'],
                      'wow_forever.db', 'npcs', row['id'], built))
         dst.execute('insert into npcs_fts(rowid,name) values (?,?)', (row['id'], row['name']))
+
+    # Spells and sets are KB-only tables, so their names are mirrored into the
+    # read model and indexed here rather than joined from another database at
+    # query time. A nameless row is not a page and is not a hit: the page would
+    # have no title. An id that is not a number has no route either.
+    if 'spells' in groups:
+      try:
+        for row in src.execute(
+              "select spell_id, name, subtext, category_name from db2_spells "
+              "where name is not null and name <> '' "
+              "order by cast(spell_id as integer), spell_id"):
+            ident = _int_id(row['spell_id'])
+            if ident is None:
+                continue
+            dst.execute('insert into r_spells values (?,?,?,?,?)',
+                        (ident, row['name'], row['subtext'],
+                         row['category_name'], built))
+            dst.execute('insert into spells_fts(rowid,name) values (?,?)',
+                        (ident, row['name']))
+      except sqlite3.OperationalError:
+        print('WOW_READ_SPELLS absent: no db2_spells table in the KB')
+    if 'sets' in groups:
+      try:
+        skills = {str(row['skill_line_id']): row['name'] for row in
+                  src.execute('select skill_line_id, name from db2_skill_lines')}
+      except sqlite3.OperationalError:
+        skills = {}
+      try:
+        for row in src.execute(
+              "select set_id, name, required_skill, item_ids_json "
+              "from db2_item_sets where name is not null and name <> '' "
+              "order by cast(set_id as integer), set_id"):
+            ident = _int_id(row['set_id'])
+            if ident is None:
+                continue
+            skill = str(row['required_skill'] or '')
+            profession = None if skill in ('', '0') else skills.get(skill)
+            dst.execute('insert into r_sets values (?,?,?,?,?)',
+                        (ident, row['name'], profession,
+                         _piece_count(row['item_ids_json']), built))
+            dst.execute('insert into sets_fts(rowid,name) values (?,?)',
+                        (ident, row['name']))
+      except sqlite3.OperationalError:
+        print('WOW_READ_SETS absent: no db2_item_sets table in the KB')
 
     # Rewards: the KB already knows which quest hands out which item. The
     # join is on item_sources, where kind='quest' stores the quest id in
@@ -803,6 +953,8 @@ def main():
         'npcs': dst.execute('select count(*) from r_npcs').fetchone()[0],
         'objectives': dst.execute('select count(*) from r_quest_objectives').fetchone()[0],
         'rewards': dst.execute('select count(*) from r_quest_rewards').fetchone()[0],
+        'spells': dst.execute('select count(*) from r_spells').fetchone()[0],
+        'sets': dst.execute('select count(*) from r_sets').fetchone()[0],
     }
     by_source = {row[0]: row[1] for row in dst.execute(
         'select source_db, count(*) from r_quests group by 1 order by 1')}

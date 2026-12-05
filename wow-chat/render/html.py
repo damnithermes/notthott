@@ -172,6 +172,25 @@ def _notice(block, out):
         out.append(f'<p class="notice">{text}</p>')
 
 
+def _kinds(block, out):
+    """The search page's kind filter: one link per kind, and every kind.
+
+    A navigation landmark rather than a table: the links narrow the same query,
+    so the current kind is marked `aria-current` and the rest remain reachable.
+    """
+    out.append('<p class="kinds">')
+    if block.get("label"):
+        out.append('<span class="kinds__label">' + _esc(block["label"]) + ':</span> ')
+    parts = []
+    for link in block.get("links") or []:
+        attrs = f' href="{_esc(link.get("href"))}"'
+        if link.get("active"):
+            attrs += ' class="kinds__active" aria-current="true"'
+        parts.append(f'<a{attrs}>{_esc(link.get("text"))}</a>')
+    out.append(" · ".join(parts))
+    out.append("</p>")
+
+
 def _prose(block, out):
     out.append('<section class="prose">')
     if block.get("title"):
@@ -679,6 +698,7 @@ RENDERERS = {
     "page": _page,
     "about": _about,
     "search": _search,
+    "kinds": _kinds,
     "notice": _notice,
     "prose": _prose,
     "steps": _steps,

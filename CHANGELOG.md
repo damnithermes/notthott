@@ -11,6 +11,20 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **Richer search: one query across items, quests, NPCs, spells and sets.**
+  `wow_read_build.py` now mirrors the two KB-only tables the search needed:
+  `r_spells` (name, subtext, category) and `r_sets` (name, profession, pieces),
+  each with a contentless trigram FTS table (`spells_fts`, `sets_fts`) built on
+  the same `content=''` + `rowid` join the other three use. `/search?q=…&kind=`
+  narrows to `items`, `quests`, `npcs`, `spells` or `sets`; each kind keeps the
+  existing exact → prefix → length → name → id ranking, a mixed page groups
+  them in that fixed order, and the result rows now link to their own pages.
+  An unknown `kind` is a 400 refusal that names the five searchable kinds, not
+  an empty page. `search_eval.py` gains spell-by-name, set-by-name, narrowing
+  and refusal cases; `chat_gates` gains the mixed page, the narrowed page, the
+  refusal and a frozen `search-thunder.html`; the `search` capability row is
+  replaced (not duplicated) with the richer form.
+
 - **Run the site locally: one command, and one page that shows every surface.**
   `testing/serve.py` resolves the read model, the Forever DB and the character
   folder from the checkout, refuses a missing database by name instead of

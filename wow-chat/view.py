@@ -16,6 +16,7 @@ from typing import NoReturn
 import json
 import re
 import tomllib
+from urllib.parse import quote
 
 import character as character_state
 import credits
@@ -29,6 +30,17 @@ import quest as quest_data
 # licence: §13 wants a visitor to be able to reach the Corresponding Source.
 SOURCE_URL = "https://github.com/damnithermes/notthott"
 SOURCE_TEXT = "Source, issues and suggestions: github.com/damnithermes/notthott"
+
+# The page's word for each searchable kind, in the fixed order a mixed result
+# groups them. `search.KINDS` is the machine name; this is what the visitor
+# reads and what a `?kind=` link spells.
+SEARCH_KIND_LABELS = (
+    ("items", "Items", "Item"),
+    ("quests", "Quests", "Quest"),
+    ("npcs", "NPCs", "NPC"),
+    ("spells", "Spells", "Spell"),
+    ("sets", "Sets", "Set"),
+)
 
 # The refusal page's closing lines, one set per state: what the page did not do
 # is different in each, and a shared footer would flatten that back together.
@@ -195,7 +207,7 @@ def _unknown_schema(schema_id) -> NoReturn:
 
 def _search_rows(document):
     rows = []
-    for entry in document["items"]:
+    for entry in document.get("items") or []:
         quality = entry.get("quality")
         detail = " · ".join(
             part for part in (quality_name(quality), entry.get("item_class")) if part
@@ -206,20 +218,58 @@ def _search_rows(document):
             _cell("Item"),
             _cell(detail),
         ])
-    for entry in document["quests"]:
+    for entry in document.get("quests") or []:
         detail = " · ".join(
             part for part in (
                 f"Level {entry['quest_level']}" if entry.get("quest_level") else "",
                 entry.get("zone") or "",
             ) if part
         )
-        rows.append([_cell(entry["name"]), _cell("Quest"), _cell(detail)])
-    for entry in document["npcs"]:
+        rows.append([_cell(entry["name"], href=f"/quest/{entry['id']}"),
+                     _cell("Quest"), _cell(detail)])
+    for entry in document.get("npcs") or []:
         detail = " · ".join(
             part for part in (entry.get("zone"), entry.get("faction")) if part
         )
-        rows.append([_cell(entry["name"]), _cell("NPC"), _cell(detail)])
+        rows.append([_cell(entry["name"], href=f"/npc/{entry['id']}"),
+                     _cell("NPC"), _cell(detail)])
+    for entry in document.get("spells") or []:
+        detail = " · ".join(
+            part for part in (entry.get("subtext"), entry.get("category_name")) if part
+        )
+        rows.append([_cell(entry["name"], href=f"/spell/{entry['id']}"),
+                     _cell("Spell"), _cell(detail)])
+    for entry in document.get("sets") or []:
+        detail = " · ".join(
+            part for part in (
+                entry.get("profession"),
+                (f"{entry['pieces']} pieces"
+                 if isinstance(entry.get("pieces"), int) else ""),
+            ) if part
+        )
+        rows.append([_cell(entry["name"], href=f"/set/{entry['id']}"),
+                     _cell("Set"), _cell(detail)])
     return rows
+
+
+def _kind_links(document):
+    """The `?kind=` links: every kind, and "every kind" once one is active.
+
+    The term is carried into each link, because a filter is a narrower view of
+    the same question. The links are the page's next step when a `kind` was
+    mistyped, so every kind the site can search is named here, not only the
+    ones that happened to match.
+    """
+    term = document.get("term") or ""
+    active = document.get("kind") or ""
+    query = quote(term, safe="")
+    links = [{"text": "Every kind", "href": f"/search?q={query}",
+              "active": not active}]
+    for kind, label, _one in SEARCH_KIND_LABELS:
+        links.append({"text": label,
+                      "href": f"/search?q={query}&kind={kind}",
+                      "active": kind == active})
+    return links
 
 
 def _footer(document):
@@ -241,15 +291,20 @@ def _footer(document):
     return _footer_block(lines)
 
 
-def _search_block(term):
-    return {
+def _search_block(term, kind=""):
+    block = {
         "kind": "search",
         "action": "/search",
         "name": "q",
         "value": term,
-        "placeholder": "Search items, quests and NPCs",
+        "placeholder": "Search items, quests, NPCs, spells and sets",
         "submit": "Search",
     }
+    # A narrowed page keeps its kind across the next submit: without the hidden
+    # field, typing a second word would silently widen the search again.
+    if kind:
+        block["hidden"] = [{"name": "kind", "value": kind}]
+    return block
 
 
 def _dataset_label(entry):
@@ -406,14 +461,18 @@ def _item_card(item, compact=False, icon=None):
 
 def search_results(document):
     term = document.get("term") or ""
+    kind = document.get("kind") or ""
+    refused = document.get("refused") or ""
     blocks = [
         {
             "kind": "page",
-            "title": f"Search: {term} — Notthott" if term else "Notthott — World of Warcraft: Forever Database",
+            "title": (f"Search refused: {kind} — Notthott" if refused else
+                      f"Search: {term} — Notthott" if term else
+                      "Notthott — World of Warcraft: Forever Database"),
             "heading": "",
             "subhead": "",
         },
-        _search_block(term),
+        _search_block(term, "" if refused else kind),
         # The menu a line that matches nothing lands on is a page a visitor can
         # also choose: same form, reached by link instead of by miss. A search
         # box takes a name; this one takes the question.
@@ -421,6 +480,19 @@ def search_results(document):
          "text": "Ask a question in plain words \u2014 \u201cwhat next at 43\u201d, "
                  "\u201citem 19019\u201d, \u201cwhat should i craft with 500g\u201d"},
     ]
+    if refused:
+        blocks.append({
+            "kind": "refusal", "code": refused,
+            "text": f"\u201c{kind}\u201d is not a kind this site searches.",
+            "detail": "The site searches " +
+                      ", ".join(one for _kind, _label, one in
+                                SEARCH_KIND_LABELS[:-1]) +
+                      " and " + SEARCH_KIND_LABELS[-1][2] + ".",
+        })
+        blocks.append({"kind": "kinds", "label": "Search a kind",
+                       "links": _kind_links(document)})
+        blocks.append(_footer(document))
+        return blocks
     if document.get("short"):
         blocks.append({
             "kind": "notice",
@@ -428,13 +500,15 @@ def search_results(document):
         })
     elif not term:
         counts = document.get("counts") or {}
-        total = sum(counts.get(key, 0) for key in ("items", "quests", "npcs")
+        total = sum(counts.get(key, 0) for key in search.KINDS
                     if isinstance(counts.get(key), int))
         text = "Search the database"
         if total:
-            text = f"Search {total:,} items, quests and NPCs."
+            text = (f"Search {total:,} items, quests, NPCs, spells and sets.")
         blocks.append({"kind": "notice", "text": text})
     else:
+        blocks.append({"kind": "kinds", "label": "Kinds",
+                       "links": _kind_links(document)})
         rows = _search_rows(document)
         total = len(rows)
         title = f'{total} result{"" if total == 1 else "s"} for "{term}"'

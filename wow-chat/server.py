@@ -123,8 +123,8 @@ def _plain(status, text):
                     {"Cache-Control": "no-store"})
 
 
-def _search_document(read_conn, term):
-    document = search.search(read_conn, term)
+def _search_document(read_conn, term, kind=None):
+    document = search.search(read_conn, term, kind=kind)
     document["counts"] = search.counts(read_conn)
     document["built_at"] = search.built_at(read_conn)
     return document
@@ -656,11 +656,29 @@ def _wants_report(query):
     return _first(query, "report").lower() in ("1", "true", "yes", "on")
 
 
-def search_response(term, read_db, kb_db):
+def search_response(term, read_db, kb_db, kind=None):
     if _missing(read_db):
         return unavailable_response("read model")
     with closing(search.connect(read_db)) as read_conn:
-        document = _search_document(read_conn, term)
+        try:
+            document = _search_document(read_conn, term, kind)
+        except search.UnknownKind as refusal:
+            # A typo in `kind` is a question the site cannot answer, not an
+            # empty result. The page names the kinds it can search, each one a
+            # link, so the visitor has a next step (design-system §2.5).
+            document = {
+                "term": search.normalise(term),
+                "short": False,
+                "kind": refusal.raw,
+                "kinds": list(search.KINDS),
+                "refused": "unknown_kind",
+                "items": [], "quests": [], "npcs": [], "spells": [], "sets": [],
+                "total": 0,
+                "counts": search.counts(read_conn),
+                "built_at": search.built_at(read_conn),
+            }
+            return _html(HTTPStatus.BAD_REQUEST,
+                         _render("search-results", document))
         return _html(HTTPStatus.OK, _render("search-results", document))
 
 
@@ -1301,7 +1319,8 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         return search_response("", read_db, kb_db)
     if path == "/search":
         terms = query.get("q") or [""]
-        return search_response(terms[0], read_db, kb_db)
+        kinds = query.get("kind") or [None]
+        return search_response(terms[0], read_db, kb_db, kinds[0])
     if path == "/ask":
         # A line of text. The answer is the route that already answers it, so
         # this door cannot drift from the page behind it; only a line that
