@@ -34,11 +34,13 @@ it, which is why it is not a row here.
 | `wow-character` | none — it is the state contract | `STATE-CONTRACT.md`; `wow-character/<slug>/` written only by the importer | `capability_gate.py` (declared non-capability), `site_gates.py` (the character page's own cases) |
 | `wow-learning` | none — it is the gap ledger | `snapshot/gaps.json`, `repairs.json` | `learning_gate.py` |
 
-The surface table is the machine-readable half of the map: one row per shipped
-route, carrying the schema id the router draws and the golden that pins its
-bytes. `testing/design_gate.py` reads it and fails when the router can draw a
+The surface table is the machine-readable half of the map: one row per route the
+router can draw, carrying the schema id the router draws and the golden that pins
+its bytes. `testing/design_gate.py` reads it and fails when the router can draw a
 schema the table does not have, or when the table names a schema the router
-cannot draw.
+cannot draw. A surface whose capability is `not-yet` (the page is built, its data
+is absent on this host) keeps its row and its route, gets no receipt, and appears
+by name and card in `wow-site/data/receipts.json`'s `pending` block instead.
 
 | surface | route | schema id | module | golden |
 |---|---|---|---|---|

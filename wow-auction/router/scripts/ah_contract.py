@@ -49,6 +49,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+import absent
 import ah_settings
 import client_table_cli
 
@@ -380,7 +381,7 @@ def _parse_professions(payload_text, character):
         raise ah_settings.Refusal(
             "refused_schema",
             f"profession payload for {character} has no primaries/secondaries lists")
-    known, summary = {}, []
+    known, summary, recorded = {}, [], True
     for group in primaries + secondaries:
         if not isinstance(group, dict):
             raise ah_settings.Refusal(
@@ -388,7 +389,16 @@ def _parse_professions(payload_text, character):
         profession = group.get("profession") or {}
         skill = cap = 0
         recipes = 0
-        for tier in group.get("tiers") or []:
+        tiers = group.get("tiers")
+        # A tier without a `known_recipes` key is the payload declining to
+        # answer, not the character knowing nothing: the two must not read the
+        # same, because every screen downstream turns "known none" into "learn
+        # needed". A group with no tier at all answered nothing either.
+        group_recorded = (isinstance(tiers, list) and bool(tiers)
+                          and all(isinstance(tier, dict)
+                                  and "known_recipes" in tier for tier in tiers))
+        recorded = recorded and group_recorded
+        for tier in tiers or []:
             skill = max(skill, int(tier.get("skill_points") or 0))
             cap = max(cap, int(tier.get("max_skill_points") or 0))
             for recipe in tier.get("known_recipes") or []:
@@ -397,9 +407,10 @@ def _parse_professions(payload_text, character):
                     known[str(name).casefold()] = int(recipe_id)
                     recipes += 1
         summary.append({"name": profession.get("name") or "unknown",
-                        "skill": skill, "max_skill": cap, "known_recipes": recipes})
+                        "skill": skill, "max_skill": cap,
+                        "known_recipes": recipes if group_recorded else None})
     summary.sort(key=lambda p: (p["name"], p["skill"], p["max_skill"]))
-    return known, summary
+    return known, summary, recorded
 
 
 def _player_professions(con, character):
@@ -424,19 +435,23 @@ def _player_professions(con, character):
         raise ah_settings.Refusal(
             "refused_schema",
             f"player_professions.{character} has no url; provenance is required")
-    known, summary = _parse_professions(row[0], character)
-    return known, summary, row[1], str(row[2])
+    known, summary, recorded = _parse_professions(row[0], character)
+    return known, summary, recorded, row[1], str(row[2])
 
 
 class Snapshot:
     """Validated snapshot for one scope: JSON-safe data plus price lookups."""
 
-    __slots__ = ("data", "offers", "known")
+    __slots__ = ("data", "offers", "known", "known_state")
 
-    def __init__(self, data, offers=None, known=None):
+    def __init__(self, data, offers=None, known=None, known_state="recorded"):
         self.data = data
         self.offers = offers or {}
         self.known = known or {}
+        # "recorded" means the profession payload answered with its recipe
+        # lists; "absent" means it did not, and an empty `known` is then a
+        # missing answer rather than a measured zero.
+        self.known_state = known_state
 
     def __getitem__(self, key):
         return self.data[key]
@@ -498,18 +513,25 @@ def read(cfg, db_path=None, now=None, max_age_minutes=None, with_offers=False,
             }
 
         character = str(cfg["player"]["character"])
-        known, summary, prof_stamp_text, prof_url = _player_professions(con, character)
+        known, summary, recorded, prof_stamp_text, prof_url = _player_professions(
+            con, character)
         prof_stamp = parse_stamp(prof_stamp_text,
                                  f"player_professions.{character}.retrieved_at")
         sources["professions"] = {
             "age_seconds": age_seconds(prof_stamp, moment),
             "character": character,
             "inherited": False,
-            "known_recipes": len(known),
+            # A count of zero and "the payload did not list the recipes" are
+            # different facts; `known_state` is which one this is, and a null
+            # count has no value at all.
+            "known_recipes": len(known) if recorded else None,
+            "known_state": "recorded" if recorded else "absent",
             "professions": summary,
             "retrieved_at": prof_stamp.strftime(STAMP),
             "url": prof_url,
         }
+        if not recorded:
+            absent.null(sources["professions"], "known_recipes", "no_data")
 
         oldest = max(SOURCE_ORDER, key=lambda kind: sources[kind]["age_seconds"])
         oldest_age = sources[oldest]["age_seconds"]
@@ -576,7 +598,8 @@ def read(cfg, db_path=None, now=None, max_age_minutes=None, with_offers=False,
         client_table = vendor_table_state()
         if client_table is not None:
             data["client_table"] = client_table
-    return Snapshot(data, offers=offers, known=known)
+    return Snapshot(data, offers=offers, known=known,
+                    known_state="recorded" if recorded else "absent")
 
 
 # ---------------------------------------------------------------- one source

@@ -84,6 +84,25 @@ def scan(cfg, db_path=None, now=None, max_age_minutes=None, with_names=True):
     return out, names, snap
 
 
+def document(rows, names, snap):
+    """The scan's own document: the matches, the names, and the floor applied.
+
+    The floor travels with the matches because a page that showed matches
+    without it would invite a reader to think the list was exhaustive, and a
+    filter whose own figures are not in the document is a filter nobody can
+    check. `absent.check` reads this block: it is always present, and its three
+    numbers are never defaulted.
+    """
+    return {
+        'schema': SCHEMA, 'ok': True,
+        'matches': rows, 'names': names,
+        'freshness': snap['freshness'], 'market': snap['market'],
+        'scope': snap['scope'], 'sources': snap['sources'],
+        'floor': {'min_listings': MIN_LISTINGS, 'max_ratio': MAX_RATIO,
+                  'min_net_copper': MIN_NET},
+    }
+
+
 def self_test():
     """Fixture-driven: the depth merge, the dislocation filter and the refusals."""
     import tempfile
@@ -190,15 +209,8 @@ def main(argv=None):
         # The document carries every match, not the text run's top 25, and the
         # floor the filter applied: a page that showed matches without the floor
         # would invite a reader to think the list was exhaustive.
-        document = {
-            'schema': SCHEMA, 'ok': True,
-            'matches': out, 'names': names,
-            'freshness': snap['freshness'], 'market': snap['market'],
-            'scope': snap['scope'], 'sources': snap['sources'],
-            'floor': {'min_listings': MIN_LISTINGS, 'max_ratio': MAX_RATIO,
-                      'min_net_copper': MIN_NET},
-        }
-        print(json.dumps(document, indent=2, sort_keys=True, default=str))
+        print(json.dumps(document(out, names, snap), indent=2, sort_keys=True,
+                         default=str))
         return 0
 
     for r in out[:25]:
