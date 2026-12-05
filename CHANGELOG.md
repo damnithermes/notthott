@@ -11,6 +11,25 @@ reputation table (a state-contract change).
 
 ### Changed
 
+- **Addon: the panel, the options page and the minimap button wear the client's
+  own dialog chrome.** A new `Theme.lua` holds the client fonts by role, the gold
+  accent, the sizes, the 4/8/12 spacing steps and the dialog texture paths, so no
+  surface hardcodes a gold or a size of its own. The panel is now the 2006 dialog
+  box — parchment tile, the eight-slice gold border cut from
+  `UI-DialogBox-Border` and the header plate — at 300×190, with one label/value
+  status block (characters captured, age of the last dump, dump size, sections
+  collected in that dump) and Save/Close as one-size `UIPanelButtonTemplate`
+  buttons on one baseline. The border is drawn from the frame itself, so a client
+  without `BackdropTemplate` is not a different path. The options page draws the
+  same parchment and header, puts the general switches and the per-section
+  toggles under headings with one line of description each, scrolls in a
+  `UIPanelScrollFrameTemplate` child (plain frame when the template is missing)
+  instead of growing past the frame, counts "n of N sections" in its footer and
+  offers Reset to defaults. The minimap button keeps the tracking ring, the drag
+  maths and the saved angle, uses `INV_Misc_Note_06` (a client texture path; no
+  file ships), tints on hover and shows the panel's status line in its tooltip.
+  No capture file changed; `/notthott` behaves as before. TOC 0.28.0.
+
 - **The site's folder is `wow-site`, not `wow-chat`.** That directory serves the
   whole site — `/`, `/search`, `/ask`, `/chat`, `/plan`, `/flips`,
   `/vendor-watch`, `/professions`, `/upload`, `/addon`, `/about`, `/thanks`,
