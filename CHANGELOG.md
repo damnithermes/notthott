@@ -40,6 +40,23 @@ that made this tree public at all.
   bound drift, an unclassified code, a roadmap contradiction, a silent `/gaps`,
   and the monitor's exit code both ways. Found by `t_945caa7d`.
 
+- **One registry owns every absence phrase, and a gate makes every entry earn
+  its place.** The audit of missing values found eleven phrasings for "this
+  site does not know" ("no known source", "Icon not read", "level unrecorded",
+  "no effect recorded", …), which is why each one had to be found by hand: no
+  single place knew the words, so nothing could ask whether each phrase was
+  true. `wow-site/absence.py` is that place now — four closed reason codes
+  (`not_recorded`, `not_computed`, `no_data`, `not_applicable`) and one phrase
+  each — and the renderers and `quest.py` print `absence.phrase(code)` instead
+  of their own wording, so the CLI and the page quote the same bytes for a
+  missing quest reward effect. `testing/absence_gate.py` renders the fixture's
+  pages plus documents with one fact removed, lists every registry phrase and
+  its reason code, fails on any other known absence wording or on `N/A`,
+  `None` and `null`, fails two entries that share a phrase, and counts
+  `phrase()` calls at render time so an entry no page consumes fails by name.
+  Its self-test plants each of those defects in a throwaway copy and requires
+  the red. `t_d776d2cf`.
+
 ### Fixed
 
 - **A malformed committed document names itself, instead of blaming the host.**
@@ -60,14 +77,28 @@ that made this tree public at all.
   every committed document in the tree must pass the reader's declaration.
   `t_595f8205`.
 
+- **An absence is a phrase from the registry, not a local string.** The item
+  chip said "no known source" on 11,690 live items while the same page carried
+  an "unverified — a coverage gap" notice; a missing quest reward effect
+  rendered an empty cell on the page while `quest.py` printed "no effect
+  recorded"; the icon placeholder said "Icon not read"/"No icon recorded"; the
+  client table leaked `str(None)` and the timeline leaked `sha256 None`. Each
+  now prints the registry phrase for its reason: the chip and the reward effect
+  are `not_recorded`, the unreadable client table is `no_data`, a quest whose
+  client record has no level says its difficulty bands were `not_computed`, and
+  the plan report's return over a zero spend is `not_applicable` (over a real
+  spend it is `not_computed`). `Sharable`/`Not sharable` stay as they are: that
+  is the client's flags bit, and the row is drawn only when the bit was read.
+  `t_d776d2cf`.
+
 - **Three fact cells stopped stating a falsehood.** A drop's damage line printed
   `0 - 1 Damage` on 49 items: the client writes 0 for a minimum it never
   recorded, and `min_damage or 0` turned that absence into a claim about the low
   end. The card now prints `1 Damage` when only the max was recorded, names the
   missing end when only the minimum was, and draws no damage line when neither
   was. A drop's Type and a quest reward's Effect were empty `<td>`s; they read
-  `type not recorded` and `no effect recorded` now, the second being the phrase
-  `quest.py` already printed — one constant, two callers, in the new
+  the registry's `not recorded in this build` now, the second being the phrase
+  `quest.py` also prints — one constant, two callers, in
   `wow-site/absence.py`. Optional detail keeps its blank cell: a vendor with no
   title line is still a vendor. `testing/site_gates.py` gains
   `absence-contract`, which renders the damage shape (item 1259), the drop Type
