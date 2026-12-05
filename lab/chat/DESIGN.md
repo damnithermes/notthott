@@ -147,7 +147,7 @@ v1 answers recipe questions from the `recipes` table and leaves `recipe_tool` as
 ## Layout
 
 ```
-wow-chat/                    module dir by the AGENTS.md rule
+wow-site/                    module dir by the AGENTS.md rule
   AGENTS.md                  what this module owns, and what it may write
   CHAT-CONTRACT.md           intents, blocks, refusals, the turn model
   intents.json               the table above, with example phrasings per intent

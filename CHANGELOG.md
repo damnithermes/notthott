@@ -11,12 +11,22 @@ reputation table (a state-contract change).
 
 ### Changed
 
+- **The site's folder is `wow-site`, not `wow-chat`.** That directory serves the
+  whole site — `/`, `/search`, `/ask`, `/chat`, `/plan`, `/flips`,
+  `/vendor-watch`, `/professions`, `/upload`, `/addon`, `/about`, `/thanks`,
+  `/timeline`, and the item, quest, NPC, set and spell pages — so the old name
+  described one phase of the work instead of the module. Chat is one route and
+  one file inside it. `testing/chat_gates.py` is `testing/site_gates.py` for the
+  same reason. Nothing else moved: `/chat`, `static/chat.js`,
+  `CHAT-CONTRACT.md` and `testing/fixtures/chat-read-model/` keep their names
+  because they are about chat, which is a real surface.
+
 - **The client tables and the Forever dumps leave git, and the gates run on a
   fixture build.** `wow-sync/databases/polestar/data/sources/client-tables/`
   (25 Blizzard CSVs, 14.7 MB) and `wow-sync/databases/polestar/data/forever/`
   (4.6 MB of the private server's quest data) are untracked and ignored; the
   read model keeps carrying their facts, which is what `ATTRIBUTION.md`
-  already said. `testing/chat_gates.py` runs every item and looks case against
+  already said. `testing/site_gates.py` runs every item and looks case against
   `testing/fixtures/client-build/read/` (two build windows) and
   `testing/fixtures/client-build/looks/` (a fixture roster and the looks the
   producer emits for it), composed into a throwaway `NOTTHOTT_HOME`;
@@ -99,7 +109,7 @@ reputation table (a state-contract change).
   them in that fixed order, and the result rows now link to their own pages.
   An unknown `kind` is a 400 refusal that names the five searchable kinds, not
   an empty page. `search_eval.py` gains spell-by-name, set-by-name, narrowing
-  and refusal cases; `chat_gates` gains the mixed page, the narrowed page, the
+  and refusal cases; `site_gates` gains the mixed page, the narrowed page, the
   refusal and a frozen `search-thunder.html`; the `search` capability row is
   replaced (not duplicated) with the richer form.
 
@@ -108,7 +118,7 @@ reputation table (a state-contract change).
   folder from the checkout, refuses a missing database by name instead of
   starting a site that answers 503, and prints the URL and the read model's
   `built_at`. `--host`, `--port` and `--fixture` are the only flags.
-  `testing/page_gallery.py` builds one page from `wow-chat/CAPABILITIES.md`
+  `testing/page_gallery.py` builds one page from `wow-site/CAPABILITIES.md`
   through `testing/capability_gate.py`'s parser and probe table: every matrix
   row is listed, a row with a route is a link with the gate's probe values, and
   a row without one says what the manifest says it is. `--json` prints the
@@ -145,7 +155,7 @@ reputation table (a state-contract change).
   `db2_spells` row 1022 ("Blessing of Protection"), and corpus cases
   `spell-by-id` / `spell-cue-beats-a-bare-number`. No new component: the hover
   card is the item card's shape, and the effects and grants are dense tables.
-- **Quest objectives with their sources (CLI).** `wow-chat/quest_sources.py`
+- **Quest objectives with their sources (CLI).** `wow-site/quest_sources.py`
   joins a quest's `r_quest_objectives` to the KB's `item_sources`, so one call
   answers what an objective asks for, where it drops or who sells it, and who to
   hand it to. Every objective is `live`, `unverified` (a world-drop band or a
@@ -181,9 +191,9 @@ reputation table (a state-contract change).
 - **Bootstrap 5.3.3, pinned (CSS only).** `vendor/bootstrap/bootstrap.min.css`
   and its MIT licence, hashed in `vendor/MANIFEST.json` alongside the npm
   tarball's sha512. Served at `/vendor/bootstrap.min.css` from a closed name map
-  in `wow-chat/server.py`, `immutable` for a year. No JavaScript is vendored or
+  in `wow-site/server.py`, `immutable` for a year. No JavaScript is vendored or
   loaded; `/chat`'s confirm-the-clear is a native `<dialog>`.
-- **`wow-chat/static/tokens.css`.** The `--nt-` token set and the `--bs-` mapping
+- **`wow-site/static/tokens.css`.** The `--nt-` token set and the `--bs-` mapping
   from `docs/design-system.md` §3, loaded after Bootstrap and before the two
   hand-written sheets. Themes by variable, no `!important`.
 - **The shell has a `nav` landmark.** `<nav aria-label="site">` in
@@ -191,7 +201,7 @@ reputation table (a state-contract change).
   on every page — the design system's measured 2.1 gap.
 - **`/chat` asks before clearing.** A native `<dialog>` opened by `showModal()`,
   closed by Escape or a `method="dialog"` form; focus returns to the trigger.
-- **`chat_gates` `shell-landmarks`**, and `chat-media` now measures the vendored
+- **`site_gates` `shell-landmarks`**, and `chat-media` now measures the vendored
   stylesheet and proves it is the copy the vendor manifest hashes.
 
 - **The design system is a document with a gate under it.** `docs/design-system.md`
@@ -253,7 +263,7 @@ reputation table (a state-contract change).
   `requires` names a fact that exists.** `make_cast.py` gains `--check`: it
   rebuilds `cast.json` in memory and exits 1 naming the first member that
   differs from the committed file, with the same shape and exit codes as
-  `looks.py --check`. `testing/chat_gates.py` gains `cast-bytes`, which runs
+  `looks.py --check`. `testing/site_gates.py` gains `cast-bytes`, which runs
   both checks against the files in the module under test — `looks.py --check`
   existed and nothing called it, which is a promise, not a gate. It also gains
   `comment-vocabulary`: the vocabulary is `comments.item_facts` and
@@ -309,10 +319,10 @@ reputation table (a state-contract change).
   `character_looks.json` rebuilt twice is byte-identical, and `looks.py --check`
   is that gate. A member the tables cannot resolve gets no look and a reason,
   never a stand-in. `make_cast.py` gains exactly one thing — it embeds the
-  record as `look` on each member of `cast.json` — and `wow-chat/avatars.py`
+  record as `look` on each member of `cast.json` — and `wow-site/avatars.py`
   reads it, so the day a renderer exists there is nothing left to resolve. No
   look is drawn yet: that is issue #86, and the site keeps drawing the class
-  disc until it merges. `testing/chat_gates.py` gains `commenter-provenance`,
+  disc until it merges. `testing/site_gates.py` gains `commenter-provenance`,
   which fails the build if a module on the commenter path names the characters
   database, armory output or an addon dump, or if a look stops naming the
   client row it came from.
@@ -412,8 +422,8 @@ reputation table (a state-contract change).
   the other end, with the synthesized `source_id = 0` world drop excluded — and
   quests joined on the giver name the read model records. An absent section is
   named in words instead of drawn as an empty table, and an unknown id is a 404
-  that says which NPC is missing. `wow-chat/search.py` owns the queries,
-  `view.py` the page, `CAPABILITIES.md` the row, and `chat_gates.py` a case for
+  that says which NPC is missing. `wow-site/search.py` owns the queries,
+  `view.py` the page, `CAPABILITIES.md` the row, and `site_gates.py` a case for
   both the populated and the empty page.
 - **The quest facts index ranks three sources and names the one it used.**
   `quest_client_facts.py` is format 2: the installed client's own
@@ -467,14 +477,14 @@ reputation table (a state-contract change).
   proves anything. Addon `0.25.0` now writes one random 128-bit
   `NotthottInstall` into `HermesAddonDB` on first login and never changes it;
   the importer copies it into each character folder as `.install-id`
-  (`wow-character/STATE-CONTRACT.md`, additive optional field); and `wow-chat`
+  (`wow-character/STATE-CONTRACT.md`, additive optional field); and `wow-site`
   compares it with a claim its own `/upload` put in the visitor's cookie — the
   sha256 of the id, never the id. A match renders "Your character"; everything
   else renders "Public profile" with a one-line offer to prove it. The copy says
   **possession**, not "verified owner", because a dump shared with somebody
   else carries the same claim. Dumps without the key stay first-class: no
   cookie, no claim, an ordinary import. Repeat visits infer nothing.
-  `testing/chat_gates.py` adds `character-possession`, `upload-claim` and
+  `testing/site_gates.py` adds `character-possession`, `upload-claim` and
   `possession-no-leak` (which greps rendered pages and the importer's output for
   a known id), `testing/import_stress.py` pins "one install, one id / two
   installs never collide / no key is fine", and `testing/addon_release.py` runs
@@ -501,13 +511,13 @@ reputation table (a state-contract change).
 - **`/thanks`: the credit ledger with a face.** The new page renders
   `ATTRIBUTION.md` in three sections — the data, the tools, the design debts —
   in the order the ledger lists them, with a closing paragraph on how something
-  gets on the list. `wow-chat/credits.py` projects the ledger into the committed
-  `wow-chat/data/credits.json` at build time (`--write`) and refuses a stale
+  gets on the list. `wow-site/credits.py` projects the ledger into the committed
+  `wow-site/data/credits.json` at build time (`--write`) and refuses a stale
   projection (`--check`), so `/thanks` reads no file outside the module and
   cannot drift from the ledger it claims to render. The ledger gains a fifth
   column naming each row's page section (`data`, `tools`, `design`, or `ledger`
   for a row recorded and deliberately not shown), `testing/docs_gate.py` refuses
-  a row that names a section the page does not have, and `testing/chat_gates.py`
+  a row that names a section the page does not have, and `testing/site_gates.py`
   adds `thanks-page` (which rebuilds the projection from the ledger, requires a
   deleted ledger row to change the page, and refuses a digit the ledger did not
   give) and `thanks-golden` (byte-compare), plus two planted defects in the
@@ -526,7 +536,7 @@ reputation table (a state-contract change).
   the answer and above the footer; `view.py`, `ask.py`, tooltips and plans never
   see it, and its `reply`/`report` labels store nothing. `avatars.py` serves the
   cast's cached 3D renders from a gitignored client-derived cache and falls back
-  to the class-coloured disc when the cache is cold. `chat_gates.py` pins
+  to the class-coloured disc when the cache is cold. `site_gates.py` pins
   determinism, a read-model rebuild, the visible-without-JavaScript label, the
   avatar/disc branches, and the tooltip/plan isolation.
 - **The open quest log is state.** The quest document now carries `log`: the
@@ -575,8 +585,8 @@ reputation table (a state-contract change).
   and its rewards) and the campaign merge (objectives, required items,
   reputation, the chain), so `/quest/4463` states the four items Libram of
   Rumination consumes with no fan wiki in the loop. A turn-in fee in money is
-  named as unrecorded rather than guessed. `wow-chat/quest.py` answers the page
-  and a CLI (`--quest`, `--json`); `testing/chat_gates.py` adds the
+  named as unrecorded rather than guessed. `wow-site/quest.py` answers the page
+  and a CLI (`--quest`, `--json`); `testing/site_gates.py` adds the
   `quest-detail` case. The read model also stopped writing its `counts` as a
   Python repr, which is why live pages had been reporting none at all.
 - **The leveling site slice.** Two routes reach `wow-leveling` from a visit, by
@@ -592,9 +602,9 @@ reputation table (a state-contract change).
   `no_state_folder`, `quest_pack_unavailable`, `leveling_tool_*`, `ids_*` — and
   a request-level refusal is a 400. `char_guide.py` stays out of that slice: it
   needs Node and writes a guide folder, and the site's request path writes
-  nothing. `testing/chat_gates.py` grows five cases plus a second golden page
+  nothing. `testing/site_gates.py` grows five cases plus a second golden page
   (`leveling-48-alliance.html`, rendered from the committed `gps-canary` slice)
-  and two planted-defect canaries; `wow-chat/CAPABILITIES.md` moves three
+  and two planted-defect canaries; `wow-site/CAPABILITIES.md` moves three
   leveling rows from `not-yet` to `shipped`.
 - **A drafted guide, served read-only.** `/plan/guide/<slug>` (schema
   `drafted-guide`) serves what `wow-leveling/router/scripts/char_guide.py`
@@ -607,7 +617,7 @@ reputation table (a state-contract change).
   named refusal that says which host dependency blocks it — `node_missing`,
   `polestar_missing` — before `guide_not_drafted` says the batch job has not
   run; a folder that already exists is served with neither Node nor the
-  checkout. `testing/chat_gates.py` grows the `leveling-drafted` case over a
+  checkout. `testing/site_gates.py` grows the `leveling-drafted` case over a
   committed `drafted-guide` canary and a planted-defect canary for the host
   gate, and `CAPABILITIES.md` moves the drafted-guide row to `shipped`.
 - `testing/portability.py` now allows a module to name a neighbour's documented
@@ -619,21 +629,21 @@ reputation table (a state-contract change).
   stripping card ids from the manifest instead of matching one row's text, so
   the canary stops breaking when that row ships. Its route probes gain `level`
   and `ids` fixture values.
-- **A doc that quotes a self-test count has to stay true.** `testing/chat_gates.py`
-  gains `doc-canary-count`: every line in `wow-chat/README.md`, `MODULE.md` and
+- **A doc that quotes a self-test count has to stay true.** `testing/site_gates.py`
+  gains `doc-canary-count`: every line in `wow-site/README.md`, `MODULE.md` and
   `AGENTS.md` — plus the count in `capability_gate.py`'s own docstring — that
   quotes how many defects `--self-test` plants is compared with the number the
   tool actually plants, so adding a canary without correcting the prose turns
   CI red instead of leaving a number to age. The scope is the docs for these two
   gates: `CHANGELOG.md` is deliberately left out because its numbers record what
   shipped at a version. Both self-tests now print their count and refuse one
-  that disagrees with their declared canary list; `chat_gates` had been printing
+  that disagrees with their declared canary list; `site_gates` had been printing
   one fewer than it ran because the reputation-file canary went uncounted. The
   case has its own canary, so the suite proves it fails on a stale number
   instead of trusting it.
 - **The plan route** (`/plan`, schemas `wow-auction-plan/1` and
   `wow-auction-report/1`): the site now asks the auction engine what to craft.
-  `wow-chat/server.py` dispatches `wow-auction/router/scripts/auction_plan.py`
+  `wow-site/server.py` dispatches `wow-auction/router/scripts/auction_plan.py`
   (or `auction_report.py`) as a subprocess — a list argv, `--out` spent on the
   null device, so a request writes nothing — and draws the document it prints.
   The visitor supplies `character`, `professions`, `realm` and `faction` or
@@ -644,7 +654,7 @@ reputation table (a state-contract change).
   totals and the snapshot's own age; the "one market, one book" caveat is on the
   page. Engine refusals (exit 3) render as 409 pages naming the code from
   `AH-CONTRACT.md`, `stale_snapshot` included; a failed dispatch is a 503 page
-  and the planner's stderr stays in the host log. `testing/chat_gates.py` gains
+  and the planner's stderr stays in the host log. `testing/site_gates.py` gains
   `plan-page`, `plan-golden`, `plan-refusals` (one case per named code),
   `plan-report`, `plan-crash` and `plan-readonly`, with three new self-test
   plants; `testing/capability_gate.py` probes both new schema ids against a
@@ -662,12 +672,12 @@ reputation table (a state-contract change).
   report, log or alert state), plus `--now` to pin the freshness instant; the
   vendor watch also accepts a dated `--vendor-json` /
   `$WOW_AUCTION_VENDOR_JSON` price file and refuses `vendor_undated` when a file
-  dates nothing. `wow-chat/server.py` dispatches them with no `--out` and
+  dates nothing. `wow-site/server.py` dispatches them with no `--out` and
   `PYTHONDONTWRITEBYTECODE=1`, so a request leaves the data root byte-identical;
   `/flips` takes the visitor's fields, while `/flip-scan` and `/vendor-watch` are
   market-wide and take the house, ruleset and cut from settings. Engine refusals
   are 409 pages with the `AH-CONTRACT.md` code; a failed dispatch is 503.
-  `testing/chat_gates.py` gains `flips-page`, `flips-refusals`,
+  `testing/site_gates.py` gains `flips-page`, `flips-refusals`,
   `flip-scan-page`, `vendor-watch-page` and `screens-readonly` (plus a canary
   for the machine mode), `testing/capability_gate.py` flips the three manifest
   rows to shipped, and the fixture grows a KB `item_sources` table and a dated
@@ -684,23 +694,23 @@ reputation table (a state-contract change).
   case-insensitively so a re-import is byte-identical. Only the dump import
   writes it: an armory import leaves it alone, and a later dump with no
   `reputation` section removes it rather than leaving an older table looking
-  current. `wow-chat/character.py` reads the file (the page schema did not
+  current. `wow-site/character.py` reads the file (the page schema did not
   change — it already reported absence rather than zero), `STATE-CONTRACT.md`
   gains a `Reputation document` section and says why the file is not required,
   and `testing/import_stress.py` pins a table that lands with the right rows and
   a dump without the section that writes no file.
 - **Dump upload** (`/upload`, schema `dump-plan`): a visitor's
-  `HermesAddon.lua` is read in memory and dropped. `wow-chat/lua.py` is an
+  `HermesAddon.lua` is read in memory and dropped. `wow-site/lua.py` is an
   iterative Lua table-literal reader with no `eval`, no interpreter and no
   `lupa`, so a dump cannot execute anything; the threat model is a file that is
-  expensive to read, not remote code execution. `wow-chat/dump.py` caps the body
+  expensive to read, not remote code execution. `wow-site/dump.py` caps the body
   at 8 MiB (refused from `Content-Length` before it is read), the character
   count at 200, nesting at 64 levels, stored values at 200,000, table size at
   100,000 entries and reading time at 2 s, and names every refusal:
   `dump_too_large`, `dump_too_many_characters`, `dump_too_deep`,
   `dump_too_slow`, `dump_unparseable`, `dump_not_a_table`, `dump_no_characters`.
   Nothing is written or kept — no state folder, no cache, no temp file.
-  `wow-chat/DUMP-UPLOAD.md` is the contract.
+  `wow-site/DUMP-UPLOAD.md` is the contract.
 - The importer refuses the same files with the same codes: `parse_dump` now
   caps file size, nesting depth, stored values and table size, and reports
   `dump_unparseable` / `dump_not_a_table` / `dump_no_characters` /
@@ -708,7 +718,7 @@ reputation table (a state-contract change).
   exit 2 instead of a traceback. A hex or decimal escape that used to raise
   `ValueError` out of the parser is a parse error, and truncated input can no
   longer raise `IndexError`.
-- `testing/chat_gates.py` gains `upload-plan`, `upload-refusals`,
+- `testing/site_gates.py` gains `upload-plan`, `upload-refusals`,
   `upload-bounds`, `upload-no-writes` and `upload-no-exec`, and its `--self-test`
   plants eleven defects: it now also plants an `eval`, a file write, a removed
   nesting bound and a removed character bound, and requires each to turn its
@@ -723,7 +733,7 @@ reputation table (a state-contract change).
   capture reduced to two characters and the sections the upload reads, so CI can
   prove the format without a game client.
 
-- Capability inventory: `wow-chat/CAPABILITIES.md` enumerates every
+- Capability inventory: `wow-site/CAPABILITIES.md` enumerates every
   capability a visit can reach — the module that owns it, its entry point, the
   schema id and route that answer it, and an honest `shipped` / `not-yet` status
   with the card id for anything unbuilt. `testing/capability_gate.py` enforces
@@ -799,7 +809,7 @@ reputation table (a state-contract change).
   `all_recipe_flips.py` and `auction_plan.py` now import it instead of carrying
   private copies (#32).
 - `testing/money_contract.py`: a behavioural gate requiring every copper
-  formatter in the tree (`wow-auction`, `wow-sync`, `wow-chat`) to round-trip
+  formatter in the tree (`wow-auction`, `wow-sync`, `wow-site`) to round-trip
   the same values, including both unit boundaries. Its `--self-test` plants the
   exact `/100` slip and requires the gate to catch it. Wired into CI.
 - `all_recipe_flips.py` emits `depth_crafts` (the reagent ceiling) and
@@ -920,7 +930,7 @@ reputation table (a state-contract change).
 - `wow-auction/router/recipe/auction-player-report.md` (#21): the report's
   recipe — the document, the floor-vs-market rule, the refusal table and the
   stress suite's controls.
-- `wow-chat/` (#24): Notthott phases 0-2. A stdlib `http.server` over the
+- `wow-site/` (#24): Notthott phases 0-2. A stdlib `http.server` over the
   existing read model (`/search?q=`, `/item/<id>`, `/item/<id>/tooltip`,
   `/healthz`), a search page over items/quests/NPCs, and an item page with the
   item card and every recorded source (drop, vendor, quest, object, container,
@@ -932,7 +942,7 @@ reputation table (a state-contract change).
   id), and a source kind the page has no section for is named in a notice
   instead of producing a false "no source recorded" page. Ordering is
   deterministic and pages carry no clock.
-- `testing/chat_gates.py` (#24): search-join (with a canary that proves the
+- `testing/site_gates.py` (#24): search-join (with a canary that proves the
   contentless trap is real), search wire behaviour, item golden page
   (`testing/fixtures/chat-read-model/golden/item-868.html`), source ordering
   and unlisted-kind coverage, view and block completeness, tooltip fragment,
@@ -942,7 +952,7 @@ reputation table (a state-contract change).
   dropped unlisted-kind notice) and requires each to fail its case. The fixture
   database is committed and built by `testing/fixtures/chat-read-model/build.py`;
   item 4242 stores its sources out of order so the sort is observable.
-- `testing/portability.py` now scans `wow-chat/` and plants a census defect in
+- `testing/portability.py` now scans `wow-site/` and plants a census defect in
   it, so the new module's "passes portability" is a measurement, not a
   directory the scanner never visited.
 - **A database you can see, and a gate that kills the empty impostor.**
@@ -977,10 +987,10 @@ reputation table (a state-contract change).
   and what it does not: CI is a gate, not isolation, because the runner is the
   development machine and a pushed branch executes on it as the runner's user.
 
-- The comment avatar is a `srcset`. `wow-chat/avatars.py` reads
+- The comment avatar is a `srcset`. `wow-site/avatars.py` reads
   `<slug>@2x.png` beside `<slug>.png`, `comments.py` carries `avatar2x`,
   `render/html.py` emits the 2x candidate and `server.py` serves
-  `/avatar/<slug>@2x.png`. `testing/chat_gates.py` runs every case against an
+  `/avatar/<slug>@2x.png`. `testing/site_gates.py` runs every case against an
   empty avatar directory and restores `NOTTHOTT_AVATARS` afterwards, so a host
   that has rendered the cast no longer goes red on `item-golden` — the frozen
   page carries the class disc, not an `<img>`; the comments-isolation case still
@@ -1001,7 +1011,7 @@ reputation table (a state-contract change).
   said it did not own. `testing/card_contract.py` now carries
   `SHARED_APPEND_ONLY`, filters those paths out of each card's owned set before
   the overlap comparison, and nothing else about the comparison changed: a
-  lookalike (`wow-chat/CHANGELOG.md`) still collides, and so does any identical
+  lookalike (`wow-site/CHANGELOG.md`) still collides, and so does any identical
   path or directory prefix off the list. `Owns:` spelling is normalised first
   (`./CHANGELOG.md`, `CHANGELOG.md/`, padding spaces), so the carve-out cannot
   miss on a hand-written variant. `ATTRIBUTION.md` was considered and left out:
@@ -1087,7 +1097,7 @@ reputation table (a state-contract change).
 - **`ask_eval`'s dependency canary is green again, and the gate runs in CI.**
   The import check called any non-stdlib root a dependency, so `ask.py`'s
   sibling `slots` module kept `--self-test` red since #75 — a canary that always
-  fails has stopped testing anything. A root now resolves against `wow-chat/`
+  fails has stopped testing anything. A root now resolves against `wow-site/`
   before it counts: a `slots.py` (or a package directory) beside `ask.py` is
   local code, while a module that exists nowhere is a dependency.
   `FORBIDDEN_IMPORTS` stays its own check, because a clock, a network module and
@@ -1131,19 +1141,19 @@ reputation table (a state-contract change).
   an unmanifested vendor file or litter. Two planted self-test cases pin both
   directions, and `vendor/README.md` states which files count.
 - **The item page says "unverified" instead of claiming an item has no source.** A
-  zero-row `item_sources` table made `wow-chat/view.py` print "No drop, vendor or
+  zero-row `item_sources` table made `wow-site/view.py` print "No drop, vendor or
   other source is recorded for this item", a claim the sampled index cannot
   support: the KB's loot builder discards every quest-only loot row, so 2,287 of
   2,837 quest-objective items have no usable source row and 1,035 of those carry
   sources in a dataset this repository pins (t_bcbc8fbd). The notice now names the
   `item_sources` index with the read model's `built_at` and the KB's build stamp
   from `meta`, calls the source unverified, and leaves the `source_id = 0`
-  aggregate notice untouched. `chat_gates` gains `item-unverified` plus a canary
+  aggregate notice untouched. `site_gates` gains `item-unverified` plus a canary
   that puts the old sentence back; `--write-golden` reproduced every frozen page
   byte-for-byte.
 
 - **The six AA failures the design system found are fixed, and the tooltip gets
-  its own palette.** `wow-chat/static/theme-2006.css` carried `--uncommon`
+  its own palette.** `wow-site/static/theme-2006.css` carried `--uncommon`
   `#1e8f1e`, `--rare` `#0070dd`, `--epic`/`--legendary` `#a335ee`, `.q-poor`
   `#9d9d9d` and `.q-artifact` `#b06a00`, all computing 2.40-4.32:1 on cream, and
   the input and button edge was `#8f8f8f` at 2.86:1. They now carry `#177717`,
@@ -1160,25 +1170,25 @@ reputation table (a state-contract change).
   said the render was "refreshed hourly"; no job on this host refreshed it, and
   the `wow-sync/schedule/` directory that would have documented one did not
   exist. The line under the portrait is now a template in
-  `wow-chat/content/about.toml` (`{fetched}`) filled from the cache sidecar's
+  `wow-site/content/about.toml` (`{fetched}`) filled from the cache sidecar's
   own `fetched_at` by `view.render_fetched()`, so the page repeats the stamp
   `character_render.refresh()` wrote and says `fetch time not recorded` when a
   hand-copied cache carries none. No clock is read: the same cache draws the
   same page. The cold-cache note names what fills the cache instead of an
-  interval, `chat_gates` (`about-page`) re-stamps the sidecar and fails if the
+  interval, `site_gates` (`about-page`) re-stamps the sidecar and fails if the
   sentence does not move with it, and its self-test gains a canary that
   hard-codes the stamp and must go red. `wow-sync/schedule/README.md` now lists
   the one recurring entry point (`wow_kb_refresh.py`, installed as a cron job by
   the operator; the client-build watcher and the hourly-gated hotfix sweep ride
   that tick) and states plainly that the portrait and the character state have
-  no cadence. `wow-chat/README.md`, `wow-chat/MODULE.md`, `wow-sync/README.md`
+  no cadence. `wow-site/README.md`, `wow-site/MODULE.md`, `wow-sync/README.md`
   and the render cache comment in `.gitignore` stop saying "hourly".
 
-- **The frozen timeline page was stale by one header line.** `chat_gates`
+- **The frozen timeline page was stale by one header line.** `site_gates`
   case `timeline-page` was red on `main`, and the page was not at fault: the
   golden was frozen before the rename to *WoW: Forever*, so it still carried
   `<span class="tagline">World of Warcraft Database</span>` while the renderer
-  at `wow-chat/render/html.py` has emitted `World of Warcraft: Forever Database`
+  at `wow-site/render/html.py` has emitted `World of Warcraft: Forever Database`
   since. Regenerating the fixture changed that one line and nothing else — every
   other golden came back byte-identical — so this is a stale golden, not a page
   fix.
@@ -1190,7 +1200,7 @@ reputation table (a state-contract change).
   synthesized aggregate instead of listed, and `comments.py` no longer lets it
   fill the Archive's `drop_npc` fact, which had turned "World drop" into a
   creature the simulated commenters could kill, time or resent.
-  `chat_gates` pins both (`item-models`, `item-aggregate-comments`).
+  `site_gates` pins both (`item-models`, `item-aggregate-comments`).
 - A level range fills no level, whichever part of the grammar read it (#73). The
   cue reader already refused to promote the low end of `level 40 to 45`, but a
   template like `what next at 40 to 45` captured `40` itself and answered for a
@@ -1289,8 +1299,8 @@ reputation table (a state-contract change).
   page was quoting "Vendor pays 0c" and "Sell Price: 0c" for the Ancient
   Heirloom (264908) while `ah_contract.vendor_block` already omitted the key.
   The page now drops the vendor line and the card's sell line instead of
-  printing a price of nothing, and `wow-chat/MODULE.md` states the rule once;
-  `chat_gates.py` pins both directions with a canary.
+  printing a price of nothing, and `wow-site/MODULE.md` states the rule once;
+  `site_gates.py` pins both directions with a canary.
 
 ## [0.3] - 2026-12-02
 

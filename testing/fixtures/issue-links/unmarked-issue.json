@@ -15,14 +15,14 @@
     },
     {
       "number": 41,
-      "title": "wow-chat: a level range fills no level",
+      "title": "wow-site: a level range fills no level",
       "state": "open",
       "created_at": "2026-12-03T04:45:00Z",
       "updated_at": "2026-12-04T12:00:00Z"
     },
     {
       "number": 65,
-      "title": "wow-chat: read-model counts were stored as a Python repr",
+      "title": "wow-site: read-model counts were stored as a Python repr",
       "state": "open",
       "created_at": "2026-12-04T01:50:18Z",
       "updated_at": "2026-12-04T02:50:18Z"

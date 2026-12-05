@@ -38,7 +38,7 @@ requires each to turn the gate red, beside a clean tree that must pass and a run
 with no vendored release that must print SKIP.
 
 Documents and CSS come from `--root` (so a canary can plant a defect); the schema
-set comes from this checkout's `wow-chat/view.py`, which `capability_gate.py`
+set comes from this checkout's `wow-site/view.py`, which `capability_gate.py`
 already polices.
 
 Exit 0 clean, 1 on any failure.
@@ -60,9 +60,9 @@ import capability_gate as cg
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = "docs/design-system.md"
-STATIC = "wow-chat/static"
-RENDER = "wow-chat/render/html.py"
-MANIFEST = "wow-chat/CAPABILITIES.md"
+STATIC = "wow-site/static"
+RENDER = "wow-site/render/html.py"
+MANIFEST = "wow-site/CAPABILITIES.md"
 SURFACE_HEADER = ("surface", "route", "schema id", "module", "golden")
 COMPONENT_HEADER = ("component", "surfaces", "evidence", "status")
 CONTRAST_HEADER = ("pair", "foreground", "background", "minimum")
@@ -76,7 +76,7 @@ HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 NO_CARD = "(no card)"
 # The sources an evidence token may live in. A token is a selector or a marker
 # string the renderer emits; a file path is accepted too.
-EVIDENCE_SOURCES = (RENDER, "wow-chat/view.py")
+EVIDENCE_SOURCES = (RENDER, "wow-site/view.py")
 
 
 # ---------------------------------------------------------------- colour
@@ -287,7 +287,7 @@ def load_context(root, bootstrap=None):
     root = Path(root).resolve()
     doc = root / DOC
     text = doc.read_text(encoding="utf-8")
-    sys.path.insert(0, str(ROOT / "wow-chat"))
+    sys.path.insert(0, str(ROOT / "wow-site"))
     import view  # noqa: E402
     return {
         "root": root,
@@ -303,14 +303,14 @@ def load_context(root, bootstrap=None):
 
 def _build_tree(base, doc_source=None):
     root = base / "root"
-    (root / "wow-chat").mkdir(parents=True, exist_ok=True)
+    (root / "wow-site").mkdir(parents=True, exist_ok=True)
     (root / "docs").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(doc_source or (ROOT / DOC), root / DOC)
     shutil.copytree(ROOT / STATIC, root / STATIC,
                     ignore=shutil.ignore_patterns("__pycache__"))
     (root / RENDER).parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / RENDER, root / RENDER)
-    shutil.copyfile(ROOT / "wow-chat" / "view.py", root / "wow-chat" / "view.py")
+    shutil.copyfile(ROOT / "wow-site" / "view.py", root / "wow-site" / "view.py")
     shutil.copyfile(ROOT / MANIFEST, root / MANIFEST)
     return root
 

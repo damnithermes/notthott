@@ -21,10 +21,10 @@ from:
 
 | case | a player really asks it? | does the data exist? | verdict | owner |
 |---|---|---|---|---|
-| `state-menu-best-professions` | Yes — E07 is the published title *"Best Professions in WoW Forever - Tier List for Power and Gold"* (mobalytics, 2026-10-29, `quote_scope: title`). G02 (reddit) asks the gold half in a player's own words. | **Half.** 15 professions, 2,349 recipes, and every per-craft row already carries its `profession`. No tier, no power weighting, no recommendation, anywhere. | **Build the gold half, refuse the ranking** | wow-auction (engine), wow-chat (row + template) |
+| `state-menu-best-professions` | Yes — E07 is the published title *"Best Professions in WoW Forever - Tier List for Power and Gold"* (mobalytics, 2026-10-29, `quote_scope: title`). G02 (reddit) asks the gold half in a player's own words. | **Half.** 15 professions, 2,349 recipes, and every per-craft row already carries its `profession`. No tier, no power weighting, no recommendation, anywhere. | **Build the gold half, refuse the ranking** | wow-auction (engine), wow-site (row + template) |
 | `state-menu-respec-cost` | Yes — F02, forum thread 2436131, captured 2026-12-02: *"I went to respec and it was still 5g? At level 25, I have 1 whole gold on me right now, but I was told the respec cost drops 1 tier weekly? Is that not the case?"* Note this is a **policy** question, not the "how much does a respec cost" the card paraphrased. | **No.** `STATE-CONTRACT.md` carries `specs`/`specsByPoints` and no money field; no table holds a respec price; the client exposes no talent-respec cost getter (only `ConfirmTalentWipe`; `C_ArtifactUI.GetRespecCost` and `C_TradeSkillUI.*Respec` are other systems). | **Documented "we do not answer this"** | none — the menu is the answer |
 | `state-menu-layers` | Yes — G01, forum thread 2431144, 2026-11-27: *"Can I get a different layer or whatever we're calling them this time? … There are about 150 alliance players and another 30 to 40 Horde players in the zone killing these mobs."* | **The mechanic exists; the data does not.** The Forever client (1.60.1, build 70862) fires `ShardTransfer`, `ShardTransferImminent` and `ShardTransferCancelled` and exposes `UnitInPartyShard`. No API exposes layer membership, layer count, or a way to request one, and no dataset here carries a layer. | **Keep the case. Documented "we do not answer this"** | none — the menu is the answer |
-| `state-menu-addon-install` | **Invented** — no `source`, no quote, so it is not observed demand. It is a support question about our own tool, which makes it the one row we are obliged to answer rather than refuse. | **Yes.** `wow-character/router/hermes-addon/README.md` has the whole install: close the game, copy `HermesAddon` into `World of Warcraft/_forever_/Interface/AddOns/HermesAddon`, enable it at character select, `/notthott`, then the SavedVariables path to upload. | **Build the page** | wow-chat (surface) |
+| `state-menu-addon-install` | **Invented** — no `source`, no quote, so it is not observed demand. It is a support question about our own tool, which makes it the one row we are obliged to answer rather than refuse. | **Yes.** `wow-character/router/hermes-addon/README.md` has the whole install: close the game, copy `HermesAddon` into `World of Warcraft/_forever_/Interface/AddOns/HermesAddon`, enable it at character select, `/notthott`, then the SavedVariables path to upload. | **Build the page** | wow-site (surface) |
 
 ## Row 1 — best professions
 
@@ -52,7 +52,7 @@ the floor counts units, not listings, and a thinner book is a lead rather than a
 recommendation. The refusal sits above the table on the same page: the page
 ranks gold and says in words that power — levelling speed, raid utility, PvP —
 is in no dataset here. The corpus case `state-menu-best-professions` now expects
-`matched profession_gold`, and `testing/chat_gates.py` `professions-page` renders
+`matched profession_gold`, and `testing/site_gates.py` `professions-page` renders
 two profession selections from the fixture and the "best" line through `/ask`.
 
 ## Row 2 — respec cost
@@ -84,15 +84,15 @@ no folder to copy is half an answer, so the card carries one product decision:
 where the archive lives.
 
 Module boundary: `portability.py` fails a path that reaches into another
-module's `router/`, so `wow-chat` may not read the addon's README at request
-time. The page's text belongs in `wow-chat`, with a gate asserting the three
+module's `router/`, so `wow-site` may not read the addon's README at request
+time. The page's text belongs in `wow-site`, with a gate asserting the three
 load-bearing facts (folder name `HermesAddon`, the `_forever_/Interface/AddOns`
 path, the `/notthott` command) still match the addon's README.
 
-**Shipped.** `/addon` draws `addon-install` from `wow-chat/view.py`, the intent
+**Shipped.** `/addon` draws `addon-install` from `wow-site/view.py`, the intent
 `addon_install` reaches it (the corpus case `state-menu-addon-install` now
 expects `matched addon_install` and no longer carries `known_blind`), and
-`testing/chat_gates.py` `ask-addon` holds the page to this README's facts and
+`testing/site_gates.py` `ask-addon` holds the page to this README's facts and
 their order. Nothing is published to download, so the page names the README's
 own `addon_release.py --build` command and says so instead of inventing a URL;
 that is the product decision this row left open, taken plainly rather than
@@ -102,9 +102,9 @@ answered with a link that would 404.
 
 | proposed card | module | why |
 |---|---|---|
-| A question is not a name: scaffolding lines get the menu, not an item/quest ambiguity | wow-chat | `ask.py` `_bare_candidates()` treats any 1-6 token line as name-shaped; `META_WORDS` covers interface words only. This one rule is why all four cases miss. |
+| A question is not a name: scaffolding lines get the menu, not an item/quest ambiguity | wow-site | `ask.py` `_bare_candidates()` treats any 1-6 token line as name-shaped; `META_WORDS` covers interface words only. This one rule is why all four cases miss. |
 | Profession economics: rank professions by net margin on one house, market-wide | wow-auction | Aggregates `all_recipe_flips` rows by `profession` with no player snapshot; adds the `/professions` row and its intent template. |
-| Addon install page: `/addon` tells a visitor how to install Notthott.bot Addon | wow-chat | The install text exists in the addon's README; the site has no route and no link. |
+| Addon install page: `/addon` tells a visitor how to install Notthott.bot Addon | wow-site | The install text exists in the addon's README; the site has no route and no link. |
 
 Sequencing matters: the parser rule lands first and puts three of the four on
 the menu, the install page flips `state-menu-addon-install` from `menu` to

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """search_eval.py — the relevance corpus the ranking has to pass.
 
-`wow-chat/search.py` orders hits exact match, then prefix, then length, then
+`wow-site/search.py` orders hits exact match, then prefix, then length, then
 name, then id. That order is a product claim: a player types a name and the top
 hit has to answer it. Until this file nothing measured the claim, so a change
 that reordered two tiers would still pass every other gate — those assert the
@@ -47,7 +47,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_DIR = ROOT / "wow-chat"
+MODULE_DIR = ROOT / "wow-site"
 CORPUS_PATH = ROOT / "testing" / "fixtures" / "search-ranking" / "cases.json"
 FIXTURE_PATH = ROOT / "testing" / "fixtures" / "chat-read-model" / "read.db"
 

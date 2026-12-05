@@ -22,7 +22,7 @@ code; it never has to guess from a message, and a refusal is never a traceback.
 The format itself is documented in the addon's `DUMP-FORMAT.md`; this reader is
 an independent conforming implementation of that contract, deliberately not an
 import of the importer's parser (a module never reaches into another module's
-`router/`). `testing/chat_gates.py` holds the two readers to the same fixture.
+`router/`). `testing/site_gates.py` holds the two readers to the same fixture.
 """
 from __future__ import annotations
 

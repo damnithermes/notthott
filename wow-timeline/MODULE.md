@@ -8,8 +8,8 @@ this tree can read. The answer has two halves and they live here:
 - a **document**, `data/timeline.json`, which is the ledgers plus the
   hand-written pre-history and the hotfix snapshots.
 
-The page is the last step and it is not this module's: `wow-chat/view.py` maps
-the document to `timeline` blocks and `wow-chat/render/html.py` draws them.
+The page is the last step and it is not this module's: `wow-site/view.py` maps
+the document to `timeline` blocks and `wow-site/render/html.py` draws them.
 Nothing here knows what a page looks like.
 
 ## Where the inputs come from
@@ -162,9 +162,9 @@ deliberately not used as a ship date.
 The hotfix sweep's snapshots stay separate: until it writes one, the document's
 `hotfixes` section is the honest zero it already was.
 
-## The page, as `wow-chat` draws it
+## The page, as `wow-site` draws it
 
-`wow-chat/server.py` reads `wow-timeline/data/timeline.json` (the dataset
+`wow-site/server.py` reads `wow-timeline/data/timeline.json` (the dataset
 contract, read-only) and hands it to `view.blocks("timeline-page", document)`,
 which produces one `timeline` block:
 
@@ -211,7 +211,7 @@ the same sentence — `40 items renamed` is arithmetic, not prose.
 ```
 python3 wow-timeline/tests/test_ledger.py            # the contract, green or red
 python3 wow-timeline/tests/test_ledger.py --self-test # every planted defect must fail
-python3 testing/chat_gates.py                        # the page, its golden and the no-JS rule
+python3 testing/site_gates.py                        # the page, its golden and the no-JS rule
 python3 testing/docs_gate.py                         # ATTRIBUTION.md rows for every source
 python3 testing/portability.py                       # no home paths, no CRLF, no cross-module reach
 ```
@@ -231,4 +231,4 @@ unordered ledger and a lying cap, and requires each check to go red.
 - It does not invent a build: no export directory, no `source.json`, no ledger.
 - It does not read the clock for a date.
 - It does not call a model, anywhere, at build time or at request time.
-- It does not render HTML, own a route, or know a URL. `wow-chat` does that.
+- It does not render HTML, own a route, or know a URL. `wow-site` does that.

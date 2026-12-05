@@ -32,7 +32,7 @@ import character
 import search
 
 # Repo-relative entry points, per `wow-leveling/router/README.md`. The code
-# resolves from the checkout that ships `wow-chat` — one tree, one set of
+# resolves from the checkout that ships `wow-site` — one tree, one set of
 # scripts — while the data each tool reads follows `NOTTHOTT_HOME`, exactly as
 # the tools themselves resolve it.
 CHECKOUT = Path(__file__).resolve().parents[1]

@@ -1,6 +1,6 @@
 # Serving the site
 
-The site is one Python process: `wow-chat/server.py`, stdlib only, `ThreadingHTTPServer`,
+The site is one Python process: `wow-site/server.py`, stdlib only, `ThreadingHTTPServer`,
 HTTP/1.1, a SQLite read per request and no template compile step. In front of it
 sits a reverse proxy — nginx, and specifically Nginx Proxy Manager (NPM), which
 terminates TLS and owns the vhost.

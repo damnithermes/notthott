@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """capability_gate.py — the manifest gate for what a visit can reach.
 
-`wow-chat/CAPABILITIES.md` is the only enumeration of the capabilities the site
+`wow-site/CAPABILITIES.md` is the only enumeration of the capabilities the site
 serves. This gate is why it stays true:
 
   manifest-parses    the six-column capability matrix exists with a real row in it
@@ -414,13 +414,13 @@ OTHER_MODULES = ("wow-sync", "wow-leveling", "wow-auction", "wow-character",
 
 
 def _build_tree(base):
-    """A throwaway root: a copy of wow-chat and the manifest, neighbours linked."""
+    """A throwaway root: a copy of wow-site and the manifest, neighbours linked."""
     root = base / "root"
     root.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(ROOT / "wow-chat", root / "wow-chat",
+    shutil.copytree(ROOT / "wow-site", root / "wow-site",
                     ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.copyfile(ROOT / "wow-chat" / "CAPABILITIES.md",
-                    root / "wow-chat" / "CAPABILITIES.md")
+    shutil.copyfile(ROOT / "wow-site" / "CAPABILITIES.md",
+                    root / "wow-site" / "CAPABILITIES.md")
     for name in OTHER_MODULES:
         if (ROOT / name).is_dir():
             (root / name).symlink_to(ROOT / name, target_is_directory=True)
@@ -466,7 +466,7 @@ def _plant_bare_not_yet(root, filename):
     end = header
     while end + 1 < len(lines) and lines[end + 1].startswith("|"):
         end += 1
-    lines.insert(end + 1, "| a capability nobody has built yet | wow-chat | — | — | — | not-yet |")
+    lines.insert(end + 1, "| a capability nobody has built yet | wow-site | — | — | — | not-yet |")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="")
 
 
@@ -521,37 +521,37 @@ def self_test():
 
         # 1. A schema id SCHEMAS does not have.
         root = _build_tree(tmp / "schema")
-        _plant(root, "wow-chat/CAPABILITIES.md", "| `item-page` |", "| `item-page-typo` |")
+        _plant(root, "wow-site/CAPABILITIES.md", "| `item-page` |", "| `item-page-typo` |")
         failures += expect_red("schema-id-canary", root, "shipped-coverage")
 
         # 2. A shipped route that does not answer with its schema.
         root = _build_tree(tmp / "route")
-        _plant(root, "wow-chat/CAPABILITIES.md", "| `/item/{id}` | shipped |",
+        _plant(root, "wow-site/CAPABILITIES.md", "| `/item/{id}` | shipped |",
                "| `/item/{id}/nope` | shipped |")
         failures += expect_red("route-canary", root, "shipped-coverage")
 
         # 3. A not-yet row with no card id.
         root = _build_tree(tmp / "card")
-        _plant_bare_not_yet(root, "wow-chat/CAPABILITIES.md")
+        _plant_bare_not_yet(root, "wow-site/CAPABILITIES.md")
         failures += expect_red("card-canary", root, "not-yet-cards")
 
         # 4. A whole module dropped: the wow-leveling rows are gone.
         root = _build_tree(tmp / "module")
-        _drop_rows(root, "wow-chat/CAPABILITIES.md", "| wow-leveling |")
+        _drop_rows(root, "wow-site/CAPABILITIES.md", "| wow-leveling |")
         failures += expect_red("module-canary", root, "module-coverage")
 
         # 4b. A declared module that does not exist and is not gitignored: a typo,
         #     or a module someone deleted. Only gitignored trees (`wow-client/`) may
         #     be declared while absent from a checkout, so this must not pass.
         root = _build_tree(tmp / "typo")
-        _plant(root, "wow-chat/CAPABILITIES.md",
+        _plant(root, "wow-site/CAPABILITIES.md",
                "| wow-assistant |",
                "| wow-typo-probe | Not a module at all. |\n| wow-assistant |")
         failures += expect_red("typo-canary", root, "module-coverage")
 
         # 5. A schema with no shipped capability row.
         root = _build_tree(tmp / "orphan")
-        _plant(root, "wow-chat/view.py", '    "unavailable": unavailable,\n',
+        _plant(root, "wow-site/view.py", '    "unavailable": unavailable,\n',
                '    "unavailable": unavailable,\n    "orphan-page": unavailable,\n')
         failures += expect_red("orphan-canary", root, "schema-orphans")
 
@@ -591,10 +591,10 @@ def self_test():
 # ---------------------------------------------------------------- runner
 
 def parse_args(argv):
-    parser = argparse.ArgumentParser(description="Gate the wow-chat capability manifest.")
+    parser = argparse.ArgumentParser(description="Gate the wow-site capability manifest.")
     parser.add_argument("--root", default=str(ROOT))
-    parser.add_argument("--manifest", default="", help="default: <root>/wow-chat/CAPABILITIES.md")
-    parser.add_argument("--module-dir", default="", help="default: <root>/wow-chat")
+    parser.add_argument("--manifest", default="", help="default: <root>/wow-site/CAPABILITIES.md")
+    parser.add_argument("--module-dir", default="", help="default: <root>/wow-site")
     parser.add_argument("--fixture", default="", help="default: <root>/testing/fixtures/chat-read-model")
     parser.add_argument("--character-fixture", default="",
                         help="default: <root>/testing/fixtures/character-state")
@@ -607,8 +607,8 @@ def main(argv=None):
     if args.self_test:
         return self_test()
     root = Path(args.root).resolve()
-    manifest = args.manifest or str(root / "wow-chat" / "CAPABILITIES.md")
-    module_dir = args.module_dir or str(root / "wow-chat")
+    manifest = args.manifest or str(root / "wow-site" / "CAPABILITIES.md")
+    module_dir = args.module_dir or str(root / "wow-site")
     fixture = args.fixture or str(root / "testing" / "fixtures" / "chat-read-model")
     character_fixture = (args.character_fixture
                          or str(root / "testing" / "fixtures" / "character-state"))

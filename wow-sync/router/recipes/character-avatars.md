@@ -17,12 +17,12 @@ for faces — and a person's look could be drawn two ways. It is now one:
 | job | file | does |
 |---|---|---|
 | **producer** | `wow-sync/router/scripts/avatars/looks.py` → `character_looks.json` | resolves every member's skin, face, hair and class armour from the client's own tables, seeded from the `seed` `make_cast.py` already publishes |
-| **embedder** | `wow-chat/data/comments/make_cast.py` → `cast.json` | keeps the roster rules it already documented, and embeds the producer's record as `look` on each member; nothing else |
-| **renderer** | `archive_avatars.py` (driver) + `avatars/avatar_look.py`, `avatars/avatar_armour.py` (look → job) + `avatars/render_bust.js` (draws it) + `wow-chat/avatars.py` (read side) | reads the look and draws it. It makes no choice and has no default of its own |
+| **embedder** | `wow-site/data/comments/make_cast.py` → `cast.json` | keeps the roster rules it already documented, and embeds the producer's record as `look` on each member; nothing else |
+| **renderer** | `archive_avatars.py` (driver) + `avatars/avatar_look.py`, `avatars/avatar_armour.py` (look → job) + `avatars/render_bust.js` (draws it) + `wow-site/avatars.py` (read side) | reads the look and draws it. It makes no choice and has no default of its own |
 
 **A real player's character is never presented as a commenter.** The cast is
 simulated; nothing in the commenter path reads `wow-sync/databases/characters/`,
-armory output or an addon dump, and `testing/chat_gates.py` fails the build if a
+armory output or an addon dump, and `testing/site_gates.py` fails the build if a
 module on that path so much as names one (`commenter-provenance`). That is a
 mechanism, not a promise in a docstring.
 
@@ -43,7 +43,7 @@ done
 
 # resolve, then embed: two commands, in this order, both deterministic
 python3 wow-sync/router/scripts/avatars/looks.py --tables "$D"
-python3 wow-chat/data/comments/make_cast.py
+python3 wow-site/data/comments/make_cast.py
 ```
 
 `looks.py --check` rebuilds in memory and compares with the committed
@@ -146,7 +146,7 @@ python3 wow-sync/router/scripts/archive_avatars.py --only tusk --force
 ```
 
 Renders land in `wow-sync/databases/comment-avatars/` as `<cast-id>.png` and
-`<cast-id>@2x.png`, the two names `wow-chat/avatars.py` reads; a warm run skips
+`<cast-id>@2x.png`, the two names `wow-site/avatars.py` reads; a warm run skips
 what is already there unless `--force`. A member with `"look": null` is listed
 and skipped, never given a default.
 

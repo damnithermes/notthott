@@ -348,10 +348,10 @@ def report(result: dict, source: str) -> int:
 
 GOOD = """Lane: implementation
 Base: origin/main @ 01c525e
-Owns: wow-chat/view.py, testing/fixtures/chat-intent-corpus/
-Existing capability: wow-chat/view.py (the item block) — grepped item, SCHEMAS, CAPABILITIES
-Gates: python3 testing/chat_gates.py, python3 testing/capability_gate.py
-Evidence: the rendered /item/868 page and chat_gates output
+Owns: wow-site/view.py, testing/fixtures/chat-intent-corpus/
+Existing capability: wow-site/view.py (the item block) — grepped item, SCHEMAS, CAPABILITIES
+Gates: python3 testing/site_gates.py, python3 testing/capability_gate.py
+Evidence: the rendered /item/868 page and site_gates output
 """
 
 CLEAN_SECOND = """Lane: docs
@@ -389,7 +389,7 @@ def self_test() -> int:
         {"id": "t_a", "status": "running", "body": GOOD,
          "workspace_kind": "dir", "workspace_path": "/elsewhere/a"},
         {"id": "t_b", "status": "ready",
-         "body": GOOD.replace("wow-chat/view.py", "wow-chat/view.py"),
+         "body": GOOD.replace("wow-site/view.py", "wow-site/view.py"),
          "workspace_kind": "dir", "workspace_path": "/elsewhere/b"},
     ]
     cases.append(("shared-lane", shared,
@@ -399,21 +399,21 @@ def self_test() -> int:
         {"id": "t_c", "status": "running", "body": GOOD,
          "workspace_kind": "dir", "workspace_path": "/elsewhere/c"},
         {"id": "t_d", "status": "ready",
-         "body": GOOD.replace("wow-chat/view.py", "wow-chat/"),
+         "body": GOOD.replace("wow-site/view.py", "wow-site/"),
          "workspace_kind": "dir", "workspace_path": "/elsewhere/d"},
     ]
     cases.append(("shared-lane via prefix", nested,
                   lambda r: any(f["kind"] == "shared-lane" for f in r["fail"])))
 
     def with_owns(body: str, owns: str) -> str:
-        return body.replace("Owns: wow-chat/view.py, testing/fixtures/chat-intent-corpus/",
+        return body.replace("Owns: wow-site/view.py, testing/fixtures/chat-intent-corpus/",
                             f"Owns: {owns}")
 
     # The append-only ledger is shared by design: two live cards both declaring
     # it are not colliding, they are both doing what CONTRIBUTING.md requires.
     ledger_pair = [
         {"id": "t_led1", "status": "running",
-         "body": with_owns(GOOD, "CHANGELOG.md, wow-chat/view.py"),
+         "body": with_owns(GOOD, "CHANGELOG.md, wow-site/view.py"),
          "workspace_kind": "scratch", "workspace_path": ""},
         {"id": "t_led2", "status": "ready",
          "body": with_owns(GOOD, "CHANGELOG.md, wow-sync/databases/"),
@@ -427,7 +427,7 @@ def self_test() -> int:
          "body": with_owns(GOOD, "CHANGELOG.md, testing/fixtures/chat-intent-corpus/"),
          "workspace_kind": "scratch", "workspace_path": ""},
         {"id": "t_led4", "status": "ready",
-         "body": with_owns(GOOD, "wow-chat/"),
+         "body": with_owns(GOOD, "wow-site/"),
          "workspace_kind": "scratch", "workspace_path": ""},
     ]
     cases.append(("append-only ledger beside a prefix passes", ledger_by_prefix,
@@ -437,10 +437,10 @@ def self_test() -> int:
     # exact paths, never basenames.
     ledger_lookalike = [
         {"id": "t_led5", "status": "running",
-         "body": with_owns(GOOD, "wow-chat/CHANGELOG.md"),
+         "body": with_owns(GOOD, "wow-site/CHANGELOG.md"),
          "workspace_kind": "scratch", "workspace_path": ""},
         {"id": "t_led6", "status": "ready",
-         "body": with_owns(GOOD, "wow-chat/CHANGELOG.md, wow-sync/databases/"),
+         "body": with_owns(GOOD, "wow-site/CHANGELOG.md, wow-sync/databases/"),
          "workspace_kind": "scratch", "workspace_path": ""},
     ]
     cases.append(("lookalike ledger path still collides", ledger_lookalike,
@@ -467,7 +467,7 @@ def self_test() -> int:
                   lambda r: any(f["kind"] == "readonly-writes" for f in r["fail"])))
 
     unowned = [{"id": "t_no", "status": "ready",
-                "body": GOOD.replace("Owns: wow-chat/view.py, testing/fixtures/chat-intent-corpus/",
+                "body": GOOD.replace("Owns: wow-site/view.py, testing/fixtures/chat-intent-corpus/",
                                      "Owns: -"),
                 "workspace_kind": "scratch", "workspace_path": ""}]
     cases.append(("unowned-implementation", unowned,
@@ -493,7 +493,7 @@ def self_test() -> int:
             return 1
     dotted_pair = [
         {"id": "t_led7", "status": "running",
-         "body": with_owns(GOOD, "./CHANGELOG.md, wow-chat/view.py"),
+         "body": with_owns(GOOD, "./CHANGELOG.md, wow-site/view.py"),
          "workspace_kind": "scratch", "workspace_path": ""},
         {"id": "t_led8", "status": "ready",
          "body": with_owns(GOOD, "./CHANGELOG.md, wow-sync/databases/"),
@@ -514,7 +514,7 @@ def self_test() -> int:
         {"id": "t_x", "status": "running", "body": GOOD,
          "workspace_kind": "scratch", "workspace_path": ""},
         {"id": "t_y", "status": "running",
-         "body": GOOD.replace("Owns: wow-chat/view.py, testing/fixtures/chat-intent-corpus/",
+         "body": GOOD.replace("Owns: wow-site/view.py, testing/fixtures/chat-intent-corpus/",
                               "Owns: wow-sync/databases/"),
          "workspace_kind": "scratch", "workspace_path": ""},
     ]

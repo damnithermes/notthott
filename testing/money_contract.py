@@ -2,7 +2,7 @@
 """money_contract.py — every copper formatter in this tree must mean 1g = 10,000c.
 
 The tree carries one formatter per module because module boundaries forbid a
-shared import: `wow-auction`, `wow-sync` and `wow-chat` each own a copy. That is
+shared import: `wow-auction`, `wow-sync` and `wow-site` each own a copy. That is
 fine until one of them slips a unit, which is exactly what happened: a
 hand-written analysis divided copper by 100, printed silver as gold, and called
 a 30-silver play a 30-gold play (#32).
@@ -43,7 +43,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = (
     ("wow-auction/router/scripts/ah_money.py", "format_copper"),
     ("wow-auction/router/scripts/wow_blizzard_flip_scan.py", "money"),
-    ("wow-chat/view.py", "money"),
+    ("wow-site/view.py", "money"),
 )
 
 # Live-tree formatters (gitignored under wow-sync/databases). Checked when the

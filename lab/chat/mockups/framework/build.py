@@ -9,7 +9,7 @@ byte-stable: no clock, no random, no database read. The item facts are copied
 from the live `/item/19019` render; the comments and the chat history are
 mockup content, labelled as such on the page.
 
-The item icon is referenced as `/icon/<fdid>.png` — the route wow-chat serves it
+The item icon is referenced as `/icon/<fdid>.png` — the route wow-site serves it
 on. Serve this directory with a `/icon` mapping when taking screenshots; opening
 the file directly shows the alt text instead.
 """

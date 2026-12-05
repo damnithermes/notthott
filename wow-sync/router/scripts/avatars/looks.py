@@ -82,9 +82,9 @@ Run (defaults resolve the repo root and the newest build under client-tables/):
 
     python3 wow-sync/router/scripts/avatars/looks.py
 
-    --cast    wow-chat/data/comments/cast.json
+    --cast    wow-site/data/comments/cast.json
     --tables  wow-sync/databases/polestar/data/sources/client-tables/<build>/
-    --out     wow-chat/data/comments/character_looks.json
+    --out     wow-site/data/comments/character_looks.json
               The producer writes the consumer's copy beside `cast.json`, so
               `make_cast.py` reads a file in its own directory and no module
               reaches into another module's `router/`.
@@ -390,7 +390,7 @@ class Tables:
 class ItemAppearance:
     """`ItemModifiedAppearance` -> `ItemAppearance` -> `ItemDisplayInfoID`.
 
-    This is the join `wow-chat/view.py` and `client_items.AppearanceIndex`
+    This is the join `wow-site/view.py` and `client_items.AppearanceIndex`
     already use for item pages and icons. It is re-stated here as a two-dict
     read because the producer must not shell out and must not import a module
     that opens a database; the shape and the tie-break are the same: the item's
@@ -594,12 +594,12 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cast", type=Path,
-                        default=ROOT / "wow-chat/data/comments/cast.json")
+                        default=ROOT / "wow-site/data/comments/cast.json")
     parser.add_argument("--tables", type=Path, default=None,
                         help="client-table directory for one build "
                              "(default: the newest under client-tables/)")
     parser.add_argument("--out", type=Path,
-                        default=ROOT / "wow-chat/data/comments/character_looks.json",
+                        default=ROOT / "wow-site/data/comments/character_looks.json",
                         help="where the consumer's copy is written; it lives "
                              "beside cast.json so nothing has to cross modules")
     parser.add_argument("--check", action="store_true",

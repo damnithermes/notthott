@@ -37,7 +37,7 @@ quest id and a level at once, so it is ambiguous and names all three. `500g` is
 gold. A profession is matched against the recipe database's own names and its
 shorthands; a word that list does not carry is never normalised into one.
 
-Run: python3 wow-chat/ask.py --self-test
+Run: python3 wow-site/ask.py --self-test
 """
 
 from __future__ import annotations

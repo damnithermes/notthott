@@ -49,8 +49,8 @@ byte-for-byte. Nothing here is trimmed: the whole stylesheet ships, because a
 subset is a build step and a later card that reaches for a class the subset
 dropped would render unstyled in silence.
 
-It is served as `/vendor/bootstrap.min.css`, not copied into `wow-chat/static/`:
-`wow-chat/server.py` holds a closed name map (`VENDOR_STATIC`) from that URL to
+It is served as `/vendor/bootstrap.min.css`, not copied into `wow-site/static/`:
+`wow-site/server.py` holds a closed name map (`VENDOR_STATIC`) from that URL to
 this file, so the bytes the browser receives are the bytes this manifest hashes,
 and no request path reaches the filesystem. The response is `immutable` for a
 year — a version bump is a new entry and a new hash, not a new byte under the old
@@ -145,7 +145,7 @@ far behind the v0.4.4.x line. `commit` is the enforced fact.
    (a URL), `files` (path and sha256, paths relative to the repository root), and
    `python_module` when the copy is importable as a package. Add `version_file`
    when the copy states its version somewhere a reader can check.
-3. Run `python3 testing/vendor_gate.py` and `python3 testing/chat_gates.py`.
+3. Run `python3 testing/vendor_gate.py` and `python3 testing/site_gates.py`.
 
 A vendored Python package becomes importable only because its `python_module` is
 in the manifest — that is the allowlist the site's `imports` case reads.

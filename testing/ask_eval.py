@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ask_eval.py — the corpus that turns "the chat works" into a number.
 
-`wow-chat/ask.py` maps a line of text to one of three outcomes: a matched
+`wow-site/ask.py` maps a line of text to one of three outcomes: a matched
 intent and its slots, a sorted ambiguity, or the menu. Every downstream surface
 trusts that mapping, so a phrasing that silently stops resolving is a product
 regression with no other detector: the gates assert routes and documents, not
@@ -13,11 +13,11 @@ What this runs:
     the outcome ask.py must produce for it, and why. Every intent in ask.INTENTS
     needs at least one case, and all three outcomes need cases too. The runner
     enforces both rather than trusting the file. ask.INTENTS is the manifest's
-    answer rows — `testing/chat_gates.py` `ask-manifest` keeps the table and
+    answer rows — `testing/site_gates.py` `ask-manifest` keeps the table and
     `CAPABILITIES.md` identical — so covering the table is covering the shipped
     capabilities, and a new surface row (`/ask`, the door rather than an answer)
     does not demand a case of its own.
-  * The real parser, loaded from `wow-chat/ask.py`. No fixture parser, no model,
+  * The real parser, loaded from `wow-site/ask.py`. No fixture parser, no model,
     no network, no clock: the same corpus yields the same lines.
   * One line per case with the line, the expected outcome and the actual intent
     and slots; misses are spelled out. Then a count and the coverage numbers.
@@ -53,7 +53,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_DIR = ROOT / "wow-chat"
+MODULE_DIR = ROOT / "wow-site"
 CORPUS_PATH = ROOT / "testing" / "fixtures" / "chat-intent-corpus" / "cases.json"
 STATUSES = ("matched", "ambiguous", "menu")
 MENU = "menu"

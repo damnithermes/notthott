@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""chat_gates.py — the phase 0-2 gates for wow-chat (Notthott).
+"""site_gates.py — the site's own gates (Notthott).
 
 What this refuses:
 
@@ -106,7 +106,7 @@ What this refuses:
                      caps each trip on a fixture built to exceed it
   upload-no-writes   the request path contains no write call, and a tree hash of
                      wow-character/ and the module is identical across requests
-  upload-no-exec     no file under wow-chat — or the importer's reader — reaches
+  upload-no-exec     no file under wow-site — or the importer's reader — reaches
                      for eval/exec/compile/lupa; a dump is parsed as data only
   plan-page          /plan dispatches the real planner, renders the plan lines,
                      the book share, the snapshot age and the one-market caveat
@@ -118,7 +118,7 @@ What this refuses:
   plan-crash         a planner that dies with a traceback on stderr is a 503
                      page: no traceback and none of the engine's internals
   plan-readonly      the dispatch is a list with --out on the null device, the
-                     data root is unchanged across requests, and both wow-chat
+                     data root is unchanged across requests, and both wow-site
                      connections are PRAGMA query_only
   flips-page         /flips draws the margin screen: cost, both nets, the purse
                      and market caps, the age and the professions' stats
@@ -193,11 +193,11 @@ What this refuses:
                      the sidecar has none), and the stylesheet keeps the fade
                      and the sub-900px stack
   http-smoke         routes answer on a real socket, static files included
-  imports            wow-chat imports stdlib, itself, and the packages the
+  imports            wow-site imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
   unavailable        a missing read model is a 503, not a traceback
   doc-canary-count   the docs that document these two gates — the three
-                     wow-chat docs and capability_gate's own docstring — quote
+                     wow-site docs and capability_gate's own docstring — quote
                      the number their tool plants today when they quote one at
                      all, so the prose cannot age in silence when a canary is
                      added
@@ -210,9 +210,9 @@ gitignored, so without those slices a clone could only ever test a refusal.
 `--self-test` plants one defect per critical case in a throwaway copy and
 requires the case to fail. A gate that cannot be shown to fail guards nothing.
 
-Run: python3 testing/chat_gates.py            (fixture data, what CI runs)
-     python3 testing/chat_gates.py --live     (also searches the live read model)
-     python3 testing/chat_gates.py --write-golden   (deliberate golden change)
+Run: python3 testing/site_gates.py            (fixture data, what CI runs)
+     python3 testing/site_gates.py --live     (also searches the live read model)
+     python3 testing/site_gates.py --write-golden   (deliberate golden change)
 """
 from __future__ import annotations
 
@@ -238,7 +238,7 @@ from pathlib import Path
 from typing import NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_MODULE = ROOT / "wow-chat"
+DEFAULT_MODULE = ROOT / "wow-site"
 DEFAULT_FIXTURE = ROOT / "testing" / "fixtures" / "chat-read-model"
 DEFAULT_CHARACTER_FIXTURE = ROOT / "testing" / "fixtures" / "character-state"
 DEFAULT_DUMP_FIXTURE = ROOT / "testing" / "fixtures" / "dumps" / "HermesAddon-fixture.lua"
@@ -769,7 +769,7 @@ def case_commenter_provenance(ctx):
     * the modules that build or read a commenter (`comments.py`, `avatars.py`,
       the wow-sync producer) name no real-character source in code — no path
       string, no import — so the data cannot arrive by accident;
-    * no module under `wow-chat/` names the characters database path at all;
+    * no module under `wow-site/` names the characters database path at all;
     * the committed data says where every look came from: each axis and armour
       piece names a client table, and the producer's own `source` block names
       those tables and nothing else;
@@ -2508,7 +2508,7 @@ def case_upload_no_writes(ctx):
 def case_upload_no_exec(ctx):
     """A dump is data: no reader may reach for eval, an interpreter or lupa.
 
-    The worker sandbox is the test. `wow-chat` starts a process only to dispatch
+    The worker sandbox is the test. `wow-site` starts a process only to dispatch
     a neighbour's documented CLI, never to interpret a dump: `server.py` runs the
     auction plan engine, `leveling.py` runs the `wow-leveling` CLIs the site is
     built for, and `clientdata.py` runs the `wow-sync` item resolver, all as
@@ -2640,11 +2640,11 @@ def case_plan_page(ctx):
     _, again = _plan_response(ctx)
     if again != text:
         _fail("plan-page", "a byte-identical second render", "the page changed")
-    # The plan needs the auction cache, never either wow-chat database.
+    # The plan needs the auction cache, never either wow-site database.
     missing = ctx.fixture / "no-such-read-model.db"
     status, trade = _plan_response(ctx, read_db=missing)
     if status != 200:
-        _fail("plan-page", "200 with neither wow-chat database",
+        _fail("plan-page", "200 with neither wow-site database",
               f"{status} {trade[:300]}")
     if missing.exists():
         _fail("plan-page", "a missing database stays missing",
@@ -2869,12 +2869,12 @@ def case_flips_page(ctx):
     _, again = _screen_response(ctx, "/flips", plan_fixture.visitor_query())
     if again != text:
         _fail("flips-page", "a byte-identical second render", "the page changed")
-    # The screen reads the auction cache, never either wow-chat database.
+    # The screen reads the auction cache, never either wow-site database.
     missing = ctx.fixture / "no-such-read-model.db"
     status, trade = _screen_response(ctx, "/flips", plan_fixture.visitor_query(),
                                      read_db=missing)
     if status != 200:
-        _fail("flips-page", "200 with neither wow-chat database",
+        _fail("flips-page", "200 with neither wow-site database",
               f"{status} {trade[:300]}")
     if missing.exists():
         _fail("flips-page", "a missing database stays missing",
@@ -2928,7 +2928,7 @@ def case_flip_scan_page(ctx):
     missing = ctx.fixture / "no-such-read-model.db"
     status, trade = _screen_response(ctx, "/flip-scan", read_db=missing)
     if status != 200:
-        _fail("flip-scan-page", "200 with neither wow-chat database",
+        _fail("flip-scan-page", "200 with neither wow-site database",
               f"{status} {trade[:300]}")
 
 
@@ -4872,7 +4872,7 @@ def case_ask_missing(ctx):
 
 # The install page is the one answer that is a copy of another module's
 # document: the addon's README owns the procedure, and `portability.py` forbids
-# `wow-chat` reading a neighbour's `router/` on a request. So the words are
+# `wow-site` reading a neighbour's `router/` on a request. So the words are
 # duplicated in `view.py` deliberately, and this case is what keeps the copy
 # honest — every fact below has to be on the page and in the README, and the
 # steps have to appear in the README's order.
@@ -5443,7 +5443,7 @@ def case_chat_media(ctx):
     static = ("style.css", "tooltip.css", "tooltip.js", "chat.js")
     script = ctx.module_dir / "static" / "chat.js"
     if not script.is_file():
-        _fail("chat-media", "wow-chat/static/chat.js", "missing")
+        _fail("chat-media", "wow-site/static/chat.js", "missing")
     if re.search(r"https?://", script.read_text(encoding="utf-8")):
         _fail("chat-media", "the column's script names no remote host",
               "a URL is in chat.js")
@@ -5607,13 +5607,13 @@ CANARY_LABELS = (
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
 # scope: an entry records what shipped at a version, so its numbers are history
 # and must not be rewritten — addon_release also plants a different count for
-# its own self-test. The wow-chat docs currently quote no chat count (#52
+# its own self-test. The wow-site docs currently quote no chat count (#52
 # dropped it), so the chat half of this case is dormant until a number returns;
 # the capability lines still quote one, and the self-test's own canary proves
 # this case fails when a quoted number goes stale.
 DOC_CANARY_FILES = ("README.md", "MODULE.md", "AGENTS.md")
 DOC_CANARY_TOOLS = {
-    "testing/chat_gates.py": "chat_gates",
+    "testing/site_gates.py": "site_gates",
     "testing/capability_gate.py": "capability_gate",
 }
 NUMBER_WORDS: dict[str, int] = dict(zip(
@@ -5665,7 +5665,7 @@ def case_doc_canary_count(ctx):
     the module's own tool, so splitting the count onto its own line does not
     hide it.
     """
-    counts = {"chat_gates": len(CANARY_LABELS),
+    counts = {"site_gates": len(CANARY_LABELS),
               "capability_gate": _capability_canary_count()}
     paths = [ctx.module_dir / name for name in DOC_CANARY_FILES]
     paths.append(ROOT / "testing" / "capability_gate.py")
@@ -5677,7 +5677,7 @@ def case_doc_canary_count(ctx):
             violations.append(f"{_display(path)}: {error}")
             continue
         file_tool = ("capability_gate" if path.name == "capability_gate.py"
-                     else "chat_gates")
+                     else "site_gates")
         named_earlier = None
         for lineno, line in enumerate(text.splitlines(), 1):
             named = next((name for marker, name in DOC_CANARY_TOOLS.items()
@@ -6199,7 +6199,7 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-norefusal"
         shutil.copytree(module_dir, module_copy)
         # The copy needs the wow-leveling CLIs beside it: leveling.py resolves
-        # them from the checkout that ships wow-chat, and the canaries run them.
+        # them from the checkout that ships wow-site, and the canaries run them.
         (module_copy / "wow-leveling").symlink_to(ROOT / "wow-leveling",
                                                   target_is_directory=True)
         _plant(module_copy, "view.py",
@@ -6359,12 +6359,12 @@ def self_test(module_dir, fixture, character_fixture=None):
         # 26. Treat an unreadable client table as "the client has no row": the
         #     page would then say the install cannot answer for an item when
         #     the truth is that this host cannot read the install. The copy
-        #     keeps the checkout's shape — `wow-chat` beside `wow-sync` —
+        #     keeps the checkout's shape — `wow-site` beside `wow-sync` —
         #     because clientdata.py reaches its neighbour through its own parent
         #     directory, not through the module dir the other canaries scan.
         repo_copy = tmp / "repo-noclientrefusal"
         repo_copy.mkdir()
-        module_copy = repo_copy / "wow-chat"
+        module_copy = repo_copy / "wow-site"
         shutil.copytree(module_dir, module_copy)
         (repo_copy / "wow-sync").symlink_to(ROOT / "wow-sync",
                                             target_is_directory=True)
@@ -6450,7 +6450,7 @@ def self_test(module_dir, fixture, character_fixture=None):
         # the characters database in a commenter module's code and requires the
         # case to name it.
         provenance = tmp / "repo-provenance"
-        module_copy = provenance / "wow-chat"
+        module_copy = provenance / "wow-site"
         shutil.copytree(module_dir, module_copy)
         producer = provenance / "wow-sync" / "router" / "scripts" / "avatars"
         producer.mkdir(parents=True)

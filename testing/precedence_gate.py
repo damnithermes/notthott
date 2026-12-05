@@ -33,7 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = "docs/data-precedence.md"
-VIEW = "wow-chat/view.py"
+VIEW = "wow-site/view.py"
 
 TIERS = ("client", "snapshot", "server", "kb", "computed", "void")
 # `snapshot` is tier 1's dated sub-rank: a client-cache export one build earlier.

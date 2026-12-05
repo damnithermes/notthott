@@ -13,11 +13,11 @@ Why this is safe to run on a stranger's file:
 * every bound is enforced while reading and named when it trips
   (`MAX_UPLOAD_BYTES`, `LIMITS`, `MAX_CHARACTERS`);
 * every failure is a `Refusal` with a code from `lua.CODES`, rendered as a page.
-  A traceback would mean a bug here, and `testing/chat_gates.py` fails on one.
+  A traceback would mean a bug here, and `testing/site_gates.py` fails on one.
 
 The format belongs to the addon (`DUMP-FORMAT.md`); this reader is an
 independent conforming implementation, which is what the module boundary asks
-for: `wow-chat` never reaches into `wow-sync/router/`.
+for: `wow-site` never reaches into `wow-sync/router/`.
 """
 from __future__ import annotations
 

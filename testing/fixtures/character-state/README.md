@@ -1,6 +1,6 @@
 # character-state fixture
 
-`testing/chat_gates.py` runs the character page against these three folders. The
+`testing/site_gates.py` runs the character page against these three folders. The
 live `wow-character/` tree is real operator state — imported, mutable and not a
 test input — so the gate uses a committed stand-in shaped by
 `wow-character/STATE-CONTRACT.md`, not by what one character happens to carry.

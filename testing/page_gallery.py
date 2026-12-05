@@ -4,7 +4,7 @@
     python3 testing/serve.py                  # terminal one
     python3 testing/page_gallery.py           # terminal two, then open the URL
 
-The page is built from `wow-chat/CAPABILITIES.md` through
+The page is built from `wow-site/CAPABILITIES.md` through
 `testing/capability_gate.py`'s own parser and probe table. There is no second
 route list here: a row the manifest does not carry cannot appear, and a row it
 carries cannot be dropped.
@@ -36,7 +36,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTING = ROOT / "testing"
-MANIFEST = ROOT / "wow-chat" / "CAPABILITIES.md"
+MANIFEST = ROOT / "wow-site" / "CAPABILITIES.md"
 DEFAULT_OUT = ROOT / "lab" / "chat" / "gallery" / "out" / "index.html"
 DEFAULT_BASE = "http://127.0.0.1:8765"
 
@@ -109,8 +109,8 @@ def host_slug(gate_slug, notes):
     still the gate's answer.
     """
     try:
-        if str(ROOT / "wow-chat") not in sys.path:
-            sys.path.insert(0, str(ROOT / "wow-chat"))
+        if str(ROOT / "wow-site") not in sys.path:
+            sys.path.insert(0, str(ROOT / "wow-site"))
         import character  # noqa: E402
         root = character.default_root()
         if root.is_dir() and (root / gate_slug).is_dir():
@@ -298,7 +298,7 @@ def render_html(document):
 
 # ---------------------------------------------------------------- self-test
 
-PLANTED = ("| a planted surface | wow-chat | — | `item-page` | "
+PLANTED = ("| a planted surface | wow-site | — | `item-page` | "
            "`/planted/{bogus}` | shipped |")
 
 

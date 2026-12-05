@@ -1,5 +1,5 @@
 {
-  "about": "The queries a player types at the search box, and the hit the ranking must put first. Run with testing/search_eval.py against testing/fixtures/chat-read-model/read.db. Each case names the tier of wow-chat/search.py that should win: exact match, then prefix, then length, then name, then id. A pure-ASCII number of MIN_TERM characters or more is tried as an id first, per kind: an id hit is an exact identity match and leads its own list. `rule` is a closed vocabulary (search_eval.RULES); a case may not invent its own justification.",
+  "about": "The queries a player types at the search box, and the hit the ranking must put first. Run with testing/search_eval.py against testing/fixtures/chat-read-model/read.db. Each case names the tier of wow-site/search.py that should win: exact match, then prefix, then length, then name, then id. A pure-ASCII number of MIN_TERM characters or more is tried as an id first, per kind: an id hit is an exact identity match and leads its own list. `rule` is a closed vocabulary (search_eval.RULES); a case may not invent its own justification.",
   "fixture": "testing/fixtures/chat-read-model/read.db",
   "cases": [
     {

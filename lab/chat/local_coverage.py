@@ -29,7 +29,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-MODULE = ROOT / "wow-chat"
+MODULE = ROOT / "wow-site"
 DB = ROOT / "wow-sync" / "databases"
 READ_DB = DB / "recipes" / "wow-forever-db" / "wow_read.db"
 GAME_DB = DB / "recipes" / "wow-forever-db" / "wow_forever.db"

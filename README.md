@@ -22,7 +22,7 @@ question is a menu, never a paragraph.
 **Not yet.** Leveling plans, auction purse plans, per-craft margins and flip
 scans run as scripts but are not pages. A capability is shipped when a visitor's
 route returns it, not when a CLI can answer it locally.
-[`wow-chat/CAPABILITIES.md`](wow-chat/CAPABILITIES.md) is the manifest of what a
+[`wow-site/CAPABILITIES.md`](wow-site/CAPABILITIES.md) is the manifest of what a
 visit can reach; `testing/capability_gate.py` fails CI when a row drifts from
 what the routes actually answer.
 
@@ -52,7 +52,7 @@ recipes and its tests.
 
 | Module | Owns |
 |---|---|
-| `wow-chat/` | **the site** — search, item pages, character pages, the dump upload. Stdlib HTTP and SQLite FTS5: no install step; a third-party copy is allowed only through `vendor/` |
+| `wow-site/` | **the site** — search, item pages, character pages, the dump upload. Stdlib HTTP and SQLite FTS5: no install step; a third-party copy is allowed only through `vendor/` |
 | `wow-timeline/` | the patch ledger: per-build change records diffed from client exports, and the timeline document the site draws |
 | `wow-sync/` | importing character state from a dump or the armory, building the read model, and the data-refresh recipes |
 | `wow-character/` | the state folders and `STATE-CONTRACT.md`, the interface every consumer reads |
@@ -72,7 +72,7 @@ attribution is in the `NOTICE` beside it.
 ## Run it
 
 ```bash
-python3 wow-chat/server.py --port 8765
+python3 wow-site/server.py --port 8765
 # http://127.0.0.1:8765/search?q=thunderfury
 # example character page: http://127.0.0.1:8765/character/douglas-falcon
 ```
@@ -116,7 +116,7 @@ because a gate that cannot be shown to fail guards nothing.
   local sibling module and requires only the dependency to be named.
 - `testing/capability_gate.py` — every capability a visit can reach resolves to a
   schema id and a route that answers with it.
-- `testing/chat_gates.py` — the site's contract: pages, search order, escaping,
+- `testing/site_gates.py` — the site's contract: pages, search order, escaping,
   the upload's caps and refusal codes, and a byte-compared golden item page.
 - `testing/design_gate.py` — the design system's tables are true: every
   documented `--bs-` name exists in the pinned release, every documented colour

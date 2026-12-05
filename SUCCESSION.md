@@ -12,7 +12,7 @@ is not the maintainer.
 | Source, history | `github.com/damnithermes/notthott-dev` | **Private**, invite-only. Every commit up to the split, including the client tables and the Forever dumps the public tree does not carry. A fork of the public repo cannot clone it; access is a request to the maintainer. |
 | Domain | `notthott.bot` | Namecheap. Expires 2027-12-03. Transfer-locked until about 2027-02-01. Nameservers still Namecheap's, not Cloudflare. |
 | DNS and TLS | Cloudflare DNS → DDNS name → NPM `:443` → app port | Plan recorded in `lab/chat/DESIGN.md`. Only the app port is public-facing. |
-| Host | The maintainer's machine | `python3 wow-chat/server.py --port 8765`. No container, no cloud dependency. |
+| Host | The maintainer's machine | `python3 wow-site/server.py --port 8765`. No container, no cloud dependency. |
 | Read model | `wow-sync/databases/recipes/wow-forever-db/wow_read.db` | Rebuilt, not hand-edited. Build recipe in `wow-sync/`. |
 | Market cache | `wow-sync/databases/recipes/wow-forever-db/ah_cache.db` | Rebuilt from the AH sync; never the source of truth. |
 | Addon | `wow-character/router/hermes-addon/dist` | GPL-3.0-or-later upstream; `NOTICE` carries the attribution. Built by `testing/addon_release.py`. |
@@ -104,13 +104,13 @@ grants it.
 
 ```bash
 git clone https://github.com/damnithermes/notthott && cd notthott
-python3 wow-chat/server.py --port 8765          # search, item pages, characters
+python3 wow-site/server.py --port 8765          # search, item pages, characters
 python3 testing/docs_gate.py                     # the written rules still hold
 python3 testing/portability.py                   # no home paths, no router reaches
-python3 testing/chat_gates.py                    # the site's own contract
+python3 testing/site_gates.py                    # the site's own contract
 ```
 
-The read model is rebuilt from `wow-sync/`; nothing under `wow-chat/` writes.
+The read model is rebuilt from `wow-sync/`; nothing under `wow-site/` writes.
 
 ## If the maintainer stops
 

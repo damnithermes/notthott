@@ -69,7 +69,7 @@ project. The second is an annuity.
 
 ## What Bootstrap costs, named plainly
 
-- **Every renderer's markup.** `wow-chat/render/html.py` is 746 lines of block
+- **Every renderer's markup.** `wow-site/render/html.py` is 746 lines of block
   renderers, and each component it draws gets Bootstrap's classes: card, table,
   form, button, nav. That is a one-off rewrite per component, and the components
   are listed in `docs/design-system.md` §4 — nine of them, not "the site".

@@ -45,9 +45,9 @@ from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CHAT = str(ROOT / "wow-chat")
-if CHAT not in sys.path:
-    sys.path.insert(0, CHAT)
+SITE = str(ROOT / "wow-site")
+if SITE not in sys.path:
+    sys.path.insert(0, SITE)
 
 import clientdata  # noqa: E402
 import server  # noqa: E402
@@ -388,7 +388,7 @@ def check_forwarded():
 
 def self_test():
     """Plant each defect, expect the matching check to go red."""
-    import chat_gates  # noqa: F401  (proves the fixture paths import cleanly)
+    import site_gates  # noqa: F401  (proves the fixture paths import cleanly)
     plants = []
 
     def plant(name, mutate, undo, check):

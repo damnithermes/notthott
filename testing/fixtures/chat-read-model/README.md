@@ -1,7 +1,7 @@
 # chat-read-model fixture
 
 The live read model (`wow-sync/databases/recipes/wow-forever-db/wow_read.db`)
-and its source database are gitignored, so `testing/chat_gates.py` runs on this
+and its source database are gitignored, so `testing/site_gates.py` runs on this
 committed pair:
 
 - `read.db` — both shapes in one file: the read model (`r_items`, `r_quests`,
@@ -16,7 +16,7 @@ committed pair:
   minutes after the snapshot stamp, which is what makes the age on the page a
   constant. A diff means the plan page (or the planner's document) changed.
 - The screens beyond the plan (`/flips`, `/flip-scan`, `/vendor-watch`) use the
-  same materialised market, plus two rows `chat_gates.py` plants in the snapshot
+  same materialised market, plus two rows `site_gates.py` plants in the snapshot
   (a dislocation and a vendor item) and the dated vendor-price file
   `auction_plan_fixture.py` writes into the data root. They have no golden page:
   their cases assert content and the refusal paths, not bytes.
@@ -33,8 +33,8 @@ one row for each source kind (`drop`, `vendor`, `quest`, `object`, `container`,
 
 ```bash
 python3 testing/fixtures/chat-read-model/build.py
-python3 testing/chat_gates.py --write-golden
-python3 testing/chat_gates.py
+python3 testing/site_gates.py --write-golden
+python3 testing/site_gates.py
 ```
 
 Changing the fixture or the golden is a gate change: it needs a PR, and the

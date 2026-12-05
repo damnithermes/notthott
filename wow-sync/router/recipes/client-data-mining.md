@@ -104,7 +104,7 @@ read and how many rows the encrypted chunks hid; each character entry carries
 `gear: {items, named_by_dump, named_by_client, unresolved}`.
 
 Any other module reads the same table through the documented CLI, never by
-importing this one (`wow-chat/clientdata.py` is the worked example, and
+importing this one (`wow-site/clientdata.py` is the worked example, and
 `testing/portability.py` exempts a dispatcher that runs a neighbour's CLI and
 opens nothing):
 
