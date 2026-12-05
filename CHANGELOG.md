@@ -1009,6 +1009,19 @@ reputation table (a state-contract change).
 
 ### Fixed
 
+- **`ask_eval`'s dependency canary is green again, and the gate runs in CI.**
+  The import check called any non-stdlib root a dependency, so `ask.py`'s
+  sibling `slots` module kept `--self-test` red since #75 — a canary that always
+  fails has stopped testing anything. A root now resolves against `wow-chat/`
+  before it counts: a `slots.py` (or a package directory) beside `ask.py` is
+  local code, while a module that exists nowhere is a dependency.
+  `FORBIDDEN_IMPORTS` stays its own check, because a clock, a network module and
+  a random source are stdlib and the location rule would wave them through.
+  `--self-test` now plants `slots`, `requests` and `random` in a throwaway tree
+  and requires `requests` and `random` to be the only names reported, so a check
+  that stops biting fails the test that guards it. The pipeline runs the
+  self-test and the live corpus with `--strict`, and `README.md`'s gate list has
+  the row.
 - **The precedence matrix now covers the spell and set pages, and the gate scans
   them.** `docs/data-precedence.md` gains `spell.name` (the one spell field the
   client export names), `spell.description`, its level band, duration, cooldown,

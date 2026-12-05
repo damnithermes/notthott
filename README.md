@@ -111,6 +111,9 @@ figure that spans economies.
 Each gate plants defects in a throwaway tree and fails unless they turn it red,
 because a gate that cannot be shown to fail guards nothing.
 
+- `testing/ask_eval.py` — every phrasing the intent corpus carries still reaches
+  the capability it names; `--self-test` plants a third-party import beside a
+  local sibling module and requires only the dependency to be named.
 - `testing/capability_gate.py` — every capability a visit can reach resolves to a
   schema id and a route that answers with it.
 - `testing/chat_gates.py` — the site's contract: pages, search order, escaping,

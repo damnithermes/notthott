@@ -34,8 +34,9 @@ case misses, the line says what the player expected and what the parser
 returned, and the case stays until either the parser or the expectation is
 argued down.
 
-`--self-test` corrupts every expectation and the coverage check, and requires
-each planted defect to be caught, so a comparison that cannot fail is visible.
+`--self-test` corrupts every expectation and the coverage check, plants a
+third-party import and a random source in a throwaway tree, and requires each
+planted defect to be caught, so a comparison that cannot fail is visible.
 
 Run: python3 testing/ask_eval.py
      python3 testing/ask_eval.py --strict
@@ -48,6 +49,7 @@ import importlib.util
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -258,19 +260,35 @@ def summarise(cases, misses, blind, covered, ask):
               "the parser says what it heard.")
 
 
-def source_imports():
-    """Modules this runner imports outside the standard library. `ask.py` is
-    loaded by path; its own self-test proves it imports no clock or network."""
+def source_imports(module_dir=None, paths=None):
+    """Imports this runner and `ask.py` make that are neither standard library
+    nor a module living beside `ask.py`.
+
+    `ask.py` loads its sibling `slots` from the module directory, so a root that
+    resolves to `<module_dir>/<root>.py` or `<module_dir>/<root>/__init__.py` is
+    local code, not a dependency — the rule is about where the module lives, not
+    a list of names to allowlist. A root that exists nowhere is a dependency.
+    `FORBIDDEN_IMPORTS` is checked separately: those are stdlib, so the location
+    rule above would wave them through, and a clock, a network module or a
+    random source is exactly what this corpus may not have."""
+    module_dir = Path(module_dir if module_dir is not None else MODULE_DIR)
+    if paths is None:
+        paths = (Path(__file__), module_dir / "ask.py")
     stdlib = set(sys.stdlib_module_names)
     found = set()
-    for path in (Path(__file__), MODULE_DIR / "ask.py"):
+    for path in paths:
+        path = Path(path)
         text = path.read_text(encoding="utf-8")
         for name in re.findall(r"^\s*(?:from|import)\s+([A-Za-z_][\w.]*)",
                                text, re.MULTILINE):
             root = name.split(".")[0]
-            if root not in stdlib and root != "__future__":
-                found.add(f"{path.name} imports {root}")
-    for path in (Path(__file__), MODULE_DIR / "ask.py"):
+            if root in stdlib or root == "__future__":
+                continue
+            if _is_local_module(module_dir, root):
+                continue
+            found.add(f"{path.name} imports {root}")
+    for path in paths:
+        path = Path(path)
         text = path.read_text(encoding="utf-8")
         for name in FORBIDDEN_IMPORTS:
             if re.search(rf"^\s*(?:from|import)\s+{name}\b", text, re.MULTILINE):
@@ -278,7 +296,14 @@ def source_imports():
     return sorted(found)
 
 
-def self_test(ask, cases):
+def _is_local_module(module_dir, root):
+    """True when `root` is a module or package in the directory `ask.py` lives
+    in: the import is local code loaded by path, not a third-party package."""
+    return ((module_dir / f"{root}.py").is_file()
+            or (module_dir / root / "__init__.py").is_file())
+
+
+def self_test(ask, cases, module_dir=MODULE_DIR):
     """Every expectation, corrupted, must miss; the coverage check must bite."""
     print(f"self-test: {len(cases)} corrupted expectations must each miss\n")
     failures = 0
@@ -330,12 +355,34 @@ def self_test(ask, cases):
         failures += 1
         print("MISSED  unknown-intent canary: a case naming 'serch' loaded")
 
-    # Canary: a comparison that ignores slots must be impossible to pass.
-    if source_imports():
+    # Canary: the dependency rule must bite where it claims to. Plant a tree
+    # where `slots` is a sibling file (local code) and `requests` exists
+    # nowhere, alongside a forbidden stdlib clock. Only the last two may be
+    # named; a check that passes this tree has stopped seeing dependencies.
+    with tempfile.TemporaryDirectory() as temp:
+        tree = Path(temp)
+        (tree / "slots.py").write_text("VALUE = 1\n", encoding="utf-8")
+        (tree / "ask.py").write_text(
+            "import slots\nimport requests\nfrom random import choice\n",
+            encoding="utf-8")
+        planted = source_imports(tree, paths=(tree / "ask.py",))
+        expected = ["ask.py imports random", "ask.py imports requests"]
+        if planted == expected:
+            print("caught  dependency canary: sibling module passed, "
+                  "a missing package and a random source named")
+        else:
+            failures += 1
+            print(f"MISSED  dependency canary: planted requests and random, "
+                  f"check said {planted or 'nothing'}")
+
+    # The live tree: this runner and ask.py import stdlib and local modules only.
+    live = source_imports(module_dir)
+    if live:
         failures += 1
-        print("MISSED  dependency check: " + "; ".join(source_imports()))
+        print("MISSED  dependency check: " + "; ".join(live))
     else:
-        print("caught  dependency check: stdlib only, no clock, no network, no randomness")
+        print("caught  dependency check: stdlib and sibling modules only, "
+              "no clock, no network, no randomness")
 
     if failures:
         print(f"\nFAIL - {failures} planted defect(s) survived the harness")
@@ -365,7 +412,7 @@ def main(argv=None):
         return 2
 
     if args.self_test:
-        return self_test(ask, cases)
+        return self_test(ask, cases, args.module)
 
     print(f'intent corpus {_relative(Path(args.corpus))}: {len(cases)} cases')
     print(f'parser {_relative(Path(args.module) / "ask.py")}\n')
