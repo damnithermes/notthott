@@ -1,0 +1,20 @@
+# The hourly census (testing/census.py) reads this file, and nothing else that
+# is not in the tree. LAN only: the census is an operator tool, never pointed at
+# a public host.
+url = "http://127.0.0.1:8080"
+
+# The tracker of record. The public repository, because that is where a defect
+# has to be visible to the person who can fix it.
+repo = "damnithermes/notthott"
+
+# Where the capped fix cards are filed, and who owns them.
+board = "notthott"
+assignee = "default"
+
+# Owner decision: at most three new cards per day, counted across runs. The
+# issue is always filed; over the cap the issue gets "card cap reached".
+card_cap = 3
+card_priority = 2
+
+# Seconds one HTTP request may take before the site counts as unreachable.
+timeout = 10

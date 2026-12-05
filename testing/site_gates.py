@@ -89,11 +89,18 @@ What this refuses:
                      carry none, and the hover fragment carries the availability
                      chip and no source line
   availability-badge the item card answers where it can be got before the click:
-                     vendor and drop counts (868), quest only (19019), no known
-                     source (11726), a synthesized world-drop aggregate named as
+                     vendor and drop counts (868), quest only (19019), an empty
+                     index (11726), a synthesized world-drop aggregate named as
                      an aggregate, a duplicate source counted once, the drop
                      rate worded "up to" and attributed to the server table,
                      and the same chip in the hover card
+  availability-honesty a page never says "no known source": the chip on an item
+                     with zero `item_sources` rows reads the pinned sentence
+                     ("source not recorded in this build"), the renderer holds
+                     the same sentence once, the old string appears nowhere on
+                     the page or its hover card, the page never carries both it
+                     and "Source is unverified", and an aggregate-only item
+                     keeps its own chip and notice unchanged
   receipt-line       the footer receipt is the committed projection, not a
                      hand-written mapping: receipts.py --check matches both
                      tables, every shipped page's receipt carries its entry
@@ -314,6 +321,9 @@ ORDERING_ITEM = 4242
 # builder loses. Its rows live in the read model's overlay, from a pinned
 # dataset, so they are drawn only when the overlay is read.
 QUEST_ONLY_ITEM = 20028
+# The fixture item with zero `item_sources` rows and no overlay row: the shape
+# 11,690 live item pages had, where the chip used to call the item sourceless.
+ZERO_ROW_ITEM = 11726
 # The provenance the fixture overlay rows carry: the page must print it, and a
 # row whose provenance could not be printed would not be in the table at all.
 OVERLAY_SHA256 = hashlib.sha256(b"chat fixture item_source").hexdigest()
@@ -6900,6 +6910,7 @@ CANARY_LABELS = (
     "thanks-copy canary",
     "source-chips canary",
     "availability-badge canary",
+    "availability-honesty canary",
     "receipt-line canary",
     "timeline-page canary",
     "timeline-token-wrap canary",
@@ -7176,10 +7187,11 @@ def case_availability_badge(ctx):
     """The item card answers "where can I get this?" before the click.
 
     The four answers the card promises are each a real fixture row: a vendor and
-    drops (868), a quest-only reward (19019), and no recorded source (11726).
+    drops (868), a quest-only reward (19019), and an empty index (11726).
     A drop rate is the server table's number and says "up to", never "measured";
     the synthesized world-drop aggregate is not counted as an NPC, and a
-    missing row says the source is not recorded, never "unobtainable".
+    missing row names the source, never "unobtainable". The wording is
+    `absence.SOURCE_UNRECORDED`, so this case reads it instead of restating it.
     """
     attrs, text = _badge(ctx, GOLDEN_ITEM)
     if "vendor · 2 sellers" not in text:
@@ -7193,9 +7205,9 @@ def case_availability_badge(ctx):
     _, quest_only = _badge(ctx, 19019)
     if quest_only != "quest only":
         _fail("availability-badge", "quest only", quest_only)
-    _, none = _badge(ctx, 11726)
-    if none != "not recorded in this build":
-        _fail("availability-badge", "not recorded in this build", none)
+    _, none = _badge(ctx, ZERO_ROW_ITEM)
+    if none != ctx.view.absence.SOURCE_UNRECORDED:
+        _fail("availability-badge", ctx.view.absence.SOURCE_UNRECORDED, none)
     # A synthesized aggregate is one row standing in for sources nobody named,
     # so it is said as an aggregate and never counted as a creature.
     aggregate = ctx.view._availability([{"kind": "drop", "source_id": 0,
@@ -7203,8 +7215,8 @@ def case_availability_badge(ctx):
     if "aggregate only" not in aggregate["text"]:
         _fail("availability-badge", "the aggregate named as an aggregate",
               aggregate["text"])
-    if ctx.view._availability([])["text"] != "not recorded in this build":
-        _fail("availability-badge", "no rows reads as not recorded",
+    if ctx.view._availability([])["text"] != ctx.view.absence.SOURCE_UNRECORDED:
+        _fail("availability-badge", "no rows names the source as unrecorded",
               ctx.view._availability([])["text"])
     # One NPC listed twice is one seller, not two.
     duplicate = ctx.view._availability([
@@ -7217,6 +7229,129 @@ def case_availability_badge(ctx):
     status, tip = _page(ctx, f"/item/{GOLDEN_ITEM}/tooltip")
     if status != 200 or "vendor · 2 sellers" not in tip:
         _fail("availability-badge", "the badge in the hover card", str(status))
+
+
+# The sentence the gate expects on its own side. A gate that read the
+# renderer's constant and compared it to itself would pass through any reworded
+# chip, so the literal lives here once and is compared to
+# `absence.SOURCE_UNRECORDED` below; the renderer holds the other copy, and
+# neither can drift alone.
+PINNED_INDEX_EMPTY = "source not recorded in this build"
+OLD_INDEX_EMPTY = "no known source"
+UNVERIFIED_NOTICE = "Source is unverified"
+AGGREGATE_CHIP = "world drop · aggregate only, no per-source row"
+
+
+def _sources_fixture(ctx, destination, item_id, rows=()):
+    """A fixture copy whose source tables hold exactly `rows` for `item_id`.
+
+    Both tables are cleared, because the page merges the KB's `item_sources`
+    with the read model's overlay: emptying one would leave the other drawn and
+    the case would answer on the fixture's overlay instead of on the chip.
+    """
+    fixture = Path(destination)
+    shutil.copytree(ctx.fixture, fixture)
+    conn = sqlite3.connect(str(fixture / "read.db"))
+    try:
+        for table in ("item_sources", "item_source_overlay"):
+            try:
+                conn.execute(f"DELETE FROM {table} WHERE item_id = ?", (item_id,))
+            except sqlite3.Error:
+                pass
+        for row in rows:
+            conn.execute(
+                "INSERT INTO item_sources (item_id, kind, source_id, name, chance) "
+                "VALUES (?, ?, ?, ?, ?)", (item_id, *row))
+        conn.commit()
+    finally:
+        conn.close()
+    return fixture / "read.db"
+
+
+def _one_verdict(case, page, where):
+    """One source verdict per page: the empty index or unverified, never both."""
+    if OLD_INDEX_EMPTY in page and UNVERIFIED_NOTICE in page:
+        _fail(case, f"one source verdict on {where}, not two", page[:600])
+
+
+def case_availability_honesty(ctx):
+    """A page never claims the world knows of no source for an item.
+
+    Zero rows in `item_sources` is a fact about this index: the KB's builder
+    discards every quest-only loot row, and the aggregate row often stands in
+    for sources nobody named. So the chip names the source and says it is not
+    recorded, the page's own unverified notice carries the rest, and the old
+    phrase — which contradicted that notice beside it on 11,690 pages — appears
+    nowhere. The aggregate-only item keeps the chip and the notice it had.
+    """
+    if getattr(ctx.view.absence, "SOURCE_UNRECORDED", None) != PINNED_INDEX_EMPTY:
+        _fail("availability-honesty",
+              f"the renderer's one constant to read {PINNED_INDEX_EMPTY!r}",
+              repr(getattr(ctx.view.absence, "SOURCE_UNRECORDED", None)))
+    with tempfile.TemporaryDirectory(prefix="chat-gates-availability-") as tmp:
+        tmp = Path(tmp)
+        # 1. Zero rows: the chip names the source, and the old phrase is gone
+        #    from the page and the hover card, not merely from the chip.
+        zero = _sources_fixture(ctx, tmp / "zero", ZERO_ROW_ITEM)
+        status, _content_type, body, _response = ctx.server.respond(
+            f"/item/{ZERO_ROW_ITEM}", {}, zero, zero)
+        if status != 200:
+            _fail("availability-honesty", "200 for the zero-row item",
+                  str(status))
+        page = body.decode("utf-8")
+        chip = AVAILABILITY.search(page)
+        if chip is None:
+            _fail("availability-honesty", "a chip on the zero-row item",
+                  "the page drew no chip")
+        if chip.group(2) != PINNED_INDEX_EMPTY:
+            _fail("availability-honesty",
+                  f"the chip to read {PINNED_INDEX_EMPTY!r}", chip.group(2))
+        if OLD_INDEX_EMPTY in page:
+            _fail("availability-honesty",
+                  f"no {OLD_INDEX_EMPTY!r} anywhere on the page", page[:600])
+        # The notice is the correct half and is not the thing this card changes:
+        # the chip must not have been fixed by deleting it.
+        if UNVERIFIED_NOTICE not in page or "item_sources" not in page:
+            _fail("availability-honesty",
+                  "the page's own unverified notice naming the index",
+                  page[:600])
+        _one_verdict("availability-honesty", page, "the zero-row item page")
+        status, _content_type, body, _response = ctx.server.respond(
+            f"/item/{ZERO_ROW_ITEM}/tooltip", {}, zero, zero)
+        tip = body.decode("utf-8")
+        if status != 200 or PINNED_INDEX_EMPTY not in tip:
+            _fail("availability-honesty",
+                  "the source-unrecorded chip in the hover card", str(status))
+        if OLD_INDEX_EMPTY in tip:
+            _fail("availability-honesty",
+                  f"no {OLD_INDEX_EMPTY!r} in the hover card", tip[:600])
+
+        # 2. Aggregate only: one synthesized row, no per-source row. That chip
+        #    already told the truth and must survive this change untouched.
+        aggregate = _sources_fixture(
+            ctx, tmp / "aggregate", ZERO_ROW_ITEM,
+            rows=[("drop", 0, "World drop", 0.0012)])
+        status, _content_type, body, _response = ctx.server.respond(
+            f"/item/{ZERO_ROW_ITEM}", {}, aggregate, aggregate)
+        if status != 200:
+            _fail("availability-honesty", "200 for the aggregate-only item",
+                  str(status))
+        page = body.decode("utf-8")
+        chip = AVAILABILITY.search(page)
+        if chip is None or chip.group(2) != AGGREGATE_CHIP:
+            _fail("availability-honesty", f"the chip to read {AGGREGATE_CHIP!r}",
+                  chip.group(2) if chip else "the page drew no chip")
+        if "synthesized aggregate" not in page:
+            _fail("availability-honesty", "the aggregate notice unchanged",
+                  page[:600])
+        if UNVERIFIED_NOTICE in page:
+            _fail("availability-honesty",
+                  "the aggregate item to keep its own notice, not the zero-row one",
+                  page[:600])
+        if OLD_INDEX_EMPTY in page:
+            _fail("availability-honesty",
+                  f"no {OLD_INDEX_EMPTY!r} on the aggregate page", page[:600])
+        _one_verdict("availability-honesty", page, "the aggregate item page")
 
 
 def case_receipt_line(ctx):
@@ -7386,6 +7521,7 @@ CASES = (
     ("thanks-golden", case_thanks_golden),
     ("source-chips", case_source_chips),
     ("availability-badge", case_availability_badge),
+    ("availability-honesty", case_availability_honesty),
     ("receipt-line", case_receipt_line),
     ("numbers", case_numbers),
     ("mapping-coverage", case_mapping_coverage),
@@ -7580,27 +7716,51 @@ def write_golden(ctx):
     return 0
 
 
-def run_cases(ctx, only):
+def case_results(ctx, only):
+    """One record per case: the same run `run_cases` prints, as data.
+
+    `testing/census.py` is the second entry point into these checks, so it reads
+    this list instead of re-running anything its own way. The case name is the
+    stable subject a census fingerprint is built from.
+    """
     selected = {name.strip() for name in only.split(",") if name.strip()}
-    failures = 0
+    records = []
     for name, function in CASES:
         if selected and name not in selected:
             continue
         try:
             function(ctx)
         except CaseFailure as failure:
-            failures += 1
-            print(f"FAIL {failure.case}")
-            print(f"  expected: {failure.expected}")
-            print(f"  got:      {failure.got}")
-            if failure.artifact:
-                print(f"  artifact: {failure.artifact}")
+            records.append({"case": failure.case, "outcome": "fail",
+                            "expected": str(failure.expected),
+                            "got": str(failure.got),
+                            "artifact": failure.artifact, "traceback": ""})
         except Exception:
-            failures += 1
-            print(f"FAIL {name} (unexpected exception)")
-            traceback.print_exc()
+            records.append({"case": name, "outcome": "error", "expected": "",
+                            "got": "unexpected exception", "artifact": None,
+                            "traceback": traceback.format_exc()})
         else:
-            print(f"PASS {name}")
+            records.append({"case": name, "outcome": "pass", "expected": "",
+                            "got": "", "artifact": None, "traceback": ""})
+    return records
+
+
+def run_cases(ctx, only):
+    failures = 0
+    for result in case_results(ctx, only):
+        if result["outcome"] == "pass":
+            print(f"PASS {result['case']}")
+            continue
+        failures += 1
+        if result["outcome"] == "error":
+            print(f"FAIL {result['case']} (unexpected exception)")
+            print(result["traceback"], end="")
+            continue
+        print(f"FAIL {result['case']}")
+        print(f"  expected: {result['expected']}")
+        print(f"  got:      {result['got']}")
+        if result["artifact"]:
+            print(f"  artifact: {result['artifact']}")
     return failures
 
 
@@ -8322,6 +8482,18 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "availability-badge")
         failures += expect_red("availability-badge canary", code, output,
                                "availability-badge")
+
+        # 35b. Put the old falsehood back on the chip: zero rows would read as a
+        #      claim about the world again, beside the page's own unverified
+        #      notice. availability-honesty must go red naming the chip.
+        module_copy = tmp / "module-availabilitylie"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "absence.py",
+               'SOURCE_UNRECORDED = "source " + phrase("not_recorded")',
+               'SOURCE_UNRECORDED = "no known source"')
+        code, output = _run_child(module_copy, fixture, "availability-honesty")
+        failures += expect_red("availability-honesty canary", code, output,
+                               "availability-honesty")
 
         # 36. Hand-write one receipt script: the footer would name a file the
         #     two tables do not, so receipt-line must go red.
