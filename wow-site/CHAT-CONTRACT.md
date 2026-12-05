@@ -168,7 +168,8 @@ shipped ones; it does not claim to be complete.
 | Route | Status | Shape |
 |---|---|---|
 | `GET /` | 200 | `search-results` with no term |
-| `GET /search?q=TERM` | 200 | `search-results`; a term under 3 chars is a notice, not an error |
+| `GET /search?q=TERM` | 200 / 400 | `search-results`; a term under 3 chars is a notice, not an error, and an unknown `?kind=` is a 400 naming every kind the site searches |
+| `GET /suggest?q=TERM` | 200 / 503 | JSON `{term, rows}` for the search box: at most 8 rows, one per kind, each `kind`/`label`/`id`/`name`/`href`, ranked exact name then prefix then contains and tied by the kind order in `SEARCH_KIND_LABELS`. Rows come from the same read-model document `/search` renders, so a suggestion is always a page the site answers. A missing read model is a 503 with `refused` and no rows |
 | `GET /ask?q=LINE` | the matched route's status, or 200 | a matched line is re-routed through its row's own route, so `/ask?q=what next at 43` is `/plan/leveling?level=43` under that route's schema id — the same blocks, byte for byte once the `answer` status region the ask door wraps them in is removed (80 bytes: one `<div role="status" aria-live="polite" aria-atomic="true">` around the answer, so a screen reader hears it). `ask-menu` with 200 when the line matches nothing, fits two intents, or omits a slot the matched route takes |
 | `GET /item/<id>` | 200 / 404 | `item-page` — the knowledge base's card and sources, then what the game client itself answers (quality, item level, vendor prices, icon file id, build named) or its named absence — or `not-found`. The card draws the client's icon from `Item.csv` even when the client's text table has no row for the id; an id the client records no icon for draws the named placeholder |
 | `GET /item/<id>/tooltip` | 200 / 404 | `item-tooltip` fragment, or a notice fragment. It is drawn from the knowledge base's document, so it carries no icon |

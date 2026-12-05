@@ -120,6 +120,7 @@ STATIC_TYPES = {
     "tooltip.js": "text/javascript; charset=utf-8",
     "chat.js": "text/javascript; charset=utf-8",
     "timeline.js": "text/javascript; charset=utf-8",
+    "suggest.js": "text/javascript; charset=utf-8",
 }
 
 # The vendored release, served from where the manifest hashes it. A fixed map,
@@ -151,6 +152,18 @@ def _html(status, text, headers=None):
 
 def _plain(status, text):
     return Response(status, "text/plain; charset=utf-8", text.encode("utf-8"),
+                    {"Cache-Control": "no-store"})
+
+
+def _json(status, payload):
+    """A JSON response with sorted keys and nothing in it that varies.
+
+    The search box's suggestions are the only reader: the server ranks, the
+    browser draws. Sorted keys and a trailing newline keep two runs of the same
+    question byte-identical, which is what the gate compares.
+    """
+    body = json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n"
+    return Response(status, "application/json; charset=utf-8", body.encode("utf-8"),
                     {"Cache-Control": "no-store"})
 
 
@@ -728,6 +741,29 @@ def search_response(term, read_db, kb_db, kind=None):
             return _html(HTTPStatus.BAD_REQUEST,
                          _render("search-results", document))
         return _html(HTTPStatus.OK, _render("search-results", document))
+
+
+def suggest_response(query, read_db):
+    """`/suggest?q=`: the search box's ranked rows, as data.
+
+    The box asks this while a visitor types and draws the list itself; nothing
+    the page shows changes, because the rows are `view.suggestions` over the
+    same read-model document `/search` renders. No index is shipped to the
+    browser and the request path writes nothing.
+
+    A missing read model is a named refusal with no rows rather than an error
+    page: the box then falls back to the plain submit it was before, which is
+    the answer `/search` already gives when the database is unreadable.
+    """
+    term = (query.get("q") or [""])[0]
+    if _missing(read_db):
+        return _json(HTTPStatus.SERVICE_UNAVAILABLE,
+                     {"term": search.normalise(term), "refused": "read model",
+                      "rows": []})
+    with closing(search.connect(read_db)) as read_conn:
+        rows = view.suggestions(read_conn, term)
+    return _json(HTTPStatus.OK,
+                 {"term": search.normalise(term), "rows": rows})
 
 
 def item_response(item_id, read_db, kb_db):
@@ -1587,6 +1623,10 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         terms = query.get("q") or [""]
         kinds = query.get("kind") or [None]
         return search_response(terms[0], read_db, kb_db, kinds[0])
+    if path == "/suggest":
+        # The box's list while typing: the same ranked rows `/search` draws,
+        # as JSON. The route takes a term and nothing else — no kind, no page.
+        return suggest_response(query, read_db)
     if path == "/ask":
         # A line of text. The answer is the route that already answers it, so
         # this door cannot drift from the page behind it; only a line that
