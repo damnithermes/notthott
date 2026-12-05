@@ -11,6 +11,20 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **Run the site locally: one command, and one page that shows every surface.**
+  `testing/serve.py` resolves the read model, the Forever DB and the character
+  folder from the checkout, refuses a missing database by name instead of
+  starting a site that answers 503, and prints the URL and the read model's
+  `built_at`. `--host`, `--port` and `--fixture` are the only flags.
+  `testing/page_gallery.py` builds one page from `wow-chat/CAPABILITIES.md`
+  through `testing/capability_gate.py`'s parser and probe table: every matrix
+  row is listed, a row with a route is a link with the gate's probe values, and
+  a row without one says what the manifest says it is. `--json` prints the
+  document and writes nothing, and a route naming a placeholder the gate has no
+  probe for is `probe_missing` rather than a dead link. `RUNNING.md` carries the
+  prerequisites, both commands, the clean-skip/pass distinction and the proxy
+  paragraph from `docs/serving.md`.
+
 - **Quest objectives with their sources (CLI).** `wow-chat/quest_sources.py`
   joins a quest's `r_quest_objectives` to the KB's `item_sources`, so one call
   answers what an objective asks for, where it drops or who sells it, and who to

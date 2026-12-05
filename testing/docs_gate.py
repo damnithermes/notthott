@@ -54,7 +54,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ("AGENTS.md", "wow-auction/AGENTS.md", "wow-auction/AH-CONTRACT.md")
 # Rule files whose named artifacts are checked. Every doc here is read; only
 # DOCS above is required to exist.
-RULE_DOCS = DOCS + (".hermes.md", "wow-chat/AGENTS.md")
+RULE_DOCS = DOCS + (".hermes.md", "wow-chat/AGENTS.md", "RUNNING.md")
 CONTRACT = "wow-auction/AH-CONTRACT.md"
 SETTINGS = "wow-auction/router/settings/defaults.json"
 ATTRIBUTION = "ATTRIBUTION.md"
@@ -408,6 +408,9 @@ CLEAN = {
     ".hermes.md": (
         "# Hermes operating rules — fixture\n\n"
         "- **Gates.** Quote `testing/docs_gate.py` after touching a rule.\n"),
+    "RUNNING.md": (
+        "# Running the site — fixture\n\n"
+        "The local runner is `testing/docs_gate.py`.\n"),
     ATTRIBUTION: (
         "# Attribution\n\n"
         "## What this project uses\n\n"
@@ -478,6 +481,10 @@ def self_test():
         ("a gate named in the rules is not in the tree", ".hermes.md",
          lambda t: t.replace("`testing/docs_gate.py`",
                              "`testing/question_gate.py`"),
+         "path-missing"),
+        ("a local-run doc names a runner that is not in the tree", "RUNNING.md",
+         lambda t: t.replace("testing/docs_gate.py",
+                             "testing/missing_runner.py"),
          "path-missing"),
         ("credit ledger loses its inspiration section", ATTRIBUTION,
          lambda t: t.replace("## What this project learned from", "## Notes"),
