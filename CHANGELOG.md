@@ -13,6 +13,19 @@ that made this tree public at all.
 
 ### Added
 
+- **A comment's container has to accept the item's binding.** The Moonbrook
+  Archive's item templates could say an item was "in the guild bank" on a
+  soulbound drop, a sentence that contradicts its own first clause. Guild banks
+  are real on this server, so the fix is not an era gate. `wow-site/data/world.json`
+  now names the era's binding phrases and what each container accepts; an item
+  template declares the containers it names (`institutions`) and the bindings
+  its sentence is true for (`binds`, with `assumes_transferable` for anything
+  handed on), and the generator only selects a template the item's binding
+  satisfies. `testing/site_gates.py`'s `comments-world` case refuses a template
+  that names a container without declaring it, puts a binding in a container
+  that will not hold it, assumes transfer for a soulbound item, or can never be
+  satisfied by a real item; its sweep reads every named fixture item plus one
+  page per binding the fixture lacks. Found by `t_49648f9f`.
 - **The census: one implementation, two entry points.** `testing/census.py`
   imports the checks the gates already own (`site_gates`, `numbers_gate`,
   `issue_links`, `link_gate`, `refusal_census`, `data_census`) instead of
@@ -87,33 +100,42 @@ that made this tree public at all.
   Its self-test plants each of those defects in a throwaway copy and requires
   the red. `t_d776d2cf`.
 
+- **`docs/data.md` — the data story, written down, and a gate that keeps it
+  true.** The beta answered `409 stale_snapshot` on `/professions` and
+  `/flip-scan` while the site could not answer "which data is stale right now":
+  nothing listed what the site reads, its bound or the command that refreshes
+  it. The page now carries every dependency with its source, refresh command,
+  bound and what a visitor sees when it is stale, plus a dated measurement taken
+  when 0.9.1 was cut. `testing/data_census.py` resolves each row through the
+  module the site already reads through — `db_paths`, `ah_settings`,
+  `client_items`, `character` — reports the live age, and refuses a doc that
+  disagrees: a row the code does not read, a dependency the doc forgets, a bound
+  that drifted from the reader, or a refresh command that is no longer the
+  manifest's. `--self-test` plants each of those four and requires the catch.
+  `t_57fe7cbc`.
+
 ### Fixed
 
-- **A spell description is a client template, and the page resolved it as
-  prose.** `/spell/133` printed `Hurls a fiery ball that causes $s1 Fire damage
-  and an additional $o2 Fire damage over $d.` — the row's own bytes, with the
-  client's placeholders drawn as content. The quest page already had a resolver
-  and the spell page did not. `wow-site/search.py` gains
-  `spell_references()`, which reads the spells a template names by id, and
-  `view._spell_text()` fills what the page's own rows answer: `$d` is the
-  spell's duration, `$sN` the Nth effect's base points, `$25771d`/`$25771s1` the
-  same two fields of a spell the template names, `$B` a space, and
-  `$@spelldesc<id>` the pointed-at spell's own description one level deep. A
-  sentence is printed only when every construct was filled — `$o2` (a periodic
-  total over ticks), `$m`, `$?…[..]`, `${…}`, `$<` and any unknown letter are
-  named in a notice as what the database does not carry, never guessed and never
-  printed. Nothing is scaled to a caster. Swept against all 18,034 live
-  descriptions: 0 print a `$` token, 13,073 print a resolved sentence (4,561
-  were token-free before, so 8,512 sentences were recovered), and the other
-  4,961 name a gap in words — Fireball's page names its periodic total instead
-  of drawing `$o2`.
-  `testing/site_gates.py` gains `client-markup-in-prose`: one scan over every
-  route the fixture serves (20 pages, both doors included), tags stripped,
-  failing by page and token on `$` + letter, `$?`, `${`, `$@` or `$<`; its canary
-  restores the raw-template render and requires the case red. `spell-page` gains
-  the resolved sentence, the inline description and the gap notice;
-  `docs/data-precedence.md`'s `spell.description` row no longer claims verbatim.
-  `t_3ea0a491`.
+- **The auction refresh path pointed at a deleted tree.** The out-of-repo
+  `wow_ah_sync.py` inserted two hardcoded paths under `wow-tools/`, which no
+  longer exists, so it died on `ModuleNotFoundError: db_paths` and the snapshot
+  had not been refreshed for a day; the first symptom a visitor saw was a 409 on
+  two pages. The canonical refresh now lives in the repo at
+  `wow-auction/router/scripts/wow_ah_sync.py`, resolves the root from
+  `NOTTHOTT_HOME` or its own location, takes market and player scope from
+  `ah_settings.py`, and imports the DB client by explicit path with a named
+  refusal when the tree is absent. `docs/data.md` names it as the operator
+  command, so the path is discoverable instead of remembered. `t_57fe7cbc`.
+
+- **The auction pages state the snapshot they were read at.** /professions and
+  /flip-scan printed "auction snapshot time unrecorded" in the footer while the
+  body above it quoted that same stamp, because two readers reached for the
+  freshness block in different places and only one knew where each schema puts
+  it. `wow-site/view.py` now has one `_auction_freshness` reader over `as_of`,
+  `snapshot.freshness` and a top-level `freshness`, used by the footer chip and
+  by the age notice on all six auction pages; `site_gates` requires the footer
+  to carry the stamp and refuses the "unrecorded" wording on those two pages.
+  `t_57fe7cbc`.
 
 - **The importer suite got one sandbox per run, and a red case names its own
   cause.** `testing/import_stress.py` kept every case under one fixed host
