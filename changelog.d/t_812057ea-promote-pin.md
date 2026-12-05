@@ -35,3 +35,11 @@
   the served sha and only then, and refuses a pin that names no commit or that
   `origin/main` does not carry — exiting 1 with the reason instead of falling
   back to main and hiding the mistake behind a moving site.
+
+- **A card id is joined from two bodies, not read from one.** The PR body and the
+  squash commit body are not the same document: the first can be edited after the
+  merge and the second keeps the text it was merged with. Reading only the PR body
+  lost the card on #82 and #100, which name theirs only in the commit, and reading
+  only the commit lost it on #87, which names it only in the PR. The row takes the
+  PR record first and the commit body second, and `--check` refuses a page whose
+  row is an em dash where the commit body names a card.
