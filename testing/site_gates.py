@@ -43,6 +43,15 @@ What this refuses:
                      the planted current state — a PNG written for that member
                      with no armour drawn — and on a refused member whose PNG is
                      still in the cache
+  avatar-bake-renders a member whose look resolves is drawn, not crashed on: the
+                     real driver, run against a fixture slice whose forge can
+                     produce the pages, exits 0 with two renders, writes both
+                     sizes under the member's names, records it as rendered
+                     with the armour it drew, records a second bake as cached,
+                     and passes `--verify` — and the pre-fix removal loop,
+                     planted in a copy of the driver, is required to die
+                     `KeyError` on that same member, so deleting the guard
+                     turns the case red
   comment-vocabulary a template's `requires` names a fact its page kind
                      publishes: the vocabulary is `item_facts`/`quest_facts`
                      run over a maximal page, every committed template is read
@@ -1385,6 +1394,50 @@ AVATAR_BAKE = ROOT / "wow-sync" / "router" / "scripts" / "archive_avatars.py"
 AVATAR_BAKE_FIXTURE = ROOT / "testing" / "fixtures" / "avatar-bake"
 
 
+def _run_avatar_bake(cast, root, *, forge, driver=None, node_stub=False,
+                     case="avatar-bake", require_summary=True):
+    """The real driver on the fixture slice; (exit code, its JSON, output).
+
+    `node_stub` puts the fixture's stand-in `node` first on PATH: a gate cannot
+    draw a real bust (that needs the client's model bytes and
+    `@wowserhq/format`), so the renderer is stood in for and the case proves the
+    driver's report, not its pixels. `require_summary=False` is for a run that
+    is expected to die before printing one — the canary that puts the pre-fix
+    removal loop back needs the traceback, not a summary parse failure.
+    """
+    root = Path(root)
+    env = dict(os.environ, FORGE=str(forge),
+               LISTFILE=str(AVATAR_BAKE_FIXTURE / "listfile.csv"),
+               WOW_CLIENT=str(root), DEFS="")
+    if node_stub:
+        env["PATH"] = (str(AVATAR_BAKE_FIXTURE / "node-stub") + os.pathsep
+                       + env.get("PATH", ""))
+    done = subprocess.run(
+        [sys.executable, str(driver or AVATAR_BAKE), "--cast", str(cast),
+         "--tables", str(AVATAR_BAKE_FIXTURE / "tables"),
+         "--raw", str(root / "raw"), "--renders", str(root / "renders"),
+         "--report", str(root / "report.json"), "--sizes", "44", "88"],
+        cwd=ROOT, capture_output=True, text=True, env=env)
+    output = (done.stdout + done.stderr).strip()
+    if not require_summary:
+        return done.returncode, {}, output
+    try:
+        summary = json.loads(done.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        _fail(case, f"the driver run on {_display(cast)} prints a summary",
+              f"exit {done.returncode}: {output[:600]}")
+    return done.returncode, summary, output
+
+
+def _run_avatar_verify(cast, report, renders):
+    """`--verify` over a report; (exit code, output)."""
+    done = subprocess.run(
+        [sys.executable, str(AVATAR_BAKE), "--verify", "--cast", str(cast),
+         "--renders", str(renders), "--report", str(report)],
+        cwd=ROOT, capture_output=True, text=True)
+    return done.returncode, (done.stdout + done.stderr).strip()
+
+
 def case_avatar_bake_refuses(ctx):
     """The bake refuses a look whose armour the client cannot draw.
 
@@ -1422,30 +1475,12 @@ def case_avatar_bake_refuses(ctx):
                   "the file the case must read is missing")
 
     def bake(cast, root):
-        """The real driver on the fixture slice; (exit code, its JSON, report)."""
-        env = dict(os.environ, FORGE=str(fixture / "forge-unreadable"),
-                   LISTFILE=str(fixture / "listfile.csv"),
-                   WOW_CLIENT=str(root), DEFS="")
-        done = subprocess.run(
-            [sys.executable, str(AVATAR_BAKE), "--cast", str(cast),
-             "--tables", str(fixture / "tables"), "--raw", str(Path(root) / "raw"),
-             "--renders", str(Path(root) / "renders"),
-             "--report", str(Path(root) / "report.json"), "--sizes", "44", "88"],
-            cwd=ROOT, capture_output=True, text=True, env=env)
-        output = (done.stdout + done.stderr).strip()
-        try:
-            summary = json.loads(done.stdout.strip().splitlines()[-1])
-        except (ValueError, IndexError):
-            _fail("avatar-bake-refuses", f"the driver run on {_display(cast)} prints a summary",
-                  f"exit {done.returncode}: {output[:600]}")
-        return done.returncode, summary, output
+        """The real driver on the fixture slice; (exit code, its JSON, output)."""
+        return _run_avatar_bake(cast, root, forge=fixture / "forge-unreadable",
+                                case="avatar-bake-refuses")
 
     def verify(report, cast, renders):
-        done = subprocess.run(
-            [sys.executable, str(AVATAR_BAKE), "--verify", "--cast", str(cast),
-             "--renders", str(renders), "--report", str(report)],
-            cwd=ROOT, capture_output=True, text=True)
-        return done.returncode, (done.stdout + done.stderr).strip()
+        return _run_avatar_verify(cast, report, renders)
 
     with tempfile.TemporaryDirectory(prefix="site-gates-bake-") as tmp:
         root = Path(tmp)
@@ -1559,6 +1594,134 @@ def case_avatar_bake_refuses(ctx):
             _fail("avatar-bake-refuses",
                   "--verify goes red when a refused member's PNG is in the cache",
                   f"exit {code}: {output[:600]}")
+
+
+def case_avatar_bake_renders(ctx):
+    """The bake draws a member whose look resolves, both sizes, and verifies.
+
+    The shipped defect (issue #112): the removal loop iterated the selected
+    members and indexed the report's line for each one, but a member that will
+    render has no line yet at that point — its line is written in the
+    `by_member` loop after rendering. Every selected member being refused (the
+    state #109 was measured in, `100/100 refused`) kept the index safe; the
+    first member whose armour resolved raised `KeyError` and killed the run
+    before a PNG was written.
+
+    This case is the other half of `avatar-bake-refuses`: the fixture's
+    `forge-drawable` produces the pages the look names, so `drawn` resolves and
+    is handed two jobs. It requires:
+
+    * the run exits 0, reports two renders and refuses nobody;
+    * both file names are on disk and the report records the member as
+      `rendered`, naming both files and the armour it drew;
+    * `--verify` re-reads that line green;
+    * a second bake without `--force` records the member as `cached` — the
+      removal loop must be safe for a member with no line yet either way;
+    * the pre-fix removal loop, planted in a copy of the driver, dies `KeyError`
+      naming the member. That is what makes the case red if the guard is
+      deleted; a green bake alone would leave the regression free to return.
+
+    The renderer is stood in for by `node-stub/node` (a manifest consumer that
+    writes the files the driver names): a gate cannot carry the 49 GB client or
+    `@wowserhq/format`. What this case pins is the driver's report, not the
+    pixels — `render_bust.js` has its own evidence.
+    """
+    fixture = AVATAR_BAKE_FIXTURE
+    drawable = fixture / "cast-drawable.json"
+    for path in (AVATAR_BAKE, drawable, fixture / "forge-drawable",
+                 fixture / "node-stub" / "node"):
+        if not path.is_file():
+            _fail("avatar-bake-renders", f"{_display(path)} is part of this case",
+                  "the file the case must read is missing")
+    names = ["drawn.png", "drawn@2x.png"]
+
+    with tempfile.TemporaryDirectory(prefix="site-gates-bake-renders-") as tmp:
+        root = Path(tmp)
+        renders = root / "renders"
+        report = root / "report.json"
+
+        code, summary, output = _run_avatar_bake(
+            drawable, root, forge=fixture / "forge-drawable", node_stub=True,
+            case="avatar-bake-renders")
+        if code != 0:
+            _fail("avatar-bake-renders",
+                  "a member whose look resolves bakes and the run exits 0",
+                  f"exit {code}: {output[:600]}")
+        if summary.get("rendered") != 2 or summary.get("refused") or summary.get("failed"):
+            _fail("avatar-bake-renders",
+                  "two jobs are handed to the renderer and nothing is refused",
+                  f"summary={summary!r}")
+        missing = [name for name in names if not (renders / name).is_file()]
+        if missing:
+            _fail("avatar-bake-renders", "both sizes are written under the member's names",
+                  "missing " + ", ".join(missing) + "; on disk: "
+                  + ", ".join(sorted(png.name for png in renders.glob("*.png"))))
+
+        document = json.loads(report.read_text(encoding="utf-8"))
+        line = next((one for one in document.get("members") or []
+                     if one.get("id") == "drawn"), None)
+        if not line or line.get("state") != "rendered":
+            _fail("avatar-bake-renders",
+                  "the report records the resolving member as rendered", repr(line))
+        if line.get("files") != names:
+            _fail("avatar-bake-renders", "the report names both files",
+                  f"files={line.get('files')!r}")
+        if sorted(line.get("armour") or {}) != ["chest"]:
+            _fail("avatar-bake-renders",
+                  "the report carries the armour the render drew",
+                  f"armour={line.get('armour')!r}")
+
+        code, output = _run_avatar_verify(drawable, report, renders)
+        if code != 0:
+            _fail("avatar-bake-renders",
+                  "the bake's own report verifies for the rendered member",
+                  f"exit {code}: {output[:600]}")
+
+        # A cached member is the same shape as a rendered one: no line until
+        # `by_member`, so the removal loop must not index it either.
+        code, summary, output = _run_avatar_bake(
+            drawable, root, forge=fixture / "forge-drawable", node_stub=True,
+            case="avatar-bake-renders")
+        if code != 0 or summary.get("rendered") != 0:
+            _fail("avatar-bake-renders",
+                  "a second bake draws nothing and exits 0",
+                  f"exit {code}: {output[:600]}")
+        cached = json.loads(report.read_text(encoding="utf-8"))
+        line = next((one for one in cached.get("members") or []
+                     if one.get("id") == "drawn"), None)
+        if not line or line.get("state") != "cached":
+            _fail("avatar-bake-renders",
+                  "the second bake records the member as cached", repr(line))
+
+        # The canary: the pre-fix removal loop, planted in a copy of the driver
+        # with its own `avatars/` sibling, must die on the very member this
+        # case draws. A case that stayed green with the index back would not
+        # hold the guard.
+        driver = root / "driver"
+        shutil.copytree(AVATAR_BAKE.parent / "avatars", driver / "avatars")
+        shutil.copy2(AVATAR_BAKE, driver / "archive_avatars.py")
+        planted = driver / "archive_avatars.py"
+        text = planted.read_text(encoding="utf-8")
+        guard = 'lines.get(member_id, {}).get("state")'
+        if guard not in text:
+            _fail("avatar-bake-renders",
+                  "the removal loop indexes a report line defensively",
+                  f"the canary cannot find {guard!r} in the driver")
+        planted.write_text(text.replace(guard, 'lines[member_id]["state"]', 1),
+                           encoding="utf-8", newline="")
+        canary = root / "canary"
+        canary.mkdir()
+        code, summary, output = _run_avatar_bake(
+            drawable, canary, forge=fixture / "forge-drawable", driver=planted,
+            node_stub=True, case="avatar-bake-renders", require_summary=False)
+        if code == 0:
+            _fail("avatar-bake-renders",
+                  "the case is red when the removal loop's guard is removed",
+                  f"the pre-fix driver baked: {output[:400]}")
+        if "KeyError" not in output or "drawn" not in output:
+            _fail("avatar-bake-renders",
+                  "the pre-fix driver dies naming the member it cannot index",
+                  output[:600])
 
 
 # A maximal page per kind: every fact a producer can put on the page is present,
@@ -9704,6 +9867,7 @@ CASES = (
     ("commenter-provenance", case_commenter_provenance),
     ("cast-bytes", case_cast_bytes),
     ("avatar-bake-refuses", case_avatar_bake_refuses),
+    ("avatar-bake-renders", case_avatar_bake_renders),
     ("comment-vocabulary", case_comment_vocabulary),
     ("comments-world", case_comments_world),
     ("item-sources", case_item_sources),
