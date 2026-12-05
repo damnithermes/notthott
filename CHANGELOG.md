@@ -11,6 +11,23 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **Merging proves a green head: `testing/merge_pr.py` is the only merge path.**
+  `gh pr merge` does not read CI, and this repository cannot require checks
+  (private on the free plan: branch protection and rulesets answer 403), so two
+  PRs squash-merged a red head in one night and left `main` broken until a
+  repair PR landed. The script refuses unless the pull request is open, not a
+  draft, `mergeStateStatus` is CLEAN and every check's latest run on the head
+  sha is SUCCESS — pending, skipped, cancelled and failing are named refusals,
+  never a wait and never a bypass. It refuses a change that already landed (an
+  ancestor of `origin/main`, a merged PR with that head, or the same file set
+  and the same patch) and a head that moved after the check read. The merge is a
+  squash pinned with `--match-head-commit`; deleting the branch goes through the
+  API and a worktree that blocks it is a warning, so a merge that happened is
+  never reported as a failure. It prints one evidence line — `merge_pr: pr=#170
+  head=… merge=… checks=…` — and `testing/card_contract.py` fails a live card
+  that claims a merge without it. CI runs `--self-test`, which drives the real
+  decision through a fake `gh`.
+
 - **Client tables: one local cache per build, so a cold item page is not
   500 ms.** `client_items.py --cache-build` reads the export once and writes
   `client_items.sqlite3` beside the CSVs — `items`, `icon` and `models` tables

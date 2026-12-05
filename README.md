@@ -129,6 +129,10 @@ because a gate that cannot be shown to fail guards nothing.
 - `testing/learning_gate.py` — the gap ledger's committed mirror is a valid
   record set (schema, digests, dedupe, state machine, caps) and, with `--live`,
   agrees with the open issues.
+- `testing/merge_pr.py` — the only merge path: the head must be open, clean and
+  every check's latest run on it green, and a change that already landed is
+  refused as a duplicate. `--self-test` drives the decision through a fake `gh`
+  and requires a red, pending, unstable, duplicate or moved head to refuse.
 - `testing/portability.py` — no literal home paths, no CRLF artifacts, no module
   reaching into a neighbour's `router/`.
 - `testing/serve_gate.py` — the process behind the reverse proxy: TCP_NODELAY, a
