@@ -42,6 +42,22 @@ that made this tree public at all.
 
 ### Fixed
 
+- **The item chip no longer speaks for the world.** `wow-site/view.py` rendered
+  `no known source` when an item had zero `item_sources` rows. Beside the page's
+  own `Source is unverified` notice that was two verdicts on one page, and the
+  phrase claims something an empty index cannot know. The chip now reads
+  `source not recorded in this index`, from one constant
+  (`view.SOURCE_INDEX_EMPTY`), so the 11,690 live item pages in the zero-row case
+  changed wording, not claim. The aggregate-only chip (`world drop · aggregate
+  only, no per-source row`) and the unverified notice are untouched.
+  `testing/site_gates.py` gains `availability-honesty`: it renders item 11726
+  with both source tables cleared, asserts the pinned chip, requires the old
+  string to appear nowhere on the page or the hover card, requires the page to
+  keep its unverified notice rather than lose it, requires one verdict and not
+  both, and renders an aggregate-only fixture that keeps its own chip and notice
+  and gains no unverified line; a canary puts the parent's literal back and
+  requires the case red. Found by the empty-value audit (`t_a555de4e`), built as
+  `t_0e9d99b0`.
 - **Three fact cells stopped stating a falsehood.** A drop's damage line printed
   `0 - 1 Damage` on 49 items: the client writes 0 for a minimum it never
   recorded, and `min_damage or 0` turned that absence into a claim about the low

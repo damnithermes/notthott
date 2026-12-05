@@ -108,7 +108,9 @@ Three lines carry the Data rule from `CONTRIBUTING.md` onto the page itself:
   `source_id`s per kind from `item_sources` (plus the read model's quest-only
   overlay) and draws one of: `vendor · N sellers`, `drops · up to X% from N
   NPCs`, `quest only`, `crafted`, `found in N objects/containers`, `world drop ·
-  aggregate only` for a synthesized `source_id = 0` row, or `no known source`.
+  aggregate only` for a synthesized `source_id = 0` row, or `source not recorded
+  in this index` when the index holds no row for the item — a fact about this
+  index, never a claim that the world knows of no source.
   A duplicate NPC listed twice is counted once, and the rate is worded "up to"
   because it is the server loot table's number, not a measured sample. No row
   is never "unobtainable".

@@ -346,6 +346,15 @@ def _annotate(schema_id, document, blocks):
 _AVAILABILITY_KINDS = ("vendor", "drop", "quest", "crafted", "object", "container")
 
 
+# The chip's answer when `item_sources` holds no row for the item. Zero rows in
+# this index is a fact about this index, not a verdict on the game: the page's
+# own notice calls the source unverified and names the build stamps it
+# consulted, so a chip reading "no known source" contradicted it on 11,690
+# pages. One constant, because the gate pins this wording and a second literal
+# in the renderer would drift from the sentence it proves.
+SOURCE_INDEX_EMPTY = "source not recorded in this index"
+
+
 def _plural(count, one, many):
     return f"{count} {one if count == 1 else many}"
 
@@ -357,8 +366,9 @@ def _availability(sources):
     an NPC once per difficulty in some builds, and "4 sources" must not become
     "12 sources" because of it. The drop rate is the highest chance the server's
     table records, worded "up to" because it is that table's number, not a
-    measured sample. A missing row is never "unobtainable": the chip has a
-    "no known source" answer for exactly that reason.
+    measured sample. A missing row is never "unobtainable", and it is not
+    "no known source" either: the chip says which index came up empty, so the
+    reader gets the one claim the page can support.
     """
     seen, counts = set(), {}
     best_chance = None
@@ -402,7 +412,7 @@ def _availability(sources):
                                            "containers"))
     if not parts and aggregate:
         parts.append("world drop · aggregate only, no per-source row")
-    text = " · ".join(parts) or "no known source"
+    text = " · ".join(parts) or SOURCE_INDEX_EMPTY
     if counts.get("drop") or counts.get("vendor"):
         source = "server loot table"
     elif parts:
