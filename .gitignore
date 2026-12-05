@@ -81,3 +81,10 @@ wow-timeline/hotfixes/
 # The KB refresh writes its marker and provenance on every forced run, and the
 # healing table reads the provenance to verify a fresh stamp. Output, not data.
 wow-sync/state/wow_kb_*.json
+
+# The beta notes page is generated on the deploy host by `testing/promote.py`
+# from the pin that host is serving, so it is host state like `.served-commit`,
+# not a document this repository carries. Committing it would put one host's
+# served sha in the shared tree and hand the next `git archive` a stale copy to
+# extract over the generated one.
+docs/beta-notes.md
