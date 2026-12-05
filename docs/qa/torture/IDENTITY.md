@@ -169,8 +169,9 @@ was used. An incomplete run, or one with a timeout, cannot verify or orphan
 anything. A defect with zero live probes is `orphaned`, not verified: its old
 rows remain as history.
 
-These are the mechanics. Where the ledger lives, and who is allowed to make each
-transition, is `t_4cee17b9`'s decision; this file does not pre-empt it.
+These are the mechanics. Where the ledger lives, who is allowed to make each
+transition and what a card must show before it closes is
+[`LEDGER.md`](LEDGER.md), which is the authority for those decisions.
 
 ## Migration
 
