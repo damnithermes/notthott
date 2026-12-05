@@ -19,4 +19,4 @@
   `Not sharable`. `testing/site_gates.py`'s `absence-literal` renders each shape
   through the live renderer and refuses a page containing `None`, `nan`,
   `sha256 None`, a `0 bytes` for an absent size, a `?` placeholder or the grey
-  disc, with a planted canary per shape in `--self-test`.
+  disc, with planted `client-none` and `flag-false` canaries in `--self-test`.
