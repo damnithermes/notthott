@@ -216,6 +216,20 @@ jobs:
           python testing/site_gates.py --self-test
           python testing/site_gates.py
 
+      # The site's numbers are claims, and nothing else compares them to the
+      # data. `numbers_gate.py` freezes each published string with the SQL that
+      # produces it and the build it was measured on, recomputes it byte for
+      # byte, checks a printed count against the rows drawn under it, and turns
+      # red on a percentage or thousands-separated count nobody can attribute.
+      # `site_gates.py`'s `numbers` case runs the live half inside the chat gate;
+      # this step runs the gate's own planted defects (a count moved by one, an
+      # unattributed percentage, a broken parts-sum, a build bump) and prints the
+      # claim table it verified.
+      - name: "Numbers: every published number recomputes from the pinned build"
+        run: |
+          python testing/numbers_gate.py --self-test
+          python testing/numbers_gate.py
+
       # The claim every page repeats: there is no model anywhere in the loop.
       # `site_gates.py`'s `imports` case proves nothing installed is imported,
       # which lets every stdlib module through — `urllib.request` included.

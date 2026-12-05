@@ -118,6 +118,13 @@ because a gate that cannot be shown to fail guards nothing.
   schema id and a route that answers with it.
 - `testing/site_gates.py` — the site's contract: pages, search order, escaping,
   the upload's caps and refusal codes, and a byte-compared golden item page.
+- `testing/numbers_gate.py` — every number a seeded page prints recomputes from
+  the pinned build. A claim table carries each published string, the SQL that
+  produces it and the build; a page must print the pinned text and the
+  recomputation must render the same bytes, a printed count must match the rows
+  drawn under it, and a percentage or thousands-separated count that is neither
+  claimed nor allowlisted with a reason turns the run red. The build is pinned,
+  so a client bump fails here instead of quietly re-measuring old claims.
 - `testing/no_model_gate.py` — the claim every page repeats: no model and no
   outbound network at request time. It refuses a network or model import in the
   request path (`urllib.request`, `socket`, `http.client`, `openai`, …), a
