@@ -125,7 +125,7 @@ def _receipts_projection():
 
 
 def _descriptor(label, detail):
-    return {"label": label, "detail": detail, "credits": "/credits",
+    return {"label": label, "detail": detail, "credits": "/thanks",
             "precedence": PRECEDENCE_URL}
 
 
@@ -584,6 +584,44 @@ def _cell(text, href=None, quality=None, item_id=None):
             "href": href, "quality": quality, "item_id": item_id}
 
 
+def _absent_cell(entry):
+    """A fact cell that names its absence instead of drawing a blank.
+
+    The wrapper travels in the block's document so the HTML renderer can look
+    the reason up. A cell that says "not recorded in this build" is a fact
+    about the export; an empty <td> reads as a value nobody typed.
+    """
+    return {"text": "", "absent": entry, "href": None, "quality": None,
+            "item_id": None}
+
+
+def _value_cell(value):
+    """A datum as a cell, or the named absence the builder's wrapper carries.
+
+    A bare ``None`` a builder let through is still an absence, never a blank
+    cell: the renderer is the last place a hole can stop looking like a value.
+    """
+    if absence.is_missing(value):
+        return _absent_cell(value)
+    if value is None:
+        return _absent_cell(absence.unnamed())
+    return _cell(value)
+
+
+def _flag_cell(value, true_text="yes", false_text="no"):
+    """A boolean cell with a third answer: the named absence.
+
+    A missing flag is not "no". A builder that coerced None to False (the old
+    `bool(q.get("startable"))`) made an absence read as a claim about the game;
+    this lookup prints a side only when the document recorded one.
+    """
+    if absence.is_missing(value):
+        return _absent_cell(value)
+    if value is None:
+        return _absent_cell(absence.unnamed())
+    return _cell(true_text if value else false_text)
+
+
 def _unknown_schema(schema_id) -> NoReturn:
     raise KeyError(f"unmapped schema id: {schema_id!r}")
 
@@ -975,9 +1013,16 @@ def _client_conflicts(item, row):
 
 
 def _client_value(row, key, render):
-    """One client cell: the fact it holds, or that the export did not carry it."""
+    """One client cell: the fact it holds, or that the export did not carry it.
+
+    A key present with a null value is the export saying it carries the column
+    and not that row's value — an absence, not the text "None". The wrapper
+    carries the reason and the export's name, so the renderer prints the
+    registry's phrase and keeps the source as evidence.
+    """
     if key not in row or row.get(key) is None:
-        return _cell(absence.phrase("not_recorded"))
+        return _absent_cell(absence.missing(
+            "not_recorded", "the game client's ItemSparse export"))
     return _cell(render(row.get(key)))
 
 
@@ -1454,9 +1499,17 @@ def _quest_facts(document):
     """
     facts = document.get("facts") or {}
     rows = []
-    if facts.get("sharable") is not None:
+    sharable = facts.get("sharable")
+    if sharable is not None:
         rows.append([_cell("Sharable"),
-                     _cell("Sharable" if facts.get("sharable") else "Not sharable")])
+                     _cell("Sharable" if sharable else "Not sharable")])
+    elif facts.get("flags") is not None:
+        # The client row carries flags but the decode did not produce the bit:
+        # that is a computation this site lacks, not a quest the game refuses
+        # to share. "Not sharable" would be a claim about the game derived
+        # from a missing column.
+        rows.append([_cell("Sharable"), _absent_cell(absence.missing(
+            "not_computed", "the client quest flag decode"))])
     bands = facts.get("difficulty") or []
     if bands:
         rows.append([_cell("Difficulty"),
@@ -2015,8 +2068,20 @@ def _dump_rows(document):
         completed = row.get("completed")
         quests = (absence.phrase("not_recorded") if completed is None
                   else f"{completed:,}")
+        # A dump row's display name is the name it recorded. The old
+        # `row.get("name") or row.get("key")` passed the slug off as the name;
+        # when only the key is known, it is quoted as a key, never as a person.
+        name = row.get("name")
+        key = row.get("key")
+        if name:
+            name_cell = _cell(name)
+        elif key:
+            name_cell = _cell(f"key {key}: " + absence.phrase("not_recorded"))
+        else:
+            name_cell = _absent_cell(absence.missing(
+                "not_recorded", "the addon dump"))
         rows.append([
-            _cell(row.get("name") or row.get("key")),
+            name_cell,
             _cell(f"Level {row['level']}" if row.get("level")
                   else absence.phrase("not_recorded")),
             _cell(identity),
@@ -3791,9 +3856,9 @@ def _quest_blocks(document):
                                "character: every startable quest is already done."})
     for guide in guides:
         rows = [
-            [_cell(row.get("title")), _cell(row.get("id")),
+            [_value_cell(row.get("title")), _cell(row.get("id")),
              _cell(f"Level {row['level']}" if row.get("level") else ""),
-             _cell("yes" if row.get("startable") else "no")]
+             _flag_cell(row.get("startable"))]
             for row in guide.get("open") or []
         ]
         blocks.append({
@@ -3846,16 +3911,26 @@ def leveling_plan(document):
 
 
 def _where(endpoint):
+    """Where a quest is accepted or handed in, as a table cell.
+
+    The endpoint's name is the fact; a zone alone does not say who. A missing
+    name is a named absence — the old `or "?"` printed a question mark a reader
+    cannot act on.
+    """
     if not endpoint:
-        return "—"
-    bits = [endpoint.get("name") or "?"]
+        return _cell("—")
+    name = endpoint.get("name")
+    if name in (None, ""):
+        return _absent_cell(absence.missing(
+            "not_recorded", "the quest endpoint index"))
+    bits = [str(name)]
     zone = endpoint.get("zone")
     point = endpoint.get("point")
     if zone and point:
         bits.append(f"{zone} ({point[0]}, {point[1]})")
     elif zone:
         bits.append(zone)
-    return " — ".join(bits)
+    return _cell(" — ".join(bits))
 
 
 def quest_endpoints(document):
@@ -3870,9 +3945,10 @@ def quest_endpoints(document):
         blocks.append({"kind": "refusal", "code": refusal.get("code"),
                        "text": refusal.get("text"), "detail": refusal.get("detail")})
     rows = [
-        [_cell(row.get("title")), _cell(f"Level {row['level']}" if row.get("level") else ""),
-         _cell(_where(row.get("accept"))), _cell(_where(row.get("turnin"))),
-         _cell("yes" if row.get("zone_differs") else "no")]
+        [_value_cell(row.get("title")),
+         _cell(f"Level {row['level']}" if row.get("level") else ""),
+         _where(row.get("accept")), _where(row.get("turnin")),
+         _flag_cell(row.get("zone_differs"))]
         for row in document.get("endpoints") or []
     ]
     if rows:
@@ -4594,15 +4670,26 @@ def _timeline_cap_line(table, diff_from, build):
     return line + "."
 
 
-def _timeline_row(table_name, row, build, diff_from):
-    """One listed change as the page draws it: a line, and its own card."""
+def _timeline_row(table_name, row, build, diff_from, served):
+    """One listed change as the page draws it: a line, and its own card.
+
+    `served` holds the ids this site answers an item page for. A row whose id is
+    not in it is drawn as text carrying the reason: `removed` when the build no
+    longer has the row, `not-served` when the site's own database has no page
+    for it. A link is a promise the page keeps by asking first.
+    """
     facts = TIMELINE_TABLES.get(table_name, {"row": table_name, "route": None})
     href = facts["route"].format(id=row["id"]) if facts.get("route") else None
+    dead = None
+    if href is not None and int(row["id"]) not in served:
+        dead = "removed" if row["kind"] == "removed" else "not-served"
+        href = None
     entry = {
         "kind": row["kind"],
         "id": row["id"],
         "what": f"{facts['row']} {row['id']}",
         "href": href,
+        "dead": dead,
         "table": table_name,
         "build": build,
         "diff_from": diff_from,
@@ -4640,7 +4727,7 @@ def _timeline_row(table_name, row, build, diff_from):
     return entry
 
 
-def _timeline_groups(ledger):
+def _timeline_groups(ledger, served):
     build, diff_from = ledger["build"], ledger.get("diff_from")
     groups = []
     for table in ledger["tables"]:
@@ -4649,7 +4736,7 @@ def _timeline_groups(ledger):
             "cap_line": _timeline_cap_line(table, diff_from, build),
             "columns_added": table.get("columns_added") or [],
             "columns_removed": table.get("columns_removed") or [],
-            "rows": [_timeline_row(table["table"], row, build, diff_from)
+            "rows": [_timeline_row(table["table"], row, build, diff_from, served)
                      for row in table["rows"]],
         })
     return groups
@@ -4697,7 +4784,7 @@ def _timeline_patch_notes(ledger):
     return notes
 
 
-def _timeline_build_node(ledger, latest):
+def _timeline_build_node(ledger, latest, served):
     # A build id is not a version. The ledger's `version` is derived from the
     # build and recorded beside it; when a ledger carries none, the version slot
     # says so instead of lending the build id the version's authority.
@@ -4723,7 +4810,8 @@ def _timeline_build_node(ledger, latest):
                         "removed": table["counts"]["removed"],
                         "changed": table["counts"]["changed"]}
                        for table in ledger.get("tables") or []],
-        "groups": _timeline_groups(ledger) if ledger.get("tables") else [],
+        "groups": (_timeline_groups(ledger, served)
+                   if ledger.get("tables") else []),
         "notes": ledger.get("notes") or [],
         "href": None,
     }
@@ -4874,8 +4962,9 @@ def _timeline_server(document):
         lede += (f" The released updates land on {days} date"
                  + ("s" if days != 1 else "") + ".")
     source_line = (
-        f"{source.get('dump')}, {int(source.get('bytes') or 0):,} bytes, "
-        f"sha256 {source.get('sha256') or absence.phrase('not_recorded')}. "
+        f"{absence.text_of(source.get('dump'))}, "
+        f"{absence.labelled('size', source.get('bytes'), lambda v: f'{int(v):,} bytes')}, "
+        f"{absence.labelled('sha256', source.get('sha256'), lambda v: f'sha256 {v}')}. "
         f"{source.get('db_version') or absence.phrase('not_recorded')}, "
         f"core {source.get('core_revision') or absence.phrase('not_recorded')}, "
         f"dumped " + (_timeline_date(source.get("dumped"))
@@ -4899,11 +4988,15 @@ def timeline_page(document):
     hotfix_note = (document.get("hotfixes") or {}).get("note") or ""
     prehistory = list(document.get("prehistory") or [])
 
+    # The route asks the served database which item pages exist and hands the
+    # ids here; a row outside the set is drawn as text with the reason, so the
+    # page links only pages this site answers.
+    served = frozenset(document.get("_item_pages") or ())
     nodes = [_timeline_prehistory_node(node) for node in prehistory]
     latest = builds[-1] if builds else None
     placed = set()
     for ledger in builds:
-        nodes.append(_timeline_build_node(ledger, latest))
+        nodes.append(_timeline_build_node(ledger, latest, served))
         for node in hotfixes:
             if node.get("build") == ledger["build"]:
                 nodes.append(_timeline_hotfix_node(node))
@@ -4963,6 +5056,13 @@ ROADMAP_THEME_LINE = re.compile(r"^## Theme: (?P<key>\S+) \u2014 (?P<title>.+)$"
 ROADMAP_NOT_DOING = "## Not doing"
 ROADMAP_DASH = " \u2014 "
 ROADMAP_STATES = ("shipped", "building", "next", "considering")
+# The modules whose screens answer from a pinned auction book rather than from
+# the tree. `/roadmap` names such a route and its condition instead of linking
+# it: the static page cannot promise a fresh book, and a link that answers 409
+# is a promise the page breaks on the click.
+ROADMAP_NO_ROUTE = "\u2014"
+ROADMAP_MARKET_MODULES = frozenset({"wow-auction"})
+ROADMAP_MARKET_CONDITION = "answers from a pinned auction snapshot"
 ROADMAP_MISSING_DOC = (
     "The roadmap document (docs/roadmap.md) is not committed in this tree, so "
     "there are no themes or outcomes to draw. The committed snapshot holds the "
@@ -5052,6 +5152,39 @@ def roadmap_document(text):
     return intro, themes, not_doing
 
 
+def _roadmap_modules():
+    """capability -> module, from the matrix the page's items come from.
+
+    Read at request time like `/gaps` reads its `not-yet` rows, so the page
+    cannot disagree with the matrix about which module serves a capability.
+    """
+    try:
+        text = CAPABILITIES.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    return {cells[0]: cells[1] for cells in _matrix_rows(text)
+            if len(cells) == len(MATRIX_HEADER)}
+
+
+def _roadmap_link(state, route, module):
+    """(href, condition) for one item: a link only when the tree can serve it.
+
+    A route template is not a page, the em dash is the matrix saying there is no
+    route, and a market screen answers only from a pinned auction book. Each is
+    drawn as text; a market route also names its condition. Everything else is
+    a link the page can keep.
+    """
+    if not isinstance(route, str) or not route:
+        return None, None
+    if state != "shipped" or route == ROADMAP_NO_ROUTE:
+        return None, None
+    if "{" in route or "}" in route:
+        return None, None
+    if module in ROADMAP_MARKET_MODULES:
+        return None, ROADMAP_MARKET_CONDITION
+    return route, None
+
+
 def roadmap_page(document):
     """`/roadmap`: the doc's themes and order, each item in its public state.
 
@@ -5083,15 +5216,22 @@ def roadmap_page(document):
     keys = {theme["key"] for theme in themes}
     placed: dict[str, list[dict]] = {}
     unplaced = 0
+    modules = _roadmap_modules()
     for item in items:
         theme = item.get("theme")
         if not isinstance(theme, str) or theme not in keys:
             unplaced += 1
             continue
+        capability = str(item.get("capability") or "")
+        state = str(item.get("state") or "")
+        route = item.get("route")
+        href, condition = _roadmap_link(state, route, modules.get(capability))
         placed.setdefault(theme, []).append({
-            "capability": str(item.get("capability") or ""),
-            "state": str(item.get("state") or ""),
-            "route": item.get("route"),
+            "capability": capability,
+            "state": state,
+            "route": route,
+            "href": href,
+            "condition": condition,
             "note": item.get("note"),
         })
     for theme in themes:

@@ -502,6 +502,27 @@ def item(kb_conn, item_id):
     return dict(row) if row else None
 
 
+def item_pages(kb_conn, item_ids):
+    """The ids in `item_ids` whose item page can be drawn: a row with a name.
+
+    `_item_document` refuses a row with no name (7,500 live rows have none), so
+    this is the page's own existence test, batched. A link set computed anywhere
+    else would drift from the route it points at.
+    """
+    wanted = sorted({int(item_id) for item_id in item_ids})
+    if not wanted:
+        return frozenset()
+    found = set()
+    for start in range(0, len(wanted), 500):
+        chunk = wanted[start:start + 500]
+        marks = ",".join("?" * len(chunk))
+        rows = kb_conn.execute(
+            "SELECT id FROM items WHERE id IN (" + marks + ") "
+            "AND name IS NOT NULL AND name <> ''", chunk).fetchall()
+        found.update(int(row["id"]) for row in rows)
+    return frozenset(found)
+
+
 def _overlay_sources(read_conn, item_id):
     """The read model's own source rows for an item, or [] without the table.
 

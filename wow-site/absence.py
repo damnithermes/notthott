@@ -24,6 +24,25 @@ a drop's Type and a quest reward's Effect are facts about the row and say so.
 A cell that states a value where the data has none is the defect this module
 exists for: `0 - 1 Damage` claims a minimum the row never carried.
 
+A hole has two shapes, and both live here:
+
+  - **a fixed phrase for a fact column** (`named`, and the module constants
+    built from `phrase`). One phrase, one home — the quest CLI (`quest.py`) and
+    the page (`view.py`) both say `no effect recorded`, so they import it from
+    here rather than each spelling it out.
+  - **a reason-carrying wrapper for a key the builder has and a value it does
+    not** (`missing`):::
+
+        {"value": null, "reason": "<code>", "source": "<which index or export>"}
+
+    A builder that receives a null from a JSON document cannot tell the
+    renderer *why* it is null, so the wrapper carries the closed-set code and
+    the index it looked in. The renderer resolves the code through `phrase`
+    and sends the source to a tooltip: evidence for a reviewer, not reading
+    matter for the visitor. `text_of` and `labelled` are the prose lookups that
+    used to be `str(value)`; `unnamed` is the safety net for a bare null a
+    builder let through, never the contract.
+
 What is not in here, deliberately:
 
   - "Sharable"/"Not sharable" are facts, not absences: the client's flags bit
@@ -32,6 +51,10 @@ What is not in here, deliberately:
     `not_applicable` at the cell that would have shown it, not a phrase here.
   - optional detail stays blank. The registry is for facts; an unrecorded
     vendor's extra line is not a fact column and draws nothing.
+  - the auction documents' three codes are `view.ABSENT_TEXT`'s, and
+    `site_gates.py`'s `absence-phrases` case holds that table to the engine's
+    own set. This registry owns the site's fact-column wording, which is where
+    the four codes above earn their keep.
 
 `testing/absence_gate.py` owns the checks: every phrase a seeded page renders
 is a value from this table, no two codes share a phrase, and every code is
@@ -40,7 +63,9 @@ checked).
 """
 from __future__ import annotations
 
-__all__ = ["REASONS", "PHRASES", "phrase", "named",
+__all__ = ["REASONS", "PHRASES", "FIELDS", "phrase", "named",
+           "missing", "is_missing", "source_of", "unnamed", "text_of",
+           "labelled",
            "TYPE_UNRECORDED", "EFFECT_UNRECORDED", "DAMAGE_MAX_UNRECORDED",
            "SOURCE_UNRECORDED"]
 
@@ -56,6 +81,11 @@ PHRASES = {
     "no_data": "no data available",
     "not_applicable": "not applicable",
 }
+
+# The wrapper always has exactly these keys. A renderer that reads a value and
+# gets a bare `None` has a builder that forgot its contract; the renderer still
+# names the absence rather than printing the Python repr.
+FIELDS = ("value", "reason", "source")
 
 
 def phrase(code: str) -> str:
@@ -79,6 +109,68 @@ def named(value, placeholder):
     if value is None or value == "":
         return placeholder
     return value
+
+
+def missing(reason, source):
+    """The wrapper a builder emits where it has a key but no value.
+
+    Raises on an unknown code instead of rendering a phrase nobody wrote: the
+    set is closed so a typo is a build failure, not a page.
+    """
+    if reason not in PHRASES:
+        raise ValueError(f"unknown absence reason {reason!r}; "
+                         f"the set is {sorted(PHRASES)}")
+    return {"value": None, "reason": reason, "source": source}
+
+
+def is_missing(value):
+    """True only for the wrapper shape — a dict with a null and a legal code."""
+    return (isinstance(value, dict)
+            and value.get("value", 1) is None
+            and value.get("reason") in PHRASES)
+
+
+def source_of(entry):
+    """The index or export the builder names as the place the value is not."""
+    return entry.get("source") or ""
+
+
+def unnamed():
+    """The wrapper a renderer substitutes for a bare null a builder let through.
+
+    This is the safety net, not the contract: a builder that forgot to call
+    ``missing`` still must not leak the word "None" onto a page, so a bare
+    ``None`` reads as ``not_recorded`` against an unstated export. The gates
+    assert the builders emit their own wrappers with a real source.
+    """
+    return missing("not_recorded", "an unstated export")
+
+
+def text_of(value, render=None):
+    """A wrapper's phrase, or ``render`` applied to a real datum.
+
+    This is the lookup a prose builder calls where it used to write
+    ``str(value)``. A bare ``None`` is still an absence — a builder that skipped
+    the wrapper is not allowed to leak the word "None" onto a page.
+    """
+    if is_missing(value):
+        return phrase(value["reason"])
+    if value is None:
+        return phrase(unnamed()["reason"])
+    return (render or str)(value)
+
+
+def labelled(label, value, render=None):
+    """A datum as ``render`` makes it, or ``label`` plus the reason's phrase.
+
+    Prose has no table header to say which field a bare phrase belongs to, so a
+    missing field names itself: "sha256 not recorded in this build", never a
+    sentence with two identical holes in it. A present datum gets no label, so
+    the sentence it was already in does not move.
+    """
+    if is_missing(value) or value is None:
+        return f"{label} {text_of(value)}"
+    return (render or str)(value)
 
 
 # The named fact columns. Each is the registry value for its reason, never a

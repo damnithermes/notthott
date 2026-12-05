@@ -235,7 +235,22 @@ def _score(kind, page_id, index):
 
 
 def _initial(name):
-    return (name or "?")[:1].upper()
+    return name[:1].upper()
+
+
+def _drawable(member):
+    """Is this roster member a person the page can draw?
+
+    A commenter is a name, a race, a class and a level before the comment
+    exists: the block's whole promise is that these are the same hundred people
+    on every page. A member the roster data lost one of those for is not drawn
+    — a "?" initial and an unnamed author would be a stranger invented at
+    request time, which is exactly what the committed roster prevents. The
+    class colour is decoration, not identity: an absent colour draws a plain
+    disc that says so, because the CSS grey would read as a real class colour.
+    """
+    return all(member.get(field) not in (None, "")
+               for field in ("name", "class", "race", "level"))
 
 
 def _ink(colour):
@@ -293,7 +308,8 @@ def block(page_kind, page_id, facts, floor=None):
     the page is not allowed to promote them.
     """
     eligible_templates = eligible(page_kind, facts)
-    roster = [member for member in cast()
+    roster = [member for member in cast() if _drawable(member)]
+    roster = [member for member in roster
               if floor is None or member["level"] >= int(floor)]
     roster = [member for member in roster
               if any(_voice_matches(entry, member) for entry in eligible_templates)]
@@ -320,7 +336,7 @@ def block(page_kind, page_id, facts, floor=None):
         local["level"] = member["level"]
         minutes = _AGES[index % len(_AGES)] + _number(
             page_kind, page_id, "jitter", index) % 41
-        colour = member.get("colour") or "#7a7a7a"
+        colour = member.get("colour")
         slug = member.get("id") or ""
         items.append({
             "name": member["name"],
@@ -332,7 +348,7 @@ def block(page_kind, page_id, facts, floor=None):
             "guild": member.get("guild") or "",
             "played_since": member.get("played_since") or "",
             "colour": colour,
-            "ink": _ink(colour),
+            "ink": _ink(colour) if colour else "",
             "avatar": f"/avatar/{slug}.png" if avatars.has(slug) else "",
             "avatar2x": f"/avatar/{slug}@2x.png" if avatars.has(slug, retina=True) else "",
             "score": _score(page_kind, page_id, index),

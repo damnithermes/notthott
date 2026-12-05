@@ -28,6 +28,15 @@ def _quality_class(quality):
 
 
 def _cell(cell):
+    absent = cell.get("absent")
+    if absent is not None:
+        # A builder's absence wrapper, looked up by its reason. The phrase is
+        # owned by `absence.REASONS`, never by this renderer, and the source
+        # rides in the title so a reviewer can see which index has no record.
+        source = absence.source_of(absent)
+        attrs = f' title="source: {_esc(source)}"' if source else ""
+        return (f'<span class="absent"{attrs}>{_esc(absence.phrase(absent["reason"]))}'
+                "</span>")
     text = _esc(cell.get("text"))
     quality = cell.get("quality")
     classes = _quality_class(quality)
@@ -366,9 +375,19 @@ def _comments(block, out):
             out.append(f'<img class="comment__avatar" src="{_esc(entry["avatar"])}"{srcset}'
                        ' width="44" height="44" alt="">')
         else:
-            out.append(
-                f'<span class="comment__avatar" style="background:{_esc(entry.get("colour"))};'
-                f'color:{_esc(entry.get("ink"))}"><b>{_esc(entry.get("initial"))}</b></span>')
+            colour = entry.get("colour")
+            if colour:
+                out.append(
+                    f'<span class="comment__avatar" style="background:{_esc(colour)};'
+                    f'color:{_esc(entry.get("ink"))}"><b>{_esc(entry.get("initial"))}</b></span>')
+            else:
+                # No class colour is recorded. The CSS grey disc would read as a
+                # real class colour, so the plain variant names the absence
+                # instead of painting one.
+                out.append(
+                    '<span class="comment__avatar comment__avatar--plain" '
+                    'title="class colour ' + _esc(absence.phrase("not_recorded"))
+                    + '"><b>' + f'{_esc(entry.get("initial"))}' + '</b></span>')
         out.append('<div class="comment__ident">')
         out.append(f'<span class="comment__author">{_esc(entry.get("name"))}</span>')
         out.append('<span class="comment__meta">'
@@ -623,6 +642,13 @@ def _number(value):
     return f"{value:,}" if isinstance(value, int) else f"{_esc(value)}"
 
 
+# The words a row with no page says out loud. The gate pins the reasons and
+# requires the phrase to be visible text, because a silent absence reads as an
+# oversight rather than as the build's own answer.
+TIMELINE_DEAD = {"removed": "removed in this build",
+                 "not-served": "no page in this database"}
+
+
 def _timeline_row(row, out):
     kind = row.get("kind")
     classes = f"timeline__row timeline__row--{_esc(kind)}"
@@ -631,7 +657,15 @@ def _timeline_row(row, out):
         out.append(f'<a class="timeline__row-id" href="{_esc(row["href"])}" '
                    'rel="noopener noreferrer">' + _esc(row.get("what")) + "</a>")
     else:
-        out.append(f'<span class="timeline__row-id">{_esc(row.get("what"))}</span>')
+        # A row with no page says so inside the marked element: the reason is
+        # visible text, not a title a phone never shows.
+        reason = TIMELINE_DEAD.get(row.get("dead") or "")
+        marker = (f' data-dead="{_esc(row["dead"])}"' if reason else "")
+        out.append(f'<span class="timeline__row-id"{marker}>'
+                   + _esc(row.get("what"))
+                   + (f' <span class="timeline__dead">{_esc(reason)}</span>'
+                      if reason else "")
+                   + "</span>")
     if kind == "changed" and row.get("rename"):
         out.append('<span class="timeline__row-change">'
                    f'<span class="timeline__before">{_esc(row.get("before"))}</span>'
@@ -773,8 +807,17 @@ def _roadmap(block, out):
             out.append(f'<span class="roadmap__state">{_esc(state)}</span>')
             if state == "shipped" and item.get("route"):
                 route = item["route"]
-                out.append(f'<a class="roadmap__route" href="{_esc(route)}">'
-                           f'{_esc(route)}</a>')
+                if item.get("href"):
+                    out.append(f'<a class="roadmap__route" href="{_esc(item["href"])}">'
+                               f'{_esc(route)}</a>')
+                else:
+                    # A template, the CLI-first em dash, or a market screen's
+                    # route: named exactly as the matrix spells it, and never a
+                    # link the page cannot stand behind.
+                    out.append(f'<span class="roadmap__route">{_esc(route)}</span>')
+                    if item.get("condition"):
+                        out.append('<span class="roadmap__condition">'
+                                   + _esc(item["condition"]) + "</span>")
             if item.get("note"):
                 out.append('<span class="roadmap__note">'
                            + _esc(item["note"]) + '</span>')

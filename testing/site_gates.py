@@ -130,7 +130,7 @@ What this refuses:
   source-chips       every block that shows a number names its tier and its
                      stamp: the item page's client section carries a Game
                      client chip rather than the page's Knowledge base default,
-                     a pinned dataset names itself, every chip links /credits
+                     a pinned dataset names itself, every chip links /thanks
                      and the precedence order, the page heading and the footer
                      carry none, and the hover fragment carries the availability
                      chip and no source line
@@ -153,6 +153,17 @@ What this refuses:
                      points and gates as GitHub links, the item page's data
                      stamp is on the receipt, and a prose page says it has no
                      game data instead of inventing an age
+  absence-literal    an absent value is named, not printed as a plausible one:
+                     six documents (client export null, server log with no
+                     digest or size, quest with no sharable bit, route with no
+                     startable flag, turn-in with no name or zone-differs flag,
+                     dump row with no name, roster member with no colour) render
+                     through the live view and renderer, and no page carries
+                     `None`, `nan`, `sha256 None`, a `0 bytes` for an absent
+                     size, a `?` placeholder or the grey fallback disc; the two
+                     sanctioned phrase tables (`absence.py`'s registry and
+                     `view.ABSENT_TEXT` for the auction documents) are the only
+                     ones in wow-site, so a third cannot grow beside them
   spell-page         /spell/{id} draws the row's own name, subtext, description,
                      duration, cooldown, level band, category, dispel and
                      mechanic, each only when the row carries it; the effect rows
@@ -286,6 +297,13 @@ What this refuses:
                      the sidecar has none), and the stylesheet keeps the fade
                      and the sub-900px stack
   http-smoke         routes answer on a real socket, static files included
+  link-resolution    every internal link a visitor can click on the fixed seed
+                     pages answers a page, `/roadmap` links only routes this tree
+                     can serve, a `/timeline` row links only an item page that
+                     exists, and a link that must be dead carries a pinned reason
+                     as visible text — the checks and their canaries are
+                     `testing/link_gate.py`, and this case is the pipeline's
+                     entry point against the same fixture server as every other
   roadmap-page       /roadmap draws the doc's themes and order, each item in one
                      of four public states, a route only on a shipped item and
                      byte-for-byte from the snapshot, no card id and no date, and
@@ -5752,6 +5770,11 @@ ROADMAP_THEME_SECTION = re.compile(
 ROADMAP_ITEM = re.compile(
     r'<li class="roadmap__item" data-roadmap-state="([^"]*)">(.*?)</li>', re.S)
 ROADMAP_ROUTE = re.compile(r'<a class="roadmap__route" href="([^"]*)">')
+ROADMAP_TEXT = re.compile(r'<span class="roadmap__route">([^<]*)</span>')
+ROADMAP_CONDITION = re.compile(r'<span class="roadmap__condition">([^<]*)</span>')
+ROADMAP_NO_ROUTE = "\u2014"
+ROADMAP_MARKET_MODULES = frozenset({"wow-auction"})
+ROADMAP_MARKET_CONDITION = "answers from a pinned auction snapshot"
 ROADMAP_CARD = re.compile(r"\bt_[0-9a-f]{8}\b")
 # The defect the self-test plants: a shipped item with no route is a shipped
 # item the page cannot point at, and the case must fail naming it.
@@ -5762,6 +5785,29 @@ ROADMAP_CANARY = "a canary capability shipped with no route"
 ROADMAP_DATE = re.compile(
     r"\b\d{4}-\d{2}(?:-\d{2})?\b|\b(?:January|February|March|April|May|June|"
     r"July|August|September|October|November|December)\b|\bQ[1-4]\s*\d{4}\b")
+
+
+def _roadmap_modules(ctx):
+    """capability -> module, from the matrix, read here rather than asked of the
+    page: a case that used the page's own reader would agree with a page that
+    misread the file."""
+    text = (Path(ctx.module_dir) / "CAPABILITIES.md").read_text(encoding="utf-8")
+    rows, inside = {}, False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            inside = False
+            continue
+        cells = [cell.strip().strip("`").strip()
+                 for cell in stripped.strip("|").split("|")]
+        if not inside:
+            inside = len(cells) == 6 and cells[0] == "capability"
+            continue
+        if all(cell and set(cell) <= {"-", ":"} for cell in cells):
+            continue
+        if len(cells) == 6:
+            rows[cells[0]] = cells[1]
+    return rows
 
 
 def _roadmap_files(ctx):
@@ -5827,6 +5873,7 @@ def case_roadmap_page(ctx):
                   "not on the page")
 
     expected = snapshot.get("items") or []
+    modules = _roadmap_modules(ctx)
     items = ROADMAP_ITEM.findall(text)
     if len(items) != len(expected):
         _fail("roadmap-page", f"{len(expected)} item(s) drawn", str(len(items)))
@@ -5843,18 +5890,46 @@ def case_roadmap_page(ctx):
             _fail("roadmap-page",
                   f"item {number} ({label!r}) drawn as {item.get('state')!r}", state)
         hrefs = ROADMAP_ROUTE.findall(chunk)
+        # A visible route is text in the page (already escaped once); an href is
+        # an attribute (escaped once too). Compare each in its own form.
+        named = [unescape(value) for value in ROADMAP_TEXT.findall(chunk)]
         route = item.get("route")
-        if state == "shipped":
-            if not route:
+        if state != "shipped":
+            if hrefs:
                 _fail("roadmap-page",
-                      f"item {number} ({label!r}) is shipped with a route",
-                      "the snapshot carries none")
-            if hrefs != [escape_text(str(route))]:
+                      f"item {number} ({label!r}) is {state} and carries no link",
+                      str(hrefs))
+            continue
+        if not route:
+            _fail("roadmap-page",
+                  f"item {number} ({label!r}) is shipped with a route",
+                  "the snapshot carries none")
+        drawn = escape_text(str(route))
+        module = modules.get(capability)
+        linkable = (drawn not in ("", ROADMAP_NO_ROUTE) and "{" not in drawn
+                    and module not in ROADMAP_MARKET_MODULES)
+        if linkable:
+            if hrefs != [drawn]:
                 _fail("roadmap-page",
-                      f"item {number} ({label!r}) links its route {route!r}", str(hrefs))
-        elif hrefs:
-            _fail("roadmap-page", f"item {number} ({label!r}) is {state} and carries "
-                  "no link", str(hrefs))
+                      f"item {number} ({label!r}) links its route {route!r}",
+                      str(hrefs))
+        else:
+            if hrefs:
+                _fail("roadmap-page",
+                      f"item {number} ({label!r}) has no page to link and "
+                      f"carries one: {hrefs[0]!r}", str(hrefs))
+            if named != [str(route)]:
+                _fail("roadmap-page",
+                      f"item {number} ({label!r}) names its route {route!r} as text",
+                      str(named))
+            market = (drawn and drawn != ROADMAP_NO_ROUTE and "{" not in drawn
+                      and module in ROADMAP_MARKET_MODULES)
+            conditions = [unescape(value)
+                          for value in ROADMAP_CONDITION.findall(chunk)]
+            if market and conditions != [ROADMAP_MARKET_CONDITION]:
+                _fail("roadmap-page",
+                      f"item {number} ({label!r}) names the market book it "
+                      "answers from", str(conditions))
 
     card = ROADMAP_CARD.search(text)
     if card:
@@ -8543,6 +8618,8 @@ CANARY_LABELS = (
     "traceback canary",
     "plan-no-write canary",
     "screen-machine-mode canary",
+    "client-none canary",
+    "flag-false canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -8750,8 +8827,8 @@ def case_source_chips(ctx):
     if len(chips) < 4:
         _fail("source-chips", "a chip on every data block", f"{len(chips)} chips")
     for chip in chips:
-        if "/credits" not in chip:
-            _fail("source-chips", "every chip links /credits", chip[:200])
+        if "/thanks" not in chip:
+            _fail("source-chips", "every chip links /thanks", chip[:200])
         if "docs/data-precedence.md" not in chip:
             _fail("source-chips", "every chip links the precedence order", chip[:200])
     # The client block's own line, not the page default: this is the "per
@@ -9190,6 +9267,36 @@ def case_receipt_line(ctx):
               RECEIPT_LINE.findall(about)[0][:300])
 
 
+# ------------------------------------------------------------------- links
+
+def case_link_resolution(ctx):
+    """Every link a visitor can click resolves, from the fixed seed set.
+
+    The four checks and their planted-defect self-test live in
+    `testing/link_gate.py`: they need a served tree and they are the gate the CI
+    step names. This case is the pipeline's entry point, run against the same
+    fixture server every other case uses, so `site_gates.py` cannot go green
+    while a page publishes a dead link.
+    """
+    import link_gate  # noqa: E402  (testing/ harness)
+    server = ctx.server.make_server("127.0.0.1", 0, ctx.read_db, ctx.read_db,
+                                    quiet=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    port = server.server_address[1]
+    try:
+        site = link_gate.Site(f"http://127.0.0.1:{port}")
+        root = Path(ctx.module_dir).resolve().parent
+        for name, check in link_gate.CHECKS:
+            problems, _note = check(site, root)
+            if problems:
+                _fail("link-resolution", f"{name}: every link resolves",
+                      f"{len(problems)} problem(s); first: {problems[0]}")
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def case_numbers(ctx):
     """Every number a seeded page prints recomputes from the pinned build.
 
@@ -9233,6 +9340,194 @@ def case_mapping_coverage(ctx):
                 if len(findings) > 1 else "")
         _fail("mapping-coverage", f"{rule} — every map covers the build",
               f"{subject}: {detail}{more}")
+
+
+# Absence probes: documents whose watched field is missing, rendered through the
+# live view and HTML renderer. The audit (`t_a555de4e`) listed these six as
+# "latent; gate the builder, not the renderer", which means each shape must be
+# reachable from a document and must never print the Python repr, a zero-sized
+# file or a question mark.
+ABSENCE_LITERALS = (
+    ("the word None", re.compile(r"\bNone\b")),
+    ("a bare NaN", re.compile(r"\bnan\b", re.IGNORECASE)),
+    ("a question-mark placeholder", re.compile(r"(?:>|\")\s*\?\s*(?:<|\")")),
+    ("the grey fallback disc", re.compile(r"#7a7a7a", re.IGNORECASE)),
+)
+
+
+def _absence_html(ctx, blocks):
+    return ctx.html.render(blocks, fragment=True)
+
+
+def case_absence_literal(ctx):
+    """An absent value is named, never printed as a plausible one.
+
+    Six builders, six documents, one renderer: a client export row whose name,
+    quality and item level are null; a server log with no digest and no size; a
+    quest whose flags are recorded and whose sharable bit is not; a route row
+    with no startable flag; a turn-in row with no endpoint name and no
+    zone-differs flag; a dump row with no display name; and a roster member with
+    no name or no class colour. The page must say the absence in the phrase its
+    reason owns, and must not contain "None", "nan", "sha256 None", a "0 bytes"
+    for an absent size, a "?" placeholder or the grey disc.
+
+    Each site is checked separately and all failures are reported together, so a
+    parent commit that leaks three of the six names all three rather than the
+    first one.
+    """
+    problems = []
+
+    LIVE_ABSENCE = (
+        ("the word None as a node", re.compile(r">\s*None\s*<")),
+        ("a sha256 with no digest", re.compile(r"sha256\s+None\b")),
+        ("a question-mark placeholder", re.compile(r"(?:>|\")\s*\?\s*(?:<|\")")),
+        ("the grey fallback disc", re.compile(r"#7a7a7a", re.IGNORECASE)),
+    )
+
+    def scan(label, text, extra=(), must=(), live=False):
+        # Live prose may contain the English word "None" ("None of that is
+        # decoration"), so a live page is scanned for the shape an absence
+        # takes in markup, not for the word anywhere in a sentence.
+        patterns = LIVE_ABSENCE if live else ABSENCE_LITERALS
+        for name, pattern in patterns:
+            match = pattern.search(text)
+            if match:
+                start = max(0, match.start() - 80)
+                problems.append(f"{label}: {name} in {text[start:match.end() + 80]!r}")
+        for needle, why in extra:
+            if needle in text:
+                problems.append(f"{label}: {why} ({needle!r})")
+        for needle in must:
+            if needle not in text:
+                problems.append(f"{label}: the named absence {needle!r} is missing")
+        return text
+
+    # 1. The game client's export row, present with null columns.
+    item = {"id": 1, "name": "Absence probe"}
+    client = {"status": "resolved", "build": "probe", "icon": {},
+              "item": {"name": None, "quality": None, "item_level": None}}
+    scan("client", _absence_html(ctx, ctx.view._client_blocks(item, client)),
+         must=("not recorded in this build",))
+
+    # 2. The server patch log with no digest and no byte count.
+    document = {"builds": [], "hotfixes": {}, "prehistory": [],
+                "server": {"available": True,
+                           "source": {"dump": "probe.sql", "bytes": None,
+                                      "sha256": None},
+                           "counts": {"updates": 0, "released": 0},
+                           "groups": []}}
+    timeline = [block for block in ctx.view.timeline_page(document)
+                if block.get("kind") == "timeline"]
+    scan("timeline", _absence_html(ctx, timeline),
+         extra=(("0 bytes", "a size the source never recorded"),),
+         must=("sha256 not recorded in this build",))
+
+    # 3. Flags recorded, the sharable bit not decoded.
+    scan("quest-facts",
+         _absence_html(ctx, ctx.view._quest_facts(
+             {"facts": {"flags": 8, "sharable": None}})),
+         extra=(("Not sharable", "a claim about the game from a missing column"),),
+         must=("not computed by this site",))
+
+    # 4. An open-quest row with no startable flag. A bare null and the builder's
+    #    wrapper are both probed: the renderer must not turn either into "no".
+    for value in (None, {"value": None, "reason": "not_computed",
+                         "source": "next_open_quests"}):
+        guide = {"quests": {"status": "ok", "guides": [{
+            "guide": "Probe", "done": 0, "total": 1,
+            "open": [{"title": None, "id": 2, "level": 10,
+                      "startable": value}]}]}}
+        text = _absence_html(ctx, ctx.view._quest_blocks(guide))
+        scan("quest-blocks", text, must=("not recorded in this build",))
+        for cell in re.findall(r"<td>(.*?)</td>", text):
+            if cell.strip() in ("yes", "no"):
+                problems.append(f"quest-blocks: a missing startable rendered {cell!r}")
+
+    # 5. A turn-in row with no endpoint name and no zone-differs flag.
+    endpoints = {"endpoints": [{"title": None, "level": 10,
+                                "accept": {"name": None, "zone": "Elwynn"},
+                                "turnin": None, "zone_differs": None}]}
+    text = _absence_html(ctx, ctx.view.quest_endpoints(endpoints))
+    scan("endpoints", text, must=("not recorded in this build",))
+    for cell in re.findall(r"<td>(.*?)</td>", text):
+        if cell.strip() in ("yes", "no"):
+            problems.append(f"endpoints: a missing zone_differs rendered {cell!r}")
+
+    # 6. A dump row whose display name is not recorded, with and without a key.
+    rows = ctx.view._dump_rows({"characters": [
+        {"name": None, "key": "probe-key", "level": 40, "race": "Gnome",
+         "class": "Warrior", "realm": "Probe", "completed": None,
+         "captured": None},
+        {"name": None, "key": None, "level": 40, "race": None,
+         "class": None, "realm": None, "completed": None, "captured": None},
+    ]})
+    scan("dump", _absence_html(ctx, [{"kind": "section", "title": "Dump",
+                                      "columns": ["Name", "Level", "Race/class",
+                                                  "Realm", "Quests", "Captured"],
+                                      "rows": rows}]),
+         must=("key probe-key:", "not recorded in this build"))
+
+    # 7. A roster member the data lost a name or a class colour for. The
+    #    nameless one is not a person and is not drawn; the colourless one gets
+    #    a plain disc that says so, never the grey that reads as a class colour.
+    original = ctx.server.comments.cast
+    ctx.server.comments.cast = lambda: [
+        {"id": "probe-a", "name": "Marlow", "race": "Gnome", "class": "Warrior",
+         "level": 31, "faction": "Alliance", "colour": "#C79C6E", "guild": "",
+         "played_since": "the open beta"},
+        {"id": "probe-b", "name": None, "race": "Human", "class": "Mage",
+         "level": 40, "faction": "Alliance", "colour": "#69CCF0", "guild": "",
+         "played_since": ""},
+        {"id": "probe-c", "name": "Vex", "race": "Orc", "class": "Hunter",
+         "level": 45, "faction": "Horde", "colour": None, "guild": "",
+         "played_since": ""},
+    ]
+    try:
+        block = ctx.server.comments.block(
+            "item", 4242, {"name": "Absence probe", "quality_name": "Rare"})
+    finally:
+        ctx.server.comments.cast = original
+    text = _absence_html(ctx, [block] if block else [])
+    scan("comments", text, must=('class colour not recorded',))
+    if "probe-b" in text or text.count('class="comment__author"') != 2:
+        problems.append("comments: a nameless roster member was drawn")
+    if "#7a7a7a" in text:
+        problems.append("comments: the grey fallback disc was drawn")
+
+    # 8. The live routes that carry these shapes: no literal may reach a page
+    #    this site actually serves. A "0 bytes" is only a leak when the size is
+    #    absent, so the live scan does not grep for it.
+    for path in ("/item/868", "/item/19019", "/quest/868", "/timeline",
+                 "/roadmap", "/upload"):
+        status, _, body, _ = ctx.server.respond(path, {}, ctx.read_db,
+                                                ctx.read_db)
+        if status != 200:
+            continue
+        scan(f"live {path}", body.decode("utf-8"), live=True)
+
+    # 9. Two phrase tables, and no third. `absence.py` owns the site's fact
+    #    columns; `view.ABSENT_TEXT` is the auction documents' three codes and
+    #    `absence-phrases` holds that table to the engine's own set. The auction
+    #    module cannot be imported from here (module boundaries, enforced by
+    #    `portability.py`), so the check that stops a third spelling is this
+    #    scan rather than an import.
+    sanctioned = {"absence.py", "view.py"}
+    second_table = re.compile(r"^\s*(ABSENT_TEXT|ABSENCE_TEXT|ABSENT_REASONS)\s*=")
+    for path in sorted((ROOT / "wow-site").rglob("*.py")):
+        if path.name in sanctioned:
+            continue
+        for number, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), 1):
+            if second_table.match(line):
+                problems.append(
+                    f"vocabulary: {_display(path)}:{number} grows a third "
+                    "code->phrase table; `wow-site/absence.py` owns the fact "
+                    "columns and `view.ABSENT_TEXT` the auction documents")
+
+    if problems:
+        _fail("absence-literal",
+              "six absences named, no literal None/nan/?/sha256 None/0 bytes",
+              "\n  ".join(problems))
 
 
 CASES = (
@@ -9322,9 +9617,11 @@ CASES = (
     ("availability-badge", case_availability_badge),
     ("availability-honesty", case_availability_honesty),
     ("receipt-line", case_receipt_line),
+    ("absence-literal", case_absence_literal),
     ("numbers", case_numbers),
     ("mapping-coverage", case_mapping_coverage),
     ("http-smoke", case_http_smoke),
+    ("link-resolution", case_link_resolution),
     ("unavailable", case_unavailable),
     ("shape-vs-host", case_shape_vs_host),
     ("imports", case_imports),
@@ -10737,6 +11034,41 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "flip-scan-page")
         failures += expect_red("screen-machine-mode canary", code, output,
                                 "flip-scan-page")
+
+        # 17. Print the export's null as the Python repr: the client section
+        #     would read `<td>None</td>`, which is the exact string the audit
+        #     found. absence-literal must go red naming the client shape.
+        module_copy = tmp / "module-clientnone"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    if key not in row or row.get(key) is None:\n'
+               '        return _absent_cell(absence.missing(\n'
+               '            "not_recorded", "the game client\'s ItemSparse export"))\n'
+               '    return _cell(render(row.get(key)))',
+               '    if key not in row:\n'
+               '        return _cell(absence.phrase("not_recorded"))\n'
+               '    return _cell(render(row.get(key)))')
+        code, output = _run_child(module_copy, fixture, "absence-literal")
+        failures += expect_red("client-none canary", code, output, "absence-literal")
+
+        # 18. Coerce a missing flag to False again: a route with no startable
+        #     bit would print "no", a claim about the game. absence-literal must
+        #     go red naming the boolean shape, not merely exit non-zero.
+        module_copy = tmp / "module-flagfalse"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    if absence.is_missing(value):\n'
+               '        return _absent_cell(value)\n'
+               '    if value is None:\n'
+               '        return _absent_cell(absence.unnamed())\n'
+               '    return _cell(true_text if value else false_text)',
+               '    return _cell(true_text if value else false_text)')
+        code, output = _run_child(module_copy, fixture, "absence-literal")
+        failures += expect_red("flag-false canary", code, output, "absence-literal")
+        if "a missing startable" not in output and "a missing zone_differs" not in output:
+            failures += 1
+            print("FAIL flag-false canary: the case did not name the boolean it "
+                  "rendered as a claim")
 
     # The declared list is the doc contract's count, so compare after every
     # plant has run. It sat before the plants above once, which silently made
