@@ -109,6 +109,8 @@ FIELD_OF = {
     "min_level": ("source.level_band", "npc.level"),
     "max_level": ("source.level_band", "npc.level", "spell.level_band"),
     "zone": ("quest.zone", "npc.zone", "source.zone"),
+    "place": ("quest.place",),
+    "category": ("quest.category",),
     "quest_level": ("quest.level",),
     "faction": ("quest.faction", "npc.faction", "quest.reputation"),
     "repeatable": ("quest.repeatable",),
@@ -583,7 +585,11 @@ def self_test():
         # gate must name the key. A row that no renderer read would otherwise
         # be deletable without a word.
         for field in ("spell.grants", "spell.effects", "set.pieces",
-                      "set.bonuses", "set.profession", "set.name"):
+                      "set.bonuses", "set.profession", "set.name",
+                      # The quest page's place/category pair: `place` is the KB's
+                      # own where and `category` is the QuestSort word, and a row
+                      # either one loses must name the key its renderer reads.
+                      "quest.place", "quest.category"):
             case(f"the tier for {field} is gone", DOC,
                  drop_matrix_row(field), f"'{field}', which has no matrix row")
         # `_spell_facts` reads its timers from a `(label, key)` table, so this
