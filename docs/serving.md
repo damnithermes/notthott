@@ -108,7 +108,7 @@ keeps it: `OrderedDict`, 4,096 ids, keyed by `(id, time // CACHE_TTL)` with
 `CACHE_TTL = 900`. Warm pages are **3.5 ms** and the key rolls as one window, so
 memory is bounded and a patched client build is noticed within 15 minutes. The
 cache hands out a deep copy; a caller's edit cannot poison the next request.
-`unavailable` is never cached: it is a fact about this host at this moment, so a
+`unavailable` is never cached: it is a state of this tree at this moment, so a
 mount that comes back is picked up on the next request rather than after the
 window. The key carries `NOTTHOTT_HOME` as well, because that is which export
 the CLI will read.
@@ -145,6 +145,10 @@ mtime are the cheap proof — the sha256 is only recomputed when the stat moves,
 because hashing 5.4 MB per page is 10 ms the page should not pay — and a file
 that changed is hashed and rejected by name on stderr, then parsed and the
 cache rebuilt. A cache built from a different export is never used silently.
+When the export has been pruned the cache is the build's record, and the proof
+is its own provenance: `schema`, `meta.build` and the export hash/size it names
+must all be there. A cache that records no export is refused by name rather
+than trusted.
 The document is byte-identical to the parsed one: the cache reproduces the
 record's keys in the order the CSV reader builds them, and the serving gate
 still compares the golden item page.
@@ -159,7 +163,9 @@ render included.
 
 `clientdata`'s LRU stays on top: the cache makes the first request per id
 cheap, the LRU makes the second free. A missing cache is built by the first
-request (the parse, once). The cache file is build output — it lives in the
+request (the parse, once) when the export is still there; a build with neither
+the export nor a usable cache is a named refusal, never a parse of nothing.
+The cache file is build output — it lives in the
 directory the exporter already writes and matches the tree's `*.sqlite3`
 ignore, so it is never committed.
 
