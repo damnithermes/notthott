@@ -28,6 +28,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
+import absence
 import search
 
 import absence
@@ -268,7 +269,7 @@ def main(argv=None):
         print(f"  [{label}] {row['text']} {count}".rstrip())
     for row in document["rewards"]:
         # One phrase, two callers: the page's reward table prints the same
-        # constant (absence.EFFECT_UNRECORDED), so the CLI cannot drift.
+        # value (absence.EFFECT_UNRECORDED), so the CLI cannot drift.
         print(f"  reward: {row['name']} — "
               f"{absence.named(row.get('effect'), absence.EFFECT_UNRECORDED)}")
     gains = document["gains"]
