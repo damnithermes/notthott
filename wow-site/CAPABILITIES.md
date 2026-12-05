@@ -57,6 +57,7 @@ Columns:
 | who made this possible, and how does something get on that list | wow-site | `wow-site/credits.py` projects the root `ATTRIBUTION.md` into `wow-site/data/credits.json` at build time and `--check` refuses a stale projection; `wow-site/view.py` thanks_page() draws those rows in three sections with the prose from `wow-site/content/thanks.toml` | `thanks-page` | `/thanks` | shipped |
 | upload a Notthott.bot Addon dump, see your characters | wow-site | `wow-site/dump.py` reads a dump as data; `wow-site/lua.py` is the bounded reader; `wow-site/DUMP-UPLOAD.md` is the contract | `dump-plan` | `/upload` | shipped |
 | professions, reputations, quest log | wow-sync | `wow-sync/router/scripts/wow_character_sync.py` writes the folder; `wow-character/STATE-CONTRACT.md` defines it; `wow-site/character.py` reads it | `character-page` | `/character/{slug}` | shipped |
+| a talent tree — the per-talent score and the evidence tier behind it | wow-talents | `wow-talents/build.py` writes `data/talents-<build>.json` from the client tables; no surface reads it yet | — | — | not-yet t_f0b566be |
 
 ## Modules that are not capabilities
 

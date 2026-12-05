@@ -28,6 +28,7 @@ and its tests, and the boundaries below are the contract — not a preference.
 | `wow-site` | the Notthott site: search, item pages, view layer | nothing (read-only over the databases) |
 | `wow-learning` | the gap ledger: record schema, promoter, committed mirror | `wow-learning/snapshot/` only |
 | `wow-timeline` | the per-build change ledger and the timeline document | `wow-timeline/data/` only |
+| `wow-talents` | the client's talent trees, the per-talent score and its evidence tier | `wow-talents/data/` only |
 | `wow-assistant` | skills that route the modules | nothing (read-only) |
 
 Rules:
