@@ -887,6 +887,59 @@ def _source_rows(kind, entries):
     return rows
 
 
+def _source_sentence(kind, entry):
+    """One source row stated as a sentence, where a one-row table would lie.
+
+    A table earns its header when it compares rows: a heading, five columns
+    and a single body row is one fact dressed as a dataset. The sentence names
+    the fields the row carries and nothing else, except a drop's Type and its
+    Chance, which the table would have named as absent and so the sentence
+    names them the same way. Two or more rows still earn the table.
+    """
+    name = entry.get("name") or "(name unresolved)"
+    bits = []
+    if kind == "drop":
+        bits.append(f"{name} drops it")
+        level = level_range(entry.get("min_level"), entry.get("max_level"))
+        if level:
+            bits.append(f"at level {level}")
+        if entry.get("zone"):
+            bits.append(f"in {entry['zone']}")
+        bits.append(absence.labelled("type", entry.get("extra")))
+        chance = percent(entry.get("chance"))
+        bits.append(f"at up to {chance} of kills" if chance
+                    else "drop chance " + absence.phrase("not_recorded"))
+    elif kind == "vendor":
+        bits.append(f"{name} sells it")
+        if entry.get("zone"):
+            bits.append(f"in {entry['zone']}")
+        if entry.get("extra"):
+            bits.append(str(entry["extra"]))
+    elif kind == "quest":
+        bits.append(f"{name} rewards it")
+        if entry.get("min_level") not in (None, ""):
+            bits.append(f"at level {entry['min_level']}")
+        if entry.get("extra"):
+            bits.append(str(entry["extra"]))
+        if entry.get("place"):
+            bits.append(f"in {entry['place']}")
+        if entry.get("category"):
+            bits.append(str(entry["category"]))
+    elif kind in ("object", "container"):
+        bits.append(f"Found in {name}")
+        if entry.get("extra"):
+            bits.append(str(entry["extra"]))
+    elif kind == "crafted":
+        bits.append(f"{name} crafts it")
+        if entry.get("min_level") not in (None, ""):
+            bits.append(f"at skill {entry['min_level']}")
+        if entry.get("extra"):
+            bits.append(str(entry["extra"]))
+    else:
+        bits.append(name)
+    return ", ".join(bits) + "."
+
+
 def _stat_lines(item):
     lines = []
     for key, label in STAT_LABELS:
@@ -1380,17 +1433,34 @@ def item_page(document):
             # its own column instead of under the word Zone.
             if kind == "quest" and _has_quest_category(group):
                 columns.append("Category")
-            blocks.append({
-                "kind": "section",
-                "title": (f"{heading} ({len(group)})" if not label
-                          else f"{heading} ({len(group)}) · {label}"),
-                "columns": columns,
-                "rows": _source_rows(kind, group),
-                # A pinned-dataset group is its own source; the KB's rows keep
-                # the page default. The label is the section title's own suffix.
-                "tier": "dataset" if label else None,
-                "dataset": label,
-            })
+            if len(group) == 1:
+                # One row is one fact, not a set: the columns compare rows, and
+                # a header over a single row dresses that row as a table of
+                # several. State it instead. Zero rows keep their own notices
+                # below, and two or more still earn the table.
+                blocks.append({
+                    "kind": "prose",
+                    "title": heading if not label else f"{heading} · {label}",
+                    "text": _source_sentence(kind, group[0]),
+                    # Same attribution the table would have carried: a pinned
+                    # dataset row is its own source, the KB's is the page
+                    # default.
+                    "tier": "dataset" if label else None,
+                    "dataset": label,
+                })
+            else:
+                blocks.append({
+                    "kind": "section",
+                    "title": (f"{heading} ({len(group)})" if not label
+                              else f"{heading} ({len(group)}) · {label}"),
+                    "columns": columns,
+                    "rows": _source_rows(kind, group),
+                    # A pinned-dataset group is its own source; the KB's rows
+                    # keep the page default. The label is the section title's
+                    # own suffix.
+                    "tier": "dataset" if label else None,
+                    "dataset": label,
+                })
             rendered = True
             if label:
                 provenance.setdefault(label, group[0])
