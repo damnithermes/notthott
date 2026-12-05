@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""No-agent cron job: replace the current-state AH SQLite cache from Blizzard.
+"""Refresh the current-state AH SQLite cache from Blizzard.
+
+This is the operator command `docs/data.md` names. It ran under a cron job once;
+the job is gone, so nothing refreshes the snapshot but a person or a release step
+that calls this file. Run it, then read `testing/data_census.py` to see the age.
 
 Market scope (region/faction/ruleset/house/cut) and player scope (character
 slug, professions) come from ah_settings.py: CLI > WOW_AUCTION_* env > the

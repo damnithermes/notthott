@@ -2952,6 +2952,13 @@ def case_flip_scan_page(ctx):
                    "One market, one book"):
         if needle not in text:
             _fail("flip-scan-page", f"{needle!r} on the scan page", text[:1800])
+    # The data chip in the footer is the page's own freshness claim, and it
+    # reads the same block the notice above the table reads: "when read" is
+    # `_auction_detail`'s wording and appears nowhere else, so a footer that
+    # says "snapshot time unrecorded" over a body that quotes the stamp is red.
+    if "when read" not in text or "snapshot time unrecorded" in text:
+        _fail("flip-scan-page", "the footer carries the snapshot stamp it was read at",
+              text[-1200:])
     for leak in ("Traceback", "None"):
         if leak in text:
             _fail("flip-scan-page", f"no {leak!r} on the page", "the page leaked it")
@@ -3029,6 +3036,9 @@ def case_professions_page(ctx):
         if needle not in text:
             _fail("professions-page", f"{needle!r} on the professions page",
                   text[:1800])
+    if "when read" not in text or "snapshot time unrecorded" in text:
+        _fail("professions-page", "the footer carries the snapshot stamp it was read at",
+              text[-1200:])
     for leak in ("Traceback", "None"):
         if leak in text:
             _fail("professions-page", f"no {leak!r} on the page",
