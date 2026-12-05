@@ -1,0 +1,20 @@
+{
+  "schema": "wow-auction-settings/1",
+  "_comment": "CI canary: a market and player that share nothing with the committed defaults, so a resolver that still reads a built-in identity fails the self-test.",
+  "market": {
+    "region": "us",
+    "faction": "Horde",
+    "ruleset": 2,
+    "ruleset_name": "Hardcore",
+    "house": 113,
+    "realm": "CanaryRealm",
+    "cut": 0.07
+  },
+  "player": {
+    "character": "canary-player",
+    "professions": [
+      "Alchemy"
+    ]
+  },
+  "budget_g": 10
+}

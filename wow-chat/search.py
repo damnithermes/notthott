@@ -1,0 +1,957 @@
+"""search.py — read-model access for Notthott.
+
+The FTS5 tables in ``wow_read.db`` are contentless (``content=''``): a MATCH
+returns rowids and every selected column is NULL. Names live in ``r_items``,
+``r_quests``, ``r_npcs``, ``r_spells`` and ``r_sets`` and must be joined back on
+``rowid``. That join is the reason this module exists; drop it and search
+silently returns blanks.
+
+Nothing here knows what a page looks like. Functions return plain dicts and
+lists; ``view.py`` turns those documents into blocks.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+from pathlib import Path
+
+MIN_TERM = 3
+SEARCH_LIMIT = 50
+
+# The kinds a visitor can search, in the fixed order a mixed page groups them.
+# One name is the whole vocabulary: an unknown `kind` is a refusal, never an
+# empty result, and the page lists these names as the next step.
+KINDS = ("items", "quests", "npcs", "spells", "sets")
+
+
+class UnknownKind(ValueError):
+    """A `kind` the site cannot search; the message names the ones it can."""
+
+    def __init__(self, raw):
+        self.raw = "" if raw is None else str(raw)
+        super().__init__(
+            f"unknown search kind {self.raw!r}; this site searches "
+            + ", ".join(KINDS[:-1]) + " and " + KINDS[-1])
+
+
+def parse_kind(raw):
+    """The kind a query names, or None for every kind.
+
+    Absent and empty both mean every kind: a form that carries no `kind` slot
+    and a link that leaves it blank are the same request. Anything else must be
+    one of the five, so a typo cannot silently return nothing.
+    """
+    if raw is None:
+        return None
+    value = str(raw).strip()
+    if not value:
+        return None
+    if value not in KINDS:
+        raise UnknownKind(value)
+    return value
+
+QUALITY_NAMES = {
+    0: "Poor",
+    1: "Common",
+    2: "Uncommon",
+    3: "Rare",
+    4: "Epic",
+    5: "Legendary",
+    6: "Artifact",
+    7: "Heirloom",
+}
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DB_DIR = Path("wow-sync") / "databases" / "recipes" / "wow-forever-db"
+
+# Each query reads its text from the read model and its rowid from the
+# contentless index. The inner SELECT is the only thing FTS can answer.
+#
+# The column list is split out because a number typed into the box is not text:
+# the FTS tables index names, so "19019" is a phrase with no token and finds
+# nothing however the name tiers are ordered. An id hit is an exact identity
+# match — the row the player named by number — so it is resolved against the
+# table directly and sorted first inside its own kind, ahead of every name tier.
+# Kinds still rank independently, so an id two kinds share (868 is both an item
+# and a quest in the committed read model) tops both lists; neither kind picks
+# the other's row.
+ITEM_SEARCH_COLUMNS = """r.id AS id, r.name AS name, r.item_class AS item_class,
+       r.quality AS quality"""
+
+ITEM_SEARCH_SQL = ("""
+SELECT """ + ITEM_SEARCH_COLUMNS + """
+  FROM (SELECT rowid AS id FROM items_fts
+         WHERE items_fts MATCH :match LIMIT :inner_limit) AS hits
+  JOIN r_items AS r ON r.id = hits.id
+ WHERE r.name IS NOT NULL AND r.name <> ''
+ ORDER BY (lower(r.name) = lower(:term)) DESC,
+          (instr(lower(r.name), lower(:term)) = 1) DESC,
+          length(r.name), r.name COLLATE NOCASE, r.id
+ LIMIT :limit
+""")
+
+ITEM_ID_SQL = ("""
+SELECT """ + ITEM_SEARCH_COLUMNS + """
+  FROM r_items AS r
+ WHERE r.id = :id AND r.name IS NOT NULL AND r.name <> ''
+""")
+
+QUEST_SEARCH_COLUMNS = """r.id AS id, r.name AS name, r.quest_level AS quest_level,
+       r.required_level AS required_level, r.faction AS faction, r.zone AS zone"""
+
+QUEST_SEARCH_SQL = ("""
+SELECT """ + QUEST_SEARCH_COLUMNS + """
+  FROM (SELECT rowid AS id FROM quests_fts
+         WHERE quests_fts MATCH :match LIMIT :inner_limit) AS hits
+  JOIN r_quests AS r ON r.id = hits.id
+ WHERE r.name IS NOT NULL AND r.name <> ''
+ ORDER BY (lower(r.name) = lower(:term)) DESC,
+          (instr(lower(r.name), lower(:term)) = 1) DESC,
+          length(r.name), r.name COLLATE NOCASE, r.id
+ LIMIT :limit
+""")
+
+QUEST_ID_SQL = ("""
+SELECT """ + QUEST_SEARCH_COLUMNS + """
+  FROM r_quests AS r
+ WHERE r.id = :id AND r.name IS NOT NULL AND r.name <> ''
+""")
+
+NPC_SEARCH_COLUMNS = """r.id AS id, r.name AS name, r.zone AS zone, r.faction AS faction"""
+
+NPC_SEARCH_SQL = ("""
+SELECT """ + NPC_SEARCH_COLUMNS + """
+  FROM (SELECT rowid AS id FROM npcs_fts
+         WHERE npcs_fts MATCH :match LIMIT :inner_limit) AS hits
+  JOIN r_npcs AS r ON r.id = hits.id
+ WHERE r.name IS NOT NULL AND r.name <> ''
+ ORDER BY (lower(r.name) = lower(:term)) DESC,
+          (instr(lower(r.name), lower(:term)) = 1) DESC,
+          length(r.name), r.name COLLATE NOCASE, r.id
+ LIMIT :limit
+""")
+
+NPC_ID_SQL = ("""
+SELECT """ + NPC_SEARCH_COLUMNS + """
+  FROM r_npcs AS r
+ WHERE r.id = :id AND r.name IS NOT NULL AND r.name <> ''
+""")
+
+SPELL_SEARCH_COLUMNS = """r.id AS id, r.name AS name, r.subtext AS subtext,
+       r.category_name AS category_name"""
+
+SPELL_SEARCH_SQL = ("""
+SELECT """ + SPELL_SEARCH_COLUMNS + """
+  FROM (SELECT rowid AS id FROM spells_fts
+         WHERE spells_fts MATCH :match LIMIT :inner_limit) AS hits
+  JOIN r_spells AS r ON r.id = hits.id
+ WHERE r.name IS NOT NULL AND r.name <> ''
+ ORDER BY (lower(r.name) = lower(:term)) DESC,
+          (instr(lower(r.name), lower(:term)) = 1) DESC,
+          length(r.name), r.name COLLATE NOCASE, r.id
+ LIMIT :limit
+""")
+
+SPELL_ID_SQL = ("""
+SELECT """ + SPELL_SEARCH_COLUMNS + """
+  FROM r_spells AS r
+ WHERE r.id = :id AND r.name IS NOT NULL AND r.name <> ''
+""")
+
+SET_SEARCH_COLUMNS = """r.id AS id, r.name AS name, r.profession AS profession,
+       r.pieces AS pieces"""
+
+SET_SEARCH_SQL = ("""
+SELECT """ + SET_SEARCH_COLUMNS + """
+  FROM (SELECT rowid AS id FROM sets_fts
+         WHERE sets_fts MATCH :match LIMIT :inner_limit) AS hits
+  JOIN r_sets AS r ON r.id = hits.id
+ WHERE r.name IS NOT NULL AND r.name <> ''
+ ORDER BY (lower(r.name) = lower(:term)) DESC,
+          (instr(lower(r.name), lower(:term)) = 1) DESC,
+          length(r.name), r.name COLLATE NOCASE, r.id
+ LIMIT :limit
+""")
+
+SET_ID_SQL = ("""
+SELECT """ + SET_SEARCH_COLUMNS + """
+  FROM r_sets AS r
+ WHERE r.id = :id AND r.name IS NOT NULL AND r.name <> ''
+""")
+
+ITEM_COLUMNS = (
+    "id", "name", "quality", "quality_name", "item_level", "required_level",
+    "item_class", "subclass", "slot", "bonding", "is_unique", "speed",
+    "min_damage", "max_damage", "dps", "dps_approx", "armor", "agility",
+    "strength", "stamina", "intellect", "spirit", "attack_power",
+    "ranged_attack_power", "hit", "crit", "haste", "spell_power", "healing",
+    "spell_damage", "mp5", "defense", "dodge", "parry", "block", "block_value",
+    "bonus_armor", "fire_res", "frost_res", "nature_res", "shadow_res",
+    "arcane_res", "other_stats", "effects", "sell_price_copper",
+    "buy_price_copper", "starts_quest", "description", "wowhead",
+    "source_types", "source_summary", "level_hint", "estimated",
+)
+
+SOURCE_COLUMNS = (
+    "kind", "source_id", "name", "min_level", "max_level", "zone", "extra",
+    "chance",
+)
+
+# Every source row names the dataset it came from. The KB's rows are the
+# knowledge base's own; its age is the read model's `built_at`, which the page
+# footer prints, so it carries no version of its own.
+KB_DATASET = "wow_forever.db"
+# The read model's quest-only drop overlay holds rows the KB's upstream builder
+# discards (see `wow_read_build.py`). Each one carries the dataset, its version,
+# release and the sha256 of the file it was read from, so the page can print
+# provenance for every row it draws.
+OVERLAY_COLUMNS = (
+    "kind", "source_id", "name", "min_level", "max_level", "zone", "extra",
+    "chance", "dataset", "dataset_version", "dataset_release",
+    "dataset_commit", "source_file", "source_sha256",
+)
+
+
+def module_root():
+    """The repository root, or the NOTTHOTT_HOME override."""
+    override = os.environ.get("NOTTHOTT_HOME")
+    return Path(override) if override else REPO_ROOT
+
+
+def default_paths():
+    """(read model, full database) for the live tree."""
+    db_dir = module_root() / DB_DIR
+    return db_dir / "wow_read.db", db_dir / "wow_forever.db"
+
+
+def connect(path):
+    """Open a database read-only; never create one, never write one."""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(str(path))
+    conn = sqlite3.connect(str(path))
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA query_only = ON")
+    return conn
+
+
+# Sentences are not names, and FTS matches a phrase. The corpus
+# (lab/chat/question-corpus) measured the cost: "where does cruel barb drop"
+# returned 0 rows while "cruel barb" returned 1. So a query is tried as
+# written, then with the question scaffolding peeled off, then as the longest
+# windows of it — in a fixed order, stopping at the first variant with a hit.
+SCAFFOLD_HEAD = (
+    "where do i ", "where does ", "where can i ", "where is ", "where are ",
+    "where's ", "wheres ", "how do i ", "how do you ", "how much ",
+    "what level ", "what is ", "who sells ", "who drops ", "who has ",
+    "is there ", "can i ", "could i ", "do i ", "does ", "did ",
+    "why is ", "why does ", "tell me ", "i need ", "im looking for ",
+    "i'm looking for ", "anyone know ", "quick question ",
+)
+SCAFFOLD_TAIL = (
+    " drop", " drops", " dropped", " spawn", " spawns", " come from",
+    " comes from", " sell", " sells", " sold", " located", " please", " pls",
+    " thanks", " thank you",
+)
+# A window made only of these is noise ("find the"), not an entity.
+STOPWORDS = frozenset((
+    "a", "an", "and", "any", "are", "at", "be", "can", "come", "did", "do",
+    "does", "entry", "find", "for", "from", "get", "give", "go", "going",
+    "has", "have", "how", "i", "in", "is", "it", "its", "know", "look",
+    "looking", "me", "my", "need", "of", "on", "or", "take", "tell", "that",
+    "the", "this", "to", "turn", "want", "was", "what", "when", "where", "which",
+    "who", "why", "with", "you", "your",
+))
+MAX_WINDOW = 5
+MAX_VARIANTS = 12
+
+
+def normalise(term):
+    return " ".join((term or "").split())
+
+
+def strip_scaffold(term):
+    """Peel question scaffolding off a sentence without guessing an entity.
+
+    Case is preserved: a capitalised token is the cheapest evidence that a word
+    is a name ("Sewing Machine"), and the window ranking uses it.
+    """
+    text = normalise(term).rstrip(" ?.!,")
+    changed = True
+    while changed and text:
+        changed = False
+        low = text.lower()
+        for head in SCAFFOLD_HEAD:
+            head = head.strip()
+            if low.startswith(head):
+                text = text[len(head):].strip()
+                changed = True
+                break
+        if changed:
+            continue
+        for tail in SCAFFOLD_TAIL:
+            tail = tail.strip()
+            if low.endswith(tail):
+                text = text[:-len(tail)].strip()
+                changed = True
+                break
+    return normalise(text)
+
+
+def query_variants(term):
+    """Deterministic search order: as written, scaffolding peeled, then windows."""
+    term = normalise(term)
+    seen, out = set(), []
+
+    def add(value):
+        value = normalise(value)
+        if value and value not in seen and len(value) >= MIN_TERM:
+            seen.add(value)
+            out.append(value)
+
+    add(term)
+    stripped = strip_scaffold(term)
+    if stripped.lower() != term.lower():
+        add(stripped)
+    words = stripped.split()
+    windows = []
+    for size in range(min(MAX_WINDOW, len(words)), 0, -1):
+        for start in range(0, len(words) - size + 1):
+            window = words[start:start + size]
+            if all(word.lower().strip(".,:;\'\"?") in STOPWORDS for word in window):
+                continue
+            # A capitalised token past the sentence's first word is a name.
+            caps = sum(1 for index, word in enumerate(window)
+                       if word[:1].isupper() and not (start == 0 and index == 0))
+            windows.append((-caps, -size, start, " ".join(window)))
+    windows.sort()
+    for *_rank, text in windows:
+        if len(out) >= MAX_VARIANTS:
+            break
+        add(text)
+    return out
+
+
+def _phrase(term):
+    """An FTS5 phrase query; quotes are escaped, never interpreted."""
+    return '"' + term.replace('"', '""') + '"'
+
+
+def _params(term, limit):
+    return {
+        "match": _phrase(term),
+        "term": term,
+        "inner_limit": max(limit * 4, limit),
+        "limit": limit,
+    }
+
+
+def _rows(conn, sql, term, limit):
+    try:
+        cursor = conn.execute(sql, _params(term, limit))
+    except sqlite3.OperationalError:
+        # A search box is user input; a term FTS5 cannot parse is an empty
+        # result, not a 500.
+        return []
+    return [dict(row) for row in cursor.fetchall()]
+
+
+def identity_id(term):
+    """The id a numeric query names, or None.
+
+    Two digits are below MIN_TERM like any other short query, so the box asks
+    for a third character instead of opening every row numbered under 100.
+    ASCII only: ``int()`` accepts other scripts' digits, and an id is a number
+    the game printed, not a codepoint.
+    """
+    if len(term) >= MIN_TERM and term.isascii() and term.isdigit():
+        value = int(term)
+        if value > 0:
+            return value
+    return None
+
+
+def _identity_rows(conn, sql, value):
+    try:
+        cursor = conn.execute(sql, {"id": value})
+    except sqlite3.OperationalError:
+        return []
+    return [dict(row) for row in cursor.fetchall()]
+
+
+def identity(read_conn, term):
+    """Rows addressed by id, one list per kind; empty lists for a text query."""
+    value = identity_id(term)
+    if value is None:
+        return {}
+    return {
+        "items": _identity_rows(read_conn, ITEM_ID_SQL, value),
+        "quests": _identity_rows(read_conn, QUEST_ID_SQL, value),
+        "npcs": _identity_rows(read_conn, NPC_ID_SQL, value),
+        "spells": _identity_rows(read_conn, SPELL_ID_SQL, value),
+        "sets": _identity_rows(read_conn, SET_ID_SQL, value),
+    }
+
+
+def _with_identity(address, rows, limit):
+    """The id row first, then every name hit that is a different row."""
+    if not address:
+        return rows[:limit]
+    seen = {row["id"] for row in address}
+    return (address + [row for row in rows if row["id"] not in seen])[:limit]
+
+
+def search(read_conn, term, limit=SEARCH_LIMIT, kind=None):
+    """Search every kind, or one kind when `kind` names it.
+
+    Returns a document, not a page. Every kind's list is present even when the
+    query named another kind, so a narrowed page proves the narrowing by the
+    four empty lists rather than by absence. Each kind keeps the one ranking
+    rule (exact, prefix, length, name, id); the kinds never share a rank, and a
+    mixed page groups them in `KINDS` order. `kind` is validated at the door:
+    an unknown name raises `UnknownKind` instead of returning nothing.
+    """
+    if kind is not None and kind not in KINDS:
+        raise UnknownKind(kind)
+    term = normalise(term)
+    document = {
+        "term": term,
+        "short": len(term) < MIN_TERM,
+        "kind": kind or "",
+        "kinds": list(KINDS),
+        "items": [],
+        "quests": [],
+        "npcs": [],
+        "spells": [],
+        "sets": [],
+        "matched": "",
+    }
+    if document["short"]:
+        return document
+    address = identity(read_conn, term)
+    selected = (kind,) if kind else KINDS
+    queries = {
+        "items": ITEM_SEARCH_SQL,
+        "quests": QUEST_SEARCH_SQL,
+        "npcs": NPC_SEARCH_SQL,
+        "spells": SPELL_SEARCH_SQL,
+        "sets": SET_SEARCH_SQL,
+    }
+    for variant in query_variants(term):
+        found = {
+            name: _with_identity(address.get(name),
+                                 _rows(read_conn, queries[name], variant, limit),
+                                 limit)
+            for name in selected
+        }
+        # A narrowed page stops at the first variant that answers the kind it
+        # was asked for: a hit in a kind the visitor excluded is not this
+        # page's answer.
+        if any(found.values()):
+            document.update(found)
+            document["matched"] = variant
+            break
+    document["total"] = sum(len(document[name]) for name in KINDS)
+    return document
+
+
+def counts(read_conn):
+    """Counts recorded when the read model was built, not counted live."""
+    try:
+        row = read_conn.execute(
+            "SELECT value FROM read_model_meta WHERE key = 'counts'"
+        ).fetchone()
+    except sqlite3.Error:
+        return {}
+    if row is None:
+        return {}
+    try:
+        return json.loads(row["value"])
+    except (TypeError, ValueError):
+        return {}
+
+
+def built_at(read_conn):
+    try:
+        row = read_conn.execute(
+            "SELECT value FROM read_model_meta WHERE key = 'built_at'"
+        ).fetchone()
+    except sqlite3.Error:
+        return ""
+    return row["value"] if row else ""
+
+
+def build(read_conn):
+    """The knowledge base build the read model was made from, or ""."""
+    try:
+        row = read_conn.execute(
+            "SELECT value FROM read_model_meta WHERE key = 'build'"
+        ).fetchone()
+    except sqlite3.Error:
+        return ""
+    return row["value"] if row else ""
+
+
+def item(kb_conn, item_id):
+    """One full item row, or None."""
+    columns = ", ".join(ITEM_COLUMNS)
+    row = kb_conn.execute(
+        "SELECT " + columns + " FROM items WHERE id = ?", (item_id,)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def _overlay_sources(read_conn, item_id):
+    """The read model's own source rows for an item, or [] without the table.
+
+    A read model built before the overlay existed still serves every other row:
+    a missing table is an absence, not a failed page.
+    """
+    try:
+        rows = read_conn.execute(
+            "SELECT " + ", ".join(OVERLAY_COLUMNS) + " FROM item_source_overlay "
+            "WHERE item_id = ?", (item_id,)
+        ).fetchall()
+    except sqlite3.Error:
+        return []
+    return [dict(row) for row in rows]
+
+
+def _source_order(entry):
+    """The documented source order as a sort key, for a union of two tables.
+
+    `item_sources` states its order in SQL; a union cannot be ordered by one of
+    the two tables, so the same key is written out here: kind, then a known
+    chance before an unknown one, then chance descending, then name (NOCASE),
+    then source id.
+    """
+    kind = entry.get("kind")
+    chance = entry.get("chance")
+    if kind == "drop" and chance is not None:
+        rank = (0, -float(chance))
+    else:
+        rank = (1, 0.0)
+    return (
+        str(kind),
+        rank[0],
+        rank[1],
+        str(entry.get("name") or "").casefold(),
+        int(entry.get("source_id") or 0),
+    )
+
+
+def item_sources(kb_conn, item_id, read_conn=None):
+    """Every drop, vendor, quest, object, container and craft for an item.
+
+    The order lives here, not in the view, so every renderer sees the same
+    document: drops by chance descending (an unknown chance last), then name
+    (NOCASE), then source id; every other kind by name (NOCASE), then source
+    id. `item_sources` has no storage order worth keeping.
+
+    With `read_conn`, the read model's overlay is unioned in. Every row says
+    which dataset it came from: the KB's rows name `wow_forever.db`, and an
+    overlay row names its dataset, version, release, file and sha256. The two
+    are never merged into one unattributed list, because a third-party row
+    drawn as a KB row is a lie about its provenance.
+    """
+    columns = ", ".join(SOURCE_COLUMNS)
+    rows = kb_conn.execute(
+        "SELECT " + columns + " FROM item_sources WHERE item_id = ? "
+        "ORDER BY kind, "
+        "CASE WHEN kind = 'drop' AND chance IS NOT NULL THEN 0 ELSE 1 END, "
+        "CASE WHEN kind = 'drop' THEN chance END DESC, "
+        "name COLLATE NOCASE, source_id",
+        (item_id,),
+    ).fetchall()
+    entries = []
+    for row in rows:
+        entry = dict(row)
+        entry["dataset"] = KB_DATASET
+        entries.append(entry)
+    if read_conn is None:
+        return entries
+    overlay = _overlay_sources(read_conn, item_id)
+    if not overlay:
+        return entries
+    return sorted(entries + overlay, key=_source_order)
+
+
+NPC_COLUMNS = (
+    "id", "name", "zone", "faction", "source_db", "source_table", "source_id",
+    "built_at",
+)
+
+NPC_DETAIL_COLUMNS = (
+    "id", "name", "title", "min_level", "max_level", "elite", "zone",
+    "friendly_to", "faction",
+)
+
+NPC_ITEM_COLUMNS = (
+    "s.item_id AS item_id", "s.chance AS chance", "s.extra AS extra",
+    "i.name AS name", "i.quality AS quality", "i.item_level AS item_level",
+    "i.required_level AS required_level", "i.slot AS slot",
+    "i.buy_price_copper AS buy_price_copper",
+)
+
+QUEST_GIVER_COLUMNS = (
+    "id", "name", "quest_level", "required_level", "faction", "zone",
+    "start_npc", "end_npc",
+)
+
+
+def npc(read_conn, npc_id):
+    """One named NPC from the read model, or None.
+
+    An unnamed row is not a visitor's NPC: the page would have no title, and
+    the same rule already keeps nameless items off their page.
+    """
+    row = read_conn.execute(
+        "SELECT " + ", ".join(NPC_COLUMNS) + " FROM r_npcs "
+        "WHERE id = ? AND name IS NOT NULL AND name <> ''", (npc_id,)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def npc_detail(kb_conn, npc_id):
+    """The KB's own creature row, or None when it holds none.
+
+    The read model carries name, zone and faction; the level band, title,
+    elite flag and reaction are the KB's `npcs` table. A missing row is a fact
+    the page states, not an error; a KB too old to have the table is the same
+    answer, because the read-model row alone still makes a page.
+    """
+    try:
+        row = kb_conn.execute(
+            "SELECT " + ", ".join(NPC_DETAIL_COLUMNS) + " FROM npcs WHERE id = ?",
+            (npc_id,)
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    return dict(row) if row else None
+
+
+def npc_items(kb_conn, npc_id, kind):
+    """The items one NPC drops or sells — `item_sources` read in reverse.
+
+    The item page reads the table forward (one item, its sources); this is the
+    same table and the same order, so the two pages cannot disagree. Drops keep
+    the item page's sequence: chance descending with an unknown chance last,
+    then item name, then item id. Vendor stock is by item name, then id.
+
+    `source_id = 0` is the synthesized world-drop band, not a creature. It is
+    excluded by the id guard as well as by the lookup, so a real NPC can never
+    inherit it as loot.
+    """
+    if kind not in ("drop", "vendor"):
+        raise ValueError(f"unknown NPC item kind: {kind!r}")
+    order = (
+        "CASE WHEN s.chance IS NOT NULL THEN 0 ELSE 1 END, s.chance DESC, "
+        "i.name COLLATE NOCASE, s.item_id"
+        if kind == "drop" else "i.name COLLATE NOCASE, s.item_id"
+    )
+    rows = kb_conn.execute(
+        "SELECT " + ", ".join(NPC_ITEM_COLUMNS) + " "
+        "FROM item_sources AS s LEFT JOIN items AS i ON i.id = s.item_id "
+        "WHERE s.kind = ? AND s.source_id = ? AND s.source_id > 0 "
+        "ORDER BY " + order, (kind, npc_id)
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def _names_include(value, name):
+    """True when a merged giver cell names exactly this NPC.
+
+    The campaign merge writes several givers into one cell as "A, B", so a
+    substring hit is not enough: `Hogger` must not match `Hogger's Pet`. The
+    whole-cell test comes first because an NPC's own name may contain a comma.
+    """
+    if not value:
+        return False
+    text = str(value)
+    if text.strip() == name:
+        return True
+    return any(part.strip() == name for part in text.split(","))
+
+
+def npc_quests(read_conn, name):
+    """Quests whose recorded giver or ender is this NPC, and which end.
+
+    The read model records a quest's giver and ender as resolved names
+    (`r_quests.start_npc` / `end_npc`), not ids, so the honest join is the
+    name. `role` is `start`, `end` or `both`; ordering is level, name, id so
+    every renderer sees the same rows.
+    """
+    rows = read_conn.execute(
+        "SELECT " + ", ".join(QUEST_GIVER_COLUMNS) + " FROM r_quests "
+        "WHERE start_npc = ? OR end_npc = ? "
+        "OR instr(start_npc, ?) > 0 OR instr(end_npc, ?) > 0 "
+        "ORDER BY quest_level, name COLLATE NOCASE, id",
+        (name, name, name, name),
+    ).fetchall()
+    found = []
+    for row in rows:
+        starts = _names_include(row["start_npc"], name)
+        ends = _names_include(row["end_npc"], name)
+        if not starts and not ends:
+            continue
+        entry = dict(row)
+        entry["role"] = "both" if starts and ends else ("start" if starts else "end")
+        found.append(entry)
+    return found
+
+
+def npc_name_count(read_conn, name):
+    """How many read-model NPCs carry this name; a name join needs the number."""
+    row = read_conn.execute(
+        "SELECT COUNT(*) FROM r_npcs WHERE name = ?", (name,)
+    ).fetchone()
+    return int(row[0]) if row else 0
+
+
+# ---------------------------------------------------------------- item sets
+
+# `db2_item_sets` stores every id as text, and a text column never equals an
+# integer parameter in SQLite, so each lookup binds `str(id)` deliberately.
+ITEM_SET_COLUMNS = ("set_id", "name", "required_skill", "required_skill_rank",
+                    "item_ids_json")
+PIECE_COLUMNS = ("id", "name", "quality", "quality_name", "item_level", "slot")
+ITEM_SET_SPELL_COLUMNS = ("t.threshold AS threshold", "t.spell_id AS spell_id",
+                          "t.spell_name AS spell_name",
+                          "s.name AS spell_row_name")
+
+
+def _skill_name(kb_conn, skill_id):
+    """The profession a set asks for, by the skill line's own name.
+
+    `required_skill = '0'` means the set asks for no profession, which is 541
+    of the 545 live rows. A KB without `db2_skill_lines` leaves the name
+    unknown; the id is still what the row records, and the page prints it.
+    """
+    if skill_id in (None, "", "0"):
+        return None
+    try:
+        row = kb_conn.execute(
+            "SELECT name FROM db2_skill_lines WHERE skill_line_id = ?",
+            (str(skill_id),),
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    return row["name"] if row and row["name"] else None
+
+
+def item_set(kb_conn, set_id):
+    """One item set's own row, or None when no set carries that id.
+
+    A set with no name is not a page — the heading would be empty — and the
+    same rule already keeps nameless items and NPCs off their pages. A KB with
+    no `db2_item_sets` table raises, which the router answers as `unavailable`:
+    an absent table is a database that cannot be read, not an unknown set.
+    """
+    row = kb_conn.execute(
+        "SELECT " + ", ".join(ITEM_SET_COLUMNS) + " FROM db2_item_sets "
+        "WHERE set_id = ? AND name IS NOT NULL AND name <> ''",
+        (str(set_id),),
+    ).fetchone()
+    if row is None:
+        return None
+    detail = dict(row)
+    detail["required_skill_name"] = _skill_name(kb_conn, detail.get("required_skill"))
+    return detail
+
+
+def _piece_ids(item_ids_json):
+    """The ids one set records, in the set's own order, de-duplicated.
+
+    The column is a JSON array of item ids. `None` and `[]` are both a set with
+    no pieces. A value that is not a JSON array is `None`: the set's piece list
+    cannot be read, which is different from a set that records none.
+    """
+    try:
+        ids = json.loads(item_ids_json if item_ids_json else "[]")
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(ids, list):
+        return None
+    ordered = []
+    for raw in ids:
+        try:
+            ident = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if ident not in ordered:
+            ordered.append(ident)
+    return ordered
+
+
+def item_set_pieces(kb_conn, item_ids_json):
+    """A set's pieces joined to `items`, in the order the set records them.
+
+    Three outcomes, kept apart on purpose: `ok` with rows, `ok` with no rows (a
+    set that records no pieces), and `unreadable` (the stored list is not a
+    JSON array). Each piece carries `row`, which is False when `items` has no
+    row for that id — the page prints the id rather than dropping it, because
+    a silent gap reads as a complete set.
+    """
+    ids = _piece_ids(item_ids_json)
+    if ids is None:
+        return {"status": "unreadable", "pieces": []}
+    if not ids:
+        return {"status": "ok", "pieces": []}
+    rows = {}
+    placeholders = ", ".join("?" for _ in ids)
+    for row in kb_conn.execute(
+        "SELECT " + ", ".join(PIECE_COLUMNS) + " FROM items "
+        "WHERE id IN (" + placeholders + ")", ids
+    ):
+        rows[row["id"]] = dict(row)
+    pieces = []
+    for ident in ids:
+        piece = rows.get(ident) or {"id": ident, "name": None, "quality": None,
+                                    "quality_name": None, "item_level": None,
+                                    "slot": None}
+        piece = dict(piece)
+        piece["row"] = ident in rows
+        pieces.append(piece)
+    return {"status": "ok", "pieces": pieces}
+
+
+def item_set_spells(kb_conn, set_id):
+    """One set's `threshold -> spell` rows, ordered by threshold.
+
+    `db2_item_set_spells` carries the threshold and the spell's name itself;
+    `db2_spells` is joined only to say whether the bonus has a spell row. That
+    third state matters: `spell_row` is True/False when the spell table was
+    read, and None when the KB has no `db2_spells` table at all, because "no
+    row" and "cannot tell" are not the same answer.
+
+    Ties on a threshold are real (set 121 carries two rows at threshold 3), so
+    the order is threshold, then spell id, both numerically.
+    """
+    order = ("ORDER BY CAST(t.threshold AS INTEGER), "
+             "CAST(t.spell_id AS INTEGER), t.spell_id")
+    plain_order = ("ORDER BY CAST(threshold AS INTEGER), "
+                   "CAST(spell_id AS INTEGER), spell_id")
+    try:
+        rows = kb_conn.execute(
+            "SELECT " + ", ".join(ITEM_SET_SPELL_COLUMNS) + " "
+            "FROM db2_item_set_spells AS t "
+            "LEFT JOIN db2_spells AS s ON s.spell_id = t.spell_id "
+            "WHERE t.set_id = ? " + order, (str(set_id),)
+        ).fetchall()
+        joined = True
+    except sqlite3.Error:
+        # No `db2_spells` table: the thresholds are still the set's own rows.
+        rows = kb_conn.execute(
+            "SELECT threshold, spell_id, spell_name, NULL AS spell_row_name "
+            "FROM db2_item_set_spells WHERE set_id = ? " + plain_order,
+            (str(set_id),),
+        ).fetchall()
+        joined = False
+    bonuses = []
+    for row in rows:
+        threshold = row["threshold"]
+        try:
+            threshold = int(threshold)
+        except (TypeError, ValueError):
+            pass
+        bonuses.append({
+            "threshold": threshold,
+            "spell_id": row["spell_id"],
+            "spell_name": row["spell_name"] or row["spell_row_name"] or None,
+            "spell_row": (bool(row["spell_row_name"]) if joined else None),
+        })
+    return bonuses
+
+
+SPELL_COLUMNS = ("spell_id", "name", "subtext", "description", "duration_ms",
+                 "cooldown_ms", "base_level", "max_level", "category_id",
+                 "category_name", "dispel", "mechanic")
+
+
+def spell(kb_conn, spell_id):
+    """One named spell row, or None when no spell carries that id.
+
+    A row with no name is not a page — the heading would be empty — and the
+    same rule already keeps nameless items, NPCs and sets off their pages. A KB
+    with no `db2_spells` table raises, which the router answers as
+    `unavailable`: an absent table is a database that cannot be read, not an
+    unknown spell.
+    """
+    row = kb_conn.execute(
+        "SELECT " + ", ".join(SPELL_COLUMNS) + " FROM db2_spells "
+        "WHERE spell_id = ? AND name IS NOT NULL AND name <> ''",
+        (str(spell_id),),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def _effect_item_id(raw):
+    """The item an effect names, or None for the table's `0`/empty marker."""
+    try:
+        ident = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return ident or None
+
+
+def spell_effects(kb_conn, spell_id):
+    """A spell's effect rows, in effect-index order, with their item resolved.
+
+    The rows are read as the table stores them, so a `radius` column the export
+    gains prints without a code change here. `item` is the `items` row an
+    effect names, and `item_row` is False when the KB holds none: the page
+    prints the id rather than dropping the effect, because a silent gap reads
+    as a spell with fewer effects than the table records.
+
+    `db2_spell_effects` names its order ambiguously (one spell has 30 rows), so
+    the order is index, then type, then the stored index string — deterministic
+    and independent of insertion.
+    """
+    rows = [dict(row) for row in kb_conn.execute(
+        "SELECT * FROM db2_spell_effects WHERE spell_id = ? "
+        "ORDER BY CAST(effect_index AS INTEGER), CAST(effect_type AS INTEGER), "
+        "effect_index",
+        (str(spell_id),),
+    )]
+    ids = [ident for ident in (_effect_item_id(row.get("effect_item_id"))
+                               for row in rows) if ident]
+    items = {}
+    if ids:
+        placeholders = ", ".join("?" for _ in ids)
+        for row in kb_conn.execute(
+            "SELECT " + ", ".join(PIECE_COLUMNS) + " FROM items "
+            "WHERE id IN (" + placeholders + ")", ids
+        ):
+            items[row["id"]] = dict(row)
+    for row in rows:
+        ident = _effect_item_id(row.get("effect_item_id"))
+        row["item"] = (items.get(ident) or
+                       ({"id": ident, "name": None, "quality": None,
+                         "quality_name": None, "item_level": None, "slot": None}
+                        if ident else None))
+        row["item_row"] = bool(ident and ident in items)
+    return rows
+
+
+def spell_grants(kb_conn, spell_id):
+    """The item-set bonus rows that name this spell, ordered by threshold.
+
+    `None` when the KB has no `db2_item_set_spells` table at all, because "no
+    set names this spell" and "this database cannot tell" are different
+    answers. The set's name comes from `db2_item_sets`; a threshold whose set
+    row is missing still prints, by id, rather than disappearing.
+    """
+    try:
+        rows = kb_conn.execute(
+            "SELECT t.set_id AS set_id, t.threshold AS threshold, "
+            "s.name AS set_name FROM db2_item_set_spells AS t "
+            "LEFT JOIN db2_item_sets AS s ON s.set_id = t.set_id "
+            "WHERE t.spell_id = ? "
+            "ORDER BY CAST(t.threshold AS INTEGER), CAST(t.set_id AS INTEGER), "
+            "t.set_id",
+            (str(spell_id),),
+        ).fetchall()
+    except sqlite3.Error:
+        return None
+    return [dict(row) for row in rows]

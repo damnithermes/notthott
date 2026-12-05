@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question about the project, or suggest something
+    url: https://github.com/damnithermes/notthott/discussions
+    about: Open-ended things — ideas, "how does this work", showing what you use the site for. An issue is for a change someone can make.
+  - name: The site itself
+    url: https://notthott.bot
+    about: Every answer it gives is deterministic and cites the record it came from.

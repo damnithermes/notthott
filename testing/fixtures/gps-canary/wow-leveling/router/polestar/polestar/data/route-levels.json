@@ -1,0 +1,11 @@
+{
+  "_about": "Hand-built canary route model in polestar's released route-levels.json shape. One Alliance route with invented levels. Not a real route.",
+  "routes": {
+    "Alliance": {
+      "forever/alliance/40-50/99-canary": [
+        47.0,
+        49.0
+      ]
+    }
+  }
+}

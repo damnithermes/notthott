@@ -1,0 +1,263 @@
+# The dump format
+
+The file Notthott.bot Addon writes, documented so that anyone can read it, or
+write a compatible exporter without touching this addon.
+
+This is a **data contract**. It describes the shape of `HermesAddonDB` after the
+game flushes `SavedVariables`. It says nothing about how the addon collects the
+data, and nothing about what the importer writes into `wow-character/` — that
+is a different contract (`wow-character/STATE-CONTRACT.md`).
+
+Everything below was read off the source and confirmed against a real capture
+(addon `0.23.1`, client build 71139, five characters). Where a field can be
+absent, the reason is stated; an absent field is **never** a zero.
+
+## Where the file is
+
+```
+World of Warcraft/_forever_/WTF/Account/<ACCOUNT>/SavedVariables/HermesAddon.lua
+```
+
+One file for the whole account. The client writes it on `/reload`, on logout,
+and (with autosave on, the default) when a loading screen finishes. Nothing
+inside the game writes it at any other time, so the file is as fresh as the
+last of those events.
+
+There are no per-character files. `## SavedVariablesPerCharacter` is ignored by
+this client — a test build declared it and no `<Character>/SavedVariables/*.lua`
+ever appeared.
+
+## File name
+
+The name comes from the TOC's `## SavedVariables:` key, so it is `HermesAddon.lua`
+and stays that way: the addon's display name changed to Notthott.bot Addon, the
+SavedVariables key did not. Do not rename the key or the file to match the brand.
+Consumers look for `HermesAddon*.lua` and read `HermesAddonDB` inside.
+
+Copies that people make get derived names — `HermesAddon-39.lua`,
+`HermesAddon (1).lua`, `hermesaddon-copy.lua`. A dump's identity is its
+**content**, not its filename; the importer accepts any `HermesAddon*.lua`.
+
+## Top level
+
+The file is one Lua global assignment:
+
+```text
+HermesAddonDB = {
+  ["schema"] = 2,
+  ["characters"] = {
+    ["Douglas-6796"] = { ...one character... },
+    ["Money-6796"]   = { ... },
+  },
+  ["last"] = "Douglas-6796",
+  ["settings"] = { ["panelHidden"] = false, ["autosaveDebug"] = false },
+  ["export"] = { ["schema"] = 3, ["Douglas-6796"] = { ...lean projection... } },
+  ["NotthottInstall"] = "9f2c41d7b0a85e63c1d4f7a20b93e685",
+}
+```
+
+| key | required | meaning |
+|---|---|---|
+| `characters` | **yes** | map `"<Name>-<realmId>"` → character block. Empty or missing means the file is not a usable dump. |
+| `last` | no | the character captured most recently. **Never** treat this as the only character. |
+| `schema` | no | dump schema number (`2` on every current build). Absent on older files. |
+| `settings` | no | the player's addon settings, saved per account. Not character state; ignore it. |
+| `export` | no | the lean projection (schema `3`), written since addon `0.22.0`. Additive: readers may use it, nothing requires it. Absent on older dumps. |
+| `NotthottInstall` | no | the installation id, written once by addon `0.25.0` and later and never changed. See below. |
+
+`characters` is the only key a reader must understand. Every other key is
+additive: a reader that meets one it does not know ignores it, and a dump
+written by an older build simply lacks the newer keys.
+
+## The installation id (`NotthottInstall`)
+
+Addon `0.25.0` and later write one random 128-bit id — 32 lowercase hex
+characters — into the top level on first run, then never change it. It names
+the **installation**, not the player: it is not an account identity, not a
+character identity and not a credential, and nothing in the game reads it back.
+
+The importer copies it into each character folder as `.install-id`
+(`wow-character/STATE-CONTRACT.md`), which is how the site tells a folder that
+the visitor's own installation wrote from one that it did not. That is evidence
+of **possession of a file**, never proof of ownership: a dump shared with
+somebody else carries the same id.
+
+A dump without the key is a first-class dump. Addon builds before `0.25.0`
+wrote none, a hand-written exporter may omit it, and a reader must never
+require it, invent one, or treat its absence as damage.
+
+## Multiple characters
+
+A dump holds **every character that ran the addon**, not one. Real captures have
+carried three and five. `last` names one of them.
+
+So: iterate every key under `characters`. Importing only `last` silently drops
+the rest — which is exactly the bug this note exists to prevent. The key is
+already `Name-realmId`; two characters with the same given name on two realms
+never collide, because the realm is part of the key.
+
+## A character block
+
+A map of section name → value. Sections come from files in TOC order:
+
+- **always collected** on every dump, and always present:
+  `character`, `stats`, `auras`, `quests`, `completedQuests`, `bags`,
+  `equipment`, `spells`, `talents`, `legacy`, `professions`, `pet`,
+  `actionBars`, `reputation`, `macros`, `currencies`, `cooldowns`, `played`,
+  `group`, `dungeons`, `equipmentSets`, `pvp`, `guide`, `questDb`.
+- **window sections** — collected when the player opens the matching window, and
+  carried over from the previous dump otherwise:
+  `trainer`/`trainers`, `vendor`/`vendors`, `buyback`, `stable`, `questOffer`,
+  `questTurnIn`, `bank`, `flightPaths`, `recipes`, `mail`, `auctions`,
+  `inspect`, `friends`, `guild`, `probe`, `who`, `deaths`, `loot`, `xpGains`,
+  `eventLog`, `note`, `questLookups`.
+- **envelope fields**: `dumpedAt`, `dumpedAtText`, `reason`, `addonVersion`,
+  `timings`, `errors`, and sometimes `disabledSections`, `lastSkippedLogoutAt`,
+  `clientUnloaded`.
+
+Window sections and continuous data (deaths, loot, XP, notes) survive a plain
+dump by being copied forward. A section the player turned off with
+`/notthott off <section>` is not collected, its saved data is dropped, and its
+name appears in `disabledSections`.
+
+## The `character` section
+
+Confirmed fields (build 71139, addon 0.23.1):
+
+```
+name, nameFull, nameSource, surnameDisplayed,
+level, class, classToken, race, raceToken, faction,
+zone, subZone, mapID, x, y, bindLocation,
+moneyCopper, xp, xpMax, restedXp, resting, questGreenRange, maxQuests,
+locale, realmId, clientVersion, clientBuild, clientInterface, addonVersion
+```
+
+| field | notes |
+|---|---|
+| `name` | **given name only** — `"Elan"`, not `"Elan Sleazebagano"`. This is what `UnitName` returns on this client. |
+| `nameFull` | the full name including surname. **Absent** when the client answers with the given name alone, and absent on addon builds before `0.21.4`. Fall back to `who.full`, then the guild roster, then the given name. |
+| `nameSource` | which accessor produced `nameFull` (`"who"` or the client's own full name). Absent when `nameFull` is. |
+| `level`, `class`, `race`, `faction` | display strings as the client renders them. |
+| `classToken`, `raceToken` | the stable identifiers (`"MAGE"`, `"Human"`). Prefer these over display strings. |
+| `zone`, `subZone` | localized text of where the player stands. |
+| `mapID`, `x`, `y` | zone map id and position in percent of the map, as the world map shows it. Absent on a client without `C_Map`. |
+| `moneyCopper` | wallet, in copper. |
+| `xp`, `xpMax`, `restedXp` | experience within the level. |
+| `bindLocation` | where the Hearthstone returns. |
+| `questGreenRange` | below this level the player's quests are grey. |
+| `maxQuests` | quest-log capacity. |
+| `locale` | client language (`enUS`, `deDE`, …). Text fields follow it. |
+| `realmId` | numeric realm id, also the suffix of the character key. |
+| `clientVersion`, `clientBuild`, `clientInterface` | what produced the capture. |
+
+## Envelope fields
+
+| field | meaning |
+|---|---|
+| `dumpedAt` | capture time, Unix epoch seconds (client clock, UTC). Use this for age; it is the only field that says when state was read. |
+| `dumpedAtText` | the same moment as the client formats it, for humans. Never parse it. |
+| `reason` | `"manual"`, `"reload"`, `"logout"`, `"logoutStart"`, `"login"`, `"probe"`. |
+| `addonVersion` | addon version that produced this block. Different characters in one file can carry different versions. |
+| `errors` | list of one-line strings: sections that raised. A non-empty list means that section's data is suspect, not that the dump is unusable. |
+| `timings` | `totalMs` and the slowest sections; diagnostics. |
+| `disabledSections` | list of section names the player turned off. **Absent means nothing is disabled.** |
+| `clientUnloaded` | `true` when the client had no character data at logout and nothing usable could be kept. Treat the block as stale. |
+| `lastSkippedLogoutAt` | set when a logout capture was discarded because the client had already unloaded; the previous dump was kept on purpose. |
+
+## What a missing field means
+
+Never invent a value, and never read absence as zero:
+
+- **absent section** → that data was not captured. Either the window never
+  opened, the player disabled the section, or the addon that produced the block
+  was too old to have it. Say "unknown", not "none".
+- **absent `completedQuests`** → the quest log was not read. That is different
+  from a character with no completed quests, which writes an empty table.
+- **absent `nameFull`** → the client gave the given name only. Resolve the
+  surname elsewhere or keep the short name.
+- **absent `export`** → addon older than `0.22.0`. Use the full dump.
+- **absent `disabledSections`** → nothing was disabled.
+- **absent `settings`** → not a character fact; ignore.
+
+A character with an empty quest log, no guild, no bank and no auctions is valid
+state. Absence of *content* is not absence of *capture*: the sections are there,
+holding empty tables.
+
+## Writing a compatible exporter
+
+The minimum a reader needs is a `HermesAddonDB` with a non-empty `characters`
+map whose keys are `"<Name>-<realmId>"` and whose blocks are tables. Everything
+else degrades: a block with only `character.name` and `character.level` imports
+as a character with a level and no captured sections.
+
+A minimal, honest exporter:
+
+```lua
+HermesAddonDB = {
+  ["schema"] = 2,
+  ["characters"] = {
+    ["Elan-6796"] = {
+      ["character"] = {
+        ["name"] = "Elan",            -- given name only, as UnitName returns
+        ["nameFull"] = "Elan Sleazebagano",
+        ["level"] = 60,
+        ["class"] = "Mage",
+        ["classToken"] = "MAGE",
+        ["race"] = "Human",
+        ["raceToken"] = "Human",
+        ["faction"] = "Alliance",
+        ["realmId"] = 6796,
+      },
+      ["quests"] = {},                 -- open quest log; {} is "none open", not "not read"
+      ["completedQuests"] = { 867, 868, 869 },  -- quest ids, positional or keyed
+      ["inventory"] = {},
+      ["equipment"] = {
+        { ["slot"] = "head", ["id"] = 19019, ["name"] = "Thunderfury", ["quality"] = 4 },
+      },
+      ["professions"] = {
+        { ["skillID"] = 171, ["name"] = "Alchemy", ["rank"] = 300, ["maxRank"] = 300 },
+      },
+      ["dumpedAt"] = 1796271377,       -- Unix epoch seconds
+      ["reason"] = "manual",
+      ["addonVersion"] = "0.24.0",
+      ["errors"] = {},
+    },
+  },
+  ["last"] = "Elan-6796",
+  ["NotthottInstall"] = "9f2c41d7b0a85e63c1d4f7a20b93e685",  -- optional: this installation, written once
+}
+```
+
+Rules that follow from the format itself:
+
+1. Write the whole `HermesAddonDB` global; SavedVariables are flushed as one
+   chunk, so a partial write replaces the previous capture.
+2. Key characters `"<Name>-<realmId>"`. The name is the given name; the id comes
+   from the player GUID (`Player-<id>-…`) when the client exposes no realm name.
+3. Use plain tables with string keys. The reader normalizes dense 1..n integer
+   keys to lists, so a positional array is fine — but a **hole** in it truncates
+   the list. Never leave gaps.
+4. Emit numbers as numbers, booleans as booleans. A quest id as a string is
+   accepted by the importer but counted as a malformed value; a boolean is not
+   an id.
+5. Do not write anything but data here. The file is parsed as a Lua literal by a
+   hand-written reader; no code in it is executed.
+6. Set `dumpedAt` on every capture. Without it a reader falls back to import
+   time and every age you report is a lie.
+
+## How Notthott.bot reads it
+
+`wow-sync/router/scripts/wow_character_sync.py --dump <file>`:
+
+```bash
+python3 wow-sync/router/scripts/wow_character_sync.py --dump HermesAddon.lua --dry-run   # plan only
+python3 wow-sync/router/scripts/wow_character_sync.py --dump HermesAddon.lua             # import
+```
+
+It parses the file with a stdlib Lua-table reader (no `eval`, no `loadstring`,
+no `lupa`), iterates every character, builds one `wow-character/<slug>/` folder
+per character, and validates every completed quest id against the polestar quest
+database — unresolved ids are flagged, never dropped. `testing/import_stress.py`
+mutation-tests that parser against malformed dumps.
+
+The importer-side notes live in `wow-sync/NOTES-hermesaddon-dumps.md`.

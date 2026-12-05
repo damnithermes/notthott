@@ -1,0 +1,139 @@
+{
+  "_comment": "Known-recipes fixture for auction_report.py and testing/auction_stress.py. Materialised as a KB index by auction_report.build_kb(), so the report and its stress suite never need the gitignored DB tree. Spell 12 is indexed but not known to the canary player, which is the unknown-recipe case.",
+  "schema": "wow-auction-known-recipes/1",
+  "build": "stress-canary-build",
+  "generated_at": "2026-12-01T00:00:00+00:00",
+  "items": [
+    [
+      1,
+      "Ore"
+    ],
+    [
+      2,
+      "Bar"
+    ],
+    [
+      3,
+      "Widget"
+    ],
+    [
+      4,
+      "Gem"
+    ],
+    [
+      5,
+      "Herb"
+    ],
+    [
+      6,
+      "Flask"
+    ],
+    [
+      7,
+      "Trinket"
+    ],
+    [
+      99,
+      "Unlisted Dust"
+    ],
+    [
+      8,
+      "Canary Widget"
+    ]
+  ],
+  "recipes": [
+    {
+      "spell_id": 10,
+      "name": "Canary Potion",
+      "profession": "Alchemy",
+      "output_item_id": 3,
+      "output_item_name": "Widget",
+      "output_count": 2,
+      "cooldown_ms": 0,
+      "skill_tier": 0,
+      "required_skill": 1,
+      "reagents": [
+        [
+          1,
+          "Ore",
+          2
+        ],
+        [
+          2,
+          "Bar",
+          1
+        ]
+      ]
+    },
+    {
+      "spell_id": 11,
+      "name": "Hollow Gem",
+      "profession": "Alchemy",
+      "output_item_id": 4,
+      "output_item_name": "Gem",
+      "output_count": 1,
+      "cooldown_ms": 0,
+      "skill_tier": 0,
+      "required_skill": 50,
+      "reagents": [
+        [
+          1,
+          "Ore",
+          1
+        ]
+      ]
+    },
+    {
+      "spell_id": 12,
+      "name": "Slow Brew",
+      "profession": "Alchemy",
+      "output_item_id": 7,
+      "output_item_name": "Trinket",
+      "output_count": 1,
+      "cooldown_ms": 3600000,
+      "skill_tier": 0,
+      "required_skill": 100,
+      "reagents": [
+        [
+          5,
+          "Herb",
+          1
+        ]
+      ]
+    },
+    {
+      "spell_id": 20,
+      "name": "Canary Flask",
+      "profession": "Tailoring",
+      "output_item_id": 6,
+      "output_item_name": "Flask",
+      "output_count": 1,
+      "cooldown_ms": 0,
+      "skill_tier": 0,
+      "required_skill": 1,
+      "reagents": [
+        [
+          5,
+          "Herb",
+          2
+        ]
+      ]
+    }
+  ],
+  "item_sources": [
+    {
+      "item_id": 5,
+      "kind": "vendor",
+      "name": "Canary Vendor",
+      "zone": "Canary Vale",
+      "extra": "limited stock"
+    },
+    {
+      "item_id": 8,
+      "kind": "vendor",
+      "name": "Canary Vendor",
+      "zone": "Canary Vale",
+      "extra": "limited stock"
+    }
+  ]
+}

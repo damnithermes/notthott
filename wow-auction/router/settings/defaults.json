@@ -1,0 +1,23 @@
+{
+  "schema": "wow-auction-settings/1",
+  "_comment": "Operator defaults, not the product's identity: the character, professions and house below exist so the CLI harness runs out of the box. On the site every visitor supplies character, realm, faction or race, and professions; the server owns house, ruleset and cut. Each value is an input, never a constant: CLI flags and WOW_AUCTION_* variables override every field. See wow-auction/AH-CONTRACT.md.",
+  "market": {
+    "region": "us",
+    "faction": "Alliance",
+    "ruleset": 2,
+    "ruleset_name": "Normal",
+    "house": 111,
+    "realm": null,
+    "cut": 0.05
+  },
+  "player": {
+    "character": "douglas-falcon",
+    "race": "Human",
+    "class": "Mage",
+    "professions": [
+      "Alchemy",
+      "Enchanting"
+    ]
+  },
+  "budget_g": 53
+}

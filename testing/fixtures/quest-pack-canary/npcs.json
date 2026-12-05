@@ -1,0 +1,65 @@
+{
+ "10267": {
+  "faction": null,
+  "id": 10267,
+  "level": 53,
+  "name": "Tinkee Steamboil",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1428": {
+    "f": "e",
+    "pts": [
+     [
+      65.24,
+      24
+     ]
+    ]
+   }
+  }
+ },
+ "8256": {
+  "faction": "A",
+  "id": 8256,
+  "level": 45,
+  "name": "Curator Thorius",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1455": {
+    "f": "e",
+    "pts": [
+     [
+      71.5,
+      15.74
+     ]
+    ]
+   }
+  }
+ },
+ "8417": {
+  "faction": null,
+  "id": 8417,
+  "level": 46,
+  "name": "Dying Archaeologist",
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "spawns": {
+   "1427": {
+    "f": "e",
+    "pts": [
+     [
+      41.14,
+      25.56
+     ]
+    ]
+   }
+  }
+ }
+}

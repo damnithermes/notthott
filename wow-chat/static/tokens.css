@@ -1,0 +1,272 @@
+/* tokens.css — the 2006 skin over Bootstrap 5.3.3.
+
+   Loaded after Bootstrap's stylesheet, and before the site's own two
+   (style.css, theme-2006.css), on every page the shell draws. Each rule here is
+   one of exactly two things:
+
+     1. the `--nt-` tokens from docs/design-system.md §3, and the `--bs-*`
+        variables that table points at them, so the skin is a theme by variable
+        and no selector has to out-specify Bootstrap to win;
+     2. a named override the document records as having no variable (§3.5,
+        §3.7) — table cell padding, heading sizes, the `outline` property,
+        visited links — or the chrome of the two components this card ships,
+        `nav` and the native `dialog`.
+
+   No declaration here carries the important flag, anywhere: design_gate's
+   theme-important rule counts them, and a bare one is a review defect. Nothing
+   here repaints a surface that has not been migrated: the two hand-written
+   sheets load after this file and keep winning on the 22 surfaces that are
+   still theirs. */
+
+/* --------------------------------------------------------------- tokens */
+
+:root {
+  /* type (§3.1) */
+  --nt-font-sans: Verdana, Tahoma, "DejaVu Sans", sans-serif;
+  --nt-font-mono: Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --nt-type-base: 13px;
+  --nt-type-mobile: 12px;
+  --nt-leading: 1.45;
+  --nt-type-h1: 20px;
+  --nt-type-h2: 13px;
+  --nt-type-h3: 13px;
+  --nt-type-small: 11px;
+  --nt-type-table: 12px;
+  --nt-type-th: 10px;
+  --nt-type-wordmark: 21px;
+
+  /* space (§3.2) */
+  --nt-space-1: 2px;
+  --nt-space-2: 4px;
+  --nt-space-3: 6px;
+  --nt-space-4: 8px;
+  --nt-space-5: 10px;
+  --nt-space-6: 12px;
+  --nt-space-7: 14px;
+  --nt-space-8: 16px;
+  --nt-space-9: 18px;
+  --nt-space-10: 28px;
+  --nt-space-11: 32px;
+  --nt-page: 1080px;
+  --nt-gutter: 16px;
+  --nt-cell-pad: 2px 6px;
+  --nt-cell-pad-mobile: 2px 4px;
+
+  /* colour (§3.3) */
+  --nt-paper: #f4f1e8;
+  --nt-panel: #fbfaf4;
+  --nt-band: #e9e4d6;
+  --nt-shell: #efebe0;
+  --nt-zebra: #f8f6ef;
+  --nt-row-hover: #efeadb;
+  --nt-fill: #ffffff;
+  --nt-rule: #b5ad99;
+  --nt-hair: #d9d2bf;
+  --nt-cell: #d4cdbb;
+  --nt-ink: #1f1f1f;
+  --nt-ink-muted: #666666;
+  --nt-ink-th: #444444;
+  --nt-link: #336699;
+  --nt-link-hover: #1a4d80;
+  --nt-link-visited: #664488;
+  --nt-wordmark: #16215e;
+  --nt-gold: #8a5a2b;
+  --nt-good: #2f6b2f;
+  --nt-bad: #a03030;
+  --nt-focus: #336699;
+  --nt-control-border: #767676;
+  --nt-q-poor: #6b6b6b;
+  --nt-q-common: #1f1f1f;
+  --nt-q-uncommon: #177717;
+  --nt-q-rare: #0064c4;
+  --nt-q-epic: #8f2bd6;
+  --nt-q-artifact: #966000;
+  --nt-q-heirloom: #0070a0;
+
+  /* borders, focus, density (§3.4) */
+  --nt-border: 1px;
+  --nt-accent: 3px;
+  --nt-radius: 0;
+  --nt-focus-width: 2px;
+  --nt-focus-offset: 1px;
+  --nt-table-margin: 12px;
+}
+
+/* A fixed-density look: the phone gets smaller type, never a fluid scale.
+   theme-2006.css carries the same two numbers for the surfaces it still owns;
+   this is the token layer's copy of them, so a component that reads a token
+   gets the same answer at either width. */
+@media (max-width: 640px) {
+  :root {
+    --nt-type-base: var(--nt-type-mobile);
+    --nt-type-h1: 17px;
+    --nt-type-table: 11px;
+    --nt-cell-pad: var(--nt-cell-pad-mobile);
+  }
+}
+
+/* ------------------------------------- the Bootstrap variables (§3.5) */
+
+:root {
+  --bs-body-bg: var(--nt-paper);
+  --bs-body-color: var(--nt-ink);
+  --bs-secondary-color: var(--nt-ink-muted);
+  --bs-tertiary-bg: var(--nt-panel);
+  --bs-secondary-bg: var(--nt-band);
+  --bs-border-color: var(--nt-rule);
+  --bs-border-color-translucent: var(--nt-hair);
+  --bs-table-border-color: var(--nt-cell);
+  --bs-table-striped-bg: var(--nt-zebra);
+  --bs-table-hover-bg: var(--nt-row-hover);
+  --bs-link-color: var(--nt-link);
+  --bs-link-hover-color: var(--nt-link-hover);
+  --bs-link-decoration: none;
+  --bs-font-sans-serif: var(--nt-font-sans);
+  --bs-font-monospace: var(--nt-font-mono);
+  --bs-body-font-size: var(--nt-type-base);
+  --bs-body-line-height: var(--nt-leading);
+  --bs-border-width: var(--nt-border);
+  --bs-border-radius: var(--nt-radius);
+  --bs-border-radius-sm: var(--nt-radius);
+  --bs-border-radius-lg: var(--nt-radius);
+  --bs-box-shadow: none;
+  --bs-box-shadow-sm: none;
+  --bs-box-shadow-lg: none;
+  --bs-focus-ring-color: var(--nt-focus);
+  --bs-focus-ring-width: var(--nt-focus-width);
+  --bs-focus-ring-opacity: 1;
+  --bs-gutter-x: var(--nt-gutter);
+  --bs-heading-color: var(--nt-ink);
+  --bs-gradient: none;
+}
+
+/* Two mappings have to sit on the component, because 5.3.3 declares the
+   variables there and a `:root` declaration would be replaced by the
+   component's own default: `.btn` resets every `--bs-btn-*`, and `.row` resets
+   `--bs-gutter-x`. These are variables, not selectors fighting Bootstrap. */
+.btn {
+  --bs-btn-bg: #e9e9e9;              /* the shipped 2006 button face */
+  --bs-btn-color: var(--nt-ink);
+  --bs-btn-border-color: var(--nt-control-border);
+  --bs-btn-border-width: var(--nt-border);
+  --bs-btn-border-radius: var(--nt-radius);
+  --bs-btn-padding-x: 12px;
+  --bs-btn-padding-y: 3px;
+  --bs-btn-hover-bg: #dedede;        /* the shipped hover and active faces */
+  --bs-btn-active-bg: #d2d2d2;
+}
+
+.row {
+  --bs-gutter-x: var(--nt-gutter);
+}
+
+/* ---------------------------------- overrides with no variable (§3.7) */
+
+/* 5.3.3 has no variable for table cell padding: `.table > :not(caption) > * > *`
+   is a literal `0.5rem 0.5rem`. This is the one named selector the document
+   records as a pure override. */
+.table > :not(caption) > * > * {
+  padding: var(--nt-cell-pad);
+}
+
+/* Heading sizes are rules in 5.3.3, not variables (`h1,.h1{font-size:calc(...)}`),
+   and its reboot also sets `font-weight: 500` on all six levels where the
+   browser's own default was bold. Both are the inventory's "2.5rem headings" row:
+   the sizes come from tokens, the weight is put back to what the page rendered
+   before Bootstrap loaded. */
+h1, h2, h3, h4, h5, h6 { font-weight: 700; }
+h1 { font-size: var(--nt-type-h1); }
+h2 { font-size: var(--nt-type-h2); }
+h3 { font-size: var(--nt-type-h3); }
+
+/* `outline` is a property, not a variable: the ring's width and colour come from
+   `--bs-focus-ring-*`, but the property itself has to be declared once. Scoped
+   to the elements that take focus in the tab order, so a `tabindex="-1"` skip
+   target does not gain a ring it never had. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-focus);
+  outline-offset: var(--nt-focus-offset);
+}
+
+/* Bootstrap 5 has no visited-link variable; one plain rule carries it, and
+   nothing else declares it. */
+a:visited {
+  color: var(--nt-link-visited);
+}
+
+/* ------------------------------------------------------ nav (the shell) */
+
+/* `<nav aria-label="site">` under the wordmark, holding the skip link and the
+   two doors. Its chrome is variables only: `nav-link` reads all five of these,
+   so no rule here competes with a Bootstrap selector. */
+nav.site__nav {
+  --bs-nav-link-padding-x: 8px;
+  --bs-nav-link-padding-y: 2px;
+  --bs-nav-link-font-size: var(--nt-type-small);
+  --bs-nav-link-font-weight: 400;
+  --bs-nav-link-color: var(--nt-link);
+  --bs-nav-link-hover-color: var(--nt-link-hover);
+  /* Flex on the container, not `display: inline-block` on the links: `nav-link`
+     is a block in Bootstrap, and a container this file owns can lay its own
+     children out without out-specifying the framework's link rule. */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  margin-top: var(--nt-space-2);
+}
+
+/* The tenth row of the undo inventory, found by this card: `nav-link`'s focus
+   ring is `outline: 0` plus a hardcoded
+   `box-shadow: 0 0 0 .25rem rgba(13, 110, 253, .25)` on `.nav-link:focus-visible`.
+   No variable reaches either declaration, so this one rule has to name both —
+   the only place in this file that out-specifies a Bootstrap selector, and it
+   says which one. `.btn:focus-visible` and `.form-control:focus` have the same
+   shape and get theirs from the cards that migrate those components. */
+nav.site__nav .nav-link:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-focus);
+  outline-offset: var(--nt-focus-offset);
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------- dialog (the clear) */
+
+/* A native `<dialog>`. 5.3.3 has no dialog component and its modal needs its own
+   JS bundle, so the platform is the machinery: `showModal()` traps focus, Esc
+   closes, `::backdrop` is free, and focus returns to the trigger on close. */
+dialog.chat__clear-dialog {
+  max-width: min(46ch, calc(100vw - var(--nt-gutter) * 2));
+  padding: var(--nt-space-6) var(--nt-space-7);
+  border: var(--nt-border) solid var(--nt-rule);
+  border-radius: var(--nt-radius);
+  background: var(--nt-panel);
+  color: var(--nt-ink);
+  font-family: var(--nt-font-sans);
+  font-size: var(--nt-type-base);
+}
+
+dialog.chat__clear-dialog::backdrop {
+  background: rgb(31 31 31 / 45%);
+}
+
+dialog.chat__clear-dialog h2 {
+  margin: 0 0 var(--nt-space-3);
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+dialog.chat__clear-dialog p {
+  margin: 0 0 var(--nt-space-6);
+}
+
+.chat__clear-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nt-space-4);
+  justify-content: flex-end;
+}

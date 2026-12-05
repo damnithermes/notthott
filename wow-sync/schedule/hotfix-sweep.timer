@@ -1,0 +1,16 @@
+[Unit]
+Description=Hourly tick for the WoW Forever hotfix sweep
+
+[Timer]
+# The cadence belongs to the script: hotfix_sweep.py's own --if-due 3600 and
+# wow-sync/state/hotfix-sweep-due.json decide whether a wake does any work. This
+# only provides the wake, and Persistent makes a tick missed while the host was
+# off happen on the next boot instead of being skipped.
+OnCalendar=hourly
+AccuracySec=1min
+RandomizedDelaySec=5min
+Persistent=true
+Unit=hotfix-sweep.service
+
+[Install]
+WantedBy=timers.target

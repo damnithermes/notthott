@@ -1,0 +1,191 @@
+{
+  "about": "The queries a player types at the search box, and the hit the ranking must put first. Run with testing/search_eval.py against testing/fixtures/chat-read-model/read.db. Each case names the tier of wow-chat/search.py that should win: exact match, then prefix, then length, then name, then id. A pure-ASCII number of MIN_TERM characters or more is tried as an id first, per kind: an id hit is an exact identity match and leads its own list. `rule` is a closed vocabulary (search_eval.RULES); a case may not invent its own justification.",
+  "fixture": "testing/fixtures/chat-read-model/read.db",
+  "cases": [
+    {
+      "id": "exact-item-name",
+      "query": "Ardent Custodian",
+      "kind": "item",
+      "expect": {"id": 868, "name": "Ardent Custodian"},
+      "rule": "exact-match-first",
+      "why": "The query is the item's whole name. The exact-match tier sorts first, ahead of every name that merely contains it."
+    },
+    {
+      "id": "exact-beats-longer-prefix",
+      "query": "Thunderfury, Blessed Blade of the Windseeker",
+      "kind": "item",
+      "expect": {"id": 19019, "name": "Thunderfury, Blessed Blade of the Windseeker"},
+      "rule": "exact-match-first",
+      "why": "Two items carry this name; the DEPRECATED one is longer. Exact match is the first sort key, so it wins before length is consulted — even though the shorter name would win on length too."
+    },
+    {
+      "id": "name-prefix-lowercase",
+      "query": "wicked",
+      "kind": "item",
+      "expect": {"id": 15535, "name": "Wicked Chain Bracers"},
+      "rule": "prefix-before-contains",
+      "why": "The name starts with the term; both sides of the comparison are lower()-ed, so case cannot change the answer."
+    },
+    {
+      "id": "prefix-then-length-item",
+      "query": "thunder",
+      "kind": "item",
+      "expect": {"id": 19019, "name": "Thunderfury, Blessed Blade of the Windseeker"},
+      "rule": "prefix-then-length",
+      "why": "Both Thunderfury names start with 'thunder', so both sit in the prefix tier. Length is the next key: 44 characters before 55."
+    },
+    {
+      "id": "prefix-then-length-quest",
+      "query": "thunder",
+      "kind": "quest",
+      "expect": {"id": 100, "name": "Thunderbrew"},
+      "rule": "prefix-then-length",
+      "why": "Thunderbrew starts with the term; 'Rise, Thunderfury!' only contains it. The prefix tier sorts before length, so the shorter-but-not-prefixed quest does not jump it."
+    },
+    {
+      "id": "contains-then-length",
+      "query": "blessed",
+      "kind": "item",
+      "expect": {"id": 19019, "name": "Thunderfury, Blessed Blade of the Windseeker"},
+      "rule": "length-then-name",
+      "why": "Neither name starts with 'blessed', so both fall to the same tier; length decides, 44 before 55."
+    },
+    {
+      "id": "shared-word-item",
+      "query": "Ardent",
+      "kind": "item",
+      "expect": {"id": 868, "name": "Ardent Custodian"},
+      "rule": "prefix-before-contains",
+      "why": "Prefix match inside the item list, while the same query returns the quest 'The Ardent Errand'. Items, quests and NPCs rank independently, so the shared word does not move a row across kinds."
+    },
+    {
+      "id": "shared-word-quest",
+      "query": "Ardent",
+      "kind": "quest",
+      "expect": {"id": 868, "name": "The Ardent Errand"},
+      "rule": "contains-match",
+      "why": "The quest contains the word but does not start with it; it is still the top quest of its own kind. Same id as the item above, different table — the answer key is the kind plus the id, never the id alone."
+    },
+    {
+      "id": "npc-exact",
+      "query": "Brontus",
+      "kind": "npc",
+      "expect": {"id": 5827, "name": "Brontus"},
+      "rule": "exact-match-first",
+      "why": "A quest record names Brontus as its start NPC, but the quest index holds names only. The NPC wins its kind by exact match."
+    },
+    {
+      "id": "npc-not-a-quest-name",
+      "query": "Brontus",
+      "kind": "quest",
+      "expect": {"empty": true},
+      "rule": "no-cross-kind-guess",
+      "why": "The quest 'The Ardent Errand' is given by Brontus, and its name never contains his. The quest list must stay empty rather than surface the quest through a field the name index does not hold."
+    },
+    {
+      "id": "quest-exact",
+      "query": "Thunderbrew",
+      "kind": "quest",
+      "expect": {"id": 100, "name": "Thunderbrew"},
+      "rule": "exact-match-first",
+      "why": "A quest name typed whole, with an item and an NPC that share none of it: one exact hit and nothing else."
+    },
+    {
+      "id": "id-typed-directly",
+      "query": "19019",
+      "kind": "item",
+      "expect": {"id": 19019, "name": "Thunderfury, Blessed Blade of the Windseeker"},
+      "rule": "id-typed-directly",
+      "why": "A player who knows the id types the id. The name index holds no token for a number, so an id hit is an exact identity match resolved against the table and sorted ahead of every name tier; the number never has to be searched as text."
+    },
+    {
+      "id": "id-typed-three-digits",
+      "query": "117",
+      "kind": "item",
+      "expect": {"id": 117, "name": "Tough Jerky"},
+      "rule": "id-typed-directly",
+      "why": "The id tier starts at MIN_TERM like every other query, so a three-digit id is searched and a two-digit one is still refused as short. 117 is an item id with no relation to the name of the row it addresses."
+    },
+    {
+      "id": "shared-id-item",
+      "query": "868",
+      "kind": "item",
+      "expect": {"id": 868, "name": "Ardent Custodian"},
+      "rule": "id-typed-directly",
+      "why": "The read model gives 868 to an item and to a quest. Kinds rank independently, so the item list gets its row and the quest list gets its own; the shared number picks no winner on its own."
+    },
+    {
+      "id": "shared-id-quest",
+      "query": "868",
+      "kind": "quest",
+      "expect": {"id": 868, "name": "The Ardent Errand"},
+      "rule": "id-typed-directly",
+      "why": "The same query, the other kind. Documented behaviour: an id two kinds share is returned by both, each as that kind's top hit, and the page shows both lists rather than silently choosing one."
+    },
+    {
+      "id": "misspelling",
+      "query": "thundrfury",
+      "kind": "any",
+      "expect": {"empty": true},
+      "rule": "no-guess",
+      "why": "One transposed character. Trigram FTS finds no such phrase, and the ranking must return nothing rather than fall back to the nearest name it can reach."
+    },
+    {
+      "id": "empty-query",
+      "query": "",
+      "kind": "any",
+      "expect": {"empty": true},
+      "rule": "empty-query",
+      "why": "An empty box is not a search. search() answers with the short-term document, no hits and no query executed."
+    },
+    {
+      "id": "whitespace-query",
+      "query": "   ",
+      "kind": "any",
+      "expect": {"empty": true},
+      "rule": "empty-query",
+      "why": "normalise() collapses whitespace, so spaces alone are the same empty query."
+    },
+    {
+      "id": "short-query",
+      "query": "th",
+      "kind": "any",
+      "expect": {"empty": true},
+      "rule": "below-minimum-term",
+      "why": "Two characters is below MIN_TERM. The page asks for a third character instead of returning a guess."
+    },
+    {
+      "id": "spell-by-name",
+      "query": "Attack Power 20",
+      "kind": "spell",
+      "expect": {"id": 9331, "name": "Attack Power 20"},
+      "rule": "exact-match-first",
+      "why": "A spell the fixture mirrors from db2_spells is found by its whole name; the row joins r_spells on the contentless index's rowid, the same rule the other kinds use."
+    },
+    {
+      "id": "set-by-name",
+      "query": "Piece Test Set",
+      "kind": "set",
+      "expect": {"id": 9001, "name": "Piece Test Set"},
+      "rule": "exact-match-first",
+      "why": "A set's name is indexed on sets_fts and joined back to r_sets; a whole-name query tops its own kind and links to /set/9001."
+    },
+    {
+      "id": "kind-narrows",
+      "query": "gladiator",
+      "kind": "set",
+      "filter": "sets",
+      "expect": {"id": 1, "name": "The Gladiator"},
+      "rule": "kind-filter",
+      "why": "The same word names set 1 and a spell. kind=sets must answer with the set and leave every other kind empty, so a filtered page cannot smuggle in a hit the visitor excluded."
+    },
+    {
+      "id": "unknown-kind-refuses",
+      "query": "gladiator",
+      "filter": "toasters",
+      "expect": {"refusal": true},
+      "rule": "unknown-kind-refusal",
+      "why": "A kind the site cannot search is a refusal naming the kinds it can, not an empty page. search() raises UnknownKind and the message lists all five."
+    }
+  ]
+}

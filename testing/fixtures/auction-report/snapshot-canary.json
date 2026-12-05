@@ -1,0 +1,76 @@
+{
+  "_comment": "Pinned snapshot for auction_report.py / testing/auction_stress.py: Horde house 113, canary-player, fixed 2026-12-03T00:00:00Z stamp. Books are sized so the assertions are exact: ore spans two listings (100+120 = depth-priced), the widget book is 10 units so its fast band is 2 (one potion craft sells exactly 2), the gem book is 5 units so its band is 1, herb book is 4 units.",
+  "schema": "wow-auction-snapshot-fixture/1",
+  "listings": [
+    [1, 100, 1, "h"],
+    [1, 120, 9, "h"],
+    [2, 500, 5, "h"],
+    [3, 4000, 10, "h"],
+    [4, 900, 5, "h"],
+    [5, 200, 4, "c"],
+    [6, 3000, 3, "c"],
+    [7, 1000, 2, "h"]
+  ],
+  "meta": {
+    "character": "canary-player",
+    "character_url": "https://us.api.blizzard.com/profile/wow/character/canary-player/professions",
+    "commodities_retrieved_at": "20261203T000000Z",
+    "commodities_rows": 2,
+    "commodities_units": 7,
+    "commodities_url": "https://us.api.blizzard.com/data/wow/ruleset/2/auctions/113/commodities",
+    "cut": "0.07",
+    "faction": "Horde",
+    "fingerprint": "reportcanary0000",
+    "house": "113",
+    "houses_retrieved_at": "20261203T000000Z",
+    "houses_rows": 6,
+    "houses_units": 32,
+    "houses_url": "https://us.api.blizzard.com/data/wow/ruleset/2/auctions/113",
+    "items_total": 7,
+    "market_key": "us:horde:2:113",
+    "professions_retrieved_at": "20261203T000000Z",
+    "realm": "CanaryRealm",
+    "region": "us",
+    "retrieved_at": "20261203T000000Z",
+    "ruleset": "2",
+    "settings_source": "testing/fixtures/auction-settings/settings-canary.json"
+  },
+  "players": {
+    "canary-player": {
+      "payload": {
+        "primaries": [
+          {
+            "profession": {"id": 171, "name": "Alchemy"},
+            "tiers": [
+              {
+                "known_recipes": [
+                  {"id": 101, "name": "Canary Potion"},
+                  {"id": 111, "name": "Hollow Gem"}
+                ],
+                "max_skill_points": 300,
+                "skill_points": 300,
+                "tier": 0
+              }
+            ]
+          },
+          {
+            "profession": {"id": 197, "name": "Tailoring"},
+            "tiers": [
+              {
+                "known_recipes": [
+                  {"id": 100, "name": "Canary Flask"}
+                ],
+                "max_skill_points": 225,
+                "skill_points": 150,
+                "tier": 0
+              }
+            ]
+          }
+        ],
+        "secondaries": []
+      },
+      "retrieved_at": "20261203T000000Z",
+      "url": "https://us.api.blizzard.com/profile/wow/character/canary-player/professions?namespace=profile-forever-us&locale=en_US"
+    }
+  }
+}

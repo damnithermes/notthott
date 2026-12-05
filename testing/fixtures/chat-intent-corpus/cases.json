@@ -1,0 +1,1061 @@
+{
+  "corpus": "notthott chat intent corpus",
+  "about": "One line a player would type, and the outcome wow-chat/ask.py must produce for it. Every capability row in wow-chat/CAPABILITIES.md has at least one case here, and the three outcomes ask.py can return (matched, ambiguous, menu) each have their own. testing/ask_eval.py enforces both, runs the real parser and prints the misses. Where a line is verbatim player text, `source` names the case in the mined question corpus and its URL. `known_blind` marks a case whose expectation is right and whose answer today is missing: it stays a failure, and the runner labels it, so the gap is visible instead of argued away.",
+  "notes": [
+    "Slot names are the route's own: /item/{id} gives id, /plan/leveling?level={level} gives level, and the /plan family takes character, race, professions and realm from its query keys. A case asserts slots only where the parser's contract says it captures them.",
+    "The /plan, /plan?report=1 and /flips routes name character/race/professions/realm as required fields. `budget_g` and `faction` are optional slots: CHAT-CONTRACT.md names both as fields `/plan` and `/flips` take, the route string does not carry them, so a case asserts them only when the player says them and they are never counted as missing.",
+    "A name is not an id. A question that names an item or quest without an id lands on search or on an honest ambiguity; it never guesses a page."
+  ],
+  "cases": [
+    {
+      "id": "search-who-drops-name",
+      "q": "who drops thunderfury",
+      "group": "search",
+      "expect": {
+        "status": "matched",
+        "intent": "search",
+        "slots": {
+          "q": "thunderfury"
+        }
+      },
+      "why": "The line names an item but carries no id. Only search maps a name to an id, so the item detail is one hop away, not a guess."
+    },
+    {
+      "id": "search-where-does-x-drop",
+      "q": "where does cruel barb drop",
+      "group": "search",
+      "expect": {
+        "status": "matched",
+        "intent": "search",
+        "slots": {
+          "q": "cruel barb"
+        }
+      },
+      "why": "The measured zero-result query from lab/chat/question-corpus/README.md. The scaffolding is stripped and the name is what search takes."
+    },
+    {
+      "id": "search-look-up-abbreviation",
+      "q": "look up lionheart helm",
+      "group": "search",
+      "expect": {
+        "status": "matched",
+        "intent": "search",
+        "slots": {
+          "q": "lionheart helm"
+        }
+      },
+      "why": "Abbreviations and register are the trap class; a plain lookup cue still resolves to the search capability.",
+      "source": {
+        "id": "E02",
+        "url": "https://www.reddit.com/r/wowforever/comments/1y6oluv"
+      }
+    },
+    {
+      "id": "item-pasted-id",
+      "q": "item 19019",
+      "group": "item",
+      "expect": {
+        "status": "matched",
+        "intent": "item",
+        "slots": {
+          "id": 19019
+        }
+      },
+      "why": "An item cue and an id is the one shape that reaches the typed page without a search hop."
+    },
+    {
+      "id": "item-where-does-id-drop",
+      "q": "where does 868 drop",
+      "group": "item",
+      "expect": {
+        "status": "matched",
+        "intent": "item",
+        "slots": {
+          "id": 868
+        }
+      },
+      "why": "The same question as the search case, but with the id already known, so the item page answers it directly."
+    },
+    {
+      "id": "item-id-mid-sentence",
+      "q": "what does item 868 do",
+      "group": "item",
+      "expect": {
+        "status": "matched",
+        "intent": "item",
+        "slots": {
+          "id": 868
+        }
+      },
+      "why": "The cue and the id are both present; the trailing verb is not a reason to drop the page and offer the menu. The item cue is read wherever it sits in the sentence, so the template is not anchored to the line's ends."
+    },
+    {
+      "id": "tooltip-for-id",
+      "q": "tooltip for 19019",
+      "group": "item_tooltip",
+      "expect": {
+        "status": "matched",
+        "intent": "item_tooltip",
+        "slots": {
+          "id": 19019
+        }
+      },
+      "why": "A tooltip request has its own route; it must not fall through to the full item page."
+    },
+    {
+      "id": "tooltip-hover-card",
+      "q": "hover card 868",
+      "group": "item_tooltip",
+      "expect": {
+        "status": "matched",
+        "intent": "item_tooltip",
+        "slots": {
+          "id": 868
+        }
+      },
+      "why": "The hover card is the capability's player-facing name, so it has to be a phrasing that reaches it."
+    },
+    {
+      "id": "quest-pasted-id",
+      "q": "quest 3371",
+      "group": "quest",
+      "expect": {
+        "status": "matched",
+        "intent": "quest",
+        "slots": {
+          "id": 3371
+        }
+      },
+      "why": "A bare quest id is unambiguous: only the quest page takes one."
+    },
+    {
+      "id": "quest-show-id",
+      "q": "show quest 3371",
+      "group": "quest",
+      "expect": {
+        "status": "matched",
+        "intent": "quest",
+        "slots": {
+          "id": 3371
+        }
+      },
+      "why": "The polite form of the same request resolves the same way; 'show' is not a slot."
+    },
+    {
+      "id": "npc-pasted-id",
+      "q": "npc 14322",
+      "group": "npc",
+      "expect": {
+        "status": "matched",
+        "intent": "npc",
+        "slots": {
+          "id": 14322
+        }
+      },
+      "why": "A creature cue and an id reaches the NPC page without a search hop; without the cue the number would read as an item id."
+    },
+    {
+      "id": "npc-who-is",
+      "q": "who is npc 14322",
+      "group": "npc",
+      "expect": {
+        "status": "matched",
+        "intent": "npc",
+        "slots": {
+          "id": 14322
+        }
+      },
+      "why": "The question a visitor asks about a creature behind a drop link resolves to the creature's own page."
+    },
+    {
+      "id": "leveling-boundary-33-34",
+      "q": "Where do I go at 33/34 to quest?",
+      "group": "leveling",
+      "expect": {
+        "status": "matched",
+        "intent": "leveling",
+        "slots": {
+          "level": 33
+        }
+      },
+      "why": "Verbatim thread title. The current level is the dispatch key, so 33 wins the boundary pair; an off-by-one here changes the zone bracket.",
+      "source": {
+        "id": "A01",
+        "url": "https://us.forums.blizzard.com/en/wow/t/2415298"
+      }
+    },
+    {
+      "id": "leveling-stuck-at-49",
+      "q": "Stuck at 49 no clue where to go",
+      "group": "leveling",
+      "expect": {
+        "status": "matched",
+        "intent": "leveling",
+        "slots": {
+          "level": 49
+        }
+      },
+      "why": "Verbatim thread title. 'Stuck at N' is the plainest route question there is.",
+      "source": {
+        "id": "A03",
+        "url": "https://www.reddit.com/r/wowforever/comments/1y0tezx"
+      }
+    },
+    {
+      "id": "leveling-level-range",
+      "q": "50 to 60 help",
+      "group": "leveling",
+      "expect": {
+        "status": "matched",
+        "intent": "leveling",
+        "slots": {},
+        "missing": [
+          "level"
+        ]
+      },
+      "why": "Verbatim thread title for a player who just hit 50 and wants the route to 60. The route takes one level and a range is not one, so the range fills nothing: the intent is leveling and the missing level is what the surface asks for. Reading 50 as the level would answer a question the player did not ask.",
+      "source": {
+        "id": "A02",
+        "url": "https://us.forums.blizzard.com/en/wow/t/2432200"
+      }
+    },
+    {
+      "id": "leveling-just-hit-60",
+      "q": "just hit 60",
+      "group": "leveling",
+      "expect": {
+        "status": "matched",
+        "intent": "leveling",
+        "slots": {
+          "level": 60
+        }
+      },
+      "why": "Arrival at 60 is the end of the leveling route and the start of the 'what now' question; the level is stated, so it is a slot. A player says 'hit 60', not 'at 60'.",
+      "source": {
+        "id": "G05",
+        "url": "https://www.youtube.com/watch?v=yfDETEmC01I"
+      }
+    },
+    {
+      "id": "leveling-where-to-go-no-level",
+      "q": "where to go",
+      "group": "leveling",
+      "expect": {
+        "status": "matched",
+        "intent": "leveling",
+        "slots": {},
+        "missing": [
+          "level"
+        ]
+      },
+      "why": "Verbatim thread title; the body says level 20. The intent is leveling and the missing level is the clarification the surface asks for, not a menu.",
+      "source": {
+        "id": "A05",
+        "url": "https://www.reddit.com/r/wowforever/comments/1ww7row"
+      }
+    },
+    {
+      "id": "turnin-one-id",
+      "q": "where do i turn in 3371",
+      "group": "turnins",
+      "expect": {
+        "status": "matched",
+        "intent": "turnins",
+        "slots": {
+          "ids": "3371"
+        }
+      },
+      "why": "Turn-in wording outranks the single-quest template, so the ids are the slots and the quest page is not the answer."
+    },
+    {
+      "id": "turnin-two-ids",
+      "q": "turn in 3371 and 3372",
+      "group": "turnins",
+      "expect": {
+        "status": "matched",
+        "intent": "turnins",
+        "slots": {
+          "ids": "3371,3372"
+        }
+      },
+      "why": "A list is one slot value in the order the player said it; order matters so the page can be read against the quest log."
+    },
+    {
+      "id": "open-quests-at-level-for-character",
+      "q": "open quests at 43 for douglas-falcon",
+      "group": "open_quests",
+      "expect": {
+        "status": "matched",
+        "intent": "open_quests",
+        "slots": {
+          "level": 43,
+          "character": "douglas-falcon"
+        }
+      },
+      "why": "The open-quest half of the leveling route needs both a level and a character, and the slug carries the second."
+    },
+    {
+      "id": "open-quests-quest-log-phrasing",
+      "q": "quest log at 60 for money-bananastand",
+      "group": "open_quests",
+      "expect": {
+        "status": "matched",
+        "intent": "open_quests",
+        "slots": {
+          "level": 60,
+          "character": "money-bananastand"
+        }
+      },
+      "why": "Players say 'quest log', not 'open quests'; the capability has to answer their word for it."
+    },
+    {
+      "id": "drafted-guide-draft-for",
+      "q": "draft my guide for elan-sleazebagano",
+      "group": "drafted_guide",
+      "expect": {
+        "status": "matched",
+        "intent": "drafted_guide",
+        "slots": {
+          "slug": "elan-sleazebagano"
+        }
+      },
+      "why": "A guide is drafted per character, so the slug is the whole input and the route is an action on a batch job."
+    },
+    {
+      "id": "drafted-guide-my-guide",
+      "q": "my drafted guide for say-vandelay",
+      "group": "drafted_guide",
+      "expect": {
+        "status": "matched",
+        "intent": "drafted_guide",
+        "slots": {
+          "slug": "say-vandelay"
+        }
+      },
+      "why": "The possessive phrasing is how a returning player refers to the guide already drafted for them."
+    },
+    {
+      "id": "auction-plan-craft-with-gold",
+      "q": "what should i craft with 500g",
+      "group": "auction_plan",
+      "expect": {
+        "status": "matched",
+        "intent": "auction_plan",
+        "slots": {
+          "budget_g": 500
+        },
+        "missing": [
+          "character",
+          "race",
+          "professions",
+          "realm"
+        ]
+      },
+      "why": "The capability row's own words. The purse is a contract field `/plan` takes (`budget_g`), so it is carried as an optional slot; the four required route fields are still the clarification the surface asks for."
+    },
+    {
+      "id": "auction-plan-spend-gold",
+      "q": "how should i spend 500g",
+      "group": "auction_plan",
+      "expect": {
+        "status": "matched",
+        "intent": "auction_plan"
+      },
+      "why": "A purse question phrased as spending resolves to the same plan; the number is not a route slot."
+    },
+    {
+      "id": "auction-report-verdict",
+      "q": "plan verdict",
+      "group": "auction_report",
+      "expect": {
+        "status": "matched",
+        "intent": "auction_report"
+      },
+      "why": "The report is the same engine's verdict half; 'verdict' is the word the row uses."
+    },
+    {
+      "id": "auction-report-hows-my-plan",
+      "q": "how's my plan",
+      "group": "auction_report",
+      "expect": {
+        "status": "matched",
+        "intent": "auction_report"
+      },
+      "why": "A follow-up-shaped question still resolves standalone to the report, because that is what answers it."
+    },
+    {
+      "id": "recipe-flips-per-craft-margins",
+      "q": "per-craft margins",
+      "group": "recipe_flips",
+      "expect": {
+        "status": "matched",
+        "intent": "recipe_flips"
+      },
+      "why": "The row's own name. This is the player's own recipes, not the market-wide scan."
+    },
+    {
+      "id": "recipe-flips-which-recipes-make-money",
+      "q": "which recipes make money",
+      "group": "recipe_flips",
+      "expect": {
+        "status": "matched",
+        "intent": "recipe_flips"
+      },
+      "why": "The question the margins screen answers, in the words a player uses."
+    },
+    {
+      "id": "flip-scan-name",
+      "q": "flip scan",
+      "group": "flip_scan",
+      "expect": {
+        "status": "matched",
+        "intent": "flip_scan"
+      },
+      "why": "Market-wide scan, no character: it takes no slots, so a name alone is a complete request."
+    },
+    {
+      "id": "flip-scan-scan-the-house",
+      "q": "scan the auction house for deals",
+      "group": "flip_scan",
+      "expect": {
+        "status": "matched",
+        "intent": "flip_scan"
+      },
+      "why": "The scan reads one house's listings; 'deals' is the player's name for dislocations."
+    },
+    {
+      "id": "vendor-watch-name",
+      "q": "vendor watch",
+      "group": "vendor_watch",
+      "expect": {
+        "status": "matched",
+        "intent": "vendor_watch"
+      },
+      "why": "The row's own name, and the only route that compares the book to vendor prices."
+    },
+    {
+      "id": "vendor-watch-flip-from-vendors",
+      "q": "what should i flip from vendors",
+      "group": "vendor_watch",
+      "expect": {
+        "status": "matched",
+        "intent": "vendor_watch"
+      },
+      "why": "Flipping from a vendor is a specific capability, distinct from the market-wide scan and from the player's recipe margins."
+    },
+    {
+      "id": "dump-upload-my-dump",
+      "q": "upload my dump",
+      "group": "dump_upload",
+      "expect": {
+        "status": "matched",
+        "intent": "dump_upload"
+      },
+      "why": "The action intent: it is an upload screen, never an answer that runs on its own."
+    },
+    {
+      "id": "dump-upload-addon-dump",
+      "q": "import my addon dump",
+      "group": "dump_upload",
+      "expect": {
+        "status": "matched",
+        "intent": "dump_upload"
+      },
+      "why": "'Import' is the player's word for the same action; an action never runs without a confirmation turn."
+    },
+    {
+      "id": "character-show-slug",
+      "q": "show character douglas-falcon",
+      "group": "character",
+      "expect": {
+        "status": "matched",
+        "intent": "character",
+        "slots": {
+          "slug": "douglas-falcon"
+        }
+      },
+      "why": "A character page is keyed by the folder slug, and only a slug gets it; an armory name is not one."
+    },
+    {
+      "id": "character-my-professions",
+      "q": "my professions for money-bananastand",
+      "group": "character",
+      "expect": {
+        "status": "matched",
+        "intent": "character",
+        "slots": {
+          "slug": "money-bananastand"
+        }
+      },
+      "why": "The character page owns professions, reputations and the quest log; the player asks for one of the three and names whose."
+    },
+    {
+      "id": "state-menu-keyboard-mash",
+      "q": "zxcvbnm",
+      "group": "failure-state",
+      "expect": {
+        "status": "menu",
+        "intent": "menu"
+      },
+      "why": "A keyboard mash is not a name: no vowel in a long token, so no entity is claimed and the menu is honest."
+    },
+    {
+      "id": "state-menu-greeting",
+      "q": "hello",
+      "group": "failure-state",
+      "expect": {
+        "status": "menu",
+        "intent": "menu"
+      },
+      "why": "A greeting is interface, not an entity. The menu is the right answer, not an item search."
+    },
+    {
+      "id": "state-menu-recommendation",
+      "q": "must do quest chains",
+      "group": "failure-state",
+      "expect": {
+        "status": "menu",
+        "intent": "menu"
+      },
+      "why": "Verbatim thread title. 'Must do' is taste, and the bot has none; no capability row answers a recommendation, so it refuses with the menu.",
+      "source": {
+        "id": "C09",
+        "url": "https://www.reddit.com/r/wowforever/comments/1xy69ev"
+      }
+    },
+    {
+      "id": "state-menu-abbreviation",
+      "q": "t0.5 quest lines",
+      "group": "failure-state",
+      "expect": {
+        "status": "menu",
+        "intent": "menu"
+      },
+      "why": "Verbatim thread title. T0.5 is load-bearing shorthand for a set, and no capability takes a set name; the menu says so instead of inventing a page.",
+      "source": {
+        "id": "C10",
+        "url": "https://us.forums.blizzard.com/en/wow/t/2419986"
+      }
+    },
+    {
+      "id": "state-menu-drop-rate",
+      "q": "quest drop rate is bad",
+      "group": "failure-state",
+      "expect": {
+        "status": "menu",
+        "intent": "menu"
+      },
+      "why": "Verbatim thread title. Drop-rate philosophy is not in any database; the correct answer is a refusal that names the nearest capability, not a guess.",
+      "source": {
+        "id": "F05",
+        "url": "https://www.reddit.com/r/wowforever/comments/1xw7i6f"
+      }
+    },
+    {
+      "id": "state-menu-best-professions",
+      "q": "best professions in wow forever",
+      "group": "failure-state",
+      "expect": {
+        "status": "matched",
+        "intent": "profession_gold"
+      },
+      "why": "Verbatim video title. The gold half is measurable and has a page; the power half is not in any dataset, so the page refuses the ranking in words on the same page as the gold table. A menu would have taught the visitor nothing it could measure.",
+      "source": {
+        "id": "E07",
+        "url": "https://mobalytics.gg/wow-forever/profile/whiter/guides/my-guide"
+      }
+    },
+    {
+      "id": "state-menu-respec-cost",
+      "q": "do respec costs drop weekly",
+      "group": "failure-state",
+      "expect": {
+        "status": "menu",
+        "intent": "menu"
+      },
+      "why": "Verbatim thread title. Server policy is one of the refusal family: no capability can see it, and `respec` is scaffolding, so the line is a question and gets the menu instead of claiming an entity.",
+      "source": {
+        "id": "F02",
+        "url": "https://us.forums.blizzard.com/en/wow/t/2436131"
+      }
+    },
+    {
+      "id": "state-menu-layers",
+      "q": "can i get a different layer",
+      "group": "failure-state",
+      "expect": {
+        "status": "menu",
+        "intent": "menu"
+      },
+      "why": "Verbatim thread title. Layering is server state the site cannot see; `layer` is scaffolding, so the line is a question and gets the menu instead of a false item/quest claim.",
+      "source": {
+        "id": "G01",
+        "url": "https://us.forums.blizzard.com/en/wow/t/2431144"
+      }
+    },
+    {
+      "id": "state-menu-bare-scaffolding-word",
+      "q": "layer",
+      "group": "failure-state",
+      "expect": {
+        "status": "menu",
+        "intent": "menu"
+      },
+      "why": "The defect in its smallest form: `layer` is five letters with a vowel, so nothing but the closed scaffolding list stops it claiming both entity pages. A word that names a capability is never a name, and the menu is the only honest answer."
+    },
+    {
+      "id": "state-ambiguous-two-word-name",
+      "q": "lionheart helm",
+      "group": "failure-state",
+      "expect": {
+        "status": "ambiguous",
+        "candidates": [
+          "item",
+          "quest"
+        ]
+      },
+      "why": "The guard rail for the scaffolding rule. Two content words and no cue are a name, not a sentence, so the bare-name ambiguity stays: without the read model the parser cannot know this one has no quest page, and a rule that turned it into a menu would silence real ambiguity."
+    },
+    {
+      "id": "state-menu-addon-install",
+      "q": "how do i install the addon",
+      "group": "failure-state",
+      "expect": {
+        "status": "matched",
+        "intent": "addon_install"
+      },
+      "why": "A support question about our own tool, not a fact about the game: the one row of the four the site is obliged to answer, so it reaches the install page instead of the menu. `/addon` is the page; the addon's README is the procedure."
+    },
+    {
+      "id": "state-menu-about-who-made-this",
+      "q": "who made this",
+      "group": "failure-state",
+      "expect": {
+        "status": "matched",
+        "intent": "about"
+      },
+      "why": "A question about the site's operator, not about a game entity. The object is explicit (`this`), so the page at `/about` answers it and the item and quest pages are never offered as candidates."
+    },
+    {
+      "id": "state-menu-about-who-runs-notthott",
+      "q": "who runs notthott",
+      "group": "failure-state",
+      "expect": {
+        "status": "matched",
+        "intent": "about"
+      },
+      "why": "The named-site phrasing the about page exists for. It must not fall through to a bare-name ambiguity between an item and a quest."
+    },
+    {
+      "id": "route-thanks-who-made-this-possible",
+      "q": "who made this possible",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "thanks",
+        "slots": {}
+      },
+      "why": "`who made this` is the operator's page; `who made this possible` is the ledger's. Both fit the same words, so the longer phrasing has to outrank the shorter one or the visitor asking who is owed lands on the about page."
+    },
+    {
+      "id": "route-thanks-credits",
+      "q": "credits",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "thanks",
+        "slots": {}
+      },
+      "why": "The page's own name is the whole question. A bare `credits` must reach /thanks, not the menu."
+    },
+    {
+      "id": "state-ambiguous-item-vs-quest",
+      "q": "thunderfury",
+      "group": "failure-state",
+      "expect": {
+        "status": "ambiguous",
+        "candidates": [
+          "item",
+          "quest"
+        ]
+      },
+      "why": "The design's sign-off case: a bare name fits both the item page and the quest page, the parser cannot read a database, so it names both sorted and dispatches nothing."
+    },
+    {
+      "id": "state-ambiguous-version-twin",
+      "q": "quel'serrar",
+      "group": "failure-state",
+      "expect": {
+        "status": "ambiguous",
+        "candidates": [
+          "item",
+          "quest"
+        ]
+      },
+      "why": "Verbatim page name. Quel'Serrar has a raid quest and a dungeon quest with the same name, so even a resolved id would need the version chosen; the name alone picks nothing.",
+      "source": {
+        "id": "B08",
+        "url": "https://www.wowhead.com/forever/quest=7508/the-forging-of-quelserrar"
+      }
+    },
+    {
+      "id": "state-missing-slot-after-zone",
+      "q": "where do i go after loch modan",
+      "group": "failure-state",
+      "expect": {
+        "status": "matched",
+        "intent": "leveling",
+        "slots": {},
+        "missing": [
+          "level"
+        ]
+      },
+      "why": "Verbatim thread title. The route needs a level the line never says, so the answer is the intent plus a named missing slot, not the menu.",
+      "source": {
+        "id": "A04",
+        "url": "https://www.reddit.com/r/wowforever/comments/1xyewf6"
+      }
+    },
+    {
+      "id": "state-missing-slot-where-level",
+      "q": "where should i level",
+      "group": "failure-state",
+      "expect": {
+        "status": "matched",
+        "intent": "leveling",
+        "slots": {},
+        "missing": [
+          "level"
+        ]
+      },
+      "why": "The question is complete except for the level. Matching and naming the gap is the design's clarification; a menu would throw the intent away."
+    },
+    {
+      "id": "state-missing-slot-what-next",
+      "q": "what should i quest next",
+      "group": "failure-state",
+      "expect": {
+        "status": "matched",
+        "intent": "leveling",
+        "slots": {},
+        "missing": [
+          "level"
+        ]
+      },
+      "why": "The leveling route's core question with the level left out; the surface offers two or three concrete levels rather than a free-text prompt."
+    },
+    {
+      "id": "slot-bare-item-id",
+      "q": "19019",
+      "group": "slot",
+      "expect": {
+        "status": "ambiguous",
+        "candidates": [
+          "item",
+          "quest"
+        ]
+      },
+      "why": "A bare id above 60 cannot be a level, so the item page and the quest page are the only two that take it. Nothing in the line chooses, so the parser asks."
+    },
+    {
+      "id": "slot-bare-quest-id",
+      "q": "4241",
+      "group": "slot",
+      "expect": {
+        "status": "ambiguous",
+        "candidates": [
+          "item",
+          "quest"
+        ]
+      },
+      "why": "The same shape as an item id and the same range: a quest id and an item id are one number, and the parser will not pick a page for the visitor."
+    },
+    {
+      "id": "slot-bare-number-is-also-a-level",
+      "q": "43",
+      "group": "slot",
+      "expect": {
+        "status": "ambiguous",
+        "candidates": [
+          "item",
+          "leveling",
+          "quest"
+        ]
+      },
+      "why": "Inside 1-60 the same number is also a level the leveling route takes. Three pages fit and the line chooses none, so all three are named: this is the card's undecidable case, answered by asking instead of inventing a precedence."
+    },
+    {
+      "id": "slot-level-at",
+      "q": "at 43",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "leveling",
+        "slots": {
+          "level": 43
+        }
+      },
+      "why": "'at N' is how a stuck player states a level with no other words; the cue is the preposition, and 43 is in range."
+    },
+    {
+      "id": "slot-level-word",
+      "q": "level 43",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "leveling",
+        "slots": {
+          "level": 43
+        }
+      },
+      "why": "The one phrasing that already worked is kept, now through the shared level vocabulary rather than a template of its own."
+    },
+    {
+      "id": "slot-level-lvl",
+      "q": "lvl 43",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "leveling",
+        "slots": {
+          "level": 43
+        }
+      },
+      "why": "'lvl' is the abbreviation players actually type; refusing it would send a level question to the menu."
+    },
+    {
+      "id": "slot-slug-lowercase",
+      "q": "character douglas",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "character",
+        "slots": {
+          "slug": "douglas"
+        }
+      },
+      "why": "A one-word display name is a slug shape: the route takes `[a-z0-9]+(-[a-z0-9]+)*`, so `douglas` is legal and the page refuses it by name if no folder matches."
+    },
+    {
+      "id": "slot-slug-display-case",
+      "q": "character Douglas",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "character",
+        "slots": {
+          "slug": "douglas"
+        }
+      },
+      "why": "Casing is folded once, before any template runs, so a display name and its slug are the same value. The capital is not a different character."
+    },
+    {
+      "id": "slot-slug-discriminator",
+      "q": "character Douglas-6796",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "character",
+        "slots": {
+          "slug": "douglas-6796"
+        }
+      },
+      "why": "The name-plus-number form a battle-tag-style slug carries. Digits are part of a slug, not an id the character slot should reject."
+    },
+    {
+      "id": "slot-professions-and",
+      "q": "plan my crafts for douglas-falcon with alchemy and herbalism",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "auction_plan",
+        "slots": {
+          "character": "douglas-falcon",
+          "professions": "Alchemy,Herbalism"
+        }
+      },
+      "why": "Two professions joined by 'and'. Both are names the recipe database carries, so both fill, canonical and in the order said."
+    },
+    {
+      "id": "slot-professions-plus",
+      "q": "plan my crafts for douglas-falcon with alchemy+herbalism",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "auction_plan",
+        "slots": {
+          "character": "douglas-falcon",
+          "professions": "Alchemy,Herbalism"
+        }
+      },
+      "why": "The same pair joined by '+'. The separator is punctuation, not vocabulary, so the value must not depend on which one was typed."
+    },
+    {
+      "id": "slot-professions-shorthand",
+      "q": "plan my crafts for douglas-falcon with alch/herb",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "auction_plan",
+        "slots": {
+          "character": "douglas-falcon",
+          "professions": "Alchemy,Herbalism"
+        }
+      },
+      "why": "Shorthands are matched against a closed alias table whose targets are all in the recipe database's list; `alch` and `herb` are the two a player types most."
+    },
+    {
+      "id": "slot-profession-not-in-database",
+      "q": "plan my crafts for douglas-falcon with alchemy and baking",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "auction_plan",
+        "slots": {
+          "character": "douglas-falcon"
+        }
+      },
+      "why": "`baking` is not a profession the recipes table carries. Keeping `Alchemy` and dropping it would price a plan the visitor did not describe, so the whole professions slot stays empty and the page asks."
+    },
+    {
+      "id": "slot-realm-with-spaces",
+      "q": "plan my crafts for douglas-falcon on the venture co realm with alchemy",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "auction_plan",
+        "slots": {
+          "character": "douglas-falcon",
+          "professions": "Alchemy",
+          "realm": "the venture co"
+        }
+      },
+      "why": "A realm is the one slot that may contain spaces. The word `realm` anchors the value, so `the venture co` is one slot and the professions after it are not part of it."
+    },
+    {
+      "id": "slot-gold-with-space",
+      "q": "what should i craft with 50 gold",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "auction_plan",
+        "slots": {
+          "budget_g": 50
+        }
+      },
+      "why": "`50 gold` written out. A gold amount with a space is the same slot as `50g`, and must not read as level 50."
+    },
+    {
+      "id": "slot-gold-is-not-a-level",
+      "q": "what next at 500g",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "leveling",
+        "slots": {},
+        "missing": [
+          "level"
+        ]
+      },
+      "why": "`500g` is a purse, not a level. The leveling question is still understood, the level is missing, and the page asks for it rather than reading 500 or 50."
+    },
+    {
+      "id": "slot-faction-optional",
+      "q": "plan my crafts for douglas-falcon with alchemy as alliance",
+      "group": "slot",
+      "expect": {
+        "status": "matched",
+        "intent": "auction_plan",
+        "slots": {
+          "character": "douglas-falcon",
+          "professions": "Alchemy",
+          "faction": "Alliance"
+        }
+      },
+      "why": "Faction is an optional field the plan contract takes and the route string omits. Saying it must reach the engine instead of being dropped, and it never counts as a missing required field."
+    },
+    {
+      "id": "route-chat-open",
+      "q": "open the conversation",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "chat",
+        "slots": {}
+      },
+      "why": "The chat column takes no slot, so a line that names it is a match. It is a door to the documents the other routes draw, not an answer of its own."
+    },
+    {
+      "id": "route-chat-history",
+      "q": "show the chat history",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "chat",
+        "slots": {}
+      },
+      "why": "Same door, phrased as the page's own heading. Both phrasings must reach /chat rather than the menu."
+    },
+    {
+      "id": "route-timeline-what-changed",
+      "q": "what changed in the patch",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "timeline",
+        "slots": {}
+      },
+      "why": "The patch ledger is a question about the client, not about an item or quest, so it reaches /timeline. The page is the whole answer and the line carries no slot."
+    },
+    {
+      "id": "route-timeline-page-name",
+      "q": "the patch timeline",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "timeline",
+        "slots": {}
+      },
+      "why": "The page's own name, said plainly. It must win over the game-entity routes rather than becoming a bare-name ambiguity."
+    },
+    {
+      "id": "item-set-by-id",
+      "q": "item set 1",
+      "group": "item-set",
+      "expect": {
+        "status": "matched",
+        "intent": "item_set",
+        "slots": {
+          "id": 1
+        }
+      },
+      "why": "The set is its own page and the line names one by id. `set 1` and `what does set 1 unlock` are the other two phrasings the table declares; a bare `set` is still a name the menu cannot resolve, which is why the templates anchor on the set noun with an id."
+    },
+    {
+      "id": "spell-by-id",
+      "q": "spell 1022",
+      "group": "spell",
+      "expect": {
+        "status": "matched",
+        "intent": "spell",
+        "slots": {
+          "id": 1022
+        }
+      },
+      "why": "A spell is its own page; the cue plus the id reaches /spell/{id} without a search hop. `spell #1022` and `what does spell 1022 do` are the other two phrasings the table declares, and the templates anchor on `spell` as a noun."
+    },
+    {
+      "id": "spell-cue-beats-a-bare-number",
+      "q": "what does spell 868 do",
+      "group": "spell",
+      "expect": {
+        "status": "matched",
+        "intent": "spell",
+        "slots": {
+          "id": 868
+        }
+      },
+      "why": "868 is also an item and a quest in the fixture; the spell cue picks the spell page, so a family is never chosen by a number alone."
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+ "character": "Ada",
+ "captured_from": "HermesAddon.lua",
+ "completed_count": 3,
+ "resolved": 2,
+ "unresolved_ids": [
+  900001
+ ],
+ "quests": [
+  {
+   "id": 100,
+   "name": "A Threat Within",
+   "level": 1,
+   "zone": 12,
+   "route_note": null
+  },
+  {
+   "id": 101,
+   "name": "Kobold Camp Cleanup",
+   "level": 2,
+   "zone": 12,
+   "route_note": null
+  }
+ ],
+ "ignored_values": 0
+}

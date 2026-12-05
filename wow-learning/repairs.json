@@ -1,0 +1,71 @@
+{
+  "schema": "notthott-repairs/1",
+  "runs": "end of the existing sync tick; this table adds no scheduler, daemon or cron entry",
+  "max_attempts": 2,
+  "case": {
+    "script": "testing/question_gate.py",
+    "fixture": "testing/fixtures/question-corpus/questions.json",
+    "argv": ["--only", "{case}", "--strict", "--require-tier1"]
+  },
+  "repairs": [
+    {
+      "signal": "read_model_missing_id",
+      "when": "the id is in the client tables and absent from the read model",
+      "action": {
+        "script": "wow-sync/router/scripts/wow_read_build.py",
+        "argv": ["--force"]
+      },
+      "verify": {
+        "script": "wow-learning/verify.py",
+        "argv": ["--kind", "read_model_id", "--id", "{id}", "--space", "{space}",
+                 "--url", "{url}"]
+      },
+      "timeout_s": 600
+    },
+    {
+      "signal": "snapshot_past_window",
+      "when": "the sync stamp is older than the window that state names",
+      "action": {
+        "script": "wow-sync/router/scripts/wow_kb_refresh.py",
+        "argv": ["--force"],
+        "env": {"WOW_KB_STATE": "wow-sync/state/wow_kb_refresh.json"}
+      },
+      "verify": {
+        "script": "wow-learning/verify.py",
+        "argv": ["--kind", "stamp_fresher",
+                 "--state", "wow-sync/state/wow_kb_provenance.json",
+                 "--source", "wow-sync/databases/recipes/wow-forever-db/wow_forever.db",
+                 "--since", "{since}"]
+      },
+      "timeout_s": 900
+    },
+    {
+      "signal": "icon_missing_for_known_item",
+      "when": "the icon route answers 404 for an item the read model carries",
+      "action": {
+        "script": "wow-sync/router/scripts/client_icons.py",
+        "argv": ["--export"]
+      },
+      "verify": {
+        "script": "wow-learning/verify.py",
+        "argv": ["--kind", "route_bytes", "--url", "{url}",
+                 "--min-bytes", "64", "--magic", "png"]
+      },
+      "timeout_s": 900
+    },
+    {
+      "signal": "recipe_unverified",
+      "when": "a recipe the recipes database carries is unverified or past its evidence window",
+      "action": {
+        "script": "wow-sync/router/scripts/wow_kb_refresh.py",
+        "argv": ["--force"],
+        "env": {"WOW_KB_STATE": "wow-sync/state/wow_kb_refresh.json"}
+      },
+      "verify": {
+        "script": "wow-learning/verify.py",
+        "argv": ["--kind", "recipe_verified", "--id", "{id}"]
+      },
+      "timeout_s": 900
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+ "Argent Dawn": {
+  "name": "Argent Dawn",
+  "standing": "Neutral",
+  "value": 1385,
+  "ceiling": 3000,
+  "floor": 0
+ },
+ "Azeroth Commerce Authority": {
+  "name": "Azeroth Commerce Authority",
+  "standing": "Neutral",
+  "value": 275,
+  "ceiling": 3000,
+  "floor": 0
+ },
+ "Bloodsail Buccaneers": {
+  "name": "Bloodsail Buccaneers",
+  "standing": "Hated",
+  "value": -7250,
+  "ceiling": -6000,
+  "floor": -42000
+ },
+ "Booty Bay": {
+  "name": "Booty Bay",
+  "standing": "Friendly",
+  "value": 4107,
+  "ceiling": 9000,
+  "floor": 3000
+ },
+ "Brotherhood of the Horse": {
+  "name": "Brotherhood of the Horse",
+  "standing": "Friendly",
+  "value": 5796,
+  "ceiling": 9000,
+  "floor": 3000
+ },
+ "Cenarion Circle": {
+  "name": "Cenarion Circle",
+  "standing": "Neutral",
+  "value": 300,
+  "ceiling": 3000,
+  "floor": 0
+ },
+ "Darkmoon Faire": {
+  "name": "Darkmoon Faire",
+  "standing": "Neutral",
+  "value": 50,
+  "ceiling": 3000,
+  "floor": 0
+ },
+ "Darnassus": {
+  "name": "Darnassus",
+  "standing": "Friendly",
+  "value": 7905,
+  "ceiling": 9000,
+  "floor": 3000
+ },
+ "Everlook": {
+  "name": "Everlook",
+  "standing": "Friendly",
+  "value": 3997,
+  "ceiling": 9000,
+  "floor": 3000
+ },
+ "Gadgetzan": {
+  "name": "Gadgetzan",
+  "standing": "Friendly",
+  "value": 5782,
+  "ceiling": 9000,
+  "floor": 3000
+ },
+ "Gnomeregan Exiles": {
+  "name": "Gnomeregan Exiles",
+  "standing": "Friendly",
+  "value": 7765,
+  "ceiling": 9000,
+  "floor": 3000
+ },
+ "Ironforge": {
+  "name": "Ironforge",
+  "standing": "Honored",
+  "value": 9490,
+  "ceiling": 21000,
+  "floor": 9000
+ },
+ "Kirin Tor": {
+  "name": "Kirin Tor",
+  "standing": "Neutral",
+  "value": 2810,
+  "ceiling": 3000,
+  "floor": 0
+ },
+ "Powderfuse": {
+  "name": "Powderfuse",
+  "standing": "Friendly",
+  "value": 5325,
+  "ceiling": 9000,
+  "floor": 3000
+ },
+ "Ratchet": {
+  "name": "Ratchet",
+  "standing": "Friendly",
+  "value": 4222,
+  "ceiling": 9000,
+  "floor": 3000
+ },
+ "Stormwind": {
+  "name": "Stormwind",
+  "standing": "Honored",
+  "value": 18441,
+  "ceiling": 21000,
+  "floor": 9000
+ },
+ "Thorium Brotherhood": {
+  "name": "Thorium Brotherhood",
+  "standing": "Neutral",
+  "value": 700,
+  "ceiling": 3000,
+  "floor": 0
+ },
+ "Timbermaw Hold": {
+  "name": "Timbermaw Hold",
+  "standing": "Unfriendly",
+  "value": -2670,
+  "ceiling": 0,
+  "floor": -3000
+ }
+}

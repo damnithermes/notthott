@@ -1,0 +1,327 @@
+{
+  "looks": {
+    "fixture-hunter": {
+      "armour": {
+        "chest": {
+          "appearance": 900100008,
+          "display": 900200008,
+          "item": 900000008,
+          "item_level": 25,
+          "name": "Fixture Armour 08",
+          "quality": 2,
+          "required_level": 20,
+          "subclass": "leather",
+          "table": "ItemModifiedAppearance"
+        },
+        "feet": {
+          "appearance": 900100012,
+          "display": 900200012,
+          "item": 900000012,
+          "item_level": 23,
+          "name": "Fixture Armour 12",
+          "quality": 2,
+          "required_level": 15,
+          "subclass": "leather",
+          "table": "ItemModifiedAppearance"
+        },
+        "legs": {
+          "appearance": 64644,
+          "display": 9505,
+          "item": 4242,
+          "item_level": 15,
+          "name": "Embossed Leather Pants",
+          "quality": 2,
+          "required_level": 10,
+          "subclass": "leather",
+          "table": "ItemModifiedAppearance"
+        }
+      },
+      "axes": {
+        "face": {
+          "allowed": 2,
+          "choice": 30202,
+          "option": 302,
+          "req": 1,
+          "req_type": 3,
+          "table": "ChrCustomizationChoice"
+        },
+        "hair": {
+          "allowed": 2,
+          "choice": 30302,
+          "option": 303,
+          "req": 1,
+          "req_type": 3,
+          "table": "ChrCustomizationChoice"
+        },
+        "skin": {
+          "allowed": 2,
+          "choice": 30101,
+          "option": 301,
+          "req": 0,
+          "req_type": 0,
+          "table": "ChrCustomizationChoice"
+        }
+      },
+      "class": "Hunter",
+      "gender": "male",
+      "level": 20,
+      "model": 3,
+      "race": "Orc"
+    },
+    "fixture-mage": {
+      "armour": {
+        "feet": {
+          "appearance": 900100016,
+          "display": 900200016,
+          "item": 900000016,
+          "item_level": 33,
+          "name": "Fixture Armour 16",
+          "quality": 3,
+          "required_level": 24,
+          "subclass": "cloth",
+          "table": "ItemModifiedAppearance"
+        },
+        "legs": {
+          "appearance": 900100015,
+          "display": 900200015,
+          "item": 900000015,
+          "item_level": 30,
+          "name": "Fixture Armour 15",
+          "quality": 3,
+          "required_level": 20,
+          "subclass": "cloth",
+          "table": "ItemModifiedAppearance"
+        },
+        "robe": {
+          "appearance": 900100013,
+          "display": 900200013,
+          "item": 900000013,
+          "item_level": 62,
+          "name": "Fixture Armour 13",
+          "quality": 5,
+          "required_level": 50,
+          "subclass": "cloth",
+          "table": "ItemModifiedAppearance"
+        }
+      },
+      "axes": {
+        "face": {
+          "allowed": 2,
+          "choice": 20202,
+          "option": 202,
+          "req": 1,
+          "req_type": 3,
+          "table": "ChrCustomizationChoice"
+        },
+        "hair": {
+          "allowed": 2,
+          "choice": 20301,
+          "option": 203,
+          "req": 0,
+          "req_type": 0,
+          "table": "ChrCustomizationChoice"
+        },
+        "skin": {
+          "allowed": 2,
+          "choice": 20102,
+          "option": 201,
+          "req": 1,
+          "req_type": 3,
+          "table": "ChrCustomizationChoice"
+        }
+      },
+      "class": "Mage",
+      "gender": "female",
+      "level": 60,
+      "model": 2,
+      "race": "Human"
+    },
+    "fixture-rogue": {
+      "armour": {
+        "chest": {
+          "appearance": 900100008,
+          "display": 900200008,
+          "item": 900000008,
+          "item_level": 25,
+          "name": "Fixture Armour 08",
+          "quality": 2,
+          "required_level": 20,
+          "subclass": "leather",
+          "table": "ItemModifiedAppearance"
+        },
+        "feet": {
+          "appearance": 900100016,
+          "display": 900200016,
+          "item": 900000016,
+          "item_level": 33,
+          "name": "Fixture Armour 16",
+          "quality": 3,
+          "required_level": 24,
+          "subclass": "cloth",
+          "table": "ItemModifiedAppearance"
+        },
+        "legs": {
+          "appearance": 900100009,
+          "display": 900200009,
+          "item": 900000009,
+          "item_level": 44,
+          "name": "Fixture Armour 09",
+          "quality": 3,
+          "required_level": 30,
+          "subclass": "leather",
+          "table": "ItemModifiedAppearance"
+        }
+      },
+      "axes": {
+        "face": {
+          "allowed": 2,
+          "choice": 40201,
+          "option": 402,
+          "req": 0,
+          "req_type": 0,
+          "table": "ChrCustomizationChoice"
+        },
+        "hair": {
+          "allowed": 2,
+          "choice": 40301,
+          "option": 403,
+          "req": 0,
+          "req_type": 0,
+          "table": "ChrCustomizationChoice"
+        },
+        "skin": {
+          "allowed": 2,
+          "choice": 40101,
+          "option": 401,
+          "req": 0,
+          "req_type": 0,
+          "table": "ChrCustomizationChoice"
+        }
+      },
+      "class": "Rogue",
+      "gender": "female",
+      "level": 30,
+      "model": 4,
+      "race": "Orc"
+    },
+    "fixture-warrior": {
+      "armour": {
+        "chest": {
+          "appearance": 900100001,
+          "display": 900200001,
+          "item": 900000001,
+          "item_level": 60,
+          "name": "Fixture Armour 01",
+          "quality": 5,
+          "required_level": 40,
+          "subclass": "plate",
+          "table": "ItemModifiedAppearance"
+        },
+        "feet": {
+          "appearance": 900100005,
+          "display": 900200005,
+          "item": 900000005,
+          "item_level": 60,
+          "name": "Fixture Armour 05",
+          "quality": 5,
+          "required_level": 40,
+          "subclass": "plate",
+          "table": "ItemModifiedAppearance"
+        },
+        "legs": {
+          "appearance": 900100003,
+          "display": 900200003,
+          "item": 900000003,
+          "item_level": 60,
+          "name": "Fixture Armour 03",
+          "quality": 5,
+          "required_level": 40,
+          "subclass": "plate",
+          "table": "ItemModifiedAppearance"
+        }
+      },
+      "axes": {
+        "face": {
+          "allowed": 2,
+          "choice": 10202,
+          "option": 102,
+          "req": 1,
+          "req_type": 3,
+          "table": "ChrCustomizationChoice"
+        },
+        "hair": {
+          "allowed": 2,
+          "choice": 10301,
+          "option": 103,
+          "req": 0,
+          "req_type": 0,
+          "table": "ChrCustomizationChoice"
+        },
+        "skin": {
+          "allowed": 2,
+          "choice": 10101,
+          "option": 101,
+          "req": 0,
+          "req_type": 0,
+          "table": "ChrCustomizationChoice"
+        }
+      },
+      "class": "Warrior",
+      "gender": "male",
+      "level": 50,
+      "model": 1,
+      "race": "Human"
+    }
+  },
+  "source": {
+    "build": "1.60.1.71139",
+    "producer": "wow-sync/router/scripts/avatars/looks.py",
+    "seed": "sha256(\"moonbrook:look:\" + cast.json member.seed + \":\" + axis)",
+    "tables": {
+      "ChrCustomizationChoice": {
+        "build": "1.60.1.71139",
+        "rows": 36
+      },
+      "ChrCustomizationElement": {
+        "build": "1.60.1.71139",
+        "rows": 36
+      },
+      "ChrCustomizationGeoset": {
+        "build": "1.60.1.71139",
+        "rows": 36
+      },
+      "ChrCustomizationOption": {
+        "build": "1.60.1.71139",
+        "rows": 12
+      },
+      "ChrCustomizationReq": {
+        "build": "1.60.1.71139",
+        "rows": 2
+      },
+      "ChrModel": {
+        "build": "1.60.1.71139",
+        "rows": 4
+      },
+      "ChrRaces": {
+        "build": "1.60.1.71139",
+        "rows": 2
+      },
+      "Item": {
+        "build": "1.60.1.71139",
+        "rows": 34
+      },
+      "ItemAppearance": {
+        "build": "1.60.1.71139",
+        "rows": 21
+      },
+      "ItemModifiedAppearance": {
+        "build": "1.60.1.71139",
+        "rows": 30
+      },
+      "ItemSparse": {
+        "build": "1.60.1.71139",
+        "rows": 29
+      }
+    }
+  }
+}

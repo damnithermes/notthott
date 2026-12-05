@@ -1,0 +1,385 @@
+/* Notthott house style: the 2006 theme.
+
+   Cream paper, 13px Verdana, #369 links, 1px rules, dense tables. Every rule
+   here is the look; layout lives in style.css and loads first. No framework, no
+   build step, no JavaScript. The palette is the custom properties below, so a
+   colour is changed once.
+
+   Deliberately absent: card shadows, rounded corners, gradients, icon fonts,
+   and any prefers-color-scheme block. The site does not have a dark mode.
+   The item tooltip's inside is owned by tooltip.css and is not touched here:
+   it imitates the game's own card on purpose. */
+
+:root {
+  --paper: #f4f1e8;        /* the cream the page is printed on */
+  --panel: #fbfaf4;        /* a raised block: notices, comments, the composer */
+  --band: #e9e4d6;         /* table heads, the site header and footer */
+  --rule: #b5ad99;
+  --hair: #d9d2bf;
+  --cell: #d4cdbb;
+  --ink: #1f1f1f;
+  --muted: #666;
+  --link: #336699;
+  --link-visited: #664488;
+  --link-hover: #1a4d80;
+  --gold: #8a5a2b;         /* the nameplate brown from /about */
+  --good: #2f6b2f;
+  --bad: #a03030;
+  --legendary: #8f2bd6;
+  --epic: #8f2bd6;
+  --rare: #0064c4;
+  --uncommon: #177717;
+  --page: 1080px;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 13px/1.45 Verdana, Tahoma, "DejaVu Sans", sans-serif;
+}
+
+img { max-width: 100%; height: auto; }
+
+a { color: var(--link); text-decoration: none; }
+a:visited { color: var(--link-visited); }
+a:hover, a:focus { color: var(--link-hover); text-decoration: underline; }
+
+h1, h2, h3 { font-family: Verdana, Tahoma, sans-serif; line-height: 1.25; }
+h1 { font-size: 20px; margin: 0 0 3px; }
+h2 {
+  font-size: 13px;
+  margin: 18px 0 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--rule);
+  text-transform: none;
+}
+h3 { font-size: 13px; margin: 0 0 2px; }
+p { margin: 0 0 8px; }
+small { font-size: 11px; color: var(--muted); }
+strong { font-weight: 700; }
+hr { border: 0; border-top: 1px solid var(--hair); margin: 14px 0; }
+code, kbd, samp { font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+
+/* ------------------------------------------------------------- the shell */
+
+header.site {
+  background: #efebe0;
+  border-bottom: 1px solid var(--rule);
+  padding: 9px 16px;
+  text-align: center;
+}
+
+.brand { display: inline-block; text-decoration: none; }
+
+.wordmark {
+  font: 700 21px/1 Verdana, Tahoma, sans-serif;
+  letter-spacing: .02em;
+  color: #16215e;
+}
+
+.tagline {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+footer.site {
+  border-top: 1px solid var(--rule);
+  background: #efebe0;
+  margin-top: 28px;
+  padding: 12px 16px 16px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+footer.site p { margin: 0 0 3px; }
+footer.site a.source { color: var(--link); }
+footer.site a.source:hover, footer.site a.source:focus { text-decoration: underline; }
+
+/* ------------------------------------------------------------ page heading */
+
+.page-title { margin-bottom: 2px; }
+.page-subhead { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+
+/* ------------------------------------------------------- forms and notices */
+
+input, textarea, button, select { font: inherit; color: inherit; }
+
+input[type="search"], input[type="text"], input[type="file"], textarea, select {
+  width: 100%;
+  max-width: 100%;
+  background: #fff;
+  border: 1px solid #767676;
+  border-radius: 0;
+  padding: 3px 5px;
+}
+textarea { resize: vertical; }
+
+button,
+button[type="submit"],
+input[type="submit"],
+input[type="button"],
+input[type="reset"] {
+  background: #e9e9e9;
+  border: 1px solid #767676;
+  border-radius: 0;
+  padding: 3px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--ink);
+}
+button:hover, button[type="submit"]:hover,
+input[type="submit"]:hover, input[type="button"]:hover { background: #dedede; }
+button:active, button[type="submit"]:active,
+input[type="submit"]:active, input[type="button"]:active { background: #d2d2d2; }
+
+a:focus-visible, button:focus-visible, input:focus-visible,
+textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+
+form.search { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 14px; }
+form.search input { flex: 1; min-width: 0; }
+form.search .field-label {
+  flex: 1 0 100%;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin: 0;
+}
+
+.notice {
+  margin: 0 0 10px;
+  padding: 5px 8px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--gold);
+  background: var(--panel);
+}
+.notice--link a { text-decoration: underline; }
+
+.dim { color: var(--muted); font-size: 11px; }
+
+/* -------------------------------------------------------------- dense tables */
+
+.table-scroll { overflow-x: auto; margin: 0 0 12px; }
+
+table.results {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+  font-size: 12px;
+}
+
+table.results th,
+table.results td {
+  border: 1px solid var(--cell);
+  padding: 2px 6px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+table.results th {
+  background: var(--band);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: #444;
+  white-space: nowrap;
+}
+
+table.results tbody tr:nth-child(even) td { background: #f8f6ef; }
+table.results tbody tr:hover td { background: #efeadb; }
+
+/* ---------------------------------------------------------- prose and code */
+
+section.prose p { margin: 0 0 10px; }
+
+pre.command {
+  margin: 0 0 10px;
+  padding: 6px 8px;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--gold);
+  color: var(--ink);
+  font: 12px/1.45 Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+pre.command code { font: inherit; }
+
+pre.guide {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  background: #fff;
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  font: 12px/1.45 Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  white-space: pre;
+}
+
+/* A procedure. The marker is CSS, so the block carries the order, not a count. */
+ol.steps {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+ol.steps li {
+  counter-increment: step;
+  position: relative;
+  margin: 0 0 12px;
+  padding: 0 0 0 34px;
+}
+ol.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--rule);
+  background: #fff;
+  color: var(--ink);
+  font: 700 11px/20px Verdana, Tahoma, sans-serif;
+  text-align: center;
+}
+ol.steps p.step { margin: 0 0 6px; }
+ol.steps p.step-detail { margin: 0; color: var(--muted); font-size: 11px; }
+ol.steps pre.command { margin-bottom: 6px; }
+
+/* ------------------------------------------------------------- quality names */
+
+.q-poor { color: #6b6b6b; }
+.q-common { color: var(--ink); }
+.q-uncommon { color: var(--uncommon); }
+.q-rare { color: var(--rare); }
+.q-epic { color: var(--epic); }
+.q-legendary { color: var(--legendary); }
+.q-artifact { color: #966000; }
+.q-heirloom { color: #0070a0; }
+a.item-link { color: inherit; }
+a.item-link:hover, a.item-link:focus { text-decoration: underline; }
+
+/* ------------------------------------------------------------- upload form */
+
+form.upload {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 14px;
+}
+form.upload label { flex: 1 1 260px; }
+form.upload input[type="file"] { flex: 1 1 260px; width: auto; }
+
+.refusal { margin: 0 0 12px; }
+.refusal .dim { font-size: 11px; }
+
+/* ---------------------------------------------------------------- comments */
+
+.comments {
+  margin: 32px 0 0;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+.comments__banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 5px 10px;
+  background: var(--band);
+  border-bottom: 1px solid var(--rule);
+}
+
+.comments__name {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.comments__note, .comments__count { color: var(--muted); font-size: 11px; }
+.comments__count { margin-left: auto; }
+
+.comments__list { list-style: none; margin: 0; padding: 0; }
+
+.comment {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--hair);
+}
+.comment:last-child { border-bottom: 0; }
+
+.comment__who { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
+
+.comment__avatar {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 0;
+  object-fit: cover;
+  background: #ddd6c4;
+  border: 1px solid #b9b2a0;
+}
+
+span.comment__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(0, 0, 0, .45);
+}
+span.comment__avatar b { font: 700 16px/1 Verdana, sans-serif; }
+
+.comment__ident { display: flex; flex-direction: column; min-width: 0; }
+.comment__author { color: var(--link); font-weight: 700; }
+.comment__meta { color: var(--muted); font-size: 10.5px; line-height: 1.35; }
+.comment__meta--dim { color: var(--muted); }
+
+.comment__body { position: relative; min-width: 0; }
+
+.comment__rate {
+  float: right;
+  margin: 0 0 6px 12px;
+  padding: 2px 6px;
+  text-align: center;
+  border: 1px solid #b9c9b9;
+  background: #eef4ea;
+}
+.comment__score { display: block; color: var(--good); font-size: 14px; font-weight: 700; line-height: 1.2; }
+.comment__label { font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.comment__text { margin: 2px 0 6px; }
+.comment__meta--footer { color: var(--muted); }
+.comment__action { color: var(--muted); }
+
+/* ----------------------------------------------------------------- 390px */
+
+@media (max-width: 640px) {
+  body { font-size: 12px; }
+  h1 { font-size: 17px; }
+  table.results { font-size: 11px; }
+  table.results th, table.results td { padding: 2px 4px; }
+  .comment { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .comments__count { margin-left: 0; }
+  .comment__rate { float: none; display: inline-block; margin: 0 0 6px; }
+  .tagline { display: block; margin: 3px 0 0; }
+}

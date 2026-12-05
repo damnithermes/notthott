@@ -1,0 +1,233 @@
+{
+  "schema": "notthott-credits/1",
+  "source": "ATTRIBUTION.md",
+  "source_sha256": "089fbff3785841bc001c8acb3ffa1f3c775c68f9b6c6c0ac10637d2a66e855b6",
+  "sections": {
+    "data": [
+      {
+        "name": "WoW: Forever client files (DB2 tables, DBCache, WDB caches)",
+        "href": "https://us.version.battle.net/v2/products/wowf/versions",
+        "link_text": "",
+        "note": "Blizzard's. Read from a local install; game files are not redistributed — the read model carries facts, not bytes",
+        "where": "every page that shows a client-derived number names the build it was read from",
+        "list": "uses",
+        "section": "data"
+      },
+      {
+        "name": "wago.tools client-table mirror",
+        "href": "https://wago.tools",
+        "link_text": "",
+        "note": "Blizzard's game data, served by wago.tools with no licence of its own; build-time facts only, never redistributed — wow-leveling/terms/wago/NOTICE.md",
+        "where": "wow-leveling/router/polestar/polestar/data/sources/wago",
+        "list": "uses",
+        "section": "data"
+      },
+      {
+        "name": "Client tables saved from a local install",
+        "href": "https://us.version.battle.net/v2/products/wowf/versions",
+        "link_text": "",
+        "note": "Blizzard's game data read from a local install and saved as a table cache; facts only, never redistributed — wow-leveling/terms/client-tables/NOTICE.md",
+        "where": "wow-leveling/router/polestar/polestar/data/sources/client-tables",
+        "list": "uses",
+        "section": "data"
+      },
+      {
+        "name": "Wowhead pages, via Firecrawl Alexandria",
+        "href": "https://www.wowhead.com",
+        "link_text": "",
+        "note": "Wowhead's terms. Pages are read and cited, never republished wholesale",
+        "where": "item, quest and NPC pages name the page they came from",
+        "list": "uses",
+        "section": "data"
+      },
+      {
+        "name": "Questie and QuestieDB",
+        "href": "https://github.com/Questie",
+        "link_text": "",
+        "note": "No data licence stated. Used with credit, with the Questie maintainers' agreement",
+        "where": "wow-leveling/router/polestar/polestar/docs/forge/data.md",
+        "list": "uses",
+        "section": "data"
+      },
+      {
+        "name": "pfQuest",
+        "href": "https://github.com/shagu/pfQuest",
+        "link_text": "",
+        "note": "MIT",
+        "where": "wow-leveling/router/polestar/polestar/data/sources/pfQuest/LICENSE",
+        "list": "uses",
+        "section": "data"
+      },
+      {
+        "name": "WowDBDefs",
+        "href": "https://github.com/wowdev/WoWDBDefs",
+        "link_text": "",
+        "note": "Per wow-leveling/terms/wowdbdefs/LICENSE.md — CC BY-SA 4.0 for the definitions, BSD-3-Clause for the code",
+        "where": "wow-leveling/router/polestar/polestar/data/sources/wowdbdefs",
+        "list": "uses",
+        "section": "data"
+      },
+      {
+        "name": "Efficient Games Forever snapshots",
+        "href": "https://efficientgames.dev",
+        "link_text": "",
+        "note": "CC BY 4.0, the upstream wow-leveling/terms/eg-link/LICENSE kept in the checkout; we hold a subset and derive facts, which the licence asks us to say — wow-leveling/terms/eg-link/NOTICE.md",
+        "where": "wow-leveling/router/polestar/polestar/data/sources/eg-link",
+        "list": "uses",
+        "section": "data"
+      },
+      {
+        "name": "CMaNGOS classic-db",
+        "href": "https://github.com/cmangos/classic-db",
+        "link_text": "",
+        "note": "GPL-3.0, with the upstream wow-leveling/terms/cmangos/LICENSE.md and its wow-leveling/terms/cmangos/COPYRIGHT.md fair-use note kept in the checkout; used as facts, never the dump — wow-leveling/terms/cmangos/NOTICE.md",
+        "where": "wow-leveling/router/polestar/polestar/data/sources/cmangos",
+        "list": "uses",
+        "section": "data"
+      },
+      {
+        "name": "forever-vo dialog captures",
+        "href": "https://github.com/quinn-dougherty/forever-vo",
+        "link_text": "",
+        "note": "MIT, wow-leveling/terms/forever-vo/LICENSE with the upstream fan-content note: the captured text is Blizzard's and the voice packs are non-commercial; captures only, no audio — wow-leveling/terms/forever-vo/NOTICE.md",
+        "where": "wow-leveling/router/polestar/polestar/data/sources/forever-vo",
+        "list": "uses",
+        "section": "data"
+      },
+      {
+        "name": "wowdev community listfile",
+        "href": "https://github.com/wowdev/wow-listfile",
+        "link_text": "",
+        "note": "No licence published upstream; reduced to the 98 fileDataIDs the committed allowlist names, paths only, nothing downloaded — wow-leveling/terms/listfile/NOTICE.md",
+        "where": "data/road-texture-paths.csv",
+        "list": "uses",
+        "section": "data"
+      },
+      {
+        "name": "Web quest XP",
+        "href": "https://foreverchanges.pro",
+        "link_text": "",
+        "note": "Two public quest databases with no licence stated; reduced to XP numbers only, no page text — wow-leveling/terms/webxp/NOTICE.md",
+        "where": "wow-leveling/router/polestar/polestar/data/sources/webxp",
+        "list": "uses",
+        "section": "data"
+      },
+      {
+        "name": "DingDB translated names",
+        "href": "https://github.com/Yendelevium/DingDB",
+        "link_text": "",
+        "note": "Pinned; used by agreement with its maintainer",
+        "where": "wow-leveling/router/polestar/polestar/docs/TRANSLATING.md",
+        "list": "uses",
+        "section": "data"
+      }
+    ],
+    "tools": [
+      {
+        "name": "HermesAddon upstream (Piekario/wow-mcp)",
+        "href": "https://github.com/Piekario/wow-mcp",
+        "link_text": "",
+        "note": "GPL-3.0-or-later, kept by the fork",
+        "where": "wow-character/router/hermes-addon/NOTICE",
+        "list": "uses",
+        "section": "tools"
+      },
+      {
+        "name": "Bootstrap 5.3.3 (CSS only)",
+        "href": "https://github.com/twbs/bootstrap",
+        "link_text": "",
+        "note": "MIT, vendor/bootstrap/LICENSE; pinned by sha256 and by the npm tarball's sha512 in vendor/MANIFEST.json",
+        "where": "every page's stylesheet link, served from /vendor/bootstrap.min.css, and the manifest entry beside it",
+        "list": "uses",
+        "section": "tools"
+      },
+      {
+        "name": "CascLib, vendored by TrinityCore",
+        "href": "https://github.com/ladislav-zezula/CascLib",
+        "link_text": "",
+        "note": "the idx bucket rule — the XOR of the nine encoding-key bytes, then (x & 0xf) ^ (x >> 4) — and what a missing file looks like when an archive slot holds another one (ERROR_FILE_NOT_FOUND)",
+        "where": "wow-leveling/router/spf/shortest-path-forever/tools/baker/README.md, and the test named after it in rust/crates/forge-gamedata/src/casc.rs",
+        "list": "learned",
+        "section": "tools"
+      },
+      {
+        "name": "cascette-rs",
+        "href": "https://github.com/wowemulation-dev/cascette-rs",
+        "link_text": "",
+        "note": "the CASC layout read as a second implementation: 18-byte idx entries keyed by the truncated encoding key, the 30-byte local archive header, and BLTE framing — its format notes checked against ours",
+        "where": "this row; no vendored copy, and nothing of its code ships",
+        "list": "learned",
+        "section": "tools"
+      },
+      {
+        "name": "Scrollama",
+        "href": "https://github.com/russellsamora/scrollama",
+        "link_text": "",
+        "note": "sticky-step mechanics",
+        "where": "footer of the patch timeline page",
+        "list": "learned",
+        "section": "tools"
+      }
+    ],
+    "design": [
+      {
+        "name": "StarCraft II balance timeline",
+        "href": "https://p.migdal.pl/sc2-balance-timeline/",
+        "link_text": "",
+        "note": "per-entity history across patches, the hover grammar, and the rule that if it glows it is clickable",
+        "where": "footer of the patch timeline page",
+        "list": "learned",
+        "section": "design"
+      },
+      {
+        "name": "StarCraft II balance timeline, source",
+        "href": "https://github.com/stared/sc2-balance-timeline",
+        "link_text": "",
+        "note": "the D3 build and its scroll behaviour",
+        "where": "same footer, beside the link above",
+        "list": "learned",
+        "section": "design"
+      },
+      {
+        "name": "Dota 2 patch tracker",
+        "href": "https://dota2protracker.com",
+        "link_text": "",
+        "note": "navigation to a build without scrolling a decade",
+        "where": "footer of the patch timeline page",
+        "list": "learned",
+        "section": "design"
+      },
+      {
+        "name": "Baldur's Gate 3 patch timeline",
+        "href": "https://gamewatcher.com/baldurs-gate-3-patch-notes-timeline",
+        "link_text": "",
+        "note": "the date rail and the spine",
+        "where": "footer of the patch timeline page",
+        "list": "learned",
+        "section": "design"
+      },
+      {
+        "name": "Project 1999 patch history",
+        "href": "http://wiki.project1999.com/Patch_history",
+        "link_text": "",
+        "note": "the tone: a legacy server keeping its own history, plainly",
+        "where": "footer of the patch timeline page",
+        "list": "learned",
+        "section": "design"
+      },
+      {
+        "name": "The Pudding",
+        "href": "https://pudding.cool",
+        "link_text": "",
+        "note": "the standard the scroll work is held to",
+        "where": "footer of the patch timeline page",
+        "list": "learned",
+        "section": "design"
+      }
+    ]
+  },
+  "not_shown": [
+    "wowhead-mcp",
+    "vendor/"
+  ]
+}

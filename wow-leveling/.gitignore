@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+
+# Vendored checkouts: pull them with their own tools, never commit them here.
+router/polestar/
+router/spf/
+
+# Generated guides, evidence, fuzz and torture output.
+out/

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask — Notthott</title>
+<link rel="stylesheet" href="/vendor/bootstrap.min.css">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/theme-2006.css">
+<link rel="stylesheet" href="/static/tooltip.css">
+<script src="/static/tooltip.js" defer></script>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>
+<nav class="site__nav" aria-label="site">
+<a class="visually-hidden-focusable" href="#main">Skip to content</a>
+<a class="nav-link" href="/ask">Ask</a>
+<a class="nav-link" href="/search">Search</a>
+</nav>
+</header>
+<main class="page" id="main" tabindex="-1">
+<h1 class="page-title">Ask</h1>
+<p class="page-subhead">a question in plain words, answered by a route that already exists</p>
+<div class="answer" role="status" aria-live="polite" aria-atomic="true">
+<form class="search" action="/ask" method="get" role="search">
+<label class="field-label" for="ask-q">Ask a question</label>
+<input type="search" name="q" value="thunderfury" placeholder="what next at 43" id="ask-q" minlength="3" autocomplete="off">
+<button type="submit">Ask</button>
+</form>
+<p class="notice">“thunderfury” fits more than one answer (item, quest), and this page will not pick one for you.</p>
+<section class="results-block">
+<h2>Which one?</h2>
+<div class="table-scroll">
+<table class="results">
+<thead><tr><th>Choice</th><th>Say it like this</th></tr></thead>
+<tbody>
+<tr><td>item detail — stats, drops, vendors, quests, crafted</td><td>item &lt;id&gt;</td></tr>
+<tr><td>quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain</td><td>quest &lt;id&gt;</td></tr>
+<tr><td><a href="/search?q=thunderfury" class="item-link">search for “thunderfury”</a></td><td>search everything the database knows — items, quests, NPCs, spells, sets — and filter by kind</td></tr>
+</tbody></table>
+</div>
+</section>
+</div>
+</main>
+<footer class="site">
+<p>Both are real pages; which one is meant is the visitor&#x27;s call, not the page&#x27;s. A name becomes an id through search, never through a guess.</p>
+<p>No model, no clock, no network: the same line draws the same blocks.</p>
+<p>Data from the WoW Forever database. Not affiliated with Blizzard Entertainment.</p>
+<p><a class="source" href="https://github.com/damnithermes/notthott" rel="noopener noreferrer">Source, issues and suggestions: github.com/damnithermes/notthott</a></p>
+</footer>
+</body>
+</html>

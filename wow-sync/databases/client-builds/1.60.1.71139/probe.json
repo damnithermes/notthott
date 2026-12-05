@@ -1,0 +1,23 @@
+{
+  "build": "1.60.1.71139",
+  "build_config": {
+    "hash": "7a16decda3672d84db0d34d0784fda98",
+    "stored": true
+  },
+  "build_id": 71139,
+  "cdn_config": {
+    "hash": "d7c85042ebbd42c5df3f9017ac0c1272",
+    "stored": true
+  },
+  "files": {
+    "build-config.txt": "0915a6cb9214c3ca1a1b76d9066fc8edcecd457e08040da48bc9e5ebbe0545c4",
+    "cdn-config.txt": "5a0b498a996049d55fe34c3ade958c16c4f17bb6cf1e5d307f58fac3351f01f8",
+    "versions.txt": "a529c365223888f9705af7fb62a27ff15de5244029c639eee048b05e2584db24"
+  },
+  "keyring": "",
+  "product": "wowf",
+  "product_config": "0d21f2f209a32c57f8c9b838cb35fd0a",
+  "region": "us",
+  "seqn": 4173199,
+  "versions_name": "1.60.1.71139"
+}

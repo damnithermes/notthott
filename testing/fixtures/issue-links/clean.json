@@ -1,0 +1,50 @@
+{
+  "recorded": "2026-12-04",
+  "source": "recorded gh shapes: `gh issue list --state open --json number,title,body,state,createdAt,updatedAt`, `gh pr list --state merged --json number,title,body,mergedAt`, `gh api repos/{owner}/{repo}/commits` flattened to sha/date/message",
+  "issue": "The clean control: every merge names an issue, every issue a merge touches was recorded afterwards, and the one pre-rule merge is listed in `grandfathered`. Nothing here may turn the run red.",
+  "grandfathered": [8],
+  "issues": [
+    {
+      "number": 40,
+      "title": "auction_plan: the cut truncates a copper",
+      "state": "open",
+      "created_at": "2026-12-03T04:40:00Z",
+      "updated_at": "2026-12-04T12:00:00Z"
+    },
+    {
+      "number": 41,
+      "title": "wow-chat: a level range fills no level",
+      "state": "open",
+      "created_at": "2026-12-03T04:45:00Z",
+      "updated_at": "2026-12-04T12:00:00Z"
+    }
+  ],
+  "merged_pulls": [
+    {
+      "number": 8,
+      "title": "feat: settings layer over one snapshot",
+      "body": "## What changed\n\nThe settings layer, the AH contract and the no-hardcode gate.\n",
+      "merged_at": "2026-12-03T04:00:00Z"
+    },
+    {
+      "number": 12,
+      "title": "test(leveling): find every quest whose zone field misleads",
+      "body": "Closes #11.\n\nThe scan is the gate; the guide drafter reads its refusal.\n",
+      "merged_at": "2026-12-03T04:30:00Z"
+    },
+    {
+      "number": 20,
+      "title": "feat(auction): budget-aware multi-craft planner",
+      "body": "Refs #40 — the planner is here, the cut is still truncated.\n",
+      "merged_at": "2026-12-03T05:20:00Z"
+    }
+  ],
+  "commits": [
+    {
+      "sha": "9e50aa1000000000000000000000000000000000",
+      "date": "2026-12-03T05:10:00Z",
+      "message": "docs: the README for what the product actually is\n\nRefs #41 for the wording of the level-range paragraph.\n"
+    }
+  ],
+  "expect": []
+}

@@ -1,0 +1,17 @@
+{
+  "character": "Canary",
+  "captured_from": "hand-built fixture, not an importer run",
+  "completed_count": 1,
+  "resolved": 1,
+  "unresolved_ids": [],
+  "ignored_values": 0,
+  "quests": [
+    {
+      "id": 900003,
+      "name": "Canary Proof",
+      "level": 48,
+      "zone": 0,
+      "route_note": null
+    }
+  ]
+}

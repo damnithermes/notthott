@@ -1,0 +1,31 @@
+{
+ "captured_at_et": "2026-11-30T20:00:00-05:00",
+ "gear": {},
+ "identity": {
+  "class": "Priest",
+  "faction": "Alliance",
+  "guild": null,
+  "isOutdated": false,
+  "lastUpdated": "2026-12-01T01:00:00Z",
+  "level": 8,
+  "name": "Hedy Lamarr",
+  "givenName": "Hedy",
+  "surname": "Lamarr",
+  "nameComplete": true,
+  "race": "Human",
+  "region": "us",
+  "ruleset": "Normal",
+  "slug": "hedy-lamarr",
+  "specsByPoints": []
+ },
+ "professions": {
+  "Tailoring": {
+   "skillID": 197,
+   "rank": 9,
+   "maxRank": 75,
+   "group": "primaries"
+  }
+ },
+ "source": "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/hedy-lamarr",
+ "specs": []
+}

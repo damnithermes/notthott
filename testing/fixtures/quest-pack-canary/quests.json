@@ -1,0 +1,85 @@
+{
+ "3371": {
+  "area": 1537,
+  "classes": null,
+  "end": {
+   "npc": [
+    8417
+   ],
+   "object": []
+  },
+  "event": null,
+  "excl": [],
+  "id": 3371,
+  "level": 55,
+  "minLevel": 40,
+  "next": 3372,
+  "objectiveText": "Return to the Searing Gorge and find Dorius's archaeology unit.",
+  "objectives": [],
+  "pre": [
+   3368
+  ],
+  "preAny": [
+   3368
+  ],
+  "races": 4294967373,
+  "skill": null,
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "start": {
+   "item": [],
+   "npc": [
+    8256
+   ],
+   "object": []
+  },
+  "title": "Dwarven Justice",
+  "xp": 5650,
+  "zone": 1455
+ },
+ "4726": {
+  "area": 46,
+  "classes": null,
+  "end": {
+   "npc": [
+    10267
+   ],
+   "object": []
+  },
+  "event": null,
+  "excl": [],
+  "id": 4726,
+  "level": 52,
+  "minLevel": 50,
+  "next": 4808,
+  "objectiveText": "Bring 8 Broodling Essence and the Draco-Incarcinatrix 900 to Tinkee Steamboil at the Flame Crest in the Burning Steppes.",
+  "objectives": [
+   {
+    "count": 8,
+    "id": 12283,
+    "text": "Broodling Essence",
+    "type": "item"
+   }
+  ],
+  "pre": [],
+  "races": null,
+  "skill": null,
+  "source": [
+   "pfquest",
+   "questie-forever"
+  ],
+  "sourceItem": 12284,
+  "start": {
+   "item": [],
+   "npc": [
+    10267
+   ],
+   "object": []
+  },
+  "title": "Broodling Essence",
+  "xp": 5100,
+  "zone": 1428
+ }
+}

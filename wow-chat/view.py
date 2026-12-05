@@ -1,0 +1,3921 @@
+"""(schema_id, document) -> blocks.
+
+This is the second seam in the design: a document's schema id names its shape,
+and every shape becomes a list of blocks. A renderer turns blocks into HTML or
+terminal text; no document or block knows what a page looks like.
+
+An unmapped schema id raises. Dumping raw JSON onto a page is not a fallback,
+it is the bug this module exists to prevent.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import NoReturn
+
+import json
+import re
+import tomllib
+from urllib.parse import quote
+
+import character as character_state
+import credits
+import clientdata
+import renders
+import search
+
+import quest as quest_data
+
+# The AGPL source offer lives in every footer, so it cannot drift from the
+# licence: §13 wants a visitor to be able to reach the Corresponding Source.
+SOURCE_URL = "https://github.com/damnithermes/notthott"
+SOURCE_TEXT = "Source, issues and suggestions: github.com/damnithermes/notthott"
+
+# The page's word for each searchable kind, in the fixed order a mixed result
+# groups them. `search.KINDS` is the machine name; this is what the visitor
+# reads and what a `?kind=` link spells.
+SEARCH_KIND_LABELS = (
+    ("items", "Items", "Item"),
+    ("quests", "Quests", "Quest"),
+    ("npcs", "NPCs", "NPC"),
+    ("spells", "Spells", "Spell"),
+    ("sets", "Sets", "Set"),
+)
+
+# The refusal page's closing lines, one set per state: what the page did not do
+# is different in each, and a shared footer would flatten that back together.
+ASK_FOOTER = {
+    "matched": (
+        "The route is not filled from a guess: the field the question did not "
+        "carry is asked for by name, and the form hands the turn forward.",
+        "No model, no clock, no network: the same line draws the same blocks.",
+        "Data from the WoW Forever database. Not affiliated with Blizzard "
+        "Entertainment.",
+    ),
+    "ambiguous": (
+        "Both are real pages; which one is meant is the visitor's call, not the "
+        "page's. A name becomes an id through search, never through a guess.",
+        "No model, no clock, no network: the same line draws the same blocks.",
+        "Data from the WoW Forever database. Not affiliated with Blizzard "
+        "Entertainment.",
+    ),
+    "menu": (
+        "One intent per shipped capability in CAPABILITIES.md. A line that "
+        "matches none of them is this menu, never a guess.",
+        "No model, no clock, no network: the same line draws the same blocks.",
+        "Data from the WoW Forever database. Not affiliated with Blizzard "
+        "Entertainment.",
+    ),
+}
+
+
+def _source_line():
+    return {"text": SOURCE_TEXT, "href": SOURCE_URL}
+
+
+def _footer_block(lines):
+    return {"kind": "footer", "lines": list(lines) + [_source_line()]}
+
+
+QUALITY_CLASS = {
+    0: "poor", 1: "common", 2: "uncommon", 3: "rare", 4: "epic",
+    5: "legendary", 6: "artifact", 7: "heirloom",
+}
+
+# Fixed order and headings; a source kind that is not here is not rendered,
+# which is why the coverage gate pins this tuple.
+SOURCE_SECTIONS = (
+    ("drop", "Dropped by", ("Source", "Level", "Zone", "Type", "Chance")),
+    ("vendor", "Sold by", ("Vendor", "Zone", "Title")),
+    ("quest", "Rewarded by", ("Quest", "Level", "Faction", "Zone")),
+    ("object", "Found in objects", ("Object", "Detail")),
+    ("container", "Found in containers", ("Container", "Detail")),
+    ("crafted", "Crafted by", ("Profession", "Skill", "Detail")),
+)
+
+STAT_LABELS = (
+    ("agility", "Agility"),
+    ("strength", "Strength"),
+    ("stamina", "Stamina"),
+    ("intellect", "Intellect"),
+    ("spirit", "Spirit"),
+    ("attack_power", "Attack Power"),
+    ("ranged_attack_power", "Ranged Attack Power"),
+    ("hit", "Hit"),
+    ("crit", "Critical Strike"),
+    ("haste", "Haste"),
+    ("spell_power", "Spell Power"),
+    ("healing", "Healing"),
+    ("spell_damage", "Spell Damage"),
+    ("mp5", "Mana per 5 sec"),
+    ("defense", "Defense"),
+    ("dodge", "Dodge"),
+    ("parry", "Parry"),
+    ("block", "Block"),
+    ("block_value", "Block Value"),
+    ("bonus_armor", "Bonus Armor"),
+    ("fire_res", "Fire Resistance"),
+    ("frost_res", "Frost Resistance"),
+    ("nature_res", "Nature Resistance"),
+    ("shadow_res", "Shadow Resistance"),
+    ("arcane_res", "Arcane Resistance"),
+)
+
+TOOLTIP_STAT_LIMIT = 8
+
+
+def quality_name(value, fallback=None):
+    if fallback:
+        return fallback
+    return search.QUALITY_NAMES.get(value, "")
+
+
+def quality_class(value):
+    return QUALITY_CLASS.get(value, "common")
+
+
+def money(copper):
+    """Copper to the game's gold/silver/copper notation; stable spacing."""
+    if copper in (None, 0):
+        return "0c"
+    copper = int(copper)
+    if copper < 0:
+        return "0c"
+    gold, rest = divmod(copper, 10000)
+    silver, bronze = divmod(rest, 100)
+    parts = []
+    if gold:
+        parts.append(f"{gold}g")
+    if silver:
+        parts.append(f"{silver}s")
+    if bronze or not parts:
+        parts.append(f"{bronze}c")
+    return " ".join(parts)
+
+
+def _vendor_price(copper):
+    """A vendor price in copper, or None when the client records no transaction.
+
+    `ItemSparse` stores 0 for "a vendor will not take this" and for "no vendor
+    sells it". That 0 is the client saying there is no vendor price, not a price
+    of nothing, so it is never rendered as `0c`; the auction module reads the
+    same column exactly this way (`wow-auction/AH-CONTRACT.md`, "0 means no
+    price"). A caller that gets None shows no vendor line at all.
+    """
+    if isinstance(copper, bool) or copper in (None, ""):
+        return None
+    try:
+        value = int(copper)
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
+
+
+def _vendor_text(copper):
+    """A vendor price for a sentence; a zero is named, never quoted as `0c`."""
+    value = _vendor_price(copper)
+    return money(value) if value else "no vendor price"
+
+
+def percent(chance):
+    if chance in (None, ""):
+        return ""
+    value = float(chance)
+    if value == 0:
+        return "0%"
+    return f"{value:g}%"
+
+
+def level_range(low, high):
+    if low in (None, "") and high in (None, ""):
+        return ""
+    if low == high or high in (None, ""):
+        return str(low)
+    if low in (None, ""):
+        return str(high)
+    return f"{low}-{high}"
+
+
+def _cell(text, href=None, quality=None, item_id=None):
+    return {"text": "" if text is None else str(text),
+            "href": href, "quality": quality, "item_id": item_id}
+
+
+def _unknown_schema(schema_id) -> NoReturn:
+    raise KeyError(f"unmapped schema id: {schema_id!r}")
+
+
+def _search_rows(document):
+    rows = []
+    for entry in document.get("items") or []:
+        quality = entry.get("quality")
+        detail = " · ".join(
+            part for part in (quality_name(quality), entry.get("item_class")) if part
+        )
+        rows.append([
+            _cell(entry["name"], href=f"/item/{entry['id']}", quality=quality,
+                  item_id=entry["id"]),
+            _cell("Item"),
+            _cell(detail),
+        ])
+    for entry in document.get("quests") or []:
+        detail = " · ".join(
+            part for part in (
+                f"Level {entry['quest_level']}" if entry.get("quest_level") else "",
+                entry.get("zone") or "",
+            ) if part
+        )
+        rows.append([_cell(entry["name"], href=f"/quest/{entry['id']}"),
+                     _cell("Quest"), _cell(detail)])
+    for entry in document.get("npcs") or []:
+        detail = " · ".join(
+            part for part in (entry.get("zone"), entry.get("faction")) if part
+        )
+        rows.append([_cell(entry["name"], href=f"/npc/{entry['id']}"),
+                     _cell("NPC"), _cell(detail)])
+    for entry in document.get("spells") or []:
+        detail = " · ".join(
+            part for part in (entry.get("subtext"), entry.get("category_name")) if part
+        )
+        rows.append([_cell(entry["name"], href=f"/spell/{entry['id']}"),
+                     _cell("Spell"), _cell(detail)])
+    for entry in document.get("sets") or []:
+        detail = " · ".join(
+            part for part in (
+                entry.get("profession"),
+                (f"{entry['pieces']} pieces"
+                 if isinstance(entry.get("pieces"), int) else ""),
+            ) if part
+        )
+        rows.append([_cell(entry["name"], href=f"/set/{entry['id']}"),
+                     _cell("Set"), _cell(detail)])
+    return rows
+
+
+def _kind_links(document):
+    """The `?kind=` links: every kind, and "every kind" once one is active.
+
+    The term is carried into each link, because a filter is a narrower view of
+    the same question. The links are the page's next step when a `kind` was
+    mistyped, so every kind the site can search is named here, not only the
+    ones that happened to match.
+    """
+    term = document.get("term") or ""
+    active = document.get("kind") or ""
+    query = quote(term, safe="")
+    links = [{"text": "Every kind", "href": f"/search?q={query}",
+              "active": not active}]
+    for kind, label, _one in SEARCH_KIND_LABELS:
+        links.append({"text": label,
+                      "href": f"/search?q={query}&kind={kind}",
+                      "active": kind == active})
+    return links
+
+
+def _footer(document):
+    counts = document.get("counts") or {}
+    bits = [
+        f"{counts[key]:,} {label}" for key, label in
+        (("items", "items"), ("quests", "quests"), ("npcs", "NPCs"))
+        if isinstance(counts.get(key), int)
+    ]
+    lines = []
+    if bits:
+        lines.append("Read model: " + " · ".join(bits))
+    if document.get("built_at"):
+        lines.append("Built " + document["built_at"])
+    lines.append(
+        "Data from the WoW Forever database. Not affiliated with Blizzard "
+        "Entertainment."
+    )
+    return _footer_block(lines)
+
+
+def _search_block(term, kind=""):
+    block = {
+        "kind": "search",
+        "action": "/search",
+        "name": "q",
+        "value": term,
+        "placeholder": "Search items, quests, NPCs, spells and sets",
+        "submit": "Search",
+    }
+    # A narrowed page keeps its kind across the next submit: without the hidden
+    # field, typing a second word would silently widen the search again.
+    if kind:
+        block["hidden"] = [{"name": "kind", "value": kind}]
+    return block
+
+
+def _dataset_label(entry):
+    """The dataset a source row came from, with its version; "" for the KB.
+
+    The knowledge base is the page's default attribution (its footer names it),
+    so only a second dataset needs a label.
+    """
+    dataset = entry.get("dataset")
+    if not dataset or dataset == search.KB_DATASET:
+        return ""
+    version = entry.get("dataset_version") or ""
+    return f"{dataset} {version}".strip()
+
+
+def _provenance_note(label, entry):
+    """One line naming what a labelled section is and where its rows came from.
+
+    Every overlay row carries this, so the text is read off the row rather than
+    looked up: a row whose provenance could not be printed would not be in the
+    table at all.
+    """
+    file = entry.get("source_file") or "an unnamed file"
+    revision = ""
+    release = entry.get("dataset_release") or ""
+    commit = entry.get("dataset_commit") or ""
+    if release and commit:
+        revision = f" at {release} ({commit[:12]})"
+    elif release or commit:
+        revision = f" at {release or commit[:12]}"
+    digest = entry.get("source_sha256") or ""
+    hash_line = f", file sha256 {digest}" if digest else ""
+    return (f"The rows marked {label} are not knowledge-base rows. They come "
+            f"from {file} in the pinned dataset{revision}{hash_line}. The "
+            f"builder that produces the knowledge base's item sources discards "
+            f"every quest-only loot row, so these rows exist only in that "
+            f"dataset and are read from it on each rebuild.")
+
+
+def _source_rows(kind, entries):
+    rows = []
+    for entry in entries:
+        if kind == "drop":
+            rows.append([
+                _cell(entry.get("name") or "(name unresolved)"),
+                _cell(level_range(entry.get("min_level"),
+                                  entry.get("max_level"))),
+                _cell(entry.get("zone")), _cell(entry.get("extra")),
+                _cell(percent(entry.get("chance"))),
+            ])
+        elif kind == "vendor":
+            rows.append([_cell(entry.get("name")), _cell(entry.get("zone")),
+                         _cell(entry.get("extra"))])
+        elif kind == "quest":
+            rows.append([_cell(entry.get("name")), _cell(entry.get("min_level")),
+                         _cell(entry.get("extra")), _cell(entry.get("zone"))])
+        elif kind == "crafted":
+            rows.append([_cell(entry.get("name")), _cell(entry.get("min_level")),
+                         _cell(entry.get("extra"))])
+        else:
+            rows.append([_cell(entry.get("name") or "(name unresolved)"),
+                         _cell(entry.get("extra"))])
+    return rows
+
+
+def _stat_lines(item):
+    lines = []
+    for key, label in STAT_LABELS:
+        value = item.get(key)
+        if value in (None, 0, ""):
+            continue
+        lines.append(f"+{value} {label}")
+    if item.get("armor"):
+        lines.insert(0, f"{item['armor']} Armor")
+    other = item.get("other_stats")
+    if other:
+        lines.append(str(other))
+    return lines
+
+
+def _damage(item):
+    if not item.get("min_damage") and not item.get("max_damage"):
+        return ""
+    low = item.get("min_damage") or 0
+    high = item.get("max_damage") or low
+    return f"{low} - {high} Damage"
+
+
+def _item_meta(item):
+    meta = []
+    first = " · ".join(
+        part for part in (quality_name(item.get("quality"), item.get("quality_name")),
+                          item.get("bonding")) if part
+    )
+    if first:
+        meta.append(first)
+    if item.get("is_unique"):
+        meta.append("Unique")
+    second = " · ".join(
+        part for part in (item.get("slot"), item.get("subclass") or item.get("item_class"))
+        if part
+    )
+    if second:
+        meta.append(second)
+    third = " · ".join(
+        part for part in (
+            f"Item Level {item['item_level']}" if item.get("item_level") else "",
+            f"Requires Level {item['required_level']}" if item.get("required_level") else "",
+        ) if part
+    )
+    if third:
+        meta.append(third)
+    return meta
+
+
+def _item_card(item, compact=False, icon=None):
+    stats = _stat_lines(item)
+    if compact:
+        stats = stats[:TOOLTIP_STAT_LIMIT]
+    sell = _vendor_price(item.get("sell_price_copper"))
+    dps = item.get("dps")
+    if dps:
+        dps_line = f"({dps} damage per second"
+        dps_line += ", approximate)" if item.get("dps_approx") else ")"
+    else:
+        dps_line = ""
+    effects = "" if compact else (item.get("effects") or "")
+    source = item.get("source_summary") or ""
+    if compact and len(source) > 160:
+        source = source[:157].rstrip() + "..."
+    card = {
+        "kind": "item-tooltip",
+        "compact": compact,
+        "name": item.get("name") or "",
+        "quality": item.get("quality"),
+        "quality_name": quality_name(item.get("quality"), item.get("quality_name")),
+        "meta": _item_meta(item),
+        "damage": _damage(item),
+        "speed": f"Speed {item['speed']:.2f}" if item.get("speed") else "",
+        "dps": dps_line,
+        "stats": stats,
+        "effects": effects,
+        "source": source,
+        "sell": money(sell) if sell else "",
+        "wowhead": item.get("wowhead") or "",
+    }
+    # The picture is drawn only where the caller has an answer about it: the
+    # hover tooltip is built from the knowledge base's document and carries no
+    # client lookup, so it must not add an icon element at all.
+    if icon is not None:
+        card["icon"] = icon
+    return card
+
+
+def search_results(document):
+    term = document.get("term") or ""
+    kind = document.get("kind") or ""
+    refused = document.get("refused") or ""
+    blocks = [
+        {
+            "kind": "page",
+            "title": (f"Search refused: {kind} — Notthott" if refused else
+                      f"Search: {term} — Notthott" if term else
+                      "Notthott — World of Warcraft: Forever Database"),
+            "heading": "",
+            "subhead": "",
+        },
+        _search_block(term, "" if refused else kind),
+        # The menu a line that matches nothing lands on is a page a visitor can
+        # also choose: same form, reached by link instead of by miss. A search
+        # box takes a name; this one takes the question.
+        {"kind": "notice", "href": "/ask",
+         "text": "Ask a question in plain words \u2014 \u201cwhat next at 43\u201d, "
+                 "\u201citem 19019\u201d, \u201cwhat should i craft with 500g\u201d"},
+    ]
+    if refused:
+        blocks.append({
+            "kind": "refusal", "code": refused,
+            "text": f"\u201c{kind}\u201d is not a kind this site searches.",
+            "detail": "The site searches " +
+                      ", ".join(one for _kind, _label, one in
+                                SEARCH_KIND_LABELS[:-1]) +
+                      " and " + SEARCH_KIND_LABELS[-1][2] + ".",
+        })
+        blocks.append({"kind": "kinds", "label": "Search a kind",
+                       "links": _kind_links(document)})
+        blocks.append(_footer(document))
+        return blocks
+    if document.get("short"):
+        blocks.append({
+            "kind": "notice",
+            "text": f"Type at least {search.MIN_TERM} characters to search.",
+        })
+    elif not term:
+        counts = document.get("counts") or {}
+        total = sum(counts.get(key, 0) for key in search.KINDS
+                    if isinstance(counts.get(key), int))
+        text = "Search the database"
+        if total:
+            text = (f"Search {total:,} items, quests, NPCs, spells and sets.")
+        blocks.append({"kind": "notice", "text": text})
+    else:
+        blocks.append({"kind": "kinds", "label": "Kinds",
+                       "links": _kind_links(document)})
+        rows = _search_rows(document)
+        total = len(rows)
+        title = f'{total} result{"" if total == 1 else "s"} for "{term}"'
+        if total:
+            blocks.append({
+                "kind": "section",
+                "title": title,
+                "columns": ["Name", "Kind", "Detail"],
+                "rows": rows,
+            })
+        else:
+            blocks.append({"kind": "notice",
+                           "text": f'No results for "{term}".'})
+    blocks.append(_footer(document))
+    return blocks
+
+
+def _client_conflicts(item, row):
+    """Where the client's row and the knowledge base's row do not agree."""
+    parts = []
+    client_name = " ".join(str(row.get("name") or "").split())
+    kb_name = " ".join(str(item.get("name") or "").split())
+    if client_name and kb_name and client_name != kb_name:
+        parts.append(f"name ({client_name!r} vs {kb_name!r})")
+    if "quality" in row and item.get("quality") is not None \
+            and row.get("quality") != item.get("quality"):
+        client_quality = quality_name(row.get("quality")) or str(row.get("quality"))
+        kb_quality = quality_name(item.get("quality"), item.get("quality_name")) \
+            or str(item.get("quality"))
+        parts.append(f"quality ({client_quality} vs {kb_quality})")
+    if "item_level" in row and item.get("item_level") is not None \
+            and row.get("item_level") != item.get("item_level"):
+        parts.append(f"item level ({row.get('item_level')} vs {item.get('item_level')})")
+    client_sell = _vendor_price(row.get("sell_price"))
+    kb_sell = _vendor_price(item.get("sell_price_copper"))
+    if "sell_price" in row and client_sell != kb_sell:
+        parts.append(f"vendor price ({_vendor_text(client_sell)} vs "
+                     f"{_vendor_text(kb_sell)})")
+    return parts
+
+
+def _client_value(row, key, render):
+    """One client cell: the fact it holds, or that the export did not carry it."""
+    if key not in row:
+        return _cell("not recorded in this export")
+    return _cell(render(row.get(key)))
+
+
+def _client_price(row, key):
+    """One vendor price cell, or None when there is no price to show.
+
+    A column the export never carried is still worth naming — that is a fact
+    about the export. A zero column is the client saying a vendor will not take
+    the item (or no vendor sells it), so the row is dropped rather than quoted
+    as `0c`.
+    """
+    if key not in row:
+        return _cell("not recorded in this export")
+    value = _vendor_price(row.get(key))
+    return _cell(money(value)) if value else None
+
+
+def _item_icon(client):
+    """The icon the item card draws, or the reason it draws a placeholder.
+
+    `None` means the caller has no icon answer at all — the hover tooltip, which
+    is built from the knowledge base's document and must not ask the client's
+    tables. A dict with `fdid` is a real icon; `{"none": "recorded"}` is the
+    client saying it records no icon; `{"none": "unreadable"}` is this host
+    failing to read the table, which is a different sentence and a different
+    placeholder label.
+    """
+    if client is None:
+        return None
+    icon = client.get("icon")
+    if isinstance(icon, dict) and icon.get("resolved") and icon.get("icon_file_data_id"):
+        return {"fdid": int(icon["icon_file_data_id"])}
+    if not isinstance(icon, dict) or client.get("status") == clientdata.UNAVAILABLE:
+        return {"none": "unreadable"}
+    return {"none": "recorded"}
+
+
+def _icon_cell(client):
+    """The client's icon fact for the section table, or that it has none."""
+    icon = client.get("icon") or {}
+    if icon.get("resolved") and icon.get("icon_file_data_id"):
+        return _cell(f"file id {icon['icon_file_data_id']}, drawn on the card above")
+    return _cell("the client records no icon file id for this item")
+
+
+def _client_blocks(item, client):
+    """The game client's answer for this item: its rows, or why it has none.
+
+    An `unknown` answer and an `unavailable` one are worded differently on
+    purpose. "The client has no row for this id" and "this host cannot read the
+    client's table" are not the same fact, and only one of them is about the
+    item.
+    """
+    status = client.get("status")
+    build = client.get("build") or ""
+    if status == clientdata.RESOLVED:
+        row = client.get("item") or {}
+        rows = [
+            [_cell("Name"), _client_value(row, "name", str)],
+            [_cell("Quality"), _client_value(
+                row, "quality", lambda value: quality_name(value) or str(value))],
+            [_cell("Item level"), _client_value(row, "item_level", str)],
+        ]
+        # One rule for a zero, shared with `ah_contract.vendor_block`: the
+        # client storing 0 means "no vendor transaction", so the line is
+        # dropped instead of quoted as `0c` (AH-CONTRACT.md, "0 means no price").
+        for label, key in (("Vendor pays", "sell_price"),
+                           ("Vendor charges", "buy_price")):
+            cell = _client_price(row, key)
+            if cell is not None:
+                rows.append([_cell(label), cell])
+        rows.append([_cell("Icon"), _icon_cell(client)])
+        blocks = [{
+            "kind": "section",
+            "title": f"From the game client ({build})",
+            "columns": ["Fact", "Client"],
+            "rows": rows,
+        }]
+        conflicts = _client_conflicts(item, row)
+        if conflicts:
+            blocks.append({
+                "kind": "notice",
+                "text": ("The client and the knowledge base disagree here "
+                         "(client first): " + ", ".join(conflicts) + ". Both "
+                         "answers are on this page; it picks neither."),
+            })
+        return blocks
+    if status == clientdata.UNKNOWN:
+        head = (f"The game client's item table has no row for this id in build "
+                f"{build or '(unknown build)'}. ")
+        tail = (" A row can be missing because its chunk is TACT-encrypted in "
+                "this export, so this is not proof the item is absent from the "
+                "game.")
+        icon = client.get("icon") or {}
+        if icon.get("resolved") and icon.get("icon_file_data_id"):
+            # Item.csv covers ids ItemSparse does not name, so the icon can be
+            # known while everything else about the row is not.
+            body = ("The client cannot prove its quality, item level or vendor "
+                    "price, so none of them are shown for it, and every number "
+                    "above is the knowledge base's alone. Its Item table still "
+                    f"records icon file id {icon['icon_file_data_id']}, which "
+                    "the card above draws.")
+        else:
+            body = ("The client cannot prove its quality, item level, vendor "
+                    "price or icon, so none of them are shown for it, and every "
+                    "number above is the knowledge base's alone.")
+        return [{"kind": "notice", "text": head + body + tail}]
+    detail = str(client.get("detail") or "").strip()
+    if len(detail) > 200:
+        detail = detail[:197].rstrip() + "..."
+    return [{
+        "kind": "notice",
+        "text": ("The game client's item table could not be read"
+                 + (f" ({detail})" if detail else "")
+                 + ", so this page cannot show what the client answers for "
+                 "this item. That is a fact about this host, not about the "
+                 "item; the numbers above are the knowledge base's."),
+    }]
+
+
+# Mirrors `server.SAME_MODEL_LIMIT`: the server decides how many rows to send
+# (it owns the knowledge-base lookup), and the view never draws more than it
+# was handed. Kept as a constant so a future caller with a bigger document
+# still cannot turn the block into a dump.
+SAME_MODEL_SHOWN = 12
+
+
+def _same_model_blocks(models):
+    """What else wears this item's model — client appearance data, KB links.
+
+    The display id is the client's own join (`ItemModifiedAppearance` ->
+    `ItemAppearance`); the knowledge base supplies the names and links. Both
+    counts are said out loud: how many the client reports, and how many of
+    those this site can show.
+    """
+    if not isinstance(models, dict):
+        return []
+    status = models.get("status")
+    if status == "unavailable":
+        detail = str(models.get("detail") or "").strip()
+        return [{"kind": "notice",
+                 "text": ("The game client's appearance tables could not be read"
+                          + (f" ({detail})" if detail else "")
+                          + ", so this page cannot say what else shares this "
+                          "item's model.")}]
+    if status != "resolved":
+        return []
+    total = models.get("total") or 0
+    known = models.get("known") or 0
+    shown = list(models.get("shown") or [])[:SAME_MODEL_SHOWN]
+    if not total:
+        return []
+    if not shown:
+        return [{"kind": "notice",
+                 "text": (f"No other item sharing this model is in the "
+                          f"knowledge base: the client names {total} "
+                          f"item{'s' if total != 1 else ''} with it and none "
+                          "has a page here.")}]
+    rows = []
+    for row in shown:
+        level = row.get("item_level")
+        rows.append([
+            _cell(row.get("name"), href=f"/item/{row['id']}",
+                  quality=row.get("quality"), item_id=row["id"]),
+            _cell(quality_name(row.get("quality")) or ""),
+            _cell(f"Item level {level}" if level else ""),
+        ])
+    blocks = [{
+        "kind": "section",
+        "title": f"Same model as ({total})",
+        "columns": ["Item", "Quality", "Item level"],
+        "rows": rows,
+    }]
+    if len(shown) < known or known < total:
+        blocks.append({
+            "kind": "notice",
+            "text": (f"Showing {len(shown)} of the {known} items with this "
+                     f"model the knowledge base holds; the client names {total}."),
+        })
+    return blocks
+
+
+def _item_provenance(document):
+    """The two build stamps the zero-row notice names, or a name for the gap.
+
+    The notice is about what was checked, so a missing stamp is reported as
+    unrecorded rather than dropped: silence would read as older than it is.
+    """
+    built_at = (document.get("built_at") or "").strip()
+    build = (document.get("build") or "").strip()
+    if built_at and build:
+        return f"read model built {built_at} from knowledge base build {build}"
+    if built_at:
+        return f"read model built {built_at}, knowledge base build unrecorded"
+    if build:
+        return f"knowledge base build {build}, read model built_at unrecorded"
+    return "both build stamps are unrecorded"
+
+
+def item_page(document):
+    item = document["item"]
+    client = document.get("client")
+    blocks = [
+        {
+            "kind": "page",
+            "title": f"{item['name']} — Notthott",
+            "heading": item["name"],
+            "quality": item.get("quality"),
+            "subhead": " · ".join(
+                part for part in (
+                    quality_name(item.get("quality"), item.get("quality_name")),
+                    item.get("subclass") or item.get("item_class"),
+                ) if part
+            ),
+        },
+        _search_block(""),
+        _item_card(item, compact=False, icon=_item_icon(client)),
+    ]
+    if client is not None:
+        blocks.extend(_client_blocks(item, client))
+    sources = document.get("sources") or []
+    if item.get("source_summary"):
+        blocks.append({"kind": "prose", "title": "Where it comes from",
+                       "text": item["source_summary"]})
+    known_kinds = {kind for kind, _, _ in SOURCE_SECTIONS}
+    unlisted = {}
+    aggregates = {}
+    for entry in sources:
+        kind = entry.get("kind")
+        # `source_id = 0` is the knowledge base's marker for a synthesized row:
+        # one aggregate standing in for sources nobody recorded one by one
+        # ("World drop: 191 creatures, lvl 39-47, up to 0.0012% each"). It has
+        # no source to name, so it is never a row: a one-row "Dropped by" table
+        # reads like a single creature that was actually seen, and this row is
+        # a summary of creatures that were not.
+        if kind in known_kinds and entry.get("source_id") == 0:
+            aggregates[kind] = aggregates.get(kind, 0) + 1
+            continue
+        if kind not in known_kinds:
+            unlisted[kind] = unlisted.get(kind, 0) + 1
+    rendered = False
+    provenance = {}
+    for kind, heading, columns in SOURCE_SECTIONS:
+        entries = [entry for entry in sources
+                   if entry.get("kind") == kind and entry.get("source_id") != 0]
+        if not entries:
+            continue
+        # One section per dataset. The knowledge base's rows keep the heading
+        # they have always had; a row from a pinned dataset is its own section,
+        # labelled with the dataset and its version, so a visitor can tell a
+        # third-party fact from the KB's own without reading the note below it.
+        groups = {}
+        for entry in entries:
+            groups.setdefault(_dataset_label(entry), []).append(entry)
+        for label in [""] + [key for key in groups if key]:
+            group = groups.get(label)
+            if not group:
+                continue
+            blocks.append({
+                "kind": "section",
+                "title": (f"{heading} ({len(group)})" if not label
+                          else f"{heading} ({len(group)}) · {label}"),
+                "columns": list(columns),
+                "rows": _source_rows(kind, group),
+            })
+            rendered = True
+            if label:
+                provenance.setdefault(label, group[0])
+    if aggregates:
+        parts = []
+        for kind, count in sorted(aggregates.items(), key=lambda pair: str(pair[0])):
+            noun = "row" if count == 1 else "rows"
+            parts.append(f"{str(kind)!r} ({count} {noun})")
+        blocks.append({
+            "kind": "notice",
+            "text": ("No per-source record is held for this item: "
+                     + ", ".join(parts) + " in the knowledge base is one "
+                     "synthesized aggregate, not a list of the creatures or "
+                     "vendors behind it, so it is not drawn as a table. The "
+                     "summary above is all of it."),
+        })
+    if unlisted:
+        # An unlisted kind is a fact about the item, not the absence of one:
+        # saying "no source is recorded" here would be false.
+        parts = []
+        for kind, count in sorted(unlisted.items(), key=lambda pair: str(pair[0])):
+            noun = "row" if count == 1 else "rows"
+            parts.append(f"{str(kind)!r} ({count} {noun})")
+        blocks.append({
+            "kind": "notice",
+            "text": ("Source kind not displayed on this page: "
+                     + ", ".join(parts) + "."),
+        })
+    elif not rendered and not aggregates:
+        # Zero rows in `item_sources` is a fact about this index, not about the
+        # game. The builder discards every quest-only loot row, so 1,035 of
+        # 2,837 quest-objective items (t_bcbc8fbd) have a source in a dataset
+        # we pin while this table holds none for them. Say what was checked and
+        # that the answer is unverified; never say the item has no source.
+        blocks.append({"kind": "notice",
+                       "text": ("Source is unverified for this item: the "
+                                "knowledge base's item_sources index holds no "
+                                f"row for it ({_item_provenance(document)}). An "
+                                "absent row in a sampled index is a coverage "
+                                "gap, not evidence about the item.")})
+    for label, entry in provenance.items():
+        blocks.append({"kind": "notice", "text": _provenance_note(label, entry)})
+    blocks.extend(_same_model_blocks(document.get("models")))
+    blocks.append(_footer(document))
+    return blocks
+
+
+def item_tooltip(document):
+    # The hover card is the item's own fields and makes no claim about
+    # sources, so the page's zero-row "unverified" notice has no counterpart
+    # here: a one-line hover card cannot carry the build stamps it names.
+    return [_item_card(document["item"], compact=True)]
+
+
+def _quest_cell(entry, href_kind):
+    """A linked cell when the row names an id, a plain one when it cannot."""
+    name = entry.get("name") or "(name unresolved)"
+    ident = entry.get("id")
+    if not ident:
+        return _cell(name)
+    if href_kind == "item":
+        return _cell(name, href=f"/item/{ident}", item_id=ident)
+    return _cell(name, href=f"/quest/{ident}")
+
+
+def _signed(value):
+    """A reputation gain with its sign, and thousands separated like the rest.
+
+    The column is Questie's turn-in reward, so the sign is meaningful: a
+    negative gain is a faction the turn-in costs standing with.
+    """
+    if not isinstance(value, int):
+        return "reputation"
+    return f"+{value:,}" if value >= 0 else f"{value:,}"
+
+
+def _quest_gains(document):
+    """What the quest pays: experience and reputation, from the merge's columns.
+
+    Both facts are already in `r_quest_detail` and neither was drawn. An absent
+    gain is named rather than rendered as a zero: the merge records no XP for
+    1,526 quests and no reputation change for all but 174, and "0 experience"
+    would read as a claim the data does not make.
+    """
+    gains = document.get("gains") or {}
+    xp = gains.get("xp")
+    reputation = gains.get("reputation") or []
+    rows = []
+    if isinstance(xp, int) and xp > 0:
+        rows.append([_cell("Experience"), _cell(_num(xp))])
+    for entry in reputation:
+        faction = entry.get("faction") or "an unnamed faction"
+        rows.append([_cell("Reputation"),
+                     _cell(f"{_signed(entry.get('value'))} with {faction}")])
+    blocks = []
+    if rows:
+        blocks.append({
+            "kind": "section",
+            "title": "Gains",
+            "columns": ["Gain", "Amount"],
+            "rows": rows,
+        })
+    absent = []
+    if not (isinstance(xp, int) and xp > 0):
+        absent.append("no experience")
+    if not reputation:
+        absent.append("no reputation change")
+    if absent:
+        blocks.append({"kind": "notice",
+                       "text": "This quest records " + " and ".join(absent) + "."})
+    return blocks
+
+
+# The client's own markup inside quest prose: `$B` is a line break, and `$n`,
+# `$c`, `$r` and `$g` stand for the reader's name, class, race and gender. The
+# page is one paragraph, so a line break becomes a space and the reader tokens
+# become the second person rather than a class or race this visitor may not be.
+CLIENT_TOKENS = {"b": " ", "n": "you", "c": "your class", "r": "your race",
+                 "g": "you"}
+_TOKEN = re.compile(r"\$([A-Za-z])")
+
+
+def _quest_text(text):
+    """Quest prose as one paragraph, with the client's own markup resolved."""
+    def _sub(match):
+        return CLIENT_TOKENS.get(match.group(1).lower(), "")
+    return " ".join(_TOKEN.sub(_sub, text or "").split())
+
+
+def _quest_facts(document):
+    """Quick Facts: the client's sharable flag and the level's difficulty bands.
+
+    Both facts are the client's, not the merge's: `flags` is its recorded quest
+    flags (bit 3 is sharable) and the bands are the quest level's, computed the
+    way Wowhead's Quick Facts prints them. A quest the client cache does not
+    cover draws the bands only — the sharable row is the flag, so it is absent
+    rather than guessed.
+    """
+    facts = document.get("facts") or {}
+    rows = []
+    if facts.get("flags") is not None:
+        rows.append([_cell("Sharable"),
+                     _cell("Sharable" if facts.get("sharable") else "Not sharable")])
+    bands = facts.get("difficulty") or []
+    if bands:
+        rows.append([_cell("Difficulty"),
+                     _cell(", ".join(f"{entry['band']} at {entry['at']}"
+                                     for entry in bands))])
+    if not rows:
+        return []
+    return [{
+        "kind": "section",
+        "title": "Quick Facts",
+        "columns": ["Fact", "Value"],
+        "rows": rows,
+    }]
+
+
+def _quest_client_prose(document):
+    """The client's own quest text: the description and the completion log.
+
+    Most quests have a description and almost none have a completion log, so a
+    missing one is drawn as nothing rather than as a page-sized absence; the
+    footer says which build the client record came from. A quest the client
+    cache does not cover gets neither block.
+    """
+    facts = document.get("facts") or {}
+    blocks = []
+    if facts.get("description"):
+        blocks.append({"kind": "prose", "title": "Description",
+                       "text": _quest_text(facts["description"])})
+    if facts.get("completion_text"):
+        blocks.append({"kind": "prose", "title": "Completion",
+                       "text": _quest_text(facts["completion_text"])})
+    return blocks
+
+
+def _quest_items(document):
+    """The client's "(Provided)" items: objectives the quest also hands over."""
+    facts = document.get("facts") or {}
+    provided = facts.get("provided_items") or []
+    if not provided:
+        return []
+    rows = []
+    for entry in provided:
+        ident = entry.get("id")
+        name = entry.get("name") or ""
+        cell = (_cell(name or f"item {ident}", href=f"/item/{ident}", item_id=ident)
+                if ident else _cell(name))
+        count = f"x{entry['count']}" if entry.get("count") else ""
+        rows.append([cell, _cell("(Provided)"), _cell(count)])
+    return [{
+        "kind": "section",
+        "title": f"Quest items ({len(rows)})",
+        "columns": ["Item", "Marker", "Count"],
+        "rows": rows,
+    }]
+
+
+def quest_page(document):
+    """One quest: what it asks for, what it pays, and where it starts.
+
+    Each section names the dataset behind it, because they are not the same
+    age: a KB-row stub and its rewards are the client export, objectives and the
+    chain are the campaign merge. A stub the KB never held comes from that merge
+    (`source_db` on the row says so). A requirement neither dataset holds — a
+    turn-in fee in money — is stated as unrecorded, never filled in.
+    """
+    core = document["quest"]
+    detail = document.get("detail") or {}
+    subhead = " · ".join(part for part in (
+        f"Level {core['quest_level']}" if core.get("quest_level") else "",
+        f"requires {core['required_level']}" if core.get("required_level") else "",
+        core.get("zone") or "",
+        core.get("faction") or "",
+        "Repeatable" if detail.get("repeatable") else "",
+    ) if part)
+    blocks = [
+        {
+            "kind": "page",
+            "title": f"{core['name']} — Notthott",
+            "heading": core["name"],
+            "subhead": subhead,
+        },
+        _search_block(""),
+        {
+            "kind": "prose",
+            "title": "Starts and ends",
+            "text": (
+                f"Starts at {core.get('start_npc') or 'no starting NPC recorded'}. "
+                f"Ends at {core.get('end_npc') or 'no ending NPC recorded'}."
+            ),
+        },
+    ]
+    blocks.extend(_quest_facts(document))
+    if detail.get("objective_text"):
+        blocks.append({"kind": "prose", "title": "The objective",
+                       "text": detail["objective_text"]})
+    facts = document.get("facts") or {}
+    stale = facts.get("stale") or {}
+    if stale.get("objective_text"):
+        blocks.append({"kind": "notice", "text": (
+            "The campaign merge words this objective differently. The client's "
+            "wording is shown, and the merge's is recorded as stale rather than "
+            "kept: \u201c" + _quest_text(stale["objective_text"]) + "\u201d")})
+    if stale.get("description") and str(facts.get("source") or "").startswith(
+            ("client/", "snapshot/")):
+        blocks.append({"kind": "notice", "text": (
+            "A lower-ranking source words this description differently. It is "
+            "not drawn, because the client's cache outranks it: \u201c"
+            + _quest_text(stale["description"]) + "\u201d")})
+    blocks.extend(_quest_client_prose(document))
+    objectives = document.get("objectives") or []
+    if objectives:
+        rows = []
+        for entry in objectives:
+            kind = entry.get("kind")
+            label = quest_data.OBJECTIVE_LABELS.get(kind, kind or "objective")
+            count = f"x{entry['count']}" if entry.get("count") else ""
+            cell = (_cell(entry.get("target_name") or entry.get("text") or "",
+                          href=f"/item/{entry['target_id']}", item_id=entry["target_id"])
+                    if kind == "item" and entry.get("target_id") else
+                    _cell(entry.get("target_name") or entry.get("text") or ""))
+            rows.append([cell, _cell(label), _cell(count)])
+        blocks.append({
+            "kind": "section",
+            "title": f"Objectives ({len(rows)})",
+            "columns": ["Objective", "Type", "Count"],
+            "rows": rows,
+        })
+    elif not detail.get("objective_text"):
+        # Only say the objectives are absent when nothing at all is recorded;
+        # a quest with a written objective but no counted rows already has one.
+        blocks.append({"kind": "notice", "text": (
+            "No objective is recorded for this quest. The campaign merge does "
+            "not cover it, and an objective is not guessed from Classic.")})
+    blocks.extend(_quest_items(document))
+    rewards = document.get("rewards") or []
+    if rewards:
+        blocks.append({
+            "kind": "section",
+            "title": f"Rewards ({len(rewards)})",
+            "columns": ["Reward", "Effect"],
+            "rows": [[_cell(row.get("name") or "", href=f"/item/{row['item_id']}",
+                            item_id=row["item_id"]),
+                      _cell(row.get("effect") or "")] for row in rewards],
+        })
+    blocks.extend(_quest_gains(document))
+    requirements = document.get("requirements") or {}
+    requirement_rows = []
+    for entry in requirements.get("items") or []:
+        requirement_rows.append([_cell("Quest item"), _quest_cell(entry, "item")])
+    if requirement_rows:
+        blocks.append({
+            "kind": "section",
+            "title": f"Requirements ({len(requirement_rows)})",
+            "columns": ["Requirement", "Detail"],
+            "rows": requirement_rows,
+        })
+    chain = document.get("chain") or {}
+    chain_rows = []
+    for entry in chain.get("pre") or []:
+        chain_rows.append([_cell("After"), _quest_cell(entry, "quest")])
+    for entry in chain.get("next") or []:
+        chain_rows.append([_cell("Leads to"), _quest_cell(entry, "quest")])
+    if chain_rows:
+        blocks.append({
+            "kind": "section",
+            "title": "Chain",
+            "columns": ["Relation", "Quest"],
+            "rows": chain_rows,
+        })
+    blocks.append(_quest_footer(document))
+    return blocks
+
+
+def _quest_footer(document):
+    header = document.get("header") or {}
+    core = document.get("quest") or {}
+    lines = []
+    if core.get("source_db") and core["source_db"] != "wow_forever.db":
+        lines.append(f"Quest stub from {core['source_db']}: the campaign merge, "
+                     "not the client export.")
+    elif header.get("build"):
+        lines.append(f"Client export build {header['build']}: the quest stub and "
+                     "its rewards.")
+    if header.get("content_checked_at"):
+        lines.append("Campaign merge content checked "
+                     + header["content_checked_at"] + ": objectives, required "
+                     "items, the experience and reputation the quest pays, and "
+                     "the chain.")
+    lines.append("A turn-in fee in money is not recorded in either dataset, so "
+                 "this page states no price.")
+    facts = document.get("facts") or {}
+    source = facts.get("source") or ""
+    if source.startswith("client/"):
+        lines.append(
+            "Quest text, quest flags and the provided items come from the "
+            f"installed client's own quest cache, build "
+            f"{facts.get('client_build')}. The client outranks the campaign "
+            "merge; a merge objective wording it displaced is recorded as "
+            "stale on the row, and the page quotes it in a notice.")
+    elif source.startswith("snapshot/"):
+        # Every snapshot in the index is an Efficient Games export; the header's
+        # attribution describes the installed client and would be a wrong credit.
+        lines.append(
+            "Quest text, quest flags and the provided items come from a client "
+            f"quest-cache snapshot, build {facts.get('client_build')} "
+            "(Efficient Games, CC BY 4.0). It outranks the campaign merge; a "
+            "merge wording "
+            "it displaced is recorded as stale on the row and quoted in a "
+            "notice.")
+    elif source.startswith("server/"):
+        dump = source.split("/", 1)[1]
+        lines.append(
+            f"Quest text, quest flags and the provided items come from the "
+            f"Forever world database dump ({dump}), a third-party export of "
+            "the server's own table. It ranks below the client's cache, so "
+            "where they disagreed the client's text is drawn and the dump's "
+            "is recorded as stale.")
+    else:
+        lines.append("The client quest cache has no record for this quest, so "
+                     "this page draws no description, completion text, quest "
+                     "flags or provided items, and no sharable fact.")
+    if source:
+        lines.append("A quest item the client marks as provided is an objective "
+                     "item the quest also hands over; a quest's difficulty "
+                     "bands follow the client's own level thresholds.")
+    if (document.get("requirements") or {}).get("items"):
+        lines.append("A quest item is what the campaign merge records as "
+                     "required to turn in.")
+    if header.get("generated_at"):
+        lines.append("Read model built " + header["generated_at"] + ".")
+    lines.append("Data from the WoW Forever database. Not affiliated with "
+                 "Blizzard Entertainment.")
+    return _footer_block(lines)
+
+
+
+def _identity_line(identity):
+    parts = []
+    if identity.get("level"):
+        parts.append(f"Level {identity['level']}")
+    race_class = " ".join(
+        part for part in (identity.get("race"), identity.get("class")) if part
+    )
+    if race_class:
+        parts.append(race_class)
+    if identity.get("faction"):
+        parts.append(identity["faction"])
+    if identity.get("ruleset"):
+        parts.append(f"{identity['ruleset']} ruleset")
+    if identity.get("guild"):
+        parts.append(f"Guild {identity['guild']}")
+    return " · ".join(parts)
+
+
+def _capture_line(document):
+    """Two timestamps, two labels. `.lastsynced` is the import, not the age."""
+    bits = []
+    if document.get("captured_at"):
+        bits.append(f"Captured {document['captured_at']}")
+        if document.get("captured_at_et"):
+            bits.append(f"({document['captured_at_et']})")
+    if document.get("imported_at"):
+        bits.append(f"imported {document['imported_at']}")
+    return " · ".join(bits)
+
+
+def _character_footer(document):
+    slug = document.get("slug") or ""
+    lines = [f"Character state: wow-character/{slug}/, read through "
+             "STATE-CONTRACT.md. This module never writes it."]
+    if document.get("outdated"):
+        lines.append("The capture is marked outdated by the armory itself.")
+    lines.append(
+        "Cached state, not a live view. Age is measured from the capture time "
+        "(the armory's lastUpdated), never from when the importer last ran."
+    )
+    if document.get("armory_url"):
+        lines.append("Capture source: " + document["armory_url"])
+    lines.append(
+        "Data from the WoW Forever armory and the HermesAddon dump. Not "
+        "affiliated with Blizzard Entertainment."
+    )
+    return _footer_block(lines)
+
+
+def _profession_rows(document):
+    return [
+        [_cell(row["name"]), _cell(row["skill"]), _cell(row["tier"])]
+        for row in document.get("professions") or []
+    ]
+
+
+def _reputation_rows(document):
+    return [
+        [_cell(row["name"]), _cell(row["standing"]), _cell(row["value"])]
+        for row in (document.get("reputation") or {}).get("rows") or []
+    ]
+
+
+def _quest_rows(document):
+    rows = []
+    for entry in (document.get("quests") or {}).get("rows") or []:
+        rows.append([
+            _cell(entry["id"]),
+            _cell(entry.get("name") or "(name unresolved)"),
+            _cell(entry.get("level")),
+            _cell(entry.get("zone")),
+        ])
+    return rows
+
+
+def _quest_prose(quests):
+    if quests.get("state") != "recorded":
+        return None
+    bits = []
+    if isinstance(quests.get("completed"), int):
+        bits.append(f"{quests['completed']:,} completed")
+    if isinstance(quests.get("resolved"), int):
+        bits.append(f"{quests['resolved']:,} resolved against the quest database")
+    unresolved = quests.get("unresolved_ids") or []
+    if unresolved:
+        noun = "id" if len(unresolved) == 1 else "ids"
+        bits.append(f"{len(unresolved):,} unresolved {noun} kept and flagged "
+                    "rather than dropped")
+    if isinstance(quests.get("ignored_values"), int) and quests["ignored_values"]:
+        count = quests["ignored_values"]
+        noun = "value" if count == 1 else "values"
+        target = "an id" if count == 1 else "ids"
+        bits.append(f"{count:,} quest-table {noun} not usable as {target}")
+    source = quests.get("source") or "unrecorded"
+    if source in ("hermesaddon", "armory"):
+        where = {"hermesaddon": "an addon dump", "armory": "the armory page"}[source]
+        text = f"Source: {where}."
+    else:
+        text = ("Source: a quest file; the folder carries no .quests-source "
+                "marker, so which import wrote it is unrecorded.")
+    if bits:
+        text += " " + " · ".join(bits) + "."
+    text += (" The state folder records completed quests only; open quests are "
+             "not part of it.")
+    return {"kind": "prose", "title": "Quest log", "text": text}
+
+
+REPUTATION_ABSENT = (
+    "No reputation table is recorded in this state folder. Reputations arrive "
+    "in an addon dump and only a dump import writes them, so there is no table "
+    "here to show: an armory-only import, or a dump captured with that section "
+    "off. That is missing data, not a character with no reputations."
+)
+
+# Possession, not ownership. The claim is proof the browser holds a dump from
+# the installation that wrote the folder; a copied dump carries the same claim,
+# so the copy says "possession" and never "verified owner".
+POSSESSION_YOURS = (
+    "Your character. This browser holds a claim from the installation that "
+    "wrote this state folder, so the page is shown as yours. That is possession "
+    "of a dump from that installation — you hold the file — not that the "
+    "character or the account is yours; a dump copied from someone else carries "
+    "the same claim."
+)
+POSSESSION_PUBLIC_RECORDED = (
+    "Public profile. This folder records the installation that wrote it, and "
+    "your browser holds no matching claim. Prove possession: upload one of your "
+    "own HermesAddon.lua files at /upload and the folders it wrote are shown as "
+    "yours."
+)
+POSSESSION_PUBLIC_UNRECORDED = (
+    "Public profile. This folder records no installation (an armory-only "
+    "import, or a dump older than the addon's install key), so no claim can "
+    "match it yet. Prove possession with a dump from your own game folder at "
+    "/upload."
+)
+
+
+def _possession_block(document):
+    """The line that says whose page this is — never from a repeat visit."""
+    possession = document.get("possession") or {}
+    if possession.get("state") == "yours":
+        return {"kind": "notice", "text": POSSESSION_YOURS}
+    if possession.get("recorded"):
+        return {"kind": "notice", "text": POSSESSION_PUBLIC_RECORDED}
+    return {"kind": "notice", "text": POSSESSION_PUBLIC_UNRECORDED}
+
+
+def character_page(document):
+    identity = document.get("identity") or {}
+    blocks = [
+        {
+            "kind": "page",
+            "title": f"{document['name']} — Notthott",
+            "heading": document["name"],
+            "subhead": _identity_line(identity),
+        },
+        _search_block(""),
+        {
+            "kind": "notice",
+            "text": "Cached character state, not a live view. " + _capture_line(document),
+        },
+        _possession_block(document),
+        {
+            "kind": "prose",
+            "title": "When this was captured",
+            "text": (
+                "The capture time is the armory's lastUpdated: when the game "
+                "state was read. The import time is when the importer last ran. "
+                "A week-old capture imported today has a fresh import time and "
+                "stale contents, so the age belongs to the capture."
+            ),
+        },
+    ]
+    professions = _profession_rows(document)
+    if professions:
+        blocks.append({
+            "kind": "section",
+            "title": f"Professions and skills ({len(professions)})",
+            "columns": ["Profession", "Skill", "Tier"],
+            "rows": professions,
+        })
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No profession or skill is recorded in this state folder."})
+    reputation = _reputation_rows(document)
+    if reputation:
+        blocks.append({
+            "kind": "section",
+            "title": f"Reputations ({len(reputation)})",
+            "columns": ["Faction", "Standing", "Value"],
+            "rows": reputation,
+        })
+    else:
+        blocks.append({"kind": "notice", "text": REPUTATION_ABSENT})
+    quests = document.get("quests") or {}
+    prose = _quest_prose(quests)
+    if prose:
+        blocks.append(prose)
+        rows = _quest_rows(document)
+        if rows:
+            blocks.append({
+                "kind": "section",
+                "title": f"Completed quests ({len(rows)})",
+                "columns": ["ID", "Quest", "Level", "Map id"],
+                "rows": rows,
+            })
+        else:
+            blocks.append({
+                "kind": "notice",
+                "text": ("The quest file records no completed quests. An empty "
+                         "log is valid state: a fresh character has none."),
+            })
+    else:
+        blocks.append({"kind": "notice", "text": quests.get("note") or
+                       "No quest state is recorded in this folder."})
+    blocks.append(_character_footer(document))
+    return blocks
+
+
+DUMP_PREAMBLE = (
+    "The upload is read in memory and dropped. This server writes nothing for "
+    "a visitor: no character folder, no cache, no copy of the file, and nothing "
+    "is kept for a second request. The wow-character state folders belong to "
+    "the operator and are written only by the importer, so a visitor's dump "
+    "never lands there."
+)
+
+DUMP_NOT = (
+    "This page is a reading of the file, not an import: it does not check the "
+    "quest ids against the quest database, it does not build a leveling plan, "
+    "and it keeps no state to build one from later."
+)
+
+
+def _dump_form():
+    return {
+        "kind": "upload-form",
+        "action": "/upload",
+        "name": "dump",
+        "label": "HermesAddon.lua from your game folder",
+        "submit": "Read my dump",
+        "accept": ".lua,text/plain",
+    }
+
+
+def _dump_limits(document):
+    limits = document.get("limits") or {}
+    if not limits:
+        return ""
+    return (f"Limits: {limits.get('bytes', 0):,} bytes, "
+            f"{limits.get('characters', 0)} characters, nesting depth "
+            f"{limits.get('depth', 0)}, {limits.get('seconds', 0):g} seconds "
+            "of reading time.")
+
+
+def _dump_rows(document):
+    rows = []
+    for row in document.get("characters") or []:
+        identity = " ".join(part for part in (row.get("race"), row.get("class")) if part)
+        completed = row.get("completed")
+        quests = "not captured" if completed is None else f"{completed:,}"
+        rows.append([
+            _cell(row.get("name") or row.get("key")),
+            _cell(f"Level {row['level']}" if row.get("level") else "level unrecorded"),
+            _cell(identity),
+            _cell(row.get("realm")),
+            _cell(quests),
+            _cell(row.get("captured") or "time unrecorded"),
+        ])
+    return rows
+
+
+def _dump_notice(document):
+    rows = document.get("characters") or []
+    count = len(rows)
+    noun = "character" if count == 1 else "characters"
+    text = f"Read {count} {noun} from the dump. Nothing was stored."
+    levels = [level for level in (document.get("levels") or []) if isinstance(level, int)]
+    if len(levels) > 1:
+        text += f" Levels {levels[0]} to {levels[-1]}."
+    elif levels:
+        text += f" Level {levels[0]}."
+    if document.get("claimed"):
+        text += (" The dump names its installation, so this browser now holds a "
+                 "claim for it — a hash of that id, kept in a cookie — and the "
+                 "folders that installation wrote show as your character. The "
+                 "id itself is not shown, logged or kept on this server.")
+    return text
+
+
+def _dump_footer(document):
+    lines = [
+        "Read in memory, then discarded: no file was written and no character "
+        "folder was touched.",
+    ]
+    limits = _dump_limits(document)
+    if limits:
+        lines.append(limits)
+    lines.append("Data from the Notthott.bot Addon dump. Not affiliated with "
+                 "Blizzard Entertainment.")
+    return _footer_block(lines)
+
+
+def dump_plan(document):
+    state = document.get("state") or "empty"
+    refused = state == "refusal"
+    blocks = [
+        {
+            "kind": "page",
+            "title": "Dump refused — Notthott" if refused else "Your dump — Notthott",
+            "heading": "Dump refused" if refused else "Your dump",
+            "subhead": "Read as data, thrown away",
+        },
+        _search_block(""),
+        _dump_form(),
+    ]
+    if refused:
+        blocks.append({
+            "kind": "refusal",
+            "code": document.get("code") or "dump_unparseable",
+            "text": document.get("refusal") or "",
+            "detail": document.get("detail") or "",
+        })
+        blocks.append({"kind": "prose", "title": "Nothing was kept",
+                       "text": DUMP_PREAMBLE})
+        blocks.append(_dump_footer(document))
+        return blocks
+    if state == "empty":
+        blocks.append({"kind": "prose", "title": "What this page does",
+                       "text": DUMP_PREAMBLE})
+        blocks.append({"kind": "notice", "text": _dump_limits(document)})
+        blocks.append(_dump_footer(document))
+        return blocks
+    blocks.append({"kind": "notice", "text": _dump_notice(document)})
+    blocks.append({
+        "kind": "section",
+        "title": f"Characters ({len(document.get('characters') or [])})",
+        "columns": ["Name", "Level", "Race and class", "Realm",
+                    "Completed quests", "Captured"],
+        "rows": _dump_rows(document),
+    })
+    blocks.append({"kind": "prose", "title": "What this is not", "text": DUMP_NOT})
+    blocks.append(_dump_footer(document))
+    return blocks
+
+
+AUCTION_CAVEAT = (
+    "One market, one book: this figure is one auction house's snapshot priced "
+    "against one character's known recipes. It is not a cross-market or "
+    "cross-character number — another house is another book, and another "
+    "character is another recipe set. It is a snapshot, not a live auction: the "
+    "age above is the age of the prices, not when the page was drawn."
+)
+
+EMPTY_REASONS = {
+    "no_known_recipe_is_priced": "none of the character's known recipes in scope "
+                                 "has a priced output",
+    "no_candidate_fits_budget_and_depth": "no craft fits the purse and the "
+                                          "reagent depth the book shows",
+    "no_candidate_is_profitable": "no craft clears the auction cut at the "
+                                  "snapshot's prices",
+}
+
+
+def _auction_money(copper):
+    """Copper as gold/silver/copper; a negative total keeps its sign."""
+    if copper is None:
+        return ""
+    copper = int(copper)
+    if copper < 0:
+        return "-" + money(-copper)
+    return money(copper)
+
+
+def _age_text(seconds):
+    if seconds is None:
+        return ""
+    seconds = int(seconds)
+    if seconds < 90:
+        return f"{seconds} seconds"
+    minutes = seconds / 60
+    if minutes < 90:
+        return f"{minutes:.0f} minutes"
+    return f"{minutes / 60:.1f} hours"
+
+
+def _auction_market_line(scope):
+    market = scope.get("market") or {}
+    ruleset = market.get("ruleset_name") or (
+        f"ruleset {market['ruleset']}" if market.get("ruleset") else "")
+    bits = [market.get("faction") or "", ruleset,
+            f"house {market['house']}" if market.get("house") else "",
+            market.get("region") or "", market.get("realm") or ""]
+    line = " · ".join(bit for bit in bits if bit)
+    cut = scope.get("cut")
+    if isinstance(cut, (int, float)):
+        line += f" · {round(cut * 100)}% auction cut"
+    return line
+
+
+def _auction_player_line(scope):
+    player = scope.get("player") or {}
+    bits = [player.get("character") or "", player.get("race") or "",
+            ", ".join(player.get("professions") or [])]
+    return " · ".join(bit for bit in bits if bit)
+
+
+def _auction_age_notice(freshness):
+    """Age comes from the snapshot, never from the request or the clock."""
+    retrieved = freshness.get("retrieved_at") or "an unrecorded time"
+    text = f"Auction snapshot {retrieved}"
+    age = _age_text(freshness.get("age_seconds"))
+    if age:
+        text += f" — {age} old"
+    bound = freshness.get("max_age_seconds")
+    if isinstance(bound, (int, float)):
+        text += f" (the engine refuses a snapshot past {_age_text(bound)})"
+    if freshness.get("now"):
+        text += f", read at {freshness['now']}"
+    if freshness.get("oldest_source"):
+        text += f". Oldest source: {freshness['oldest_source']}"
+    return text + "."
+
+
+def _auction_refusal(document, heading="Plan refused",
+                     subhead="The auction plan engine would not answer this request"):
+    code = document.get("refused") or "refused"
+    detail = document.get("detail") or ""
+    return [
+        {
+            "kind": "page",
+            "title": f"{heading} — Notthott",
+            "heading": heading,
+            "subhead": subhead,
+        },
+        _search_block(""),
+        {
+            "kind": "refusal",
+            "code": code,
+            "text": f"Refused: {code}." + (f" {detail}" if detail else ""),
+            "detail": "",
+        },
+        {
+            "kind": "prose",
+            "title": "Nothing was priced",
+            "text": ("A refusal is the engine's own answer, with the code from "
+                     "wow-auction/AH-CONTRACT.md. The page shows no plan rather "
+                     "than a guess, a stale figure, or a stack trace."),
+        },
+        _auction_footer(document),
+    ]
+
+
+def _auction_footer(document, verb="Priced by", book="one character's known recipes"):
+    lines = []
+    if document.get("schema"):
+        lines.append(f"{verb} wow-auction ({document['schema']}) over one "
+                     "house's snapshot. The site dispatches the engine; it holds "
+                     "no market logic of its own.")
+    lines.append(f"One market, one book: one house's snapshot, {book}.")
+    lines.append("Data from the WoW Forever auction house. Not affiliated with "
+                 "Blizzard Entertainment.")
+    return _footer_block(lines)
+
+
+def _share_text(line, sales):
+    block = sales.get(str(line.get("output_item_id"))) or {}
+    planned, units = block.get("planned_units"), block.get("units")
+    if isinstance(planned, int) and isinstance(units, int) and units:
+        return f"{planned} of {units} units ({round(planned * 100 / units)}%)"
+    return "not priced in this book"
+
+
+def _plan_row(line, sales):
+    return [
+        _cell(line.get("recipe")),
+        _cell(f"{line.get('crafts')}x"),
+        _cell(line.get("output_item_name")),
+        _cell(line.get("units")),
+        _cell(_auction_money(line.get("spent_copper"))),
+        _cell(_auction_money(line.get("revenue_copper"))),
+        _cell(_auction_money(line.get("profit_copper"))),
+        _cell(_share_text(line, sales)),
+    ]
+
+
+def _plan_totals_prose(document):
+    totals = document.get("totals") or {}
+    budget = document.get("budget") or {}
+    bits = [
+        f"Spend {_auction_money(totals.get('spent_copper'))} of the "
+        f"{_auction_money(budget.get('copper'))} purse",
+        f"revenue {_auction_money(totals.get('revenue_copper'))}",
+        f"profit {_auction_money(totals.get('profit_copper'))}",
+    ]
+    roi = totals.get("roi")
+    if isinstance(roi, (int, float)):
+        bits.append(f"{round(roi * 100)}% on spend")
+    left = budget.get("left_copper")
+    if isinstance(left, int):
+        bits.append(f"{_auction_money(left)} left")
+    text = " · ".join(bits) + "."
+    crafts = totals.get("crafts")
+    if crafts:
+        text += (f" {crafts} crafts across {totals.get('distinct_recipes')} "
+                 f"recipe{'' if totals.get('distinct_recipes') == 1 else 's'}.")
+    return text
+
+
+def _plan_empty_text(document):
+    reason = document.get("empty_reason") or "no candidate"
+    text = "No plan: " + EMPTY_REASONS.get(reason, reason) + "."
+    skipped = document.get("skipped") or {}
+    if skipped:
+        parts = [f"{count} {name}" for name, count in sorted(skipped.items())]
+        text += " Skipped: " + ", ".join(parts) + "."
+    return text
+
+
+def _plan_index_prose(document):
+    index = document.get("recipe_index") or {}
+    character = ((document.get("scope") or {}).get("player") or {}).get("character")
+    bits = [f"{index.get('scoped_recipes', 0):,} recipes in scope"]
+    if isinstance(index.get("unknown_recipes"), int):
+        bits.append(f"{index['unknown_recipes']:,} not known to "
+                    f"{character or 'this character'}")
+    if index.get("unresolved_recipe_rows"):
+        bits.append(f"{index['unresolved_recipe_rows']:,} with an unresolved "
+                    "reagent")
+    if index.get("no_output_item"):
+        bits.append(f"{index['no_output_item']:,} with no output item")
+    text = " · ".join(bits) + "."
+    if index.get("build"):
+        text += f" Recipe index build {index['build']}."
+    return text
+
+
+def _depth_rows(document):
+    rows = []
+    for key in sorted((document.get("depth") or {}), key=lambda item: int(item)):
+        block = document["depth"][key]
+        bought = block.get("bought_units")
+        if not bought:
+            continue
+        rows.append([
+            _cell(block.get("name")),
+            _cell(bought),
+            _cell(block.get("available_units")),
+            _cell(_auction_money(block.get("spent_copper"))),
+        ])
+    return rows
+
+
+def auction_plan_page(document):
+    if document.get("ok") is False:
+        return _auction_refusal(document)
+    scope = document.get("scope") or {}
+    snapshot = document.get("snapshot") or {}
+    crafts = document.get("crafts") or []
+    blocks = [
+        {
+            "kind": "page",
+            "title": "Purse plan — Notthott",
+            "heading": "Purse plan",
+            "subhead": _auction_player_line(scope),
+        },
+        _search_block(""),
+        {"kind": "notice", "text": _auction_age_notice(snapshot.get("freshness") or {})},
+        {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
+        {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
+    ]
+    if crafts:
+        blocks.append({
+            "kind": "section",
+            "title": f"The plan ({len(crafts)} recipe"
+                     f"{'' if len(crafts) == 1 else 's'})",
+            "columns": ["Recipe", "Crafts", "Output", "Units", "Spend",
+                        "Revenue", "Profit", "Book share"],
+            "rows": [_plan_row(line, document.get("sales") or {}) for line in crafts],
+        })
+        blocks.append({"kind": "prose", "title": "Totals",
+                       "text": _plan_totals_prose(document)})
+    else:
+        blocks.append({"kind": "notice", "text": _plan_empty_text(document)})
+    depth = _depth_rows(document)
+    if depth:
+        blocks.append({
+            "kind": "section",
+            "title": "What the plan buys",
+            "columns": ["Reagent", "Bought", "Listed units", "Spend"],
+            "rows": depth,
+        })
+    blocks.append({"kind": "prose", "title": "The recipes screened",
+                   "text": _plan_index_prose(document)})
+    blocks.append(_auction_footer(document))
+    return blocks
+
+
+def _report_verdict_text(headline):
+    if headline.get("verdict") == "craft":
+        return (f"There is a plan: {headline.get('crafts')} crafts across "
+                f"{headline.get('distinct_recipes')} recipes, "
+                f"{_auction_money(headline.get('profit_copper'))} profit on "
+                f"{_auction_money(headline.get('spend_copper'))} spent.")
+    reason = headline.get("empty_reason") or "no candidate"
+    return ("No plan clears the purse, the reagent depth and the sale band "
+            f"({reason}).")
+
+
+def auction_report_page(document):
+    if document.get("ok") is False:
+        return _auction_refusal(document)
+    headline = document.get("headline") or {}
+    scope = document.get("scope") or {}
+    roi = headline.get("roi")
+    return_value = f"{round(roi * 100)}% on spend" if isinstance(roi, (int, float)) else ""
+    return [
+        {
+            "kind": "page",
+            "title": "Plan report — Notthott",
+            "heading": "Plan report",
+            "subhead": _auction_player_line(scope),
+        },
+        _search_block(""),
+        {"kind": "prose", "title": "Verdict", "text": _report_verdict_text(headline)},
+        # The report's own `as_of`, not the plan's snapshot block: a reader
+        # asking for the report gets the age the report stands behind.
+        {"kind": "notice", "text": _auction_age_notice(document.get("as_of") or {})},
+        {
+            "kind": "section",
+            "title": "Headline numbers",
+            "columns": ["Crafts", "Recipes", "Spend", "Revenue", "Profit", "Return"],
+            "rows": [[
+                _cell(headline.get("crafts")),
+                _cell(headline.get("distinct_recipes")),
+                _cell(_auction_money(headline.get("spend_copper"))),
+                _cell(_auction_money(headline.get("revenue_copper"))),
+                _cell(_auction_money(headline.get("profit_copper"))),
+                _cell(return_value),
+            ]],
+        },
+        {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
+        {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
+        _auction_footer(document),
+    ]
+
+
+BOOK_CAVEAT = (
+    "One market, one book: this figure is one auction house's snapshot of "
+    "listings. Another house is another book, and a number that spans two is "
+    "not this one. It is a snapshot, not a live auction: the age above is the "
+    "age of the prices, not when the page was drawn."
+)
+
+FLIP_ROW_LIMIT = 40
+
+FLIP_HOW = (
+    "Net is the listed price after the auction cut, minus the reagent cost at "
+    "the cheapest listings. Three caps sit beside it and they are not the same "
+    "number: crafts the purse allows, crafts the reagent book can fill, and the "
+    "units the output book is holding. Minimum and median are listing prices, "
+    "not sale prices."
+)
+
+FLIP_SCAN_HOW = (
+    "A candidate needs at least {listings} live listings, a cheapest listing at "
+    "no more than {ratio}% of the median, and at least {net} left after the "
+    "auction cut. Ratio is the cheapest listing over the median: lower is a "
+    "wider dislocation. This screen reads one house's snapshot and one cut; it "
+    "is not a cross-market comparison."
+)
+
+VENDOR_HOW = (
+    "A vendor flip needs at least {net} net per flip after the auction cut and a "
+    "listing at least {ratio}x the vendor price. The watch refuses a book older "
+    "than {age} minutes rather than reporting a stale flip, and vendor stock is "
+    "finite: confirm the vendor still sells it before buying."
+)
+
+
+def _flip_setting_scope(document):
+    """The flips report carries its scope under `settings`, not `snapshot`."""
+    settings = document.get("settings") or {}
+    return {"market": settings.get("market") or {},
+            "player": settings.get("player") or {},
+            "cut": document.get("cut")}
+
+
+def _flip_rows(document):
+    rows = []
+    for line in (document.get("rows") or [])[:FLIP_ROW_LIMIT]:
+        rows.append([
+            _cell(line.get("profession")),
+            _cell(line.get("name")),
+            _cell(line.get("output")),
+            _cell(_auction_money(line.get("cost"))),
+            _cell(_auction_money(line.get("ah_min"))),
+            _cell(_auction_money(line.get("ah_median"))),
+            _cell(_auction_money(line.get("net_min"))),
+            _cell(_auction_money(line.get("net_median"))),
+            _cell(line.get("max_crafts")),
+            _cell(line.get("depth_crafts")),
+            _cell(line.get("book_units")),
+            _cell("known" if line.get("known") else "learn needed"),
+        ])
+    return rows
+
+
+def _flip_stats_prose(document):
+    stats = document.get("stats") or {}
+    if not stats:
+        return "No profession was screened."
+    parts = []
+    for name in sorted(stats):
+        block = stats[name] or {}
+        parts.append(
+            f"{name}: {block.get('total', 0)} indexed, {block.get('priced', 0)} "
+            f"priced, {block.get('known', 0)} known, {block.get('unknown', 0)} "
+            f"learn-needed, {block.get('cooldown', 0)} on cooldown, "
+            f"{block.get('over_budget', 0)} over the purse, "
+            f"{block.get('no_price', 0)} without a price")
+    return "Screened — " + "; ".join(parts) + "."
+
+
+def _flip_known_prose(document):
+    known = document.get("known_source") or {}
+    bits = []
+    if isinstance(known.get("known_recipes"), int):
+        bits.append(f"{known['known_recipes']:,} known recipes")
+    if known.get("character"):
+        bits.append(f"for {known['character']}")
+    if known.get("retrieved_at"):
+        bits.append(f"from the profession cache at {known['retrieved_at']}")
+    learn = document.get("learn_count")
+    if isinstance(learn, int):
+        bits.append(f"{learn:,} learn-source records on file")
+    return "; ".join(bits) + "." if bits else ""
+
+
+def _flip_index_prose(document):
+    index = document.get("recipe_index") or {}
+    bits = []
+    if index.get("build"):
+        bits.append(f"recipe index build {index['build']}")
+    if index.get("generated_at"):
+        bits.append(f"generated {index['generated_at']}")
+    return "The screen stands on " + " · ".join(bits) + "." if bits else ""
+
+
+def auction_flips_page(document):
+    if document.get("ok") is False:
+        return _auction_refusal(document, "Margins refused",
+                                "The margin engine would not price this request")
+    scope = _flip_setting_scope(document)
+    blocks = [
+        {
+            "kind": "page",
+            "title": "Per-craft margins — Notthott",
+            "heading": "Per-craft margins",
+            "subhead": _auction_player_line(scope),
+        },
+        _search_block(""),
+        {"kind": "notice",
+         "text": _auction_age_notice((document.get("snapshot") or {}).get("freshness") or {})},
+        {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
+        {"kind": "prose", "title": "What a margin is", "text": FLIP_HOW},
+        {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
+    ]
+    rows = _flip_rows(document)
+    if rows:
+        total = len(document.get("rows") or [])
+        blocks.append({
+            "kind": "section",
+            "title": f"The screen ({len(rows)} of {total} priced recipes)",
+            "columns": ["Profession", "Recipe", "Output", "Reagent cost", "AH min",
+                        "AH median", "Net at min", "Net at median", "Crafts by purse",
+                        "Crafts by reagents", "Units listed", "Known"],
+            "rows": rows,
+        })
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No scoped recipe is priced at this snapshot: none of "
+                               "the character's known recipes in this book has both "
+                               "priced reagents and a priced output."})
+    blocks.append({"kind": "prose", "title": "The professions screened",
+                   "text": _flip_stats_prose(document)})
+    known = _flip_known_prose(document)
+    if known:
+        blocks.append({"kind": "prose", "title": "Known recipes", "text": known})
+    index = _flip_index_prose(document)
+    if index:
+        blocks.append({"kind": "prose", "title": "The recipe index", "text": index})
+    blocks.append(_auction_footer(document))
+    return blocks
+
+
+def _flip_scan_how(floor):
+    return FLIP_SCAN_HOW.format(
+        listings=floor.get("min_listings", 5),
+        ratio=round(float(floor.get("max_ratio") or 0) * 100),
+        net=_auction_money(floor.get("min_net_copper")) or "1g")
+
+
+def auction_flip_scan_page(document):
+    if document.get("ok") is False:
+        return _auction_refusal(document, "Flip scan refused",
+                                "The flip scanner would not read this book")
+    scope = document.get("scope") or {}
+    floor = document.get("floor") or {}
+    blocks = [
+        {
+            "kind": "page",
+            "title": "Flip scan — Notthott",
+            "heading": "Flip scan",
+            "subhead": _auction_market_line(scope) or "Market unrecorded",
+        },
+        _search_block(""),
+        {"kind": "notice", "text": _auction_age_notice(document.get("freshness") or {})},
+        {"kind": "prose", "title": "What the scan calls a flip",
+         "text": _flip_scan_how(floor)},
+        {"kind": "prose", "title": "One market, one book", "text": BOOK_CAVEAT},
+    ]
+    matches = document.get("matches") or []
+    names = document.get("names") or {}
+    if matches:
+        rows = []
+        for match in matches:
+            item = match.get("itemID")
+            rows.append([
+                _cell(item),
+                _cell(names.get(str(item)) or "(name unresolved)"),
+                _cell(match.get("source")),
+                _cell(_auction_money(match.get("low"))),
+                _cell(_auction_money(match.get("median"))),
+                _cell(f"{float(match.get('ratio') or 0):.2f}x"),
+                _cell(match.get("listings")),
+                _cell(_auction_money(match.get("net_after_cut"))),
+            ])
+        blocks.append({
+            "kind": "section",
+            "title": f"Underpriced listings ({len(matches)})",
+            "columns": ["Item", "Name", "Book", "Cheapest", "Median", "Ratio",
+                        "Listings", "Net after cut"],
+            "rows": rows,
+        })
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No item clears that floor in this snapshot. That is "
+                               "the filter's answer, not a claim that the book holds "
+                               "no mispricing."})
+    blocks.append(_auction_footer(document, verb="Screened by",
+                                  book="screened listings"))
+    return blocks
+
+
+def _vendor_how(limits):
+    age = limits.get("max_age_minutes")
+    return VENDOR_HOW.format(
+        net=_auction_money(limits.get("min_net")) or "5g",
+        ratio=f"{float(limits.get('min_ratio') or 0):g}",
+        age=f"{float(age):g}" if isinstance(age, (int, float)) else "25")
+
+
+def auction_vendor_watch_page(document):
+    if document.get("ok") is False:
+        return _auction_refusal(document, "Vendor watch refused",
+                                "The vendor watch would not read its prices")
+    scope = document.get("scope") or {}
+    vendor = document.get("vendor") or {}
+    limits = document.get("limits") or {}
+    vendor_line = "Vendor prices: " + str(vendor.get("source") or "unrecorded")
+    if vendor.get("observed_at"):
+        vendor_line += f", observed {vendor['observed_at']}"
+    if vendor.get("age"):
+        vendor_line += f" ({vendor['age']} old)"
+    blocks = [
+        {
+            "kind": "page",
+            "title": "Vendor watch — Notthott",
+            "heading": "Vendor watch",
+            "subhead": _auction_market_line(scope) or "Market unrecorded",
+        },
+        _search_block(""),
+        {"kind": "notice", "text": _auction_age_notice(document.get("freshness") or {})},
+        {"kind": "notice", "text": vendor_line},
+        {"kind": "prose", "title": "What the watch calls a flip",
+         "text": _vendor_how(limits)},
+        {"kind": "prose", "title": "One market, one book", "text": BOOK_CAVEAT},
+    ]
+    rows = []
+    for row in document.get("rows") or []:
+        where = ", ".join(part for part in (row.get("vendor_name"), row.get("zone"))
+                          if part)
+        rows.append([
+            _cell(row.get("itemID")),
+            _cell(row.get("name")),
+            _cell(_auction_money(row.get("vendor"))),
+            _cell(_auction_money(row.get("ah_min"))),
+            _cell(_auction_money(row.get("ah_median"))),
+            _cell(_auction_money(row.get("net"))),
+            _cell(f"{float(row.get('ratio') or 0):g}x"),
+            _cell(row.get("listings")),
+            _cell(where),
+        ])
+    if rows:
+        blocks.append({
+            "kind": "section",
+            "title": f"Vendor flips ({len(rows)})",
+            "columns": ["Item", "Name", "Vendor", "AH min", "AH median",
+                        "Net after cut", "Over vendor", "Listings", "Sold by"],
+            "rows": rows,
+        })
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No vendor item clears that floor in this snapshot. "
+                               "Vendor stock is finite: a flip on file yesterday is "
+                               "not a flip now."})
+    blocks.append(_auction_footer(document, verb="Read by",
+                                  book="vendor prices against one book"))
+    return blocks
+
+
+# ------------------------------------------------------- profession economics
+#
+# "What professions should I take" splits in two. The gold half is measurable
+# here: every indexed recipe priced against one house's book. The power half is
+# not in any dataset — no tier, no weighting, no levelling speed — so the page
+# says what it will not answer, above the table, instead of dressing a gold
+# margin up as a recommendation.
+
+PROFESSIONS_REFUSAL = (
+    "This is not a tier list, and the page cannot tell you which profession is "
+    "most powerful. Power is levelling speed, raid utility and PvP value; no "
+    "dataset here holds any of it, so a ranking built from gold margins would "
+    "be a guess wearing a table. What the table does measure is gold: for each "
+    "profession, its best craft on this one house's book, priced at the "
+    "cheapest listing after the auction cut and against depth-priced reagents. "
+    "Read it as what this book pays today, not as what to play. A profession "
+    "that makes no gold here may still be the right pick; this page cannot "
+    "know that, and will not pretend to."
+)
+
+PROFESSIONS_HOW = (
+    "A profession is ranked only when its best craft clears a positive margin "
+    "and the output book holds at least {crafts} crafts' worth of units: one "
+    "listing can absorb a craft, so the floor counts units, not listings. A "
+    "profession that clears on a thinner book is a lead, not a ranking — the "
+    "margin is real, the market is not. Each recipe is priced by the same "
+    "engine as /flips (cheapest output listing after the cut, reagents filled "
+    "from the cheapest listings), so a noisy snapshot produces leads rather "
+    "than an invented recommendation."
+)
+
+
+def auction_professions_page(document):
+    if document.get("ok") is False:
+        return _auction_refusal(document, "Professions refused",
+                                "The screen would not read this book")
+    scope = document.get("scope") or {}
+    floor = document.get("floor") or {}
+    blocks: list[dict] = [
+        {
+            "kind": "page",
+            "title": "Which professions pay — Notthott",
+            "heading": "Which professions pay",
+            "subhead": _auction_market_line(scope) or "Market unrecorded",
+        },
+        _search_block(""),
+        {"kind": "notice", "text": _auction_age_notice(document.get("freshness") or {})},
+        {"kind": "prose", "title": "What this page refuses to rank",
+         "text": PROFESSIONS_REFUSAL},
+        {"kind": "prose", "title": "What the ranking measures",
+         "text": PROFESSIONS_HOW.format(crafts=floor.get("min_crafts", 2))},
+        {"kind": "prose", "title": "One market, one book", "text": BOOK_CAVEAT},
+    ]
+    ranking = document.get("ranking") or []
+    if ranking:
+        rows = []
+        for row in ranking:
+            rows.append([
+                _cell(row.get("profession")),
+                _cell(row.get("best_recipe")),
+                _cell(f"{row.get('clearing')} of {row.get('priced')}"),
+                _cell(_auction_money(row.get("best_net_copper"))),
+                _cell(_auction_money(row.get("best_median_copper"))),
+                _cell(row.get("book_units")),
+                _cell(row.get("depth_crafts")),
+            ])
+        blocks.append({
+            "kind": "section",
+            "title": f"Professions that clear this book ({len(ranking)})",
+            "columns": ["Profession", "Best craft", "Clear gold",
+                        "Net at cheapest", "Net at median", "Units listed",
+                        "Crafts reagents fill"],
+            "rows": rows,
+        })
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No profession clears that floor in this "
+                               "snapshot. That is the book's answer, not a "
+                               "claim that no profession is worth taking."})
+    leads = document.get("leads") or []
+    if leads:
+        rows = []
+        for row in leads:
+            rows.append([
+                _cell(row.get("profession")),
+                _cell(row.get("best_recipe")),
+                _cell(_auction_money(row.get("best_net_copper"))),
+                _cell(row.get("book_units")),
+                _cell(f"{row.get('need_units')} units"),
+            ])
+        blocks.append({
+            "kind": "section",
+            "title": f"Leads, not a market ({len(leads)})",
+            "columns": ["Profession", "Best craft", "Net at cheapest",
+                        "Units listed", "Book must hold"],
+            "rows": rows,
+        })
+        blocks.append({"kind": "notice",
+                       "text": "These clear a margin but their output book is "
+                               "thinner than the floor: the margin is real, the "
+                               "market is not. They are leads to watch, not "
+                               "recommendations."})
+    quiet = document.get("quiet") or []
+    unpriced = document.get("unpriced") or []
+    if quiet or unpriced:
+        names = [row.get("profession") for row in quiet + unpriced]
+        blocks.append({"kind": "notice",
+                       "text": "Priced and clearing nothing on this book: "
+                               + ", ".join(str(name) for name in names)
+                               + ". That is the snapshot's answer for one "
+                                 "house, not a verdict on the profession."})
+    blocks.append(_auction_footer(document, verb="Screened by",
+                                  book="every recipe the index carries"))
+    return blocks
+
+
+# ------------------------------------------------------------ addon install
+#
+# "How do I install the addon" is the one question the site owes a visitor that
+# is not about the game: it is support for our own tool. The procedure is the
+# addon's README's, and this module may not read another module's `router/` at
+# request time, so the words are copied here. `testing/chat_gates.py` holds the
+# copy to the README's own facts — the folder name, the AddOns path, the
+# command — so a README change turns that gate red instead of aging this page.
+# Every sentence below is one the README also makes; nothing is added.
+
+ADDON_WHAT = (
+    "Notthott.bot Addon is a read-only addon for World of Warcraft: Forever. "
+    "It reads the client's own API and writes one Lua file to your "
+    "SavedVariables folder: level, gear, bags, professions, talents, "
+    "reputation, completed quests, and what you have open right now. It clicks "
+    "nothing, trades nothing, sends nothing to any server, and never touches "
+    "your credentials. No automation."
+)
+
+ADDON_STEPS = (
+    {
+        "text": "Close the game.",
+        "detail": "The client reads the addon's TOC file at startup only, so "
+                  "/reload after a fresh copy is not enough.",
+    },
+    {
+        "text": "Copy the HermesAddon folder into this path:",
+        "code": "World of Warcraft/_forever_/Interface/AddOns/HermesAddon",
+        "detail": "The folder you copy is the one that holds the TOC file, and "
+                  "it must keep the name HermesAddon.",
+    },
+    {
+        "text": "Start the game and enable Notthott.bot Addon in the addon "
+                "list at character select.",
+    },
+    {
+        "text": "In game, on each character you want captured, run:",
+        "code": "/notthott",
+        "detail": "That takes a dump; it reaches the disk on your next /reload "
+                  "or logout. /notthott reload does both in one step, and it "
+                  "is the usual one. Log in to each alt once and run it there "
+                  "too — the file holds every character you have captured, "
+                  "not just the last one.",
+    },
+    {
+        "text": "Then take this file from your game folder:",
+        "code": "World of Warcraft/_forever_/WTF/Account/<YOUR ACCOUNT>/"
+                "SavedVariables/HermesAddon.lua",
+        "detail": "One account-wide file, keyed by character. Each dump also "
+                  "writes a lean HermesAddonDB.export beside it.",
+    },
+)
+
+ADDON_SOURCE = (
+    "There is no download page yet: the archive is built from the project's "
+    "checkout. From the repository root, run the release gate:"
+)
+
+ADDON_SOURCE_RESULT = (
+    "It writes dist/Notthott.bot-Addon-<version>.zip and refuses to write it "
+    "until the addon's file list, attribution and archive layout all check "
+    "out. The archive holds the HermesAddon folder plus NOTICE, LICENSE, "
+    "README.md and DUMP-FORMAT.md; unzip it and the folder to copy is "
+    "HermesAddon."
+)
+
+ADDON_FAILURES = (
+    ("The game was still running",
+     "The client reads the addon's TOC at startup only. A folder copied while "
+     "the game is open is not loaded, and /reload does not pick it up: close "
+     "the game, copy, then start it again."),
+    ("The folder ended up nested",
+     "If the path reads .../Interface/AddOns/HermesAddon/HermesAddon, the "
+     "client does not see the addon. The folder holding the TOC has to sit "
+     "directly in Interface/AddOns under the name HermesAddon — the name is "
+     "kept on purpose, because the importer and every capture already on disk "
+     "key on it."),
+)
+
+ADDON_FOOTER = (
+    "Read-only: the addon writes one Lua file to SavedVariables and sends "
+    "nothing to a server. The upload reads the file as data and keeps nothing.",
+    "Data from the Notthott.bot Addon. Not affiliated with Blizzard "
+    "Entertainment.",
+)
+
+
+# ------------------------------------------------------------ about
+
+# The page's words are Ian's, not this module's: they live in a TOML file a
+# human edits, and the page shows them verbatim. The nameplate is the one thing
+# derived here — its level, race and class come from the armory snapshot the
+# render is kept in sync with, so the plate cannot disagree with the portrait.
+ABOUT_CONTENT = Path(__file__).resolve().parent / "content" / "about.toml"
+
+ABOUT_FOOTER = (
+    "The render is Blizzard's armory art, fetched for display only and never "
+    "committed.",
+    "Data from the Armory and the Notthott.bot Addon. Not affiliated with "
+    "Blizzard Entertainment.",
+)
+
+
+def about_content(path=None):
+    """Read the one editable source for the page's words."""
+    source = Path(path) if path is not None else ABOUT_CONTENT
+    content = tomllib.loads(source.read_text(encoding="utf-8"))
+    for key in ("character", "kicker", "headline", "paragraphs", "signature",
+                "sync"):
+        if key not in content:
+            raise KeyError(f"about content is missing {key!r}: {source}")
+    if not isinstance(content["paragraphs"], list) or not content["paragraphs"]:
+        raise ValueError(f"about content needs a non-empty paragraphs list: {source}")
+    return content
+
+
+def _about_nameplate(content):
+    """(name, detail) from the armory snapshot, with the copy as the fallback."""
+    name = str(content.get("nameplate") or "Douglas Falcon")
+    label = str(content.get("realm_label") or "")
+    slug = content.get("character") or ""
+    document = (character_state.load(slug)
+                if character_state.valid_slug(slug) else None)
+    if document is None:
+        return name, " · ".join(part for part in (label,) if part)
+    identity = document.get("identity") or {}
+    name = identity.get("name") or name
+    parts = []
+    if identity.get("level"):
+        parts.append(f"Level {identity['level']}")
+    if identity.get("race"):
+        parts.append(str(identity["race"]))
+    if identity.get("class"):
+        parts.append(str(identity["class"]))
+    if label:
+        parts.append(label)
+    return name, " · ".join(parts)
+
+
+# What the page says about a render whose sidecar carries no parsible stamp: a
+# cache copied here by hand, or a sidecar older than the stamp. It is an
+# absence, not an age, and the page says which.
+ABOUT_FETCH_UNKNOWN = "fetch time not recorded"
+
+
+def render_fetched(meta):
+    """The cached render's own fetch time, ready to print — or None.
+
+    `character_render.refresh` writes `fetched_at` on every refresh, so the
+    sidecar is the only thing on this host that knows when the portrait was
+    taken. The page repeats that stamp instead of a cadence: no job refreshes
+    this picture on a schedule, and a sentence claiming one would be the page
+    inventing a fact about itself. The stamp is read, never measured against a
+    clock, so the same cache draws the same page.
+    """
+    stamp = (meta or {}).get("fetched_at")
+    if not isinstance(stamp, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(stamp)
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def about_page(document):
+    """Who runs this and why: the render on the left, Ian's words on the right.
+
+    No database, no clock and no request input. The prose is the content file
+    verbatim; the only reading is the cached render, so a host whose armory sync
+    has not run says the portrait is missing instead of showing a broken frame
+    or someone else's stock photo.
+
+    The line under the portrait is a template in the content file: `{fetched}`
+    becomes the cache's own stamp, or `ABOUT_FETCH_UNKNOWN` when the sidecar has
+    none. That token is the whole point — the page cannot state an age it did
+    not read, and a content edit that drops it leaves the gate, not Python, to
+    say so.
+    """
+    content = about_content()
+    name, detail = _about_nameplate(content)
+    slug = content.get("character") or ""
+    cached = renders.png(slug)
+    portrait = None
+    sync_line = None
+    if cached is not None:
+        meta = renders.meta(slug) or {}
+        fetched = render_fetched(meta)
+        sync_line = str(content["sync"]).replace(
+            "{fetched}",
+            f"fetched {fetched}" if fetched else ABOUT_FETCH_UNKNOWN)
+        portrait = {
+            "src": "/about/portrait.png",
+            "alt": name,
+            "width": meta.get("width"),
+            "height": meta.get("height"),
+        }
+    blocks: list[dict] = [
+        {"kind": "page", "title": "About — Notthott"},
+        {
+            "kind": "about",
+            "kicker": content["kicker"],
+            "headline": content["headline"],
+            "paragraphs": [str(text) for text in content["paragraphs"]],
+            "signature": content["signature"],
+            "links": [{"text": str(link["text"]), "href": str(link["href"])}
+                      for link in content.get("links") or []],
+            "portrait": portrait,
+            "nameplate": name,
+            "nameplate_detail": detail,
+            "sync": sync_line,
+            "render_note": None if portrait else (
+                "The armory render is not cached on this host; importing the "
+                "character from the armory fills it."),
+        },
+        _footer_block(ABOUT_FOOTER),
+    ]
+    return blocks
+
+
+# ------------------------------------------------------------ thanks
+
+# The page's prose is Ian's, in a TOML beside the about page's; the names, links
+# and what we owe each one come from the credit ledger's committed projection.
+# Nothing here knows a credit by name — add a row to ATTRIBUTION.md, rebuild the
+# projection, and the page carries it.
+
+THANKS_CONTENT = Path(__file__).resolve().parent / "content" / "thanks.toml"
+
+THANKS_FOOTER = (
+    "Rendered from ATTRIBUTION.md at build time: there is no second copy of "
+    "this list to fall behind.",
+    "No tracking and no third-party script on this page; every link opens the "
+    "work it credits.",
+)
+
+
+def thanks_content(path=None):
+    """The one editable source for the page's prose, checked against the ledger."""
+    source = Path(path) if path is not None else THANKS_CONTENT
+    content = tomllib.loads(source.read_text(encoding="utf-8"))
+    for key in ("title", "subhead", "intro_title", "intro", "closing_title",
+                "closing", "sections"):
+        if key not in content:
+            raise KeyError(f"thanks content is missing {key!r}: {source}")
+    sections = content["sections"]
+    if not isinstance(sections, list) or not sections:
+        raise ValueError(f"thanks content needs a non-empty sections list: {source}")
+    named = tuple(str(section.get("id") or "") for section in sections)
+    if named != credits.SECTIONS:
+        raise ValueError(
+            f"thanks content sections are {named}; the ledger's page sections "
+            f"are {credits.SECTIONS} — the page draws the ledger's, in its order")
+    for section in sections:
+        for key in ("title", "intro"):
+            if not section.get(key):
+                raise KeyError(
+                    f"thanks content section {section.get('id')!r} has no {key}: "
+                    f"{source}")
+    return content
+
+
+def _paragraph(text):
+    """A TOML paragraph as one line: the file wraps, the page does not."""
+    return " ".join(str(text).split())
+
+
+def thanks_page(document):
+    """`/thanks`: the credit ledger, in three sections, with prose around it.
+
+    The document is the committed projection this module renders at build time;
+    the view adds no row, drops none and reorders none. A section the ledger has
+    no rows for is an error, not an empty heading: a credit list that quietly
+    lost a section would look exactly like a section nobody owed.
+    """
+    content = thanks_content()
+    prose = {str(section["id"]): section for section in content["sections"]}
+    sections = document.get("sections") or {}
+    if tuple(sections) != credits.SECTIONS:
+        raise ValueError(
+            f"credits projection sections are {tuple(sections)}; expected "
+            f"{credits.SECTIONS}")
+    blocks: list[dict] = [
+        {
+            "kind": "page",
+            "title": f"{content['title']} — Notthott",
+            "heading": content["title"],
+            "subhead": content["subhead"],
+        },
+        {"kind": "prose", "title": content["intro_title"],
+         "text": _paragraph(content["intro"])},
+    ]
+    for section_id in credits.SECTIONS:
+        rows = sections.get(section_id) or []
+        if not rows:
+            raise ValueError(f"credits projection has no rows for {section_id!r}")
+        blocks.append({
+            "kind": "credits",
+            "title": prose[section_id]["title"],
+            "intro": _paragraph(prose[section_id]["intro"]),
+            "rows": [{"name": row["name"], "href": row["href"],
+                      "note": row["note"], "where": row["where"]}
+                     for row in rows],
+        })
+    blocks.append({"kind": "prose", "title": content["closing_title"],
+                   "text": _paragraph(content["closing"])})
+    blocks.append(_footer_block(THANKS_FOOTER))
+    return blocks
+
+
+def addon_install(document):
+    """How to install the addon: the one support question a visit can ask.
+
+    No database, no clock, no state and no request input: the page is the same
+    bytes for every visitor, which is why the document it takes is empty and
+    nothing here reads it.
+    """
+    blocks: list[dict] = [
+        {
+            "kind": "page",
+            "title": "Install the Notthott.bot Addon — Notthott",
+            "heading": "Install the Notthott.bot Addon",
+            "subhead": "one folder, one command, one file to upload",
+        },
+        _ask_form(""),
+        {"kind": "prose", "title": "What it is", "text": ADDON_WHAT},
+        {"kind": "steps", "title": "The install, in order",
+         "items": [dict(step) for step in ADDON_STEPS]},
+        {"kind": "prose", "title": "Where the addon comes from",
+         "text": ADDON_SOURCE,
+         "code": "python3 testing/addon_release.py --build"},
+        {"kind": "prose", "title": "What that writes",
+         "text": ADDON_SOURCE_RESULT},
+        {
+            "kind": "prose",
+            "title": "If it does not appear at character select",
+            "text": "The addon list is the only place the game reports a broken "
+                    "install. These are the two ways this one goes wrong.",
+        },
+        {
+            "kind": "section",
+            "title": "The two failures worth knowing",
+            "columns": ["What you see", "What to do"],
+            "rows": [[_cell(what), _cell(what_to_do)]
+                     for what, what_to_do in ADDON_FAILURES],
+        },
+        {"kind": "notice", "href": "/upload",
+         "text": "When you have HermesAddon.lua, upload it here."},
+        _footer_block(ADDON_FOOTER),
+    ]
+    return blocks
+
+
+def _ask_form(value, placeholder="what next at 43", carried=None,
+              action="/ask"):
+    """The one box a question surface is: a new line, or the answer to the last.
+
+    `label` is the box's accessible name — the placeholder is an example
+    phrasing, not a name, and a form whose only name is a placeholder is a form
+    that reads "what next at 43" to a screen reader.
+
+    `action` is the door the box submits to. `/ask` answers one line; `/chat`
+    keeps the column, and the box takes a two-character follow-up (`43`) there,
+    so it is never a search minimum.
+    """
+    block = {"kind": "search", "action": action, "name": "q", "value": value,
+             "placeholder": placeholder, "submit": "Ask",
+             "label": "Ask a question"}
+    if carried:
+        block["hidden"] = [{"name": name, "value": value}
+                           for name, value in carried if value]
+        # The answer to a reply is a value, not a search term: "43" is two
+        # characters and the box must take it.
+        block["minlength"] = 1
+    if action != "/ask":
+        # A column's follow-up is a value of its own ("43", "44"), not a word.
+        block["minlength"] = 1
+    return block
+
+
+
+def ask_menu(document):
+    """A line that resolved to no single answer: the refusal, drawn by state.
+
+    This is the only document `/ask` draws itself. A matched line is dispatched
+    to the route that already answers it, so the same question cannot get two
+    renderings. What is left is the three refusals the design names, and they
+    are drawn apart because they are not the same offer:
+
+    - nothing matched  -> every capability, in the manifest's order
+    - more than one fits -> the candidates, as a choice, with the type named
+    - one field missing -> that field, what the route takes, and the line that
+      completes it, carried in the form so the question is not repeated
+
+    Nothing is invented, no route is guessed, and there is no clock, no set
+    iteration and no dict ordering anywhere in the page.
+    """
+    line = document.get("line") or ""
+    status = document.get("status") or "menu"
+    entry = document.get("intent") or {}
+    missing = document.get("missing") or []
+    blocks: list[dict] = [{
+        "kind": "page",
+        "title": "Ask — Notthott",
+        "heading": "Ask",
+        "subhead": "a question in plain words, answered by a route that already "
+                   "exists",
+    }]
+
+    if status == "matched" and missing:
+        # The question is kept: the form carries the intent and the slots
+        # already given, so the next line is only the field the route named.
+        blocks.append(_ask_form(
+            "", missing[0].get("say") or "the value",
+            carried=[("intent", entry.get("name") or ""),
+                     ("slots", json.dumps(document.get("slots") or {},
+                                          sort_keys=True))]))
+        blocks.append({"kind": "notice", "text":
+                       f"That reads as {entry.get('capability') or 'one question'}, but "
+                       f"it needs {', '.join(row['label'] for row in missing)}. "
+                       "Nothing was filled in to get past it."})
+        blocks.append({
+            "kind": "section",
+            "title": "The missing field",
+            "columns": ["Missing", "The route takes", "Say it like this"],
+            "rows": [[_cell(row["label"]), _cell(row["takes"]),
+                      _cell(row["say"] or "—")] for row in missing],
+        })
+        answer = missing[0].get("say")
+        blocks.append({"kind": "notice", "text":
+                       (f"Say just “{answer}”: the question is kept for the next "
+                        "line, so nothing has to be repeated." if answer else
+                        "Say the value on its own: the question is kept for the "
+                        "next line, so nothing has to be repeated.")})
+    elif status == "ambiguous":
+        candidates = document.get("candidates") or []
+        blocks.append(_ask_form(line))
+        names = ", ".join(row.get("name") or "?" for row in candidates)
+        blocks.append({"kind": "notice", "text":
+                       f"“{line}” fits more than one answer ({names}), and this page "
+                       "will not pick one for you."})
+        rows = [[_cell(row.get("capability") or row.get("name"),
+                       href=row.get("href") or None),
+                 _cell(row.get("say") or row.get("example") or "—")]
+                for row in candidates]
+        search = document.get("search") or {}
+        if search.get("href"):
+            # A name is not an id: the search is the step that makes the choice
+            # answerable, so it is offered beside the two pages, not instead.
+            rows.append([_cell(search.get("text"), href=search["href"]),
+                         _cell(search.get("capability") or "search")])
+        if rows:
+            blocks.append({"kind": "section", "title": "Which one?",
+                           "columns": ["Choice", "Say it like this"],
+                           "rows": rows})
+    else:
+        blocks.append(_ask_form(line))
+        blocks.append({"kind": "notice", "text":
+                       (f"Nothing here reads “{line}” as a question this site "
+                        "answers." if line else
+                        "Type a question: “what next at 43”, “item 19019”, or "
+                        "“what should i craft with 500g”.")})
+        # Every visitor intent, in the manifest's order. A row is never dropped
+        # for lacking a phrasing: the menu is a claim about what is reachable.
+        rows = [[_cell(row.get("example") or row.get("say") or "—"),
+                 _cell(row.get("capability") or row.get("name"),
+                       href=row.get("href") or None)]
+                for row in document.get("intents") or []]
+        if rows:
+            blocks.append({"kind": "section",
+                           "title": "What a visit can reach",
+                           "columns": ["Say", "Get"], "rows": rows})
+
+    blocks.append(_footer_block(ASK_FOOTER[status if status in ASK_FOOTER
+                                           else "menu"]))
+    return blocks
+
+
+CHAT_SUBHEAD = "a conversation with the routes that already answer"
+CHAT_EMPTY = ("Nothing asked yet. Every answer is a page this site already "
+              "draws — a search, an item, a plan — and the column keeps the "
+              "ones you have asked for.")
+CHAT_FOOTER = (
+    "Each turn is the page its line names, drawn by the same renderer: nothing "
+    "in the column is a second answer, and no model remembers anything for you.",
+    "No clock, no network, no third party: the same conversation draws the same "
+    "blocks.",
+    "Data from the WoW Forever database. Not affiliated with Blizzard "
+    "Entertainment.",
+)
+
+
+def chat_page(document):
+    """`/chat`: the conversation column and the one box that feeds it.
+
+    A turn's blocks are the answer document's own blocks — the route `/ask`
+    re-routes to produced them, and the column nests them unchanged. Only the
+    answer's question box is dropped, because the column owns the one box; a
+    menu answer therefore arrives as the menu, not as a second form.
+
+    The clear control is drawn `hidden`: the history it clears lives in the
+    browser, so only a script can honour it, and a page with no JavaScript shows
+    no dead button. The server's own history is the URL, and `/chat` with no
+    `t` is the empty column.
+    """
+    turns = []
+    for index, turn in enumerate(document.get("turns") or [], 1):
+        turns.append({"number": index, "line": turn.get("line") or "",
+                      "blocks": list(turn.get("blocks") or [])})
+    blocks: list[dict] = [{
+        "kind": "page",
+        "title": "Chat — Notthott",
+        "heading": "Chat",
+        "subhead": CHAT_SUBHEAD,
+        "scripts": ["/static/chat.js"],
+    }]
+    blocks.append({
+        "kind": "chat",
+        "turns": turns,
+        "cap": int(document.get("cap") or 20),
+        "empty": CHAT_EMPTY,
+        "clear": "Clear history",
+    })
+    blocks.append(_ask_form("", placeholder="what next at 43", action="/chat"))
+    blocks.append(_footer_block(CHAT_FOOTER))
+    return blocks
+
+
+def not_found(document):
+    what = document.get("what") or "page"
+    ident = document.get("id")
+    which = f"{what} {ident}" if ident is not None else what
+    return [
+        {
+            "kind": "page",
+            "title": "Not found — Notthott",
+            "heading": "Not found",
+            "subhead": "World of Warcraft: Forever Database",
+        },
+        _search_block(""),
+        {"kind": "notice", "text": f"No {which} in this database."},
+        _footer(document),
+    ]
+
+
+def unavailable(document):
+    return [
+        {
+            "kind": "page",
+            "title": "Unavailable — Notthott",
+            "heading": "Unavailable",
+            "subhead": "World of Warcraft: Forever Database",
+        },
+        _search_block(""),
+        {"kind": "notice",
+         "text": document.get("notice") or "The read model is unavailable."},
+        _footer(document),
+    ]
+
+
+def _num(value, fallback="—"):
+    return f"{value:,}" if isinstance(value, int) else (
+        f"{value}" if isinstance(value, float) else fallback)
+
+
+def _leveling_subhead(document):
+    bits = []
+    if document.get("faction"):
+        bits.append(document["faction"])
+    if isinstance(document.get("level"), int):
+        bits.append(f"level {document['level']}")
+    if document.get("character"):
+        bits.append(f"quest log: {document['character']}")
+    return " · ".join(bits) or "level unknown"
+
+
+def _route_blocks(document):
+    route = document.get("route") or {}
+    if route.get("status") != "ok":
+        return []
+    chain = route.get("chain") or []
+    level = document.get("level")
+    blocks = [{
+        "kind": "section",
+        "title": f"Forward route from level {level}",
+        "columns": ["Guide", "Arrive", "Exit", "XP through those levels"],
+        "rows": [
+            [_cell(row["guide"]), _cell(_num(row.get("arrival"))),
+             _cell(_num(row.get("exit"))), _cell(_num(row.get("xp_in_levels")))]
+            for row in chain
+        ],
+    }]
+    if not chain:
+        blocks.append({"kind": "notice",
+                       "text": "No guide in the released route model lies ahead of "
+                               "this level: the chain is finished."})
+    xp = route.get("xp_needed_to_60")
+    if isinstance(xp, int):
+        text = f"{xp:,} XP to level 60 on the 1.12 ladder (exact)."
+        if route.get("hours_reason"):
+            text += f" Hours: not available — {route['hours_reason']}"
+        blocks.append({"kind": "prose", "title": "XP to 60", "text": text})
+    confidence = route.get("confidence") or {}
+    if confidence:
+        blocks.append({
+            "kind": "prose",
+            "title": "How exact this is",
+            "text": " · ".join(f"{key}: {value}" for key, value in
+                               (("pathway", confidence.get("pathway")),
+                                ("xp", confidence.get("xp")),
+                                ("hours", confidence.get("hours"))) if value),
+        })
+    return blocks
+
+
+def _quest_blocks(document):
+    quests = document.get("quests") or {}
+    if quests.get("status") != "ok":
+        return []
+    blocks = []
+    guides = quests.get("guides") or []
+    if not guides:
+        blocks.append({"kind": "notice",
+                       "text": "No open quest work in the forward chain for this "
+                               "character: every startable quest is already done."})
+    for guide in guides:
+        rows = [
+            [_cell(row.get("title")), _cell(row.get("id")),
+             _cell(f"Level {row['level']}" if row.get("level") else ""),
+             _cell("yes" if row.get("startable") else "no")]
+            for row in guide.get("open") or []
+        ]
+        blocks.append({
+            "kind": "section",
+            "title": f"{guide['guide']} — {guide.get('done', 0)} of "
+                     f"{guide.get('total', 0)} quests done",
+            "columns": ["Quest", "Quest id", "Level", "Startable now"],
+            "rows": rows,
+        })
+    cleared = quests.get("cleared") or []
+    if cleared:
+        blocks.append({"kind": "notice",
+                       "text": "Cleared (every quest done, do not route there): "
+                               + ", ".join(cleared)})
+    missing = quests.get("missing_guides") or []
+    if missing:
+        blocks.append({"kind": "notice",
+                       "text": "No guide file in this checkout for: "
+                               + ", ".join(missing)})
+    return blocks
+
+
+def leveling_plan(document):
+    """The route by level, and open quest work when a quest log was supplied."""
+    title = "Leveling plan — Notthott"
+    blocks = [{
+        "kind": "page",
+        "title": title,
+        "heading": "Leveling plan",
+        "subhead": _leveling_subhead(document),
+    }]
+    for refusal in document.get("refusals") or []:
+        blocks.append({"kind": "refusal", "code": refusal.get("code"),
+                       "text": refusal.get("text"), "detail": refusal.get("detail")})
+    blocks.extend(_route_blocks(document))
+    blocks.extend(_quest_blocks(document))
+    blocks.append(_footer_block([
+        "Route and quest work: wow-leveling's gps/forge_plan.py and "
+        "gps/next_open_quests.py, read as JSON. The site runs them; it never "
+        "imports them.",
+        "The armory has no quest log. Open quests need a completed-quests file "
+        "from an addon dump import, and this page never borrows another "
+        "character's log to fill the gap.",
+        "A reading, not a draft: char_guide.py is not run here, so no guide "
+        "folder is written.",
+        "Data from the WoW Forever database. Not affiliated with Blizzard "
+        "Entertainment.",
+    ]))
+    return blocks
+
+
+def _where(endpoint):
+    if not endpoint:
+        return "—"
+    bits = [endpoint.get("name") or "?"]
+    zone = endpoint.get("zone")
+    point = endpoint.get("point")
+    if zone and point:
+        bits.append(f"{zone} ({point[0]}, {point[1]})")
+    elif zone:
+        bits.append(zone)
+    return " — ".join(bits)
+
+
+def quest_endpoints(document):
+    """Where each quest is accepted, and where it is actually handed in."""
+    blocks = [{
+        "kind": "page",
+        "title": "Turn-in locations — Notthott",
+        "heading": "Turn-in locations",
+        "subhead": "where a quest is accepted, and where it is handed in",
+    }]
+    for refusal in document.get("refusals") or []:
+        blocks.append({"kind": "refusal", "code": refusal.get("code"),
+                       "text": refusal.get("text"), "detail": refusal.get("detail")})
+    rows = [
+        [_cell(row.get("title")), _cell(f"Level {row['level']}" if row.get("level") else ""),
+         _cell(_where(row.get("accept"))), _cell(_where(row.get("turnin"))),
+         _cell("yes" if row.get("zone_differs") else "no")]
+        for row in document.get("endpoints") or []
+    ]
+    if rows:
+        blocks.append({
+            "kind": "section",
+            "title": "Acceptance and hand-in",
+            "columns": ["Quest", "Level", "Accepted by", "Handed in to",
+                        "Hand-in zone differs"],
+            "rows": rows,
+        })
+    elif not document.get("refusals"):
+        blocks.append({"kind": "notice",
+                       "text": "No quest id resolved against this host's data pack."})
+    for row in document.get("unresolved") or []:
+        blocks.append({"kind": "notice",
+                       "text": f"Quest {row.get('id')} unresolved: {row.get('error')}"})
+    blocks.append(_footer_block([
+        "Hand-in location comes from the quest's end NPC spawns, not from the "
+        "quest's own zone: a quest granted in one zone can be handed in in "
+        "another.",
+        "wow-leveling's quest_endpoints.py, read as JSON. This page keeps no "
+        "state.",
+        "Data from the WoW Forever polestar data pack. Not affiliated with "
+        "Blizzard Entertainment.",
+    ]))
+    return blocks
+
+
+def drafted_guide(document):
+    """The guide a batch draft produced, read from the folder it wrote."""
+    slug = document.get("character") or "character"
+    summary = document.get("summary") or {}
+    who = " ".join(str(part) for part in
+                   (f"level {summary['level']}" if summary.get("level") else None,
+                    summary.get("race"), summary.get("class"),
+                    f"({summary['faction']})" if summary.get("faction") else None)
+                   if part)
+    blocks = [{
+        "kind": "page",
+        "title": f"Drafted leveling guide — {slug} — Notthott",
+        "heading": "Drafted leveling guide",
+        "subhead": (f"{slug}" + (f" — {who}" if who else "")
+                    + " · drafted ahead of time by wow-leveling's drafter, "
+                      "served read-only"),
+    }]
+    for refusal in document.get("refusals") or []:
+        blocks.append({"kind": "refusal", "code": refusal.get("code"),
+                       "text": refusal.get("text"), "detail": refusal.get("detail")})
+    if document.get("status") != "ok":
+        blocks.append({"kind": "notice", "text":
+                       "No guide is written for a visitor. A draft is a batch "
+                       "job an operator runs; this page only reads the folder "
+                       "it leaves behind."})
+        return blocks + [_drafted_footer()]
+    blocks.append(_drafted_summary(summary))
+    playtest = summary.get("playtest") or {}
+    if playtest.get("fails"):
+        blocks.append({"kind": "notice", "text":
+                       f"playtest --honest reports {playtest['fails']} playable "
+                       "defect(s) in this draft. They are the drafter's output, "
+                       "not a reading error; review every step in game."})
+        for line in playtest.get("lines") or []:
+            blocks.append({"kind": "notice", "text": line})
+    for warning in summary.get("warnings") or []:
+        blocks.append({"kind": "notice", "text": warning})
+    hand = summary.get("hand") or {}
+    if hand.get("rows"):
+        blocks.append({
+            "kind": "section",
+            "title": "On hand, not routed",
+            "columns": ["Held quest", "Level", "Turn in", "Unlocks", "XP", "Where"],
+            "rows": [
+                [_cell(f"{row['name']} ({row['id']})"),
+                 _cell(_num(row.get("level"))),
+                 _cell("yes" if row.get("complete") else "—"),
+                 _cell(f"{row['next']['name']} ({row['next']['id']})"),
+                 _cell(_num(row["next"].get("xp"))),
+                 _cell(row["next"].get("zone") or "—")]
+                for row in hand["rows"]
+            ],
+            "note": ("Quests this character is already holding whose follow-on sits in a "
+                     "zone the draft does not route. One turn-in and one hop each; the "
+                     "drafter never sees them because its input is a done-set."),
+        })
+    guides = document.get("guides") or []
+    if guides:
+        blocks.append({
+            "kind": "section",
+            "title": "Guides in this draft",
+            "columns": ["Guide", "Zone", "Levels", "Quests", "Steps"],
+            "rows": [
+                [_cell(guide.get("id")), _cell(guide.get("zone") or "—"),
+                 _cell(guide.get("levels") or "—"),
+                 _cell(_num(guide.get("quests"))), _cell(_num(guide.get("steps")))]
+                for guide in guides
+            ],
+        })
+        for guide in guides:
+            blocks.append({
+                "kind": "guide",
+                "title": f"{guide.get('id')} — {guide.get('zone') or guide.get('title')}",
+                "text": "\n".join(guide.get("lines") or []),
+            })
+            if guide.get("truncated"):
+                blocks.append({"kind": "notice", "text":
+                               f"{guide.get('id')} is truncated on this page; the "
+                               "file holds more than the page reads."})
+    return blocks + [_drafted_footer()]
+
+
+def _drafted_summary(summary):
+    """The drafter's own verdict, as fields a visitor can check."""
+    rows = []
+
+    def add(label, value):
+        if value not in (None, "", []):
+            rows.append([_cell(label), _cell(str(value))])
+
+    add("Generated", summary.get("generated"))
+    add("State captured", summary.get("captured"))
+    add("State imported", summary.get("lastsynced"))
+    age = summary.get("age_days")
+    if isinstance(age, (int, float)):
+        add("State age at generation",
+            f"{age:g} d, aged from {summary.get('age_source') or 'an unrecorded source'}")
+    add("Quest source", summary.get("quests_source"))
+    completed, known = summary.get("completed"), summary.get("known")
+    if completed is not None:
+        text = f"{completed} completed id(s), {known} known"
+        if summary.get("unknown"):
+            text += f", {summary['unknown']} unknown and dropped"
+        add("Quest gate", text)
+    add("Drafted", f"{summary.get('distinct_quests')} quests in "
+                   f"{summary.get('steps')} steps")
+    playtest = summary.get("playtest") or {}
+    if playtest.get("fails") is not None:
+        verdict = "pass" if playtest.get("ok") else f"{playtest['fails']} fail(s)"
+        add("playtest --honest", f"{verdict} across {playtest.get('guides')} guide(s)")
+    add("Guide hash", summary.get("guide_sha256"))
+    return {"kind": "section", "title": "What this draft is",
+            "columns": ["Field", "Value"], "rows": rows}
+
+
+def _drafted_footer():
+    return {"kind": "footer", "lines": [
+        "Drafted by wow-leveling's char_guide.py, which runs Node and the "
+        "vendored polestar checkout; the site never runs it and never writes a "
+        "guide folder.",
+        "The folder is read-only here: evidence.json and the .guide files, "
+        "bounded and unmodified. plan.md is not served because it repeats these "
+        "numbers and carries the operator's host paths.",
+        "Data from the WoW Forever database and polestar data pack. Not "
+        "affiliated with Blizzard Entertainment.",
+    ]}
+
+
+FACTION_SIDES = {
+    "A": "Alliance",
+    "H": "Horde",
+    "AH": "Alliance and Horde",
+}
+
+# The community drop rows carry the creature's class in `extra`. Fixed order,
+# strongest claim first: an NPC is one of these, never a set of them.
+NPC_CLASSES = (
+    ("boss", "Boss"),
+    ("rare elite", "Rare Elite"),
+    ("rare", "Rare"),
+    ("elite", "Elite"),
+)
+
+QUEST_ROLES = {"start": "Starts", "end": "Ends", "both": "Starts and ends"}
+
+
+def _npc_classification(detail, loot):
+    """The one classification the data proves, or "".
+
+    The KB's `npcs.elite` proves "Elite" and nothing finer. The drop rows carry
+    a more specific class in `extra` (Rare, Rare Elite, Boss), so when the NPC
+    has drops that is the answer. A creature is never called both Elite and
+    Rare: the fixed order picks one claim, the same way on every render.
+    """
+    found = {str(entry.get("extra") or "").strip().lower() for entry in loot or []}
+    for key, label in NPC_CLASSES:
+        if key in found:
+            return label
+    return "Elite" if detail.get("elite") else ""
+
+
+def _npc_facts(npc, detail, level, classification):
+    """Identity and place: only the facts a dataset actually holds."""
+    rows = []
+    for label, value in (
+        ("Level", level),
+        ("Classification", classification),
+        ("Faction", detail.get("faction") or npc.get("faction")),
+        ("Friendly to", FACTION_SIDES.get(detail.get("friendly_to") or "", "")),
+        ("Zone", npc.get("zone") or detail.get("zone")),
+    ):
+        if value:
+            rows.append([_cell(label), _cell(value)])
+    return {"kind": "section", "title": "Place and standing",
+            "columns": ["Fact", "Value"], "rows": rows}
+
+
+def _npc_item_rows(entries, priced=False):
+    """One row per item, linked and quality-coloured like the item page.
+
+    The first cell is the item, because `item_sources` is being read in the
+    other direction. Everything else — the `/item/{id}` link, the quality
+    class, and `percent()` for a chance — is the item page's own shape, so a
+    drop reads the same on both pages.
+    """
+    rows = []
+    for entry in entries:
+        ident = entry.get("item_id")
+        name = entry.get("name") or f"item {ident} (not in this database)"
+        if ident:
+            first = _cell(name, href=f"/item/{ident}", quality=entry.get("quality"),
+                          item_id=ident)
+        else:
+            first = _cell(name)
+        slot = entry.get("slot") or ""
+        item_level = entry.get("item_level")
+        if priced:
+            price = _vendor_price(entry.get("buy_price_copper"))
+            rows.append([first, _cell(item_level or ""), _cell(slot),
+                         _cell(money(price) if price else "price not recorded")])
+        else:
+            rows.append([first, _cell(item_level or ""), _cell(slot),
+                         _cell(percent(entry.get("chance")))])
+    return rows
+
+
+def _npc_quest_rows(entries):
+    rows = []
+    for entry in entries:
+        rows.append([
+            _quest_cell(entry, "quest"),
+            _cell(entry.get("quest_level") or ""),
+            _cell(QUEST_ROLES.get(entry.get("role") or "", "")),
+            _cell(entry.get("zone") or ""),
+        ])
+    return rows
+
+
+def _npc_footer(document):
+    """The read model's age, plus the one join this page has to explain."""
+    block = _footer(document)
+    block["lines"].insert(
+        len(block["lines"]) - 1,
+        "Quest givers are matched by the name the read model records; no "
+        "quest-giver id is stored.",
+    )
+    return block
+
+
+def npc_page(document):
+    """One creature: who it is, what it drops, what it sells, what it asks.
+
+    Every section degrades by naming its absence: an NPC with no loot says so
+    instead of drawing an empty table, and a missing KB row names itself as
+    missing rather than hollowing out the page. The loot and vendor tables are
+    `item_sources` read in reverse — the same rows the item page shows from the
+    other end — and the synthesized `source_id = 0` world drop never appears
+    because `search.npc_items()` refuses it by id.
+    """
+    npc = document["npc"]
+    detail = document.get("detail") or {}
+    loot = document.get("loot") or []
+    vendor = document.get("vendor") or []
+    quests = document.get("quests") or []
+    name = npc["name"]
+    level = level_range(detail.get("min_level"), detail.get("max_level"))
+    classification = _npc_classification(detail, loot)
+    subhead = " · ".join(part for part in (
+        detail.get("title") or "",
+        f"Level {level}" if level else "",
+        classification,
+    ) if part)
+    blocks = [
+        {"kind": "page", "title": f"{name} — Notthott", "heading": name,
+         "subhead": subhead},
+        _search_block(""),
+        _npc_facts(npc, detail, level, classification),
+    ]
+    if not detail:
+        blocks.append({"kind": "notice", "text": (
+            "The knowledge base holds no creature row for this id, so its "
+            "level, classification and title are unknown. The name, zone and "
+            "faction above are the read model's.")})
+    if loot:
+        blocks.append({"kind": "section", "title": f"Drops ({len(loot)})",
+                       "columns": ["Item", "Item level", "Slot", "Chance"],
+                       "rows": _npc_item_rows(loot)})
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No drops recorded for this NPC."})
+    if quests:
+        blocks.append({"kind": "section", "title": f"Quests ({len(quests)})",
+                       "columns": ["Quest", "Level", "Role", "Zone"],
+                       "rows": _npc_quest_rows(quests)})
+        matches = int(document.get("name_matches") or 1)
+        if matches > 1:
+            other = matches - 1
+            blocks.append({"kind": "notice", "text": (
+                f"{other} other NPC{'s' if other != 1 else ''} "
+                f"{'share' if other != 1 else 'shares'} this name, and the read "
+                "model records a quest's giver by name rather than id, so a "
+                "quest listed here may belong to one of them.")})
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No quests are recorded for this NPC."})
+    if vendor:
+        blocks.append({"kind": "section",
+                       "title": f"Vendor stock ({len(vendor)})",
+                       "columns": ["Item", "Item level", "Slot", "Price"],
+                       "rows": _npc_item_rows(vendor, priced=True)})
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No vendor stock is recorded for this NPC."})
+    blocks.append(_npc_footer(document))
+    return blocks
+
+
+def _set_skill_line(item_set):
+    """`Tailoring 300` when the set asks for a profession, else "".
+
+    `required_skill = '0'` is how the table says "no profession", and 541 of
+    the 545 live sets say it. A skill id whose name the KB does not carry is
+    still printed as the id: the row records it, so the page does not drop it.
+    """
+    skill = item_set.get("required_skill")
+    if skill in (None, "", "0"):
+        return ""
+    name = item_set.get("required_skill_name") or f"skill {skill}"
+    rank = item_set.get("required_skill_rank")
+    if rank not in (None, "", "0"):
+        return f"{name} {rank}"
+    return name
+
+
+def _set_piece_rows(pieces):
+    """One row per piece, in the order the set records them.
+
+    A named piece is the item page's own link and quality class. A piece the
+    KB cannot name is printed by id — `unnamed` when `items` holds the row with
+    no name (7,500 live rows do), `not in this database` when it holds none —
+    and neither is linked, because a link promises a page that would 404.
+    """
+    rows = []
+    for piece in pieces:
+        ident = piece.get("id")
+        name = piece.get("name")
+        if name:
+            first = _cell(name, href=f"/item/{ident}",
+                          quality=piece.get("quality"), item_id=ident)
+        elif piece.get("row"):
+            first = _cell(f"item {ident} (unnamed in this database)")
+        else:
+            first = _cell(f"item {ident} (not in this database)")
+        rows.append([first, _cell(piece.get("item_level") or ""),
+                     _cell(piece.get("slot") or "")])
+    return rows
+
+
+def _set_bonus_rows(bonuses):
+    """The threshold rows, as the set records them.
+
+    `spell_row` is False when `db2_spells` has no row for the spell and None
+    when the KB has no spell table at all; only the first is a fact about the
+    spell, so only the first is printed per row.
+    """
+    rows = []
+    for bonus in bonuses:
+        name = bonus.get("spell_name") or f"spell {bonus['spell_id']}"
+        if bonus.get("spell_row") is False:
+            name += " (no spell row in this database)"
+        rows.append([_cell(f"{bonus['threshold']} pieces"), _cell(name),
+                     _cell(bonus.get("spell_id") or "")])
+    return rows
+
+
+def _set_footer(document):
+    block = _footer(document)
+    block["lines"].insert(
+        len(block["lines"]) - 1,
+        "Pieces and thresholds are the set's own rows; no bonus is computed.",
+    )
+    return block
+
+
+def set_page(document):
+    """One item set: its pieces and the threshold rows that name its bonuses.
+
+    Every section degrades by naming its absence: a set with no pieces or no
+    threshold rows says so instead of drawing an empty table, and a piece or a
+    spell the KB cannot name is printed as unknown rather than dropped. Only
+    rows in `db2_item_set_spells` are printed — nothing here derives a bonus,
+    and a set with one threshold at 2 does not get a 4 for appearing full.
+    """
+    item_set = document["set"]
+    pieces = document.get("pieces") or []
+    bonuses = document.get("bonuses") or []
+    name = item_set["name"]
+    skill = _set_skill_line(item_set)
+    subhead = " · ".join(part for part in (f"Item set {item_set['set_id']}", skill)
+                         if part)
+    blocks = [
+        {"kind": "page", "title": f"{name} — Notthott", "heading": name,
+         "subhead": subhead},
+        _search_block(""),
+    ]
+    if document.get("pieces_status") == "unreadable":
+        blocks.append({"kind": "notice", "text": (
+            "The piece list stored for this set is not a readable JSON array, "
+            "so its pieces cannot be shown. The thresholds below are the rows "
+            "the set records.")})
+    elif pieces:
+        blocks.append({"kind": "section", "title": f"Pieces ({len(pieces)})",
+                       "columns": ["Item", "Item level", "Slot"],
+                       "rows": _set_piece_rows(pieces)})
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "This set records no pieces."})
+    if bonuses:
+        blocks.append({"kind": "section", "title": f"Set bonuses ({len(bonuses)})",
+                       "columns": ["Pieces worn", "Spell", "Spell id"],
+                       "rows": _set_bonus_rows(bonuses)})
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No set bonus is recorded for this set."})
+    if any(bonus.get("spell_row") is None for bonus in bonuses):
+        blocks.append({"kind": "notice", "text": (
+            "The knowledge base has no spell table, so whether these bonuses "
+            "have spell rows is unverified.")})
+    blocks.append(_set_footer(document))
+    return blocks
+
+
+def _spell_recorded(value):
+    """A text column as the row records it, or None for the table's zero/empty.
+
+    `db2_spells` stores every number as text and uses `0` or `''` for "the
+    table says nothing"; both print as absent. Nothing here derives a value the
+    row does not carry.
+    """
+    text = "" if value is None else str(value).strip()
+    if text in ("", "0"):
+        return None
+    return text
+
+
+def _ms(value):
+    """A millisecond column with its unit; the row's number is not reinterpreted.
+
+    A positive whole number of seconds prints as seconds (`6000` -> `6 s`) and
+    everything else keeps the row's own figure (`-1` stays `-1 ms`).
+    """
+    text = _spell_recorded(value)
+    if text is None:
+        return ""
+    try:
+        milliseconds = int(text)
+    except ValueError:
+        return f"{text} ms"
+    if milliseconds > 0 and milliseconds % 1000 == 0:
+        return f"{milliseconds // 1000} s"
+    return f"{milliseconds} ms"
+
+
+def _spell_facts(spell):
+    """The spell's own row, one fact per line, each only when it carries one."""
+    rows = []
+    rank = _spell_recorded(spell.get("subtext"))
+    if rank:
+        rows.append([_cell("Rank"), _cell(rank)])
+    band = level_range(_spell_recorded(spell.get("base_level")),
+                       _spell_recorded(spell.get("max_level")))
+    if band:
+        rows.append([_cell("Level band"), _cell(band)])
+    for label, key in (("Duration", "duration_ms"), ("Cooldown", "cooldown_ms")):
+        value = _ms(spell.get(key))
+        if value:
+            rows.append([_cell(label), _cell(value)])
+    category = _spell_recorded(spell.get("category_name"))
+    category_id = _spell_recorded(spell.get("category_id"))
+    if not category and category_id:
+        category = f"category {category_id}"
+    if category:
+        rows.append([_cell("Category"), _cell(category)])
+    for label, key in (("Dispel type", "dispel"), ("Mechanic", "mechanic")):
+        value = _spell_recorded(spell.get(key))
+        if value:
+            rows.append([_cell(label), _cell(value)])
+    if not rows:
+        return {"kind": "notice", "text": (
+            "This spell's row records no rank, level band, duration, cooldown, "
+            "category, dispel type or mechanic.")}
+    return {"kind": "section", "title": "Recorded facts",
+            "columns": ["Fact", "Value"], "rows": rows}
+
+
+def _spell_effect_table(effects):
+    """The effect rows, with the item cell only where an effect names one.
+
+    `effect_item_id = '0'` is the table's "no item"; a named item joins the
+    `items` row the page links, and an id the KB cannot name still prints — by
+    id — because dropping it would read as an effect that does not exist. The
+    radius column appears only when the table carries one, which it does not in
+    this build.
+    """
+    has_radius = any(_spell_recorded(effect.get("radius")) for effect in effects)
+    columns = ["Effect", "Effect type", "Base points"]
+    if has_radius:
+        columns.append("Radius")
+    columns.append("Item")
+    rows = []
+    for effect in effects:
+        cells = [
+            _cell(effect.get("effect_index")),
+            _cell(effect.get("effect_type")),
+            _cell(effect.get("base_points") or ""),
+        ]
+        if has_radius:
+            cells.append(_cell(_spell_recorded(effect.get("radius")) or ""))
+        item = effect.get("item")
+        if not item:
+            cells.append(_cell(""))
+        elif item.get("name"):
+            cells.append(_cell(item["name"], href=f"/item/{item['id']}",
+                               quality=item.get("quality"), item_id=item["id"]))
+        elif effect.get("item_row"):
+            cells.append(_cell(f"item {item['id']} (unnamed in this database)"))
+        else:
+            cells.append(_cell(f"item {item['id']} (not in this database)"))
+        rows.append(cells)
+    return columns, rows
+
+
+def _spell_grant_rows(grants):
+    """The item-set thresholds that name this spell, in threshold order."""
+    rows = []
+    for grant in grants:
+        set_id = grant.get("set_id")
+        name = grant.get("set_name")
+        if name:
+            first = _cell(name, href=f"/set/{set_id}")
+        else:
+            first = _cell(f"set {set_id} (no set row in this database)")
+        rows.append([first, _cell(f"{grant.get('threshold')} pieces")])
+    return rows
+
+
+def _spell_footer(document):
+    block = _footer(document)
+    block["lines"].insert(
+        len(block["lines"]) - 1,
+        "Effects and grants are the rows the database records; no damage is "
+        "computed.",
+    )
+    return block
+
+
+def spell_page(document):
+    """One spell: what it does, the effects it records and the sets that name it.
+
+    Every section degrades by naming its absence: a spell with no effects or no
+    granting set says so instead of drawing an empty table, and an effect whose
+    item the KB cannot name is printed by id. Nothing here turns an effect
+    coefficient into damage, and the rank is the row's own `subtext` — never a
+    number derived from the effects.
+    """
+    spell = document["spell"]
+    effects = document.get("effects") or []
+    grants = document.get("grants")
+    name = spell["name"]
+    rank = _spell_recorded(spell.get("subtext"))
+    subhead = " · ".join(part for part in (f"Spell {spell['spell_id']}", rank)
+                         if part)
+    blocks = [
+        {"kind": "page", "title": f"{name} — Notthott", "heading": name,
+         "subhead": subhead},
+        _search_block(""),
+    ]
+    description = (spell.get("description") or "").strip()
+    if description:
+        blocks.append({"kind": "prose", "title": "What it does",
+                       "text": description})
+    blocks.append(_spell_facts(spell))
+    if effects:
+        columns, rows = _spell_effect_table(effects)
+        blocks.append({"kind": "section", "title": f"Effects ({len(effects)})",
+                       "columns": columns, "rows": rows})
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "This spell records no effects in this database."})
+    if grants is None:
+        blocks.append({"kind": "notice", "text": (
+            "The knowledge base has no item-set table, so whether an item set "
+            "grants this spell is unverified.")})
+    elif grants:
+        blocks.append({"kind": "section",
+                       "title": f"Granted by item sets ({len(grants)})",
+                       "columns": ["Item set", "Pieces worn"],
+                       "rows": _spell_grant_rows(grants)})
+    else:
+        blocks.append({"kind": "notice", "text": (
+            "No item set in this database names this spell as a bonus.")})
+    blocks.append(_spell_footer(document))
+    return blocks
+
+
+TIMELINE_MONTHS = ("January", "February", "March", "April", "May", "June", "July",
+                   "August", "September", "October", "November", "December")
+# What a table's rows are called in a sentence, and how one row is named. The
+# page's sentences are templates over the ledger's counts: `40 items renamed` is
+# arithmetic, and the noun it is arithmetic over lives here, once.
+TIMELINE_TABLES = {
+    "Item": {"noun": "Item rows", "row": "item", "route": "/item/{id}"},
+    "ItemSparse": {"noun": "items", "row": "item", "route": "/item/{id}"},
+    "QuestXP": {"noun": "quest XP rows", "row": "QuestXP row", "route": None},
+    "SpellEffect": {"noun": "spell effects", "row": "SpellEffect row", "route": None},
+    "SpellName": {"noun": "spells", "row": "spell", "route": None},
+    "SpellReagents": {"noun": "reagent rows", "row": "SpellReagents row", "route": None},
+}
+TIMELINE_LEDE_PARTS = 5
+TIMELINE_NODE_MARKS = ("measured here", "reported by", "no data")
+
+
+def _timeline_date(iso):
+    """`2026-12-04` -> `4 December 2026`, from the string the export wrote.
+
+    No `datetime`, no locale, no clock: the month names are a fixed tuple so the
+    same ledger prints the same sentence on every host.
+    """
+    if not iso:
+        return None
+    try:
+        year, month, day = str(iso).split("-")
+        return f"{int(day)} {TIMELINE_MONTHS[int(month) - 1]} {int(year)}"
+    except (ValueError, IndexError):
+        return str(iso)
+
+
+def _timeline_when(kind, version, build_id, stamp):
+    bits = [kind]
+    if version:
+        bits.append(version)
+    bits.append(f"build {build_id}" if build_id else "no client build")
+    bits.append(f"export fetched {_timeline_date(stamp)}" if stamp
+                else "export carries no date")
+    return " · ".join(bits)
+
+
+def _timeline_lede(tables, baseline, diff_from):
+    """The one-line event summary, a fixed vocabulary over the diff's counts."""
+    if baseline:
+        return ("Baseline: the first export this tree holds. Nothing here is a "
+                "change — it is the state the next diff is measured from.")
+    buckets = {"renamed": [], "changed": [], "added": [], "removed": []}
+    for table in tables:
+        facts = TIMELINE_TABLES.get(table["table"], {"noun": table["table"]})
+        noun = facts["noun"]
+        counts = table["counts"]
+        renamed = int(table.get("renamed") or 0)
+        if renamed:
+            buckets["renamed"].append(f"{renamed:,} {noun} renamed")
+        changed = counts["changed"] - renamed
+        if changed:
+            buckets["changed"].append(f"{changed:,} {noun} changed")
+        if counts["added"]:
+            buckets["added"].append(f"{counts['added']:,} {noun} added")
+        if counts["removed"]:
+            buckets["removed"].append(f"{counts['removed']:,} {noun} removed")
+    parts = [part for kind in ("renamed", "changed", "added", "removed")
+             for part in buckets[kind]]
+    if not parts:
+        return ("No row in the compared tables moved between "
+                f"{diff_from} and this build.")
+    more = len(parts) - TIMELINE_LEDE_PARTS
+    if more > 0:
+        parts = parts[:TIMELINE_LEDE_PARTS] + [f"plus {more} more count(s) below"]
+    return "; ".join(parts) + "."
+
+
+def _timeline_cap_line(table, diff_from, build):
+    """How many rows of each kind are drawn, out of how many, against which cap."""
+    cap = (table.get("cap") or {}).get("per_kind", 0)
+    bits = []
+    for kind in ("changed", "removed", "added"):
+        total = table["counts"][kind]
+        if not total:
+            continue
+        shown = table["listed"].get(kind, 0)
+        bits.append(f"{total:,} {kind}" if shown == total
+                    else f"{shown} of {total:,} {kind}")
+    if not bits:
+        return (f"No row in {table['table']} differs between {diff_from} and "
+                f"{build}; that is a result, not a missing comparison.")
+    line = "row diff: " + ", ".join(bits)
+    if any(table["listed"].get(kind, 0) < table["counts"][kind]
+           for kind in ("changed", "removed", "added")):
+        line += f" (the cap is {cap} rows per kind per table)"
+    return line + "."
+
+
+def _timeline_row(table_name, row, build, diff_from):
+    """One listed change as the page draws it: a line, and its own card."""
+    facts = TIMELINE_TABLES.get(table_name, {"row": table_name, "route": None})
+    href = facts["route"].format(id=row["id"]) if facts.get("route") else None
+    entry = {
+        "kind": row["kind"],
+        "id": row["id"],
+        "what": f"{facts['row']} {row['id']}",
+        "href": href,
+        "table": table_name,
+        "build": build,
+        "diff_from": diff_from,
+        "label": row.get("label") or "",
+        "source": f"{table_name}, build {build}",
+    }
+    if row["kind"] == "changed":
+        columns = row.get("columns") or []
+        delta = row.get("delta") or {}
+        entry["columns"] = [{"column": column,
+                             "before": (delta.get(column) or ["", ""])[0],
+                             "after": (delta.get(column) or ["", ""])[1]}
+                            for column in columns]
+        entry["columns_moved"] = int(row.get("columns_moved") or len(columns))
+        if columns == ["Display_lang"]:
+            entry["before"], entry["after"] = delta["Display_lang"][0], delta["Display_lang"][1]
+            entry["rename"] = True
+            entry["summary"] = f"renamed: {delta['Display_lang'][0]} → {delta['Display_lang'][1]}"
+            entry["title"] = f"{entry['what']} · renamed"
+        else:
+            first = columns[0] if columns else None
+            before, after = (delta.get(first) or ["", ""])[:2] if first else ("", "")
+            entry["before"], entry["after"] = before, after
+            extra = len(columns) - 1
+            entry["summary"] = (f"{first}: {before} → {after}"
+                               + (f" (+{extra} more column{'s' if extra != 1 else ''})"
+                                  if extra > 0 else ""))
+            entry["title"] = f"{entry['what']} · {entry['columns_moved']} column(s) changed"
+    elif row["kind"] == "added":
+        entry["summary"] = f"added in this build: {row.get('label') or entry['what']}"
+        entry["title"] = f"{entry['what']} · added"
+    else:
+        entry["summary"] = f"removed in this build: {row.get('label') or entry['what']}"
+        entry["title"] = f"{entry['what']} · removed"
+    return entry
+
+
+def _timeline_groups(ledger):
+    build, diff_from = ledger["build"], ledger.get("diff_from")
+    groups = []
+    for table in ledger["tables"]:
+        groups.append({
+            "table": table["table"],
+            "cap_line": _timeline_cap_line(table, diff_from, build),
+            "columns_added": table.get("columns_added") or [],
+            "columns_removed": table.get("columns_removed") or [],
+            "rows": [_timeline_row(table["table"], row, build, diff_from)
+                     for row in table["rows"]],
+        })
+    return groups
+
+
+def _timeline_build_node(ledger, latest):
+    version = ledger.get("version") or ledger["build"]
+    node = {
+        "id": "build-" + ledger["build"].replace(".", "-"),
+        "kind": "patch",
+        "version": version,
+        "build": ledger["build"],
+        "build_id": str(ledger.get("build_id") or ""),
+        "stamp": _timeline_date(ledger.get("stamp")),
+        "stamp_iso": ledger.get("stamp"),
+        "when": _timeline_when("patch", version, str(ledger.get("build_id") or ""),
+                               ledger.get("stamp")),
+        "headline": version,
+        "tagline": "newest build this tree can read" if ledger is latest else "",
+        "lede": _timeline_lede(ledger.get("tables") or [], ledger.get("baseline"),
+                               ledger.get("diff_from")),
+        "baseline": bool(ledger.get("baseline")),
+        "diff_from": ledger.get("diff_from"),
+        "aggregates": [{"table": table["table"],
+                        "added": table["counts"]["added"],
+                        "removed": table["counts"]["removed"],
+                        "changed": table["counts"]["changed"]}
+                       for table in ledger.get("tables") or []],
+        "groups": _timeline_groups(ledger) if ledger.get("tables") else [],
+        "notes": ledger.get("notes") or [],
+        "href": None,
+    }
+    return node
+
+
+def _timeline_hotfix_node(node):
+    changes = node.get("changes") or []
+    label = node.get("title") or (f"{len(changes)} server-side change"
+                                 + ("s" if len(changes) != 1 else ""))
+    when = _timeline_when("hotfix", "", node.get("build") or "", node.get("stamp"))
+    return {
+        "id": "hotfix-" + str(node.get("id")),
+        "kind": "hotfix",
+        "version": "",
+        "build": node.get("build") or "",
+        "build_id": "",
+        "stamp": _timeline_date(node.get("stamp")),
+        "stamp_iso": node.get("stamp"),
+        "when": when,
+        "headline": label,
+        "tagline": "server override, no client build",
+        "lede": " ".join(node.get("notes") or []) or
+                ("The server overrode its own shipped table; the client build "
+                 "did not move."),
+        "baseline": False,
+        "diff_from": None,
+        "aggregates": [],
+        "groups": [],
+        "notes": node.get("notes") or [],
+        "changes": changes,
+        "source": node.get("source"),
+        "href": None,
+    }
+
+
+def _timeline_prehistory_node(node):
+    mark = node.get("mark") or "no data"
+    return {
+        "id": "pre-" + str(node.get("id")),
+        "kind": "prehistory",
+        "version": node.get("version") or "",
+        "build": node.get("build") or "",
+        "build_id": "",
+        "stamp": _timeline_date(node.get("date")),
+        "stamp_iso": node.get("date"),
+        "when": " · ".join(bit for bit in ("before the first export",
+                                           _timeline_date(node.get("date")),
+                                           node.get("version") or "") if bit),
+        "headline": node.get("label") or node.get("version") or "unrecorded build",
+        "tagline": "",
+        "lede": node.get("text") or "",
+        "mark": mark,
+        "reason": node.get("reason") or "",
+        "measured": node.get("measured") or "",
+        "source": node.get("source") or "",
+        "baseline": False,
+        "diff_from": None,
+        "aggregates": [],
+        "groups": [],
+        "notes": [],
+        "href": node.get("href"),
+    }
+
+
+# The design this page took, credited where the attribution ledger says it is
+# credited: the timeline's own footer. No script, no external asset — a link.
+TIMELINE_CREDITS = (
+    ("Timeline design after the StarCraft II balance timeline ", "https://p.migdal.pl/sc2-balance-timeline/"),
+    ("its scroll source ", "https://github.com/stared/sc2-balance-timeline"),
+    ("Dota 2 patch tracker ", "https://dota2protracker.com"),
+    ("Baldur's Gate 3 patch timeline ", "https://gamewatcher.com/baldurs-gate-3-patch-notes-timeline"),
+    ("Project 1999 patch history ", "http://wiki.project1999.com/Patch_history"),
+    ("Scrollama ", "https://github.com/russellsamora/scrollama"),
+    ("The Pudding ", "https://pudding.cool"),
+)
+
+
+def _timeline_footer(document):
+    lines = ["Ledgers are computed from per-build client exports; each ledger's "
+             "source names its URL and the sha256 of every table it read."]
+    for text, href in TIMELINE_CREDITS:
+        lines.append({"text": text.strip(), "href": href})
+    return _footer_block(lines)
+
+
+def timeline_page(document):
+    """The patch timeline: builds, hotfixes and pre-history on one spine.
+
+    The document is `wow-timeline`'s committed dataset. This function only maps
+    it: which node sits where, what a node's sentence says, and which row of a
+    diff links to a page. The renderer draws it, and the enhancement script may
+    dim and reveal — never add a row.
+    """
+    builds = list(document.get("builds") or [])
+    hotfixes = (document.get("hotfixes") or {}).get("nodes") or []
+    hotfix_note = (document.get("hotfixes") or {}).get("note") or ""
+    prehistory = list(document.get("prehistory") or [])
+
+    nodes = [_timeline_prehistory_node(node) for node in prehistory]
+    latest = builds[-1] if builds else None
+    placed = set()
+    for ledger in builds:
+        nodes.append(_timeline_build_node(ledger, latest))
+        for node in hotfixes:
+            if node.get("build") == ledger["build"]:
+                nodes.append(_timeline_hotfix_node(node))
+                placed.add(str(node.get("id")))
+    if not builds:
+        for node in hotfixes:
+            nodes.append(_timeline_hotfix_node(node))
+            placed.add(str(node.get("id")))
+    for node in hotfixes:
+        if str(node.get("id")) not in placed:
+            nodes.append(_timeline_hotfix_node(node))
+
+    readout = {"version": latest.get("version") if latest else "",
+               "build": str(latest.get("build_id") or "") if latest else "",
+               "stamp": _timeline_date(latest.get("stamp")) if latest else ""}
+    blocks = [{
+        "kind": "page",
+        "title": "Patch timeline — Notthott",
+        "heading": "Patch timeline",
+        "subhead": ("Every client build this tree holds a ledger for, what moved "
+                    "between it and the one before it, and what the server "
+                    "overrode afterwards. No sentence here was written by a model; "
+                    "each is a template over the diff's own counts."),
+        "scripts": ["/static/timeline.js"],
+    }, {
+        "kind": "timeline",
+        "nodes": nodes,
+        "readout": readout,
+        "hotfix_note": hotfix_note,
+        "hotfix_snapshots": int((document.get("hotfixes") or {}).get("snapshots") or 0),
+        "prehistory_note": ("No node before the first export is recorded yet."
+                            if not prehistory else ""),
+        "empty": "" if nodes else ("No ledger is committed yet, so there is nothing "
+                                   "on the spine. The module builds one from two "
+                                   "exports; until then this page is empty on purpose."),
+    }, _timeline_footer(document)]
+    return blocks
+
+
+SCHEMAS = {
+    "search-results": search_results,
+    "item-page": item_page,
+    "item-tooltip": item_tooltip,
+    "quest-page": quest_page,
+    "npc-page": npc_page,
+    "set-page": set_page,
+    "spell-page": spell_page,
+    "character-page": character_page,
+    "dump-plan": dump_plan,
+    "leveling-plan": leveling_plan,
+    "quest-endpoints": quest_endpoints,
+    "drafted-guide": drafted_guide,
+    "wow-auction-plan/1": auction_plan_page,
+    "wow-auction-report/1": auction_report_page,
+    "wow-auction-flips/1": auction_flips_page,
+    "wow-auction-flip-scan/1": auction_flip_scan_page,
+    "wow-auction-vendor-watch/1": auction_vendor_watch_page,
+    "wow-auction-professions/1": auction_professions_page,
+    "ask-menu": ask_menu,
+    "chat-page": chat_page,
+    "addon-install": addon_install,
+    "thanks-page": thanks_page,
+    "about-page": about_page,
+    "timeline-page": timeline_page,
+    "not-found": not_found,
+    "unavailable": unavailable,
+}
+
+
+def blocks(schema_id, document):
+    """Map a document to blocks; an unknown schema id is an error, not a dump."""
+    handler = SCHEMAS.get(schema_id)
+    if handler is None:
+        _unknown_schema(schema_id)
+    return handler(document)

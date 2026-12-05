@@ -1,0 +1,534 @@
+/* Layout only. The house look — colour, type, density and every component —
+   is theme-2006.css, which loads after this file. Nothing here sets a palette:
+   a value either comes from a custom property or is geometry.
+
+   The /about composition lives here because it is a page frame, not a block
+   the renderer emits more than once. */
+
+main.page {
+  max-width: var(--page);
+  margin: 0 auto;
+  padding: 18px 16px 48px;
+}
+
+/* ---------------------------------------------------------------- about */
+
+/* A bust on the left, the operator's words on the right, on the same cream the
+   rest of the site is printed on. The portrait fades into that paper — no
+   frame, no caption, nothing announcing where the picture came from. */
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+  gap: 52px;
+  align-items: start;
+  margin: 0 -16px;
+  padding: 40px 28px 56px;
+  background: #fff;
+  color: #1f1c18;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.about--text-only { display: block; max-width: 640px; }
+
+.about a { color: var(--link); }
+.about a:hover, .about a:focus-visible { color: var(--link-hover); }
+
+.about__left, .about__copy { min-width: 0; }
+
+.about__figure {
+  margin: 0;
+  text-align: center;
+}
+
+/* The crop already carries a transparent tail; the mask has to reach zero
+   before the art's own edge or the chest ends in a hard line. */
+.about__art {
+  max-width: 380px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+.about__render {
+  display: block;
+  width: 100%;
+  height: auto;
+  -webkit-mask-image: linear-gradient(to bottom, #000 42%, rgba(0, 0, 0, 0.55) 60%, rgba(0, 0, 0, 0.2) 72%, transparent 82%);
+  mask-image: linear-gradient(to bottom, #000 42%, rgba(0, 0, 0, 0.55) 60%, rgba(0, 0, 0, 0.2) 72%, transparent 82%);
+}
+
+.about__plate {
+  margin-top: -6px;
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: #1f1c18;
+}
+
+.about__plate span {
+  display: block;
+  margin-top: 2px;
+  font-family: Verdana, "Segoe UI", Arial, sans-serif;
+  font-weight: 400;
+  font-size: 10.5px;
+  line-height: 1.9;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.about__kicker {
+  margin: 6px 0 16px;
+  font-family: Verdana, "Segoe UI", Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.about__headline {
+  margin: 0 0 22px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.7rem, 3.6vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: #1f1c18;
+}
+
+.about__prose p {
+  margin: 0 0 18px;
+  max-width: 56ch;
+  color: #2b2721;
+}
+
+.about__sig {
+  margin: 24px 0 0;
+  font-family: Verdana, "Segoe UI", Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #6b6154;
+}
+
+@media (max-width: 900px) {
+  .about {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    margin: 0 -12px;
+    padding: 26px 20px 40px;
+  }
+  .about__art { max-width: 300px; }
+}
+
+@media (max-width: 560px) {
+  .about__headline { font-size: 1.7rem; }
+  .about__art { max-width: 260px; }
+}
+
+/* --------------------------------------------------------------- credits */
+
+/* One section of the ledger: a name, the debt under it, and where that debt
+   shows. A definition list, so the name and its two lines stay one row when the
+   column is narrow and stay in the ledger's order at any width. */
+section.credits {
+  margin: 0 0 34px;
+  max-width: 78ch;
+}
+
+section.credits h2 {
+  margin: 0 0 6px;
+}
+
+.credits__intro {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.credits__list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.credits__list dt {
+  margin: 0;
+  padding: 12px 0 0;
+  font-weight: 700;
+}
+
+.credits__list dt a {
+  color: var(--link);
+}
+
+.credits__list dt a:hover,
+.credits__list dt a:focus-visible {
+  color: var(--link-hover);
+}
+
+.credits__list dd {
+  margin: 4px 0 0;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.credits__note,
+.credits__where {
+  display: block;
+  /* A licence terms cell can end in a repository path, and a path is one
+     unbreakable token. Without this the row pushes the page wider than the
+     phone it is read on instead of wrapping inside the column. */
+  overflow-wrap: anywhere;
+}
+
+.credits__note {
+  color: var(--ink);
+}
+
+.credits__where {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+/* The patch timeline (/timeline).
+
+   Scoped to `.timeline` and `.timeline__*` only: the theme's own class names
+   (`.card`, `.row`, `.prose`) are not touched, so the page cannot repaint a
+   component it does not own. Layout lives here; the palette is the theme's.
+
+   The default state is the readable one: `--near` is 1, so a browser that never
+   runs `timeline.js` shows every node at full contrast, and the hover cards are
+   `:hover`/`:focus-within` rules, not script. The script only lowers `--near`
+   on nodes that are far from the middle of the frame. */
+
+.timeline__bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin: 0 0 16px;
+  padding: 6px 10px;
+  background: var(--band);
+  border: 1px solid var(--rule);
+}
+
+.timeline__readout {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.timeline__readout b {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.timeline__readout-note {
+  margin: 0 0 0 auto;
+  font-size: 11px;
+  color: var(--muted);
+  max-width: 52ch;
+}
+
+.timeline__spine {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline__node {
+  --near: 1;
+  position: relative;
+  margin: 0;
+  padding: 10px 0 18px 26px;
+  border-left: 1px solid var(--hair);
+  opacity: calc(0.55 + 0.45 * var(--near));
+}
+
+.timeline__node > .timeline__mark {
+  position: absolute;
+  left: -5px;
+  top: 16px;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.timeline__node--hotfix {
+  border-left-style: dashed;
+}
+
+.timeline__node--hotfix > .timeline__mark {
+  width: 8px;
+  height: 8px;
+  left: -4px;
+  transform: rotate(45deg);
+  border-radius: 0;
+}
+
+.timeline__node--prehistory > .timeline__mark {
+  background: var(--band);
+  border-style: dotted;
+}
+
+.timeline__node--on > .timeline__mark {
+  background: var(--gold);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(138, 90, 43, 0.16);
+}
+
+.timeline__when {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.timeline__headline {
+  margin: 2px 0 2px;
+  font-size: 22px;
+  color: var(--gold);
+}
+
+.timeline__headline small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+.timeline__node--hotfix .timeline__headline,
+.timeline__node--prehistory .timeline__headline {
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.timeline__lede {
+  margin: 4px 0 10px;
+  max-width: 62ch;
+}
+
+.timeline__reason,
+.timeline__note {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.timeline__mark-tag {
+  margin: 2px 0 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gold);
+}
+
+.timeline__table {
+  border-collapse: collapse;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 0 8px;
+}
+
+.timeline__table caption {
+  text-align: left;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 0 0 3px;
+}
+
+.timeline__table th,
+.timeline__table td {
+  text-align: left;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 12px;
+  vertical-align: top;
+}
+
+.timeline__table th {
+  background: var(--band);
+  border-bottom: 1px solid var(--rule);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.timeline__num {
+  text-align: right;
+  font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  white-space: nowrap;
+}
+
+.timeline__group {
+  margin: 12px 0 0;
+  max-width: 720px;
+}
+
+.timeline__group-title {
+  margin: 0 0 2px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.timeline__cap,
+.timeline__columns {
+  margin: 0 0 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.timeline__rows {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--hair);
+}
+
+.timeline__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 12px;
+}
+
+.timeline__row:hover,
+.timeline__row:focus-within {
+  background: var(--panel);
+}
+
+.timeline__row-id {
+  font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.timeline__row--added .timeline__row-change {
+  color: var(--good);
+}
+
+.timeline__row--removed .timeline__row-change {
+  color: var(--bad);
+}
+
+.timeline__before {
+  color: var(--bad);
+  text-decoration: line-through;
+}
+
+.timeline__after {
+  color: var(--good);
+}
+
+.timeline__arrow {
+  color: var(--muted);
+}
+
+.timeline__card {
+  position: absolute;
+  left: 8px;
+  top: calc(100% - 1px);
+  z-index: 8;
+  width: 360px;
+  padding: 8px 10px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.12s linear;
+}
+
+.timeline__row:hover > .timeline__card,
+.timeline__row:focus-within > .timeline__card {
+  visibility: visible;
+  opacity: 1;
+}
+
+.timeline__card h4 {
+  margin: 0 0 5px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.timeline__card-table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0;
+}
+
+.timeline__card-table th,
+.timeline__card-table td {
+  text-align: left;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 11px;
+  vertical-align: top;
+}
+
+.timeline__card-table th {
+  width: 38%;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.timeline__card-more {
+  margin: 6px 0 0;
+  font-size: 11px;
+}
+
+.timeline__hotfix-rows {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+.timeline__empty {
+  padding: 14px 0;
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .timeline__readout-note {
+    margin-left: 0;
+  }
+
+  .timeline__node {
+    padding-left: 18px;
+  }
+
+  .timeline__row {
+    grid-template-columns: 1fr;
+  }
+
+  .timeline__card {
+    left: 0;
+    width: min(320px, 86vw);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline__node {
+    opacity: 1;
+  }
+
+  .timeline__card {
+    transition: none;
+  }
+}

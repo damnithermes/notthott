@@ -1,0 +1,124 @@
+{
+ "captured_at_et": "2026-12-02T15:54:54-05:00",
+ "gear": {
+  "shirt": {
+   "name": "Thug Shirt",
+   "quality": 1,
+   "id": 2105,
+   "subType": "Miscellaneous"
+  },
+  "leg": {
+   "name": "Thug Pants",
+   "quality": 0,
+   "id": 120,
+   "subType": "Cloth",
+   "stats": {
+    "Armor": 2
+   }
+  },
+  "foot": {
+   "name": "Thug Boots",
+   "quality": 1,
+   "id": 121,
+   "subType": "Cloth",
+   "stats": {
+    "Armor": 2
+   }
+  },
+  "weapon": {
+   "name": "Worn Dagger",
+   "quality": 1,
+   "id": 2092,
+   "subType": "Daggers",
+   "stats": {
+    "damage per second": 0.9
+   }
+  },
+  "ranged": {
+   "name": "Small Throwing Knife",
+   "quality": 1,
+   "id": 2947,
+   "subType": "Thrown",
+   "stats": {
+    "damage per second": 1
+   }
+  }
+ },
+ "identity": {
+  "class": "Rogue",
+  "faction": "Horde",
+  "guild": null,
+  "isOutdated": false,
+  "lastUpdated": "2026-12-02T20:54:54Z",
+  "level": 1,
+  "name": "Elan Sleazebagano",
+  "givenName": "Elan",
+  "surname": "Sleazebagano",
+  "nameComplete": true,
+  "race": "Undead",
+  "region": "us",
+  "ruleset": "Normal",
+  "slug": "elan-sleazebagano",
+  "specsByPoints": [
+   {
+    "name": "Assassination",
+    "points": 0
+   },
+   {
+    "name": "Combat",
+    "points": 0
+   },
+   {
+    "name": "Subtlety",
+    "points": 0
+   }
+  ]
+ },
+ "professions": {
+  "Daggers": {
+   "skillID": 173,
+   "rank": 1,
+   "maxRank": 5,
+   "group": "weapon"
+  },
+  "Thrown": {
+   "skillID": 176,
+   "rank": 1,
+   "maxRank": 5,
+   "group": "weapon"
+  },
+  "Unarmed": {
+   "skillID": 162,
+   "rank": 1,
+   "maxRank": 5,
+   "group": "weapon"
+  },
+  "Defense": {
+   "skillID": 95,
+   "rank": 1,
+   "maxRank": 5,
+   "group": "weapon"
+  }
+ },
+ "source": "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/elan-sleazebagano",
+ "specs": [
+  {
+   "blizzardActiveFlag": true,
+   "name": "Assassination",
+   "points": 0,
+   "talents": []
+  },
+  {
+   "blizzardActiveFlag": true,
+   "name": "Combat",
+   "points": 0,
+   "talents": []
+  },
+  {
+   "blizzardActiveFlag": true,
+   "name": "Subtlety",
+   "points": 0,
+   "talents": []
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+.env
+.env.*
+__pycache__/
+*.pyc
+.DS_Store
+
+# The addon fork is tracked here as ordinary files (no submodule, no gitlink),
+# so a new addon file must be visible to `git status`. Build output stays out.
+# (Rules for the fork itself live in its own .gitignore.)

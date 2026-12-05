@@ -1,0 +1,421 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+# One run per branch, newest wins. Without this a push and its pull_request
+# event each queue a full pipeline (three jobs), so one PR holds two runs and a
+# superseded commit keeps a worker busy for six minutes on code that moved on.
+# Self-hosted runners are serial: the queue, not the workers, becomes the limit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pipeline:
+    # Linux only. The product is a website served from one Linux host and
+    # nothing here builds an OS artifact, so a three-OS matrix promised support
+    # with no consumer (#27). Portability to Windows or macOS is unsupported.
+    name: pipeline
+    # Self-hosted: GitHub-hosted minutes on this private repo are exhausted and
+    # every job died at 2s on the billing notice. A self-hosted runner spends no
+    # included minutes. The labels are the runner's own; `notthott` keeps this
+    # repo's jobs off any future shared runner on the same host.
+    runs-on: [self-hosted, linux, x64, notthott]
+    # No GitHub ceiling applies here, and a hung job would hold the only worker.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # No setup-python here: that action has no 3.12 build for Ubuntu 26.10 and
+      # refuses before it checks anything else. The runner is the development
+      # host, so the interpreter the gates were written against is the one on
+      # PATH; a missing one is a loud failure, not a silent downgrade.
+      - name: Python is on the runner
+        run: |
+          command -v python3 >/dev/null || { echo "python3 missing on this runner"; exit 1; }
+          python3 -V
+
+      - name: Importer mutation suite
+        run: python testing/import_stress.py
+
+      # The addon ships to players, so its manifest is a gate, not a convention.
+      # The TOC decides what loads; a file that exists but is not listed is dead
+      # code, and a listed file that does not exist breaks the addon at login.
+      # Attribution is checked here too: dropping Piekasz's copyright would make
+      # the release a licence violation, which is a build failure.
+      - name: Addon release gate (TOC, attribution, Lua parse)
+        run: |
+          # lua5.1 is installed on the runner host. An apt-get here would block
+          # on a dpkg lock or prompt for a password instead of failing; a check
+          # either finds the binary or says so.
+          command -v lua5.1 >/dev/null || { echo "lua5.1 missing on this runner"; exit 1; }
+          python testing/addon_release.py --self-test
+          python testing/addon_release.py
+          python testing/addon_release.py --contract
+
+      - name: Checker self-test (must fail on planted defects)
+        run: python wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/tests/golden/douglas-falcon --self-test
+
+      - name: Golden draft passes the checker
+        run: python wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/tests/golden/douglas-falcon
+
+      - name: Turn-in zones resolve (regression for trusting quest.zone)
+        run: python wow-leveling/router/scripts/quest_endpoints.py --self-test
+
+      - name: Zone exclusions keep the chain linked
+        run: python wow-leveling/router/scripts/char_guide.py --self-test
+
+      # The vendored polestar checkout is not in version control, so this runs
+      # against the committed canary pack (route model, one guide, one state
+      # folder). NOTTHOTT_HOME is the same override the scripts honour on a
+      # real checkout; a root resolved from the script's own directory fails
+      # here, which is the regression that let #9 through.
+      - name: gps route scripts plan from route data
+        env:
+          NOTTHOTT_HOME: ${{ github.workspace }}/testing/fixtures/gps-canary
+        run: |
+          python wow-leveling/router/scripts/gps/forge_plan.py --level 48 --json
+          python wow-leveling/router/scripts/gps/next_open_quests.py --level 48
+          python wow-leveling/router/scripts/gps/forge_plan.py --self-test
+          python wow-leveling/router/scripts/gps/next_open_quests.py --self-test
+
+      # The auction scope is data, not source. The canary settings file names a
+      # market and player that share nothing with the committed defaults, so a
+      # resolver that still reads a built-in identity fails here; the gate's
+      # --self-test re-adds HOUSE = 111 and requires the scan to fail.
+      # The reader gate is fixture-driven: a committed canary cache
+      # (testing/fixtures/ah-contract/snapshot-canary.json) must refuse when it
+      # is stale, foreign or thin, and no other script may open ah_listings or
+      # read TSM prices. The planner's self-test spends that fixture across two
+      # professions and proves a shared reagent stack is never double-spent.
+      - name: Auction scope, prices, planner, no hardcoded identity
+        run: |
+          python wow-auction/router/scripts/ah_settings.py --self-test
+          python wow-auction/router/scripts/ah_money.py --self-test
+          python testing/money_contract.py --self-test
+          python testing/money_contract.py
+          python wow-auction/router/scripts/wow_ah_sync.py --self-test
+          python wow-auction/router/scripts/ah_contract.py --self-test
+          python wow-auction/router/scripts/all_recipe_flips.py --self-test
+          python wow-auction/router/scripts/auction_plan.py --self-test
+          python wow-auction/router/scripts/wow_blizzard_flip_scan.py --self-test
+          python wow-auction/router/scripts/wow_api_refresh.py --self-test
+          python wow-auction/router/scripts/ah_players.py --self-test
+          python wow-auction/router/scripts/no_hardcode.py --self-test
+          python wow-auction/router/scripts/no_hardcode.py
+          python wow-auction/router/scripts/ah_settings.py --scope --settings testing/fixtures/auction-settings/settings-canary.json
+
+      # The intent gate. The product is a site for any Forever player, and the
+      # committed character/market are one operator's defaults. A doc that reads
+      # as "the player is Douglas" is what makes a later session hardcode him,
+      # so the scan asserts the visitor/server split, the one-market-one-book
+      # caveat and the labelled `_comment` in defaults.json. Its self-test plants
+      # one violation per check (including a persona line) and requires the catch.
+      - name: "Docs: site-first, any-player intent"
+        run: |
+          python testing/docs_gate.py --self-test
+          python testing/docs_gate.py
+
+      # Precedence: docs/data-precedence.md is the authority on which tier
+      # answers which field. The self-test plants one defect per rule; the live
+      # run fails on a renderer key with no tier, or a tier order that drifts.
+      - name: "Precedence: every field has a tier, and the order holds"
+        run: |
+          python testing/precedence_gate.py --self-test
+          python testing/precedence_gate.py
+
+      # Vendoring: a third-party copy is allowed in the tree, but only pinned.
+      # Every file under vendor/ must be claimed by MANIFEST.json with a
+      # matching sha256, a version, a licence and an upstream URL; the self-test
+      # plants a tampered byte, an unlisted file, a missing field and a licence
+      # the tree cannot carry, and requires each to go red.
+      - name: "Vendoring: pinned, licensed, counted"
+        run: |
+          python testing/vendor_gate.py --self-test
+          python testing/vendor_gate.py
+
+      # Serving: the process behind the reverse proxy keeps its own promises.
+      # TCP_NODELAY (a 40 ms per-response stall without it), a listen backlog
+      # above five, an item page that does not start an interpreter per request,
+      # and a log line that names the visitor and not the proxy.
+      - name: "Serving: keep-alive, backlog, item cache, visitor address"
+        run: |
+          python testing/serve_gate.py --self-test
+          python testing/serve_gate.py
+
+      # Worker lanes: a card declares its lane, base and owned paths, and no two
+      # live cards may own the same one. CI cannot see a kanban board, so it runs
+      # the canaries: each planted violation (a card pointed at the primary
+      # checkout, two cards sharing a path, a read-only lane that owns files)
+      # must be caught, or the audit has stopped protecting a tree.
+      - name: "Card contract: one lane per path"
+        run: |
+          python testing/card_contract.py --self-test
+
+      # Merging: `gh pr merge` does not read CI and this repository's plan cannot
+      # require checks (branch protection and rulesets both answer 403), so a
+      # worker that merges a red head is discovered afterwards, from the run log.
+      # The script is the check that was missing. Its canaries drive the real
+      # decision through a fake `gh`: a red, pending, skipped or cancelled check,
+      # an UNSTABLE or UNKNOWN merge state, a duplicate head, a head already in
+      # origin/main, the same patch as a merged PR, and a head that moved after
+      # the read must each refuse and name what they saw; a green head must
+      # merge and print the evidence line the card contract asks for.
+      - name: "Merging: prove a green head, then merge"
+        run: python testing/merge_pr.py --self-test
+
+      # The stress suite replays a pinned snapshot and a pinned recipe index
+      # through the real report CLI: two runs must be byte-identical, every
+      # refusal must exit 3 with a named code and no traceback, the document's
+      # invariants are checked outside the module, and the module source is
+      # scanned for the identity literals the settings layer removed. Its
+      # negative controls plant the KB drift that used to crash the planner
+      # (recipe_reagents.name) and remove the report's invariant gate; both must
+      # be caught or the step fails.
+      - name: "Auction report stress: pinned replay, refusals, no hardcode"
+        run: python testing/auction_stress.py
+
+      # The lab forges adversarial snapshots (empty books, penny walls, zero-qty
+      # rows, 4,000-listing books, a character who knows nothing) into throwaway
+      # install roots and holds the shipped planner to arithmetic and ledger
+      # invariants written outside the module. It found a real crash on its first
+      # sweep: a book of zero-unit listings produced a None market price that
+      # liquidity() pushed through int().
+      - name: "Auction lab: forged scenarios, plan invariants, mutation kill rate"
+        run: |
+          python lab/auction/forge.py --all --out "$RUNNER_TEMP/auction-lab"
+          python lab/auction/invariants.py --self-test
+          python lab/auction/mutants.py --self-test
+          python lab/auction/oracle.py --self-test
+          python lab/auction/soak.py --self-test
+
+      # Notthott phases 0-2. The read model is gitignored data, so the gate runs
+      # on a committed fixture shaped like wow_read.db, contentless FTS tables
+      # included. Its self-test plants a missing rowid join, a tampered golden
+      # item, a dropped schema id and a dropped block renderer; each must turn
+      # the run red, so a gate that stops looking cannot pass.
+      - name: "Chat: search join, view completeness, golden item page"
+        run: |
+          python testing/chat_gates.py --self-test
+          python testing/chat_gates.py
+
+      # The intent corpus: the words a player types still reach the capability
+      # they name. `--self-test` plants a third-party import beside a local
+      # sibling module in a throwaway tree and requires only the dependency and
+      # the forbidden random source to be named, then corrupts every
+      # expectation. The live run is `--strict`: a case that stops resolving is
+      # a build failure, which is the point of running it here at all.
+      - name: "Chat intent: every corpus case still reaches its capability"
+        run: |
+          python testing/ask_eval.py --self-test
+          python testing/ask_eval.py --strict
+
+      # The timeline module's one determinism claim: the same exports built
+      # twice are the same bytes, the committed document is what the committed
+      # ledgers assemble to, and every bad input is refused by name. #113 merged
+      # the test with no step running it, which is how `timeline-page` went red
+      # on main. `--self-test` plants a clock read, an unordered ledger and a
+      # lying cap in a throwaway copy and requires each to go red; the module
+      # has no other canary form.
+      - name: "Timeline ledger: deterministic bytes, assembly, named refusals"
+        run: |
+          python wow-timeline/tests/test_ledger.py --self-test
+          python wow-timeline/tests/test_ledger.py
+
+      # The client-build watcher. One unauthenticated GET says whether a new
+      # build exists; a promotion is refused unless the change report is clean,
+      # the knowledge base is on the new build, and the staged read model passes
+      # its gates. No client install and no network here: --response replays the
+      # recorded body. The 71139 body is the unchanged case (exit 0, silent);
+      # the 71140 pair is a removal (a gap, exit 10) and the 71141 pair is a
+      # grown TACT-encrypted count (the canary: exit 10, report names the table).
+      - name: "Client build watcher: probe, report, refuse without a green diff"
+        run: |
+          python wow-sync/router/scripts/client_build_probe.py --self-test
+          python wow-sync/router/scripts/client_build_report.py --self-test
+          python wow-sync/router/scripts/client_build_promote.py --self-test
+
+          # A recorded response re-probes as unchanged: exit 0 and no output.
+          python wow-sync/router/scripts/client_build_probe.py \
+            --response testing/fixtures/client-build/versions-71139.txt \
+            --stamped 71139 --build-dir "$RUNNER_TEMP/client-build/71139"
+
+          # A doctored 71140 response with a removed row: a report is written and
+          # the exit code is 10. A report that cannot say "no" is a gate that
+          # cannot say anything. --kb names a path that does not exist on
+          # purpose: with no knowledge base an unproven removal is a gap, which
+          # is the answer on a host that has one and on a checkout that does not.
+          set +e
+          python wow-sync/router/scripts/client_build_report.py \
+            --old testing/fixtures/client-build/exports/1.60.1.71139 \
+            --new testing/fixtures/client-build/exports/1.60.1.71140 \
+            --kb "$RUNNER_TEMP/client-build/no-kb.db" \
+            --out "$RUNNER_TEMP/client-build/report"
+          rc=$?
+          set -e
+          test "$rc" -eq 10
+
+          # A grown encrypted count is the canary: no promotion, and the report
+          # names the table whose rows became silence.
+          set +e
+          python wow-sync/router/scripts/client_build_report.py \
+            --old testing/fixtures/client-build/exports/1.60.1.71139 \
+            --new testing/fixtures/client-build/exports/1.60.1.71141 \
+            --kb "$RUNNER_TEMP/client-build/no-kb.db" \
+            --out "$RUNNER_TEMP/client-build/report-grown"
+          rc=$?
+          set -e
+          test "$rc" -eq 10
+          grep -q 'encrypted_rows_grew:ItemSparse' \
+            "$RUNNER_TEMP/client-build/report-grown/change-report.json"
+
+          # The whole pipeline, dry: report written, nothing promoted, exit 10.
+          # There is no knowledge base in a checkout, so an unproven removal is
+          # the gap — exactly the case that must never promote silently.
+          set +e
+          python wow-sync/router/scripts/client_build_promote.py \
+            --response testing/fixtures/client-build/versions-71140.txt \
+            --stamped 71139 \
+            --tables-root testing/fixtures/client-build/exports \
+            --client-builds "$RUNNER_TEMP/client-build/builds" \
+            --state "$RUNNER_TEMP/client-build/state" \
+            --kb "$RUNNER_TEMP/client-build/no-kb.db" \
+            --read-db "$RUNNER_TEMP/client-build/no-read.db" \
+            --dry-run
+          rc=$?
+          set -e
+          test "$rc" -eq 10
+          test -f "$RUNNER_TEMP/client-build/builds/1.60.1.71140/change-report.md"
+
+      # A hotfix has no client build behind it, so nothing else in this file can
+      # see one. The fixture suite pins the three verdicts apart, the silent
+      # write, byte stability across a re-read, the cascade map's evidence, and
+      # a partial read-model rebuild over the committed fixture database. The
+      # real forge/client run is opt-in (HOTFIX_REAL_FORGE, HOTFIX_WOW_CLIENT)
+      # because neither the 49 GB client nor the binary is on a CI runner.
+      - name: "Hotfix sweep: verdicts, cascade, partial rebuild"
+        run: |
+          python wow-sync/router/scripts/hotfix_sweep.py --self-test
+          python wow-sync/router/scripts/test_hotfix_sweep.py
+
+      # The read model's quest-only drop overlay. The KB's upstream builder does
+      # `if chance < 0: continue`, so a quest-only drop never reaches
+      # `item_sources` and the item has no source at all. The step imports those
+      # rows from a pinned dataset only after the asset's sha256 matches its own
+      # datapackage, scopes them to the objective items the KB cannot serve, and
+      # writes provenance on every row. The test builds its own pinned dataset,
+      # so a checkout with no polestar claim is exercised too: an absent clone is
+      # a named absence, never an empty page and never a failed build.
+      - name: "Read model: quest-only drop overlay, hash-verified before it writes"
+        run: python wow-sync/router/scripts/test_item_source_overlay.py
+
+      # The capability manifest is the only enumeration of what a visit can
+      # reach, so the gate owns two claims chat_gates cannot: every wow-* module
+      # at the root is either a capability row or a declared non-capability
+      # (wow-leveling was silently dropped from a roadmap), and every shipped
+      # row's route is probed against view.SCHEMAS rather than trusted. Its
+      # self-test plants a schema id SCHEMAS lacks, a route that 404s, a
+      # not-yet row with no card, a dropped module, an absent module that is not
+      # gitignored, and an orphaned schema.
+      - name: "Capability manifest: every reachable capability has a schema and a route"
+        run: |
+          python testing/capability_gate.py --self-test
+          python testing/capability_gate.py
+
+      # The design system is a document, and a document that nothing checks is
+      # already wrong. This gate recomputes the AA pairs, resolves every --bs-
+      # name against the pinned release (SKIP until it is vendored), proves every
+      # component is shipped with evidence or named as pending, and refuses a
+      # surface table that has drifted from view.SCHEMAS. Its self-test plants a
+      # typo'd variable, a failing pair, phantom evidence, a bare not-yet, a
+      # dropped surface row, a phantom schema and a bare !important.
+      - name: "Design system: tokens, contrast, components and the surface map"
+        run: |
+          python testing/design_gate.py --self-test
+          python testing/design_gate.py
+
+      # Demand, not opinion: 62 real player questions, each with its source and
+      # the path an answer has to travel. Integrity and path classification are
+      # enforced here; the tier-1 retrieval score needs the gitignored read
+      # model, so on a fresh checkout it reports SKIP rather than passing.
+      - name: "Question corpus: provenance and a capability path per case"
+        run: |
+          python testing/question_gate.py --self-test
+          python testing/question_gate.py
+
+      # The gap ledger's machine half. `wow-learning/snapshot/gaps.json` is the
+      # committed mirror CI can read without a token: this step validates the
+      # schema, the evidence digests (a quote the capture never found fails),
+      # dedupe, the state machine and the per-actor caps. The gate's self-test
+      # plants a row filed on a failed predicate, a digest the capture does not
+      # have, a lost quote, a duplicate key, a player row that moved, an
+      # unreachable state and raw text posing as an id; each must turn it red.
+      # The promoter's decision path has its own canaries and files nothing.
+      - name: "Gap ledger: record, predicates, caps, promoter canaries"
+        run: |
+          python testing/learning_gate.py --self-test
+          python testing/learning_gate.py
+          python wow-learning/promote.py --self-test
+
+      # Offline only: five recorded `gh` shapes, no token, no network. A merged
+      # pull request that names no issue (no `Closes #N`, no `Refs #N`, no
+      # `No issue: <why>`) and an open issue a merge references with nothing
+      # recorded on it since both go red. Pre-rule merges sit in baseline.json as
+      # recorded debt, so the check starts honest rather than blind.
+      - name: "Issues: every merge has a home, every touched issue a record"
+        run: |
+          python testing/issue_links.py --self-test
+          python testing/issue_links.py
+
+  # Static hygiene scan of a tree that has to run where it lands. Blocking:
+  # AGENTS.md makes it a release requirement, and a gate that reports without
+  # failing guards nothing (#1). The self-test plants one defect per check and
+  # requires each to be caught, so a blinded scanner cannot pass by finding
+  # nothing. The checks are not OS claims: a literal home path, a CRLF artifact
+  # or a cross-module router/ reach breaks this tree on Linux too.
+  portability:
+    name: portability (static)
+    runs-on: [self-hosted, linux, x64, notthott]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # No setup-python here: that action has no 3.12 build for Ubuntu 26.10 and
+      # refuses before it checks anything else. The runner is the development
+      # host, so the interpreter the gates were written against is the one on
+      # PATH; a missing one is a loud failure, not a silent downgrade.
+      - name: Python is on the runner
+        run: |
+          command -v python3 >/dev/null || { echo "python3 missing on this runner"; exit 1; }
+          python3 -V
+      - name: self-test (every planted defect must be caught)
+        run: python testing/portability.py --self-test
+      - name: scan the tree
+        run: python testing/portability.py
+
+  # The item icons are the game client's art, served for display and never
+  # distributed. They live in a gitignored cache on the server; a checkout has
+  # none. This gate is what keeps a `git add -A` from turning that cache into a
+  # redistribution: it fails on a tracked client-art file and on a checkout
+  # whose .gitignore no longer covers the cache. Its self-test plants one of
+  # each (and a clean tree that must pass), so a scanner that stopped looking
+  # cannot pass by finding nothing.
+  vendor:
+    name: vendor (no client art in version control)
+    runs-on: [self-hosted, linux, x64, notthott]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # No setup-python here: that action has no 3.12 build for Ubuntu 26.10 and
+      # refuses before it checks anything else. The runner is the development
+      # host, so the interpreter the gates were written against is the one on
+      # PATH; a missing one is a loud failure, not a silent downgrade.
+      - name: Python is on the runner
+        run: |
+          command -v python3 >/dev/null || { echo "python3 missing on this runner"; exit 1; }
+          python3 -V
+      - name: self-test (planted art must be caught)
+        run: python testing/vendor_gate.py --self-test
+      - name: scan the tracked tree
+        run: python testing/vendor_gate.py

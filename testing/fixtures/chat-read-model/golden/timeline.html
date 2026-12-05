@@ -1,0 +1,2147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patch timeline — Notthott</title>
+<link rel="stylesheet" href="/vendor/bootstrap.min.css">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/theme-2006.css">
+<link rel="stylesheet" href="/static/tooltip.css">
+<script src="/static/tooltip.js" defer></script>
+<script src="/static/timeline.js" defer></script>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>
+<nav class="site__nav" aria-label="site">
+<a class="visually-hidden-focusable" href="#main">Skip to content</a>
+<a class="nav-link" href="/ask">Ask</a>
+<a class="nav-link" href="/search">Search</a>
+</nav>
+</header>
+<main class="page" id="main" tabindex="-1">
+<h1 class="page-title">Patch timeline</h1>
+<p class="page-subhead">Every client build this tree holds a ledger for, what moved between it and the one before it, and what the server overrode afterwards. No sentence here was written by a model; each is a template over the diff&#x27;s own counts.</p>
+<section class="timeline" data-timeline aria-labelledby="timeline-readout">
+<div class="timeline__bar">
+<p class="timeline__readout" id="timeline-readout"><span class="timeline__readout-label">showing</span> <b class="timeline__readout-version" data-timeline-version>1.60.1</b> <span class="timeline__readout-meta" data-timeline-meta>build 71139 · export fetched 4 December 2026</span></p>
+<p class="timeline__readout-note">The readout follows the patch nearest the middle of the frame. With scripting off it names the newest build, and every row below is still on this page.</p>
+</div>
+<ol class="timeline__spine" data-timeline-spine>
+<li class="timeline__node timeline__node--prehistory" id="pre-branch-before-69407" data-timeline-node data-version="1.60.1" data-build="" data-stamp="" data-stamp-iso="" data-when="before the first export · 1.60.1">
+<span class="timeline__mark" aria-hidden="true"></span>
+<div class="timeline__body">
+<p class="timeline__when">before the first export · 1.60.1</p>
+<h2 class="timeline__headline">Before 69407: unrecorded</h2>
+<p class="timeline__mark-tag" data-mark="no data">no data</p>
+<p class="timeline__lede">The 1.60.1 branch existed before 69407 — the encrypted development builds were already being tracked — but none of them can be placed on this spine with a date that a source states.</p>
+<p class="timeline__reason">No source this tree reads dates a 1.60.1 build before 1.60.1.69407, and the 1.60 branch&#x27;s earlier builds were never listed with identifiers. A node here would be invention, so this one states the gap instead.</p>
+</div>
+</li>
+<li class="timeline__node timeline__node--prehistory" id="pre-69407" data-timeline-node data-version="1.60.1.69407" data-build="" data-stamp="20 August 2026" data-stamp-iso="2026-08-20" data-when="before the first export · 20 August 2026 · 1.60.1.69407">
+<span class="timeline__mark" aria-hidden="true"></span>
+<div class="timeline__body">
+<p class="timeline__when">before the first export · 20 August 2026 · 1.60.1.69407</p>
+<h2 class="timeline__headline">1.60.1.69407 appears, then is withdrawn</h2>
+<p class="timeline__mark-tag" data-mark="reported by Icy Veins">reported by Icy Veins · https://icy-veins.com/wow-classic/news/wow-classics-camelot-build-hit-a-china-only-product-then-vanished</p>
+<p class="timeline__lede">Build 69407 appeared on the vendor product wowdev2 on 20 August 2026 and, two hours later, became the first publicly recorded version for wownev12, a product aimed at China. Roughly fifteen hours after it first appeared it was removed from wownev12; the TACT product and its CDN routes stayed registered, and wowdev2 still carried the build.</p>
+<p class="timeline__measured">This tree checked wago.tools on 2026-12-04: it answers HTTP 400 for an export of 1.60.1.69407, and 200 for 1.60.1.69876. So there is no table export here to diff, and the node rests on the report, not on our own measurement.</p>
+<p class="timeline__reason">The build&#x27;s table bodies were never publicly exported — its encryption was never broken for a per-build export this tree could read — so no diff can be claimed. It stays on the spine because a build that appeared and was withdrawn is part of &#x27;what changed, when&#x27;.</p>
+</div>
+</li>
+<li class="timeline__node timeline__node--prehistory" id="pre-69876" data-timeline-node data-version="1.60.1.69876" data-build="" data-stamp="16 September 2026" data-stamp-iso="2026-09-16" data-when="before the first export · 16 September 2026 · 1.60.1.69876">
+<span class="timeline__mark" aria-hidden="true"></span>
+<div class="timeline__body">
+<p class="timeline__when">before the first export · 16 September 2026 · 1.60.1.69876</p>
+<h2 class="timeline__headline">The earliest build any source dates</h2>
+<p class="timeline__mark-tag" data-mark="reported by ForeverDiff">reported by ForeverDiff · https://foreverdiff.com/builds/1.60.1.69876/</p>
+<p class="timeline__lede">ForeverDiff&#x27;s build list begins at 1.60.1.69876, first seen on 16 September 2026. No export of it is cached here, and ForeverDiff&#x27;s own comparison is against the build before it, not against anything this tree holds.</p>
+<p class="timeline__reason">No export of 69876 is cached, so it is dated and named, and nothing about its contents is claimed.</p>
+</div>
+</li>
+<li class="timeline__node timeline__node--patch" id="build-1-60-1-69913" data-timeline-node data-version="1.60.1" data-build="69913" data-stamp="4 December 2026" data-stamp-iso="2026-12-04" data-when="patch · 1.60.1 · build 69913 · export fetched 4 December 2026">
+<span class="timeline__mark" aria-hidden="true"></span>
+<div class="timeline__body">
+<p class="timeline__when">patch · 1.60.1 · build 69913 · export fetched 4 December 2026</p>
+<h2 class="timeline__headline">1.60.1</h2>
+<p class="timeline__lede">Baseline: the first export this tree holds. Nothing here is a change — it is the state the next diff is measured from.</p>
+<p class="timeline__note">stamp is the export&#x27;s own fetch date, recorded in source.json; this build records no release date</p>
+<p class="timeline__note">no earlier export is cached: this build is the baseline, not a patch with no changes</p>
+</div>
+</li>
+<li class="timeline__node timeline__node--patch" id="build-1-60-1-71091" data-timeline-node data-version="1.60.1" data-build="71091" data-stamp="4 December 2026" data-stamp-iso="2026-12-04" data-when="patch · 1.60.1 · build 71091 · export fetched 4 December 2026">
+<span class="timeline__mark" aria-hidden="true"></span>
+<div class="timeline__body">
+<p class="timeline__when">patch · 1.60.1 · build 71091 · export fetched 4 December 2026</p>
+<h2 class="timeline__headline">1.60.1</h2>
+<p class="timeline__lede">39 items renamed; 429 Item rows changed; 1,859 items changed; 2,525 spell effects changed; 124 spells changed; plus 11 more count(s) below.</p>
+<table class="timeline__table timeline__aggregates">
+<caption>What moved, by table</caption>
+<thead><tr><th>table</th><th>added</th><th>removed</th><th>changed</th></tr></thead><tbody>
+<tr><td>Item</td><td class="timeline__num">339</td><td class="timeline__num">4</td><td class="timeline__num">429</td></tr>
+<tr><td>ItemSparse</td><td class="timeline__num">266</td><td class="timeline__num">36</td><td class="timeline__num">1,898</td></tr>
+<tr><td>QuestXP</td><td class="timeline__num">0</td><td class="timeline__num">0</td><td class="timeline__num">0</td></tr>
+<tr><td>SpellEffect</td><td class="timeline__num">1,314</td><td class="timeline__num">215</td><td class="timeline__num">2,525</td></tr>
+<tr><td>SpellName</td><td class="timeline__num">854</td><td class="timeline__num">110</td><td class="timeline__num">124</td></tr>
+<tr><td>SpellReagents</td><td class="timeline__num">24</td><td class="timeline__num">43</td><td class="timeline__num">10</td></tr>
+</tbody></table>
+<section class="timeline__group">
+<h3 class="timeline__group-title">Item</h3>
+<p class="timeline__cap">row diff: 8 of 429 changed, 4 removed, 8 of 339 added (the cap is 8 rows per kind per table).</p>
+<ol class="timeline__rows">
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/40" rel="noopener noreferrer">item 40</a>
+<span class="timeline__row-change">SubclassID: 0 → 1 (+1 more column)</span>
+<div class="timeline__card">
+<h4>item 40 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>SubclassID</th><td><span class="timeline__before">0</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>ItemGroupSoundsID</th><td><span class="timeline__before">7</span> → <span class="timeline__after">10</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/40" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/43" rel="noopener noreferrer">item 43</a>
+<span class="timeline__row-change">SubclassID: 0 → 1</span>
+<div class="timeline__card">
+<h4>item 43 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>SubclassID</th><td><span class="timeline__before">0</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/43" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/47" rel="noopener noreferrer">item 47</a>
+<span class="timeline__row-change">SubclassID: 0 → 1</span>
+<div class="timeline__card">
+<h4>item 47 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>SubclassID</th><td><span class="timeline__before">0</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/47" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/51" rel="noopener noreferrer">item 51</a>
+<span class="timeline__row-change">SubclassID: 0 → 1</span>
+<div class="timeline__card">
+<h4>item 51 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>SubclassID</th><td><span class="timeline__before">0</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/51" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/55" rel="noopener noreferrer">item 55</a>
+<span class="timeline__row-change">SubclassID: 0 → 1</span>
+<div class="timeline__card">
+<h4>item 55 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>SubclassID</th><td><span class="timeline__before">0</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/55" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/59" rel="noopener noreferrer">item 59</a>
+<span class="timeline__row-change">SubclassID: 0 → 1</span>
+<div class="timeline__card">
+<h4>item 59 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>SubclassID</th><td><span class="timeline__before">0</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/59" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/121" rel="noopener noreferrer">item 121</a>
+<span class="timeline__row-change">SubclassID: 0 → 1</span>
+<div class="timeline__card">
+<h4>item 121 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>SubclassID</th><td><span class="timeline__before">0</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/121" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/129" rel="noopener noreferrer">item 129</a>
+<span class="timeline__row-change">SubclassID: 0 → 1</span>
+<div class="timeline__card">
+<h4>item 129 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>SubclassID</th><td><span class="timeline__before">0</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/129" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/98550" rel="noopener noreferrer">item 98550</a>
+<span class="timeline__row-change">added in this build: 15</span>
+<div class="timeline__card">
+<h4>item 98550 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>15</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/98550" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/229368" rel="noopener noreferrer">item 229368</a>
+<span class="timeline__row-change">added in this build: 15</span>
+<div class="timeline__card">
+<h4>item 229368 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>15</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/229368" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/244228" rel="noopener noreferrer">item 244228</a>
+<span class="timeline__row-change">added in this build: 4</span>
+<div class="timeline__card">
+<h4>item 244228 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/244228" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/244229" rel="noopener noreferrer">item 244229</a>
+<span class="timeline__row-change">added in this build: 4</span>
+<div class="timeline__card">
+<h4>item 244229 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/244229" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/244230" rel="noopener noreferrer">item 244230</a>
+<span class="timeline__row-change">added in this build: 4</span>
+<div class="timeline__card">
+<h4>item 244230 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/244230" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/244231" rel="noopener noreferrer">item 244231</a>
+<span class="timeline__row-change">added in this build: 0</span>
+<div class="timeline__card">
+<h4>item 244231 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>0</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/244231" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/244352" rel="noopener noreferrer">item 244352</a>
+<span class="timeline__row-change">added in this build: 4</span>
+<div class="timeline__card">
+<h4>item 244352 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/244352" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/253400" rel="noopener noreferrer">item 253400</a>
+<span class="timeline__row-change">removed in this build: 12</span>
+<div class="timeline__card">
+<h4>item 253400 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>12</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/253400" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/254380" rel="noopener noreferrer">item 254380</a>
+<span class="timeline__row-change">removed in this build: 12</span>
+<div class="timeline__card">
+<h4>item 254380 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>12</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/254380" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/257029" rel="noopener noreferrer">item 257029</a>
+<span class="timeline__row-change">removed in this build: 12</span>
+<div class="timeline__card">
+<h4>item 257029 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>12</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/257029" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/257127" rel="noopener noreferrer">item 257127</a>
+<span class="timeline__row-change">removed in this build: 12</span>
+<div class="timeline__card">
+<h4>item 257127 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>12</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/257127" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/275818" rel="noopener noreferrer">item 275818</a>
+<span class="timeline__row-change">added in this build: 15</span>
+<div class="timeline__card">
+<h4>item 275818 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>15</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/275818" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+</ol>
+</section>
+<section class="timeline__group">
+<h3 class="timeline__group-title">ItemSparse</h3>
+<p class="timeline__cap">row diff: 8 of 1,898 changed, 8 of 36 removed, 8 of 266 added (the cap is 8 rows per kind per table).</p>
+<ol class="timeline__rows">
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/763" rel="noopener noreferrer">item 763</a>
+<span class="timeline__row-change">StatPercentEditor_0: 0 → 10000 (+3 more columns)</span>
+<div class="timeline__card">
+<h4>item 763 · 4 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Ice-covered Bracers</td></tr>
+<tr><th>StatPercentEditor_0</th><td><span class="timeline__before">0</span> → <span class="timeline__after">10000</span></td></tr>
+<tr><th>StatModifier_bonusStat_0</th><td><span class="timeline__before">-1</span> → <span class="timeline__after">3</span></td></tr>
+<tr><th>Bonding</th><td><span class="timeline__before">0</span> → <span class="timeline__after">2</span></td></tr>
+<tr><th>OverallQualityID</th><td><span class="timeline__before">1</span> → <span class="timeline__after">2</span></td></tr>
+<tr><th>columns moved</th><td>4</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/763" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/835" rel="noopener noreferrer">item 835</a>
+<span class="timeline__row-change">DmgVariance: 0.25 → 0</span>
+<div class="timeline__card">
+<h4>item 835 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Large Rope Net</td></tr>
+<tr><th>DmgVariance</th><td><span class="timeline__before">0.25</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/835" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/1041" rel="noopener noreferrer">item 1041</a>
+<span class="timeline__row-change">Bonding: 3 → 1</span>
+<div class="timeline__card">
+<h4>item 1041 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Horn of the Black Wolf</td></tr>
+<tr><th>Bonding</th><td><span class="timeline__before">3</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/1041" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/1131" rel="noopener noreferrer">item 1131</a>
+<span class="timeline__row-change">SheatheType: 7 → 3</span>
+<div class="timeline__card">
+<h4>item 1131 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Totem of Infliction</td></tr>
+<tr><th>SheatheType</th><td><span class="timeline__before">7</span> → <span class="timeline__after">3</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/1131" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/1132" rel="noopener noreferrer">item 1132</a>
+<span class="timeline__row-change">Bonding: 3 → 1</span>
+<div class="timeline__card">
+<h4>item 1132 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Horn of the Timber Wolf</td></tr>
+<tr><th>Bonding</th><td><span class="timeline__before">3</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/1132" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/1172" rel="noopener noreferrer">item 1172</a>
+<span class="timeline__row-change">SheatheType: 7 → 3</span>
+<div class="timeline__card">
+<h4>item 1172 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Grayson&#x27;s Torch</td></tr>
+<tr><th>SheatheType</th><td><span class="timeline__before">7</span> → <span class="timeline__after">3</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/1172" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/1380" rel="noopener noreferrer">item 1380</a>
+<span class="timeline__row-change">DmgVariance: 0.20000000298 → 0</span>
+<div class="timeline__card">
+<h4>item 1380 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Frayed Robe</td></tr>
+<tr><th>DmgVariance</th><td><span class="timeline__before">0.20000000298</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/1380" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/1557" rel="noopener noreferrer">item 1557</a>
+<span class="timeline__row-change">StatPercentEditor_0: 10000 → 7777 (+3 more columns)</span>
+<div class="timeline__card">
+<h4>item 1557 · 4 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Buckler of the Seas</td></tr>
+<tr><th>StatPercentEditor_0</th><td><span class="timeline__before">10000</span> → <span class="timeline__after">7777</span></td></tr>
+<tr><th>StatPercentEditor_1</th><td><span class="timeline__before">0</span> → <span class="timeline__after">6666</span></td></tr>
+<tr><th>StatModifier_bonusStat_0</th><td><span class="timeline__before">6</span> → <span class="timeline__after">45</span></td></tr>
+<tr><th>StatModifier_bonusStat_1</th><td><span class="timeline__before">-1</span> → <span class="timeline__after">6</span></td></tr>
+<tr><th>columns moved</th><td>4</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/1557" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/7190" rel="noopener noreferrer">item 7190</a>
+<span class="timeline__row-change">added in this build: Scorched Rocket Boots</span>
+<div class="timeline__card">
+<h4>item 7190 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Scorched Rocket Boots</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/7190" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/7994" rel="noopener noreferrer">item 7994</a>
+<span class="timeline__row-change">added in this build: Plans: Orcish War Leggings</span>
+<div class="timeline__card">
+<h4>item 7994 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Plans: Orcish War Leggings</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/7994" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/11902" rel="noopener noreferrer">item 11902</a>
+<span class="timeline__row-change">removed in this build: Linken&#x27;s Sword of Mastery</span>
+<div class="timeline__card">
+<h4>item 11902 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Linken&#x27;s Sword of Mastery</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/11902" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/11904" rel="noopener noreferrer">item 11904</a>
+<span class="timeline__row-change">removed in this build: Spirit of Aquementas</span>
+<div class="timeline__card">
+<h4>item 11904 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Spirit of Aquementas</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/11904" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/18674" rel="noopener noreferrer">item 18674</a>
+<span class="timeline__row-change">removed in this build: Hardened Stone Band</span>
+<div class="timeline__card">
+<h4>item 18674 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Hardened Stone Band</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/18674" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/18678" rel="noopener noreferrer">item 18678</a>
+<span class="timeline__row-change">removed in this build: Tempestria&#x27;s Frozen Necklace</span>
+<div class="timeline__card">
+<h4>item 18678 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Tempestria&#x27;s Frozen Necklace</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/18678" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/18679" rel="noopener noreferrer">item 18679</a>
+<span class="timeline__row-change">removed in this build: Frigid Ring</span>
+<div class="timeline__card">
+<h4>item 18679 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Frigid Ring</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/18679" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/98550" rel="noopener noreferrer">item 98550</a>
+<span class="timeline__row-change">added in this build: Blossoming Ancient</span>
+<div class="timeline__card">
+<h4>item 98550 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Blossoming Ancient</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/98550" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/217727" rel="noopener noreferrer">item 217727</a>
+<span class="timeline__row-change">added in this build: Ward of the Dead</span>
+<div class="timeline__card">
+<h4>item 217727 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Ward of the Dead</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/217727" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/226815" rel="noopener noreferrer">item 226815</a>
+<span class="timeline__row-change">added in this build: Feralheart Wrists</span>
+<div class="timeline__card">
+<h4>item 226815 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Feralheart Wrists</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/226815" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/226816" rel="noopener noreferrer">item 226816</a>
+<span class="timeline__row-change">added in this build: Feralheart Waist</span>
+<div class="timeline__card">
+<h4>item 226816 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Feralheart Waist</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/226816" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/226817" rel="noopener noreferrer">item 226817</a>
+<span class="timeline__row-change">added in this build: Feralheart Shoulders</span>
+<div class="timeline__card">
+<h4>item 226817 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Feralheart Shoulders</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/226817" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/226818" rel="noopener noreferrer">item 226818</a>
+<span class="timeline__row-change">added in this build: Feralheart Legs</span>
+<div class="timeline__card">
+<h4>item 226818 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Feralheart Legs</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/226818" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/238734" rel="noopener noreferrer">item 238734</a>
+<span class="timeline__row-change">removed in this build: Tinkerbox: Teleport</span>
+<div class="timeline__card">
+<h4>item 238734 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Tinkerbox: Teleport</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/238734" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/238735" rel="noopener noreferrer">item 238735</a>
+<span class="timeline__row-change">removed in this build: Tinkerbox: Nitro Boosts</span>
+<div class="timeline__card">
+<h4>item 238735 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Tinkerbox: Nitro Boosts</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/238735" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/238736" rel="noopener noreferrer">item 238736</a>
+<span class="timeline__row-change">removed in this build: Tinkerbox: Magnetic Displacement</span>
+<div class="timeline__card">
+<h4>item 238736 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Tinkerbox: Magnetic Displacement</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71091</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/238736" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+</ol>
+</section>
+<section class="timeline__group">
+<h3 class="timeline__group-title">QuestXP</h3>
+<p class="timeline__cap">No row in QuestXP differs between 1.60.1.69913 and 1.60.1.71091; that is a result, not a missing comparison.</p>
+</section>
+<section class="timeline__group">
+<h3 class="timeline__group-title">SpellEffect</h3>
+<p class="timeline__cap">row diff: 8 of 2,525 changed, 8 of 215 removed, 8 of 1,314 added (the cap is 8 rows per kind per table).</p>
+<ol class="timeline__rows">
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 678918</span>
+<span class="timeline__row-change">EffectRealPointsPerLevel: 0.40000000596 → 0.10000000149 (+1 more column)</span>
+<div class="timeline__card">
+<h4>SpellEffect row 678918 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>0</td></tr>
+<tr><th>EffectRealPointsPerLevel</th><td><span class="timeline__before">0.40000000596</span> → <span class="timeline__after">0.10000000149</span></td></tr>
+<tr><th>EffectBasePointsF</th><td><span class="timeline__before">14</span> → <span class="timeline__after">16</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 678920</span>
+<span class="timeline__row-change">EffectRealPointsPerLevel: 0.80000001192 → 0.5 (+1 more column)</span>
+<div class="timeline__card">
+<h4>SpellEffect row 678920 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>0</td></tr>
+<tr><th>EffectRealPointsPerLevel</th><td><span class="timeline__before">0.80000001192</span> → <span class="timeline__after">0.5</span></td></tr>
+<tr><th>EffectBasePointsF</th><td><span class="timeline__before">46</span> → <span class="timeline__after">45</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 678973</span>
+<span class="timeline__row-change">EffectMiscValue_1: 0 → 9</span>
+<div class="timeline__card">
+<h4>SpellEffect row 678973 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>56</td></tr>
+<tr><th>EffectMiscValue_1</th><td><span class="timeline__before">0</span> → <span class="timeline__after">9</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 678981</span>
+<span class="timeline__row-change">EffectRealPointsPerLevel: 0.5 → 0.10000000149</span>
+<div class="timeline__card">
+<h4>SpellEffect row 678981 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>0</td></tr>
+<tr><th>EffectRealPointsPerLevel</th><td><span class="timeline__before">0.5</span> → <span class="timeline__after">0.10000000149</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 678994</span>
+<span class="timeline__row-change">EffectBasePointsF: 4 → 3</span>
+<div class="timeline__card">
+<h4>SpellEffect row 678994 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>15</td></tr>
+<tr><th>EffectBasePointsF</th><td><span class="timeline__before">4</span> → <span class="timeline__after">3</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 679001</span>
+<span class="timeline__row-change">EffectRealPointsPerLevel: 0.5 → 0.20000000298</span>
+<div class="timeline__card">
+<h4>SpellEffect row 679001 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>0</td></tr>
+<tr><th>EffectRealPointsPerLevel</th><td><span class="timeline__before">0.5</span> → <span class="timeline__after">0.20000000298</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 679020</span>
+<span class="timeline__row-change">EffectRealPointsPerLevel: 0.60000002384 → 0.20000000298</span>
+<div class="timeline__card">
+<h4>SpellEffect row 679020 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>0</td></tr>
+<tr><th>EffectRealPointsPerLevel</th><td><span class="timeline__before">0.60000002384</span> → <span class="timeline__after">0.20000000298</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 679022</span>
+<span class="timeline__row-change">EffectRealPointsPerLevel: 0.69999998808 → 0.30000001192 (+1 more column)</span>
+<div class="timeline__card">
+<h4>SpellEffect row 679022 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>0</td></tr>
+<tr><th>EffectRealPointsPerLevel</th><td><span class="timeline__before">0.69999998808</span> → <span class="timeline__after">0.30000001192</span></td></tr>
+<tr><th>EffectBasePointsF</th><td><span class="timeline__before">37</span> → <span class="timeline__after">32</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 680458</span>
+<span class="timeline__row-change">removed in this build: 10</span>
+<div class="timeline__card">
+<h4>SpellEffect row 680458 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>10</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 685412</span>
+<span class="timeline__row-change">removed in this build: 0</span>
+<div class="timeline__card">
+<h4>SpellEffect row 685412 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>0</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 686232</span>
+<span class="timeline__row-change">removed in this build: 23</span>
+<div class="timeline__card">
+<h4>SpellEffect row 686232 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>23</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 686374</span>
+<span class="timeline__row-change">removed in this build: 92</span>
+<div class="timeline__card">
+<h4>SpellEffect row 686374 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>92</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 686504</span>
+<span class="timeline__row-change">removed in this build: 92</span>
+<div class="timeline__card">
+<h4>SpellEffect row 686504 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>92</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 686803</span>
+<span class="timeline__row-change">removed in this build: 92</span>
+<div class="timeline__card">
+<h4>SpellEffect row 686803 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>92</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 687632</span>
+<span class="timeline__row-change">removed in this build: 23</span>
+<div class="timeline__card">
+<h4>SpellEffect row 687632 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>23</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 688974</span>
+<span class="timeline__row-change">removed in this build: 23</span>
+<div class="timeline__card">
+<h4>SpellEffect row 688974 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>23</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 694178</span>
+<span class="timeline__row-change">added in this build: 107</span>
+<div class="timeline__card">
+<h4>SpellEffect row 694178 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>107</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 694179</span>
+<span class="timeline__row-change">added in this build: 108</span>
+<div class="timeline__card">
+<h4>SpellEffect row 694179 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>108</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 697942</span>
+<span class="timeline__row-change">added in this build: 107</span>
+<div class="timeline__card">
+<h4>SpellEffect row 697942 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>107</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 697943</span>
+<span class="timeline__row-change">added in this build: 108</span>
+<div class="timeline__card">
+<h4>SpellEffect row 697943 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>108</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 697944</span>
+<span class="timeline__row-change">added in this build: 107</span>
+<div class="timeline__card">
+<h4>SpellEffect row 697944 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>107</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 698201</span>
+<span class="timeline__row-change">added in this build: 0</span>
+<div class="timeline__card">
+<h4>SpellEffect row 698201 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>0</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 1237444</span>
+<span class="timeline__row-change">added in this build: 51</span>
+<div class="timeline__card">
+<h4>SpellEffect row 1237444 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>51</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 1237445</span>
+<span class="timeline__row-change">added in this build: 43</span>
+<div class="timeline__card">
+<h4>SpellEffect row 1237445 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>43</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+</ol>
+</section>
+<section class="timeline__group">
+<h3 class="timeline__group-title">SpellName</h3>
+<p class="timeline__cap">row diff: 8 of 124 changed, 8 of 110 removed, 8 of 854 added (the cap is 8 rows per kind per table).</p>
+<ol class="timeline__rows">
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 471</span>
+<span class="timeline__row-change">Name_lang: Palamino Stallion → Palomino Stallion</span>
+<div class="timeline__card">
+<h4>spell 471 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Palomino Stallion</td></tr>
+<tr><th>Name_lang</th><td><span class="timeline__before">Palamino Stallion</span> → <span class="timeline__after">Palomino Stallion</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 1038</span>
+<span class="timeline__row-change">removed in this build: Blessing of Salvation</span>
+<div class="timeline__card">
+<h4>spell 1038 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Blessing of Salvation</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 2167</span>
+<span class="timeline__row-change">Name_lang: Dark Leather Boots → Gray Leather Boots</span>
+<div class="timeline__card">
+<h4>spell 2167 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Gray Leather Boots</td></tr>
+<tr><th>Name_lang</th><td><span class="timeline__before">Dark Leather Boots</span> → <span class="timeline__after">Gray Leather Boots</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 2833</span>
+<span class="timeline__row-change">Name_lang: Armor +24, Stamina +3 → Heavy Armor Kit</span>
+<div class="timeline__card">
+<h4>spell 2833 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Heavy Armor Kit</td></tr>
+<tr><th>Name_lang</th><td><span class="timeline__before">Armor +24, Stamina +3</span> → <span class="timeline__after">Heavy Armor Kit</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 3222</span>
+<span class="timeline__row-change">Name_lang: Regeneration → Lesser Troll&#x27;s Blood Elixir</span>
+<div class="timeline__card">
+<h4>spell 3222 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Lesser Troll&#x27;s Blood Elixir</td></tr>
+<tr><th>Name_lang</th><td><span class="timeline__before">Regeneration</span> → <span class="timeline__after">Lesser Troll&#x27;s Blood Elixir</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 3223</span>
+<span class="timeline__row-change">Name_lang: Regeneration → Troll&#x27;s Blood Elixir</span>
+<div class="timeline__card">
+<h4>spell 3223 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Troll&#x27;s Blood Elixir</td></tr>
+<tr><th>Name_lang</th><td><span class="timeline__before">Regeneration</span> → <span class="timeline__after">Troll&#x27;s Blood Elixir</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 3355</span>
+<span class="timeline__row-change">Name_lang: Freezing Trap Effect → Freezing Trap</span>
+<div class="timeline__card">
+<h4>spell 3355 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Freezing Trap</td></tr>
+<tr><th>Name_lang</th><td><span class="timeline__before">Freezing Trap Effect</span> → <span class="timeline__after">Freezing Trap</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 8178</span>
+<span class="timeline__row-change">Name_lang: Grounding Totem Effect → Grounding Totem</span>
+<div class="timeline__card">
+<h4>spell 8178 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Grounding Totem</td></tr>
+<tr><th>Name_lang</th><td><span class="timeline__before">Grounding Totem Effect</span> → <span class="timeline__after">Grounding Totem</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 8229</span>
+<span class="timeline__row-change">removed in this build: Flametongue Totem Passive</span>
+<div class="timeline__card">
+<h4>spell 8229 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Flametongue Totem Passive</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 8230</span>
+<span class="timeline__row-change">Name_lang: Flametongue Totem Effect → Flametongue Totem</span>
+<div class="timeline__card">
+<h4>spell 8230 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Flametongue Totem</td></tr>
+<tr><th>Name_lang</th><td><span class="timeline__before">Flametongue Totem Effect</span> → <span class="timeline__after">Flametongue Totem</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 8251</span>
+<span class="timeline__row-change">removed in this build: Flametongue Totem Passive</span>
+<div class="timeline__card">
+<h4>spell 8251 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Flametongue Totem Passive</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 10524</span>
+<span class="timeline__row-change">removed in this build: Flametongue Totem Passive</span>
+<div class="timeline__card">
+<h4>spell 10524 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Flametongue Totem Passive</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 16166</span>
+<span class="timeline__row-change">added in this build: Lightning Mastery</span>
+<div class="timeline__card">
+<h4>spell 16166 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Lightning Mastery</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 16388</span>
+<span class="timeline__row-change">removed in this build: Flametongue Totem Passive</span>
+<div class="timeline__card">
+<h4>spell 16388 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Flametongue Totem Passive</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 19977</span>
+<span class="timeline__row-change">removed in this build: Blessing of Light</span>
+<div class="timeline__card">
+<h4>spell 19977 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Blessing of Light</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 19978</span>
+<span class="timeline__row-change">removed in this build: Blessing of Light</span>
+<div class="timeline__card">
+<h4>spell 19978 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Blessing of Light</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 19979</span>
+<span class="timeline__row-change">removed in this build: Blessing of Light</span>
+<div class="timeline__card">
+<h4>spell 19979 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Blessing of Light</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 20575</span>
+<span class="timeline__row-change">added in this build: Command</span>
+<div class="timeline__card">
+<h4>spell 20575 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Command</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 20576</span>
+<span class="timeline__row-change">added in this build: Command</span>
+<div class="timeline__card">
+<h4>spell 20576 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Command</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 21563</span>
+<span class="timeline__row-change">added in this build: Command</span>
+<div class="timeline__card">
+<h4>spell 21563 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Command</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 36562</span>
+<span class="timeline__row-change">added in this build: Dismiss Pet</span>
+<div class="timeline__card">
+<h4>spell 36562 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Dismiss Pet</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 39104</span>
+<span class="timeline__row-change">added in this build: Totemic Recall</span>
+<div class="timeline__card">
+<h4>spell 39104 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Totemic Recall</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 43869</span>
+<span class="timeline__row-change">added in this build: You&#x27;re a Zombie!</span>
+<div class="timeline__card">
+<h4>spell 43869 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>You&#x27;re a Zombie!</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 43945</span>
+<span class="timeline__row-change">added in this build: You&#x27;re a ...! (Effects1)</span>
+<div class="timeline__card">
+<h4>spell 43945 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>You&#x27;re a ...! (Effects1)</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+</ol>
+</section>
+<section class="timeline__group">
+<h3 class="timeline__group-title">SpellReagents</h3>
+<p class="timeline__cap">row diff: 8 of 10 changed, 8 of 43 removed, 8 of 24 added (the cap is 8 rows per kind per table).</p>
+<ol class="timeline__rows">
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 19752</span>
+<span class="timeline__row-change">ReagentCount_0: 5 → 6</span>
+<div class="timeline__card">
+<h4>SpellReagents row 19752 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>6695</td></tr>
+<tr><th>ReagentCount_0</th><td><span class="timeline__before">5</span> → <span class="timeline__after">6</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 19760</span>
+<span class="timeline__row-change">ReagentCount_0: 4 → 5</span>
+<div class="timeline__card">
+<h4>SpellReagents row 19760 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>6688</td></tr>
+<tr><th>ReagentCount_0</th><td><span class="timeline__before">4</span> → <span class="timeline__after">5</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 19794</span>
+<span class="timeline__row-change">ReagentCount_0: 4 → 5</span>
+<div class="timeline__card">
+<h4>SpellReagents row 19794 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>6693</td></tr>
+<tr><th>ReagentCount_0</th><td><span class="timeline__before">4</span> → <span class="timeline__after">5</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 19909</span>
+<span class="timeline__row-change">ReagentCount_0: 4 → 5</span>
+<div class="timeline__card">
+<h4>SpellReagents row 19909 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>3758</td></tr>
+<tr><th>ReagentCount_0</th><td><span class="timeline__before">4</span> → <span class="timeline__after">5</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 20192</span>
+<span class="timeline__row-change">ReagentCount_0: 4 → 5</span>
+<div class="timeline__card">
+<h4>SpellReagents row 20192 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>12079</td></tr>
+<tr><th>ReagentCount_0</th><td><span class="timeline__before">4</span> → <span class="timeline__after">5</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 20910</span>
+<span class="timeline__row-change">removed in this build: 25895</span>
+<div class="timeline__card">
+<h4>SpellReagents row 20910 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>25895</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 20959</span>
+<span class="timeline__row-change">removed in this build: 25890</span>
+<div class="timeline__card">
+<h4>SpellReagents row 20959 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>25890</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 32782</span>
+<span class="timeline__row-change">ReagentCount_0: 1 → 5</span>
+<div class="timeline__card">
+<h4>SpellReagents row 32782 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>437169</td></tr>
+<tr><th>ReagentCount_0</th><td><span class="timeline__before">1</span> → <span class="timeline__after">5</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 36378</span>
+<span class="timeline__row-change">removed in this build: 1249805</span>
+<div class="timeline__card">
+<h4>SpellReagents row 36378 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1249805</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 36642</span>
+<span class="timeline__row-change">removed in this build: 1252911</span>
+<div class="timeline__card">
+<h4>SpellReagents row 36642 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1252911</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 36643</span>
+<span class="timeline__row-change">removed in this build: 1252912</span>
+<div class="timeline__card">
+<h4>SpellReagents row 36643 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1252912</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 36644</span>
+<span class="timeline__row-change">removed in this build: 1252914</span>
+<div class="timeline__card">
+<h4>SpellReagents row 36644 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1252914</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 36653</span>
+<span class="timeline__row-change">removed in this build: 1252979</span>
+<div class="timeline__card">
+<h4>SpellReagents row 36653 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1252979</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--removed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 36654</span>
+<span class="timeline__row-change">removed in this build: 1252980</span>
+<div class="timeline__card">
+<h4>SpellReagents row 36654 · removed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1252980</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 38680</span>
+<span class="timeline__row-change">added in this build: 1291672</span>
+<div class="timeline__card">
+<h4>SpellReagents row 38680 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1291672</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 39008</span>
+<span class="timeline__row-change">Reagent_1: 4321 → 2320 (+3 more columns)</span>
+<div class="timeline__card">
+<h4>SpellReagents row 39008 · 4 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1301431</td></tr>
+<tr><th>Reagent_1</th><td><span class="timeline__before">4321</span> → <span class="timeline__after">2320</span></td></tr>
+<tr><th>Reagent_2</th><td><span class="timeline__before">2320</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>ReagentCount_1</th><td><span class="timeline__before">1</span> → <span class="timeline__after">2</span></td></tr>
+<tr><th>ReagentCount_2</th><td><span class="timeline__before">2</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>columns moved</th><td>4</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 39014</span>
+<span class="timeline__row-change">Reagent_1: 4321 → 2320 (+3 more columns)</span>
+<div class="timeline__card">
+<h4>SpellReagents row 39014 · 4 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1301437</td></tr>
+<tr><th>Reagent_1</th><td><span class="timeline__before">4321</span> → <span class="timeline__after">2320</span></td></tr>
+<tr><th>Reagent_2</th><td><span class="timeline__before">2320</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>ReagentCount_1</th><td><span class="timeline__before">1</span> → <span class="timeline__after">2</span></td></tr>
+<tr><th>ReagentCount_2</th><td><span class="timeline__before">2</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>columns moved</th><td>4</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 39149</span>
+<span class="timeline__row-change">added in this build: 1306734</span>
+<div class="timeline__card">
+<h4>SpellReagents row 39149 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1306734</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 39165</span>
+<span class="timeline__row-change">added in this build: 1308151</span>
+<div class="timeline__card">
+<h4>SpellReagents row 39165 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1308151</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 39166</span>
+<span class="timeline__row-change">added in this build: 1308153</span>
+<div class="timeline__card">
+<h4>SpellReagents row 39166 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1308153</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 39167</span>
+<span class="timeline__row-change">added in this build: 1308154</span>
+<div class="timeline__card">
+<h4>SpellReagents row 39167 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1308154</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 39168</span>
+<span class="timeline__row-change">added in this build: 1308155</span>
+<div class="timeline__card">
+<h4>SpellReagents row 39168 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1308155</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 39177</span>
+<span class="timeline__row-change">added in this build: 1308215</span>
+<div class="timeline__card">
+<h4>SpellReagents row 39177 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1308215</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellReagents row 39178</span>
+<span class="timeline__row-change">added in this build: 1308216</span>
+<div class="timeline__card">
+<h4>SpellReagents row 39178 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellReagents</td></tr>
+<tr><th>name</th><td>1308216</td></tr>
+<tr><th>source</th><td>SpellReagents, build 1.60.1.71091</td></tr>
+</table>
+</div>
+</li>
+</ol>
+</section>
+<p class="timeline__note">stamp is the export&#x27;s own fetch date, recorded in source.json; this build records no release date</p>
+<p class="timeline__note">a change row lists at most 8 rows per kind per table and 6 columns per row; each table&#x27;s counts are the full totals</p>
+</div>
+</li>
+<li class="timeline__node timeline__node--patch" id="build-1-60-1-71139" data-timeline-node data-version="1.60.1" data-build="71139" data-stamp="4 December 2026" data-stamp-iso="2026-12-04" data-when="patch · 1.60.1 · build 71139 · export fetched 4 December 2026">
+<span class="timeline__mark" aria-hidden="true"></span>
+<div class="timeline__body">
+<p class="timeline__when">patch · 1.60.1 · build 71139 · export fetched 4 December 2026</p>
+<h2 class="timeline__headline">1.60.1 <small>newest build this tree can read</small></h2>
+<p class="timeline__lede">1 items renamed; 4 Item rows changed; 81 items changed; 23 spell effects changed; 3 spells changed; plus 3 more count(s) below.</p>
+<table class="timeline__table timeline__aggregates">
+<caption>What moved, by table</caption>
+<thead><tr><th>table</th><th>added</th><th>removed</th><th>changed</th></tr></thead><tbody>
+<tr><td>Item</td><td class="timeline__num">1</td><td class="timeline__num">0</td><td class="timeline__num">4</td></tr>
+<tr><td>ItemSparse</td><td class="timeline__num">2</td><td class="timeline__num">0</td><td class="timeline__num">82</td></tr>
+<tr><td>QuestXP</td><td class="timeline__num">0</td><td class="timeline__num">0</td><td class="timeline__num">0</td></tr>
+<tr><td>SpellEffect</td><td class="timeline__num">3</td><td class="timeline__num">0</td><td class="timeline__num">23</td></tr>
+<tr><td>SpellName</td><td class="timeline__num">0</td><td class="timeline__num">0</td><td class="timeline__num">3</td></tr>
+<tr><td>SpellReagents</td><td class="timeline__num">0</td><td class="timeline__num">0</td><td class="timeline__num">0</td></tr>
+</tbody></table>
+<section class="timeline__group">
+<h3 class="timeline__group-title">Item</h3>
+<p class="timeline__cap">row diff: 4 changed, 1 added.</p>
+<ol class="timeline__rows">
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/278487" rel="noopener noreferrer">item 278487</a>
+<span class="timeline__row-change">IconFileDataID: 666950 → 1045105 (+1 more column)</span>
+<div class="timeline__card">
+<h4>item 278487 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>IconFileDataID</th><td><span class="timeline__before">666950</span> → <span class="timeline__after">1045105</span></td></tr>
+<tr><th>ItemGroupSoundsID</th><td><span class="timeline__before">13</span> → <span class="timeline__after">24</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/278487" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/278917" rel="noopener noreferrer">item 278917</a>
+<span class="timeline__row-change">IconFileDataID: 134884 → 7699043</span>
+<div class="timeline__card">
+<h4>item 278917 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>IconFileDataID</th><td><span class="timeline__before">134884</span> → <span class="timeline__after">7699043</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/278917" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/278956" rel="noopener noreferrer">item 278956</a>
+<span class="timeline__row-change">IconFileDataID: 132744 → 132743</span>
+<div class="timeline__card">
+<h4>item 278956 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>IconFileDataID</th><td><span class="timeline__before">132744</span> → <span class="timeline__after">132743</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/278956" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/278973" rel="noopener noreferrer">item 278973</a>
+<span class="timeline__row-change">IconFileDataID: 0 → 132639</span>
+<div class="timeline__card">
+<h4>item 278973 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>IconFileDataID</th><td><span class="timeline__before">0</span> → <span class="timeline__after">132639</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/278973" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/291869" rel="noopener noreferrer">item 291869</a>
+<span class="timeline__row-change">added in this build: 4</span>
+<div class="timeline__card">
+<h4>item 291869 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>Item</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>source</th><td>Item, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/291869" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+</ol>
+</section>
+<section class="timeline__group">
+<h3 class="timeline__group-title">ItemSparse</h3>
+<p class="timeline__cap">row diff: 8 of 82 changed, 2 added (the cap is 8 rows per kind per table).</p>
+<ol class="timeline__rows">
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/2892" rel="noopener noreferrer">item 2892</a>
+<span class="timeline__row-change">SellPrice: 30 → 0 (+1 more column)</span>
+<div class="timeline__card">
+<h4>item 2892 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Deadly Poison</td></tr>
+<tr><th>SellPrice</th><td><span class="timeline__before">30</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>Bonding</th><td><span class="timeline__before">0</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/2892" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/2893" rel="noopener noreferrer">item 2893</a>
+<span class="timeline__row-change">SellPrice: 55 → 0 (+1 more column)</span>
+<div class="timeline__card">
+<h4>item 2893 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Deadly Poison II</td></tr>
+<tr><th>SellPrice</th><td><span class="timeline__before">55</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>Bonding</th><td><span class="timeline__before">0</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/2893" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/3775" rel="noopener noreferrer">item 3775</a>
+<span class="timeline__row-change">SellPrice: 13 → 0 (+1 more column)</span>
+<div class="timeline__card">
+<h4>item 3775 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Crippling Poison</td></tr>
+<tr><th>SellPrice</th><td><span class="timeline__before">13</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>Bonding</th><td><span class="timeline__before">0</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/3775" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/3776" rel="noopener noreferrer">item 3776</a>
+<span class="timeline__row-change">SellPrice: 175 → 0 (+1 more column)</span>
+<div class="timeline__card">
+<h4>item 3776 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Crippling Poison II</td></tr>
+<tr><th>SellPrice</th><td><span class="timeline__before">175</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>Bonding</th><td><span class="timeline__before">0</span> → <span class="timeline__after">1</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/3776" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/4632" rel="noopener noreferrer">item 4632</a>
+<span class="timeline__row-change">Flags_2: 0 → 131072</span>
+<div class="timeline__card">
+<h4>item 4632 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Ornate Bronze Lockbox</td></tr>
+<tr><th>Flags_2</th><td><span class="timeline__before">0</span> → <span class="timeline__after">131072</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/4632" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/4633" rel="noopener noreferrer">item 4633</a>
+<span class="timeline__row-change">Flags_2: 0 → 131072</span>
+<div class="timeline__card">
+<h4>item 4633 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Heavy Bronze Lockbox</td></tr>
+<tr><th>Flags_2</th><td><span class="timeline__before">0</span> → <span class="timeline__after">131072</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/4633" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/4634" rel="noopener noreferrer">item 4634</a>
+<span class="timeline__row-change">Flags_2: 0 → 131072</span>
+<div class="timeline__card">
+<h4>item 4634 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Iron Lockbox</td></tr>
+<tr><th>Flags_2</th><td><span class="timeline__before">0</span> → <span class="timeline__after">131072</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/4634" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/4636" rel="noopener noreferrer">item 4636</a>
+<span class="timeline__row-change">Flags_2: 0 → 131072</span>
+<div class="timeline__card">
+<h4>item 4636 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Strong Iron Lockbox</td></tr>
+<tr><th>Flags_2</th><td><span class="timeline__before">0</span> → <span class="timeline__after">131072</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/4636" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/11422" rel="noopener noreferrer">item 11422</a>
+<span class="timeline__row-change">added in this build: Goblin Engineer&#x27;s Renewal Gift</span>
+<div class="timeline__card">
+<h4>item 11422 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Goblin Engineer&#x27;s Renewal Gift</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/11422" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<a class="timeline__row-id" href="/item/11423" rel="noopener noreferrer">item 11423</a>
+<span class="timeline__row-change">added in this build: Gnome Engineer&#x27;s Renewal Gift</span>
+<div class="timeline__card">
+<h4>item 11423 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>ItemSparse</td></tr>
+<tr><th>name</th><td>Gnome Engineer&#x27;s Renewal Gift</td></tr>
+<tr><th>source</th><td>ItemSparse, build 1.60.1.71139</td></tr>
+</table>
+<p class="timeline__card-more"><a href="/item/11423" rel="noopener noreferrer">open the item page →</a></p>
+</div>
+</li>
+</ol>
+</section>
+<section class="timeline__group">
+<h3 class="timeline__group-title">QuestXP</h3>
+<p class="timeline__cap">No row in QuestXP differs between 1.60.1.71091 and 1.60.1.71139; that is a result, not a missing comparison.</p>
+</section>
+<section class="timeline__group">
+<h3 class="timeline__group-title">SpellEffect</h3>
+<p class="timeline__cap">row diff: 8 of 23 changed, 3 added (the cap is 8 rows per kind per table).</p>
+<ol class="timeline__rows">
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 684163</span>
+<span class="timeline__row-change">ImplicitTarget_0: 6 → 25</span>
+<div class="timeline__card">
+<h4>SpellEffect row 684163 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>12</td></tr>
+<tr><th>ImplicitTarget_0</th><td><span class="timeline__before">6</span> → <span class="timeline__after">25</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 692746</span>
+<span class="timeline__row-change">EffectAura: 80 → 4 (+1 more column)</span>
+<div class="timeline__card">
+<h4>SpellEffect row 692746 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>EffectAura</th><td><span class="timeline__before">80</span> → <span class="timeline__after">4</span></td></tr>
+<tr><th>EffectMiscValue_0</th><td><span class="timeline__before">3</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 693406</span>
+<span class="timeline__row-change">ImplicitTarget_0: 1 → 27</span>
+<div class="timeline__card">
+<h4>SpellEffect row 693406 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>319</td></tr>
+<tr><th>ImplicitTarget_0</th><td><span class="timeline__before">1</span> → <span class="timeline__after">27</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 696517</span>
+<span class="timeline__row-change">EffectAura: 101 → 4 (+1 more column)</span>
+<div class="timeline__card">
+<h4>SpellEffect row 696517 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>EffectAura</th><td><span class="timeline__before">101</span> → <span class="timeline__after">4</span></td></tr>
+<tr><th>EffectMiscValue_0</th><td><span class="timeline__before">1</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 696766</span>
+<span class="timeline__row-change">EffectAura: 79 → 4 (+1 more column)</span>
+<div class="timeline__card">
+<h4>SpellEffect row 696766 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>EffectAura</th><td><span class="timeline__before">79</span> → <span class="timeline__after">4</span></td></tr>
+<tr><th>EffectMiscValue_0</th><td><span class="timeline__before">127</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 699935</span>
+<span class="timeline__row-change">EffectAura: 80 → 4</span>
+<div class="timeline__card">
+<h4>SpellEffect row 699935 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>EffectAura</th><td><span class="timeline__before">80</span> → <span class="timeline__after">4</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 699970</span>
+<span class="timeline__row-change">EffectAura: 80 → 4 (+1 more column)</span>
+<div class="timeline__card">
+<h4>SpellEffect row 699970 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>EffectAura</th><td><span class="timeline__before">80</span> → <span class="timeline__after">4</span></td></tr>
+<tr><th>EffectMiscValue_0</th><td><span class="timeline__before">4</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 700187</span>
+<span class="timeline__row-change">EffectAura: 22 → 4 (+1 more column)</span>
+<div class="timeline__card">
+<h4>SpellEffect row 700187 · 2 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>4</td></tr>
+<tr><th>EffectAura</th><td><span class="timeline__before">22</span> → <span class="timeline__after">4</span></td></tr>
+<tr><th>EffectMiscValue_0</th><td><span class="timeline__before">126</span> → <span class="timeline__after">0</span></td></tr>
+<tr><th>columns moved</th><td>2</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 1375507</span>
+<span class="timeline__row-change">added in this build: 0</span>
+<div class="timeline__card">
+<h4>SpellEffect row 1375507 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>0</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 1375508</span>
+<span class="timeline__row-change">added in this build: 0</span>
+<div class="timeline__card">
+<h4>SpellEffect row 1375508 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>0</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--added" data-timeline-row tabindex="0">
+<span class="timeline__row-id">SpellEffect row 1375509</span>
+<span class="timeline__row-change">added in this build: 0</span>
+<div class="timeline__card">
+<h4>SpellEffect row 1375509 · added</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellEffect</td></tr>
+<tr><th>name</th><td>0</td></tr>
+<tr><th>source</th><td>SpellEffect, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+</ol>
+</section>
+<section class="timeline__group">
+<h3 class="timeline__group-title">SpellName</h3>
+<p class="timeline__cap">row diff: 3 changed.</p>
+<ol class="timeline__rows">
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 1308764</span>
+<span class="timeline__row-change">Name_lang: Might of Bedrock → Pauldrons of Shattered Summits</span>
+<div class="timeline__card">
+<h4>spell 1308764 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Pauldrons of Shattered Summits</td></tr>
+<tr><th>Name_lang</th><td><span class="timeline__before">Might of Bedrock</span> → <span class="timeline__after">Pauldrons of Shattered Summits</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 1309241</span>
+<span class="timeline__row-change">Name_lang: Legwraps of Suspended Time → Legwraps of Gathering Flame</span>
+<div class="timeline__card">
+<h4>spell 1309241 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Legwraps of Gathering Flame</td></tr>
+<tr><th>Name_lang</th><td><span class="timeline__before">Legwraps of Suspended Time</span> → <span class="timeline__after">Legwraps of Gathering Flame</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+<li class="timeline__row timeline__row--changed" data-timeline-row tabindex="0">
+<span class="timeline__row-id">spell 1309243</span>
+<span class="timeline__row-change">Name_lang: Legwraps of Suspended Time → Legwraps of Gathering Flame</span>
+<div class="timeline__card">
+<h4>spell 1309243 · 1 column(s) changed</h4>
+<table class="timeline__card-table">
+<tr><th>table</th><td>SpellName</td></tr>
+<tr><th>name</th><td>Legwraps of Gathering Flame</td></tr>
+<tr><th>Name_lang</th><td><span class="timeline__before">Legwraps of Suspended Time</span> → <span class="timeline__after">Legwraps of Gathering Flame</span></td></tr>
+<tr><th>columns moved</th><td>1</td></tr>
+<tr><th>source</th><td>SpellName, build 1.60.1.71139</td></tr>
+</table>
+</div>
+</li>
+</ol>
+</section>
+<section class="timeline__group">
+<h3 class="timeline__group-title">SpellReagents</h3>
+<p class="timeline__cap">No row in SpellReagents differs between 1.60.1.71091 and 1.60.1.71139; that is a result, not a missing comparison.</p>
+</section>
+<p class="timeline__note">stamp is the export&#x27;s own fetch date, recorded in source.json; this build records no release date</p>
+<p class="timeline__note">a change row lists at most 8 rows per kind per table and 6 columns per row; each table&#x27;s counts are the full totals</p>
+</div>
+</li>
+</ol>
+<p class="timeline__note timeline__note--hotfix">no hotfix snapshot is cached; the count is zero because the sweep has not written one here, not because the server overrode nothing</p>
+</section>
+</main>
+<footer class="site">
+<p>Ledgers are computed from per-build client exports; each ledger&#x27;s source names its URL and the sha256 of every table it read.</p>
+<p><a class="source" href="https://p.migdal.pl/sc2-balance-timeline/" rel="noopener noreferrer">Timeline design after the StarCraft II balance timeline</a></p>
+<p><a class="source" href="https://github.com/stared/sc2-balance-timeline" rel="noopener noreferrer">its scroll source</a></p>
+<p><a class="source" href="https://dota2protracker.com" rel="noopener noreferrer">Dota 2 patch tracker</a></p>
+<p><a class="source" href="https://gamewatcher.com/baldurs-gate-3-patch-notes-timeline" rel="noopener noreferrer">Baldur&#x27;s Gate 3 patch timeline</a></p>
+<p><a class="source" href="http://wiki.project1999.com/Patch_history" rel="noopener noreferrer">Project 1999 patch history</a></p>
+<p><a class="source" href="https://github.com/russellsamora/scrollama" rel="noopener noreferrer">Scrollama</a></p>
+<p><a class="source" href="https://pudding.cool" rel="noopener noreferrer">The Pudding</a></p>
+<p><a class="source" href="https://github.com/damnithermes/notthott" rel="noopener noreferrer">Source, issues and suggestions: github.com/damnithermes/notthott</a></p>
+</footer>
+</body>
+</html>

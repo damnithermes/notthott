@@ -1,0 +1,434 @@
+{
+ "character": "Money-6796",
+ "captured_from": "HermesAddon.lua dump",
+ "completed_count": 45,
+ "ignored_values": 0,
+ "resolved": 42,
+ "unresolved_ids": [
+  93463,
+  98289,
+  99582
+ ],
+ "quests": [
+  {
+   "id": 332,
+   "name": "Wine Shop Advert",
+   "level": 2,
+   "zone": 1453,
+   "route_note": ""
+  },
+  {
+   "id": 333,
+   "name": "Harlan Needs a Resupply",
+   "level": 2,
+   "zone": 1453,
+   "route_note": ""
+  },
+  {
+   "id": 334,
+   "name": "Package for Thurman",
+   "level": 2,
+   "zone": 1453,
+   "route_note": ""
+  },
+  {
+   "id": 92460,
+   "name": "Coming of Age",
+   "level": 1,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92461,
+   "name": "Harmony in Balance",
+   "level": 1,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92462,
+   "name": "Infestation Investigation",
+   "level": 2,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92463,
+   "name": "The Cirrusfly Queen",
+   "level": 3,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92464,
+   "name": "Elemental Unrest",
+   "level": 3,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92465,
+   "name": "Agitators",
+   "level": 3,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92469,
+   "name": "Return to Rorian",
+   "level": 4,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92470,
+   "name": "Foul Matriarch",
+   "level": 5,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92471,
+   "name": "Aetheen of the Gales",
+   "level": 4,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92472,
+   "name": "The Next Step",
+   "level": 5,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92473,
+   "name": "Aggressive Encroachment",
+   "level": 4,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92474,
+   "name": "Falling With Style",
+   "level": 2,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92532,
+   "name": "The Warrior's Path",
+   "level": 2,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92596,
+   "name": "The High Order",
+   "level": 6,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 92597,
+   "name": "Reading the Leylines",
+   "level": 4,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 93461,
+   "name": "Welcome to Shen'dar Village",
+   "level": 6,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 93552,
+   "name": "Harvesting Windstones",
+   "level": 4,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 94414,
+   "name": "The Anchors of Zephras",
+   "level": 2,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 95998,
+   "name": "The Great Outdoors",
+   "level": 6,
+   "zone": 1429,
+   "route_note": ""
+  },
+  {
+   "id": 96101,
+   "name": "The Great Outdoors",
+   "level": 6,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 96604,
+   "name": "The Great Outdoors",
+   "level": 6,
+   "zone": 1411,
+   "route_note": ""
+  },
+  {
+   "id": 96605,
+   "name": "The Great Outdoors",
+   "level": 6,
+   "zone": 1412,
+   "route_note": ""
+  },
+  {
+   "id": 96606,
+   "name": "The Great Outdoors",
+   "level": 6,
+   "zone": 1438,
+   "route_note": ""
+  },
+  {
+   "id": 96607,
+   "name": "The Great Outdoors",
+   "level": 6,
+   "zone": 1420,
+   "route_note": ""
+  },
+  {
+   "id": 96608,
+   "name": "The Great Outdoors",
+   "level": 6,
+   "zone": 1426,
+   "route_note": ""
+  },
+  {
+   "id": 96626,
+   "name": "Camping 101: Cooking",
+   "level": 6,
+   "zone": 1429,
+   "route_note": ""
+  },
+  {
+   "id": 96627,
+   "name": "The Adventurer",
+   "level": 6,
+   "zone": 1429,
+   "route_note": ""
+  },
+  {
+   "id": 96628,
+   "name": "The Adventurer",
+   "level": 6,
+   "zone": 1426,
+   "route_note": ""
+  },
+  {
+   "id": 96629,
+   "name": "Camping 101: Cooking",
+   "level": 6,
+   "zone": 1426,
+   "route_note": ""
+  },
+  {
+   "id": 96630,
+   "name": "The Adventurer",
+   "level": 6,
+   "zone": 1438,
+   "route_note": ""
+  },
+  {
+   "id": 96634,
+   "name": "Camping 101: Cooking",
+   "level": 6,
+   "zone": 1438,
+   "route_note": ""
+  },
+  {
+   "id": 96638,
+   "name": "The Adventurer",
+   "level": 6,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 96646,
+   "name": "Camping 101: Cooking",
+   "level": 6,
+   "zone": 2521,
+   "route_note": ""
+  },
+  {
+   "id": 96652,
+   "name": "The Adventurer",
+   "level": 6,
+   "zone": 1411,
+   "route_note": ""
+  },
+  {
+   "id": 96655,
+   "name": "Camping 101: Cooking",
+   "level": 6,
+   "zone": 1411,
+   "route_note": ""
+  },
+  {
+   "id": 96656,
+   "name": "The Adventurer",
+   "level": 6,
+   "zone": 1420,
+   "route_note": ""
+  },
+  {
+   "id": 96658,
+   "name": "Camping 101: Cooking",
+   "level": 6,
+   "zone": 1420,
+   "route_note": ""
+  },
+  {
+   "id": 96659,
+   "name": "The Adventurer",
+   "level": 6,
+   "zone": 1412,
+   "route_note": ""
+  },
+  {
+   "id": 96661,
+   "name": "Camping 101: Cooking",
+   "level": 6,
+   "zone": 1412,
+   "route_note": ""
+  }
+ ],
+ "log": [
+  {
+   "id": 92517,
+   "name": "The Criminal Element",
+   "level": 7,
+   "zone": "Zephras Isle",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "0/10 Highlands Bandit slain",
+     "done": false,
+     "have": 0,
+     "need": 10
+    },
+    {
+     "text": "0/1 \"Badwind\" Bennic slain",
+     "done": false,
+     "have": 0,
+     "need": 1
+    }
+   ]
+  },
+  {
+   "id": 92544,
+   "name": "Al'Aketh Thugs",
+   "level": 5,
+   "zone": "Zephras Isle",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "0/6 Al'Aketh Brute slain",
+     "done": false,
+     "have": 0,
+     "need": 6
+    },
+    {
+     "text": "0/4 Al'Aketh Neophyte slain",
+     "done": false,
+     "have": 0,
+     "need": 4
+    },
+    {
+     "text": "0/1 Malduko Cloudcrush slain",
+     "done": false,
+     "have": 0,
+     "need": 1
+    }
+   ]
+  },
+  {
+   "id": 94413,
+   "name": "A Magical Affront",
+   "level": 6,
+   "zone": "Zephras Isle",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "0/6 Windshaper Novice Seer defeated",
+     "done": false,
+     "have": 0,
+     "need": 6
+    }
+   ]
+  },
+  {
+   "id": 97965,
+   "name": "Camping 101: First Aid",
+   "level": 6,
+   "zone": "Camping",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "Raise your first aid skill to 20",
+     "done": false,
+     "have": 1,
+     "need": 1
+    }
+   ]
+  },
+  {
+   "id": 97967,
+   "name": "Camping 101: Fishing",
+   "level": 6,
+   "zone": "Camping",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "Raise your fishing skill to 20",
+     "done": false,
+     "have": 1,
+     "need": 1
+    }
+   ]
+  },
+  {
+   "id": 97968,
+   "name": "Camping 101: Herbalism",
+   "level": 6,
+   "zone": "Camping",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "Raise your herbalism skill to 20",
+     "done": false,
+     "have": 1,
+     "need": 1
+    }
+   ]
+  },
+  {
+   "id": 97970,
+   "name": "Camping 101: Mining",
+   "level": 6,
+   "zone": "Camping",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "Raise your mining skill to 20",
+     "done": false,
+     "have": 1,
+     "need": 1
+    }
+   ]
+  }
+ ],
+ "log_dropped": 0
+}

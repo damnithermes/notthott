@@ -1,0 +1,62 @@
+{
+  "realm": "fixture",
+  "note": "A hand-authored roster for the looks producer. Not the site's cast.",
+  "members": [
+    {
+      "id": "fixture-warrior",
+      "name": "Fixture Warrior",
+      "gender": "male",
+      "race": "Human",
+      "class": "Warrior",
+      "level": 50,
+      "faction": "Alliance",
+      "colour": "#C79C6E",
+      "guild": "Fixture",
+      "played_since": "the fixture",
+      "gear": "tier",
+      "seed": "00000000000000a1"
+    },
+    {
+      "id": "fixture-rogue",
+      "name": "Fixture Rogue",
+      "gender": "female",
+      "race": "Orc",
+      "class": "Rogue",
+      "level": 30,
+      "faction": "Horde",
+      "colour": "#FFF569",
+      "guild": "Fixture",
+      "played_since": "the fixture",
+      "gear": "levelling",
+      "seed": "00000000000000b2"
+    },
+    {
+      "id": "fixture-mage",
+      "name": "Fixture Mage",
+      "gender": "female",
+      "race": "Human",
+      "class": "Mage",
+      "level": 60,
+      "faction": "Alliance",
+      "colour": "#69CCF0",
+      "guild": "Fixture",
+      "played_since": "the fixture",
+      "gear": "tier",
+      "seed": "00000000000000c3"
+    },
+    {
+      "id": "fixture-hunter",
+      "name": "Fixture Hunter",
+      "gender": "male",
+      "race": "Orc",
+      "class": "Hunter",
+      "level": 20,
+      "faction": "Horde",
+      "colour": "#ABD473",
+      "guild": "Fixture",
+      "played_since": "the fixture",
+      "gear": "levelling",
+      "seed": "00000000000000d4"
+    }
+  ]
+}

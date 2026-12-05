@@ -1,0 +1,23 @@
+{
+  "professions": [
+    "Alchemy",
+    "Blacksmithing",
+    "Comprehension",
+    "Cooking",
+    "Demonology",
+    "Enchanting",
+    "Engineering",
+    "First Aid",
+    "Fishing",
+    "Herbalism",
+    "Leatherworking",
+    "Mining",
+    "Poisons",
+    "Skinning",
+    "Tailoring"
+  ],
+  "about": "The profession names the recipe database carries, recorded so the slot parser's closed list can be checked in CI, where the database itself is gitignored. wow-chat/slots.py PROFESSIONS must equal this list; a name here that the recipes table does not carry, or a profession it carries and this file omits, is a red gate.",
+  "source": "wow-sync/databases/recipes/wow-forever-db/wow_forever.db",
+  "query": "SELECT DISTINCT profession FROM recipes ORDER BY profession",
+  "count": 15
+}

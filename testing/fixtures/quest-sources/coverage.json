@@ -1,0 +1,13 @@
+{
+  "_comment": "The quest-objectives-sources ratio recorded from a verified read model. capability_gate.py fails when the resolvable count falls while the objective total does not, because that is a KB import losing loot rows rather than content leaving the game. Update after a verified KB refresh, never to buy a green run.",
+  "capability": "quest objectives with their sources",
+  "recorded_at": "2026-12-04",
+  "read_model_build": "1.60.1.71139",
+  "read_model_built_at": "2026-12-04T17:28:32Z",
+  "read_model_source_sha256": "2c963ae4cb462c42da7d1367e1c1dd237a6d6f984bfbc5aed1ee0af210f730a4",
+  "objective_items": 2829,
+  "resolved_items": 896,
+  "ratio": 0.3167,
+  "objective_rows": 4577,
+  "quests_with_item_objectives": 2982
+}

@@ -1,0 +1,147 @@
+/* The item tooltip: one card shape for hover and for the item page. */
+
+.wow-tooltip {
+  display: flow-root;
+  width: 310px;
+  max-width: 100%;
+  padding: 12px 14px;
+  border: 1px solid rgba(210, 160, 37, 0.65);
+  border-radius: 4px;
+  background: #080e28;
+  box-shadow: 0 0 0 1px #000, 0 10px 26px rgba(0, 0, 0, 0.6);
+  color: #e6eafb;
+  font: 13px/1.45 "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  text-align: left;
+}
+
+/* The client's icon sits beside the name and the text flows around it. The
+   tile is 64px because that is the client's own size: no scaling, no blur. */
+.wow-tooltip__icon {
+  float: right;
+  width: 64px;
+  height: 64px;
+  margin: 0 0 8px 12px;
+  border: 1px solid rgba(55, 71, 159, 0.8);
+  border-radius: 3px;
+  background: #0b1030;
+  line-height: 0;
+}
+
+.wow-tooltip__icon img {
+  display: block;
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+
+.wow-tooltip__icon--none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  color: #8f9bc9;
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.wow-tooltip--page {
+  display: flow-root;
+  width: 100%;
+  max-width: 520px;
+  padding: 18px 20px;
+  font-size: 15px;
+}
+
+.wow-tooltip__name {
+  font-size: 1.28em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+/* The quality colours are the 2006 ones on cream, and they fail here: the
+   theme's darkest ink on this navy is 1.15:1, and every hue would need a
+   lightness that cream cannot take. Same game hue, lightened until each name
+   clears AA on the card's own background (7.02 to 6.33:1). */
+.wow-tooltip .q-common { color: #e6eafb; }
+.wow-tooltip .q-uncommon { color: #3fae3f; }
+.wow-tooltip .q-rare { color: #4a9eff; }
+.wow-tooltip .q-epic,
+.wow-tooltip .q-legendary { color: #bd7bff; }
+.wow-tooltip .q-poor { color: #9d9d9d; }
+.wow-tooltip .q-artifact { color: #d68a00; }
+.wow-tooltip .q-heirloom { color: #2f9fd0; }
+
+.wow-tooltip--page .wow-tooltip__name { font-size: 1.5em; }
+
+.wow-tooltip__meta {
+  margin-top: 2px;
+  color: #a8b6ec;
+  font-size: 0.92em;
+}
+
+.wow-tooltip__damage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(55, 71, 159, 0.6);
+}
+
+.wow-tooltip__damage-value { font-weight: 700; }
+.wow-tooltip .dim { color: #8f9bc9; }
+
+.wow-tooltip__stats {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wow-tooltip__stats li { color: #ededed; }
+
+.wow-tooltip__effects {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid rgba(55, 71, 159, 0.6);
+  color: #f0cf63;
+}
+
+.wow-tooltip__source {
+  margin: 8px 0 0;
+  color: #a8b6ec;
+  font-size: 0.92em;
+}
+
+.wow-tooltip__sell {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(55, 71, 159, 0.6);
+  color: #ededed;
+}
+
+.wow-tooltip__link {
+  display: inline-block;
+  margin-top: 8px;
+  color: #d2a025;
+  font-size: 0.85em;
+  text-decoration: none;
+}
+
+.wow-tooltip__link:hover, .wow-tooltip__link:focus-visible {
+  color: #fdf3b0;
+  text-decoration: underline;
+}
+
+/* The hover layer is one element reused for every link. */
+.tooltip-layer {
+  position: absolute;
+  z-index: 50;
+  pointer-events: auto;
+}
+
+.tooltip-layer[hidden] { display: none; }
+
+@media (max-width: 560px) {
+  .tooltip-layer { display: none; }
+}

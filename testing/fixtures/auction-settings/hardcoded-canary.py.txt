@@ -1,0 +1,9 @@
+# Negative control fixture for no_hardcode.py --self-test.
+# This file exists so the gate can be shown to fail on the exact shape it bans.
+# It is not imported or executed anywhere.
+CHARACTER = "douglas-falcon"
+HOUSE = 111
+RULESET = 2
+CUT = 0.05
+BUDGET_G = 50
+PROFESSIONS = ["Alchemy"]

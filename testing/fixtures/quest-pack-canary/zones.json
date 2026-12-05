@@ -1,0 +1,23 @@
+{
+ "1427": {
+  "areaId": 51,
+  "id": 1427,
+  "name": "Searing Gorge",
+  "parent": 1415,
+  "type": 3
+ },
+ "1428": {
+  "areaId": 46,
+  "id": 1428,
+  "name": "Burning Steppes",
+  "parent": 1415,
+  "type": 3
+ },
+ "1455": {
+  "areaId": 1537,
+  "id": 1455,
+  "name": "Ironforge",
+  "parent": 1415,
+  "type": 3
+ }
+}

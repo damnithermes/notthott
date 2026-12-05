@@ -1,0 +1,214 @@
+# CAPABILITIES — what a visit can reach
+
+This file is the enumeration the repository was missing. A phase-2 roadmap named
+the site, the auction and identity, and forgot `wow-leveling` — which owns four
+of the rows below. Nothing enumerated what a visit could reach, so every
+roadmap and every handler set was free to forget a module on its own.
+
+`testing/capability_gate.py` reads this file and fails CI when a row's schema id
+is not in `view.py` `SCHEMAS`, when a row's route does not answer with that
+schema, when a `not-yet` row carries no card id, and when a module at the
+repository root is accounted for nowhere in this file. The manifest is the
+source of truth; the gate is the reason it stays true.
+
+Columns:
+
+- `capability` — what a visitor asks for, in their words.
+- `module` — the module that owns the logic. Not the surface.
+- `entry point` — the script or seam the capability is reached through, as a
+  repo-relative path. `wow-chat` is the surface for every shipped row: the
+  `route` and `schema id` columns are its contract.
+- `schema id` — the `view.py` `SCHEMAS` key that draws the answer.
+- `route` — the `server.py` URL that reaches it. `{id}` and `{q}` are probes,
+  not literals; the gate substitutes a fixture value. A `—` means the capability
+  has no visitor surface yet: it ships CLI-first, and the gate proves the entry
+  point's own `--self-test` instead of probing a route.
+- `status` — `shipped`, or `not-yet` plus the card that will build it. A
+  `not-yet` row has no schema id and no route, and says nothing else.
+
+## Capability matrix
+
+| capability | module | entry point | schema id | route | status |
+|---|---|---|---|---|---|
+| ask a question in plain words | wow-chat | `wow-chat/ask.py` parse() names one intent and its slots; `wow-chat/server.py` re-routes the request through that intent's own route, so a matched answer is the dedicated page rather than a second rendering | `ask-menu` | `/ask?q={q}` | shipped |
+| hold a conversation with history | wow-chat | `wow-chat/server.py` renders the column, answers each turn with the same document its own route would serve, and `wow-chat/static/chat.js` appends it; history is `localStorage` plus the compact `?t=` form, so a shared link renders server-side with no script | `chat-page` | `/chat` | shipped |
+| search everything the database knows — items, quests, NPCs, spells, sets — and filter by kind | wow-chat | `wow-sync/router/scripts/wow_read_build.py` builds the read model's `r_spells` / `r_sets` rows and their trigram FTS indexes; `wow-chat/search.py` ranks each kind on the existing exact → prefix → length → name → id rule and narrows by `kind` | `search-results` | `/search?q={q}` | shipped |
+| item detail — stats, drops, vendors, quests, crafted | wow-chat | `wow-chat/search.py` item() and item_sources() over wow_forever.db plus the read model's `item_source_overlay` (the quest-only drops the KB's upstream builder discards, from the pinned polestar dataset, labelled on the page with its version and file hash), plus `wow-chat/clientdata.py` running `wow-sync/router/scripts/client_items.py` for the client's own quality, item level, vendor price and icon | `item-page` | `/item/{id}` | shipped |
+| item hover card | wow-chat | `wow-chat/view.py` item_tooltip() over the same item document | `item-tooltip` | `/item/{id}/tooltip` | shipped |
+| an item set — its pieces and what wearing 2/4/6 unlocks | wow-chat | `wow-chat/search.py` item_set(), item_set_pieces() and item_set_spells(): the set row and its thresholds are `db2_item_sets` / `db2_item_set_spells`, the pieces join the set's `item_ids_json` to `items`, and `db2_spells` answers only whether a bonus has a spell row | `set-page` | `/set/{id}` | shipped |
+| a spell — what it does, its ranks, what grants it | wow-chat | `wow-chat/search.py` spell(), spell_effects() and spell_grants(): the row and its effects are `db2_spells` / `db2_spell_effects`, an effect that names an item joins `items`, and `db2_item_set_spells` names the sets whose bonuses grant the spell | `spell-page` | `/spell/{id}` | shipped |
+| repair cost on an item (what a vendor charges to repair it) | wow-chat | — the client's `DurabilityCosts` and `DurabilityQuality` export cleanly, but build 1.60.1.71139 carries no per-item max durability, so the cost cannot be computed yet | — | — | not-yet t_771213be |
+| quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain | wow-chat | `wow-chat/quest.py` answer() over wow_read.db; `wow-sync/router/scripts/wow_read_build.py` adds objectives, required items, the experience and reputation the quest pays, and the chain from the campaign merge; `wow-sync/router/scripts/quest_client_facts.py` mines the client quest cache for the description, completion text, flags and provided items | `quest-page` | `/quest/{id}` | shipped |
+| quest objectives with their sources — where each item an objective asks for drops, who sells it, or what makes it | wow-chat | `wow-chat/quest_sources.py` answer() joins `r_quest_objectives` to `item_sources`: the read model names the objective and the NPC it is handed to, the KB names the drop, vendor, quest, object, container or craft; CLI-first with no route, because the quest page draws the objectives and not their sources | `quest-objectives-sources/1` | — | shipped |
+| NPC detail — level, faction, drops, vendor stock, quests | wow-chat | `wow-chat/search.py` npc(), npc_detail(), npc_items() and npc_quests(): the row is `r_npcs`, the level band and elite flag are the KB's `npcs` table, drops and vendor stock are `item_sources` read in reverse, and quests join on the giver name the read model records | `npc-page` | `/npc/{id}` | shipped |
+| leveling chain, "what next at 43" | wow-leveling | `wow-leveling/router/scripts/gps/forge_plan.py` — the level-ordered chain and its exact XP cost | `leveling-plan` | `/plan/leveling?level={level}` | shipped |
+| turn-in locations | wow-leveling | `wow-leveling/router/scripts/quest_endpoints.py` | `quest-endpoints` | `/plan/turnins?ids={ids}` | shipped |
+| route and open quests by level | wow-leveling | `wow-leveling/router/scripts/gps/forge_plan.py`, `wow-leveling/router/scripts/gps/next_open_quests.py` | `leveling-plan` | `/plan/leveling?level={level}&character={slug}` | shipped |
+| a drafted guide from a character's state | wow-leveling | `wow-leveling/router/scripts/char_guide.py` writes `wow-leveling/out/<slug>/` as a batch job (drafted steps plus the hand sweep: the quests the character is holding whose follow-on sits outside the routed zones); `wow-chat/drafted.py` projects the sweep and `wow-chat/view.py` renders it, served read-only from that folder | `drafted-guide` | `/plan/guide/{slug}` | shipped |
+| purse plan, "what should I craft with 500g" | wow-auction | `wow-auction/router/scripts/auction_plan.py` prints `wow-auction-plan/1`; `wow-chat/server.py` dispatches it | `wow-auction-plan/1` | `/plan?character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
+| plan verdict, and the snapshot it stands on | wow-auction | `wow-auction/router/scripts/auction_report.py` prints `wow-auction-report/1`; the same route with `report=1` | `wow-auction-report/1` | `/plan?report=1&character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
+| per-craft margins | wow-auction | `wow-auction/router/scripts/all_recipe_flips.py --json` prints `wow-auction-flips/1`; `wow-chat/server.py` dispatches it | `wow-auction-flips/1` | `/flips?character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
+| which professions pay on this book, and why it is not a tier list | wow-auction | `wow-auction/router/scripts/profession_economics.py --json` projects `wow-auction/router/scripts/all_recipe_flips.py`'s per-craft rows by profession into `wow-auction-professions/1`; `wow-chat/server.py` dispatches it market-wide, so no character is read | `wow-auction-professions/1` | `/professions` | shipped |
+| flip scan | wow-auction | `wow-auction/router/scripts/wow_blizzard_flip_scan.py --json` prints `wow-auction-flip-scan/1`; the same dispatch | `wow-auction-flip-scan/1` | `/flip-scan` | shipped |
+| vendor watch | wow-auction | `wow-auction/router/scripts/wow_vendor_watch.py --json` prints `wow-auction-vendor-watch/1`; the same dispatch | `wow-auction-vendor-watch/1` | `/vendor-watch` | shipped |
+| install the Notthott.bot Addon | wow-chat | `wow-chat/view.py` addon_install() states the addon's README install steps verbatim (close the game, copy the `HermesAddon` folder, enable it at character select, `/notthott`, upload the SavedVariables file); `wow-chat/server.py` serves it with no database behind it | `addon-install` | `/addon` | shipped |
+| what changed between two client builds, and when | wow-timeline | `wow-timeline/build.py` diffs two cached exports table by table into a per-build ledger (`wow-timeline/data/timeline/<build>.json`) and assembles the document (`wow-timeline/data/timeline.json`) from the ledgers, the pre-history and the hotfix snapshots; `wow-chat/server.py` reads that document read-only and `wow-chat/view.py` timeline_page() draws it | `timeline-page` | `/timeline` | shipped |
+| who runs this, and why | wow-chat | `wow-chat/view.py` about_page() shows `wow-chat/content/about.toml` verbatim beside the cached armory render; `wow-chat/renders.py` reads that cache and `wow-sync/router/scripts/character_render.py` fills it from the URL `wow-sync/router/scripts/armory_parse.py` records | `about-page` | `/about` | shipped |
+| who made this possible, and how does something get on that list | wow-chat | `wow-chat/credits.py` projects the root `ATTRIBUTION.md` into `wow-chat/data/credits.json` at build time and `--check` refuses a stale projection; `wow-chat/view.py` thanks_page() draws those rows in three sections with the prose from `wow-chat/content/thanks.toml` | `thanks-page` | `/thanks` | shipped |
+| upload a Notthott.bot Addon dump, see your characters | wow-chat | `wow-chat/dump.py` reads a dump as data; `wow-chat/lua.py` is the bounded reader; `wow-chat/DUMP-UPLOAD.md` is the contract | `dump-plan` | `/upload` | shipped |
+| professions, reputations, quest log | wow-sync | `wow-sync/router/scripts/wow_character_sync.py` writes the folder; `wow-character/STATE-CONTRACT.md` defines it; `wow-chat/character.py` reads it | `character-page` | `/character/{slug}` | shipped |
+
+## Modules that are not capabilities
+
+The gate requires every `wow-*` directory at the repository root to appear in
+the matrix above or in this table. This table is not padding — it is the answer
+to "why is this module missing", recorded once instead of re-litigated per
+roadmap.
+
+| module | why it is not a capability |
+|---|---|
+| wow-character | The state contract, not a surface. `STATE-CONTRACT.md` defines the files and the importer in wow-sync writes them. No CLI of its own, no page of its own; its rows are read through the professions row above. |
+| wow-assistant | Agent tooling. It routes the modules for an agent; a visitor never reaches it. |
+| wow-client | A copy of the game client's data folder. Input to other modules, not a service. It is **gitignored**, so a checkout has no such directory — the gate allows a declared module to be absent only when `.gitignore` excludes it, and still fails on a name that is merely a typo. |
+| wow-learning | The gap ledger, not a surface. It owns the gap-record schema, the promoter that files gap issues and the committed snapshot the gate reconciles; a visitor never reaches it, and it writes only its own `snapshot/`. |
+
+## Adding a capability
+
+1. Add the row with `not-yet` and the card id, or with the real schema id and
+   route if it ships in the same change.
+2. If the row is `shipped`, add the schema id to `view.py SCHEMAS` and the route
+   to `server.py` in the same commit. The gate probes the route rather than
+   trusting the table.
+3. A new `wow-*` module at the root turns CI red until it is either a capability
+   row or a line in the table above. That is deliberate.
+
+## Notes the rows cannot carry
+
+- The armory has no quest log. A folder imported with `--armory` carries
+  `.quests-source = armory` and no quest gate until a `--dump` import fills it.
+  Any leveling or quest-log page must say so rather than render an empty list
+  as if the character had no quests. The character page does: `armory` gets the
+  caveat, an absent `.quests-source` reads as unknown, and neither is a zero.
+- Reputations come from the addon dump, which persists them to
+  `<given>-reputations.json`; only `--dump` writes that file, so an armory-only
+  folder carries none. The character page reads it (falling back to a
+  `reputation` key on the armory document when a producer puts one there) and,
+  when neither exists, says the data is missing instead of rendering "no
+  reputations".
+- Character state is cached, never live. `identity.lastUpdated` is the capture
+  time and `.lastsynced` is the import time; a page that dates the capture with
+  `.lastsynced` calls a week-old dump fresh, which is why the gate asserts both
+  labels separately.
+- The leveling rows dispatch the `wow-leveling` CLIs by subprocess and read their
+  JSON; no module imports a neighbour. What shipped needs Python plus the
+  polestar checkout (`wow-leveling/router/polestar/polestar`, gitignored) for
+  `data/route-levels.json`, the guides and `forever-db/data/quest.jsonl`. It
+  does **not** need Node.
+- `char_guide.py` is not on a request path. It shells out to `node
+  tools/polestar.js` and writes `wow-leveling/out/<slug>/`, and a request path
+  that writes is outside this module's contract. The shape is draft-ahead: an
+  operator runs `char_guide.py --char <slug>` as a batch job and `/plan/guide/{slug}`
+  serves the folder it leaves behind — `evidence.json` and the `.guide` bodies,
+  read-only and bounded. `plan.md` is deliberately not served: it repeats the
+  evidence and carries the operator's absolute paths. A missing folder refuses
+  by the host dependency that blocks a draft (`node_missing`,
+  `polestar_missing`) before it says the job has not run (`guide_not_drafted`),
+  and a folder that exists needs neither Node nor the checkout to be served.
+- A leveling page answers a level-only request with the route and a named
+  `quest_state_required` refusal for the open-quest half. `next_open_quests.py`
+  with no `--char` picks the host's most-progressed state folder; the site never
+  does that, because an operator's quest log is not a visitor's.
+- Alliance Normal house 111 is one operator's economy, not a constraint on the
+  tool. Route handlers must keep market identity in settings, never literals.
+- The upload is the only route that takes input from a stranger. It parses the
+  dump as data — the reader has no `eval`, no interpreter, no `lupa` — and it
+  persists nothing: `wow-character/` is written only by the importer, and the
+  request path writes no file at all. `wow-chat/DUMP-UPLOAD.md` lists the caps
+  and the seven refusal codes; `chat_gates.py` holds both.
+- The install page answers the one ask that is support for our own tool rather
+  than a fact about the game. Its text is a copy of
+  `wow-character/router/hermes-addon/README.md`, not a second procedure: the
+  module boundary forbids reading a neighbour's `router/` on a request, so the
+  words live in `view.py` and `chat_gates.py` (`ask-addon`) holds the copy to
+  the README's facts — the folder name `HermesAddon`, the
+  `_forever_/Interface/AddOns` path, the `/notthott` command. No archive is
+  published yet, so the page says so and names the README's own release command
+  instead of inventing a download URL; when a zip is published, that paragraph
+  is the one thing to change.
+- A capability is not shipped because a module's CLI can answer it. It is
+  shipped when a visitor's route returns the schema above. The one exception is
+  a row whose route is `—`: that is the recorded fact that no visitor surface
+  exists yet, so the gate holds the row to its entry point's own `--self-test`
+  instead of a route. `quest objectives with their sources` is that row today —
+  the quest page draws the objectives, the sources are CLI-only until a page
+  renders the join — and the `schema id` it names (`quest-objectives-sources/1`)
+  is the CLI document, not a `view.py` schema. A row cannot claim both: a schema
+  in `SCHEMAS` requires a route, and a route requires the intent table to serve
+  it (`ask.audit_manifest`), so the manifest's `—` is what keeps the menu honest
+  about what a visit can reach.
+- `/ask` is the door, not another answer. Its row carries `ask-menu` because
+  that is the only document it draws itself: a line that resolves to one intent
+  is re-routed through that intent's own route inside the same request, so
+  `/ask?q=what next at 43` and `/plan/leveling?level=43` are the same bytes from
+  the same renderer. A line that matches nothing, fits two intents, or names an
+  intent without a slot its route takes is the menu — the missing field and an
+  example that carries it, never a guessed value. So a menu row is one of two
+  things, and the route decides which: a link when the route takes no value
+  (`/about`, `/timeline`, `/flip-scan`), and the example phrasing when it does
+  (`item 19019`, `what next at 43`). Typing that phrasing fills the slots it
+  names; a route still short of a value — the plan, report and flips rows need
+  the visitor's `character`, `race`, `professions` and `realm` — answers with
+  the missing field named, never a value invented. A row with an unfilled slot
+  renders no link at all: the href would have to carry a value the visitor never
+  gave.
+- `/chat` is a second door, not a second answer, so it has no row of its own:
+  it draws `chat-page`, and every turn in that page is one of the documents
+  above, produced by the same route function `/ask` re-routes to. The history
+  is the question lines (`?t=`), so the page can be shared and still render
+  server-side; `testing/chat_gates.py` (`chat-turns`) compares a turn's blocks
+  to the blocks the line's own route draws, and `chat-boundary` proves a value
+  said in one turn is not inherited by a later one.
+- `/plan` names what one character owns and what it intends to buy. The route is
+  not authenticated, and publishing a player's positions is a product decision
+  rather than a technical one: decide who may ask before the URL is linked
+  widely. The route takes the visitor's own fields (`character`, `professions`,
+  `realm`, `faction` or `race`); the server supplies `house`, `ruleset` and
+  `cut` from the auction settings, so no visitor can point the page at another
+  house. A missing `character` refuses `settings_incomplete` rather than pricing
+  the operator's default.
+- The planner refuses a snapshot past 180 minutes (`stale_snapshot`) by default.
+  `/plan` renders that refusal and never presents a stale plan as current; if
+  the page ever needs a longer bound, that is a server-side decision
+  (`--max-age-minutes` on the dispatch), not a visitor's.
+- The three screens beyond the plan dispatch the engines' own `--json` mode:
+  `all_recipe_flips.py`, `wow_blizzard_flip_scan.py` and `wow_vendor_watch.py`
+  print a document and write no file. The site passes no `--out` for them,
+  because there is nothing to spend; the plan engines still get `--out` on the
+  null device. No screen recomputes a price, a cut or a net — every number is
+  the engine's.
+- `/flips` prices the visitor's own recipes and takes the same fields as
+  `/plan`. `/flip-scan` and `/vendor-watch` are market-wide: they take no
+  character, because the flip scan reads one house's listings and the vendor
+  watch compares that book to vendor prices. Those two still name the market
+  from settings; a visitor never picks a house.
+- The flip scan's floor (five listings, cheapest at most 60% of the median, 1g
+  net after the cut) is printed on the page beside the matches. An empty screen
+  says the filter found nothing, not that the book holds no mispricing.
+- A spell page prints the effect rows as `db2_spell_effects` records them —
+  effect index, type, base points and the item an effect names — and never turns
+  a coefficient into damage. The table carries no radius column in this build,
+  so the page's Radius column appears only when one does, and a spell with no
+  effect rows says so instead of drawing an empty table. "What grants it" is the
+  `db2_item_set_spells` rows that name the spell: this build's `db2_talents`
+  export carries no spell ids, so a talent is not a grant the page can claim.
+- Vendor prices are dated, never aged by the page. The production source is the
+  TSM SavedVariables, whose mtime is the observation; `--vendor-json` (or
+  `$WOW_AUCTION_VENDOR_JSON`) names a dated price file instead, and a file with
+  no `observed_at` refuses `vendor_undated`. The vendor watch refuses a book
+  older than 25 minutes and its page renders that bound. Vendor stock is
+  finite, so a flip is a lead to confirm, not a holding.
+- The screens' canary market lives in `testing/auction_plan_fixture.py`: the
+  pinned snapshot, a KB with `item_sources`, and a dated vendor-price file in
+  the data root. The dispatches run with `PYTHONDONTWRITEBYTECODE=1`, so an
+  engine that imports `db_paths` from the data root leaves no `__pycache__`
+  behind either.

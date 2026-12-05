@@ -1,0 +1,247 @@
+{
+ "1411": {
+  "areaId": 14,
+  "id": 1411,
+  "name": "Durotar",
+  "parent": 1414,
+  "type": 3
+ },
+ "1412": {
+  "areaId": 215,
+  "id": 1412,
+  "name": "Mulgore",
+  "parent": 1414,
+  "type": 3
+ },
+ "1413": {
+  "areaId": 17,
+  "id": 1413,
+  "name": "The Barrens",
+  "parent": 1414,
+  "type": 3
+ },
+ "1416": {
+  "areaId": 36,
+  "id": 1416,
+  "name": "Alterac Mountains",
+  "parent": 1415,
+  "type": 3
+ },
+ "1417": {
+  "areaId": 45,
+  "id": 1417,
+  "name": "Arathi Highlands",
+  "parent": 1415,
+  "type": 3
+ },
+ "1418": {
+  "areaId": 3,
+  "id": 1418,
+  "name": "Badlands",
+  "parent": 1415,
+  "type": 3
+ },
+ "1419": {
+  "areaId": 4,
+  "id": 1419,
+  "name": "Blasted Lands",
+  "parent": 1415,
+  "type": 3
+ },
+ "1421": {
+  "areaId": 130,
+  "id": 1421,
+  "name": "Silverpine Forest",
+  "parent": 1415,
+  "type": 3
+ },
+ "1422": {
+  "areaId": 28,
+  "id": 1422,
+  "name": "Western Plaguelands",
+  "parent": 1415,
+  "type": 3
+ },
+ "1423": {
+  "areaId": 139,
+  "id": 1423,
+  "name": "Eastern Plaguelands",
+  "parent": 1415,
+  "type": 3
+ },
+ "1424": {
+  "areaId": 267,
+  "id": 1424,
+  "name": "Hillsbrad Foothills",
+  "parent": 1415,
+  "type": 3
+ },
+ "1426": {
+  "areaId": 1,
+  "id": 1426,
+  "name": "Dun Morogh",
+  "parent": 1415,
+  "type": 3
+ },
+ "1427": {
+  "areaId": 51,
+  "id": 1427,
+  "name": "Searing Gorge",
+  "parent": 1415,
+  "type": 3
+ },
+ "1428": {
+  "areaId": 46,
+  "id": 1428,
+  "name": "Burning Steppes",
+  "parent": 1415,
+  "type": 3
+ },
+ "1429": {
+  "areaId": 12,
+  "id": 1429,
+  "name": "Elwynn Forest",
+  "parent": 1415,
+  "type": 3
+ },
+ "1431": {
+  "areaId": 10,
+  "id": 1431,
+  "name": "Duskwood",
+  "parent": 1415,
+  "type": 3
+ },
+ "1432": {
+  "areaId": 38,
+  "id": 1432,
+  "name": "Loch Modan",
+  "parent": 1415,
+  "type": 3
+ },
+ "1434": {
+  "areaId": 33,
+  "id": 1434,
+  "name": "Stranglethorn Vale",
+  "parent": 1415,
+  "type": 3
+ },
+ "1435": {
+  "areaId": 8,
+  "id": 1435,
+  "name": "Swamp of Sorrows",
+  "parent": 1415,
+  "type": 3
+ },
+ "1436": {
+  "areaId": 40,
+  "id": 1436,
+  "name": "Westfall",
+  "parent": 1415,
+  "type": 3
+ },
+ "1437": {
+  "areaId": 11,
+  "id": 1437,
+  "name": "Wetlands",
+  "parent": 1415,
+  "type": 3
+ },
+ "1438": {
+  "areaId": 141,
+  "id": 1438,
+  "name": "Teldrassil",
+  "parent": 1414,
+  "type": 3
+ },
+ "1439": {
+  "areaId": 148,
+  "id": 1439,
+  "name": "Darkshore",
+  "parent": 1414,
+  "type": 3
+ },
+ "1440": {
+  "areaId": 331,
+  "id": 1440,
+  "name": "Ashenvale",
+  "parent": 1414,
+  "type": 3
+ },
+ "1442": {
+  "areaId": 406,
+  "id": 1442,
+  "name": "Stonetalon Mountains",
+  "parent": 1414,
+  "type": 3
+ },
+ "1443": {
+  "areaId": 405,
+  "id": 1443,
+  "name": "Desolace",
+  "parent": 1414,
+  "type": 3
+ },
+ "1445": {
+  "areaId": 15,
+  "id": 1445,
+  "name": "Dustwallow Marsh",
+  "parent": 1414,
+  "type": 3
+ },
+ "1446": {
+  "areaId": 440,
+  "id": 1446,
+  "name": "Tanaris",
+  "parent": 1414,
+  "type": 3
+ },
+ "1447": {
+  "areaId": 16,
+  "id": 1447,
+  "name": "Azshara",
+  "parent": 1414,
+  "type": 3
+ },
+ "1453": {
+  "areaId": 1519,
+  "id": 1453,
+  "name": "Stormwind City",
+  "parent": 1415,
+  "type": 3
+ },
+ "1454": {
+  "areaId": 1637,
+  "id": 1454,
+  "name": "Orgrimmar",
+  "parent": 1414,
+  "type": 3
+ },
+ "1455": {
+  "areaId": 1537,
+  "id": 1455,
+  "name": "Ironforge",
+  "parent": 1415,
+  "type": 3
+ },
+ "1456": {
+  "areaId": 1638,
+  "id": 1456,
+  "name": "Thunder Bluff",
+  "parent": 1414,
+  "type": 3
+ },
+ "1457": {
+  "areaId": 1657,
+  "id": 1457,
+  "name": "Darnassus",
+  "parent": 1414,
+  "type": 3
+ },
+ "947": {
+  "areaId": null,
+  "id": 947,
+  "name": "Azeroth",
+  "parent": null,
+  "type": 1
+ }
+}

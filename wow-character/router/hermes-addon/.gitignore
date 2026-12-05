@@ -1,0 +1,11 @@
+.env
+.env.*
+__pycache__/
+*.pyc
+.DS_Store
+
+# Throwaway optimizer output, not addon source.
+skillopt_runs/
+
+# Built release archives (python3 testing/addon_release.py --build).
+dist/

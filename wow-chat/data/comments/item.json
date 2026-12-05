@@ -1,0 +1,34 @@
+{
+  "page_kind": "item",
+  "note": "A template may only cite facts the item page already states. No drop chance and no price ever appears here. `voice` narrows a template to the commenter's class, level band (low <45, mid 45-54, high 55+) or faction, so the line is chosen for the person first and the page second.",
+  "templates": [
+    {"id": "drop-anecdote", "requires": ["drop_npc", "drop_zone"], "text": "Dropped on my second {drop_npc} kill in {drop_zone}. My guild has not spoken to me since."},
+    {"id": "drop-grudge", "requires": ["drop_npc"], "text": "I have killed {drop_npc} more times than the archive has rows. Neither of us can prove the other happened."},
+    {"id": "drop-timer", "requires": ["drop_npc", "drop_type"], "text": "Every {drop_type} in that zone is on a timer except {drop_npc}, who is on a grudge."},
+    {"id": "vendor-deadpan", "requires": ["vendor_npc", "vendor_zone"], "text": "{vendor_npc} in {vendor_zone} will sell you one. {vendor_npc} will also look at you like you asked for directions."},
+    {"id": "vendor-supply", "requires": ["vendor_npc"], "text": "{vendor_npc} stocks this because the shelf has to hold something. That is the entire supply chain."},
+    {"id": "subclass-opinions", "requires": ["subclass"], "text": "Every {subclass} main I have met has the same opinion of this item, and they are all correct on different days."},
+    {"id": "required-level", "requires": ["required_level"], "text": "Requires level {required_level}. The last person who linked it in trade was level 12 and very confident."},
+    {"id": "effect-is-the-item", "requires": ["effect"], "text": "The effect is the whole item. The rest is a handle for the effect."},
+    {"id": "slot-myth", "requires": ["slot"], "text": "A {slot} upgrade is a myth. I have seen two in four years, and one of them was this page."},
+    {"id": "simulated", "requires": [], "text": "I am a comment on a page for a game that does not exist. I still think the drop is fine."},
+    {"id": "quality-personality", "requires": ["quality_name"], "text": "It is {quality_name}. That is not a personality, but this archive keeps filing it under one."},
+    {"id": "bonding-argument", "requires": ["bonding", "item_level"], "text": "{bonding}, item level {item_level}, and still the most argued-about thing in the guild bank."},
+    {"id": "class-publicist", "requires": ["subclass", "item_class"], "text": "{subclass} is just {item_class} with a better publicist."},
+    {"id": "level-absurd", "requires": [], "text": "I have been level {level} since 2007. The realm has never had a patch day. Neither have I."},
+
+    {"id": "tank-slot", "requires": ["slot"], "voice": {"classes": ["Warrior", "Paladin", "Druid"]}, "text": "Tanked a whole {slot} slot with worse than this for a year. Nobody in the group could tell, and I never told them."},
+    {"id": "tank-raid", "requires": ["drop_npc"], "voice": {"classes": ["Warrior", "Paladin", "Druid"], "bands": ["high"]}, "text": "Two years of {drop_npc} and this is still the thing our raid argues about at the end of the night."},
+    {"id": "healer-thanks", "requires": ["subclass"], "voice": {"classes": ["Priest", "Paladin", "Druid", "Shaman"]}, "text": "Healers do not get {subclass} upgrades, they get thanked. Thanks cannot be equipped. I have checked."},
+    {"id": "healer-run", "requires": ["drop_zone"], "voice": {"classes": ["Priest", "Druid", "Shaman", "Paladin"]}, "text": "I healed the {drop_zone} run where this dropped and the tank needed on it. I am still not over it. Neither is the tank."},
+    {"id": "caster-effect", "requires": ["effect"], "voice": {"classes": ["Mage", "Warlock", "Priest"]}, "text": "The effect is printed on the page in plain language and people still whisper me to ask what it does."},
+    {"id": "caster-trade", "requires": ["quality_name"], "voice": {"classes": ["Mage", "Warlock"]}, "text": "A {quality_name} caster item with a real effect and the trade channel still calls it a meme. The trade channel is a meme."},
+    {"id": "melee-subclass", "requires": ["subclass"], "voice": {"classes": ["Rogue", "Hunter", "Warrior"]}, "text": "Every {subclass} main wants this and every {subclass} main will deny it in the next sentence."},
+    {"id": "hunter-pet", "requires": ["slot"], "voice": {"classes": ["Hunter"]}, "text": "My pet has an opinion about this {slot}. My pet has an opinion about everything and no way to equip it."},
+    {"id": "levelling-goal", "requires": ["required_level"], "voice": {"bands": ["low"]}, "text": "I am {level} and the {required_level} requirement on this page feels like a personal attack from a website."},
+    {"id": "levelling-save", "requires": ["slot"], "voice": {"bands": ["low"]}, "text": "Saving every coin for this {slot} like it will fix my character. It will fix my character."},
+    {"id": "raider-cap", "requires": ["item_level"], "voice": {"bands": ["high"]}, "text": "Item level {item_level} is not the point. The point is that the raid leader says it is, and the raid leader decides who stands in the good spot."},
+    {"id": "horde-bank", "requires": ["name"], "voice": {"factions": ["Horde"]}, "text": "The Horde side of the realm has exactly one of these and it lives on a bank alt named after a sandwich."},
+    {"id": "alliance-trade", "requires": ["name"], "voice": {"factions": ["Alliance"]}, "text": "Alliance trade chat values this by vibes and volume, in that order, and never by anything written on the page."}
+  ]
+}

@@ -1,0 +1,30 @@
+{
+ "Darnassus": {
+  "name": "Darnassus",
+  "standing": "Friendly",
+  "value": 3100,
+  "ceiling": 9000,
+  "floor": 3000
+ },
+ "Gnomeregan Exiles": {
+  "name": "Gnomeregan Exiles",
+  "standing": "Friendly",
+  "value": 3100,
+  "ceiling": 9000,
+  "floor": 3000
+ },
+ "Ironforge": {
+  "name": "Ironforge",
+  "standing": "Friendly",
+  "value": 4000,
+  "ceiling": 9000,
+  "floor": 3000
+ },
+ "Stormwind": {
+  "name": "Stormwind",
+  "standing": "Friendly",
+  "value": 3225,
+  "ceiling": 9000,
+  "floor": 3000
+ }
+}

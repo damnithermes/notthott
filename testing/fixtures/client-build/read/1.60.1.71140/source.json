@@ -1,0 +1,21 @@
+{
+  "product": "wowf",
+  "build": "1.60.1.71140",
+  "from": "a fixture build, not a client install: the rows the gates assert",
+  "tables": [
+    "ChrCustomizationChoice.csv",
+    "ChrCustomizationElement.csv",
+    "ChrCustomizationGeoset.csv",
+    "ChrCustomizationOption.csv",
+    "ChrCustomizationReq.csv",
+    "ChrModel.csv",
+    "ChrRaces.csv",
+    "Item.csv",
+    "ItemAppearance.csv",
+    "ItemModifiedAppearance.csv",
+    "ItemSparse.csv"
+  ],
+  "notes": [
+    "ItemSparse: fixture rows; one SellPrice moved for the cache window"
+  ]
+}

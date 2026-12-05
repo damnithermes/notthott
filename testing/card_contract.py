@@ -1,0 +1,593 @@
+#!/usr/bin/env python3
+"""card_contract.py — the worker-lane contract, checked instead of remembered.
+
+`CONTRIBUTING.md` says every card declares its lane, its base, the paths it owns
+and the capability it extends. Prose does not enforce that; two workers on one
+path do not notice each other until one pushes. This script is the check.
+
+Three modes:
+
+    python3 testing/card_contract.py --board      # audit the live kanban board
+    python3 testing/card_contract.py --card ID    # one card, whatever its status
+    python3 testing/card_contract.py CARD.md      # audit one card body from a file
+    python3 testing/card_contract.py --self-test   # canaries: prove the audit bites
+
+Two findings are hard failures, because they cost a tree rather than a ticket:
+
+* **a card pointed at the primary checkout** — the dispatcher can hand a card the
+  working copy the owner is reading, and two lanes then interleave edits in it;
+* **two live cards owning the same path** — a shared file is a split card, and
+  the later card is what gets re-scoped. The one exception is `SHARED_APPEND_ONLY`
+  below: a ledger every card appends to is not a shared lane.
+
+A third is a claim rather than a collision: **a live card that says it merged
+without quoting the `testing/merge_pr.py` evidence line**. `AGENTS.md` makes that
+script the only merge path, so the line is how the merge is checked; a card that
+skips it is asking a reviewer to take the merge on trust. Completed cards are
+history and are not re-audited — review is where the check has teeth.
+
+A card created before `TEMPLATE_CUTOFF` is reported as a warning: the rules
+arrived after those cards did. A card created after it is a failure, because
+nothing else stands between a one-line idea and a worker building a second
+implementation of something the tree already has. Triage is exempt: a raw idea
+carries no template, and the act of specifying it is what writes the six lines.
+
+Standard library only, no network, no writes.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+# The lines a card body must carry. `Lane` decides whether the rest are mandatory.
+TEMPLATE_FIELDS = ("Lane", "Base", "Owns", "Existing capability", "Gates", "Evidence")
+LANES = ("analysis", "premise", "implementation", "docs", "integration")
+READ_ONLY_LANES = ("analysis", "premise")
+# Board columns where a worker may still be writing.
+LIVE_STATUSES = ("ready", "running", "todo", "blocked", "review")
+# Cards created at or after this moment must carry the template. Earlier ones are
+# audited as warnings; the epoch is the commit that introduced the contract, so
+# the boundary is a fact in the history rather than a date someone remembered.
+TEMPLATE_CUTOFF = 1796409360
+# Paths every writing card may touch and none may own: append-only ledgers whose
+# whole convention is "add your line to the end". A card that declared one
+# would collide with every other card in flight, which is not a collision, it
+# is the file's job. `CONTRIBUTING.md` requires a CHANGELOG entry for any
+# user-visible change, so this is the file each implementation card touches.
+#
+# `ATTRIBUTION.md` was considered and left out: `AGENTS.md` says its inspiration
+# rows are never removed, but `CONTRIBUTING.md` states no such convention, and a
+# row whose terms change is edited rather than appended. Until the append-only
+# rule is written down where contributors read it, declaring it is a genuine
+# collision.
+SHARED_APPEND_ONLY = frozenset({"CHANGELOG.md"})
+
+# A card that claims a merge has to quote the evidence `testing/merge_pr.py`
+# printed. `AGENTS.md` makes that script the only merge path because `gh pr
+# merge` does not read CI and this repository's plan cannot require checks, so
+# a card saying "merged as #170" without the line is a merge nobody can point
+# at a green head for. The claim form is the one workers already write
+# ("squash-merged as #168"); a mention of history ("#161 merged with a failing
+# check") is prose, not a claim, and does not match.
+MERGE_CLAIM = re.compile(r"(?i)\bmerg\w*\s+(?:as|in|via)\s+(?:pr\s*)?#\d+")
+MERGE_EVIDENCE = re.compile(
+    r"merge_pr:\s*pr=#\d+\s+head=[0-9a-f]{7,40}\s+merge=[0-9a-f]{7,40}\s+checks=\S.*"
+)
+EVIDENCE_PREFIX = "merge_pr:"
+
+
+def parse_body(body: str) -> dict:
+    """The template lines at the top of a card body, by name.
+
+    Only the first occurrence counts: a body that quotes the template later (a
+    card explaining this very contract) must not shadow its own header.
+    """
+    fields: dict[str, str] = {}
+    for line in (body or "").splitlines():
+        stripped = line.strip()
+        if not stripped or ":" not in stripped:
+            continue
+        name, _, value = stripped.partition(":")
+        name = name.strip()
+        if name in TEMPLATE_FIELDS and name not in fields:
+            fields[name] = value.strip()
+    return fields
+
+
+def missing_fields(fields: dict) -> list[str]:
+    return [name for name in TEMPLATE_FIELDS if name not in fields]
+
+
+def normalize_owns(value: str) -> list[str]:
+    """`Owns:` as a list of repo-relative path prefixes. "-" means nothing.
+
+    A card body is written by hand, so the same path arrives spelled several
+    ways: `./CHANGELOG.md`, `CHANGELOG.md/`, padding spaces. Normalising here,
+    once, is what lets the `SHARED_APPEND_ONLY` lookup match on the path rather
+    than on the spelling; a miss there would re-create the collision this
+    carve-out exists to end.
+    """
+    value = (value or "").strip()
+    if value in ("", "-"):
+        return []
+    paths = []
+    for part in value.split(","):
+        part = part.strip()
+        while part.startswith("./"):
+            part = part[2:]
+        part = part.rstrip("/")
+        if part:
+            paths.append(part)
+    return paths
+
+
+def comparable_owns(paths: list[str]) -> list[str]:
+    """Owned paths minus the append-only ledgers, for the overlap comparison.
+
+    This is the only place the carve-out applies. Everything else — identical
+    paths, directory prefixes, globs — compares exactly as it did before.
+    """
+    return [path for path in paths if path not in SHARED_APPEND_ONLY]
+
+
+def paths_overlap(a: str, b: str) -> bool:
+    """Two owned paths collide when either contains the other, or either glob
+    matches the other literally. A directory prefix is the usual case."""
+    a, b = a.strip("/"), b.strip("/")
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if a.startswith(b + "/") or b.startswith(a + "/"):
+        return True
+    if ("*" in a or "?" in a) and fnmatch.fnmatch(b, a):
+        return True
+    if ("*" in b or "?" in b) and fnmatch.fnmatch(a, b):
+        return True
+    return False
+
+
+def repo_root() -> Path:
+    """The primary checkout, as git lists it.
+
+    Run from a lane worktree, `--show-toplevel` names the worktree; the primary
+    checkout is the first entry in `git worktree list --porcelain`, which is the
+    one a card must never be handed. Falls back to this file's tree.
+    """
+    here = Path(__file__).resolve().parent
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(here), "worktree", "list", "--porcelain"],
+            capture_output=True, text=True, check=True,
+        )
+        for line in out.stdout.splitlines():
+            if line.startswith("worktree "):
+                return Path(line[len("worktree "):].strip()).resolve()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        pass
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(here), "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True, check=True,
+        )
+        return Path(out.stdout.strip()).resolve()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return here.parent.resolve()
+
+
+def audit(cards: list[dict], primary: Path | None = None) -> dict:
+    """Audit card rows. Returns {"fail": [...], "warn": [...]}.
+
+    A card row is `{id, title, status, body, workspace_kind, workspace_path}`.
+    Pure: no database, no filesystem beyond resolving `primary`.
+    """
+    primary = (primary or repo_root()).resolve()
+    fail: list[dict] = []
+    warn: list[dict] = []
+    live = [c for c in cards if (c.get("status") or "") in LIVE_STATUSES]
+
+    for card in live:
+        cid = card.get("id") or "?"
+        # The merge claim is checked before the template: a card that says it
+        # merged is making the one claim a red `main` can hide behind, template
+        # or no template.
+        text = "\n".join(
+            part for part in (card.get("body"), card.get("summary")) if part
+        )
+        claim = MERGE_CLAIM.search(text)
+        if claim and not MERGE_EVIDENCE.search(text):
+            fail.append({
+                "kind": "merge-without-evidence", "id": cid,
+                "detail": f"{cid} says {claim.group(0)!r} but quotes no "
+                          f"{EVIDENCE_PREFIX} evidence line",
+            })
+        fields = parse_body(card.get("body") or "")
+        lane = (fields.get("Lane") or "").split("|")[0].split()[0].lower() if fields.get("Lane") else ""
+
+        # A worker handed the primary checkout edits the tree the owner reads.
+        kind = (card.get("workspace_kind") or "").strip()
+        path = (card.get("workspace_path") or "").strip()
+        if kind == "dir" and path:
+            try:
+                resolved = Path(os.path.expanduser(path)).resolve()
+            except OSError:
+                resolved = None
+            if resolved is not None and resolved == primary:
+                fail.append({
+                    "kind": "primary-checkout", "id": cid,
+                    "detail": f"{cid} is given the primary checkout as its workspace",
+                })
+
+        absent = missing_fields(fields)
+        if absent:
+            created = card.get("created_at")
+            # No timestamp means a body being promoted now: hold it to the contract.
+            strict = created is None or int(created) >= TEMPLATE_CUTOFF
+            entry = {
+                "kind": "untemplated", "id": cid,
+                "detail": f"{cid} is missing {', '.join(absent)}",
+            }
+            (fail if strict else warn).append(entry)
+            continue
+
+        if lane and lane not in LANES:
+            fail.append({
+                "kind": "bad-lane", "id": cid,
+                "detail": f"{cid} declares Lane: {lane}, which is not one of {', '.join(LANES)}",
+            })
+            continue
+
+        owns = normalize_owns(fields.get("Owns", ""))
+        if lane in READ_ONLY_LANES and owns:
+            fail.append({
+                "kind": "readonly-writes", "id": cid,
+                "detail": f"{cid} is a {lane} lane but owns {', '.join(owns)}",
+            })
+        if lane == "implementation" and not owns:
+            fail.append({
+                "kind": "unowned-implementation", "id": cid,
+                "detail": f"{cid} is an implementation lane with no owned path",
+            })
+
+    # Shared lanes: compare every live card that declares ownership.
+    owned = [
+        (c.get("id") or "?",
+         comparable_owns(normalize_owns(parse_body(c.get("body") or "").get("Owns", ""))))
+        for c in live
+    ]
+    owned = [(cid, paths) for cid, paths in owned if paths]
+    for i in range(len(owned)):
+        for j in range(i + 1, len(owned)):
+            (a_id, a_paths), (b_id, b_paths) = owned[i], owned[j]
+            shared = sorted({
+                f"{a} with {b}"
+                for a in a_paths for b in b_paths if paths_overlap(a, b)
+            })
+            if shared:
+                fail.append({
+                    "kind": "shared-lane", "ids": [a_id, b_id],
+                    "detail": f"{a_id} and {b_id} both own {shared[0]}",
+                })
+
+    return {"fail": fail, "warn": warn}
+
+
+def card_row_from_file(path: Path) -> dict:
+    return {
+        "id": path.stem, "title": path.stem, "status": "ready",
+        "body": path.read_text(encoding="utf-8"),
+        "workspace_kind": "", "workspace_path": "", "created_at": TEMPLATE_CUTOFF,
+    }
+
+
+def card_row_by_id(task_id: str) -> list[dict]:
+    """One card by id, whatever its status — the pre-promotion read.
+
+    Specifying a triage card moves it to `todo`; this is the check to run on the
+    body that is about to make that trip.
+    """
+    db = os.environ.get("HERMES_KANBAN_DB") or str(Path.home() / ".hermes" / "kanban.db")
+    if not Path(db).exists():
+        raise SystemExit(f"no board at {db}; set HERMES_KANBAN_DB")
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        con.row_factory = sqlite3.Row
+        rows = con.execute(
+            "SELECT id, title, status, body, workspace_kind, workspace_path, created_at, "
+            "(SELECT summary FROM task_runs WHERE task_id = tasks.id "
+            " ORDER BY id DESC LIMIT 1) AS summary "
+            "FROM tasks WHERE id = ?", (task_id,),
+        ).fetchall()
+    finally:
+        con.close()
+    if not rows:
+        raise SystemExit(f"no card {task_id} on {db}")
+    return [dict(row) for row in rows]
+
+
+def board_rows() -> list[dict]:
+    db = os.environ.get("HERMES_KANBAN_DB") or str(Path.home() / ".hermes" / "kanban.db")
+    if not Path(db).exists():
+        raise SystemExit(f"no board at {db}; set HERMES_KANBAN_DB")
+    placeholders = ",".join("?" for _ in LIVE_STATUSES)
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        con.row_factory = sqlite3.Row
+        rows = con.execute(
+            "SELECT id, title, status, body, workspace_kind, workspace_path, created_at, "
+            "(SELECT summary FROM task_runs WHERE task_id = tasks.id "
+            " ORDER BY id DESC LIMIT 1) AS summary "
+            f"FROM tasks WHERE status IN ({placeholders})",
+            LIVE_STATUSES,
+        ).fetchall()
+    finally:
+        con.close()
+    return [dict(row) for row in rows]
+
+
+def report(result: dict, source: str) -> int:
+    for item in result["fail"]:
+        print(f"FAIL {item['kind']}: {item['detail']}")
+    for item in result["warn"]:
+        print(f"warn {item['kind']}: {item['detail']}")
+    if not result["fail"] and not result["warn"]:
+        print(f"PASS — every live card on {source} follows the lane contract")
+    elif not result["fail"]:
+        print(f"PASS with {len(result['warn'])} untemplated card(s) — no lane collision")
+    else:
+        print(f"FAIL — {len(result['fail'])} contract failure(s)")
+    return 1 if result["fail"] else 0
+
+
+GOOD = """Lane: implementation
+Base: origin/main @ 01c525e
+Owns: wow-chat/view.py, testing/fixtures/chat-intent-corpus/
+Existing capability: wow-chat/view.py (the item block) — grepped item, SCHEMAS, CAPABILITIES
+Gates: python3 testing/chat_gates.py, python3 testing/capability_gate.py
+Evidence: the rendered /item/868 page and chat_gates output
+"""
+
+CLEAN_SECOND = """Lane: docs
+Base: origin/main @ 01c525e
+Owns: CONTRIBUTING.md
+Existing capability: none — grepped worker, lane, worktree
+Gates: python3 testing/docs_gate.py
+Evidence: the section in CONTRIBUTING.md
+"""
+
+
+def self_test() -> int:
+    """Canaries: each check must fire on a planted violation, and a clean pair
+    must produce nothing. A check that stops firing fails here before it stops
+    protecting a tree."""
+    primary = Path("/srv/primary")  # synthetic: never resolved against the host
+    clean = [
+        {"id": "t_clean1", "status": "running", "body": GOOD,
+         "workspace_kind": "dir", "workspace_path": str(primary / ".worktrees" / "t_clean1")},
+        {"id": "t_clean2", "status": "ready", "body": CLEAN_SECOND,
+         "workspace_kind": "dir", "workspace_path": str(primary / ".worktrees" / "t_clean2")},
+    ]
+    result = audit(clean, primary=primary)
+    assert result["fail"] == [], f"clean pair reported failures: {result['fail']}"
+    assert result["warn"] == [], f"clean pair reported warnings: {result['warn']}"
+
+    cases = []
+
+    at_root = [{"id": "t_root", "status": "running", "body": GOOD,
+                "workspace_kind": "dir", "workspace_path": str(primary)}]
+    cases.append(("primary-checkout", at_root,
+                  lambda r: any(f["kind"] == "primary-checkout" for f in r["fail"])))
+
+    shared = [
+        {"id": "t_a", "status": "running", "body": GOOD,
+         "workspace_kind": "dir", "workspace_path": "/elsewhere/a"},
+        {"id": "t_b", "status": "ready",
+         "body": GOOD.replace("wow-chat/view.py", "wow-chat/view.py"),
+         "workspace_kind": "dir", "workspace_path": "/elsewhere/b"},
+    ]
+    cases.append(("shared-lane", shared,
+                  lambda r: any(f["kind"] == "shared-lane" for f in r["fail"])))
+
+    nested = [
+        {"id": "t_c", "status": "running", "body": GOOD,
+         "workspace_kind": "dir", "workspace_path": "/elsewhere/c"},
+        {"id": "t_d", "status": "ready",
+         "body": GOOD.replace("wow-chat/view.py", "wow-chat/"),
+         "workspace_kind": "dir", "workspace_path": "/elsewhere/d"},
+    ]
+    cases.append(("shared-lane via prefix", nested,
+                  lambda r: any(f["kind"] == "shared-lane" for f in r["fail"])))
+
+    def with_owns(body: str, owns: str) -> str:
+        return body.replace("Owns: wow-chat/view.py, testing/fixtures/chat-intent-corpus/",
+                            f"Owns: {owns}")
+
+    # The append-only ledger is shared by design: two live cards both declaring
+    # it are not colliding, they are both doing what CONTRIBUTING.md requires.
+    ledger_pair = [
+        {"id": "t_led1", "status": "running",
+         "body": with_owns(GOOD, "CHANGELOG.md, wow-chat/view.py"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+        {"id": "t_led2", "status": "ready",
+         "body": with_owns(GOOD, "CHANGELOG.md, wow-sync/databases/"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+    ]
+    cases.append(("append-only ledger pair passes", ledger_pair, lambda r: r["fail"] == []))
+
+    # Per path, not per card: the ledger is ignored and the rest still compares.
+    ledger_by_prefix = [
+        {"id": "t_led3", "status": "running",
+         "body": with_owns(GOOD, "CHANGELOG.md, testing/fixtures/chat-intent-corpus/"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+        {"id": "t_led4", "status": "ready",
+         "body": with_owns(GOOD, "wow-chat/"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+    ]
+    cases.append(("append-only ledger beside a prefix passes", ledger_by_prefix,
+                  lambda r: r["fail"] == []))
+
+    # A different file with the ledger's name is still a collision: the list is
+    # exact paths, never basenames.
+    ledger_lookalike = [
+        {"id": "t_led5", "status": "running",
+         "body": with_owns(GOOD, "wow-chat/CHANGELOG.md"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+        {"id": "t_led6", "status": "ready",
+         "body": with_owns(GOOD, "wow-chat/CHANGELOG.md, wow-sync/databases/"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+    ]
+    cases.append(("lookalike ledger path still collides", ledger_lookalike,
+                  lambda r: any(f["kind"] == "shared-lane" for f in r["fail"])))
+
+    # A card older than the contract is debt, not a failure.
+    untemplated = [{"id": "t_bare", "status": "ready", "body": "do the thing",
+                    "workspace_kind": "scratch", "workspace_path": "",
+                    "created_at": TEMPLATE_CUTOFF - 3600}]
+    cases.append(("untemplated-legacy warns", untemplated,
+                  lambda r: any(w["kind"] == "untemplated" for w in r["warn"])
+                  and not any(f["kind"] == "untemplated" for f in r["fail"])))
+
+    fresh = [{"id": "t_new", "status": "ready", "created_at": TEMPLATE_CUTOFF + 60,
+              "body": "An idea with no header at all.",
+              "workspace_kind": "scratch", "workspace_path": ""}]
+    cases.append(("untemplated-new-card fails", fresh,
+                  lambda r: any(f["kind"] == "untemplated" for f in r["fail"])))
+
+    readonly = [{"id": "t_ro", "status": "ready",
+                 "body": GOOD.replace("Lane: implementation", "Lane: analysis"),
+                 "workspace_kind": "scratch", "workspace_path": ""}]
+    cases.append(("readonly-writes", readonly,
+                  lambda r: any(f["kind"] == "readonly-writes" for f in r["fail"])))
+
+    unowned = [{"id": "t_no", "status": "ready",
+                "body": GOOD.replace("Owns: wow-chat/view.py, testing/fixtures/chat-intent-corpus/",
+                                     "Owns: -"),
+                "workspace_kind": "scratch", "workspace_path": ""}]
+    cases.append(("unowned-implementation", unowned,
+                  lambda r: any(f["kind"] == "unowned-implementation" for f in r["fail"])))
+
+    bad_lane = [{"id": "t_lane", "status": "ready",
+                 "body": GOOD.replace("Lane: implementation", "Lane: whatever"),
+                 "workspace_kind": "scratch", "workspace_path": ""}]
+    cases.append(("bad-lane", bad_lane,
+                  lambda r: any(f["kind"] == "bad-lane" for f in r["fail"])))
+
+    # A done card is history, not a lane: it must not fail the audit.
+    closed = [{"id": "t_done", "status": "done", "body": "no template at all",
+               "workspace_kind": "dir", "workspace_path": str(primary)}]
+    cases.append(("closed cards are exempt", closed, lambda r: r["fail"] == [] and r["warn"] == []))
+
+    # Spelling: the carve-out is looked up after normalisation, so a ledger named
+    # with `./` or a trailing slash must still be ignored. Without this,
+    # `./CHANGELOG.md` on two cards is a `shared-lane` failure over nothing.
+    for raw in ("./CHANGELOG.md", "././CHANGELOG.md", "CHANGELOG.md/", "  CHANGELOG.md  "):
+        if normalize_owns(raw) != ["CHANGELOG.md"]:
+            print(f"FAIL canary ledger spellings: {raw!r} normalised to {normalize_owns(raw)!r}")
+            return 1
+    dotted_pair = [
+        {"id": "t_led7", "status": "running",
+         "body": with_owns(GOOD, "./CHANGELOG.md, wow-chat/view.py"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+        {"id": "t_led8", "status": "ready",
+         "body": with_owns(GOOD, "./CHANGELOG.md, wow-sync/databases/"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+    ]
+    cases.append(("dotted ledger pair passes", dotted_pair, lambda r: r["fail"] == []))
+    print("ok   canary ledger spellings normalise")
+
+    for name, cards, predicate in cases:
+        result = audit(cards, primary=primary)
+        if not predicate(result):
+            print(f"FAIL canary {name!r} did not fire: {json.dumps(result)}")
+            return 1
+        print(f"ok   canary {name}")
+
+    # Two non-overlapping implementation cards must not be reported as sharing.
+    separate = [
+        {"id": "t_x", "status": "running", "body": GOOD,
+         "workspace_kind": "scratch", "workspace_path": ""},
+        {"id": "t_y", "status": "running",
+         "body": GOOD.replace("Owns: wow-chat/view.py, testing/fixtures/chat-intent-corpus/",
+                              "Owns: wow-sync/databases/"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+    ]
+    result = audit(separate, primary=primary)
+    if result["fail"]:
+        print(f"FAIL canary separate lanes: {json.dumps(result)}")
+        return 1
+    print("ok   canary separate lanes")
+
+    # A merge claim without the script's evidence line is a claim nobody
+    # checked. The line is what a reviewer quotes; the card form is
+    # "merged as #N", and prose about a past incident is not a claim.
+    def merge_case(summary: str, body: str = GOOD) -> dict:
+        return {"id": "t_merge", "status": "review", "body": body,
+                "summary": summary, "workspace_kind": "scratch",
+                "workspace_path": ""}
+
+    unproven = merge_case("Squash-merged as #170; the pipeline was green.")
+    result = audit([unproven], primary=primary)
+    if not any(f["kind"] == "merge-without-evidence" for f in result["fail"]):
+        print(f"FAIL canary merge claim without evidence: {json.dumps(result)}")
+        return 1
+    print("ok   canary merge claim without evidence")
+
+    evidence = ("Squash-merged as #170. merge_pr: pr=#170 head=" + "a" * 9 +
+                " merge=" + "b" * 9 +
+                " checks=pipeline:SUCCESS,portability (static):SUCCESS")
+    result = audit([merge_case(evidence)], primary=primary)
+    if any(f["kind"] == "merge-without-evidence" for f in result["fail"]):
+        print(f"FAIL canary merge claim with evidence still fired: {json.dumps(result)}")
+        return 1
+    print("ok   canary merge claim with evidence")
+
+    in_body = merge_case("", body=GOOD + "\nMerged as #171 after the run.\n")
+    result = audit([in_body], primary=primary)
+    if not any(f["kind"] == "merge-without-evidence" for f in result["fail"]):
+        print(f"FAIL canary merge claim in a body: {json.dumps(result)}")
+        return 1
+    print("ok   canary merge claim in a body")
+
+    history = merge_case("The #161 head was merged with a failing check, "
+                         "which is why the rule exists.")
+    result = audit([history], primary=primary)
+    if any(f["kind"] == "merge-without-evidence" for f in result["fail"]):
+        print(f"FAIL canary merge history falsely flagged: {json.dumps(result)}")
+        return 1
+    print("ok   canary merge history is not a claim")
+
+    print(f"PASS — {len(cases) + 6} canaries")
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if "--self-test" in argv:
+        return self_test()
+    if "--board" in argv:
+        return report(audit(board_rows()), "the live board")
+    if "--card" in argv:
+        idx = argv.index("--card")
+        if idx + 1 >= len(argv):
+            print("--card needs a task id")
+            return 2
+        task_id = argv[idx + 1]
+        return report(audit(card_row_by_id(task_id)), f"card {task_id}")
+    paths = [a for a in argv[1:] if not a.startswith("-")]
+    if not paths:
+        print(__doc__)
+        return 2
+    worst = 0
+    for name in paths:
+        worst |= report(audit([card_row_from_file(Path(name))]), name)
+    return worst
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

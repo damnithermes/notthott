@@ -1,0 +1,49 @@
+{
+ "captured_at_et": "2026-11-29T18:05:00-05:00",
+ "gear": {},
+ "identity": {
+  "class": "Warrior",
+  "faction": "Alliance",
+  "guild": "Chosen",
+  "isOutdated": false,
+  "lastUpdated": "2026-11-29T23:05:00Z",
+  "level": 40,
+  "name": "Grace Hopper",
+  "givenName": "Grace",
+  "surname": "Hopper",
+  "nameComplete": true,
+  "race": "Human",
+  "region": "us",
+  "ruleset": "Normal",
+  "slug": "grace-hopper",
+  "specsByPoints": [
+   {
+    "name": "Arms",
+    "points": 21
+   }
+  ]
+ },
+ "professions": {
+  "Mining": {
+   "skillID": 186,
+   "rank": 300,
+   "maxRank": 300,
+   "group": "primaries"
+  },
+  "Blacksmithing": {
+   "skillID": 164,
+   "rank": 217,
+   "maxRank": 300,
+   "group": "primaries"
+  }
+ },
+ "source": "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/grace-hopper",
+ "specs": [
+  {
+   "blizzardActiveFlag": true,
+   "name": "Arms",
+   "points": 21,
+   "talents": []
+  }
+ ]
+}
