@@ -240,6 +240,30 @@ Run through everything this stack can provide to the user to make sure its featu
 of character level, faction, race, or class. This will be good way to make sure all of our rules and structure is properly
 paramatized.
 
+# Autonomy permits
+
+A defect class may fix and merge itself only when its fix is provably a
+function of its finding. `docs/qa/autonomy/CLOSED-LOOP.md` is the partition and
+the four conditions; `docs/qa/autonomy/permits/<class>.json` is the permit, and
+`testing/autonomy_permit.py` is the executor that makes each condition a
+command rather than a sentence.
+
+```bash
+python3 testing/autonomy_permit.py --check-permits  # schema + four conditions + live check names
+python3 testing/autonomy_permit.py --self-test      # planted defects, refusals, permit checks
+python3 testing/autonomy_permit.py --detect <class> --json
+python3 testing/autonomy_permit.py --fix <class>
+python3 testing/autonomy_permit.py --rate <class>    # 2 merges/hour per class
+python3 testing/autonomy_permit.py --rate-all        # 4 merges/hour overall
+```
+
+`--check-permits` refuses an `auto_merge: true` permit with any of the four
+conditions missing, an `agy` ruling of `not deterministic`, or an
+`allowed_paths` glob that reaches a judging file (`merge_pr.py`, `ci.yml`,
+`AGENTS.md`, the absence registry). One class is enrolled
+(`stale-ruleset-paragraph`); the rest carry the objection that would make them
+enrolable and stay on a card.
+
 # Landing the queue
 
 `python3 testing/land.py` is the integrator: no model, no board access, one PR at

@@ -1,0 +1,40 @@
+{
+  "class": "absence-rendered-as-data",
+  "status": "B",
+  "finding_key": "absence-rendered-as-data:<route>:<field>",
+  "detector": "python3 testing/absence_gate.py  (renders the seeded pages and refuses any unregistered absence phrasing, including None and N/A)",
+  "fixer": "none that is a function of the finding: the reason code (not_recorded, not_computed, no_data, not_applicable) is a domain judgement about why the value is missing",
+  "gate": "testing/absence_gate.py is real and green; it proves the phrase is registered, not that the chosen reason is true",
+  "proof": {
+    "note": "the counter-evidence is the point: the gates were green while six renderers printed 'None', 'sha256 None', '0 bytes' and 'Not sharable'; the fix (405b58f, PR #41) chose a reason per field by hand. A green gate was the state the defect lived in, so a red-before cannot be manufactured from the finding alone."
+  },
+  "auto_merge": false,
+  "missing_condition": "fixer that is a function of the finding: the reason code is semantic judgement, and the gate only checks registration",
+  "rate_limit": {
+    "merges_per_hour": 0,
+    "window": "1h",
+    "counter": "not applicable: the class does not merge unattended"
+  },
+  "blast_radius": {
+    "files": "the renderer that owns the field and wow-site/absence.py, by a human-run card",
+    "max_findings_per_run": 0,
+    "forbidden": "ci.yml, merge_pr.py, the ruleset, AGENTS.md"
+  },
+  "revert": {
+    "command": "not applicable: no unattended merge",
+    "owner_free": false
+  },
+  "owner_gate": "a committed field-to-reason table is the missing gate",
+  "enrolled_by": "default (Hermes agent), card t_e687eab6",
+  "enrolled_at": "2026-12-05T21:29:00+00:00",
+  "agy": {
+    "ruling": "not deterministic",
+    "objection": "The proposed fixer (condition 2) is not a pure function of the finding because choosing which reason code (`not_recorded`, `not_computed`, `no_data`, or `not_applicable`) truthfully explains a null requires domain judgment absent from the finding and unverifiable by a gate (condition 3) that only checks whether the rendered phrase is registered.",
+    "rebuttal": "Accepted. This is the class that proves green is not right: the gates were green while the pages printed None. Enrolable when the field-to-reason mapping is committed as data (field -> reason code), so the finding names the field and the reason is a lookup; the gate then asserts the rendered phrase equals the phrase the table's reason owns, and the fixer wraps the null with that reason.",
+    "submitted_at": "2026-12-05T21:24:00+00:00",
+    "context": "agy -p --mode plan, fresh context, no session history"
+  },
+  "allowed_paths": [],
+  "max_findings": 0,
+  "card": "stays on a card; fixed for six renderers by 405b58f (PR #41); the objection above is the enrolment condition"
+}

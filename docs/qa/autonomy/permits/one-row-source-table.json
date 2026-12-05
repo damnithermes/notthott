@@ -1,0 +1,52 @@
+{
+  "class": "one-row-source-table",
+  "status": "B",
+  "finding_key": "one-row-source-table:/item/<id>",
+  "detector": "python3 testing/site_gates.py  (the item-sources case renders the item page and requires no table for exactly one drop row)",
+  "fixer": "none that is a function of the finding: the one-row sentence's wording and which table types follow the rule are presentation decisions",
+  "gate": "testing/site_gates.py item-sources; red-before and green-after were captured on the merged fix",
+  "proof": {
+    "red_before": {
+      "command": "run bc17dc320's site_gates.py against 26f2354's wow-site/view.py",
+      "exit_code": 1,
+      "output": "FAIL item-sources\\n  expected: no table for exactly one drop row\\n  got:      ['Dropped by (1)']\\nFAIL - 4 case(s) failed"
+    },
+    "green_after": {
+      "command": "python3 testing/site_gates.py  (at bc17dc320)",
+      "exit_code": 0,
+      "output": "PASS - all chat gates green; 135 PASS; fingerprint commit bc17dc3"
+    },
+    "captured_at": "2026-12-05T21:27:16+00:00",
+    "commit": "bc17dc320",
+    "note": "the same tree with the old view failed four cases; item-sources is this class's, the other three are the same commit's parity work"
+  },
+  "auto_merge": false,
+  "missing_condition": "fixer that is a function of the finding: the gate is real, but collapsing a table site into prose needs a human choice of sentence and scope",
+  "rate_limit": {
+    "merges_per_hour": 0,
+    "window": "1h",
+    "counter": "not applicable: the class does not merge unattended"
+  },
+  "blast_radius": {
+    "files": "wow-site/view.py and testing/site_gates.py, by a human-run card",
+    "max_findings_per_run": 1,
+    "forbidden": "ci.yml, merge_pr.py, the ruleset, AGENTS.md, wow-site/absence.py"
+  },
+  "revert": {
+    "command": "not applicable: no unattended merge",
+    "owner_free": false
+  },
+  "owner_gate": "the presentation decision (sentence wording, which tables qualify) is the gate",
+  "enrolled_by": "default (Hermes agent), card t_e687eab6",
+  "enrolled_at": "2026-12-05T21:29:00+00:00",
+  "agy": {
+    "ruling": "not deterministic",
+    "objection": "Condition (2) fails because collapsing a new table site into prose requires human presentation decisions—whether that table type should follow the rule and what exact sentence wording to render—so the fixer is not a pure function of the finding.",
+    "rebuttal": "Accepted. The gate existed and moved red to green (item-sources, bc17dc320), so this is not a 'no gate can exist' class; it fails on the fixer. Enrolable when the table policy is declared once — draw a table only at two or more rows, with one sentence template owned by one helper — and the gate parses every rendered table against that policy; then routing a new table site through the helper is a function, not a wording choice.",
+    "submitted_at": "2026-12-05T21:22:00+00:00",
+    "context": "agy -p --mode plan, fresh context, no session history"
+  },
+  "allowed_paths": [],
+  "max_findings": 0,
+  "card": "stays on a card; fixed for /item/868 by bc17dc320 (PR #122); the objection above is the enrolment condition"
+}

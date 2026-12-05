@@ -1,0 +1,80 @@
+{
+  "class": "stale-ruleset-paragraph",
+  "status": "A",
+  "finding_key": "stale-ruleset-paragraph:<path>:<start>-<end>",
+  "detector": "python3 testing/autonomy_permit.py --detect stale-ruleset-paragraph --json  (exit 1 with any finding)",
+  "fixer": "python3 testing/autonomy_permit.py --fix stale-ruleset-paragraph",
+  "gate": "the detector, then python3 testing/autonomy_permit.py --check-live; green means: no frozen block, the exact canonical block present, and all three required check names still spelled in .github/workflows/ci.yml and testing/merge_pr.py",
+  "proof": {
+    "red_before": {
+      "command": "python3 testing/autonomy_permit.py --detect stale-ruleset-paragraph",
+      "exit_code": 1,
+      "output": "RED stale-ruleset-paragraph:testing/card_contract.py:72-78: frozen stale paragraph sha256 61474fc652d4\\n1 finding(s) for stale-ruleset-paragraph"
+    },
+    "fix": {
+      "command": "python3 testing/autonomy_permit.py --fix stale-ruleset-paragraph",
+      "exit_code": 0,
+      "output": "FIXED testing/card_contract.py\\n1 file(s) fixed, 0 finding(s) left"
+    },
+    "green_after": {
+      "command": "python3 testing/autonomy_permit.py --detect stale-ruleset-paragraph",
+      "exit_code": 0,
+      "output": "0 finding(s) for stale-ruleset-paragraph"
+    },
+    "check_live": {
+      "command": "python3 testing/autonomy_permit.py --check-live",
+      "exit_code": 0,
+      "output": "live three-check names match ci.yml and merge_pr.py"
+    },
+    "captured_at": "2026-12-05T21:26:38+00:00",
+    "commit": "655c1b2",
+    "corroboration": "the human fix merged as d4f8187 (PR #119) is 0 findings under the same detector"
+  },
+  "auto_merge": true,
+  "rate_limit": {
+    "merges_per_hour": 2,
+    "window": "1h",
+    "counter": "git -C <root> log --format=%B --since=<now-1h> | grep -c '^Permit-Class: stale-ruleset-paragraph$'",
+    "enforced_by": "python3 testing/autonomy_permit.py --rate stale-ruleset-paragraph  (exit 1 over the limit)"
+  },
+  "blast_radius": {
+    "files": "only the file the detector named, and only testing/*.py",
+    "max_findings_per_run": 2,
+    "lines": "one contiguous comment block, replaced whole; no other byte changes",
+    "forbidden": "ci.yml, merge_pr.py, the ruleset, AGENTS.md, wow-site/absence.py, the permits themselves",
+    "one_pr": "one class, one run, one squash commit carrying 'Permit-Class: stale-ruleset-paragraph'"
+  },
+  "revert": {
+    "command": "git revert --no-edit <merge-sha>",
+    "procedure": [
+      "git fetch origin",
+      "git switch -c revert/stale-ruleset-paragraph-<sha7> origin/main",
+      "git revert --no-edit <merge-sha>",
+      "edit this permit to \"auto_merge\": false in the same commit, so the detector does not re-apply the fix",
+      "git commit --amend --no-edit",
+      "git push -u origin revert/stale-ruleset-paragraph-<sha7>",
+      "gh pr create --base main --head revert/stale-ruleset-paragraph-<sha7>",
+      "python3 testing/merge_pr.py <pr>",
+      "open a card naming the finding and the reverted commit"
+    ],
+    "why_green": "the previous tree passed all three required checks: none of them reads comments, and the detector is not a CI step",
+    "owner_free": true,
+    "plan": "python3 testing/autonomy_permit.py --revert-plan stale-ruleset-paragraph <merge-sha>"
+  },
+  "owner_gate": "none on the fix path; the four conditions are the gate. A change to ci.yml, merge_pr.py, the ruleset, AGENTS.md, wow-site/absence.py or any permit is outside this class and needs the owner.",
+  "enrolled_by": "default (Hermes agent), card t_e687eab6",
+  "enrolled_at": "2026-12-05T21:29:00+00:00",
+  "agy": {
+    "ruling": "deterministic with this change",
+    "objection": "The gate is the weakest step because the detector only proves the retired hash is gone and `--check-permits` checks permit constants only at enrolment; require the fixer and gate to verify at run time that the exact replacement block is present and its three check names still match the live ruleset file and `.github/workflows/ci.yml`, refusing on any drift.",
+    "rebuttal": "Accepted and implemented before enrolment. The fixer verifies the exact canonical block is present after writing and raises if it is not; `--check-live` re-reads all three check names from .github/workflows/ci.yml and testing/merge_pr.py and exits 1 on drift; `--check-permits` runs that check for this permit, so a renamed check refuses the class instead of merging against a stale sentence.",
+    "submitted_at": "2026-12-05T21:25:00+00:00",
+    "context": "agy -p --mode plan, fresh context, no session history; prompt carried the class, the four conditions, the captured evidence and the revert path"
+  },
+  "allowed_paths": [
+    "testing/*.py",
+    "!testing/merge_pr.py",
+    "!testing/autonomy_permit.py"
+  ],
+  "max_findings": 2
+}
