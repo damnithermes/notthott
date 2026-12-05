@@ -1,0 +1,3732 @@
+{
+  "build": "1.60.1.71139",
+  "command": "python3 testing/mapping_gate.py --record",
+  "exemptions": {
+    "friendly-to/null": {
+      "rows": 4164,
+      "values": 1
+    },
+    "npc-class/world-drop": {
+      "rows": 4002,
+      "values": 582
+    }
+  },
+  "families": {
+    "client-token": [
+      {
+        "key": "b",
+        "rows": 12474,
+        "sample": {
+          "field": "description",
+          "quest_id": 5,
+          "text": "I've been stuck hiding in this ghost town for weeks, and I haven't eaten anything but grubs and weeds!  I need some decent food, and I'm willing to trade well for it.$B$BBring me a feast and I'll pay you handsomely.$B$BI heard Chef Grual at the Scarlet Raven Tavern in Darkshire makes very good Dusky Crab Cakes..."
+        }
+      },
+      {
+        "key": "c",
+        "rows": 334,
+        "sample": {
+          "field": "description",
+          "quest_id": 54,
+          "text": "$n, you are a $c with proven interest in the security of Northshire.  You are now tasked with the protection of the surrounding Elwynn Forest.$B$BIf you accept this duty, then I have prepared papers that must be delivered to Marshal Dughan in Goldshire.  Goldshire lies along the southern road, past the border gates."
+        }
+      },
+      {
+        "key": "g",
+        "rows": 83,
+        "sample": {
+          "field": "description",
+          "quest_id": 60,
+          "text": "Hello, $ggood sir:my lady;!  Do you have a moment?$B$BMy brother and I run an apothecary in Stormwind, and I'm here to gather large candles for their wax.  Can you help me?$B$BYou can get large candles from kobolds, and I hear rumors that kobolds are infesting the Elwynn mines ... the Fargodeep mine to the south and Jasperlode Mine to the east.  I suggest looking for candles in one of those places."
+        }
+      },
+      {
+        "key": "n",
+        "rows": 1291,
+        "sample": {
+          "field": "description",
+          "quest_id": 6,
+          "text": "Garrick Padfoot - a cutthroat who's plagued our farmers and merchants for weeks - was seen at a shack near the vineyards, which lies east of the Abbey and across the bridge.  Bring me the villain's head, and earn his bounty!$B$BBut be wary, $n.  Garrick has gathered a gang of thugs around him.  He will not be an easy man to reach."
+        }
+      },
+      {
+        "key": "r",
+        "rows": 100,
+        "sample": {
+          "field": "description",
+          "quest_id": 155,
+          "text": "So Stoutmantle sends a scrawny $r like you to protect me?  Guess you'll have to do.  Better bring some friends too. $b$bYou know the deal, right?  You watch my back and I'll take you to the Defias hideout.  But you better be close by my side.  The Defias gang wants my head now.  If they see me with you, they'll try to kill me.$b$bLet me know when you and any friends you can round up are ready to go."
+        }
+      },
+      {
+        "key": "t",
+        "rows": 2,
+        "sample": {
+          "field": "description",
+          "quest_id": 1,
+          "text": "$Tpunk;!  Kill Kobold Vermin, 2 of em. NEW TEST AGAIN"
+        }
+      }
+    ],
+    "friendly-to": [
+      {
+        "key": "A",
+        "rows": 2045
+      },
+      {
+        "key": "AH",
+        "rows": 2459
+      },
+      {
+        "key": "H",
+        "rows": 1450
+      },
+      {
+        "key": null,
+        "rows": 4164
+      }
+    ],
+    "npc-class": [
+      {
+        "drawn_rows": 0,
+        "key": "1 other creatures",
+        "rows": 10,
+        "world_drop_rows": 10
+      },
+      {
+        "drawn_rows": 0,
+        "key": "10 other creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "100 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "103 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "1037 other creatures",
+        "rows": 39,
+        "world_drop_rows": 39
+      },
+      {
+        "drawn_rows": 0,
+        "key": "1038 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "104 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "105 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "105 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "107 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "108 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "109 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "109 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "11 other creatures",
+        "rows": 8,
+        "world_drop_rows": 8
+      },
+      {
+        "drawn_rows": 0,
+        "key": "111 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "111 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "112 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "113 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "114 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "114 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "115 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "115 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "116 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "116 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "117 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "117 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "118 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "118 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "119 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "119 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "12 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "120 creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "120 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "121 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "122 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "122 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "123 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "124 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "124 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "125 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "125 other creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "126 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "126 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "127 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "127 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "128 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "128 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "129 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "13 creatures",
+        "rows": 9,
+        "world_drop_rows": 9
+      },
+      {
+        "drawn_rows": 0,
+        "key": "13 other creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "130 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "130 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "131 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "132 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "132 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "133 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "133 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "134 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "134 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "136 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "136 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "137 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "138 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "138 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "139 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "139 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "14 creatures",
+        "rows": 8,
+        "world_drop_rows": 8
+      },
+      {
+        "drawn_rows": 0,
+        "key": "14 other creatures",
+        "rows": 12,
+        "world_drop_rows": 12
+      },
+      {
+        "drawn_rows": 0,
+        "key": "140 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "140 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "141 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "142 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "143 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "144 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "144 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "145 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "146 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "147 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "1479 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "148 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "149 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "15 creatures",
+        "rows": 30,
+        "world_drop_rows": 30
+      },
+      {
+        "drawn_rows": 0,
+        "key": "15 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "150 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "151 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "153 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "154 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "159 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "16 creatures",
+        "rows": 24,
+        "world_drop_rows": 24
+      },
+      {
+        "drawn_rows": 0,
+        "key": "16 other creatures",
+        "rows": 11,
+        "world_drop_rows": 11
+      },
+      {
+        "drawn_rows": 0,
+        "key": "161 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "162 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "163 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "164 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "166 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "167 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "167 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "168 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "168 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "169 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "17 creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "17 other creatures",
+        "rows": 21,
+        "world_drop_rows": 21
+      },
+      {
+        "drawn_rows": 0,
+        "key": "171 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "171 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "172 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "172 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "173 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "174 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "174 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "1744 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "175 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "177 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "178 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "178 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "179 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "179 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "18 creatures",
+        "rows": 14,
+        "world_drop_rows": 14
+      },
+      {
+        "drawn_rows": 0,
+        "key": "18 other creatures",
+        "rows": 7,
+        "world_drop_rows": 7
+      },
+      {
+        "drawn_rows": 0,
+        "key": "180 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "181 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "183 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "183 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "184 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "184 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "19 creatures",
+        "rows": 11,
+        "world_drop_rows": 11
+      },
+      {
+        "drawn_rows": 0,
+        "key": "19 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "190 other creatures",
+        "rows": 30,
+        "world_drop_rows": 30
+      },
+      {
+        "drawn_rows": 0,
+        "key": "191 creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "192 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "194 other creatures",
+        "rows": 16,
+        "world_drop_rows": 16
+      },
+      {
+        "drawn_rows": 0,
+        "key": "195 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "197 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "2 other creatures",
+        "rows": 11,
+        "world_drop_rows": 11
+      },
+      {
+        "drawn_rows": 0,
+        "key": "20 creatures",
+        "rows": 7,
+        "world_drop_rows": 7
+      },
+      {
+        "drawn_rows": 0,
+        "key": "20 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "200 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "201 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "203 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "204 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "205 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "206 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "207 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "208 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "209 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "21 creatures",
+        "rows": 13,
+        "world_drop_rows": 13
+      },
+      {
+        "drawn_rows": 0,
+        "key": "21 other creatures",
+        "rows": 8,
+        "world_drop_rows": 8
+      },
+      {
+        "drawn_rows": 0,
+        "key": "210 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "212 creatures",
+        "rows": 10,
+        "world_drop_rows": 10
+      },
+      {
+        "drawn_rows": 0,
+        "key": "219 creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "22 creatures",
+        "rows": 8,
+        "world_drop_rows": 8
+      },
+      {
+        "drawn_rows": 0,
+        "key": "22 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "220 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "222 creatures",
+        "rows": 80,
+        "world_drop_rows": 80
+      },
+      {
+        "drawn_rows": 0,
+        "key": "222 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "223 creatures",
+        "rows": 12,
+        "world_drop_rows": 12
+      },
+      {
+        "drawn_rows": 0,
+        "key": "223 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "224 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "224 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "227 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "23 creatures",
+        "rows": 8,
+        "world_drop_rows": 8
+      },
+      {
+        "drawn_rows": 0,
+        "key": "23 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "234 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "235 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "236 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "238 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "239 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "24 creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "24 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "240 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "240 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "241 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "244 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "25 creatures",
+        "rows": 7,
+        "world_drop_rows": 7
+      },
+      {
+        "drawn_rows": 0,
+        "key": "25 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "250 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "252 creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "254 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "26 creatures",
+        "rows": 7,
+        "world_drop_rows": 7
+      },
+      {
+        "drawn_rows": 0,
+        "key": "26 other creatures",
+        "rows": 12,
+        "world_drop_rows": 12
+      },
+      {
+        "drawn_rows": 0,
+        "key": "261 creatures",
+        "rows": 9,
+        "world_drop_rows": 9
+      },
+      {
+        "drawn_rows": 0,
+        "key": "261 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "264 creatures",
+        "rows": 9,
+        "world_drop_rows": 9
+      },
+      {
+        "drawn_rows": 0,
+        "key": "265 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "266 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "267 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "268 creatures",
+        "rows": 19,
+        "world_drop_rows": 19
+      },
+      {
+        "drawn_rows": 0,
+        "key": "268 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "269 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "27 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "27 other creatures",
+        "rows": 7,
+        "world_drop_rows": 7
+      },
+      {
+        "drawn_rows": 0,
+        "key": "270 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "272 other creatures",
+        "rows": 9,
+        "world_drop_rows": 9
+      },
+      {
+        "drawn_rows": 0,
+        "key": "277 creatures",
+        "rows": 10,
+        "world_drop_rows": 10
+      },
+      {
+        "drawn_rows": 0,
+        "key": "278 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "279 creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "279 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "28 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "28 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "281 creatures",
+        "rows": 10,
+        "world_drop_rows": 10
+      },
+      {
+        "drawn_rows": 0,
+        "key": "282 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "284 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "286 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "288 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "289 creatures",
+        "rows": 10,
+        "world_drop_rows": 10
+      },
+      {
+        "drawn_rows": 0,
+        "key": "289 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "29 creatures",
+        "rows": 7,
+        "world_drop_rows": 7
+      },
+      {
+        "drawn_rows": 0,
+        "key": "29 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "290 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "291 creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "294 creatures",
+        "rows": 9,
+        "world_drop_rows": 9
+      },
+      {
+        "drawn_rows": 0,
+        "key": "296 creatures",
+        "rows": 31,
+        "world_drop_rows": 31
+      },
+      {
+        "drawn_rows": 0,
+        "key": "296 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "297 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "297 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "298 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "3 other creatures",
+        "rows": 22,
+        "world_drop_rows": 22
+      },
+      {
+        "drawn_rows": 0,
+        "key": "30 creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "30 other creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "302 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "303 creatures",
+        "rows": 10,
+        "world_drop_rows": 10
+      },
+      {
+        "drawn_rows": 0,
+        "key": "304 creatures",
+        "rows": 31,
+        "world_drop_rows": 31
+      },
+      {
+        "drawn_rows": 0,
+        "key": "305 creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "308 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "31 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "31 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "310 creatures",
+        "rows": 7,
+        "world_drop_rows": 7
+      },
+      {
+        "drawn_rows": 0,
+        "key": "310 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "312 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "316 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "318 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "319 creatures",
+        "rows": 9,
+        "world_drop_rows": 9
+      },
+      {
+        "drawn_rows": 0,
+        "key": "319 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "32 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "32 other creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "321 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "323 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "324 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "329 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "329 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "33 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "330 creatures",
+        "rows": 10,
+        "world_drop_rows": 10
+      },
+      {
+        "drawn_rows": 0,
+        "key": "331 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "334 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "336 creatures",
+        "rows": 11,
+        "world_drop_rows": 11
+      },
+      {
+        "drawn_rows": 0,
+        "key": "34 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "341 other creatures",
+        "rows": 12,
+        "world_drop_rows": 12
+      },
+      {
+        "drawn_rows": 0,
+        "key": "35 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "351 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "352 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "355 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "36 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "36 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "361 creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "364 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "366 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "367 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "367 other creatures",
+        "rows": 41,
+        "world_drop_rows": 41
+      },
+      {
+        "drawn_rows": 0,
+        "key": "368 creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "368 other creatures",
+        "rows": 47,
+        "world_drop_rows": 47
+      },
+      {
+        "drawn_rows": 0,
+        "key": "369 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "369 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "37 creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "37 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "370 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "371 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "372 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "373 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "375 other creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "377 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "377 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "378 creatures",
+        "rows": 23,
+        "world_drop_rows": 23
+      },
+      {
+        "drawn_rows": 0,
+        "key": "379 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "38 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "38 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "381 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "383 creatures",
+        "rows": 8,
+        "world_drop_rows": 8
+      },
+      {
+        "drawn_rows": 0,
+        "key": "383 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "384 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "384 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "385 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "386 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "387 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "388 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "388 other creatures",
+        "rows": 42,
+        "world_drop_rows": 42
+      },
+      {
+        "drawn_rows": 0,
+        "key": "39 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "39 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "390 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "390 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "391 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "392 other creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "394 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "396 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "396 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "397 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "4 other creatures",
+        "rows": 9,
+        "world_drop_rows": 9
+      },
+      {
+        "drawn_rows": 0,
+        "key": "40 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "40 other creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "401 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "402 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "402 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "403 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "403 other creatures",
+        "rows": 38,
+        "world_drop_rows": 38
+      },
+      {
+        "drawn_rows": 0,
+        "key": "404 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "404 other creatures",
+        "rows": 48,
+        "world_drop_rows": 48
+      },
+      {
+        "drawn_rows": 0,
+        "key": "405 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "406 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "406 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "407 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "408 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "408 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "409 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "41 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "410 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "410 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "411 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "412 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "412 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "413 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "414 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "415 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "416 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "416 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "417 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "417 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "419 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "42 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "420 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "420 other creatures",
+        "rows": 57,
+        "world_drop_rows": 57
+      },
+      {
+        "drawn_rows": 0,
+        "key": "421 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "422 other creatures",
+        "rows": 9,
+        "world_drop_rows": 9
+      },
+      {
+        "drawn_rows": 0,
+        "key": "423 other creatures",
+        "rows": 76,
+        "world_drop_rows": 76
+      },
+      {
+        "drawn_rows": 0,
+        "key": "424 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "424 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "425 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "426 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "427 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "427 other creatures",
+        "rows": 26,
+        "world_drop_rows": 26
+      },
+      {
+        "drawn_rows": 0,
+        "key": "428 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "429 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "43 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "43 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "430 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "430 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "434 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "436 other creatures",
+        "rows": 85,
+        "world_drop_rows": 85
+      },
+      {
+        "drawn_rows": 0,
+        "key": "437 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "437 other creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "439 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "44 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "441 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "442 creatures",
+        "rows": 13,
+        "world_drop_rows": 13
+      },
+      {
+        "drawn_rows": 0,
+        "key": "442 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "443 creatures",
+        "rows": 14,
+        "world_drop_rows": 14
+      },
+      {
+        "drawn_rows": 0,
+        "key": "443 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "444 creatures",
+        "rows": 11,
+        "world_drop_rows": 11
+      },
+      {
+        "drawn_rows": 0,
+        "key": "444 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "445 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "446 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "449 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "45 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "45 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "451 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "452 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "453 other creatures",
+        "rows": 58,
+        "world_drop_rows": 58
+      },
+      {
+        "drawn_rows": 0,
+        "key": "454 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "454 other creatures",
+        "rows": 62,
+        "world_drop_rows": 62
+      },
+      {
+        "drawn_rows": 0,
+        "key": "455 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "455 other creatures",
+        "rows": 16,
+        "world_drop_rows": 16
+      },
+      {
+        "drawn_rows": 0,
+        "key": "456 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "456 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "457 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "458 creatures",
+        "rows": 111,
+        "world_drop_rows": 111
+      },
+      {
+        "drawn_rows": 0,
+        "key": "458 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "459 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "459 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "46 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "46 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "460 other creatures",
+        "rows": 66,
+        "world_drop_rows": 66
+      },
+      {
+        "drawn_rows": 0,
+        "key": "461 other creatures",
+        "rows": 29,
+        "world_drop_rows": 29
+      },
+      {
+        "drawn_rows": 0,
+        "key": "462 other creatures",
+        "rows": 13,
+        "world_drop_rows": 13
+      },
+      {
+        "drawn_rows": 0,
+        "key": "463 other creatures",
+        "rows": 79,
+        "world_drop_rows": 79
+      },
+      {
+        "drawn_rows": 0,
+        "key": "464 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "464 other creatures",
+        "rows": 67,
+        "world_drop_rows": 67
+      },
+      {
+        "drawn_rows": 0,
+        "key": "465 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "465 other creatures",
+        "rows": 26,
+        "world_drop_rows": 26
+      },
+      {
+        "drawn_rows": 0,
+        "key": "466 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "469 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "47 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "47 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "472 creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "474 other creatures",
+        "rows": 59,
+        "world_drop_rows": 59
+      },
+      {
+        "drawn_rows": 0,
+        "key": "475 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "476 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "48 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "480 other creatures",
+        "rows": 91,
+        "world_drop_rows": 91
+      },
+      {
+        "drawn_rows": 0,
+        "key": "481 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "484 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "486 creatures",
+        "rows": 77,
+        "world_drop_rows": 77
+      },
+      {
+        "drawn_rows": 0,
+        "key": "486 other creatures",
+        "rows": 57,
+        "world_drop_rows": 57
+      },
+      {
+        "drawn_rows": 0,
+        "key": "487 creatures",
+        "rows": 78,
+        "world_drop_rows": 78
+      },
+      {
+        "drawn_rows": 0,
+        "key": "487 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "488 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "49 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "498 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "5 other creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "50 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "500 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "501 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "502 creatures",
+        "rows": 109,
+        "world_drop_rows": 109
+      },
+      {
+        "drawn_rows": 0,
+        "key": "502 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "503 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "505 other creatures",
+        "rows": 8,
+        "world_drop_rows": 8
+      },
+      {
+        "drawn_rows": 0,
+        "key": "506 other creatures",
+        "rows": 41,
+        "world_drop_rows": 41
+      },
+      {
+        "drawn_rows": 0,
+        "key": "507 other creatures",
+        "rows": 50,
+        "world_drop_rows": 50
+      },
+      {
+        "drawn_rows": 0,
+        "key": "51 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "51 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "510 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "511 other creatures",
+        "rows": 9,
+        "world_drop_rows": 9
+      },
+      {
+        "drawn_rows": 0,
+        "key": "515 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "516 other creatures",
+        "rows": 56,
+        "world_drop_rows": 56
+      },
+      {
+        "drawn_rows": 0,
+        "key": "517 other creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "518 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "52 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "52 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "520 other creatures",
+        "rows": 56,
+        "world_drop_rows": 56
+      },
+      {
+        "drawn_rows": 0,
+        "key": "521 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "521 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "523 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "524 other creatures",
+        "rows": 37,
+        "world_drop_rows": 37
+      },
+      {
+        "drawn_rows": 0,
+        "key": "525 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "527 creatures",
+        "rows": 107,
+        "world_drop_rows": 107
+      },
+      {
+        "drawn_rows": 0,
+        "key": "527 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "528 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "529 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "53 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "531 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "532 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "532 other creatures",
+        "rows": 97,
+        "world_drop_rows": 97
+      },
+      {
+        "drawn_rows": 0,
+        "key": "533 other creatures",
+        "rows": 7,
+        "world_drop_rows": 7
+      },
+      {
+        "drawn_rows": 0,
+        "key": "536 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "536 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "537 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "538 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "539 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "54 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "54 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "540 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "543 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "545 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "545 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "546 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "547 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "547 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "55 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "551 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "552 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "552 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "555 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "558 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "559 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "559 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "56 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "560 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "561 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "562 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "563 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "563 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "565 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "566 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "567 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "569 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "57 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "572 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "575 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "577 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "579 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "58 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "588 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "59 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "594 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "597 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "6 other creatures",
+        "rows": 14,
+        "world_drop_rows": 14
+      },
+      {
+        "drawn_rows": 0,
+        "key": "604 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "605 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "607 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "608 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "61 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "612 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "616 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "618 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "619 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "620 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "622 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "623 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "624 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "626 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "628 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "629 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "63 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "631 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "634 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "635 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "637 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "638 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "639 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "642 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "65 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "65 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "651 other creatures",
+        "rows": 93,
+        "world_drop_rows": 93
+      },
+      {
+        "drawn_rows": 0,
+        "key": "652 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "655 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "66 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "660 creatures",
+        "rows": 36,
+        "world_drop_rows": 36
+      },
+      {
+        "drawn_rows": 0,
+        "key": "661 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "662 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "669 creatures",
+        "rows": 52,
+        "world_drop_rows": 52
+      },
+      {
+        "drawn_rows": 0,
+        "key": "670 creatures",
+        "rows": 50,
+        "world_drop_rows": 50
+      },
+      {
+        "drawn_rows": 0,
+        "key": "676 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "68 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "68 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "685 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "69 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "69 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "695 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "7 other creatures",
+        "rows": 9,
+        "world_drop_rows": 9
+      },
+      {
+        "drawn_rows": 0,
+        "key": "70 creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "70 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "71 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "71 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "72 other creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "721 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "723 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "726 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "73 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "738 creatures",
+        "rows": 49,
+        "world_drop_rows": 49
+      },
+      {
+        "drawn_rows": 0,
+        "key": "739 creatures",
+        "rows": 45,
+        "world_drop_rows": 45
+      },
+      {
+        "drawn_rows": 0,
+        "key": "739 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "740 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "742 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "745 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "748 creatures",
+        "rows": 38,
+        "world_drop_rows": 38
+      },
+      {
+        "drawn_rows": 0,
+        "key": "748 other creatures",
+        "rows": 7,
+        "world_drop_rows": 7
+      },
+      {
+        "drawn_rows": 0,
+        "key": "749 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "75 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "758 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "76 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "764 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "77 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "770 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "78 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "79 other creatures",
+        "rows": 6,
+        "world_drop_rows": 6
+      },
+      {
+        "drawn_rows": 0,
+        "key": "8 other creatures",
+        "rows": 7,
+        "world_drop_rows": 7
+      },
+      {
+        "drawn_rows": 0,
+        "key": "81 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "82 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "820 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "83 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "85 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "85 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "857 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "86 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "86 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "864 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "87 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "88 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "88 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "882 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "887 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "89 creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "89 other creatures",
+        "rows": 4,
+        "world_drop_rows": 4
+      },
+      {
+        "drawn_rows": 0,
+        "key": "9 other creatures",
+        "rows": 8,
+        "world_drop_rows": 8
+      },
+      {
+        "drawn_rows": 0,
+        "key": "90 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "91 other creatures",
+        "rows": 5,
+        "world_drop_rows": 5
+      },
+      {
+        "drawn_rows": 0,
+        "key": "915 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "92 other creatures",
+        "rows": 3,
+        "world_drop_rows": 3
+      },
+      {
+        "drawn_rows": 0,
+        "key": "93 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "93 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "937 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "94 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 0,
+        "key": "96 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "97 other creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "98 creatures",
+        "rows": 1,
+        "world_drop_rows": 1
+      },
+      {
+        "drawn_rows": 0,
+        "key": "98 other creatures",
+        "rows": 2,
+        "world_drop_rows": 2
+      },
+      {
+        "drawn_rows": 2494,
+        "key": "boss",
+        "rows": 2494,
+        "world_drop_rows": 0
+      },
+      {
+        "drawn_rows": 4469,
+        "key": "elite",
+        "rows": 4469,
+        "world_drop_rows": 0
+      },
+      {
+        "drawn_rows": 9819,
+        "key": "rare",
+        "rows": 9819,
+        "world_drop_rows": 0
+      },
+      {
+        "drawn_rows": 3664,
+        "key": "rare elite",
+        "rows": 3664,
+        "world_drop_rows": 0
+      },
+      {
+        "drawn_rows": 4203,
+        "key": null,
+        "rows": 4203,
+        "world_drop_rows": 0
+      }
+    ],
+    "objective-kind": [
+      {
+        "key": "event",
+        "rows": 211
+      },
+      {
+        "key": "item",
+        "rows": 4601
+      },
+      {
+        "key": "kill",
+        "rows": 1072
+      },
+      {
+        "key": "object",
+        "rows": 129
+      },
+      {
+        "key": "talk",
+        "rows": 179
+      }
+    ],
+    "quality": [
+      {
+        "key": 0,
+        "named": 1575,
+        "rows": 1575
+      },
+      {
+        "key": 1,
+        "named": 9384,
+        "rows": 9384
+      },
+      {
+        "key": 2,
+        "named": 6880,
+        "rows": 6880
+      },
+      {
+        "key": 3,
+        "named": 4365,
+        "rows": 4365
+      },
+      {
+        "key": 4,
+        "named": 2248,
+        "rows": 2248
+      },
+      {
+        "key": 5,
+        "named": 39,
+        "rows": 39
+      },
+      {
+        "key": 6,
+        "named": 16,
+        "rows": 16
+      },
+      {
+        "key": 7,
+        "named": 4,
+        "rows": 4
+      },
+      {
+        "key": null,
+        "named": 0,
+        "rows": 7500
+      }
+    ],
+    "source-kind": [
+      {
+        "datasets": [
+          "item_sources"
+        ],
+        "key": "container",
+        "rows": 4046
+      },
+      {
+        "datasets": [
+          "item_sources"
+        ],
+        "key": "crafted",
+        "rows": 2369
+      },
+      {
+        "datasets": [
+          "item_sources"
+        ],
+        "key": "drop",
+        "rows": 28651
+      },
+      {
+        "datasets": [
+          "item_sources"
+        ],
+        "key": "object",
+        "rows": 12267
+      },
+      {
+        "datasets": [
+          "item_sources"
+        ],
+        "key": "quest",
+        "rows": 2947
+      },
+      {
+        "datasets": [
+          "item_sources"
+        ],
+        "key": "vendor",
+        "rows": 12551
+      }
+    ]
+  },
+  "recorded_from": {
+    "kb": "wow-sync/databases/recipes/wow-forever-db/wow_forever.db",
+    "read": "wow-sync/databases/recipes/wow-forever-db/wow_read.db"
+  },
+  "schema": "notthott-map-inventory/1"
+}
