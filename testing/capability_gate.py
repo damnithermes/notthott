@@ -12,6 +12,12 @@ serves. This gate is why it stays true:
                      route answers 200 with that schema id (probed, not trusted);
                      a `shipped` row with no route is CLI-first instead, so its
                      entry point must run its own `--self-test` green
+  shipped-row-answers a row whose capability quotes an example line — the
+                     phrase the front page prints beside its link — answers that
+                     line on the deploy checkout, and the page carries no
+                     refusal for a host failure. `shipped-coverage` probes this
+                     checkout, which holds the vendored data, so it cannot see a
+                     deploy that a `git archive` left without it
   objective-coverage when the live databases are present, the share of quest
                      objective items that resolve to an item source is compared
                      with a recorded baseline; loot rows lost in a KB import are
@@ -30,15 +36,16 @@ its three rows (four entry points) stayed reachable from the CLI.
 `--self-test` plants eight defects in a throwaway tree — a schema id SCHEMAS
 does not have, a route that 404s, a `not-yet` row with no card, a whole module
 dropped from the matrix, a declared module that is absent from the checkout and
-not gitignored, a schema with no capability row, a `not-yet` row naming a schema
-SCHEMAS does not have, and a resolvable-objective count that falls while its
-total stands — and requires each to turn the gate red. A gate that cannot be
+not gitignored, a schema with no capability row, a resolvable-objective count
+that falls while its total stands, and a deploy-shaped tree that answers no
+example line — and requires each to turn the gate red. A gate that cannot be
 shown to fail guards nothing.
 
 Exit 0 clean, 1 on any failure.
 
 Run: python3 testing/capability_gate.py
      python3 testing/capability_gate.py --self-test
+     python3 testing/capability_gate.py --deploy ~/notthott-live
 """
 from __future__ import annotations
 
@@ -52,7 +59,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
 
 import auction_plan_fixture as plan_fixture
 
@@ -87,6 +94,25 @@ PROBES = {"id": "868", "q": "thunder", "slug": "ada-lovelace",
 # can keep printing the real route (`/npc/{id}`) instead of a private spelling.
 ROUTE_PROBES = {"/npc/": {"id": "5827"}, "/set/": {"id": "1"},
                 "/spell/": {"id": "1022"}}
+
+# The checkout the owner tests: `git archive origin/main` plus symlinks for the
+# data git does not carry (see ~/.hermes/scripts/notthott-deploy.sh).
+DEPLOY_ENV = "NOTTHOTT_DEPLOY"
+DEFAULT_DEPLOY = Path.home() / "notthott-live"
+# A quoted phrase in a capability cell is the example the front page prints
+# beside that row's link: `leveling chain, "what next at 43"`. Reading it from
+# the manifest means a new example is covered without editing this file.
+EXAMPLE = re.compile(r'"([^"]{4,160})"')
+# A refusal the visitor's own request causes names a field to supply: a bare
+# plan asks for a character, a level-less plan asks for a level. Any other code
+# is this host's data failing, which means the row did not answer.
+REQUEST_REFUSALS = frozenset({
+    "level_required", "level_invalid", "faction_invalid", "character_invalid",
+    "quest_state_required", "ids_required", "ids_invalid", "ids_too_many",
+    "settings_incomplete", "settings_shape", "bad_budget", "bad_character",
+    "bad_professions", "unknown_profession", "unknown_race",
+    "faction_race_conflict", "unknown_realm",
+})
 
 
 # ---------------------------------------------------------------- parsing
@@ -140,11 +166,14 @@ def probe_route(server, view, route, read_db, character_dir=None, auction=None):
         path = path.replace("{" + name + "}", value)
         query_text = query_text.replace("{" + name + "}", value)
     seen = []
+    rendered = []
     original = view.blocks
 
     def recorder(schema_id, document):
         seen.append(schema_id)
-        return original(schema_id, document)
+        drawn = original(schema_id, document)
+        rendered.append(drawn)
+        return drawn
 
     view.blocks = recorder
     try:
@@ -153,7 +182,24 @@ def probe_route(server, view, route, read_db, character_dir=None, auction=None):
                                            auction=auction)
     finally:
         view.blocks = original
-    return {"status": status, "schemas": seen, "body": body}
+    return {"status": status, "schemas": seen, "body": body,
+            "refusals": refusal_blocks(rendered)}
+
+
+def refusal_blocks(rendered):
+    """The refusal blocks a renderer drew, as code/text/detail dicts.
+
+    Read from the blocks, not the HTML: the page's words are the renderer's,
+    and a regex over the bytes would be a second reader of the same document.
+    """
+    found = []
+    for blocks in rendered or []:
+        for block in blocks or []:
+            if isinstance(block, dict) and block.get("kind") == "refusal":
+                found.append({"code": str(block.get("code") or ""),
+                              "text": str(block.get("text") or ""),
+                              "detail": str(block.get("detail") or "")})
+    return found
 
 
 # ---------------------------------------------------------------- checks
@@ -304,6 +350,167 @@ def check_shipped_coverage(ctx, matrix):
     return failures
 
 
+def example_rows(matrix):
+    """(row, example) for every shipped row whose capability quotes one."""
+    found = []
+    for row in matrix:
+        if len(row) != len(MATRIX_HEADER) or row[5] != "shipped" or row[4] == NO_ROUTE:
+            continue
+        quote = EXAMPLE.search(row[0])
+        if quote:
+            found.append((row, quote.group(1)))
+    return found
+
+
+def deploy_tree(override=None):
+    """The served checkout, or None when this host has none.
+
+    `override is None` means nobody asked: fall back to the environment and the
+    default path. `override == ""` is a caller switching the probe off, which
+    the self-test needs so a fixture tree never probes the operator's deploy.
+    """
+    if override is None:
+        candidates = [os.environ.get(DEPLOY_ENV) or "", str(DEFAULT_DEPLOY)]
+    else:
+        candidates = [override]
+    for candidate in candidates:
+        if candidate and (Path(candidate) / "wow-site" / "server.py").is_file():
+            return Path(candidate).resolve()
+    return None
+
+
+def probe_deploy(tree) -> dict:
+    """Probe `tree` with `tree`'s own code, in a child interpreter.
+
+    A subprocess, not an import: `load_context` imports `server` by name and
+    this process already holds this checkout's copy. The child runs this same
+    file with `--probe-tree`, so the rule and its instrument cannot drift.
+    """
+    command = [sys.executable, str(Path(__file__).resolve()),
+               "--probe-tree", str(tree)]
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"error": f"probe child could not run: {exc}"}
+    if done.returncode != 0:
+        detail = (done.stderr or done.stdout).strip().splitlines()
+        return {"error": f"probe child exited {done.returncode}: "
+                         f"{(detail[-1] if detail else 'no output')[:300]}"}
+    try:
+        return json.loads(done.stdout)
+    except ValueError:
+        return {"error": "probe child printed no JSON document"}
+
+
+def answer_rows(tree) -> dict:
+    """Every example row, probed against `tree` (the `--probe-tree` mode).
+
+    The manifest is this checkout's, so the rows are the claims being made; the
+    code and the data are `tree`'s, so the answer is what the deploy serves.
+    """
+    root = Path(tree).resolve()
+    os.environ["NOTTHOTT_HOME"] = str(root)
+    matrix = find_table(parse_tables((ROOT / "wow-site" / "CAPABILITIES.md")
+                                     .read_text(encoding="utf-8")),
+                        MATRIX_HEADER, "capability matrix")
+    ctx = load_context(root, ROOT / "wow-site" / "CAPABILITIES.md",
+                       root / "wow-site", root / "testing/fixtures/chat-read-model")
+    read_db = ctx["read_db"]
+    try:
+        import search  # noqa: E402 — the tree's own copy, first on sys.path
+        live_read, _live_kb = search.default_paths()
+        if Path(live_read).is_file():
+            read_db = Path(live_read)
+    except Exception:  # a tree with no database answers the fixture, or refuses
+        pass
+    rows = []
+    for row, example in example_rows(matrix):
+        capability, _module, _entry, schema_id, route, _status = row
+        probes = (("example", "/ask?" + urlencode({"q": example}), ""),
+                  ("route", route, schema_id))
+        results = []
+        for kind, target, want in probes:
+            result = probe_route(ctx["server"], ctx["view"], target, read_db,
+                                 ctx["character_dir"], ctx.get("auction"))
+            results.append({"kind": kind, "request": target, "want": want,
+                            "status": result.get("status"),
+                            "schemas": result.get("schemas") or [],
+                            "refusals": result.get("refusals") or [],
+                            "error": result.get("error", "")})
+        rows.append({"capability": capability, "probes": results})
+    served = ""
+    try:
+        served = (root / ".served-commit").read_text(encoding="utf-8").strip()
+    except OSError:
+        served = ""
+    return {"root": str(root), "served": served, "rows": rows}
+
+
+def check_shipped_row_answers(ctx, deploy=None, forced=False):
+    """A row that quotes an example line answers it on the deploy checkout.
+
+    The front page prints those quoted phrases as its own invitations, so a row
+    that cannot answer its own example is a promise the page breaks. The probe
+    runs against the served tree's code and data, not this checkout's: the
+    defect this exists for is a `git archive` that dropped a gitignored
+    directory, and no probe of the working tree can see that.
+
+    A refusal that names a field the visitor did not supply is the design — a
+    bare plan asks for a character — so it passes. Any other refusal means this
+    host could not answer the row. The check skips, with its reason, when there
+    is no deploy or when the deploy serves a different commit than this tree: a
+    stale deploy is not a finding about this diff.
+    """
+    if deploy is not None and not deploy:
+        return [], "the deploy probe was switched off for this run", ""
+    tree = deploy_tree(deploy)
+    if tree is None:
+        return [], (f"no deploy checkout at {deploy or DEFAULT_DEPLOY}; the "
+                    "served tree was not probed"), ""
+    served = ""
+    try:
+        served = (tree / ".served-commit").read_text(encoding="utf-8").strip()
+    except OSError:
+        served = ""
+    head = subprocess.run(["git", "-C", str(ctx["root"]), "rev-parse", "HEAD"],
+                          capture_output=True, text=True).stdout.strip()
+    if served and head and served != head and not forced:
+        return [], (f"the deploy at {tree} serves {served[:9]}, this tree is "
+                    f"{head[:9]}; pass --deploy to probe it anyway"), ""
+    result = probe_deploy(tree)
+    if "error" in result:
+        return [f"the deploy at {tree} could not be probed: {result['error']}"], "", ""
+    failures = []
+    for row in result.get("rows") or []:
+        capability = row.get("capability")
+        for probe in row.get("probes") or []:
+            kind = probe.get("kind")
+            if probe.get("error"):
+                failures.append(f"{capability!r} {kind} on the deploy: {probe['error']}")
+                continue
+            if probe.get("status") != 200:
+                failures.append(f"{capability!r} {kind} on the deploy answers "
+                                f"{probe.get('status')}, not 200")
+                continue
+            for refusal in probe.get("refusals") or []:
+                if refusal.get("code") in REQUEST_REFUSALS:
+                    continue
+                failures.append(
+                    f"{capability!r} {kind} on the deploy refuses "
+                    f"{refusal.get('code')!r}: this host cannot answer the row "
+                    f"({refusal.get('text') or 'no sentence'})")
+            want = probe.get("want")
+            if want and want not in (probe.get("schemas") or []):
+                failures.append(f"{capability!r} route on the deploy renders "
+                                f"{probe.get('schemas')}, not {want!r}")
+    note = ""
+    if not failures:
+        count = len(result.get("rows") or [])
+        age = f", served {served[:9]}" if served else ""
+        note = f"{count} example row(s) answered on the deploy at {tree}{age}"
+    return failures, "", note
+
+
 def _load_quest_sources(module_dir):
     spec = importlib.util.spec_from_file_location(
         "capability_gate_quest_sources", Path(module_dir) / "quest_sources.py")
@@ -389,7 +596,7 @@ def check_schema_orphans(ctx, matrix):
     return failures
 
 
-def run_checks(ctx):
+def run_checks(ctx, deploy=None, forced=False):
     text = ctx["manifest"].read_text(encoding="utf-8")
     tables = parse_tables(text)
     matrix = find_table(tables, MATRIX_HEADER, "capability matrix")
@@ -401,6 +608,8 @@ def run_checks(ctx):
         ("entry-points", check_entry_points(ctx, matrix), "", ""),
         ("not-yet-cards", check_not_yet_cards(matrix), "", ""),
         ("shipped-coverage", check_shipped_coverage(ctx, matrix), "", ""),
+        ("shipped-row-answers",
+         *check_shipped_row_answers(ctx, deploy, forced)),
         ("objective-coverage", coverage_problems, coverage_skip, coverage_note or ""),
         ("schema-orphans", check_schema_orphans(ctx, matrix), "", ""),
     )
@@ -456,6 +665,26 @@ def _build_tree(base):
     return root
 
 
+def _deploy_tree(base, polestar=True):
+    """A tree shaped like the deploy: source scripts, and (maybe) vendored data.
+
+    The scripts and the route model are wired from different places, the way a
+    deploy checkout gets its source from `git archive` and its data from a
+    symlink. `polestar=False` leaves the route model out, which is the defect
+    `shipped-row-answers` exists to catch.
+    """
+    root = _build_tree(base)
+    (root / "wow-leveling").unlink()
+    (root / "wow-leveling" / "router").mkdir(parents=True)
+    (root / "wow-leveling" / "router" / "scripts").symlink_to(
+        ROOT / "wow-leveling" / "router" / "scripts", target_is_directory=True)
+    if polestar:
+        (root / "wow-leveling" / "router" / "polestar").symlink_to(
+            ROOT / "testing" / "fixtures" / "gps-canary" / "wow-leveling" / "router" / "polestar",
+            target_is_directory=True)
+    return root
+
+
 def _plant(root, filename, old, new):
     path = root / filename
     text = path.read_text(encoding="utf-8")
@@ -495,7 +724,10 @@ def _plant_bare_not_yet(root, filename):
 
 
 def _run_child(root):
-    command = [sys.executable, str(Path(__file__).resolve()), "--root", str(root)]
+    command = [sys.executable, str(Path(__file__).resolve()), "--root", str(root),
+               # A fixture tree must never probe the operator's deploy: it is
+               # not the served tree, and the self-test does not own that host.
+               "--deploy", ""]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
     return result.returncode, result.stdout + result.stderr
 
@@ -520,7 +752,7 @@ def _expect_red(label, root, case):
 # behind in prose.
 CANARY_LABELS = ("schema-id-canary", "route-canary", "card-canary",
                  "module-canary", "typo-canary", "orphan-canary",
-                 "not-yet-schema-canary", "coverage-canary")
+                 "coverage-canary", "answer-canary")
 
 
 def self_test():
@@ -607,6 +839,26 @@ def self_test():
               f"(red={bool(red)}, allowed-refused={bool(allowed)})")
         failures += 1
 
+    # 7. The deploy checkout: a `git archive` of source with no vendored data.
+    #    A shipped row's own example line must answer the tree that holds the
+    #    route model, and the same tree without it must go red.
+    canaries.append("answer-canary")
+    with tempfile.TemporaryDirectory(prefix="capability-gate-deploy-") as tmp:
+        served = _deploy_tree(Path(tmp) / "served", polestar=True)
+        bare = _deploy_tree(Path(tmp) / "bare", polestar=False)
+        answered, answered_skip, _note = check_shipped_row_answers(
+            {"root": ROOT}, deploy=str(served), forced=True)
+        refused, refused_skip, _note = check_shipped_row_answers(
+            {"root": ROOT}, deploy=str(bare), forced=True)
+    if not answered and not answered_skip and refused and not refused_skip:
+        print("PASS answer-canary: the deploy with no route model answered no "
+              "example row and went red")
+    else:
+        print("FAIL answer-canary: the deploy probe did not behave "
+              f"(answered={answered}, answered-skip={answered_skip!r}, "
+              f"refused={refused}, refused-skip={refused_skip!r})")
+        failures += 1
+
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")
         print(f"  executed: {canaries}")
@@ -631,6 +883,12 @@ def parse_args(argv):
     parser.add_argument("--fixture", default="", help="default: <root>/testing/fixtures/chat-read-model")
     parser.add_argument("--character-fixture", default="",
                         help="default: <root>/testing/fixtures/character-state")
+    parser.add_argument("--deploy", default=None,
+                        help="the served checkout to probe for example answers "
+                             "(default: $NOTTHOTT_DEPLOY, else ~/notthott-live; "
+                             "an empty value switches the probe off)")
+    parser.add_argument("--probe-tree", default="",
+                        help="internal: probe one tree's example rows, print JSON")
     parser.add_argument("--self-test", action="store_true")
     return parser.parse_args(argv)
 
@@ -639,6 +897,13 @@ def main(argv=None):
     args = parse_args(argv)
     if args.self_test:
         return self_test()
+    if args.probe_tree:
+        try:
+            print(json.dumps(answer_rows(args.probe_tree)))
+        except Exception as exc:  # the parent reports the child, not a traceback
+            print(f"probe-tree: {exc}", file=sys.stderr)
+            return 1
+        return 0
     root = Path(args.root).resolve()
     manifest = args.manifest or str(root / "wow-site" / "CAPABILITIES.md")
     module_dir = args.module_dir or str(root / "wow-site")
@@ -648,7 +913,8 @@ def main(argv=None):
     ctx = load_context(root, manifest, module_dir, fixture, character_fixture)
 
     failures = 0
-    for case, problems, skip_reason, note in run_checks(ctx):
+    for case, problems, skip_reason, note in run_checks(ctx, args.deploy,
+                                                        bool(args.deploy)):
         if skip_reason:
             print(f"SKIP {case} — {skip_reason}")
         elif problems:

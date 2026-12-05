@@ -22,6 +22,14 @@ may say "dropped on my second Brontus kill" only because the page already names
 Brontus. No template may print a drop chance, a price or any other figure that
 would read as data.
 
+A template that names a container (a guild bank, a mailbox, a bank alt) also
+declares the bindings it is true for: ``binds`` lists the binding classes the
+item may have, and ``institutions`` names the containers the sentence mentions.
+``data/world.json`` owns the era's bindings and what each container accepts, so
+a soulbound item is never placed in a shared tab: the generator asks the world
+model before it picks a sentence, and ``testing/site_gates.py`` checks the
+templates against the same model.
+
 A commenter never falls below the page's own requirement, and never has their
 level raised to fit it either: the roster level is the person's level, so a
 member under the page's floor is simply not drawn. The same person is the same
@@ -41,6 +49,7 @@ from pathlib import Path
 import avatars
 
 DATA_DIR = Path(__file__).resolve().parent / "data" / "comments"
+WORLD_PATH = DATA_DIR.parent / "world.json"
 REALM = "Moonbrook"
 # The archive's own "now": a fixed instant, so "2 hours ago" is an offset from a
 # stable anchor rather than from the server's clock. It is the date the mockup's
@@ -77,14 +86,36 @@ def _load(name):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def world():
+    """The era's bindings and the containers it has, from `data/world.json`."""
+    return json.loads(WORLD_PATH.read_text(encoding="utf-8"))
+
+
+def binding_token(bonding, model=None):
+    """The world model's token for an item's binding phrase.
+
+    An unrecognised phrase is `unknown`, never a guess: a template that requires
+    a transferable binding will not fire for it.
+    """
+    model = model or world()
+    return (model.get("bindings") or {}).get(bonding or "", "unknown")
+
+
 def cast():
     """The recurring roster: a hundred people from the one realm that does not exist."""
     return _load("cast.json")["members"]
 
 
+TEMPLATE_KEYS = frozenset({"id", "requires", "text", "voice", "institutions",
+                           "binds", "assumes_transferable"})
+
+
 def templates(page_kind):
     """The templates for one page kind, validated against their own requires."""
     data = _load(page_kind + ".json")
+    model = world()
+    institution_ids = set(model.get("institutions") or {})
+    binding_tokens = set((model.get("bindings") or {}).values())
     for entry in data["templates"]:
         unknown = (set(_PLACEHOLDER.findall(entry["text"]))
                    - set(entry["requires"]) - _UNIVERSAL)
@@ -92,6 +123,11 @@ def templates(page_kind):
             raise ValueError(
                 f"comment template {entry['id']!r} uses undeclared fact(s) "
                 f"{sorted(unknown)}")
+        stray = set(entry) - TEMPLATE_KEYS
+        if stray:
+            raise ValueError(
+                f"comment template {entry['id']!r} has unknown key(s) "
+                f"{sorted(stray)}")
         voice = entry.get("voice") or {}
         stray = set(voice) - {"classes", "bands", "factions"}
         if stray:
@@ -101,7 +137,50 @@ def templates(page_kind):
         if set(voice.get("bands") or ()) - set(BANDS):
             raise ValueError(
                 f"comment template {entry['id']!r} names an unknown level band")
+        declared = entry.get("institutions")
+        if declared is not None:
+            if not isinstance(declared, list) or set(declared) - institution_ids:
+                raise ValueError(
+                    f"comment template {entry['id']!r} names institution(s) "
+                    f"absent from the world model: "
+                    f"{sorted(set(declared or []) - institution_ids)}")
+        binds = entry.get("binds")
+        if binds is not None:
+            if not isinstance(binds, list) or not binds or set(binds) - binding_tokens:
+                raise ValueError(
+                    f"comment template {entry['id']!r} has unknown binding(s) "
+                    f"{sorted(set(binds or []) - binding_tokens)}")
+        if entry.get("assumes_transferable") and (not binds or "bop" in binds):
+            raise ValueError(
+                f"comment template {entry['id']!r} assumes a transferable item "
+                f"without a `binds` list that excludes bop")
     return data["templates"]
+
+
+def _world_matches(entry, facts, model=None):
+    """Is this template true of the item's binding, per the world model?"""
+    allowed = entry.get("binds")
+    if allowed is None and entry.get("assumes_transferable"):
+        # A declaration with no list still cannot mean a soulbound item. The
+        # gate requires the list; this keeps a bad file from claiming otherwise.
+        allowed = [token for token in set((model or world())["bindings"].values())
+                   if token != "bop"]
+    if allowed is None:
+        return True
+    return binding_token(facts.get("bonding"), model) in allowed
+
+
+def eligible(page_kind, facts):
+    """Templates this page can use: every required fact and the world conditions.
+
+    `requires` says the page states the fact. `binds` says the item's binding is
+    one the sentence stays true for. Voice is a person-level filter and is
+    applied by `block`, not here.
+    """
+    model = world()
+    return [entry for entry in templates(page_kind)
+            if all(facts.get(name) for name in entry["requires"])
+            and _world_matches(entry, facts, model)]
 
 
 def _band(level):
@@ -213,8 +292,7 @@ def block(page_kind, page_id, facts, floor=None):
     roster member below it is not drawn, because the person's level is fixed and
     the page is not allowed to promote them.
     """
-    eligible_templates = [entry for entry in templates(page_kind)
-                          if all(facts.get(name) for name in entry["requires"])]
+    eligible_templates = eligible(page_kind, facts)
     roster = [member for member in cast()
               if floor is None or member["level"] >= int(floor)]
     roster = [member for member in roster
