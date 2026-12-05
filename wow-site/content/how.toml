@@ -1,0 +1,53 @@
+# The /how page's words. Every claim on this page names the file, the dataset or
+# the gate that holds it true, and `testing/site_gates.py` (`how-page`) fails
+# when a repository path named here is not in the checkout. A claim that cannot
+# point at one of those is cut, not softened.
+
+title = "How an answer is made — Notthott"
+heading = "How an answer is made"
+subhead = "one read, one render, and no model anywhere in the loop"
+
+links = [
+  { text = "the known gaps, with reasons", href = "/gaps" },
+  { text = "the data precedence order, field by field", href = "https://github.com/damnithermes/notthott/blob/main/docs/data-precedence.md" },
+  { text = "who made this possible", href = "/thanks" },
+]
+
+[[sections]]
+id = "ladder"
+title = "The ladder: the client, then the server, then the knowledge base"
+paragraphs = [
+  "Every number on this site comes from one of three sources, in one order. The game client's own tables answer first for every field the client carries — item quality, item level, prices, icons, quest prose, spell effects — and for nothing else. This era's client carries no drop table, no vendor list and no spawn position, so those belong to the server: the Forever world dump answers drops, drop chances, vendor stock and spawn points. Where both are silent the knowledge base answers, and it supplies the joins that turn a row into a page.",
+  "The order is written field by field in docs/data-precedence.md, and testing/precedence_gate.py fails when a field a page draws has no tier. A lower-tier value that disagrees with a higher one is a defect, not a variant: the page draws the higher tier and records the loser as stale until the lower tier is corrected. The one thing that outranks the client is a hotfix, which is the server overriding its own shipped table.",
+]
+
+[[sections]]
+id = "request"
+title = "What runs at request time: a read and a render"
+paragraphs = [
+  "A request is one read and one render. The server opens the committed datasets and its two SQLite databases read-only, hands the rows to the one function that builds the page, and hands that page to the one renderer. There is no crawler, no cache warm-up and no model: a question the tables cannot answer comes back as a refusal with a name on it, never as a plausible guess.",
+  "That is a gate, not a promise. testing/no_model_gate.py reads every module the site runs and fails the build on a network import, a socket or DNS call, a shell-out, or an external binary where a repository script belongs. Its named exceptions are three, and each has to be used: urllib.parse, http.cookies and http.server — string parsing, a cookie header, and this site's own inbound socket. .github/workflows/ci.yml runs the gate on every push, and the gate's own --self-test proves it catches a planted one.",
+]
+
+[[sections]]
+id = "written"
+title = "What is written, what is generated, and what is projected"
+paragraphs = [
+  "A page is one of three kinds, and the kind decides how a correction lands. Generated pages — item, quest, spell, set, NPC, character and every market screen — are drawn from rows read at request time, so the page and its data cannot disagree. Written pages are prose in a TOML file under wow-site/content/, edited by a person and rendered as written: this page, the known gaps page, wow-site/content/about.toml and wow-site/content/thanks.toml.",
+  "Projections sit between the two. They are generated once, at build time, and committed: wow-site/credits.py projects the root ATTRIBUTION.md into the credit list on /thanks, and wow-site/receipts.py projects wow-site/CAPABILITIES.md and docs/design-system.md into the footer receipt on every page. Both have a --check that refuses a stale projection, and testing/site_gates.py runs both, so a table edit that forgets the rebuild is a red gate rather than a page that quietly disagrees with the file it claims to render.",
+]
+
+[[sections]]
+id = "wrong"
+title = "How a wrong number gets fixed"
+paragraphs = [
+  "A wrong number is fixed at its source, not on the page. Find the tier that answered it in docs/data-precedence.md, fix that tier's dataset or the read that selected it, and re-run the gate that covers the field: testing/precedence_gate.py for the tier, testing/capability_gate.py for the route, testing/site_gates.py for the page's own bytes. A deliberate change to a page's bytes re-freezes its golden with testing/site_gates.py --write-golden, and the commit says what changed and why. No page is ever edited to disagree with the table behind it.",
+  "Every block that shows a number carries a chip naming the tier it came from, and every footer carries the receipt: the script the capability is reached through, the gate that proves the page, and the age of the data. That is what makes the fix checkable rather than a claim — the receipt is the projection, so it cannot say something the tables do not.",
+]
+
+[[sections]]
+id = "limits"
+title = "What this page cannot promise"
+paragraphs = [
+  "The site cannot answer what no table on this host holds, and it says so instead of guessing. The list of what is missing, each with the reason it is missing, is on the known gaps page. Nothing on that page is a promise: a gap is a named absence until a card builds it and a gate proves it.",
+]

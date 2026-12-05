@@ -2900,6 +2900,233 @@ def thanks_page(document):
     return blocks
 
 
+# ------------------------------------------------------------ how
+#
+# The method page: how an answer is made, in the owner's words in a TOML file
+# beside the others. Nothing here reads a database — the page is a statement
+# about the code, not a fact about the game — and the one enforcement is in
+# `testing/site_gates.py`: every repository path the prose names has to be in
+# the checkout, so a claim cannot outlive the file it points at.
+
+HOW_CONTENT = Path(__file__).resolve().parent / "content" / "how.toml"
+
+HOW_FOOTER = (
+    "Every claim on this page names the file or the gate beside it; "
+    "testing/site_gates.py fails the page when one of them is gone.",
+    "The site is deterministic: one read of the committed data and one render, "
+    "with no model in the loop.",
+)
+
+
+def how_content(path=None):
+    """Read and check the one editable source for the method page's words."""
+    source = Path(path) if path is not None else HOW_CONTENT
+    content = tomllib.loads(source.read_text(encoding="utf-8"))
+    for key in ("title", "heading", "subhead", "sections"):
+        if key not in content:
+            raise KeyError(f"how content is missing {key!r}: {source}")
+    sections = content["sections"]
+    if not isinstance(sections, list) or not sections:
+        raise ValueError(f"how content needs a non-empty sections list: {source}")
+    for section in sections:
+        for key in ("id", "title", "paragraphs"):
+            if not section.get(key):
+                raise KeyError(f"how content section {section.get('id')!r} has no "
+                               f"{key}: {source}")
+        if not isinstance(section["paragraphs"], list):
+            raise ValueError(f"how content section {section['id']!r} has a "
+                             f"paragraphs value that is not a list: {source}")
+    return content
+
+
+def _prose_blocks(title, paragraphs):
+    """One `prose` block per paragraph, with the section's title on the first.
+
+    A block per paragraph rather than one long line: the renderer draws one
+    `<p>` per block, so the prose keeps the file's own shape and a dropped
+    paragraph is a missing block rather than a shorter sentence.
+    """
+    texts = [_paragraph(text) for text in paragraphs]
+    return [{"kind": "prose", "title": title if index == 0 else None,
+             "text": text} for index, text in enumerate(texts)]
+
+
+def how_page(document):
+    """`/how`: how an answer is made, and what runs to make it.
+
+    No database, no clock and no request input: the words are `content/how.toml`
+    and the links are the routes that carry the rest of the story. The document
+    it takes is empty on purpose — a method page that read data would be one
+    more page whose prose could disagree with the table behind it.
+    """
+    content = how_content()
+    blocks: list[dict] = [
+        {"kind": "page", "title": content["title"],
+         "heading": content["heading"], "subhead": content["subhead"]},
+    ]
+    for section in content["sections"]:
+        blocks.extend(_prose_blocks(section["title"], section["paragraphs"]))
+    links = [{"text": str(link["text"]), "href": str(link["href"])}
+             for link in content.get("links") or []]
+    if links:
+        blocks.append({"kind": "kinds", "label": "Where this goes next",
+                       "links": links})
+    blocks.append(_footer_block(HOW_FOOTER))
+    return blocks
+
+
+# ------------------------------------------------------------ gaps
+#
+# The known-gaps page has two halves. The `not-yet` rows are read from
+# `CAPABILITIES.md` when the page is drawn, so the list cannot drift from the
+# matrix that the capability gate already holds true; the data gaps no row can
+# carry are prose in `content/gaps.toml`, each with the document that records
+# it. Nothing here softens a `not-yet` row into a promise, and a row without a
+# card is drawn as exactly that.
+
+GAPS_CONTENT = Path(__file__).resolve().parent / "content" / "gaps.toml"
+CAPABILITIES = Path(__file__).resolve().parent / "CAPABILITIES.md"
+
+GAPS_FOOTER = (
+    "The not-yet rows are read from wow-site/CAPABILITIES.md at request time, "
+    "so this page and the capability gate cannot disagree.",
+    "A gap is closed by a card and a gate, not by a promise; the card id is on "
+    "the row.",
+)
+MATRIX_HEADER = ("capability", "module", "entry point", "schema id", "route",
+                 "status")
+NOT_YET = "not-yet"
+GAPS_COLUMNS = ("What you might ask", "Why it is not answered", "Card")
+GAPS_MISSING = ("The capability matrix is not readable on this host, so this "
+                "page cannot list what is not built yet.")
+GAPS_EMPTY = ("The capability matrix records no unbuilt capability today, so "
+              "there is no row here.")
+
+
+def gaps_content(path=None):
+    """Read and check the one editable source for the gaps page's prose."""
+    source = Path(path) if path is not None else GAPS_CONTENT
+    content = tomllib.loads(source.read_text(encoding="utf-8"))
+    for key in ("title", "heading", "subhead", "intro_title", "intro",
+                "not_yet_title", "not_yet_intro", "closing_title", "closing",
+                "sections"):
+        if key not in content:
+            raise KeyError(f"gaps content is missing {key!r}: {source}")
+    sections = content["sections"]
+    if not isinstance(sections, list) or not sections:
+        raise ValueError(f"gaps content needs a non-empty sections list: {source}")
+    for section in sections:
+        for key in ("id", "title", "paragraphs", "sources"):
+            if not section.get(key):
+                raise KeyError(f"gaps content section {section.get('id')!r} has no "
+                               f"{key}: {source} — a gap without its reason and its "
+                               "evidence is not a gap, it is a promise")
+        if not isinstance(section["paragraphs"], list) or \
+                not isinstance(section["sources"], list):
+            raise ValueError(f"gaps content section {section['id']!r} needs a "
+                             f"paragraphs list and a sources list: {source}")
+    return content
+
+
+def _matrix_rows(text):
+    """The capability matrix from `CAPABILITIES.md`, as stripped cell lists."""
+    rows, inside = [], False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            inside = False
+            continue
+        cells = [cell.strip().strip("`").strip()
+                 for cell in stripped.strip("|").split("|")]
+        if tuple(cells) == MATRIX_HEADER:
+            inside = True
+            continue
+        if not inside:
+            continue
+        if all(cell and set(cell) <= {"-", ":"} for cell in cells):
+            continue
+        rows.append(cells)
+    return rows
+
+
+def not_yet_rows(path=None):
+    """[(capability, reason, card)] for every `not-yet` row of the matrix.
+
+    The reason is the row's own entry-point cell: a `not-yet` row carries no
+    schema and no route, so that cell is where the matrix says what would have
+    to exist first. The card is the id the row names to build it.
+    """
+    source = Path(path) if path is not None else CAPABILITIES
+    found = []
+    for cells in _matrix_rows(source.read_text(encoding="utf-8")):
+        if len(cells) != len(MATRIX_HEADER):
+            continue
+        capability, _module, entry, _schema, _route, status = cells
+        if not status.startswith(NOT_YET):
+            continue
+        card = status[len(NOT_YET):].strip()
+        # The matrix quotes paths and table names in backticks; this page is not
+        # markdown, so the quoting is dropped rather than drawn as stray ticks.
+        reason = " ".join(entry.replace("`", "").split())
+        if reason.startswith("— "):
+            reason = reason[2:]
+        found.append({
+            "capability": capability,
+            "reason": reason or "no reason is recorded for this row",
+            "card": card or "no card recorded",
+        })
+    return found
+
+
+def gaps_page(document):
+    """`/gaps`: what this site cannot answer, with the reason for each.
+
+    The matrix's `not-yet` rows are read at request time, so the page is the
+    file rather than a copy of it; a host whose matrix is unreadable says that
+    instead of drawing an empty list, because an empty list of gaps reads as
+    "there are none". The written sections are `content/gaps.toml`, and their
+    `sources` are checked against the checkout by `testing/site_gates.py`.
+    """
+    content = gaps_content()
+    blocks: list[dict] = [
+        {"kind": "page", "title": content["title"],
+         "heading": content["heading"], "subhead": content["subhead"]},
+    ]
+    blocks.extend(_prose_blocks(content["intro_title"], [content["intro"]]))
+    blocks.append({"kind": "prose",
+                   "text": _paragraph(content["not_yet_intro"])})
+    try:
+        rows = not_yet_rows()
+    except OSError:
+        rows = None
+    if rows is None:
+        blocks.append({"kind": "notice", "text": GAPS_MISSING})
+    elif not rows:
+        blocks.append({"kind": "notice", "text": GAPS_EMPTY})
+    else:
+        blocks.append({
+            "kind": "section",
+            "title": content["not_yet_title"],
+            "columns": list(GAPS_COLUMNS),
+            "rows": [[{"text": row["capability"]}, {"text": row["reason"]},
+                      {"text": row["card"]}] for row in rows],
+        })
+    for section in content["sections"]:
+        blocks.extend(_prose_blocks(section["title"], section["paragraphs"]))
+        blocks.append({
+            "kind": "prose",
+            "text": "Recorded in: " + ", ".join(str(path) for path in section["sources"]),
+        })
+    blocks.extend(_prose_blocks(content["closing_title"], [content["closing"]]))
+    links = [{"text": str(link["text"]), "href": str(link["href"])}
+             for link in content.get("links") or []]
+    if links:
+        blocks.append({"kind": "kinds", "label": "Where this goes next",
+                       "links": links})
+    blocks.append(_footer_block(GAPS_FOOTER))
+    return blocks
+
+
 def addon_install(document):
     """How to install the addon: the one support question a visit can ask.
 
@@ -4374,6 +4601,8 @@ SCHEMAS = {
     "ask-menu": ask_menu,
     "chat-page": chat_page,
     "addon-install": addon_install,
+    "how-page": how_page,
+    "gaps-page": gaps_page,
     "thanks-page": thanks_page,
     "about-page": about_page,
     "timeline-page": timeline_page,

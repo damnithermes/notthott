@@ -197,6 +197,17 @@ INTENTS = (
            route="/thanks", slots=(), kind="query",
            examples=("who made this possible", "thanks", "credits",
                      "how does something get on that list")),
+    Intent(name="how",
+           capability="how an answer is made",
+           route="/how", slots=(), kind="query",
+           examples=("how does this site answer a question",
+                     "how is an answer made",
+                     "how does the site work")),
+    Intent(name="gaps",
+           capability="what this site cannot answer, and why",
+           route="/gaps", slots=(), kind="query",
+           examples=("what can't this site answer", "known gaps",
+                     "what is missing")),
     Intent(name="dump_upload", capability="upload a Notthott.bot Addon dump, see your characters",
            route="/upload", slots=(), kind="action",
            examples=("upload my dump", "import my addon dump")),
@@ -334,6 +345,21 @@ RULES = (
                     r"(?:on|onto|into)\s+(?:that|this|the)\s+list\b", 88),
     _rule("thanks", r"\bthank[-\s]?you\s+page\b", 86),
     _rule("thanks", r"^(?:thanks|credits|acknowledgements?)$", 86),
+    # The two pages about the site's own method and its limits. The object has
+    # to be explicit — "an answer", "this site" — so "how do i install the
+    # addon" stays the install page and "how does something get on that list"
+    # stays the credits. "Known gaps" is the page's own name for itself.
+    _rule("how", r"\bhow\s+(?:is|are)\s+(?:an?\s+)?answers?\s+"
+                 r"(?:made|built|assembled|worked\s+out|produced)\b", 92),
+    _rule("how", r"\bhow\s+does\s+(?:this|the)\s+site\s+"
+                 r"(?:answer|work|decide|know)\b", 92),
+    _rule("how", r"\bhow\s+(?:this|the)\s+site\s+answers?\b", 90),
+    _rule("gaps", r"\bknown\s+gaps?\b", 92),
+    _rule("gaps", r"\bgaps?\s+page\b", 92),
+    _rule("gaps", r"\bwhat\s+can(?:'?t|not)\s+(?:this|the)\s+site\s+"
+                  r"(?:answer|tell)\b", 92),
+    _rule("gaps", r"\bwhat\s+(?:is|'s)\s+(?:missing|not\s+covered)\b", 90),
+    _rule("gaps", r"^gaps?$", 90),
     # Installing the addon is support for our own tool, not a fact about the
     # game, so it is the one ask that has a page instead of the menu. The cue
     # has to be the addon itself: "import my addon dump" is still the upload,

@@ -1,8 +1,8 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "a577d2b989c69f0b13e434d7810ceb29e4e730125e0f4f84cac3dd90b11b936f",
-    "docs/design-system.md": "5683823609a6eedc46d9f04c21a06df4a8daaf6164aca9484ee23dc9911bd353"
+    "wow-site/CAPABILITIES.md": "5b96633baa6c8c9db2444bc9ecb2d6f52ad2c660aa72c636a5b76705d49db1bd",
+    "docs/design-system.md": "85b84c222b259fc15348dc215bb5d75477246c0156b4b8790fb37037b2c703fd"
   },
   "pages": {
     "about-page": {
@@ -136,6 +136,47 @@
       "entry_points": [
         "wow-site/dump.py",
         "wow-site/lua.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "gaps-page": {
+      "schema": "gaps-page",
+      "capabilities": [
+        "what this site cannot answer, and why"
+      ],
+      "routes": [
+        "/gaps"
+      ],
+      "entry_points": [
+        "wow-site/view.py",
+        "testing/site_gates.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "how-page": {
+      "schema": "how-page",
+      "capabilities": [
+        "how an answer is made"
+      ],
+      "routes": [
+        "/how"
+      ],
+      "entry_points": [
+        "wow-site/view.py",
+        "testing/no_model_gate.py",
+        "testing/site_gates.py"
       ],
       "module": "wow-site",
       "gates": [

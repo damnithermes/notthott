@@ -188,6 +188,8 @@ shipped ones; it does not claim to be complete.
 | `GET /addon` | 200 | `addon-install` — how to install the addon: the README's own steps, no database and no query |
 | `GET /about` | 200 | `about-page` — who runs this and why: one TOML file's prose beside the cropped armory render, with no database and no query |
 | `GET /about/portrait.png` | 200 / 404 | the cached cropped render as `image/png`, or a named 404 when this host's armory sync has not filled the cache |
+| `GET /how` | 200 | `how-page` — how an answer is made: the source ladder, what runs at request time, what is written versus generated, and how a wrong number gets fixed. Every claim names the file or the gate beside it, and the page links `/gaps`. No database and no query |
+| `GET /gaps` | 200 | `gaps-page` — what this site cannot answer, and why: the capability matrix's `not-yet` rows read at request time with their reason and card, plus the data gaps no row can carry. No database and no query |
 | `POST /upload` | 200 / 400 / 408 / 413 / 422 | `dump-plan` with a plan, or a named refusal page; the body is capped from `Content-Length` |
 | `GET /healthz` | 200 | `ok` |
 | `POST` anywhere else | 405 | a plain text refusal, connection closed |
