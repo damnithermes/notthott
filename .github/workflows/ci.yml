@@ -134,6 +134,24 @@ jobs:
           python testing/roadmap_gate.py --self-test
           python testing/roadmap_gate.py
 
+      # A refusing route must be visible. `/professions` refused stale_snapshot
+      # for 21 hours while `/roadmap` called it shipped and `/gaps` said nothing,
+      # and nothing joined those three facts. The census probes the market routes
+      # over the canary market, classifies every refusal (a bare `/plan` or
+      # `/flips` must refuse settings_incomplete, or the route has started
+      # guessing with the operator's defaults), recomputes each stale age from
+      # the page's own timestamp against the documented 180/25 minute bounds,
+      # and fails a roadmap that calls a rotting route shipped or a `/gaps` with
+      # no freshness line. The self-test plants 181/179 minutes either side of
+      # the bound, an age lie, a bound drift, an unclassified code, a roadmap
+      # contradiction, a silent `/gaps`, and the monitor's exit codes both ways.
+      # The live half is the monitor; scheduling it is the owner's call, so CI
+      # runs the canary.
+      - name: "Refusals: classified, aged from their own timestamp, and visible"
+        run: |
+          python testing/refusal_census.py --self-test
+          python testing/refusal_census.py
+
       # Precedence: docs/data-precedence.md is the authority on which tier
       # answers which field. The self-test plants one defect per rule; the live
       # run fails on a renderer key with no tier, or a tier order that drifts.
