@@ -593,13 +593,15 @@ def zones(read_conn):
     A quest's `zone` column is a QuestSort — an area name for most quests and a
     category ("Legendary", "Warlock", "Seasonal") for 983 of 4,243 live rows —
     so a string is a place only when this list says so. None when the model has
-    no `r_zones`: without the map table the site cannot tell a place from a sort
-    word, and it draws neither rather than guess one.
+    no `r_zones`, or carries it empty: a KB fixture built without the map tables
+    names no zones, and the page then keeps the pre-vocabulary reading (the
+    column's own word) instead of answering "no place" to every quest.
     """
     try:
-        return {row[0] for row in read_conn.execute("SELECT name FROM r_zones")}
+        names = {row[0] for row in read_conn.execute("SELECT name FROM r_zones")}
     except sqlite3.Error:
         return None
+    return names or None
 
 
 def place_and_category(zone_value, start_where, end_where, zone_names):
@@ -614,7 +616,10 @@ def place_and_category(zone_value, start_where, end_where, zone_names):
     pickup column, which carries an area and nothing else.
     """
     if zone_names is None:
-        return None, None
+        # A build with no map tables names no zones, so nothing here can be
+        # proved a category. Keep the column's own word where it has always been
+        # drawn rather than blank every quest; no Category label appears.
+        return (zone_value or None), None
     if zone_value and zone_value in zone_names:
         return zone_value, None
     for candidate in (end_where, start_where):

@@ -774,6 +774,15 @@ def _load_zones(dst, src, built):
     dst.execute('DROP TABLE IF EXISTS r_zones')
     dst.execute('CREATE TABLE r_zones(area_id INTEGER PRIMARY KEY, name TEXT NOT NULL, '
                 'parent_area_id INTEGER, continent_id INTEGER, built_at TEXT)')
+    tables = {row[0] for row in src.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table'")}
+    if 'db2_areas' not in tables:
+        # A KB fixture built without the map tables has no vocabulary to copy.
+        # The model still carries the table, empty, so every reader sees "this
+        # build names no zones" instead of a missing-table crash: the quests
+        # group is otherwise buildable from a five-table KB.
+        dst.execute('CREATE INDEX ix_r_zones_name ON r_zones(name)')
+        return 0
     rows = src.execute('select area_id, name, parent_area_id, continent_id from db2_areas '
                        'where name is not null and name <> "" order by cast(area_id as integer), '
                        'area_id').fetchall()
