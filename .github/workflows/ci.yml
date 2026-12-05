@@ -214,6 +214,19 @@ jobs:
           python testing/autonomy_permit.py --check-permits
           python testing/autonomy_permit.py --check-live
 
+      # The loop over the permits. A permit says a class may fix itself; this
+      # gate asks whether a cron-initiated cycle actually did, and refuses to
+      # let the chain say so on trust: an iteration whose `proved:` is a claim,
+      # a repeated (blocker, change) pair and a fifth iteration all go red, and
+      # the frozen four conditions are compared byte for byte. CONFIRMED.md
+      # needs a confirmed cycle, so the live run reads the chain only; the
+      # board, the ledger and the tick's run files are host state the self-test
+      # plants in temp trees.
+      - name: "Autonomy loop: iterations prove themselves, no repeated pair"
+        run: |
+          python testing/autonomy_check.py --self-test
+          python testing/autonomy_check.py --iterations
+
       # The census is the enforcement half, not a gate: it files one issue per
       # fingerprint, closes after two consecutive healthy runs, and creates at
       # most three cards a day. It blocks nothing, so CI runs only its canaries
