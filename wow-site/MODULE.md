@@ -207,7 +207,9 @@ menu, as a form with a label and an answer region.
   it, then the data gaps no row can carry from `content/gaps.toml`. A matrix it
   cannot read is a named notice, never an empty list, because an empty list of
   gaps reads as "there are none". `site_gates.py` (`gaps-page`) fails a page
-  that drops a row or softens one into a promise.
+  that drops a row or softens one into a promise, and
+  `site_gates.py` (`gaps-matrix-agreement`) holds a written section that names
+  a capability to the state its matrix row carries.
 - `/roadmap` — `server.roadmap_response()`. Where this is going, theme by theme:
   a heading and the outcome the theme serves, then the items under it. The
   themes, their order and Not doing are `docs/roadmap.md`; an item's words are
