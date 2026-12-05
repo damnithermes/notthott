@@ -143,7 +143,9 @@ Three lines carry the Data rule from `CONTRIBUTING.md` onto the page itself:
   JSON; no module imports a neighbour. What shipped needs Python plus the
   polestar checkout (`wow-leveling/router/polestar/polestar`, gitignored) for
   `data/route-levels.json`, the guides and `forever-db/data/quest.jsonl`. It
-  does **not** need Node.
+  does **not** need Node. The deploy checkout symlinks that tree in rather than
+  copying it, and `testing/capability_gate.py`'s `shipped-row-answers` fails
+  when the served tree cannot answer the example the front page prints.
 - `char_guide.py` is not on a request path. It shells out to `node
   tools/polestar.js` and writes `wow-leveling/out/<slug>/`, and a request path
   that writes is outside this module's contract. The shape is draft-ahead: an

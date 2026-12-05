@@ -323,7 +323,7 @@ of old claims.
 
 ```bash
 python3 testing/capability_gate.py              # manifest rows → schema id + route
-python3 testing/capability_gate.py --self-test  # 7 planted defects must fail
+python3 testing/capability_gate.py --self-test  # 8 planted defects must fail
 ```
 
 `testing/portability.py` scans this directory like any pipeline module; the
