@@ -1,0 +1,6 @@
+{"members": [
+  {"id": "bare", "name": "Bare", "race": "Human", "gender": "male",
+   "class": "Warrior", "level": 60,
+   "look": {
+     "race": "Human", "gender": "male", "class": "Warrior", "level": 60, "model": 1,
+     "axes": {"skin_color": {"choice": 100, "option": 9, "table": "ChrCustomizationChoice"}}}}]}

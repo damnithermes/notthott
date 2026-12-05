@@ -150,6 +150,37 @@ Renders land in `wow-sync/databases/comment-avatars/` as `<cast-id>.png` and
 what is already there unless `--force`. A member with `"look": null` is listed
 and skipped, never given a default.
 
+**A member whose armour the client cannot draw is refused, not drawn.** The
+look names a chest piece and the pages that paint it are not in this install:
+the bake writes no PNG, removes any PNG an earlier run left under that id, and
+lists the member under `refused` with the display id and the texture pages that
+failed. The site then serves its class-coloured disc, which is the honest
+answer. A bare-chested bust of a plate-wearing warrior is the thing
+`wow-site/avatars.py` forbids — not an absence, an assertion — and it was the
+whole of the first bake.
+
+The distinction is between *the tables say no chest piece* (bake it) and *the
+tables say a chest piece and we could not draw it* (refuse). A slot counts as
+undrawn when any of its sections on this model's page has no page, so half a
+garment is refused too.
+
+Every run writes `wow-sync/router/data/comment-avatars.json` — one line per cast
+member: rendered, cached, refused, skipped, no look, or not selected by a
+narrowed run — and commits with the code. It is the artifact a diff can show;
+the PNGs never are. The last step of every bake is its own `--verify`, which
+re-reads the record against the cast and the cache and goes red on a PNG written
+for a member whose armour did not resolve, a PNG with no report line, a report
+line whose PNG is gone, or a refused member's PNG still in the cache:
+
+```bash
+python3 wow-sync/router/scripts/archive_avatars.py --verify   # draws nothing
+```
+
+Refusing is a legitimate outcome and exits 0. A resolution *error* (a body page
+that cannot be extracted, a stale listfile row) does not, and is reported
+separately as `skipped`.
+
+
 The rasteriser needs `@wowserhq/format` in `wow-sync/router/scripts/icons/node_modules`
 (`npm install --omit=dev` there, the same install `item-icons.md` describes;
 `WOWSER_FORMAT` can point at another copy). Nothing else, and no render step
@@ -228,11 +259,15 @@ the chest plate and a barefoot look does not draw boots.
 **Measured limit on this host: the client holds no item texture data.** Every
 probed `item/texturecomponents/` fileDataID answers "encoding key not in local
 storage", while `forge gamedata check` reports the install otherwise complete
-(2 map files of 22,055 missing). So every armour slot resolves to no pixels here
-and the run names those slots in `armour_skipped`; the bust is skin, hair and
-eyes. The resolution path is unchanged: when those pages exist the same look
-resolves them. Picking a replacement item in the renderer would be a second
-producer, which is the bug this recipe exists to prevent.
+(2 map files of 22,055 missing). A run of the full cast against it refuses all
+100 members: of 300 named slots, 295 have no complete set of pages (a few
+individual pages do decrypt — four members had one or two of their slots
+resolve), and no PNG is written. `wow-sync/router/data/comment-avatars.json` is
+that run's report, committed. The resolution path is unchanged: when those pages
+exist the same look resolves them and the same bake writes dressed renders, and
+nothing in the refusal has to be undone. Picking a replacement item in the
+renderer would be a second producer, which is the bug this recipe exists to
+prevent.
 
 ## Measured cost (16-thread host)
 

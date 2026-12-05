@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""A stand-in for `forge` on a client copy that cannot decrypt a page.
+
+The pinned client copy in this workspace answers every `item/texturecomponents/`
+fileDataID with the message below: the listfile names the page, the storage does
+not hold its encoding key. That is the situation the bake has to refuse, and a
+gate cannot carry 49 GB of client to reproduce it — so this file prints the
+client's own words and exits 1, which is what `avatar_look.Client.extract` sees.
+
+Nothing here is a renderer. It writes no file, ever.
+"""
+
+import sys
+
+print("forge gamedata: fileDataID: encoding key 95c88bbcdf1024c1460adbf9e1b8a7aa "
+      "is not in the local storage (not downloaded?)", file=sys.stderr)
+raise SystemExit(1)

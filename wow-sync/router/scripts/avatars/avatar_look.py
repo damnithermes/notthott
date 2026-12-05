@@ -490,8 +490,32 @@ def pages_for(client: Client, tables: Tables, race: str, gender: str, axes: dict
     return surfaces
 
 
+def _suffix(size: int, sizes: list) -> str:
+    """The file-name suffix for one size, from the run's size list.
+
+    A size below the base cannot be a multiple of it: 640 and 44 in one run used
+    to give both 44 and 88 the same "@0x" name, so one of the two was silently
+    overwritten and never rendered.
+    """
+    if size == sizes[0]:
+        return ""
+    if size % sizes[0] == 0:
+        return f"@{size // sizes[0]}x"
+    return f"@{size}px"
+
+
+def names_for(member_id, sizes: list) -> list:
+    """The two file names one member's render occupies, for these sizes.
+
+    One implementation for the writer and the verifier: the driver's `--verify`
+    asks the same function the renderer wrote with, so a name can never drift
+    between what was drawn and what is checked.
+    """
+    return [f"{member_id}{_suffix(size, sizes)}.png" for size in sizes]
+
+
 def resolve(client: Client, tables: Tables, member: dict, out: Path, size: int,
-            items=None, memo=None) -> dict:
+            items=None, memo=None, notes=None) -> dict:
     """One cast member's look record, to one render job."""
     look = member.get("look")
     if not look:
@@ -523,18 +547,25 @@ def resolve(client: Client, tables: Tables, member: dict, out: Path, size: int,
 
     armour_layers, armour_record = [], {}
     armour = look.get("armour") or {}
-    armour_skipped = []
     if armour:
         if items is None:
             raise LookError("armour needs the item display tables, which this call did not build")
-        armour_record = avatar_armour.resolve(client, items, armour, gender,
-                                              client.item_paths, memo if memo is not None else {})
-        # A slot whose component pages this install does not carry contributes
-        # neither pixels nor shells. It is named, never replaced with another
-        # item: choosing a fallback garment here would be a second picker.
-        armour_skipped = sorted(slot for slot in armour if slot not in armour_record)
-        armour_layers = avatar_armour.layers(armour_record, tables.component_rects(model_id),
-                                             order=("chest", "robe", "legs", "feet"))
+        rects = tables.component_rects(model_id)
+        armour_record, armour_missing = avatar_armour.resolve(
+            client, items, armour, gender, client.item_paths,
+            memo if memo is not None else {}, rects=rects, notes=notes)
+        # The look says this member wears a chest piece and this install cannot
+        # draw it. There is no PNG that is honest about that: the site's own
+        # fallback is the class-coloured disc, and a bare bust asserts a design
+        # the tables never named. Refuse the member; the driver writes the
+        # report and removes whatever a previous run left in the cache.
+        if armour_missing:
+            raise avatar_armour.ArmourError(
+                f"{member.get('id')}: the look names armour this client cannot draw — "
+                + ", ".join(f"{slot} (display {detail['display']})"
+                            for slot, detail in sorted(armour_missing.items())),
+                armour_missing)
+        armour_layers = avatar_armour.layers(armour_record, rects, order=avatar_armour.SLOTS)
 
     surfaces = pages_for(client, tables, race, gender, axes, page, armour_layers)
 
@@ -558,45 +589,46 @@ def resolve(client: Client, tables: Tables, member: dict, out: Path, size: int,
         "head_fraction": 0.5 if armour_record else 0.42,
         "surfaces": surfaces,
         "armour": avatar_armour.provenance(armour_record, look.get("armour") or {}),
-        "armour_skipped": armour_skipped,
         "out": str(out),
         "model_id": model_id,
     }
 
 
 def resolve_all(client: Client, tables: Tables, members: list, renders: Path,
-                sizes: list, items=None) -> tuple[list, list]:
-    """Jobs for a whole cast, resolved concurrently because extraction dominates."""
+                sizes: list, items=None) -> tuple[list, list, list]:
+    """Jobs for a whole cast, resolved concurrently because extraction dominates.
+
+    Returns `(jobs, refused, skipped)`. A **refusal** is the resolver's decision
+    that this member's look cannot be drawn honestly (armour named, pages not
+    here); a **skip** is an error in resolving the member at all (no body page,
+    a stale listfile row). They are kept apart because a refusal is the right
+    answer and a crash is not: the driver reports both, and only the second one
+    makes a run red.
+    """
     memo = {}
+    notes = {}
 
     def jobs_for(member):
-        jobs = []
-        for size in sizes:
-            if size == sizes[0]:
-                suffix = ""
-            elif size % sizes[0] == 0:
-                suffix = f"@{size // sizes[0]}x"
-            else:
-                # A size below the base cannot be a multiple of it: 640 and 44
-                # in one run used to give both 44 and 88 the same "@0x" name, so
-                # one of the two was silently overwritten and never rendered.
-                suffix = f"@{size}px"
-            jobs.append(resolve(client, tables, member, renders / f"{member['id']}{suffix}.png",
-                                size, items, memo))
-        return jobs
+        names = names_for(member["id"], sizes)
+        return [resolve(client, tables, member, renders / names[index], size,
+                        items, memo, notes)
+                for index, size in enumerate(sizes)]
 
-    jobs, skipped = [], []
+    jobs, refused, skipped = [], [], []
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, max(1, len(members)))) as pool:
         futures = [pool.submit(jobs_for, member) for member in members]
         for member, future in zip(members, futures):
             try:
                 jobs.extend(future.result())
-            except (LookError, avatar_armour.ArmourError) as exc:
+            except avatar_armour.ArmourError as exc:
+                refused.append({"id": member.get("id"), "why": str(exc)[:600],
+                                "armour_missing": exc.missing})
+            except LookError as exc:
                 # A cast is bigger than any one head: a race whose atlas row in
                 # the community listfile is stale should cost that person their
                 # render, not the whole run.
-                skipped.append({"id": member.get("id"), "error": str(exc)[:200]})
-    return jobs, skipped
+                skipped.append({"id": member.get("id"), "why": str(exc)[:600]})
+    return jobs, refused, skipped
 
 
 def render(jobs: list) -> dict:
