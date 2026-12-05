@@ -167,6 +167,15 @@ jobs:
           python testing/refusal_census.py --self-test
           python testing/refusal_census.py
 
+      # The census is the enforcement half, not a gate: it files one issue per
+      # fingerprint, closes after two consecutive healthy runs, and creates at
+      # most three cards a day. It blocks nothing, so CI runs only its canaries
+      # — a reworded finding that keeps its fingerprint, one clean run that
+      # closes nothing, an outage that breaks the close pair, the card cap, and
+      # a fixture run that cannot close the live site's issues.
+      - name: "Census: deduped issues, two-run close, capped cards"
+        run: python testing/census.py --self-test
+
       # One vocabulary for every absence. Eleven phrasings for "this site does
       # not know" is why each missing-value bug had to be found by hand: no
       # single place owned the words. `wow-site/absence.py` is that place and
