@@ -1,10 +1,10 @@
 {
   "board": {
     "board": "notthott",
-    "fingerprint": "cb5eadbf40ae987bf9b9b5b671acb9c3a4c426c0febc34526c114af52e6eee5c"
+    "fingerprint": "b1d8c4decbf60d0fbb3547cc4e367d1df836e9120f4c1337ff25a893f876089c"
   },
   "doc_sha256": "1a653edb69347098fbaa6edf130703845e97706934e6cbde6ceaa15861976eef",
-  "generated_at": "2026-12-05T12:45:47-05:00",
+  "generated_at": "2026-12-05T12:46:48-05:00",
   "items": [
     {
       "capability": "what changed between two client builds, and when",
