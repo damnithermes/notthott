@@ -56,6 +56,26 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The method pages: `/how` and `/gaps`.** `/how` states how an answer is made —
+  the client → server → knowledge-base ladder, the one read and one render at
+  request time, what is written versus generated versus projected, and how a
+  wrong number gets fixed — with every claim naming the file or the gate beside
+  it. Its words are `wow-site/content/how.toml`; `testing/site_gates.py`
+  (`how-page`) fails the page when a repository path it names is not in the
+  checkout, so the prose cannot outlive the document it points at. `/gaps` is
+  the honest limit: it reads the `not-yet` rows of `wow-site/CAPABILITIES.md`
+  when the page is drawn and draws each with its reason and the card that will
+  build it, then the data gaps no row can carry from
+  `wow-site/content/gaps.toml` — client-only tables that do not exist for drops,
+  vendors and spawns, per-item durability, curve-derived numbers, cached
+  character state, one-house auction prices, talent spell ids, and the refusal
+  codes. `gaps-page` fails a page that drops a `not-yet` row, prints a row
+  without its card, or softens a gap into a promise. Both routes need no
+  database, both are in the capability matrix, the design system's surface
+  table, the ask intent table and the receipts projection, and the three new
+  self-test canaries (a renamed path, a dropped row, a "coming soon") prove both
+  cases bite.
+
 - **The provenance layer: a source line on every block, an availability chip on
   every item card, and a receipt in every footer.** `view.blocks()` attaches one
   source descriptor per block from stamps the document already carried — the

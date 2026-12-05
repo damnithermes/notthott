@@ -804,6 +804,29 @@ def thanks_response():
             "The credits projection this page renders is not on this host. "
             "Nothing is listed here rather than a list that is not the ledger's.")
     return _html(HTTPStatus.OK, _render("thanks-page", document))
+
+
+def how_response():
+    """`/how`: how an answer is made. No database, no query, no state.
+
+    The words are `wow-site/content/how.toml`; every claim in them names the
+    file or the gate beside it, and `testing/site_gates.py` (`how-page`) fails
+    the page when one of those paths is not in the checkout.
+    """
+    return _html(HTTPStatus.OK, _render("how-page", {}))
+
+
+def gaps_response():
+    """`/gaps`: what this site cannot answer, and why. No database, no query.
+
+    The `not-yet` rows come from `wow-site/CAPABILITIES.md`, read when the page
+    is drawn, so the page cannot drift from the matrix the capability gate
+    already holds true. The written gaps are `wow-site/content/gaps.toml`, and
+    each names the document that records it.
+    """
+    return _html(HTTPStatus.OK, _render("gaps-page", {}))
+
+
 def timeline_response():
     """`/timeline`: the committed patch ledger, drawn by the one renderer.
 
@@ -1458,6 +1481,15 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         # The credit ledger's human face: the committed projection of
         # ATTRIBUTION.md, never the ledger at request time.
         return thanks_response()
+    if path == "/how":
+        # How an answer is made: written prose with the gates named in it.
+        # No database and no request input; the page is the same bytes for
+        # every visitor.
+        return how_response()
+    if path == "/gaps":
+        # What this site cannot answer: the matrix's `not-yet` rows read at
+        # request time, plus the data gaps no row can carry.
+        return gaps_response()
     if path == "/timeline":
         # What changed, when: wow-timeline's committed ledger, read-only.
         return timeline_response()

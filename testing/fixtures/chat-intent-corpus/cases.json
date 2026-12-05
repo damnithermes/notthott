@@ -1058,6 +1058,50 @@
       "why": "868 is also an item and a quest in the fixture; the spell cue picks the spell page, so a family is never chosen by a number alone."
     },
     {
+      "id": "how-the-site-answers",
+      "q": "how does this site answer a question",
+      "group": "how",
+      "expect": {
+        "status": "matched",
+        "intent": "how",
+        "slots": {}
+      },
+      "why": "The method page is the site's own statement about itself, and the object is explicit: `this site` answers. Nothing about the game is named, so the question cannot be an entity lookup."
+    },
+    {
+      "id": "how-an-answer-is-made",
+      "q": "how is an answer made",
+      "group": "how",
+      "expect": {
+        "status": "matched",
+        "intent": "how",
+        "slots": {}
+      },
+      "why": "The same page said the other way round. `an answer` is the evidence the line is about the method, not about a spell or an item whose name the visitor half-remembers."
+    },
+    {
+      "id": "gaps-what-cannot-be-answered",
+      "q": "what can't this site answer",
+      "group": "gaps",
+      "expect": {
+        "status": "matched",
+        "intent": "gaps",
+        "slots": {}
+      },
+      "why": "A question about the site's limits, and the page is the honest answer. The negative must survive `_normalise` turning the apostrophe into the ASCII one, or the visitor asking exactly this lands on the menu."
+    },
+    {
+      "id": "gaps-known-gaps",
+      "q": "known gaps",
+      "group": "gaps",
+      "expect": {
+        "status": "matched",
+        "intent": "gaps",
+        "slots": {}
+      },
+      "why": "The page's own name for itself, which is how a visitor who has seen it once asks for it again. A bare noun phrase must reach the route, not the ambiguity between an item and a quest."
+    },
+    {
       "id": "route-talents-class-and-level",
       "q": "talents for a mage at 40",
       "group": "route",

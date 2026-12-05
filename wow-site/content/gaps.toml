@@ -1,0 +1,99 @@
+# The known gaps page's words. Half the page is generated: the `not-yet` rows of
+# wow-site/CAPABILITIES.md are read at request time, with their reasons and the
+# card that builds each one. The sections below are the data gaps no capability
+# row can carry, and each names the document or dataset that records it.
+#
+# A gap without a reason is not allowed on this page, and nothing here is a
+# promise: `testing/site_gates.py` (`gaps-page`) fails on a "coming soon" or a
+# `not-yet` row that the page drops.
+
+title = "Known gaps — Notthott"
+heading = "What this site cannot answer"
+subhead = "every gap with its reason; none of them is a promise"
+
+intro_title = "Why a page refuses instead of guessing"
+intro = "A site that guesses is less useful than one that says it does not know, because a guess cannot be checked. So a question this site cannot answer is either a named refusal on the page, or a row below. Both mean the same thing: the data is not on this host, and nothing on the page is invented to fill the hole."
+
+not_yet_title = "Capabilities that are not built yet"
+not_yet_intro = "Read from wow-site/CAPABILITIES.md when the page is drawn, so this list cannot drift from the capability matrix. Each row names the reason it is not answered and the card that will build it. A row disappears from here the moment it ships a route, because the matrix says shipped and testing/capability_gate.py proves the route answers."
+
+closing_title = "How a gap stops being a gap"
+closing = "A gap is closed by a card that builds the surface and a gate that proves it, in the same change: the matrix row flips from not-yet to shipped, the route answers its schema, and the row leaves this page. Until that lands, the honest sentence is the one above."
+
+# `sources` is a checked claim: every repository path named here must exist, and
+# `testing/site_gates.py` fails the page when one does not.
+[[sections]]
+id = "loot"
+title = "Drops, vendor stock and spawn points are not in the client"
+paragraphs = [
+  "The installed client is the authority on what the game ships, and it carries no drop table, no vendor stock and no spawn position: of its 1,161 tables, two are loot tables and neither is classic NPC vendor stock, and none carries a spawn. So those fields are answered by the server's world dump, and where the dump has no row the site says \"no known source\" rather than naming a plausible creature.",
+  "The same limit decides the availability chip on an item card: vendor and drop counts are the server table's rows, a drop rate is printed as \"up to\" because it is a table value and not a measured sample, and an item with no source row is drawn as no known source — not as unobtainable, which is a different claim the data does not support.",
+]
+sources = [
+  "docs/data-precedence.md",
+  "testing/precedence_gate.py",
+]
+
+[[sections]]
+id = "durability"
+title = "Per-item repair cost cannot be computed yet"
+paragraphs = [
+  "The client's durability cost tables export cleanly, but this build carries no per-item maximum durability, so a repair price cannot be computed from what is on this host. The capability matrix records it as not-yet with its card, and no page prints an estimated repair bill in the meantime.",
+]
+sources = [
+  "wow-site/CAPABILITIES.md",
+]
+
+[[sections]]
+id = "curves"
+title = "Some item numbers are the knowledge base's estimates, and say so"
+paragraphs = [
+  "Damage, armor and the stat amounts are curve-derived, and the curves are not in this build's export. The knowledge base's columns answer those fields instead, and an estimate carries its own marker: a damage-per-second figure that is estimated is labelled as an approximation, never printed as a measured value. Quality, item level, prices and icons do come from the client, and the item page prints the client's row beside the knowledge base's so the two can be compared.",
+]
+sources = [
+  "docs/data-precedence.md",
+]
+
+[[sections]]
+id = "character"
+title = "Character state is a capture, never a live view"
+paragraphs = [
+  "A character page is drawn from a state folder an import wrote, not from the running game: the capture time and the import time are two separate stamps and the page prints both, because dating a capture by the import time calls a week-old dump fresh. The armory has no quest log, so a folder imported from the armory carries no quest gate at all — the page says which source the quest log came from, or that it is unknown, and never renders an empty list as a character with no quests. Reputations come only from an addon dump, so an armory-only folder carries none and the page says so.",
+]
+sources = [
+  "wow-site/CAPABILITIES.md",
+  "wow-character/STATE-CONTRACT.md",
+]
+
+[[sections]]
+id = "market"
+title = "The auction book is one house, and the prices are dated"
+paragraphs = [
+  "Every market screen prices one house from the server's settings, so a visitor never chooses a house and a stale snapshot is refused rather than presented as current. Vendor prices are dated, never aged by the page: a price file with no observation time is refused by name, and a book older than the bound is a refusal too. Vendor stock is finite, so a flip is a lead to confirm and not a holding.",
+  "An empty flip scan says the filter found nothing, not that the book holds no mispricing, and the page prints the filter beside the result so the two cannot be confused.",
+]
+sources = [
+  "docs/data-precedence.md",
+  "wow-site/CAPABILITIES.md",
+]
+
+[[sections]]
+id = "talents"
+title = "A talent is not a spell grant, and this build cannot make it one"
+paragraphs = [
+  "A spell page lists what grants it from the item-set table, because this build's talent export carries no spell ids. A talent therefore cannot be claimed as a grant, and the page does not draw one. The talent tree itself is computed and committed, but no surface reads it yet, so it is a not-yet row in the matrix rather than a page with half its evidence.",
+]
+sources = [
+  "wow-site/CAPABILITIES.md",
+  "docs/data-precedence.md",
+]
+
+[[sections]]
+id = "refusals"
+title = "A refusal is a value, and it has a name"
+paragraphs = [
+  "Every refusal the site emits carries a machine-readable code and a sentence saying what is missing: no route model, no quest log, a stale snapshot, an undated price file, a snapshot from another house. A refusal about the request — a level that is not 1-60, a slug that is not a slug — is a 400 with a named code; a refusal about this host is still a rendered page, so the visitor reads why instead of a traceback. The route grammar and its codes are in wow-site/CHAT-CONTRACT.md.",
+]
+sources = [
+  "wow-site/CHAT-CONTRACT.md",
+]

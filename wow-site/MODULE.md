@@ -179,6 +179,19 @@ menu, as a form with a label and an answer region.
   portrait is not cached instead of drawing a broken frame. The line under the
   portrait is the cache's own `fetched_at` stamp, not a cadence: no job
   refreshes it on a schedule.
+- `/how` — `server.how_response()`. How an answer is made: the source ladder,
+  what runs at request time, what is written versus generated, and how a wrong
+  number gets fixed. The words are `content/how.toml`, and every claim in them
+  names the file or the gate beside it; `site_gates.py` (`how-page`) fails the
+  page when a repository path it names is not in the checkout. The page links
+  `/gaps`, and it answers with both databases absent.
+- `/gaps` — `server.gaps_response()`. What this site cannot answer, and why:
+  `view.gaps_page()` reads this directory's `CAPABILITIES.md` when the page is
+  drawn and draws every `not-yet` row with its reason and the card that builds
+  it, then the data gaps no row can carry from `content/gaps.toml`. A matrix it
+  cannot read is a named notice, never an empty list, because an empty list of
+  gaps reads as "there are none". `site_gates.py` (`gaps-page`) fails a page
+  that drops a row or softens one into a promise.
 - `CAPABILITIES.md` — every capability a visit can reach, with its schema id,
   route and honest status. `testing/capability_gate.py` is why it stays true.
 - `static/` — CSS and the hover tooltip. `chat.js` is the column's whole script

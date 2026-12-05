@@ -345,7 +345,8 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "wow-auction-flip-scan/1", "wow-auction-vendor-watch/1",
                     "wow-auction-professions/1",
                     "ask-menu", "chat-page", "addon-install", "about-page",
-                    "thanks-page", "timeline-page", "not-found", "unavailable")
+                    "thanks-page", "how-page", "gaps-page", "timeline-page",
+                    "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots",
                  "clientdata", "icons", "renders", "comments", "avatars",
@@ -3735,6 +3736,8 @@ def case_view_completeness(ctx):
         "addon-install": {},
         "about-page": {},
         "thanks-page": ctx.credits.load(),
+        "how-page": {},
+        "gaps-page": {},
         "chat-page": {"turns": [{"line": "item 868",
                                  "blocks": [{"kind": "notice", "text": "gone"}]}],
                       "cap": 20},
@@ -3927,6 +3930,176 @@ def case_about_page(ctx):
     ):
         if needle not in css:
             _fail("about-page", why, "missing from static/style.css")
+
+
+# ---------------------------------------------------------------- method pages
+
+# A repository path named in prose. Anchored on a root directory, so a number in
+# a sentence ("1,161 tables") is never read as a claim about a file, and the
+# punctuation a sentence adds is trimmed before the path is looked up.
+REPO_PATH = re.compile(
+    r"\b(?:docs|testing|wow-site|wow-sync|wow-auction|wow-leveling|wow-timeline|"
+    r"wow-talents|wow-character|wow-learning|wow-assistant|vendor|lab|"
+    r"\.github)/[A-Za-z0-9_./-]+")
+PROMISE = re.compile(r"\bcoming\s+soon\b", re.I)
+NOT_YET_CARD = re.compile(r"\bt_[0-9a-f]{8}\b")
+
+
+def _claimed_paths(paragraphs, sources=()):
+    """Repo paths a written page claims, in the order it names them."""
+    found = []
+    for text in list(paragraphs) + list(sources):
+        for match in REPO_PATH.finditer(str(text)):
+            path = match.group(0).rstrip(".,;:)")
+            if path not in found:
+                found.append(path)
+    return found
+
+
+def _check_claims(case, ctx, sections, text):
+    """Every path a written page claims is in the checkout and on the page.
+
+    `sections` is [(paragraphs, sources)] as the content file carries them. A
+    claim whose file is gone is the one kind of lie this site cannot afford, so
+    the path is both looked up and required in the rendered bytes — a path in
+    the TOML that a builder stopped drawing is also a claim the page no longer
+    makes and no longer proves.
+    """
+    checked = 0
+    for paragraphs, sources in sections:
+        for path in _claimed_paths(paragraphs, sources):
+            checked += 1
+            if not (ROOT / path).exists():
+                _fail(case, f"the path {path!r} this page names is in the "
+                            "checkout", "missing")
+            if escape_text(path) not in text:
+                _fail(case, f"the page draws the path it claims, {path!r}",
+                      text[:400])
+    if not checked:
+        _fail(case, "at least one file or gate named on the page", "none")
+
+
+def case_how_page(ctx):
+    """`/how`: the method, and a file or a gate behind every claim.
+
+    The page has no database in front of it, so it answers with both absent.
+    Every paragraph is the content file's, verbatim; every repository path the
+    prose names exists in the checkout and is drawn in the bytes; and the page
+    links the known gaps page, because a method page that does not say where
+    the limits are is only half the claim. Two fetches are byte-identical,
+    because the page carries no clock and no request input.
+    """
+    missing = ctx.fixture / "how-no-database.db"
+    status, _, body, _ = ctx.server.respond("/how", {}, missing, missing)
+    if status != 200:
+        _fail("how-page", "200 for /how with no database", str(status))
+    text = body.decode("utf-8")
+    content = ctx.view.how_content()
+    for section in content["sections"]:
+        for paragraph in section["paragraphs"]:
+            needle = f"<p>{escape_text(ctx.view._paragraph(paragraph))}</p>"
+            if needle not in text:
+                _fail("how-page", "every paragraph is the content file's, verbatim",
+                      f"missing {paragraph[:60]!r}")
+    _check_claims("how-page", ctx,
+                  [(section["paragraphs"], ()) for section in content["sections"]],
+                  text)
+    for path in ("testing/no_model_gate.py", "docs/data-precedence.md"):
+        if path not in text:
+            _fail("how-page", f"the gate or dataset it rests on, {path}", "missing")
+    if 'href="/gaps"' not in text:
+        _fail("how-page", "a link to the known gaps page", text[:400])
+    promise = PROMISE.search(text)
+    if promise:
+        _fail("how-page", "no promise the gates do not enforce", promise.group(0))
+    again_status, _, again, _ = ctx.server.respond("/how", {}, missing, missing)
+    if again_status != status or again != body:
+        _fail("how-page", "the same bytes twice", "the page moved between reads")
+
+
+def _manifest_not_yet(ctx):
+    """[(capability, reason, card)] for every `not-yet` row, read from the file.
+
+    Read here rather than through `view.not_yet_rows()`: the page's claim is
+    that it draws the matrix, so asking the view what the matrix says proves
+    nothing — a view that drops a row would also drop it from the expectation.
+    The reason is the row's entry-point cell with its backticks and the leading
+    dash dropped, exactly as the page renders it.
+    """
+    header = ("capability", "module", "entry point", "schema id", "route", "status")
+    rows, inside = [], False
+    text = (ctx.module_dir / "CAPABILITIES.md").read_text(encoding="utf-8")
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            inside = False
+            continue
+        cells = [cell.strip().strip("`").strip()
+                 for cell in stripped.strip("|").split("|")]
+        if tuple(cells) == header:
+            inside = True
+            continue
+        if not inside:
+            continue
+        if all(cell and set(cell) <= {"-", ":"} for cell in cells):
+            continue
+        if len(cells) != 6:
+            continue
+        capability, _module, entry, _schema, _route, status = cells
+        if not status.startswith("not-yet"):
+            continue
+        card = status[len("not-yet"):].strip()
+        reason = " ".join(entry.replace("`", "").split())
+        if reason.startswith("\u2014 "):
+            reason = reason[2:]
+        rows.append((capability, reason or "no reason is recorded for this row",
+                     card or "no card recorded"))
+    return rows
+
+
+def case_gaps_page(ctx):
+    """`/gaps`: every `not-yet` row, with its reason and its card.
+
+    The rows are the module's own `CAPABILITIES.md`, parsed twice: once by the
+    view that draws them and once here, from the file. A row the page drops, a
+    reason it shortens and a card it invents all fail, and so does a gap
+    softened into a promise — the one thing the page may not do. Each written
+    gap's `Recorded in` line is on the page and each path in it exists.
+    """
+    missing = ctx.fixture / "gaps-no-database.db"
+    status, _, body, _ = ctx.server.respond("/gaps", {}, missing, missing)
+    if status != 200:
+        _fail("gaps-page", "200 for /gaps with no database", str(status))
+    text = body.decode("utf-8")
+    content = ctx.view.gaps_content()
+    rows = _manifest_not_yet(ctx)
+    if rows:
+        for column in ctx.view.GAPS_COLUMNS:
+            if escape_text(column) not in text:
+                _fail("gaps-page", f"the column {column!r}", "missing")
+        for capability, reason, card in rows:
+            for field in (capability, reason, card):
+                if escape_text(field) not in text:
+                    _fail("gaps-page", f"the {field[:40]!r} of {capability[:40]!r}",
+                          escape_text(field)[:200])
+            if not NOT_YET_CARD.search(card):
+                _fail("gaps-page", "a card id on every not-yet row", card)
+    elif ctx.view.GAPS_EMPTY not in text:
+        _fail("gaps-page", "a matrix with no unbuilt row says so",
+              "the page drew neither a row nor the notice")
+    _check_claims("gaps-page", ctx,
+                  [(section["paragraphs"], section["sources"])
+                   for section in content["sections"]], text)
+    for section in content["sections"]:
+        line = "Recorded in: " + ", ".join(section["sources"])
+        if escape_text(line) not in text:
+            _fail("gaps-page", f"the evidence line for {section['id']!r}", line)
+    promise = PROMISE.search(text)
+    if promise:
+        _fail("gaps-page", "no gap softened into a promise", promise.group(0))
+    again_status, _, again, _ = ctx.server.respond("/gaps", {}, missing, missing)
+    if again_status != status or again != body:
+        _fail("gaps-page", "the same bytes twice", "the page moved between reads")
 
 
 # ---------------------------------------------------------------- thanks
@@ -4666,6 +4839,9 @@ EXPECTED_MENU_ROWS = (
     ("who made this possible",
      "who made this possible, and how does something get on that list",
      "/thanks"),
+    ("how does this site answer a question", "how an answer is made", "/how"),
+    ("what can't this site answer", "what this site cannot answer, and why",
+     "/gaps"),
     ("upload my dump", "upload a Notthott.bot Addon dump, see your characters",
      "/upload"),
     ("show character ada-lovelace", "professions, reputations, quest log", None),
@@ -5140,6 +5316,17 @@ ASK_ROWS = (
      "needles": ("About the webmaster",
                  "I got tired of a million Wowhead searches."),
      "same": ("/about", {})},
+    {"intent": "how", "line": "how is an answer made", "schema": "how-page",
+     "needles": ("How an answer is made",
+                 "no model anywhere in the loop",
+                 "testing/no_model_gate.py"),
+     "same": ("/how", {})},
+    {"intent": "gaps", "line": "what can't this site answer",
+     "schema": "gaps-page",
+     "needles": ("What this site cannot answer",
+                 "Capabilities that are not built yet",
+                 "Why a page refuses instead of guessing"),
+     "same": ("/gaps", {})},
     {"intent": "dump_upload", "line": "upload my dump", "schema": "dump-plan",
      "needles": ("Your dump", 'action="/upload"'),
      "same": ("/upload", {})},
@@ -5684,6 +5871,9 @@ CANARY_LABELS = (
     "availability-badge canary",
     "receipt-line canary",
     "timeline-page canary",
+    "how-path canary",
+    "gaps-row canary",
+    "gaps-promise canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -6104,6 +6294,8 @@ CASES = (
     ("view-completeness", case_view_completeness),
     ("tooltip", case_tooltip),
     ("about-page", case_about_page),
+    ("how-page", case_how_page),
+    ("gaps-page", case_gaps_page),
     ("thanks-page", case_thanks_page),
     ("thanks-golden", case_thanks_golden),
     ("source-chips", case_source_chips),
@@ -7016,6 +7208,38 @@ def self_test(module_dir, fixture, character_fixture=None):
                '            for row in group["rows"][:1]:')
         code, output = _run_child(module_copy, fixture, "timeline-page")
         failures += expect_red("timeline-page canary", code, output, "timeline-page")
+
+        # The method page's whole claim: a path it names is in the checkout.
+        # Rename the precedence document in a copy of the content file and
+        # how-page must go red, because the sentence would then point at nothing.
+        module_copy = tmp / "module-howpath"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "content/how.toml",
+               "field by field in docs/data-precedence.md",
+               "field by field in docs/no-such-precedence.md")
+        code, output = _run_child(module_copy, fixture, "how-page")
+        failures += expect_red("how-path canary", code, output, "how-page")
+
+        # A `not-yet` row the page stops drawing: gaps-page must go red, because
+        # a gap list that quietly lost a row still reads as the whole list.
+        module_copy = tmp / "module-gapsdrop"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               "        rows = not_yet_rows()\n",
+               "        rows = not_yet_rows()[:0]\n")
+        code, output = _run_child(module_copy, fixture, "gaps-page")
+        failures += expect_red("gaps-row canary", code, output, "gaps-page")
+
+        # A gap softened into a promise: gaps-page must go red. "Coming soon" is
+        # the one sentence the page may not say, because nothing is coming that
+        # a card does not build.
+        module_copy = tmp / "module-gapspromise"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "content/gaps.toml",
+               'closing = "A gap is closed by',
+               'closing = "Coming soon. A gap is closed by')
+        code, output = _run_child(module_copy, fixture, "gaps-page")
+        failures += expect_red("gaps-promise canary", code, output, "gaps-page")
 
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")
