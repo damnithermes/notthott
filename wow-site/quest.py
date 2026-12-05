@@ -112,7 +112,8 @@ def _json(value, fallback):
 def _stub(conn, quest_id):
     row = conn.execute(
         "SELECT id, name, quest_level, required_level, faction, zone, start_npc, "
-        "end_npc, wowhead, source_db, source_table FROM r_quests WHERE id = ?",
+        "end_npc, wowhead, source_db, source_table, start_where, end_where "
+        "FROM r_quests WHERE id = ?",
         (quest_id,)
     ).fetchone()
     return dict(row) if row else None
@@ -162,6 +163,15 @@ def answer(read_db, quest_id):
         stub = _stub(conn, int(quest_id))
         if stub is None or not stub.get("name"):
             return None
+        # `zone` is the quest's QuestSort: the area it happens in, or a category
+        # ("Legendary", "Warlock", "Seasonal") that only looks like one. The
+        # map tables' own list says which, so the page draws a place under the
+        # word Zone and a category under its own label — never a sort word as a
+        # where. Both come from `place_and_category`, which the item page's
+        # "Rewarded by" table calls too.
+        stub["place"], stub["category"] = search.place_and_category(
+            stub.get("zone"), stub.get("start_where"), stub.get("end_where"),
+            search.zones(conn))
         detail = _detail(conn, int(quest_id)) or {}
         meta = _meta(conn)
         objectives_rows = objectives(conn, int(quest_id))
@@ -260,9 +270,13 @@ def main(argv=None):
         print(json.dumps(payload, indent=1, sort_keys=True))
         return 0
     quest = document["quest"]
-    print(f"{quest['name']} (quest {quest['id']}) · level {quest['quest_level']} · "
-          f"{quest['zone'] or 'no zone'}"
-          + (" · repeatable" if document["detail"]["repeatable"] else ""))
+    line = (f"{quest['name']} (quest {quest['id']}) · level {quest['quest_level']} · "
+            f"{quest['place'] or 'no zone recorded'}")
+    if quest.get("category"):
+        line += f" · category {quest['category']}"
+    if document["detail"]["repeatable"]:
+        line += " · repeatable"
+    print(line)
     for row in document["objectives"]:
         label = OBJECTIVE_LABELS.get(row["kind"], row["kind"] or "objective")
         count = f"x{row['count']}" if row["count"] else ""

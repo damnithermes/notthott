@@ -13,11 +13,14 @@ The reasoning, the measurements behind it, and what would reverse it are below.
   merge (`CONTRIBUTING.md`, *Branches and review*); `testing/merge_pr.py` is the
   merge path and refuses a head whose latest run of any check is not green.
 - The site the owner tests is a deploy checkout, `~/notthott-live`, rebuilt by
-  `~/.hermes/scripts/notthott-deploy.sh` from `git archive origin/main` on a
-  15-minute `hermes cron` job, then restarted as `notthott-site.service`.
-- That script already writes the served commit to `~/notthott-live/.served-commit`
-  and skips the rebuild when `origin/main` has not moved. The record exists; what
-  it records is "the newest main", not "what the owner was given".
+  `~/.hermes/scripts/notthott-deploy.sh` on a 15-minute `hermes cron` job from
+  `git archive <the pin>` (or `origin/main` when nothing is pinned), then
+  restarted as `notthott-site.service`.
+- Two files, two jobs: `~/notthott-live/.pinned-commit` is what the tick is told
+  to serve and `~/notthott-live/.served-commit` is what it actually extracted.
+  The old script had only the second and read it back as the first, so it served
+  "the newest main" — a record cannot also be the instruction, because the next
+  tick overwrites it. Both exist now, and `testing/promote.py` writes the pin.
 - `v0.9.0` is a tag on `889ecad`, cut from `main` with `RELEASES/0.9.0.md`. It is
   a snapshot, not a served line. Nothing else is tagged.
 - One host, four self-hosted runner registrations, three required checks per PR
@@ -169,17 +172,21 @@ The facts that decide it:
 
 ## The rule that follows
 
-- **`beta` means the commit in `~/notthott-live/.served-commit`.** There is no
+- **`beta` means the commit in `~/notthott-live/.pinned-commit`.** There is no
   `beta` branch and no `dev` branch on this repository. A `dev` branch has no
   meaning here at all: `main` is the only integration line, branches are
-  disposable, and `main` is always releasable.
+  disposable, and `main` is always releasable. `.served-commit` is the record of
+  what the host last built, so "is the pin in force yet" is a comparison of the
+  two files rather than a claim.
 - **Who promotes.** The owner promotes, or an agent does it when the owner asks
   for it in that session. Merging is not promoting: a merge makes a fix eligible,
   a promotion is what puts it in front of the owner.
-- **How.** One command, naming a sha or `--tip`: it writes `.served-commit`, the
-  next deploy tick rebuilds, and the notes page is regenerated from
-  `<old pin>..<new pin>`. The pin must be an ancestor of `origin/main`; a promote
-  that names anything else is refused.
+- **How.** One command, naming a sha, `--tip` or `--tag <tag>`: it writes
+  `.pinned-commit` and `.promotion`, the next deploy tick rebuilds, and the notes
+  page (`<live>/docs/beta-notes.md`) is regenerated from `<old pin>..<new pin>`.
+  The pin must be an ancestor of `origin/main`, and a tag must peel to one; a
+  promote that names anything else is refused with the reason. The command never
+  tags, merges or pushes — a promotion is not a release act.
 - **What "fixed" means.** A card's fix is *merged* when its PR squash-merged,
   *promoted* when its merge commit is an ancestor of the served sha, and
   *released* when a tag carries it. The notes page reports promoted, because that
@@ -214,10 +221,12 @@ The facts that decide it:
 Ready to create, one line each. None of them is created by this card.
 
 1. **deploy: promote a recorded commit instead of following `origin/main`** —
-   `testing/promote.py` writes `~/notthott-live/.served-commit` and refuses a sha
+   `testing/promote.py` writes `~/notthott-live/.pinned-commit` and refuses a sha
    that is not an ancestor of `origin/main`; `~/.hermes/scripts/notthott-deploy.sh`
    rebuilds only when the pin moves. Scope: the deploy script, the new command,
    and the section of `docs/serving.md` that describes the tick.
+   **Built 2026-12-05** (`testing/promote.py`, the deploy tick, `docs/serving.md`;
+   the first promotion is `v0.9.1` at `34529d5`).
 2. **site: `/beta-notes` — every merged PR since the served commit, with its card
    id** — generated from `git log <pin>..origin/main` plus the PR record, behind a
    gate that plants a missing entry and requires it to be named. Scope: a new

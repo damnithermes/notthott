@@ -130,6 +130,8 @@ this field's rank, highest first; **note** carries the measured evidence and any
 | `quest.required_level` | quest-page | yes | yes | yes | no | kb | client>server>kb | reason: same cache coverage as `quest.level`. |
 | `quest.faction` | quest-page, search-results | yes | yes | yes | no | kb | client>server>kb | reason: same cache coverage. |
 | `quest.zone` | quest-page, search-results | yes | yes | yes | no | kb | client>server>kb | reason: same cache coverage. |
+| `quest.place` | quest-page, item-page | no | yes | yes | no | kb | kb>void | reason: `r_quests.zone` is the QuestSort — an area for 3,260 of 4,243 live quests and a category ("Legendary", "Warlock", "Seasonal") for 983 — so the place is the KB's own `quests.end_where` (4,067 rows) or `start_where` (3,865), which the world dump also carries but no diff has run on: server>kb is unproven 2026-12-05. Every one of those values is a `db2_areas` name (0 outside the table). |
+| `quest.category` | quest-page, item-page | no | no | yes | no | kb | kb>void | reason: the QuestSort word itself, drawn only where it is not an area of this build; no other tier carries it. |
 | `quest.repeatable` | quest-page | yes | yes | yes | no | kb | client>server>kb | reason: same cache coverage. |
 | `quest.start_npc` | quest-page | partial | yes | yes | yes | kb | server>computed>kb | reason: the cache carries no giver ids; `quest-entities.json` is computed over client creature and object names plus the merge's links; the page reads the merge's name. |
 | `quest.end_npc` | quest-page | partial | yes | yes | yes | kb | server>computed>kb | reason: same as `quest.start_npc`. |

@@ -81,6 +81,13 @@ What this refuses:
                      order, names an absent gain instead of drawing a zero, and
                      names the turn-in fee it cannot know instead of inventing
                      one; each client fact is proved by blanking its column
+  quest-zone-membership a value under the label Zone is a zone of this build:
+                     every Zone cell on the quest, item and NPC pages is a member
+                     of the read model's `r_zones` (the map tables' own area
+                     list), the quest header names the row's place instead of
+                     its QuestSort word, an area QuestSort still reads as the
+                     place, and the sort word that is not a place keeps its own
+                     Category label on both the header and the reward row
   npc-page           /npc/{id} draws identity, loot, vendor stock and quests
                      from the read model and the KB, links both directions,
                      names an absent section instead of drawing an empty table,
@@ -4083,6 +4090,94 @@ def case_quest_detail(ctx):
               f"{missing} {missing_body[:160]!r}")
 
 
+def case_quest_zone_membership(ctx):
+    """A value drawn under the label Zone is a zone of this build.
+
+    `r_quests.zone` is a QuestSort: the area a quest happens in for 3,260 of
+    4,243 live quests, and a category ("Legendary", "Warlock", "Seasonal") for
+    983. The page drew that word where it draws a place — the quest header and
+    the item page's "Rewarded by" Zone column — so "Legendary" read as a where.
+    The test is membership in `r_zones`, the map tables' own area list, and it
+    is asked in both directions: every value under a Zone heading is a member,
+    and a value that is not a member is drawn under its own label.
+
+    The page set is the fixture's: quest 7787 (a QuestSort with a real place in
+    `end_where`), quest 868 (a QuestSort that is an area), and the items and
+    creatures their rows name.
+    """
+    conn = ctx.search.connect(ctx.read_db)
+    try:
+        zones = {row[0] for row in conn.execute("SELECT name FROM r_zones")}
+    finally:
+        conn.close()
+    if not zones:
+        _fail("quest-zone-membership", "a zone list in r_zones", "empty")
+
+    def page(path):
+        status, _, body, _ = ctx.server.respond(path, {}, ctx.read_db, ctx.read_db)
+        if status != 200:
+            _fail("quest-zone-membership", f"200 for {path}",
+                  f"{status} {body[:200]!r}")
+        return body.decode("utf-8")
+
+    def zone_columns(text):
+        """Every cell in every table that carries a Zone column."""
+        found = []
+        for table in re.findall(r"<table.*?</table>", text, re.S):
+            heads = [unescape(re.sub(r"<[^>]+>", "", head)).strip()
+                     for head in re.findall(r"<th>(.*?)</th>", table, re.S)]
+            if "Zone" not in heads:
+                continue
+            index = heads.index("Zone")
+            cells = []
+            for row in re.findall(r"<tr>(.*?)</tr>", table, re.S)[1:]:
+                values = [unescape(re.sub(r"<[^>]+>", "", cell)).strip()
+                          for cell in re.findall(r"<td>(.*?)</td>", row, re.S)]
+                if len(values) > index:
+                    cells.append(values[index])
+            found.append(cells)
+        return found
+
+    for path in ("/item/19019", "/item/868", "/item/117", "/item/4242",
+                 "/npc/5827", "/quest/868"):
+        text = page(path)
+        for cells in zone_columns(text):
+            for value in cells:
+                if value and value not in zones:
+                    _fail("quest-zone-membership",
+                          f"every value under a Zone heading on {path} is a "
+                          "zone of this build", f"{value!r} is not")
+
+    # The quest header: the place, and a sort word only under its own label.
+    def subhead(path):
+        text = page(path)
+        found = re.search(r'<p class="page-subhead">(.*?)</p>', text, re.S)
+        if found is None:
+            _fail("quest-zone-membership", f"a subhead on {path}", text[:600])
+        return unescape(re.sub(r"<[^>]+>", "", found.group(1))).strip()
+
+    line = subhead("/quest/7787")
+    if "Silithus" not in line:
+        _fail("quest-zone-membership", "the quest header names its place", line)
+    if "Category: Legendary" not in line:
+        _fail("quest-zone-membership", "the sort word keeps its own label", line)
+    if "Legendary" in line.replace("Category: Legendary", ""):
+        _fail("quest-zone-membership", "no bare category word in the header",
+              line)
+    area = subhead("/quest/868")
+    if "The Barrens" not in area or "Category:" in area:
+        _fail("quest-zone-membership",
+              "an area QuestSort is a place, not a category", area)
+    # The item page's reward row: the place under Zone, the sort under Category.
+    reward = page("/item/19019")
+    if "<th>Zone</th><th>Category</th>" not in reward:
+        _fail("quest-zone-membership", "a Category column on the reward row",
+              reward[:900])
+    if "<td>Silithus</td><td>Legendary</td>" not in reward:
+        _fail("quest-zone-membership",
+              "Silithus under Zone and Legendary under Category", reward[:1200])
+
+
 def case_npc_page(ctx):
     """A creature page: identity, loot, stock, quests, and its honest absences.
 
@@ -7454,6 +7549,8 @@ CANARY_LABELS = (
     "chat-share canary",
     "chat-media canary",
     "quest-facts-source canary",
+    "quest-zone-header canary",
+    "quest-zone-column canary",
     "possession-claim canary",
     "possession-leak canary",
     "thanks-ledger canary",
@@ -8181,6 +8278,7 @@ CASES = (
     ("absence-contract", case_absence_contract),
     ("quest-detail", case_quest_detail),
     ("quest-facts-source", case_quest_facts_source),
+    ("quest-zone-membership", case_quest_zone_membership),
     ("npc-page", case_npc_page),
     ("set-page", case_set_page),
     ("set-golden", case_set_golden),
@@ -9158,6 +9256,26 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "quest-facts-source")
         failures += expect_red("quest-facts-source canary", code, output,
                                "quest-facts-source")
+
+        # The quest header draws the QuestSort word again: the place is the
+        # thing under test, so the header half must go red.
+        module_copy = tmp / "module-questzone-header"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py", 'core.get("place") or "",',
+               'core.get("zone") or "",')
+        code, output = _run_child(module_copy, fixture, "quest-zone-membership")
+        failures += expect_red("quest-zone-header canary", code, output,
+                               "quest-zone-membership")
+
+        # The reward table's Zone cell draws the QuestSort word: a non-zone under
+        # the label Zone, which is the membership half.
+        module_copy = tmp / "module-questzone-column"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py", '_cell(entry.get("place"))',
+               '_cell(entry.get("zone"))')
+        code, output = _run_child(module_copy, fixture, "quest-zone-membership")
+        failures += expect_red("quest-zone-column canary", code, output,
+                               "quest-zone-membership")
         # 31. Never believe the claim: every character would read as a public
         #     profile and the owned/claim branch would never draw. The case must
         #     go red, or "your character" is a branch nothing tests.
