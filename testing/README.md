@@ -39,6 +39,29 @@ The board is read with sqlite3, read-only, from `$HERMES_KANBAN_DB` (or
 `--self-test` on either script plants one defect per rule and requires each to
 go red naming its own reason, with a clean fixture passing and an empty one
 exiting 2.
+# The build id and the provenance behind it
+
+`python3 testing/provenance_gate.py` compares the one build id the site quotes
+across four places that are written independently: `client_items.sqlite3`'s
+`meta.build` (the authority), the `client-tables/<build>/` directory, the icon
+cache, and every build id a page renders (the read model's `build` and
+`client_build` stamps, `wow-site/CAPABILITIES.md`, the seeded archive and the
+rendered content). Two build directories are a refusal, not a choice, and a
+documented old build in `docs/*.md` is only history when the line says so.
+
+The recorded sha256 is checked against the export the cache was built from. That
+export is not committed (the client is 49 GB), so its absence is reported as
+`unverified` — exit 3, distinct from pass (0) and fail (1) — and never as a
+pass. Name the export to verify it:
+
+```bash
+python3 testing/provenance_gate.py --exports ~/.cache/notthott/avatars/tables
+```
+
+`--self-test` plants a renamed icon directory, a corrupted recorded hash, a
+second build directory, a missing icon, a page that renders another build and a
+tree with no export, and requires each to change the verdict. CI runs only the
+self-test: the live run needs gitignored data a runner does not have.
 
 # The refusal census
 
