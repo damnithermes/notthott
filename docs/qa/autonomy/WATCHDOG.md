@@ -174,7 +174,7 @@ shows it failed. That is the last line of defence on one machine.
 
 `docs/qa/autonomy/receipts/watchdog/baseline.json` holds the measured baseline
 (`schema`, `captured_at`, `source`, `corpus_sha256`, `probes_expected`,
-`outcomes`, `pass_rate`, `canary`). It is written by hand from a real run, never
+`outcomes`, `pass_rate`, `canaries`). It is written by hand from a real run, never
 dumped from the watchdog's own output — a dump would bless whatever the tool does
 today. A deliberate fix that moves the numbers re-writes the baseline in the same
 change; an undeclared move is what `suspicious-health` is for. The threshold is
