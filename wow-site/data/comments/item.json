@@ -13,7 +13,7 @@
     {"id": "slot-myth", "requires": ["slot"], "text": "A {slot} upgrade is a myth. I have seen two in four years, and one of them was this page."},
     {"id": "simulated", "requires": [], "text": "I am a comment on a page for a game that does not exist. I still think the drop is fine."},
     {"id": "quality-personality", "requires": ["quality_name"], "text": "It is {quality_name}. That is not a personality, but this archive keeps filing it under one."},
-    {"id": "bonding-argument", "requires": ["bonding", "item_level"], "text": "{bonding}, item level {item_level}, and still the most argued-about thing in the guild bank."},
+    {"id": "bonding-argument", "requires": ["bonding", "item_level"], "text": "{bonding}, item level {item_level}, and still the most argued-about loot call in the guild."},
     {"id": "class-publicist", "requires": ["subclass", "item_class"], "text": "{subclass} is just {item_class} with a better publicist."},
     {"id": "level-absurd", "requires": [], "text": "I have been level {level} since 2007. The realm has never had a patch day. Neither have I."},
 
@@ -28,7 +28,7 @@
     {"id": "levelling-goal", "requires": ["required_level"], "voice": {"bands": ["low"]}, "text": "I am {level} and the {required_level} requirement on this page feels like a personal attack from a website."},
     {"id": "levelling-save", "requires": ["slot"], "voice": {"bands": ["low"]}, "text": "Saving every coin for this {slot} like it will fix my character. It will fix my character."},
     {"id": "raider-cap", "requires": ["item_level"], "voice": {"bands": ["high"]}, "text": "Item level {item_level} is not the point. The point is that the raid leader says it is, and the raid leader decides who stands in the good spot."},
-    {"id": "horde-bank", "requires": ["name"], "voice": {"factions": ["Horde"]}, "text": "The Horde side of the realm has exactly one of these and it lives on a bank alt named after a sandwich."},
+    {"id": "horde-bank", "requires": ["name"], "voice": {"factions": ["Horde"]}, "institutions": ["bank_alt"], "binds": ["boe", "unbound"], "assumes_transferable": true, "text": "The Horde side of the realm has exactly one of these and it lives on a bank alt named after a sandwich."},
     {"id": "alliance-trade", "requires": ["name"], "voice": {"factions": ["Alliance"]}, "text": "Alliance trade chat values this by vibes and volume, in that order, and never by anything written on the page."}
   ]
 }

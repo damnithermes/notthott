@@ -32,6 +32,14 @@ What this refuses:
                      rely on must still be produced, and a planted
                      `requires: ["item-nam"]` fails naming the template, the
                      key and the known keys
+  comments-world     a comment's container accepts the item's binding: every
+                     template's `institutions` are in `data/world.json`, the
+                     phrases a template names match its declaration, a template
+                     that assumes a transferable item declares bindings that
+                     exclude bop, every item template is satisfied by a real
+                     item, and the sweep over every named fixture item (plus one
+                     page per binding the fixture lacks) renders zero comments
+                     that place an item in a container refusing its binding
   item-sources       every stored source kind is named in SOURCE_SECTIONS, and
                      drops/vendors render in the contract's order even though
                      the fixture stores them out of order
@@ -1207,6 +1215,233 @@ def case_comment_vocabulary(ctx):
     if not kinds:
         _fail("comment-vocabulary", "the template files are committed",
               "no page_kind in any data/comments/*.json")
+
+
+# A binding the committed item fixture does not carry. `Quest item` is a real
+# phrase in the knowledge base (2,907 live rows) and the world model distinguishes
+# it from BoP and BoE, so the sweep would be blind to that half of the rule
+# without a page shaped like one.
+_QUEST_BINDING_ITEM = {
+    "item": {"id": 900001, "name": "Sealed Letter", "bonding": "Quest item",
+             "quality": 1, "quality_name": "Common", "item_level": 1,
+             "required_level": 1, "item_class": "Quest", "subclass": "Quest",
+             "slot": "Non-equippable"},
+    "sources": [],
+}
+
+
+def _load_world(module_dir):
+    """`data/world.json`, validated as the vocabulary every template reads."""
+    path = Path(module_dir) / "data" / "world.json"
+    if not path.is_file():
+        _fail("comments-world", "data/world.json describes the era and its containers",
+              "the world model is missing")
+    try:
+        model = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        _fail("comments-world", f"{_display(path)} is JSON", str(exc))
+    if not str(model.get("era") or "").strip():
+        _fail("comments-world", "data/world.json names its era", "era is empty")
+    bindings = model.get("bindings")
+    if not isinstance(bindings, dict) or not bindings:
+        _fail("comments-world", "data/world.json maps binding phrases to tokens",
+              "bindings is not a non-empty object")
+    tokens = set(bindings.values())
+    if len(tokens) < 2 or any(not isinstance(token, str) or not token
+                              for token in tokens):
+        _fail("comments-world", "every binding phrase maps to a named token",
+              f"tokens: {sorted(map(str, tokens))}")
+    institutions = model.get("institutions")
+    if not isinstance(institutions, dict) or not institutions:
+        _fail("comments-world", "data/world.json lists the era's containers",
+              "institutions is not a non-empty object")
+    for name, spec in sorted(institutions.items()):
+        accepts = (spec or {}).get("accepts")
+        if not isinstance(accepts, list) or not accepts:
+            _fail("comments-world", f"container {name!r} names what it accepts",
+                  repr(accepts))
+        unknown = sorted(set(accepts) - tokens)
+        if unknown:
+            _fail("comments-world",
+                  f"container {name!r} accepts only binding tokens",
+                  f"unknown token(s) {unknown}")
+        words = (spec or {}).get("words")
+        if (not isinstance(words, list) or not words
+                or not all(isinstance(word, str) and word for word in words)):
+            _fail("comments-world", f"container {name!r} names the phrases a "
+                  "template may use", repr(words))
+    return model, tokens
+
+
+def _template_institution_static(template_files, model, tokens):
+    """Every static rule a template must satisfy, as named violations."""
+    institutions = model["institutions"]
+    violations = []
+    count = 0
+    for path in template_files:
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as exc:
+            _fail("comments-world", f"{_display(path)} is JSON", str(exc))
+        if not document.get("page_kind"):
+            continue
+        for entry in document.get("templates") or []:
+            count += 1
+            template_id = entry.get("id")
+            text = entry.get("text") or ""
+            declared = entry.get("institutions") or []
+            binds = entry.get("binds")
+            allowed = set(binds) if binds is not None else set(tokens)
+            if binds is not None:
+                unknown = sorted(set(binds) - tokens)
+                if unknown:
+                    violations.append(
+                        f"{template_id!r} has unknown binding(s) {unknown}")
+            if entry.get("assumes_transferable") and "bop" in allowed:
+                violations.append(
+                    f"{template_id!r} assumes a transferable item but its "
+                    f"bindings include bop")
+            for institution in declared:
+                if institution not in institutions:
+                    violations.append(
+                        f"{template_id!r} names {institution!r}, which "
+                        f"data/world.json does not have")
+                    continue
+                refused = sorted(allowed - set(institutions[institution]["accepts"]))
+                if refused:
+                    violations.append(
+                        f"{template_id!r} places items in {institution!r} but "
+                        f"allows binding(s) it refuses: {refused}")
+                if "bop" not in institutions[institution]["accepts"] and \
+                        not entry.get("assumes_transferable"):
+                    violations.append(
+                        f"{template_id!r} uses {institution!r}, a transfer "
+                        f"container, without `assumes_transferable`")
+            folded = text.casefold()
+            detected = {name for name, spec in institutions.items()
+                        if any(word.casefold() in folded for word in spec["words"])}
+            missing = sorted(detected - set(declared))
+            extra = sorted(set(declared) - detected)
+            if missing:
+                violations.append(
+                    f"{template_id!r} names {missing} without declaring "
+                    f"it in `institutions`")
+            if extra:
+                violations.append(
+                    f"{template_id!r} declares {extra} without naming it in "
+                    f"its text")
+    return count, violations
+
+
+def case_comments_world(ctx):
+    """A comment's containers are the era's, and they accept the item's binding.
+
+    `data/world.json` is the model the templates were missing: the era's binding
+    phrases, the containers that exist, and which bindings each will hold. A
+    template that names a container declares it; a template that assumes the item
+    can be handed on declares the bindings it is true for. The case reads the
+    template files as data first (so the current tree fails by name, not by a
+    stack trace), then sweeps `comments.for_item` over every named fixture item
+    plus one page per binding the fixture does not carry, and counts the rendered
+    comments it checked against every container's `accepts` list.
+
+    The file rules and the sweep prove different halves: a template can be
+    well-declared and still be selected for the wrong item if the generator stops
+    reading the declaration, so the planted `_world_matches` canary requires the
+    sweep to go red on a BoP item.
+    """
+    import comments  # noqa: E402  (the module under test, from `module_dir`)
+
+    model, tokens = _load_world(ctx.module_dir)
+    institutions = model["institutions"]
+    template_files = sorted((Path(ctx.module_dir) / "data" / "comments").glob("*.json"))
+    if not template_files:
+        _fail("comments-world", "data/comments carries templates", "no JSON files")
+    template_count, violations = _template_institution_static(
+        template_files, model, tokens)
+    if violations:
+        _fail("comments-world",
+              "every template names only containers the world model has, and "
+              "only bindings those containers accept",
+              "; ".join(violations))
+
+    connection = ctx.search.connect(ctx.read_db)
+    try:
+        item_ids = [row[0] for row in connection.execute(
+            "SELECT id FROM items WHERE name IS NOT NULL AND trim(name) <> '' "
+            "ORDER BY id")]
+        samples = [{"item": ctx.search.item(connection, item_id),
+                    "sources": ctx.search.item_sources(connection, item_id, connection)}
+                   for item_id in item_ids]
+    finally:
+        connection.close()
+    if not samples:
+        _fail("comments-world", "the fixture carries named items to sweep",
+              "no named rows")
+    samples.append(_QUEST_BINDING_ITEM)
+
+    covered = {comments.binding_token(document["item"].get("bonding"), model)
+               for document in samples}
+    blind = sorted(tokens - covered)
+    if blind:
+        _fail("comments-world", "the sweep covers every binding the world names",
+              f"{blind} never appears; those rules would be checked against nothing")
+
+    reachable = set()
+    conflicts = []
+    for document in samples:
+        item_id = document["item"].get("id")
+        token = comments.binding_token(document["item"].get("bonding"), model)
+        facts = comments.item_facts(document)
+        for entry in comments.eligible("item", facts):
+            reachable.add(entry["id"])
+            if entry.get("assumes_transferable") and token == "bop":
+                conflicts.append(
+                    f"template {entry['id']!r} assumes a transferable item but "
+                    f"was eligible for BoP item {item_id}")
+            for institution in entry.get("institutions") or []:
+                if token not in institutions[institution]["accepts"]:
+                    conflicts.append(
+                        f"template {entry['id']!r} places {token} item {item_id} "
+                        f"in {institution!r}, which refuses {token}")
+    if conflicts:
+        _fail("comments-world",
+              "no eligible template puts an item in a container that refuses "
+              "its binding", "; ".join(conflicts))
+
+    unreachable = sorted({entry["id"] for entry in comments.templates("item")}
+                         - reachable)
+    if unreachable:
+        _fail("comments-world",
+              "every item template is satisfied by at least one real item",
+              f"unreachable template(s): {unreachable}")
+
+    rendered = 0
+    rendered_conflicts = []
+    for document in samples:
+        item_id = document["item"].get("id")
+        token = comments.binding_token(document["item"].get("bonding"), model)
+        block = comments.for_item(document)
+        if not block:
+            continue
+        for comment in block["items"]:
+            rendered += 1
+            body = comment["body"].casefold()
+            for institution, spec in institutions.items():
+                if any(word.casefold() in body for word in spec["words"]):
+                    if token not in spec["accepts"]:
+                        rendered_conflicts.append(
+                            f"item {item_id} ({token}) rendered "
+                            f"{institution!r}: {comment['body']!r}")
+    if rendered_conflicts:
+        _fail("comments-world",
+              "no rendered comment places an item in a container that refuses "
+              "its binding", "; ".join(rendered_conflicts))
+    if rendered < 20:
+        _fail("comments-world", "the sweep renders the block on most items",
+              f"only {rendered} comments across {len(samples)} pages")
+    print(f"comments-world: {template_count} templates, {len(samples)} pages, "
+          f"{rendered} rendered comments, 0 container conflicts")
 
 
 def case_item_sources(ctx):
@@ -6703,6 +6938,9 @@ CANARY_LABELS = (
     "cast-bytes looks canary",
     "cast-bytes tracked-tables canary",
     "comment-vocabulary canary",
+    "comments-world canary",
+    "comments-world transfer canary",
+    "comments-world reachable canary",
     "chat-page canary",
     "chat-boundary canary",
     "chat-share canary",
@@ -7113,6 +7351,7 @@ CASES = (
     ("commenter-provenance", case_commenter_provenance),
     ("cast-bytes", case_cast_bytes),
     ("comment-vocabulary", case_comment_vocabulary),
+    ("comments-world", case_comments_world),
     ("item-sources", case_item_sources),
     ("item-unverified", case_item_unverified),
     ("item-source-attribution", case_item_source_attribution),
@@ -7963,6 +8202,46 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "comment-vocabulary")
         failures += expect_red("comment-vocabulary canary", code, output,
                                "comment-vocabulary")
+
+        # A guild-bank sentence with no world declaration: the container exists
+        # in this server, so the binding rule is what must catch it. The old
+        # sentence, put back, is the shape.
+        module_copy = tmp / "module-worldguildbank"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "data/comments/item.json",
+               '{"id": "alliance-trade",',
+               '{"id": "world-guildbank", "requires": ["name"], "text": '
+               '"Somebody left one of these in the guild bank."},\n    '
+               '{"id": "alliance-trade",')
+        code, output = _run_child(module_copy, fixture, "comments-world")
+        failures += expect_red("comments-world canary", code, output,
+                               "comments-world")
+
+        # Stop reading the binding declaration: a BoP item becomes eligible for
+        # the bank-alt sentence, so the sweep must name the item and the
+        # container rather than trusting the file rules alone.
+        module_copy = tmp / "module-worldtransfer"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "comments.py",
+               '    allowed = entry.get("binds")',
+               '    return True\n    allowed = entry.get("binds")')
+        code, output = _run_child(module_copy, fixture, "comments-world")
+        failures += expect_red("comments-world transfer canary", code, output,
+                               "comments-world")
+
+        # A template no fixture item can satisfy: well-declared, and dead. The
+        # gate must name it, because a line nobody will ever read is a claim
+        # nobody will ever check.
+        module_copy = tmp / "module-worldunreachable"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "data/comments/item.json",
+               '{"id": "alliance-trade",',
+               '{"id": "world-unreachable", "requires": ["quest_name"], '
+               '"binds": ["unbound"], "text": "Never fires on a fixture item."},\n'
+               '    {"id": "alliance-trade",')
+        code, output = _run_child(module_copy, fixture, "comments-world")
+        failures += expect_red("comments-world reachable canary", code, output,
+                               "comments-world")
 
         # Point the composer at the one-shot door: /chat with no script would
         # leave the column instead of answering in it, so chat-page goes red.
