@@ -7013,6 +7013,26 @@ def case_link_resolution(ctx):
     finally:
         server.shutdown()
         server.server_close()
+def case_numbers(ctx):
+    """Every number a seeded page prints recomputes from the pinned build.
+
+    `testing/numbers_gate.py` owns the claim table and its four rules (`pin`,
+    `claim`, `sum`, `coverage`); this case is the wiring, so a CI run of the
+    site's own gate runs the arithmetic too. A finding names the rule, the page
+    or the claim id, and what moved, so a red run says which number to look at.
+    """
+    testing_dir = str(ROOT / "testing")
+    sys.path.insert(0, testing_dir)
+    try:
+        import numbers_gate  # noqa: E402
+    finally:
+        sys.path.remove(testing_dir)
+    findings = numbers_gate.check(ctx)
+    if findings:
+        rule, where, detail = findings[0]
+        more = f" (+{len(findings) - 1} more finding(s))" if len(findings) > 1 else ""
+        _fail("numbers", f"every published number recomputes ({rule})",
+              f"{where}: {detail}{more}")
 
 
 CASES = (
@@ -7092,6 +7112,7 @@ CASES = (
     ("source-chips", case_source_chips),
     ("availability-badge", case_availability_badge),
     ("receipt-line", case_receipt_line),
+    ("numbers", case_numbers),
     ("http-smoke", case_http_smoke),
     ("link-resolution", case_link_resolution),
     ("unavailable", case_unavailable),
