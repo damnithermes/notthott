@@ -3185,8 +3185,8 @@ def gaps_content(path=None):
     source = Path(path) if path is not None else GAPS_CONTENT
     content = tomllib.loads(source.read_text(encoding="utf-8"))
     for key in ("title", "heading", "subhead", "intro_title", "intro",
-                "not_yet_title", "not_yet_intro", "closing_title", "closing",
-                "sections"):
+                "not_yet_title", "not_yet_intro", "freshness_title",
+                "freshness_intro", "closing_title", "closing", "sections"):
         if key not in content:
             raise KeyError(f"gaps content is missing {key!r}: {source}")
     sections = content["sections"]
@@ -3263,13 +3263,34 @@ def gaps_page(document):
     instead of drawing an empty list, because an empty list of gaps reads as
     "there are none". The written sections are `content/gaps.toml`, and their
     `sources` are checked against the checkout by `testing/site_gates.py`.
+
+    The freshness half is the auction engine's own read, handed in by the server
+    as `document["freshness"]`: one line per stale dependency (source, snapshot
+    id, live age, refresh command), nothing when the book is inside its bound,
+    and a named absence when the engine cannot be read. The line is drawn here
+    and nowhere else, so the census' `gaps-freshness` check and a visitor read
+    the same sentence.
     """
     content = gaps_content()
+    freshness = (document or {}).get("freshness") or {}
+    stale = freshness.get("stale") or []
+    absent = str(freshness.get("absent") or "")
     blocks: list[dict] = [
         {"kind": "page", "title": content["title"],
          "heading": content["heading"], "subhead": content["subhead"]},
     ]
     blocks.extend(_prose_blocks(content["intro_title"], [content["intro"]]))
+    if stale or absent:
+        blocks.extend(_prose_blocks(content["freshness_title"],
+                                    [content["freshness_intro"]]))
+    for dependency in stale:
+        blocks.append({"kind": "notice", "text": (
+            f"{dependency['source']} snapshot {dependency['stamp']} is "
+            f"{dependency['age_min']} min old, past the {dependency['bound_min']} "
+            f"min bound; run {dependency['command']} to refresh it.")})
+    if absent:
+        blocks.append({"kind": "notice",
+                       "text": f"{absence.phrase('no_data')}: {absent}."})
     blocks.append({"kind": "prose",
                    "text": _paragraph(content["not_yet_intro"])})
     try:

@@ -818,6 +818,22 @@ def self_test():
           any("/professions" in reason and "20261203T000000Z" in reason
               for reason in monitor_reasons(stale_report, DEFAULT_THRESHOLD_HOURS)),
           str(monitor_reasons(stale_report, DEFAULT_THRESHOLD_HOURS)[:2]))
+    # `/gaps` is the page that has to join the census, and only the stale world
+    # makes it say anything: the fresh page carries no line, so a green clean
+    # world proves nothing about the line at all.
+    stale_gaps = stale["/gaps"][1]
+    stale_gap_findings = check_gaps(stale_report, stale_gaps)
+    check("stale-world: /gaps names the stale dependency the routes refuse with",
+          not stale_gap_findings,
+          str(stale_gap_findings[:1]))
+    silent_gaps = "\n".join(line for line in stale_gaps.splitlines()
+                            if "20261203T000000Z" not in line)
+    check("stale-world: deleting that line turns gaps-freshness red",
+          any(check_name == "gaps-freshness"
+              for check_name, _ in check_gaps(stale_report, silent_gaps)))
+    check("clean-world: /gaps carries no freshness line while the book is inside "
+          "its bound",
+          REFRESH_COMMAND not in fresh["/gaps"][1])
 
     # --- 1. every route present, classified, and the expected refusals hold --
     healthy = census(_healthy_pages(), now, tolerance=1)
