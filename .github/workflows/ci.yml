@@ -136,6 +136,18 @@ jobs:
           python testing/docs_gate.py --self-test
           python testing/docs_gate.py
 
+      # The data census. docs/data.md is the operator loop: every dependency the
+      # site reads, its refresh command and its bound. The gate resolves each row
+      # through the module the site reads it through, then refuses a doc row the
+      # code does not read, a dependency the doc forgets, a bound that drifted
+      # from the reader or a refresh command that is no longer the manifest's.
+      # The data trees are gitignored, so live rows report a skip here and the
+      # manifest/doc agreement is what this step actually proves.
+      - name: "Data: the census matches the doc"
+        run: |
+          python testing/data_census.py --self-test
+          python testing/data_census.py --check-doc
+
       # The roadmap projection. docs/roadmap.md names capabilities and says what
       # is not being done; the matrix says which of those shipped and which card
       # builds the rest; wow-site/data/roadmap.json joins them. The gate refuses a
