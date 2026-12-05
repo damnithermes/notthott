@@ -72,6 +72,10 @@ One finding store per subject, or the same defect gets fixed twice:
 `wow-learning`'s gap ledger is a fourth thing and not a competitor: it records
 what the data does not cover, not what the site does wrong with the data it has.
 
+The ledger is also the machine record rather than a rendered one, so a page that
+shows the loop reads this file instead of keeping its own copy. `t_d719d13e` is
+the card for that grid.
+
 ## Identity: one row per defect, one sighting per probe
 
 A probe and a defect are different objects, and the ledger keeps a key for each.
