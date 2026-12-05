@@ -1,8 +1,8 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "a577d2b989c69f0b13e434d7810ceb29e4e730125e0f4f84cac3dd90b11b936f",
-    "docs/design-system.md": "5683823609a6eedc46d9f04c21a06df4a8daaf6164aca9484ee23dc9911bd353"
+    "wow-site/CAPABILITIES.md": "395c4766d4f66d609e2353dc77af0d18091ebdde60ddb157a2211468b5193086",
+    "docs/design-system.md": "f3baf2e17d62b1c9a53e907cc7a439064996fa07d73f6949618728ae77f1af8b"
   },
   "pages": {
     "about-page": {
@@ -319,6 +319,25 @@
         "testing/capability_gate.py",
         "testing/site_gates.py",
         "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "talents-page": {
+      "schema": "talents-page",
+      "capabilities": [
+        "the talent trees, and what a talent point buys — all nine classes, at any level"
+      ],
+      "routes": [
+        "/talents/{class}?level={level}"
+      ],
+      "entry_points": [
+        "wow-talents/build.py",
+        "wow-site/server.py",
+        "wow-site/view.py"
+      ],
+      "module": "wow-talents",
+      "gates": [
+        "wow-talents/tests/test_talents.py"
       ],
       "entry_points_truncated": 0
     },

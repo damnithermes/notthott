@@ -4659,6 +4659,9 @@ EXPECTED_MENU_ROWS = (
     ("how do i install the addon", "install the Notthott.bot Addon", "/addon"),
     ("what changed in the patch",
      "what changed between two client builds, and when", "/timeline"),
+    ("talents for a mage at 40",
+     "the talent trees, and what a talent point buys — all nine classes, at any level",
+     None),
     ("who made this", "who runs this, and why", "/about"),
     ("who made this possible",
      "who made this possible, and how does something get on that list",
@@ -5777,6 +5780,79 @@ def case_doc_canary_count(ctx):
 
 
 
+def case_talents_page(ctx):
+    """The talents page: no number without the tier the document gave it.
+
+    The page is `wow-talents`' committed document mapped by this module's one
+    view layer. The assertions are the card's claims, not a screenshot: two
+    classes at two levels render 200, every talent row carries exactly one tier
+    span, a score is only ever the fifth tier at this build while a fact never
+    claims to be one, a talent past the chosen level says it is locked, an
+    unknown class is a 404, a level the client's table lacks falls back to 60
+    and says so, and the same request twice is the same bytes.
+    """
+    data_dir = Path(ctx.module_dir).resolve().parent / "wow-talents" / "data"
+    documents = sorted(data_dir.glob("talents-*.json")) if data_dir.is_dir() else []
+    if not documents:
+        _fail("talents-page", "a committed talent document", f"missing under {data_dir}")
+    document = json.loads(documents[-1].read_text(encoding="utf-8"))
+    points = {int(row["level"]): int(row["points"])
+              for row in document.get("points_at_level") or []}
+    table = re.compile(r'<table class="results talents__table">.*?<tbody>(.*?)</tbody>', re.S)
+    row_break = re.compile(r"<tr>(.*?)</tr>", re.S)
+    tier_span = '<span class="talents__tier">'
+    for slug, level in (("mage", 40), ("warrior", 60)):
+        entry = next((item for item in document["classes"]
+                      if item["name"].casefold() == slug), None)
+        if entry is None:
+            _fail("talents-page", f"a {slug!r} tree in the document", "absent")
+        status, content_type, body, _ = ctx.server.respond(
+            f"/talents/{slug}", {"level": [str(level)]}, ctx.read_db, ctx.read_db)
+        if status != 200:
+            _fail("talents-page", f"200 for /talents/{slug}?level={level}",
+                  f"{status} {body[:200]!r}")
+        if content_type != "text/html; charset=utf-8":
+            _fail("talents-page", "text/html; charset=utf-8", content_type)
+        text = body.decode("utf-8")
+        if f"{points[level]} talent point" not in text:
+            _fail("talents-page", f"the level {level} point count on the page",
+                  "not found")
+        found_rows = row_break.findall("".join(table.findall(text)))
+        expected = sum(len(tab.get("talents") or []) for tab in entry.get("tabs") or [])
+        if len(found_rows) != expected:
+            _fail("talents-page", f"{expected} {slug} talent rows",
+                  f"{len(found_rows)} found")
+        for row in found_rows:
+            spans = row.count(tier_span)
+            if spans != 1:
+                _fail("talents-page", "one tier span per talent row",
+                      f"{spans} in {row[:160]!r}")
+            if "facts only" not in row and "model, uncalibrated" not in row:
+                _fail("talents-page", "a row's tier is one this build can produce",
+                      row[:160])
+        locked = sum(1 for tab in entry.get("tabs") or []
+                     for talent in tab.get("talents") or []
+                     if int(talent.get("unlock_points") or 0) > points[level])
+        if text.count("<small>locked</small>") != locked:
+            _fail("talents-page", f"{locked} locked {slug} rows at level {level}",
+                  f"{text.count('<small>locked</small>')} found")
+        again = ctx.server.respond(f"/talents/{slug}", {"level": [str(level)]},
+                                   ctx.read_db, ctx.read_db)[2]
+        if again != body:
+            _fail("talents-page", "the same request twice is the same bytes",
+                  "the bodies differ")
+    status, _, body, _ = ctx.server.respond(
+        "/talents/nonexistent", {}, ctx.read_db, ctx.read_db)
+    if status != 404:
+        _fail("talents-page", "404 for an unknown class", f"{status} {body[:120]!r}")
+    status, _, body, _ = ctx.server.respond(
+        "/talents/mage", {"level": ["99"]}, ctx.read_db, ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200:
+        _fail("talents-page", "200 for a level outside the client's table", str(status))
+    if "level 60" not in text or "not in the client" not in text:
+        _fail("talents-page", "a level-99 request falls back to 60 and says so",
+              text[:400])
 # ---------------------------------------------------------------- receipts
 
 
@@ -6024,6 +6100,7 @@ CASES = (
     ("leveling-drafted", case_leveling_drafted),
     ("leveling-golden", case_leveling_golden),
     ("timeline-page", case_timeline_page),
+    ("talents-page", case_talents_page),
     ("view-completeness", case_view_completeness),
     ("tooltip", case_tooltip),
     ("about-page", case_about_page),
