@@ -1914,5 +1914,512 @@
       "text": "ForeverDiff's build list begins at 1.60.1.69876, first seen on 16 September 2026. No export of it is cached here, and ForeverDiff's own comparison is against the build before it, not against anything this tree holds.",
       "version": "1.60.1.69876"
     }
-  ]
+  ],
+  "server": {
+    "available": true,
+    "counts": {
+      "archived": 9480,
+      "released": 192,
+      "updates": 9672
+    },
+    "days": [
+      {
+        "date": "2026-09-09",
+        "groups": {
+          "other": 2
+        },
+        "released": 2
+      },
+      {
+        "date": "2026-09-10",
+        "groups": {
+          "other": 2
+        },
+        "released": 2
+      },
+      {
+        "date": "2026-09-11",
+        "groups": {
+          "other": 1
+        },
+        "released": 1
+      },
+      {
+        "date": "2026-09-13",
+        "groups": {
+          "other": 1
+        },
+        "released": 1
+      },
+      {
+        "date": "2026-09-14",
+        "groups": {
+          "other": 2
+        },
+        "released": 2
+      },
+      {
+        "date": "2026-09-15",
+        "groups": {
+          "other": 1
+        },
+        "released": 1
+      },
+      {
+        "date": "2026-09-16",
+        "groups": {
+          "other": 1
+        },
+        "released": 1
+      },
+      {
+        "date": "2026-09-17",
+        "groups": {
+          "other": 2
+        },
+        "released": 2
+      },
+      {
+        "date": "2026-09-20",
+        "groups": {
+          "other": 5
+        },
+        "released": 5
+      },
+      {
+        "date": "2026-09-21",
+        "groups": {
+          "other": 4
+        },
+        "released": 4
+      },
+      {
+        "date": "2026-09-22",
+        "groups": {
+          "other": 9
+        },
+        "released": 9
+      },
+      {
+        "date": "2026-09-23",
+        "groups": {
+          "other": 1
+        },
+        "released": 1
+      },
+      {
+        "date": "2026-09-24",
+        "groups": {
+          "other": 1
+        },
+        "released": 1
+      },
+      {
+        "date": "2026-09-25",
+        "groups": {
+          "other": 1
+        },
+        "released": 1
+      },
+      {
+        "date": "2026-09-27",
+        "groups": {
+          "baseline": 2,
+          "instances": 1,
+          "other": 2,
+          "vendors": 1
+        },
+        "released": 6
+      },
+      {
+        "date": "2026-09-28",
+        "groups": {
+          "baseline": 1,
+          "instances": 1,
+          "npcs": 4,
+          "other": 5,
+          "quests": 1,
+          "spells": 1
+        },
+        "released": 13
+      },
+      {
+        "date": "2026-09-29",
+        "groups": {
+          "instances": 1,
+          "npcs": 1,
+          "other": 1
+        },
+        "released": 3
+      },
+      {
+        "date": "2026-09-30",
+        "groups": {
+          "instances": 1,
+          "other": 1,
+          "spells": 1
+        },
+        "released": 3
+      },
+      {
+        "date": "2026-10-01",
+        "groups": {
+          "instances": 1,
+          "npcs": 1,
+          "other": 3,
+          "quests": 1,
+          "spells": 1
+        },
+        "released": 7
+      },
+      {
+        "date": "2026-10-02",
+        "groups": {
+          "other": 7,
+          "quests": 1,
+          "spells": 1
+        },
+        "released": 9
+      },
+      {
+        "date": "2026-10-03",
+        "groups": {
+          "items": 1,
+          "loot": 1,
+          "other": 8
+        },
+        "released": 10
+      },
+      {
+        "date": "2026-10-04",
+        "groups": {
+          "npcs": 1,
+          "other": 2,
+          "spells": 2
+        },
+        "released": 5
+      },
+      {
+        "date": "2026-10-05",
+        "groups": {
+          "instances": 2,
+          "loot": 1,
+          "npcs": 1,
+          "other": 12,
+          "spells": 1
+        },
+        "released": 17
+      },
+      {
+        "date": "2026-10-06",
+        "groups": {
+          "other": 3,
+          "quests": 1,
+          "spells": 2
+        },
+        "released": 6
+      },
+      {
+        "date": "2026-10-07",
+        "groups": {
+          "spells": 1
+        },
+        "released": 1
+      },
+      {
+        "date": "2026-10-08",
+        "groups": {
+          "items": 1,
+          "other": 2,
+          "spells": 1
+        },
+        "released": 4
+      },
+      {
+        "date": "2026-10-09",
+        "groups": {
+          "other": 1,
+          "quests": 2
+        },
+        "released": 3
+      },
+      {
+        "date": "2026-10-10",
+        "groups": {
+          "instances": 1,
+          "other": 8,
+          "quests": 5,
+          "spells": 1
+        },
+        "released": 15
+      },
+      {
+        "date": "2026-10-11",
+        "groups": {
+          "instances": 7,
+          "items": 2,
+          "loot": 5,
+          "npcs": 4,
+          "other": 4,
+          "quests": 4,
+          "spells": 8,
+          "vendors": 2
+        },
+        "released": 36
+      },
+      {
+        "date": "2026-10-12",
+        "groups": {
+          "items": 1,
+          "loot": 1,
+          "npcs": 1,
+          "other": 6,
+          "spells": 3,
+          "vendors": 3
+        },
+        "released": 15
+      },
+      {
+        "date": "2026-10-13",
+        "groups": {
+          "instances": 3,
+          "loot": 1,
+          "npcs": 2
+        },
+        "released": 6
+      }
+    ],
+    "groups": [
+      {
+        "first": "2026-09-27",
+        "key": "baseline",
+        "label": "server baseline updates",
+        "last": "2026-09-28",
+        "released": 3,
+        "updates": 3
+      },
+      {
+        "first": "2026-09-27",
+        "key": "vendors",
+        "label": "vendor updates",
+        "last": "2026-10-12",
+        "released": 6,
+        "updates": 6
+      },
+      {
+        "first": "2023-11-26",
+        "key": "loot",
+        "label": "loot updates",
+        "last": "2026-10-13",
+        "released": 9,
+        "updates": 13
+      },
+      {
+        "first": "2019-12-01",
+        "key": "quests",
+        "label": "quest updates",
+        "last": "2026-10-11",
+        "released": 15,
+        "updates": 73
+      },
+      {
+        "first": "2016-01-13",
+        "key": "spells",
+        "label": "spell and talent updates",
+        "last": "2026-10-12",
+        "released": 23,
+        "updates": 134
+      },
+      {
+        "first": "2019-12-01",
+        "key": "npcs",
+        "label": "NPC and spawn updates",
+        "last": "2026-10-13",
+        "released": 15,
+        "updates": 55
+      },
+      {
+        "first": "2016-03-21",
+        "key": "instances",
+        "label": "instance and battleground updates",
+        "last": "2026-10-13",
+        "released": 18,
+        "updates": 24
+      },
+      {
+        "first": "2023-11-08",
+        "key": "items",
+        "label": "item and shop updates",
+        "last": "2026-10-12",
+        "released": 5,
+        "updates": 6
+      },
+      {
+        "first": "2022-02-27",
+        "key": "locale",
+        "label": "localization updates",
+        "last": "2026-09-09",
+        "released": 0,
+        "updates": 256
+      }
+    ],
+    "kind": "server-log",
+    "notes": [
+      "the date is the update file's own name (YYYY_MM_DD); the dump's timestamp column is when it loaded the file, not when the update shipped",
+      "released = applied by the server's updater after the base dump; archived = folded into the base dump",
+      "the subject is read from the update's file name with a fixed keyword list; a name that carries none is counted as uncategorized, not guessed",
+      "one dump is held, so this is a dated log of applied updates, not a row-level diff between two dumps"
+    ],
+    "range": {
+      "released": [
+        "2026-09-09",
+        "2026-10-13"
+      ],
+      "updates": [
+        "2014-10-19",
+        "2026-10-13"
+      ]
+    },
+    "recent": [
+      {
+        "date": "2026-10-12",
+        "group": "other",
+        "name": "2026_10_12_34_world_classic_gameobject_scripts_2.sql"
+      },
+      {
+        "date": "2026-10-12",
+        "group": "npcs",
+        "name": "2026_10_12_40_world_classic_battleground_spawn_groups.sql"
+      },
+      {
+        "date": "2026-10-12",
+        "group": "vendors",
+        "name": "2026_10_12_41_world_classic_shop.sql"
+      },
+      {
+        "date": "2026-10-12",
+        "group": "vendors",
+        "name": "2026_10_12_42_world_classic_shop_actions.sql"
+      },
+      {
+        "date": "2026-10-12",
+        "group": "vendors",
+        "name": "2026_10_12_43_world_classic_shop_boost_items.sql"
+      },
+      {
+        "date": "2026-10-12",
+        "group": "items",
+        "name": "2026_10_12_44_world_classic_boost_gear.sql"
+      },
+      {
+        "date": "2026-10-13",
+        "group": "instances",
+        "name": "2026_10_13_00_world_classic_hall_of_thanes_instance.sql"
+      },
+      {
+        "date": "2026-10-13",
+        "group": "npcs",
+        "name": "2026_10_13_01_world_classic_hall_of_thanes_spawns.sql"
+      },
+      {
+        "date": "2026-10-13",
+        "group": "instances",
+        "name": "2026_10_13_02_world_classic_hall_of_thanes_data.sql"
+      },
+      {
+        "date": "2026-10-13",
+        "group": "loot",
+        "name": "2026_10_13_03_world_classic_hall_of_thanes_wowhead_loot.sql"
+      },
+      {
+        "date": "2026-10-13",
+        "group": "instances",
+        "name": "2026_10_13_04_world_classic_hall_of_thanes_ai.sql"
+      },
+      {
+        "date": "2026-10-13",
+        "group": "npcs",
+        "name": "2026_10_13_10_world_classic_battleground_manual_spawn_groups.sql"
+      }
+    ],
+    "source": {
+      "bytes": 616386404,
+      "core_revision": "691c2362c77f+",
+      "db_version": "TDB 1210.26091",
+      "dump": "TDB_full_world_forever_2026_10_14.sql",
+      "dumped": "2026-10-14",
+      "sha256": "3357f62451dcdef27123243c83c76a1a2e3251cf730aea01abf2f7f3d776d341"
+    },
+    "uncategorized": {
+      "released": 98,
+      "updates": 9102
+    },
+    "years": [
+      {
+        "released": 0,
+        "updates": 109,
+        "year": "2014"
+      },
+      {
+        "released": 0,
+        "updates": 741,
+        "year": "2015"
+      },
+      {
+        "released": 0,
+        "updates": 566,
+        "year": "2016"
+      },
+      {
+        "released": 0,
+        "updates": 791,
+        "year": "2017"
+      },
+      {
+        "released": 0,
+        "updates": 317,
+        "year": "2018"
+      },
+      {
+        "released": 0,
+        "updates": 228,
+        "year": "2019"
+      },
+      {
+        "released": 0,
+        "updates": 443,
+        "year": "2020"
+      },
+      {
+        "released": 0,
+        "updates": 1818,
+        "year": "2021"
+      },
+      {
+        "released": 0,
+        "updates": 1894,
+        "year": "2022"
+      },
+      {
+        "released": 0,
+        "updates": 662,
+        "year": "2023"
+      },
+      {
+        "released": 0,
+        "updates": 635,
+        "year": "2024"
+      },
+      {
+        "released": 0,
+        "updates": 587,
+        "year": "2025"
+      },
+      {
+        "released": 192,
+        "updates": 881,
+        "year": "2026"
+      }
+    ]
+  }
 }

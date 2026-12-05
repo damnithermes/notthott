@@ -320,5 +320,10 @@
     "every sentence on the page is a template over these counts; no model wrote one",
     "no build appears without a source.json, and no date comes from the clock"
   ],
-  "prehistory": []
+  "prehistory": [],
+  "server": {
+    "available": false,
+    "kind": "server-log",
+    "note": "no server update log is committed; the page says so rather than drawing an empty one"
+  }
 }

@@ -75,6 +75,41 @@ NAME_COLUMN = "Display_lang"
 BUILD_RE = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
+# The server layer: the world dump's own `updates` table, which is the list of
+# SQL updates the server applied, each file named with the date it shipped.
+# The order is the rule: a name is put in the first group whose keyword it
+# carries, so `ruins_of_lordaeron_loot` is loot, not an instance. A name with
+# none of these subjects is counted as uncategorized rather than guessed at.
+SERVER_GROUPS = (
+    ("baseline", "server baseline updates", ("baseline", "vanilla_reset")),
+    ("vendors", "vendor updates", ("vendor", "shop")),
+    ("loot", "loot updates", ("loot", "pickpocket", "skinning", "prospect",
+                              "disenchant", "fishing", "milling")),
+    ("quests", "quest updates", ("quest",)),
+    ("spells", "spell and talent updates",
+     ("spell", "talent", "racials", "warrior", "paladin", "hunter", "rogue",
+      "priest", "death_knight", "shaman", "mage", "warlock", "monk", "druid",
+      "demonhunter", "evoker", "seal", "immolate", "totem", "consecration",
+      "tame_beast", "pet_levelstats", "pet_training")),
+    ("npcs", "NPC and spawn updates",
+     ("creature", "npc", "spawn", "formation", "smartai", "gossip",
+      "guard_poi", "patrol")),
+    ("instances", "instance and battleground updates",
+     ("instance", "dungeon", "battleground", "graveyard", "portal", "transport",
+      "ruins_of_lordaeron", "hall_of_thanes", "skyborne")),
+    ("items", "item and shop updates", ("item", "gear", "suffix", "boost")),
+    ("locale", "localization updates",
+     ("locale", "enus", "esmx", "ptbr", "frfr", "dede", "eses", "itit",
+      "ruru", "kokr", "zhtw", "zhcn")),
+)
+SERVER_RECENT = 12
+UPDATE_DATE_RE = re.compile(r"^(\d{4})_(\d{2})_(\d{2})_")
+UPDATE_ROW_RE = re.compile(
+    r"\('((?:[^'\\]|\\.)*)','(?:[^'\\]|\\.)*','(ARCHIVED|RELEASED)',"
+    r"'[0-9 :\-]+',\d+\)")
+VERSION_ROW_RE = re.compile(r"\('([^']*)','([^']*)','([^']*)',\d+\)")
+DUMP_COMPLETED_RE = re.compile(r"-- Dump completed on (\d{4}-\d{2}-\d{2})")
+
 
 class Refusal(Exception):
     """A named stop: bad input is refused, never worked around."""
@@ -377,15 +412,159 @@ def hotfix_nodes(hotfix_dir=HOTFIX_DIR):
     return {"snapshots": len(nodes), "nodes": nodes, "note": note}
 
 
+def _update_date(name):
+    """`2026_10_11_06_world_vendors.sql` -> `2026-10-11`; None when undated."""
+    match = UPDATE_DATE_RE.match(str(name))
+    if not match:
+        return None
+    year, month, day = (int(part) for part in match.groups())
+    return f"{year:04d}-{month:02d}-{day:02d}"
+
+
+def _server_group(name):
+    """The first group whose keyword the update's file name carries, or None."""
+    lower = str(name).lower()
+    for key, _label, words in SERVER_GROUPS:
+        if any(word in lower for word in words):
+            return key
+    return None
+
+
+def server_log(dump_path):
+    """The world dump's dated `updates` log, as counts, not prose.
+
+    The table is the server's own record of every SQL update it applied, and
+    its rows are named `YYYY_MM_DD_NN_world_<subject>.sql`, so the date and the
+    subject are facts in the name. The `timestamp` column is when the dump's
+    importer ran the file, not when the update shipped, so it is deliberately
+    not used as a date.
+    """
+    path = Path(dump_path)
+    try:
+        size = path.stat().st_size
+    except FileNotFoundError:
+        raise _refuse("missing_dump", f"{path.name} is missing")
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        while (chunk := handle.read(1 << 20)):
+            digest.update(chunk)
+
+    updates = []
+    version = None
+    dumped = None
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            if line.startswith("INSERT INTO `updates` VALUES "):
+                body = line.strip()[len("INSERT INTO `updates` VALUES "):].rstrip(";")
+                rows = UPDATE_ROW_RE.findall(body)
+                if not rows:
+                    raise _refuse("bad_dump", "an updates INSERT names no row")
+                if body.count("),(") + 1 != len(rows):
+                    raise _refuse("bad_dump", "an updates INSERT is malformed")
+                updates.extend(rows)
+            elif version is None and line.startswith("INSERT INTO `version` VALUES "):
+                match = VERSION_ROW_RE.search(line)
+                if match:
+                    version = match.groups()
+            elif dumped is None and line.startswith("-- Dump completed on "):
+                match = DUMP_COMPLETED_RE.search(line)
+                if match:
+                    dumped = match.group(1)
+    if not updates:
+        raise _refuse("bad_dump", "the dump carries no updates table rows")
+    if version is None:
+        raise _refuse("bad_dump", "the dump carries no version row")
+    for name, _state in updates:
+        if _update_date(name) is None:
+            raise _refuse("bad_dump", f"update {name!r} carries no YYYY_MM_DD date")
+
+    def span(rows):
+        dates = [date for date in (_update_date(name) for name, _state in rows)
+                 if date is not None]
+        return [min(dates), max(dates)] if dates else [None, None]
+
+    released = [row for row in updates if row[1] == "RELEASED"]
+    groups = []
+    for key, label, _words in SERVER_GROUPS:
+        rows = [row for row in updates if _server_group(row[0]) == key]
+        of_kind = [row for row in rows if row[1] == "RELEASED"]
+        groups.append({
+            "key": key,
+            "label": label,
+            "updates": len(rows),
+            "released": len(of_kind),
+            "first": span(rows)[0],
+            "last": span(rows)[1],
+        })
+    other = [row for row in updates if _server_group(row[0]) is None]
+    other_released = [row for row in other if row[1] == "RELEASED"]
+
+    years = {}
+    for name, state in updates:
+        year = str(_update_date(name))[:4]
+        row = years.setdefault(year, {"year": year, "updates": 0, "released": 0})
+        row["updates"] += 1
+        if state == "RELEASED":
+            row["released"] += 1
+
+    days = {}
+    for name, _state in released:
+        date = _update_date(name)
+        key = _server_group(name) or "other"
+        bucket = days.setdefault(date, {"date": date, "released": 0, "groups": {}})
+        bucket["released"] += 1
+        bucket["groups"][key] = bucket["groups"].get(key, 0) + 1
+
+    ordered = sorted(released, key=lambda row: (_update_date(row[0]), row[0]))
+    recent = [{"date": _update_date(name), "name": name,
+               "group": _server_group(name) or "other"}
+              for name, _state in ordered[-SERVER_RECENT:]]
+
+    return {
+        "kind": "server-log",
+        "available": True,
+        "source": {
+            "dump": path.name,
+            "bytes": size,
+            "sha256": digest.hexdigest(),
+            "dumped": dumped,
+            "db_version": version[2] or None,
+            "core_revision": version[1] or None,
+        },
+        "counts": {"updates": len(updates), "released": len(released),
+                   "archived": len(updates) - len(released)},
+        "range": {"updates": span(updates), "released": span(released)},
+        "years": sorted(years.values(), key=lambda row: row["year"]),
+        "groups": groups,
+        "uncategorized": {"updates": len(other), "released": len(other_released)},
+        "days": sorted(days.values(), key=lambda row: row["date"]),
+        "recent": recent,
+        "notes": [
+            "the date is the update file's own name (YYYY_MM_DD); the dump's "
+            "timestamp column is when it loaded the file, not when the update shipped",
+            "released = applied by the server's updater after the base dump; "
+            "archived = folded into the base dump",
+            "the subject is read from the update's file name with a fixed keyword "
+            "list; a name that carries none is counted as uncategorized, not guessed",
+            "one dump is held, so this is a dated log of applied updates, not a "
+            "row-level diff between two dumps",
+        ],
+    }
+
+
 def assemble(ledger_dir=LEDGER_DIR, prehistory=PREHISTORY, hotfix_dir=HOTFIX_DIR,
              builds=None):
-    """The document: builds in version order, prehistory, hotfixes.
+    """The document: builds in version order, prehistory, hotfixes, server log.
 
     This is a pure function of committed files, so the gate can rebuild it and
-    compare bytes without holding the exports.
+    compare bytes without holding the exports. The server log is its own
+    committed artifact (`data/timeline/server.json`); it is embedded whole so a
+    reader of the document does not need a second file or the 600 MB dump.
     """
     ledgers = []
     for path in sorted(Path(ledger_dir).glob("*.json"), key=lambda item: item.stem):
+        if path.name == "server.json":
+            continue
         ledger = read_json(path, "bad_ledger")
         if ledger.get("kind") != "ledger":
             raise _refuse("bad_ledger", f"{path.name} is not a ledger")
@@ -403,11 +582,25 @@ def assemble(ledger_dir=LEDGER_DIR, prehistory=PREHISTORY, hotfix_dir=HOTFIX_DIR
         nodes = document.get("nodes") or []
         nodes = sorted(nodes, key=lambda node: (node.get("date") or "", str(node.get("id"))))
 
+    server_path = Path(ledger_dir) / "server.json"
+    if server_path.is_file():
+        server = read_json(server_path, "bad_server")
+        if not isinstance(server, dict) or server.get("kind") != "server-log":
+            raise _refuse("bad_server", "server.json is not a server log")
+    else:
+        server = {
+            "kind": "server-log",
+            "available": False,
+            "note": ("no server update log is committed; the page says so "
+                     "rather than drawing an empty one"),
+        }
+
     return {
         "kind": "timeline",
         "builds": ledgers,
         "prehistory": nodes,
         "hotfixes": hotfix_nodes(hotfix_dir),
+        "server": server,
         "notes": [
             "every sentence on the page is a template over these counts; no "
             "model wrote one",
@@ -456,12 +649,14 @@ def build_all(tables_root=TABLES_ROOT, data_dir=DATA_DIR, only=None):
     return written
 
 
-def check(tables_root=TABLES_ROOT, data_dir=DATA_DIR):
+def check(tables_root=TABLES_ROOT, data_dir=DATA_DIR, dump_path=None):
     """Rebuild in a temp dir and compare bytes; then re-assemble the document.
 
     Two checks, two claims: the exports rebuild the committed ledgers, and
     the committed ledgers assemble to the committed document. The second holds
-    in a checkout, which is what makes it a gate.
+    in a checkout, which is what makes it a gate. When a dump is named, the
+    server log is rebuilt from it too; otherwise only its shape is checked,
+    because CI does not hold the 600 MB dump.
 
     The temp rebuild writes ledgers only. Assembling a document in the temp dir
     would read that dir's missing prehistory and compare a blank spine against
@@ -480,6 +675,28 @@ def check(tables_root=TABLES_ROOT, data_dir=DATA_DIR):
                     problems.append(f"{relative}: built here, not committed")
                 elif committed.read_bytes() != path.read_bytes():
                     problems.append(f"{relative}: rebuilt bytes differ from the committed file")
+    server_path = data_dir / "timeline" / "server.json"
+    if server_path.is_file():
+        try:
+            server = read_json(server_path, "bad_server")
+        except Refusal as refusal:
+            problems.append(f"data/timeline/server.json: {refusal.code} ({refusal.detail})")
+            server = None
+        if server is not None:
+            if not isinstance(server, dict) or server.get("kind") != "server-log":
+                problems.append("data/timeline/server.json: not a server log")
+            else:
+                digest = (server.get("source") or {}).get("sha256")
+                if not re.fullmatch(r"[0-9a-f]{64}", str(digest)):
+                    problems.append("data/timeline/server.json: source carries no sha256")
+        if dump_path is not None:
+            with tempfile.TemporaryDirectory(prefix="timeline-server-") as stage:
+                rebuilt = Path(stage) / "server.json"
+                rebuilt.write_bytes(dump(server_log(dump_path)))
+                if rebuilt.read_bytes() != server_path.read_bytes():
+                    problems.append("data/timeline/server.json: rebuild differs from the committed file")
+    elif dump_path is not None:
+        problems.append("data/timeline/server.json: not committed")
     with tempfile.TemporaryDirectory(prefix="timeline-doc-") as tmp:
         document = assemble(data_dir / "timeline", data_dir / "prehistory.json")
         rebuilt = Path(tmp) / "timeline.json"
@@ -497,6 +714,8 @@ def main(argv=None):
         description="build per-build ledgers and the timeline document, from exports only")
     parser.add_argument("--build", help="build a ledger for one export, e.g. 1.60.1.71139")
     parser.add_argument("--all", action="store_true", help="rebuild every cached build")
+    parser.add_argument("--server", metavar="DUMP",
+                        help="build the server log from the world dump's dated updates table")
     parser.add_argument("--document", action="store_true", help="reassemble timeline.json only")
     parser.add_argument("--check", action="store_true", help="rebuild in a temp dir, compare bytes")
     parser.add_argument("--diff-from", help="diff against this build instead of the one before it")
@@ -506,7 +725,7 @@ def main(argv=None):
 
     try:
         if args.check:
-            problems = check(Path(args.tables_root), Path(args.data))
+            problems = check(Path(args.tables_root), Path(args.data), args.server)
             if problems:
                 print("FAIL — the committed bytes are not the rebuild")
                 for problem in problems:
@@ -527,8 +746,14 @@ def main(argv=None):
             paths.append(write(Path(args.data) / "timeline.json",
                                assemble(Path(args.data) / "timeline",
                                         Path(args.data) / "prehistory.json")))
+        elif args.server:
+            paths = [write(Path(args.data) / "timeline" / "server.json",
+                           server_log(args.server))]
+            paths.append(write(Path(args.data) / "timeline.json",
+                               assemble(Path(args.data) / "timeline",
+                                        Path(args.data) / "prehistory.json")))
         else:
-            parser.error("one of --build, --all, --document or --check is required")
+            parser.error("one of --build, --all, --server, --document or --check is required")
     except Refusal as refusal:
         print(f"REFUSED {refusal.code}: {refusal.detail}", file=sys.stderr)
         return 3

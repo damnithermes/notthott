@@ -499,6 +499,56 @@ section.credits h2 {
   font-size: 12px;
 }
 
+/* The player-facing layer: the diff grouped by what a player would notice,
+   then the server's own dated update log. Both are counts in a fixed
+   vocabulary, so the type is plain and the numbers carry the page. */
+
+.timeline__patch {
+  margin: 8px 0 10px;
+  max-width: 680px;
+}
+
+.timeline__patch-list {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+.timeline__patch-list li {
+  margin: 3px 0;
+}
+
+.timeline__server {
+  margin: 18px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.timeline__server h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: var(--gold);
+}
+
+.timeline__server-list {
+  margin: 2px 0 6px;
+  padding-left: 18px;
+  font-size: 11.5px;
+}
+
+.timeline__server-date {
+  color: var(--muted);
+}
+
+.timeline__server-group {
+  color: var(--gold);
+}
+
+.timeline__server-name {
+  font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  word-break: break-all;
+}
+
 .timeline__empty {
   padding: 14px 0;
   color: var(--muted);
