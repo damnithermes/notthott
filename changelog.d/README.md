@@ -35,6 +35,19 @@ python3 testing/changelog.py --self-test
 python3 testing/changelog.py --check
 ```
 
+A branch that predates the convention still appends to `CHANGELOG.md`. Move its
+own entry out with one command, run on that branch and committed there:
+
+```bash
+python3 testing/changelog.py --extract --name <card>-<slug>.md
+```
+
+It reads the entries this branch added under `## [Unreleased]` relative to its
+merge base with `origin/main`, writes them to `changelog.d/`, and restores
+`CHANGELOG.md` to that base so the branch merges with no conflict. It works on
+one branch at a time, refuses when the branch added nothing, and refuses a
+heading outside the set rather than guessing where the entry belongs.
+
 At release, one command folds every fragment into `CHANGELOG.md` under
 `## [Unreleased]` (Keep a Changelog order, filename order within a section) and
 deletes the files it consumed:
