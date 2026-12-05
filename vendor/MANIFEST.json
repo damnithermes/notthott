@@ -9,7 +9,7 @@
       "name": "hermes-addon",
       "label": "addon fork",
       "fork": true,
-      "version": "0.27.0",
+      "version": "0.28.0",
       "licence": "GPL-3.0",
       "upstream": "https://github.com/Piekario/wow-mcp",
       "upstream_base": {
@@ -58,7 +58,7 @@
         },
         {
           "path": "wow-character/router/hermes-addon/HermesAddon/Core.lua",
-          "sha256": "4c376f39de22a5c02040f7b55b42de0e2ec7834a446bb89ea1c07ce2152bc776",
+          "sha256": "cb500ef923744d4c9854718dcdfefb4b0c60de58f17900a9312e6f0f2f545ae5",
           "base_sha256": "b059105e02edb3766ae592d72bfac9536f0c2441f9a74ec148c3531d858405fb"
         },
         {
@@ -72,7 +72,7 @@
         },
         {
           "path": "wow-character/router/hermes-addon/HermesAddon/HermesAddon.toc",
-          "sha256": "47fad934e307fc7e966acc35b23a151fb18c673d111c8670a3d3d396f055bfd4",
+          "sha256": "290a105753e8ba34a893119cbeeba758148a02a2678d724b99c96fbc4545674b",
           "base_sha256": "61e6b61279dffc6733d846ffce15d7a3f3ccef68e99a0f696f9c671c0124cf43",
           "base_path": "WowMcp.toc"
         },
@@ -103,17 +103,17 @@
         },
         {
           "path": "wow-character/router/hermes-addon/HermesAddon/MinimapButton.lua",
-          "sha256": "40789d28452dc8976dd692e582494a74fbf54ca0cfcb165d3e75cf48aa7fd7db",
+          "sha256": "ca4b4224be6167a3ea273c42e707e156e9fb664ce33710ce776096b4470d83e9",
           "base_sha256": "398142a33ee2b4c137d05ae741f764755b5ea176e6531d16e56d4195afab0dd0"
         },
         {
           "path": "wow-character/router/hermes-addon/HermesAddon/Options.lua",
-          "sha256": "8697efebc23aea820d73437434388aea95d686628fadecd7efd1cc9de784eeaf",
+          "sha256": "61e7cb446a723c5301610ed0624b9f324f4f74963e8e8c9aa38ec7c601a40995",
           "base_sha256": "912f522f4e4ce153095d428d250a83b33279691f78d8c2e6c8addf3aa0b34317"
         },
         {
           "path": "wow-character/router/hermes-addon/HermesAddon/Panel.lua",
-          "sha256": "f1fab7f4903f398c52ade218afd4978c204e9e16ef6b114fc15eb4ea64765e00",
+          "sha256": "507442244e53418222a836ca42d6b16fc441b0046354c4cf457d7fd831ed08f4",
           "base_sha256": "da85ea22731d981ef47ed7580cd644ed321a7148a42fd5e447118d899360562e"
         },
         {
@@ -352,6 +352,10 @@
           "path": "wow-character/router/hermes-addon/HermesAddon/TalentGrid.lua",
           "sha256": "d61ee24c7be98d21a0c6a2e2353825cedbc3f42e2ccdcaa400335729054b70b5",
           "base_sha256": "d61ee24c7be98d21a0c6a2e2353825cedbc3f42e2ccdcaa400335729054b70b5"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/Theme.lua",
+          "sha256": "53d4be900bad0b8e4c724a6cd50327b7914cf85c36725b2aef01fecc1d70e220"
         },
         {
           "path": "wow-character/router/hermes-addon/HermesAddon/Timing.lua",
