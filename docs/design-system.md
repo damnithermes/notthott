@@ -91,8 +91,13 @@ count is then read off the two doors, not counted by hand.
 
 *Measured:* 24 shipped capability rows, 23 schema ids, 23 visitor intents (the
 24th row is `/ask` itself — the door names no answer of its own). `audit_manifest`
-returns no problem, so every capability except the door is one menu link on
-`/ask`, and one link to `/ask` from `/search` puts any of them at two clicks.
+returns no problem, so every capability except the door is one menu row on
+`/ask` — a link when the route takes no value from the visitor (`/about`,
+`/timeline`), otherwise the menu's example phrasing (`item 19019`, `what next at
+43`); a phrasing that does not say every slot the route takes is answered with
+the missing field named, never a value invented. One link to `/ask` from
+`/search` puts any of them at two clicks. A menu row for a route with an
+unfilled slot carries no `href` at all.
 
 *The gap this measurement found, which no earlier card had:* `/search` is the
 only page that links to `/ask`. Every other document page — `/item/{id}`,

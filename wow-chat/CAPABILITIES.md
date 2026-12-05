@@ -152,7 +152,15 @@ roadmap.
   `/ask?q=what next at 43` and `/plan/leveling?level=43` are the same bytes from
   the same renderer. A line that matches nothing, fits two intents, or names an
   intent without a slot its route takes is the menu — the missing field and an
-  example that carries it, never a guessed value.
+  example that carries it, never a guessed value. So a menu row is one of two
+  things, and the route decides which: a link when the route takes no value
+  (`/about`, `/timeline`, `/flip-scan`), and the example phrasing when it does
+  (`item 19019`, `what next at 43`). Typing that phrasing fills the slots it
+  names; a route still short of a value — the plan, report and flips rows need
+  the visitor's `character`, `race`, `professions` and `realm` — answers with
+  the missing field named, never a value invented. A row with an unfilled slot
+  renders no link at all: the href would have to carry a value the visitor never
+  gave.
 - `/chat` is a second door, not a second answer, so it has no row of its own:
   it draws `chat-page`, and every turn in that page is one of the documents
   above, produced by the same route function `/ask` re-routes to. The history
