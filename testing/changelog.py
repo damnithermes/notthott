@@ -19,9 +19,17 @@ The headings are Keep a Changelog's, and the assembler emits them in the
 documented order: Added, Changed, Deprecated, Removed, Fixed, Security.
 
     python3 testing/changelog.py --check       # every fragment parses
+    python3 testing/changelog.py --extract     # move THIS branch's CHANGELOG entry into a fragment
     python3 testing/changelog.py --assemble    # print the folded CHANGELOG.md
     python3 testing/changelog.py --write       # fold into CHANGELOG.md, delete the fragments
     python3 testing/changelog.py --self-test
+
+`--extract` is the migration a card runs on its own branch when it predates the
+convention: it reads the entries the branch added under `## [Unreleased]`, writes
+them to `changelog.d/`, and restores `CHANGELOG.md` to the merge base so the
+branch merges with no conflict. It never touches another branch, and it refuses
+rather than guess when the branch added no entry or used a heading outside the
+set.
 
 `--write` is a release act, not a build step: it rewrites the Unreleased block
 and deletes the fragments it consumed, so running it twice does nothing the
@@ -33,6 +41,7 @@ Exit codes: 0 clean, 1 a fragment or the assembled file is malformed, 2 usage.
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 import tempfile
 from collections.abc import Sequence
@@ -264,6 +273,122 @@ def assemble(changelog_text: str, fragments: list[tuple[str, list[tuple[str, lis
     return "\n".join(lines[:start] + out + lines[end:]) + "\n"
 
 
+def split_bullets(lines: list[str]) -> list[str]:
+    """The bullets in a section body, verbatim and in order.
+
+    Prose between bullets is skipped, not refused: the assembled file may carry
+    a paragraph the fragments never do.
+    """
+    bullets: list[str] = []
+    current: list[str] | None = None
+    for line in lines:
+        if line.startswith("- "):
+            if current:
+                bullets.append("\n".join(current).rstrip())
+            current = [line]
+        elif not line.strip():
+            if current:
+                bullets.append("\n".join(current).rstrip())
+                current = None
+        elif line[:1] in (" ", "\t") and current is not None:
+            current.append(line)
+        elif current:
+            bullets.append("\n".join(current).rstrip())
+            current = None
+    if current:
+        bullets.append("\n".join(current).rstrip())
+    return bullets
+
+
+def changelog_entries(text: str) -> dict[str, list[str]]:
+    """`{category: [bullet, ...]}` for the Unreleased block of an assembled file."""
+    lines = text.splitlines()
+    start, end = find_unreleased(lines)
+    _preamble, _order, bodies, _seen = parse_sections(lines[start + 1:end])
+    return {name: split_bullets(body) for name, body in bodies.items()}
+
+
+class Git:
+    """The three git questions `--extract` needs, in one place."""
+
+    def __init__(self, root: Path):
+        self.root = root
+
+    def run(self, args: list[str]) -> subprocess.CompletedProcess:
+        try:
+            return subprocess.run(
+                ["git"] + args, cwd=self.root, capture_output=True, text=True)
+        except FileNotFoundError:
+            return subprocess.CompletedProcess(["git"] + args, 127, "", "git missing")
+
+    def out(self, args: list[str]) -> str:
+        proc = self.run(args)
+        if proc.returncode:
+            raise Problem(
+                "git-failed",
+                f"`git {' '.join(args)}` failed: "
+                f"{(proc.stderr or proc.stdout).strip().splitlines()[0] if (proc.stderr or proc.stdout).strip() else 'no output'}")
+        return proc.stdout
+
+
+def extract(root: Path, name: str | None = None, base: str | None = None,
+            branch: str | None = None) -> tuple[str, list[str]]:
+    """Move this branch's Unreleased entries into a fragment. Returns (file, categories).
+
+    The base is the merge base with `origin/main`, so "what this branch added" is
+    exactly what main does not already have. Restoring `CHANGELOG.md` to that
+    base is what makes the later `update-branch` a clean merge: the file stops
+    being the branch's change at all.
+    """
+    git = Git(root)
+    branch = branch or git.out(["rev-parse", "--abbrev-ref", "HEAD"]).strip() or "HEAD"
+    if base is None:
+        base = git.out(["merge-base", branch, "origin/main"]).strip()
+    if not base:
+        raise Problem("git-failed", "no merge base with origin/main to extract from")
+    head_text = git.out(["show", f"{branch}:{ASSEMBLED}"])
+    base_text = git.out(["show", f"{base}:{ASSEMBLED}"])
+    head, before = changelog_entries(head_text), changelog_entries(base_text)
+    deltas: dict[str, list[str]] = {}
+    for category, items in head.items():
+        added = [bullet for bullet in items if bullet not in before.get(category, [])]
+        if not added:
+            continue
+        if category not in CATEGORIES:
+            raise Problem(
+                "fragment-heading",
+                f"{branch}: {ASSEMBLED} adds an entry under `### {category}`, which "
+                f"is not one of {', '.join(CATEGORIES)}; move it by hand")
+        deltas[category] = added
+    if not deltas:
+        raise Problem(
+            "nothing-to-extract",
+            f"{branch} adds no entry under `## [Unreleased]`; there is nothing to "
+            f"move out of {ASSEMBLED}")
+    if name is None:
+        stem = re.sub(r"[^a-z0-9.-]+", "-", branch.lower()).strip("-") or "head"
+        name = f"{stem}.md"
+    if not NAME.match(name):
+        raise Problem(
+            "fragment-name",
+            f"{name!r} is not `<card>-<slug>.md`; pass --name <card>-<slug>.md")
+    target = root / FRAGMENTS / name
+    if target.exists():
+        raise Problem("fragment-exists", f"{FRAGMENTS}/{name} is already here")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    body = "".join(
+        f"### {category}\n\n" + "\n\n".join(deltas[category]) + "\n\n"
+        for category in CATEGORIES if category in deltas)
+    target.write_text(body, encoding="utf-8")
+    restored = git.run(["checkout", base, "--", ASSEMBLED])
+    if restored.returncode:
+        raise Problem(
+            "git-failed",
+            f"wrote {FRAGMENTS}/{name} but restoring {ASSEMBLED} to "
+            f"{base[:9]} failed: {(restored.stderr or restored.stdout).strip()[:200]}")
+    return name, [category for category in CATEGORIES if category in deltas]
+
+
 def check(root: Path) -> list[str]:
     """Named problems in the fragments and the assembled file; empty is clean."""
     problems: list[str] = []
@@ -384,6 +509,77 @@ def self_test() -> int:
         (root / FRAGMENTS / README).write_text("# fragments\n", encoding="utf-8")
         expect("README is not a fragment", fragment_files(root) == [])
 
+        # 8. --extract moves this branch's entries out of CHANGELOG.md and
+        #    restores the file to the merge base. A real repository, because the
+        #    thing being proved is a git operation.
+        repo = root / "extract-repo"
+        repo.mkdir()
+
+        def git(*args: str) -> str:
+            done = subprocess.run(
+                ["git", "-c", "user.email=t@example.com", "-c", "user.name=t"] + list(args),
+                cwd=repo, capture_output=True, text=True)
+            if done.returncode:
+                raise AssertionError(f"git {' '.join(args)}: {done.stderr}")
+            return done.stdout
+
+        git("init", "-q", "-b", "main")
+        (repo / ASSEMBLED).write_text(heading, encoding="utf-8")
+        git("add", "-A")
+        git("commit", "-qm", "main")
+        base_sha = git("rev-parse", "HEAD").strip()
+        base_bytes = (repo / ASSEMBLED).read_text(encoding="utf-8")
+        git("checkout", "-q", "-b", "site/a-fix")
+        grown = heading.replace(
+            "- **An older entry.** It stays where it is.\n",
+            "- **An older entry.** It stays where it is.\n\n"
+            "- **This branch's fix.** It belongs in a fragment.\n")
+        # A second category inside the same Unreleased block, not after the
+        # released section: an entry under a shipped version is history.
+        grown = grown.replace(
+            "## [0.9.0]",
+            "### Fixed\n\n- **A second entry.** Under its own heading.\n\n## [0.9.0]")
+        (repo / ASSEMBLED).write_text(grown, encoding="utf-8")
+        git("commit", "-qam", "a fix")
+
+        written, categories = extract(repo, name="t_a-fix.md", base=base_sha)
+        expect("extract names the fragment and its categories",
+               written == "t_a-fix.md" and categories == ["Added", "Fixed"],
+               f"{written} {categories}")
+        fragment = (repo / FRAGMENTS / "t_a-fix.md").read_text(encoding="utf-8")
+        expect("extract writes both entries under their headings",
+               "This branch's fix" in fragment and "A second entry" in fragment
+               and fragment.index("### Added") < fragment.index("### Fixed"))
+        expect("extract restores the base bytes",
+               (repo / ASSEMBLED).read_text(encoding="utf-8") == base_bytes)
+        expect("the extracted fragment parses",
+               [c for c, _ in parse_fragment("t_a-fix.md", fragment)] == ["Added", "Fixed"])
+
+        git("add", "-A")
+        git("commit", "-qm", "the fragment, and the restored changelog")
+        try:
+            extract(repo, name="t_a-fix-again.md", base=base_sha)
+        except Problem as exc:
+            expect("a branch with nothing left is refused", exc.code == "nothing-to-extract",
+                   exc.code)
+        else:
+            expect("a branch with nothing left is refused", False, "no Problem raised")
+
+        (repo / ASSEMBLED).write_text(
+            grown.replace(
+                "## [0.9.0]",
+                "### Notes\n\n- **An unknown section.** It cannot be filed.\n\n"
+                "## [0.9.0]"),
+            encoding="utf-8")
+        git("commit", "-qam", "an unknown section")
+        try:
+            extract(repo, name="t_b-unknown.md", base=base_sha)
+        except Problem as exc:
+            expect("an unknown category is refused, not filed",
+                   exc.code == "fragment-heading", exc.code)
+        else:
+            expect("an unknown category is refused, not filed", False, "no Problem raised")
+
     if failures:
         print(f"FAIL - {failures} self-test failure(s)")
         return 1
@@ -408,6 +604,20 @@ def main(argv: list[str]) -> int:
         count = len(fragment_files(root))
         print(f"PASS - {count} fragment(s) parse and {ASSEMBLED} has an "
               f"Unreleased section")
+        return 0
+    if "--extract" in argv:
+        def value(flag):
+            return argv[argv.index(flag) + 1] if flag in argv and argv.index(flag) + 1 < len(argv) else None
+
+        try:
+            name, categories = extract(
+                root, name=value("--name"), base=value("--base"),
+                branch=value("--branch"))
+        except Problem as exc:
+            print(f"FAIL - [{exc.code}] {exc.detail}", file=sys.stderr)
+            return 1
+        print(f"extracted {len(categories)} section(s) into {FRAGMENTS}/{name} "
+              f"({', '.join(categories)}); restored {ASSEMBLED} to the base")
         return 0
     if "--assemble" in argv or "--write" in argv:
         try:
