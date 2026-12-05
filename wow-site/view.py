@@ -18,6 +18,7 @@ import re
 import tomllib
 from urllib.parse import quote
 
+import absence
 import character as character_state
 import credits
 import clientdata
@@ -41,14 +42,8 @@ PRECEDENCE_URL = f"{SOURCE_URL}/blob/main/{PRECEDENCE_DOC}"
 # leading-slash constant as an absolute path outside the checkout, and it is
 # right to — from the source alone it cannot tell a route from a file.
 
-# The phrase for an item fact the row does not carry. A missing subclass is a
-# missing *type*; printing the row's class there tells the reader a value that
-# belongs to another field. Two render sites print this phrase (the tooltip's
-# type line and the page's subhead), so it is defined once. `t_d776d2cf`'s
-# absence registry will own the phrase; when it lands this becomes
-# `absence.TYPE_UNRECORDED` and both call sites move with it. `t_c25d54d4`
-# names the same words for a drop row's Type cell — the phrase must not diverge.
-TYPE_UNRECORDED = "type not recorded"
+# The phrase for an item fact the row does not carry lives in `absence.py`, so
+# the drop Type cell, the quest Effect and this item's type slot cannot drift.
 
 # The page's word for each searchable kind, in the fixed order a mixed result
 # groups them. `search.KINDS` is the machine name; this is what the visitor
@@ -696,7 +691,11 @@ def _source_rows(kind, entries):
                 _cell(entry.get("name") or "(name unresolved)"),
                 _cell(level_range(entry.get("min_level"),
                                   entry.get("max_level"))),
-                _cell(entry.get("zone")), _cell(entry.get("extra")),
+                _cell(entry.get("zone")),
+                # Type is a fact about the drop row, so an unrecorded one is
+                # named. The vendor's title and the container's detail below are
+                # extra detail and keep their blank cells instead.
+                _cell(absence.named(entry.get("extra"), absence.TYPE_UNRECORDED)),
                 _cell(percent(entry.get("chance"))),
             ])
         elif kind == "vendor":
@@ -730,10 +729,20 @@ def _stat_lines(item):
 
 
 def _damage(item):
-    if not item.get("min_damage") and not item.get("max_damage"):
+    """The card's damage line: a range only when both ends were recorded.
+
+    The client writes 0 for a minimum it never recorded, so `min_damage or 0`
+    printed "0 - 1 Damage" on 49 items — a claim about a low end the row does
+    not carry (t_c25d54d4). One recorded end is one value, not a range.
+    """
+    low = item.get("min_damage")
+    high = item.get("max_damage")
+    if not low and not high:
         return ""
-    low = item.get("min_damage") or 0
-    high = item.get("max_damage") or low
+    if not high:
+        return absence.DAMAGE_MAX_UNRECORDED
+    if not low:
+        return f"{high} Damage"
     return f"{low} - {high} Damage"
 
 
@@ -752,7 +761,7 @@ def _item_meta(item):
         # blank subclass is a missing type, not a licence to print the class
         # (which is a different field, and stays one).
         part for part in (item.get("slot"),
-                          item.get("subclass") or TYPE_UNRECORDED)
+                          item.get("subclass") or absence.TYPE_UNRECORDED)
         if part
     )
     if second:
@@ -1122,7 +1131,7 @@ def item_page(document):
                     quality_name(item.get("quality"), item.get("quality_name")),
                     # The same type slot as the card's, so it names the same
                     # absence rather than lending the subhead the class.
-                    item.get("subclass") or TYPE_UNRECORDED,
+                    item.get("subclass") or absence.TYPE_UNRECORDED,
                 ) if part
             ),
         },
@@ -1478,7 +1487,10 @@ def quest_page(document):
             "columns": ["Reward", "Effect"],
             "rows": [[_cell(row.get("name") or "", href=f"/item/{row['item_id']}",
                             item_id=row["item_id"]),
-                      _cell(row.get("effect") or "")] for row in rewards],
+                      # The CLI already says "no effect recorded"
+                      # (quest.py), and one phrase serves both callers.
+                      _cell(absence.named(row.get("effect"),
+                                          absence.EFFECT_UNRECORDED))] for row in rewards],
         })
     blocks.extend(_quest_gains(document))
     requirements = document.get("requirements") or {}

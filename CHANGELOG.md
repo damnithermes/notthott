@@ -42,17 +42,34 @@ that made this tree public at all.
 
 ### Fixed
 
+- **Three fact cells stopped stating a falsehood.** A drop's damage line printed
+  `0 - 1 Damage` on 49 items: the client writes 0 for a minimum it never
+  recorded, and `min_damage or 0` turned that absence into a claim about the low
+  end. The card now prints `1 Damage` when only the max was recorded, names the
+  missing end when only the minimum was, and draws no damage line when neither
+  was. A drop's Type and a quest reward's Effect were empty `<td>`s; they read
+  `type not recorded` and `no effect recorded` now, the second being the phrase
+  `quest.py` already printed — one constant, two callers, in the new
+  `wow-site/absence.py`. Optional detail keeps its blank cell: a vendor with no
+  title line is still a vendor. `testing/site_gates.py` gains
+  `absence-contract`, which renders the damage shape (item 1259), the drop Type
+  (item 45) and the reward Effect (quest 5501, and fixture quest 868 for the CLI
+  comparison), requires no `0 - ` range and no empty fact cell, and proves a
+  deliberately blank detail cell stays blank; three canaries plant each parent
+  expression in turn. Found by the empty-value audit (`t_a555de4e`), built as
+  `t_c25d54d4`.
+
 - **A WoW Token's tooltip no longer calls its class a type.** Two named rows
   (122270 and 122284) carry a blank `subclass`, and `item.get("subclass") or
   item.get("item_class")` printed the class in the type slot: `Non-equippable ·
   WoW Token` on the card and `Common · WoW Token` in the page subhead, telling
   the reader a value that belongs to a different field. Both slots now say
-  `type not recorded`, from one constant that will move into the absence
-  registry (`t_d776d2cf`), and the row keeps its `item_class`.
-  `testing/site_gates.py` gains `type-not-recorded`: it renders item 122270
-  (inserted field for field, since the fixture carries no token), requires the
-  phrase in the tooltip and the subhead with the class text in neither, and
-  requires the golden item's recorded subclass to still print. `t_9d0062f4`.
+  `type not recorded` from the absence registry, and the row keeps its
+  `item_class`. `testing/site_gates.py` gains `type-not-recorded`: it renders
+  item 122270 (inserted field for field, since the fixture carries no token),
+  requires the phrase in the tooltip and the subhead with the class text in
+  neither, and requires the golden item's recorded subclass to still print.
+  `t_9d0062f4`.
 
 - **Legendary items are legendary again, not epic.** `theme-2006.css` aliased
   `--legendary` to `--epic`'s `#8f2bd6`, and `tooltip.css` painted epic and
