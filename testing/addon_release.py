@@ -135,6 +135,28 @@ def check_install_id(addon_dir: Path):
     return [f"install id: {detail}"]
 
 
+def check_spawn_pins(root: Path, addon_dir: Path):
+    """Run the spawn pin layer against a stubbed client.
+
+    The pins are placed by client geometry no offline check can see, so this is
+    the only place the shipped SpawnData.lua and SpawnPins.lua are executed: it
+    proves a point lands on the map it was recorded on, follows the map to its
+    ancestors, and that a creature with no recorded spawn draws nothing.
+    """
+    runner = lua_runner()
+    if runner is None:
+        print("spawn pins: skipped (no Lua interpreter on PATH)", file=sys.stderr)
+        return []
+    script = root / "testing" / "addon_spawn_pins.lua"
+    proc = subprocess.run([runner, str(script), str(addon_dir)],
+                          capture_output=True, text=True, timeout=300)
+    if proc.returncode == 0:
+        return []
+    failed = [line for line in proc.stdout.splitlines() if line.startswith("FAIL")]
+    detail = "; ".join(failed) or ((proc.stderr or proc.stdout).strip().splitlines() or [""])[-1]
+    return [f"spawn pins: {detail}"]
+
+
 def check_lua_syntax(addon_dir: Path, files, require=True):
     """Parse every TOC-listed .lua with a real Lua compiler.
 

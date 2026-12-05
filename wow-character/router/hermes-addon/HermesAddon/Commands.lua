@@ -18,6 +18,8 @@ local HELP = {
     "/notthott note <text> - note for the assistant in the dump (e.g. what you plan today); bare /notthott note removes it",
     "/notthott quest <id or name> - where a quest starts and ends, from the Questie database you have installed; the answer also goes into the dump."
         .. " With TomTom installed, click a coordinate to set a waypoint",
+    "/notthott map <creature id> - that creature's recorded spawn points as pins on the world map; open another map and they follow it."
+        .. " Bare /notthott map clears them",
     "/notthott off <section> - stop collecting this section; bare /notthott off lists disabled sections and all section names",
     "/notthott on <section> - collect the section again",
     "/notthott minimap on|off - minimap button (left click: panel; on by default)",
@@ -128,6 +130,29 @@ local function lookUpQuest(rest)
     for _, line in ipairs(lines) do chat(line) end
     if coordinates then ns.Waypoints.suggestTomTom() end
     Panel.refresh()
+end
+
+local function lookUpSpawns(rest)
+    local text = (rest or ""):match("^%s*(.-)%s*$")
+    if text == "" or text:lower() == "off" then
+        ns.SpawnPins.hide()
+        chat("Spawn pins cleared.")
+        return
+    end
+    local id = tonumber(text)
+    if not id or id < 1 then
+        chat("Usage: /notthott map <creature ID> - draw that creature's recorded spawn points on the world map")
+        chat("Bare /notthott map clears them.")
+        return
+    end
+    local ok, mapID, drawn, total = ns.SpawnPins.show(id)
+    if not ok then
+        chat(("Creature %d has no recorded spawn: the world dump holds no spawn point for it, so there is no pin to draw."):format(id))
+        return
+    end
+    local zone = ns.SpawnPins.zoneText(id)
+    local where = zone and (" (" .. zone .. ")") or ""
+    chat(("Creature %d%s: %d recorded spawn points, %d pin(s) on map %d. Open another map and they follow it."):format(id, where, total, drawn, mapID))
 end
 
 local function listSections()
@@ -255,6 +280,7 @@ local COMMANDS = {
     autosave = setAutoSave,
     note = setNote,
     quest = lookUpQuest,
+    map = lookUpSpawns,
     off = disableSection,
     on = enableSection,
     status = showStatus,
