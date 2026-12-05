@@ -154,6 +154,18 @@ jobs:
         run: |
           python testing/card_contract.py --self-test
 
+      # Merging: `gh pr merge` does not read CI and this repository's plan cannot
+      # require checks (branch protection and rulesets both answer 403), so a
+      # worker that merges a red head is discovered afterwards, from the run log.
+      # The script is the check that was missing. Its canaries drive the real
+      # decision through a fake `gh`: a red, pending, skipped or cancelled check,
+      # an UNSTABLE or UNKNOWN merge state, a duplicate head, a head already in
+      # origin/main, the same patch as a merged PR, and a head that moved after
+      # the read must each refuse and name what they saw; a green head must
+      # merge and print the evidence line the card contract asks for.
+      - name: "Merging: prove a green head, then merge"
+        run: python testing/merge_pr.py --self-test
+
       # The stress suite replays a pinned snapshot and a pinned recipe index
       # through the real report CLI: two runs must be byte-identical, every
       # refusal must exit 3 with a named code and no traceback, the document's

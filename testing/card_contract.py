@@ -20,6 +20,12 @@ Two findings are hard failures, because they cost a tree rather than a ticket:
   the later card is what gets re-scoped. The one exception is `SHARED_APPEND_ONLY`
   below: a ledger every card appends to is not a shared lane.
 
+A third is a claim rather than a collision: **a live card that says it merged
+without quoting the `testing/merge_pr.py` evidence line**. `AGENTS.md` makes that
+script the only merge path, so the line is how the merge is checked; a card that
+skips it is asking a reviewer to take the merge on trust. Completed cards are
+history and are not re-audited — review is where the check has teeth.
+
 A card created before `TEMPLATE_CUTOFF` is reported as a warning: the rules
 arrived after those cards did. A card created after it is a failure, because
 nothing else stands between a one-line idea and a worker building a second
@@ -34,6 +40,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -61,6 +68,19 @@ TEMPLATE_CUTOFF = 1796409360
 # rule is written down where contributors read it, declaring it is a genuine
 # collision.
 SHARED_APPEND_ONLY = frozenset({"CHANGELOG.md"})
+
+# A card that claims a merge has to quote the evidence `testing/merge_pr.py`
+# printed. `AGENTS.md` makes that script the only merge path because `gh pr
+# merge` does not read CI and this repository's plan cannot require checks, so
+# a card saying "merged as #170" without the line is a merge nobody can point
+# at a green head for. The claim form is the one workers already write
+# ("squash-merged as #168"); a mention of history ("#161 merged with a failing
+# check") is prose, not a claim, and does not match.
+MERGE_CLAIM = re.compile(r"(?i)\bmerg\w*\s+(?:as|in|via)\s+(?:pr\s*)?#\d+")
+MERGE_EVIDENCE = re.compile(
+    r"merge_pr:\s*pr=#\d+\s+head=[0-9a-f]{7,40}\s+merge=[0-9a-f]{7,40}\s+checks=\S.*"
+)
+EVIDENCE_PREFIX = "merge_pr:"
 
 
 def parse_body(body: str) -> dict:
@@ -175,6 +195,19 @@ def audit(cards: list[dict], primary: Path | None = None) -> dict:
 
     for card in live:
         cid = card.get("id") or "?"
+        # The merge claim is checked before the template: a card that says it
+        # merged is making the one claim a red `main` can hide behind, template
+        # or no template.
+        text = "\n".join(
+            part for part in (card.get("body"), card.get("summary")) if part
+        )
+        claim = MERGE_CLAIM.search(text)
+        if claim and not MERGE_EVIDENCE.search(text):
+            fail.append({
+                "kind": "merge-without-evidence", "id": cid,
+                "detail": f"{cid} says {claim.group(0)!r} but quotes no "
+                          f"{EVIDENCE_PREFIX} evidence line",
+            })
         fields = parse_body(card.get("body") or "")
         lane = (fields.get("Lane") or "").split("|")[0].split()[0].lower() if fields.get("Lane") else ""
 
@@ -267,7 +300,9 @@ def card_row_by_id(task_id: str) -> list[dict]:
     try:
         con.row_factory = sqlite3.Row
         rows = con.execute(
-            "SELECT id, title, status, body, workspace_kind, workspace_path, created_at "
+            "SELECT id, title, status, body, workspace_kind, workspace_path, created_at, "
+            "(SELECT summary FROM task_runs WHERE task_id = tasks.id "
+            " ORDER BY id DESC LIMIT 1) AS summary "
             "FROM tasks WHERE id = ?", (task_id,),
         ).fetchall()
     finally:
@@ -286,7 +321,9 @@ def board_rows() -> list[dict]:
     try:
         con.row_factory = sqlite3.Row
         rows = con.execute(
-            "SELECT id, title, status, body, workspace_kind, workspace_path, created_at "
+            "SELECT id, title, status, body, workspace_kind, workspace_path, created_at, "
+            "(SELECT summary FROM task_runs WHERE task_id = tasks.id "
+            " ORDER BY id DESC LIMIT 1) AS summary "
             f"FROM tasks WHERE status IN ({placeholders})",
             LIVE_STATUSES,
         ).fetchall()
@@ -487,7 +524,46 @@ def self_test() -> int:
         return 1
     print("ok   canary separate lanes")
 
-    print(f"PASS — {len(cases) + 2} canaries")
+    # A merge claim without the script's evidence line is a claim nobody
+    # checked. The line is what a reviewer quotes; the card form is
+    # "merged as #N", and prose about a past incident is not a claim.
+    def merge_case(summary: str, body: str = GOOD) -> dict:
+        return {"id": "t_merge", "status": "review", "body": body,
+                "summary": summary, "workspace_kind": "scratch",
+                "workspace_path": ""}
+
+    unproven = merge_case("Squash-merged as #170; the pipeline was green.")
+    result = audit([unproven], primary=primary)
+    if not any(f["kind"] == "merge-without-evidence" for f in result["fail"]):
+        print(f"FAIL canary merge claim without evidence: {json.dumps(result)}")
+        return 1
+    print("ok   canary merge claim without evidence")
+
+    evidence = ("Squash-merged as #170. merge_pr: pr=#170 head=" + "a" * 9 +
+                " merge=" + "b" * 9 +
+                " checks=pipeline:SUCCESS,portability (static):SUCCESS")
+    result = audit([merge_case(evidence)], primary=primary)
+    if any(f["kind"] == "merge-without-evidence" for f in result["fail"]):
+        print(f"FAIL canary merge claim with evidence still fired: {json.dumps(result)}")
+        return 1
+    print("ok   canary merge claim with evidence")
+
+    in_body = merge_case("", body=GOOD + "\nMerged as #171 after the run.\n")
+    result = audit([in_body], primary=primary)
+    if not any(f["kind"] == "merge-without-evidence" for f in result["fail"]):
+        print(f"FAIL canary merge claim in a body: {json.dumps(result)}")
+        return 1
+    print("ok   canary merge claim in a body")
+
+    history = merge_case("The #161 head was merged with a failing check, "
+                         "which is why the rule exists.")
+    result = audit([history], primary=primary)
+    if any(f["kind"] == "merge-without-evidence" for f in result["fail"]):
+        print(f"FAIL canary merge history falsely flagged: {json.dumps(result)}")
+        return 1
+    print("ok   canary merge history is not a claim")
+
+    print(f"PASS — {len(cases) + 6} canaries")
     return 0
 
 
