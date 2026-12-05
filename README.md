@@ -128,6 +128,9 @@ because a gate that cannot be shown to fail guards nothing.
   agrees with the open issues.
 - `testing/portability.py` — no literal home paths, no CRLF artifacts, no module
   reaching into a neighbour's `router/`.
+- `testing/serve_gate.py` — the process behind the reverse proxy: TCP_NODELAY, a
+  listen backlog above five, an item page that does not start an interpreter per
+  request, and a log line that names the visitor rather than the proxy.
 - `testing/vendor_gate.py` — every file under `vendor/` is claimed by a manifest
   entry, hashes to its recorded sha256, and names a version, a licence and an
   upstream URL.

@@ -1399,11 +1399,29 @@ class NotthottServer(ThreadingHTTPServer):
     auction: Auction
     quiet: bool
     daemon_threads = True
+    # socketserver's default is a listen backlog of 5: a burst of visitors
+    # queues four and the rest are refused, before a thread is even started.
+    request_queue_size = 128
+
+
+# A reverse proxy in front of this server (nginx, and Nginx Proxy Manager on
+# top of it) is the only thing that talks to it, so the socket peer is always
+# the proxy. The visitor's address only exists in `X-Forwarded-For`, and only
+# that header from a trusted peer may be believed: a request from anywhere else
+# that carries one is naming an address it does not own.
+TRUSTED_PROXIES = [
+    hop.strip() for hop in
+    (os.environ.get("NOTTHOTT_TRUSTED_PROXIES") or "127.0.0.1,::1").split(",")
+    if hop.strip()
+]
 
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "Notthott/0.1"
     protocol_version = "HTTP/1.1"
+    # Headers and body leave in separate small writes; without this, Nagle plus
+    # the client's delayed ACK puts 40 ms on every keep-alive request.
+    disable_nagle_algorithm = True
     # A client that trickles a body is cut off rather than held open; the
     # reader also checks its own deadline between reads.
     timeout = 20
@@ -1411,9 +1429,24 @@ class Handler(BaseHTTPRequestHandler):
     def _config(self) -> NotthottServer:
         return self.server  # type: ignore[return-value]
 
+    def visitor_address(self):
+        """The visitor's address for a log line, never one it merely claimed.
+
+        Behind a reverse proxy the socket peer is the proxy, so the left-most
+        `X-Forwarded-For` hop is the visitor — but only when the peer is a
+        trusted proxy. Any other peer carrying that header is naming an address
+        it does not own, and the log records the peer instead.
+        """
+        peer = self.client_address[0] if self.client_address else "-"
+        if peer not in TRUSTED_PROXIES:
+            return peer
+        forwarded = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        return forwarded or peer
+
     def log_message(self, format, *args):
         if not self._config().quiet:
-            sys.stderr.write("notthott: " + (format % args) + "\n")
+            sys.stderr.write(f"notthott: {self.visitor_address()} "
+                             + (format % args) + "\n")
 
     def _claim(self):
         """The possession digest this browser holds, or "" — never the id."""

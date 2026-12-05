@@ -903,6 +903,18 @@ reputation table (a state-contract change).
 
 ### Fixed
 
+- **Serving, measured: 41 ms of delayed ACK on every response, an interpreter
+  per item page, and a listen backlog of five.** `Handler` now sets
+  `disable_nagle_algorithm` (`/ask` 24 → 3,051 rps on one keep-alive
+  connection, 41 ms → 0.3 ms p50), `clientdata` keeps the client-table answer
+  per `(item id, 900 s build window)` and hands out a copy (`/item/868`
+  535 ms → 3.5 ms warm), `NotthottServer.request_queue_size` is 128, and
+  `visitor_address()` logs the left-most `X-Forwarded-For` hop only from a
+  trusted proxy (`NOTTHOTT_TRUSTED_PROXIES`, default loopback) — behind Nginx
+  Proxy Manager the socket peer is the proxy, not the visitor. The cold-id cost
+  (500 ms, one export load per unseen item) is unchanged and has its own card.
+  `testing/serve_gate.py` holds all five, with a planted defect each; the
+  measured table and the proxy directives are in `docs/serving.md`.
 - **`vendor_gate` counts the files git carries, not every file on disk.** The
   gate walked the scope roots on the filesystem, so a developer machine with the
   addon's gitignored `dist/*.zip` release archive failed a check CI passed on the

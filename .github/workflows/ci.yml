@@ -120,6 +120,15 @@ jobs:
           python testing/vendor_gate.py --self-test
           python testing/vendor_gate.py
 
+      # Serving: the process behind the reverse proxy keeps its own promises.
+      # TCP_NODELAY (a 40 ms per-response stall without it), a listen backlog
+      # above five, an item page that does not start an interpreter per request,
+      # and a log line that names the visitor and not the proxy.
+      - name: "Serving: keep-alive, backlog, item cache, visitor address"
+        run: |
+          python testing/serve_gate.py --self-test
+          python testing/serve_gate.py
+
       # Worker lanes: a card declares its lane, base and owned paths, and no two
       # live cards may own the same one. CI cannot see a kanban board, so it runs
       # the canaries: each planted violation (a card pointed at the primary

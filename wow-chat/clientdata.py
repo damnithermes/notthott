@@ -31,10 +31,13 @@ the client cannot prove stays unknown and says so.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import subprocess
 import sys
+import time
+from collections import OrderedDict
 from pathlib import Path
 
 # The checkout that ships wow-chat, reached the way `leveling.py` reaches
@@ -49,6 +52,35 @@ UNKNOWN = "unknown"
 UNAVAILABLE = "unavailable"
 
 TIMEOUT = 15  # seconds; the CLI loads a 19,377-row table and answers in under one
+
+# One interpreter start plus a 19,377-row CSV load is ~500 ms, and an item page
+# asks once per request. The answer depends only on the item id and the client
+# build, so the parent process keeps it: an export only changes on a game patch,
+# and CACHE_TTL is how long a patched build may go unnoticed. The stamp is the
+# window, not a per-entry clock, so the whole table expires together and memory
+# stays bounded by CACHE_MAX ids.
+CACHE_TTL = 900  # seconds
+CACHE_MAX = 4096
+_CACHE: "OrderedDict[tuple[int, int], dict]" = OrderedDict()
+
+
+def cache_stats():
+    """What the cache holds, for a gate and for the log line."""
+    return {"entries": len(_CACHE), "ttl": CACHE_TTL, "max": CACHE_MAX}
+
+
+def cache_clear():
+    _CACHE.clear()
+
+
+def _cache_key(item_id):
+    """The id, the build window, and the tree the CLI will read its tables from.
+
+    `NOTTHOTT_HOME` decides which client export answers, so an answer read from
+    one tree is not an answer about another.
+    """
+    return (int(item_id), int(time.time() // CACHE_TTL),
+            os.environ.get("NOTTHOTT_HOME") or "")
 
 
 def _answer(status, build="", row=None, icon=None, **rest):
@@ -71,6 +103,29 @@ def _dispatch(item_id):
 
 
 def facts(item_id):
+    """The client's answer for one item id, from the cache when it is warm.
+
+    The stored answer is deep-copied out, so a caller that edits the document it
+    was handed cannot poison the next request's answer.
+    """
+    key = _cache_key(item_id)
+    hit = _CACHE.get(key)
+    if hit is not None:
+        _CACHE.move_to_end(key)
+        return copy.deepcopy(hit)
+    answer = _facts_uncached(item_id)
+    # `unavailable` is a fact about this host at this moment — an unreadable
+    # export, a missing mount. Caching it would keep the page broken for the
+    # window after the mount came back, so it is answered again next request.
+    if answer.get("status") != UNAVAILABLE:
+        _CACHE[key] = copy.deepcopy(answer)
+        _CACHE.move_to_end(key)
+        while len(_CACHE) > CACHE_MAX:
+            _CACHE.popitem(last=False)
+    return answer
+
+
+def _facts_uncached(item_id):
     """The client's answer for one item id, as a plain dict.
 
     Every failure mode returns `unavailable` with a reason instead of raising:
