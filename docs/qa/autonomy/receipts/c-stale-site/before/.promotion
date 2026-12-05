@@ -1,0 +1,78 @@
+{
+ "commits": 11,
+ "direction": "forward",
+ "dropped": [],
+ "pin": "a54931d2181941b2b59d414b62537a0c39937b22",
+ "previous": "4c534b506ef3f5e6a07705af345330b62a8c78aa",
+ "promoted_at": "2026-12-05T16:55:08-05:00",
+ "ref": "--tip",
+ "rows": [
+  {
+   "card": "",
+   "pr": 130,
+   "sha": "a54931d2181941b2b59d414b62537a0c39937b22",
+   "title": "feat(census): read the served routes, cells and pin (r3)"
+  },
+  {
+   "card": "t_d786b382",
+   "pr": 127,
+   "sha": "843e2be014923f9a663b40cf5e840d8d6b18350e",
+   "title": "feat(testing): sweep linked worktrees with the rule the adjudicator corrected"
+  },
+  {
+   "card": "",
+   "pr": 125,
+   "sha": "128fb06d531cd5c289b9ee411277f529830938b2",
+   "title": "feat(testing): gate the autonomy loop's iteration chain"
+  },
+  {
+   "card": "t_e687eab6",
+   "pr": 124,
+   "sha": "2247250a75b358f0ad6dd57fac299242874a8ad7",
+   "title": "feat(testing): enrol deterministic fix classes under a permit"
+  },
+  {
+   "card": "",
+   "pr": 122,
+   "sha": "bc17dc3209df45379879e6be944707ecbcb714ca",
+   "title": "fix(site): draw a source table only when its row count earns one"
+  },
+  {
+   "card": "t_a4eb9cd3",
+   "pr": 123,
+   "sha": "26f23548fea15a5158456902779b84247e686df4",
+   "title": "docs(decisions): agy may adjudicate rule-application \u2014 10/12 measured"
+  },
+  {
+   "card": "",
+   "pr": 119,
+   "sha": "d4f818710365edfc02838c64a932c2f10fee15ac",
+   "title": "docs(gate): the ruleset does require the three checks (#7)"
+  },
+  {
+   "card": "t_a4eb9cd3",
+   "pr": 120,
+   "sha": "655c1b2e05479fc9d754480ce8c1ff41b2c6e08c",
+   "title": "fix(torture): never slug an unknown page title into a defect key"
+  },
+  {
+   "card": "t_a4eb9cd3",
+   "pr": 118,
+   "sha": "0cf899583190f5133117092cb1dbe7add6d4f690",
+   "title": "test(torture): key findings by defect so repeats are sightings"
+  },
+  {
+   "card": "t_002bfa93",
+   "pr": 117,
+   "sha": "bb4df1afcf06b0ae530db8e4fc9daf471c8e4fba",
+   "title": "qa(torture): the walking skeleton \u2014 ask the beta the 63 real player questions"
+  },
+  {
+   "card": "t_ec5a385a",
+   "pr": 116,
+   "sha": "3ac47cb72552753ddb0bb7bdb8690dac58cede61",
+   "title": "docs(gate): Douglas in public, Ian once in the handover, and a gate that tells them apart"
+  }
+ ],
+ "source": "the PR record (`gh pr list --state merged`)"
+}
