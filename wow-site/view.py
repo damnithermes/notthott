@@ -21,6 +21,7 @@ from urllib.parse import quote
 import character as character_state
 import credits
 import clientdata
+import receipts
 import renders
 import search
 
@@ -30,6 +31,15 @@ import quest as quest_data
 # licence: §13 wants a visitor to be able to reach the Corresponding Source.
 SOURCE_URL = "https://github.com/damnithermes/notthott"
 SOURCE_TEXT = "Source, issues and suggestions: github.com/damnithermes/notthott"
+# The provenance layer: every block names the tier its numbers came from, the
+# availability chip names where an item can be got, and every footer carries the
+# receipt `receipts.py` projects from CAPABILITIES.md and docs/design-system.md.
+PRECEDENCE_DOC = "docs/data-precedence.md"
+PRECEDENCE_URL = f"{SOURCE_URL}/blob/main/{PRECEDENCE_DOC}"
+# The credits route is a URL path, not a file. It stays a literal in the block
+# it goes into rather than a module constant: `testing/no_model_gate.py` reads a
+# leading-slash constant as an absolute path outside the checkout, and it is
+# right to — from the source alone it cannot tell a route from a file.
 
 # The page's word for each searchable kind, in the fixed order a mixed result
 # groups them. `search.KINDS` is the machine name; this is what the visitor
@@ -75,6 +85,323 @@ def _source_line():
 
 def _footer_block(lines):
     return {"kind": "footer", "lines": list(lines) + [_source_line()]}
+
+
+# ------------------------------------------------------------ provenance
+#
+# A fact on a page says where it came from and how old it is. The view builders
+# tag a block whose numbers come from a tier other than the page's default
+# (`tier`: client / server / read-model / static; `dataset`: the pinned dataset's
+# label), and `_annotate` attaches one descriptor per block plus the footer
+# receipt. Nothing here reads the clock: a stamp is a value the document already
+# carried, and a page with no stamp says exactly that.
+
+# Block kinds that are not a fact about the game: the page title, the footer
+# (which carries the receipt instead), a chat turn (its own nested blocks carry
+# their own chips), the conversation column, and the two navigation widgets
+# (the search box and the kind filter), which show no number to source.
+_CHIPLESS_KINDS = frozenset({"page", "footer", "turn", "chat", "search", "kinds",
+                             "refusal"})
+
+_RECEIPTS = None
+
+
+def _receipts_projection():
+    """The committed receipt projection, read once per process.
+
+    The request path opens no markdown table: `receipts.py` wrote this file from
+    CAPABILITIES.md and docs/design-system.md, and its `--check` is what keeps
+    the two in step.
+    """
+    global _RECEIPTS
+    if _RECEIPTS is None:
+        _RECEIPTS = receipts.load()
+    return _RECEIPTS
+
+
+def _descriptor(label, detail):
+    return {"label": label, "detail": detail, "credits": "/credits",
+            "precedence": PRECEDENCE_URL}
+
+
+def _github(path):
+    return f"{SOURCE_URL}/blob/main/{path}"
+
+
+def _stamp_parts(document):
+    """(read-model stamp, knowledge-base build, client build) the document carries."""
+    header = document.get("header") or {}
+    built = str(document.get("built_at") or header.get("generated_at") or "").strip()
+    build = str(document.get("build") or header.get("build") or "").strip()
+    client_build = str(header.get("client_build") or "").strip()
+    return built, build, client_build
+
+
+def _kb_detail(document):
+    built, build, _client_build = _stamp_parts(document)
+    parts = []
+    if build:
+        parts.append(f"knowledge base build {build}")
+    if built:
+        parts.append(f"read model built {built}")
+    return " · ".join(parts) or "no build or read-model stamp carried"
+
+
+def _client_detail(build):
+    return f"game client build {build}" if build else "game client (build unrecorded)"
+
+
+def _auction_detail(document):
+    freshness = (document.get("as_of")
+                 or (document.get("snapshot") or {}).get("freshness") or {})
+    retrieved = freshness.get("retrieved_at") or ""
+    parts = [f"auction snapshot {retrieved}" if retrieved
+             else "auction snapshot time unrecorded"]
+    age = _age_text(freshness.get("age_seconds"))
+    if age:
+        parts.append(f"{age} old when read")
+    if freshness.get("oldest_source"):
+        parts.append(f"oldest source: {freshness['oldest_source']}")
+    return " · ".join(parts)
+
+
+def _timeline_detail(document):
+    builds = document.get("builds") or []
+    parts = []
+    if builds:
+        latest = builds[-1]
+        build = latest.get("build_id") or ""
+        stamp = latest.get("stamp") or ""
+        if build:
+            parts.append(f"client export build {build}")
+        if stamp:
+            parts.append(f"export fetched {stamp}")
+    server = document.get("server") or {}
+    if server.get("source_line"):
+        parts.append(str(server["source_line"]))
+    return " · ".join(parts) or "export build and fetch stamp unrecorded"
+
+
+def _source_context(schema_id, document):
+    """The descriptors this page's blocks may name, by tier.
+
+    A schema with no data behind it (about, the addon page, a 404) returns no
+    default, and its blocks carry no chip — a source line over prose with no
+    source would be decoration.
+    """
+    built, _build, client_build = _stamp_parts(document)
+    if schema_id == "search-results":
+        return {"default": _descriptor(
+            "Read model",
+            f"read model built {built}" if built
+            else "read-model build stamp unrecorded")}
+    if schema_id in ("item-page", "item-tooltip"):
+        client = document.get("client") or {}
+        datasets = {}
+        for entry in document.get("sources") or []:
+            label = _dataset_label(entry)
+            if label and label not in datasets:
+                datasets[label] = _descriptor(
+                    label,
+                    "pinned dataset · read model built "
+                    + (built or "unrecorded"))
+        return {
+            "default": _descriptor("Knowledge base", _kb_detail(document)),
+            "client": _descriptor(
+                "Game client", _client_detail(str(client.get("build") or ""))),
+            "datasets": datasets,
+        }
+    if schema_id == "quest-page":
+        return {
+            "default": _descriptor("Read model", _kb_detail(document)),
+            "client": _descriptor(
+                "Game client quest cache",
+                _client_detail(client_build)
+                + " · difficulty bands are computed from the quest's client level"),
+        }
+    if schema_id == "npc-page":
+        default = _descriptor("Read model + knowledge base", _kb_detail(document))
+        return {
+            "default": default,
+            "read-model": default,
+            "server": _descriptor(
+                "Server loot table",
+                "the drop and vendor rows are the server's table, copied into "
+                "the knowledge base · read model built " + (built or "unrecorded")),
+        }
+    if schema_id in ("set-page", "spell-page"):
+        return {"default": _descriptor("Knowledge base", _kb_detail(document))}
+    if schema_id in ("leveling-plan", "quest-endpoints"):
+        return {"default": _descriptor(
+            "wow-leveling route model",
+            "read as JSON from the module's own tool; no data stamp is carried "
+            "by this page")}
+    if schema_id == "drafted-guide":
+        return {"default": _descriptor(
+            "Drafted guide folder",
+            "written by wow-leveling's drafter and served read-only; the "
+            "folder's evidence.json is the record")}
+    if schema_id.startswith("wow-auction-"):
+        return {"default": _descriptor("Auction snapshot", _auction_detail(document))}
+    if schema_id == "timeline-page":
+        return {"default": _descriptor(
+            "Client exports and the server dump", _timeline_detail(document))}
+    if schema_id == "character-page":
+        parts = []
+        if document.get("captured_at"):
+            parts.append(f"captured {document['captured_at']}")
+            if document.get("captured_at_et"):
+                parts.append(f"({document['captured_at_et']})")
+        if document.get("imported_at"):
+            parts.append(f"imported {document['imported_at']}")
+        return {"default": _descriptor(
+            "Character state folder",
+            " · ".join(parts) or "capture and import stamps unrecorded")}
+    if schema_id == "about-page":
+        return {"default": _descriptor(
+            "Written page",
+            "prose from wow-site/content/about.toml; the portrait is the cached "
+            "armory render, and no game data is behind the words")}
+    if schema_id == "thanks-page":
+        return {"default": _descriptor(
+            "Credit ledger",
+            "projected from ATTRIBUTION.md at build time; no game data")}
+    if schema_id == "addon-install":
+        return {"default": _descriptor(
+            "Written page",
+            "install steps copied from the addon README; no game data")}
+    if schema_id == "ask-menu":
+        # The menu is navigation, not a fact about the game: its rows are
+        # `ask.INTENTS`, and an answer worth a chip is drawn by the schema it
+        # dispatches to, which carries its own. A source line over a menu would
+        # name a table the menu's rows do not come from.
+        return {}
+    if schema_id == "dump-plan":
+        return {"default": _descriptor(
+            "Your upload",
+            "the file you uploaded, read in memory and dropped; no age is "
+            "recorded because nothing is kept")}
+    return {}
+
+
+def _provenance_for(block, context):
+    tier = block.get("tier")
+    if tier == "dataset":
+        return context.get("datasets", {}).get(block.get("dataset"))
+    if tier and tier in context:
+        return context[tier]
+    # A notice is a statement about the query or the data's absence, not a row
+    # of numbers: it carries a source only when its builder tagged one. An
+    # untagged notice ("nothing here reads that", "no drops recorded") would
+    # otherwise borrow the page default and read as if the refusal had a table
+    # behind it.
+    if block.get("kind") == "notice" and not tier:
+        return None
+    return context.get("default")
+
+
+def _attach_receipt(schema_id, document, blocks, context):
+    """Put the page's receipt in its footer, straight from the projection."""
+    page = _receipts_projection()["pages"].get(schema_id)
+    footer = next((block for block in blocks if block.get("kind") == "footer"), None)
+    if page is None or footer is None:
+        return
+    data = context.get("default")
+    footer["receipt"] = {
+        "scripts": [{"path": path, "href": _github(path)}
+                    for path in page["entry_points"]],
+        "gates": [{"path": path, "href": _github(path)}
+                  for path in page["gates"]],
+        "data": ({"text": data["detail"], "href": PRECEDENCE_URL}
+                 if data else None),
+        "truncated": page.get("entry_points_truncated") or 0,
+    }
+
+
+def _annotate(schema_id, document, blocks):
+    context = _source_context(schema_id, document)
+    if schema_id != "item-tooltip":
+        for block in blocks:
+            if block.get("kind") in _CHIPLESS_KINDS:
+                continue
+            provenance = _provenance_for(block, context)
+            if provenance is not None:
+                block["provenance"] = provenance
+    _attach_receipt(schema_id, document, blocks, context)
+    return blocks
+
+
+# Every source kind the availability chip can name, in the order it names one.
+# A row with `source_id = 0` is the KB's synthesized world-drop aggregate, not a
+# creature or a vendor, so it is counted separately and never as one source.
+_AVAILABILITY_KINDS = ("vendor", "drop", "quest", "crafted", "object", "container")
+
+
+def _plural(count, one, many):
+    return f"{count} {one if count == 1 else many}"
+
+
+def _availability(sources):
+    """The one chip an item card carries: how this item can be got.
+
+    Counts are distinct `source_id`s per kind, never rows: a drop table repeats
+    an NPC once per difficulty in some builds, and "4 sources" must not become
+    "12 sources" because of it. The drop rate is the highest chance the server's
+    table records, worded "up to" because it is that table's number, not a
+    measured sample. A missing row is never "unobtainable": the chip has a
+    "no known source" answer for exactly that reason.
+    """
+    seen, counts = set(), {}
+    best_chance = None
+    aggregate = False
+    for entry in sources or []:
+        kind = entry.get("kind")
+        if kind not in _AVAILABILITY_KINDS:
+            continue
+        source_id = entry.get("source_id")
+        if source_id == 0:
+            aggregate = True
+            continue
+        key = (kind, source_id)
+        if key in seen:
+            continue
+        seen.add(key)
+        counts[kind] = counts.get(kind, 0) + 1
+        chance = entry.get("chance")
+        if kind == "drop" and isinstance(chance, (int, float)):
+            best_chance = chance if best_chance is None else max(best_chance, chance)
+    parts = []
+    if counts.get("vendor"):
+        parts.append("vendor · " + _plural(counts["vendor"], "seller", "sellers"))
+    if counts.get("drop"):
+        count = counts["drop"]
+        rate = percent(best_chance) if best_chance is not None else ""
+        parts.append(
+            f"drops · up to {rate} from " + _plural(count, "NPC", "NPCs")
+            if rate else "drops · " + _plural(count, "NPC", "NPCs"))
+    if counts.get("quest"):
+        if counts.get("vendor") or counts.get("drop"):
+            parts.append("quest reward")
+        else:
+            parts.append("quest only")
+    if counts.get("crafted"):
+        parts.append("crafted")
+    if counts.get("object"):
+        parts.append("found in " + _plural(counts["object"], "object", "objects"))
+    if counts.get("container"):
+        parts.append("found in " + _plural(counts["container"], "container",
+                                           "containers"))
+    if not parts and aggregate:
+        parts.append("world drop · aggregate only, no per-source row")
+    text = " · ".join(parts) or "no known source"
+    if counts.get("drop") or counts.get("vendor"):
+        source = "server loot table"
+    elif parts:
+        source = "knowledge base"
+    else:
+        source = "the knowledge base's item_sources index"
+    return {"text": text, "source": source,
+            "chance": bool(counts.get("drop"))}
 
 
 QUALITY_CLASS = {
@@ -420,7 +747,7 @@ def _item_meta(item):
     return meta
 
 
-def _item_card(item, compact=False, icon=None):
+def _item_card(item, compact=False, icon=None, availability=None):
     stats = _stat_lines(item)
     if compact:
         stats = stats[:TOOLTIP_STAT_LIMIT]
@@ -456,6 +783,12 @@ def _item_card(item, compact=False, icon=None):
     # client lookup, so it must not add an icon element at all.
     if icon is not None:
         card["icon"] = icon
+    # The availability chip is the item card's, not the page's: the question it
+    # answers ("where can I get this?") is asked of the card wherever it is
+    # drawn. It is computed from the source rows by the caller, so a card with
+    # no source list carries no chip rather than an invented "unknown".
+    if availability is not None:
+        card["availability"] = availability
     return card
 
 
@@ -756,6 +1089,7 @@ def _item_provenance(document):
 def item_page(document):
     item = document["item"]
     client = document.get("client")
+    sources = document.get("sources") or []
     blocks = [
         {
             "kind": "page",
@@ -770,11 +1104,13 @@ def item_page(document):
             ),
         },
         _search_block(""),
-        _item_card(item, compact=False, icon=_item_icon(client)),
+        _item_card(item, compact=False, icon=_item_icon(client),
+                   availability=_availability(sources)),
     ]
     if client is not None:
-        blocks.extend(_client_blocks(item, client))
-    sources = document.get("sources") or []
+        for block in _client_blocks(item, client):
+            block["tier"] = "client"
+            blocks.append(block)
     if item.get("source_summary"):
         blocks.append({"kind": "prose", "title": "Where it comes from",
                        "text": item["source_summary"]})
@@ -818,6 +1154,10 @@ def item_page(document):
                           else f"{heading} ({len(group)}) · {label}"),
                 "columns": list(columns),
                 "rows": _source_rows(kind, group),
+                # A pinned-dataset group is its own source; the KB's rows keep
+                # the page default. The label is the section title's own suffix.
+                "tier": "dataset" if label else None,
+                "dataset": label,
             })
             rendered = True
             if label:
@@ -861,7 +1201,9 @@ def item_page(document):
                                 "gap, not evidence about the item.")})
     for label, entry in provenance.items():
         blocks.append({"kind": "notice", "text": _provenance_note(label, entry)})
-    blocks.extend(_same_model_blocks(document.get("models")))
+    for block in _same_model_blocks(document.get("models")):
+        block["tier"] = "client"
+        blocks.append(block)
     blocks.append(_footer(document))
     return blocks
 
@@ -869,8 +1211,11 @@ def item_page(document):
 def item_tooltip(document):
     # The hover card is the item's own fields and makes no claim about
     # sources, so the page's zero-row "unverified" notice has no counterpart
-    # here: a one-line hover card cannot carry the build stamps it names.
-    return [_item_card(document["item"], compact=True)]
+    # here: a one-line hover card cannot carry the build stamps it names. It
+    # still carries the availability chip, because where an item can be got is
+    # the item's own fact and the document already holds the rows.
+    return [_item_card(document["item"], compact=True,
+                       availability=_availability(document.get("sources")))]
 
 
 def _quest_cell(entry, href_kind):
@@ -1053,7 +1398,9 @@ def quest_page(document):
             ),
         },
     ]
-    blocks.extend(_quest_facts(document))
+    for block in _quest_facts(document):
+        block["tier"] = "client"
+        blocks.append(block)
     if detail.get("objective_text"):
         blocks.append({"kind": "prose", "title": "The objective",
                        "text": detail["objective_text"]})
@@ -1070,7 +1417,9 @@ def quest_page(document):
             "A lower-ranking source words this description differently. It is "
             "not drawn, because the client's cache outranks it: \u201c"
             + _quest_text(stale["description"]) + "\u201d")})
-    blocks.extend(_quest_client_prose(document))
+    for block in _quest_client_prose(document):
+        block["tier"] = "client"
+        blocks.append(block)
     objectives = document.get("objectives") or []
     if objectives:
         rows = []
@@ -1095,7 +1444,9 @@ def quest_page(document):
         blocks.append({"kind": "notice", "text": (
             "No objective is recorded for this quest. The campaign merge does "
             "not cover it, and an objective is not guessed from Classic.")})
-    blocks.extend(_quest_items(document))
+    for block in _quest_items(document):
+        block["tier"] = "client"
+        blocks.append(block)
     rewards = document.get("rewards") or []
     if rewards:
         blocks.append({
@@ -3242,32 +3593,33 @@ def npc_page(document):
     if loot:
         blocks.append({"kind": "section", "title": f"Drops ({len(loot)})",
                        "columns": ["Item", "Item level", "Slot", "Chance"],
-                       "rows": _npc_item_rows(loot)})
+                       "rows": _npc_item_rows(loot), "tier": "server"})
     else:
-        blocks.append({"kind": "notice",
+        blocks.append({"kind": "notice", "tier": "server",
                        "text": "No drops recorded for this NPC."})
     if quests:
         blocks.append({"kind": "section", "title": f"Quests ({len(quests)})",
                        "columns": ["Quest", "Level", "Role", "Zone"],
-                       "rows": _npc_quest_rows(quests)})
+                       "rows": _npc_quest_rows(quests), "tier": "read-model"})
         matches = int(document.get("name_matches") or 1)
         if matches > 1:
             other = matches - 1
-            blocks.append({"kind": "notice", "text": (
+            blocks.append({"kind": "notice", "tier": "read-model", "text": (
                 f"{other} other NPC{'s' if other != 1 else ''} "
                 f"{'share' if other != 1 else 'shares'} this name, and the read "
                 "model records a quest's giver by name rather than id, so a "
                 "quest listed here may belong to one of them.")})
     else:
-        blocks.append({"kind": "notice",
+        blocks.append({"kind": "notice", "tier": "read-model",
                        "text": "No quests are recorded for this NPC."})
     if vendor:
         blocks.append({"kind": "section",
                        "title": f"Vendor stock ({len(vendor)})",
                        "columns": ["Item", "Item level", "Slot", "Price"],
-                       "rows": _npc_item_rows(vendor, priced=True)})
+                       "rows": _npc_item_rows(vendor, priced=True),
+                       "tier": "server"})
     else:
-        blocks.append({"kind": "notice",
+        blocks.append({"kind": "notice", "tier": "server",
                        "text": "No vendor stock is recorded for this NPC."})
     blocks.append(_npc_footer(document))
     return blocks
@@ -4136,8 +4488,14 @@ SCHEMAS = {
 
 
 def blocks(schema_id, document):
-    """Map a document to blocks; an unknown schema id is an error, not a dump."""
+    """Map a document to blocks; an unknown schema id is an error, not a dump.
+
+    The mapping is the handler's; the provenance layer is this function's. One
+    pass attaches a source chip to every block that carries a number and the
+    projected receipt to the footer, so no renderer and no page builder has to
+    remember the promise in `docs/data-precedence.md` rule 5.
+    """
     handler = SCHEMAS.get(schema_id)
     if handler is None:
         _unknown_schema(schema_id)
-    return handler(document)
+    return _annotate(schema_id, document, handler(document))

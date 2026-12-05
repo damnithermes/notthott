@@ -74,6 +74,25 @@ What this refuses:
                      that says which set is absent
   set-golden         /set/1 (the live "The Gladiator" row) is byte-identical to
                      the frozen page
+  source-chips       every block that shows a number names its tier and its
+                     stamp: the item page's client section carries a Game
+                     client chip rather than the page's Knowledge base default,
+                     a pinned dataset names itself, every chip links /credits
+                     and the precedence order, the page heading and the footer
+                     carry none, and the hover fragment carries the availability
+                     chip and no source line
+  availability-badge the item card answers where it can be got before the click:
+                     vendor and drop counts (868), quest only (19019), no known
+                     source (11726), a synthesized world-drop aggregate named as
+                     an aggregate, a duplicate source counted once, the drop
+                     rate worded "up to" and attributed to the server table,
+                     and the same chip in the hover card
+  receipt-line       the footer receipt is the committed projection, not a
+                     hand-written mapping: receipts.py --check matches both
+                     tables, every shipped page's receipt carries its entry
+                     points and gates as GitHub links, the item page's data
+                     stamp is on the receipt, and a prose page says it has no
+                     game data instead of inventing an age
   spell-page         /spell/{id} draws the row's own name, subtext, description,
                      duration, cooldown, level band, category, dispel and
                      mechanic, each only when the row carries it; the effect rows
@@ -330,7 +349,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots",
                  "clientdata", "icons", "renders", "comments", "avatars",
-                 "possession", "credits"}
+                 "possession", "credits", "receipts"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -376,7 +395,7 @@ class Context:
     def __init__(self, module_dir, fixture, server, view, search, html,
                  character_fixture=None, character=None, dump=None, lua=None,
                  dump_fixture=None, auction=None, quest=None, ask=None,
-                 credits=None, client_fixture=None):
+                 credits=None, client_fixture=None, receipts=None):
         self.module_dir = module_dir
         self.fixture = fixture
         self.read_db = fixture / "read.db"
@@ -393,6 +412,7 @@ class Context:
         self.quest = quest
         self.ask = ask
         self.credits = credits
+        self.receipts = receipts
         self.client_fixture = Path(client_fixture or CLIENT_FIXTURE)
 
 
@@ -4685,6 +4705,34 @@ def _block_diff(expected, blocks):
     return "identical"
 
 
+def _split_receipt(blocks):
+    """(the blocks with the footer's receipt removed, that receipt or None).
+
+    Every footer carries the provenance receipt. A case that quotes a page's
+    blocks whole pops it here and holds it to the projection separately, so a
+    chip edit does not have to be re-quoted into every expectation.
+    """
+    stripped, receipt = [], None
+    for block in blocks:
+        if isinstance(block, dict) and "receipt" in block:
+            receipt = block.get("receipt")
+            block = {key: value for key, value in block.items() if key != "receipt"}
+        stripped.append(block)
+    return stripped, receipt
+
+
+def _assert_receipt(ctx, label, receipt, schema):
+    """The footer's receipt is the projection for that schema."""
+    if receipt is None:
+        _fail(label, "a receipt in the footer", "absent")
+    projection = ctx.receipts.load(ctx.module_dir / "data" / "receipts.json")
+    wanted = projection["pages"][schema]
+    if [entry["path"] for entry in receipt["scripts"]] != wanted["entry_points"]:
+        _fail(label, "the receipt's projected entry points", receipt["scripts"])
+    if [entry["path"] for entry in receipt["gates"]] != wanted["gates"]:
+        _fail(label, "the receipt's projected gates", receipt["gates"])
+
+
 def _manifest_shipped(ctx):
     """(capability, route) for every shipped row of CAPABILITIES.md, in order.
 
@@ -4721,7 +4769,7 @@ def case_ask_menu(ctx):
     every row's phrasing really parses back to that row's intent.
     """
     document = ctx.server.ask_menu_document(ctx.ask.parse("zxcvbnm"))
-    blocks = ctx.view.blocks("ask-menu", document)
+    blocks, receipt = _split_receipt(ctx.view.blocks("ask-menu", document))
     expected = [
         ASK_PAGE,
         {"kind": "search", "action": "/ask", "name": "q", "value": "zxcvbnm",
@@ -4736,6 +4784,7 @@ def case_ask_menu(ctx):
     if blocks != expected:
         _fail("ask-menu", "the quoted menu blocks for 'zxcvbnm'",
               _block_diff(expected, blocks))
+    _assert_receipt(ctx, "ask-menu", receipt, "ask-menu")
 
     shipped = _manifest_shipped(ctx)
     surfaces = [route for _capability, route in shipped
@@ -4768,7 +4817,7 @@ def case_ask_choice(ctx):
     an id — because a typed page takes an id and the line did not carry one.
     """
     document = ctx.server.ask_menu_document(ctx.ask.parse("thunderfury"))
-    blocks = ctx.view.blocks("ask-menu", document)
+    blocks, receipt = _split_receipt(ctx.view.blocks("ask-menu", document))
     expected = [
         ASK_PAGE,
         {"kind": "search", "action": "/ask", "name": "q",
@@ -4792,6 +4841,7 @@ def case_ask_choice(ctx):
     if blocks != expected:
         _fail("ask-choice", "the quoted choice blocks for 'thunderfury'",
               _block_diff(expected, blocks))
+    _assert_receipt(ctx, "ask-choice", receipt, "ask-menu")
     if document["intent"] is not None:
         _fail("ask-choice", "an ambiguity carries no intent",
               f"{document['intent']}")
@@ -4814,7 +4864,7 @@ def case_ask_missing(ctx):
     that fits an item and a quest.
     """
     document = ctx.server.ask_menu_document(ctx.ask.parse("what next"))
-    blocks = ctx.view.blocks("ask-menu", document)
+    blocks, receipt = _split_receipt(ctx.view.blocks("ask-menu", document))
     expected = [
         ASK_PAGE,
         {"kind": "search", "action": "/ask", "name": "q", "value": "",
@@ -4837,6 +4887,7 @@ def case_ask_missing(ctx):
     if blocks != expected:
         _fail("ask-missing", "the quoted missing-field blocks for 'what next'",
               _block_diff(expected, blocks))
+    _assert_receipt(ctx, "ask-missing", receipt, "ask-menu")
 
     # The carry, through the real route: the second line is the field only.
     form = ctx.html.render(blocks)
@@ -4917,6 +4968,19 @@ def _prose_text(text):
     return re.sub(r"\s+", " ", text or "").strip()
 
 
+def _page_copy(blocks):
+    """The blocks' own copy, with the provenance and receipt metadata removed.
+
+    A chip's detail and links are attached to a block, not written into it, so
+    an order or wording check over the copy must not read a source line's URL
+    or stamp as if it were part of the procedure the page copies.
+    """
+    return [{key: value for key, value in block.items()
+             if key not in ("provenance", "receipt")}
+            if isinstance(block, dict) else block
+            for block in blocks]
+
+
 def case_ask_addon(ctx):
     """The install question reaches its page, and the page is the README.
 
@@ -4948,7 +5012,7 @@ def case_ask_addon(ctx):
     if drawn is None:
         _fail("ask-addon", "the install page's blocks", "no document was drawn")
 
-    text = _prose_text(_block_text(drawn))
+    text = _prose_text(_block_text(_page_copy(drawn)))
     if ADDON_NAME not in text or ADDON_NAME not in readme:
         _fail("ask-addon", f"the addon's display name {ADDON_NAME!r} on the page "
                            "and in the README", text[:400])
@@ -5253,6 +5317,8 @@ def case_chat_page(ctx):
     if status != 200:
         _fail("chat-page", "200 for an empty column", str(status))
     blocks = ctx.view.blocks("chat-page", {"turns": [], "cap": 20})
+    footer = blocks[-1] if blocks else {}
+    receipt = footer.pop("receipt", None) if isinstance(footer, dict) else None
     expected = [
         {"kind": "page", "title": "Chat \u2014 Notthott", "heading": "Chat",
          "subhead": ctx.view.CHAT_SUBHEAD, "scripts": ["/static/chat.js"]},
@@ -5266,6 +5332,16 @@ def case_chat_page(ctx):
     ]
     if blocks != expected:
         _fail("chat-page", "the quoted empty column", _block_diff(expected, blocks))
+    # The footer's receipt is the projection for this schema, not a literal.
+    projection = ctx.receipts.load(ctx.module_dir / "data" / "receipts.json")
+    wanted = projection["pages"]["chat-page"]
+    if receipt is None:
+        _fail("chat-page", "a receipt in the chat footer", "absent")
+    if [entry["path"] for entry in receipt["scripts"]] != wanted["entry_points"]:
+        _fail("chat-page", "the receipt's projected entry points",
+              receipt["scripts"])
+    if [entry["path"] for entry in receipt["gates"]] != wanted["gates"]:
+        _fail("chat-page", "the receipt's projected gates", receipt["gates"])
     for needle in ('<script src="/static/chat.js" defer></script>',
                    'action="/chat"', 'name="q"', "data-chat-column",
                    "data-chat-empty", 'role="log"', 'minlength="1"'):
@@ -5604,6 +5680,9 @@ CANARY_LABELS = (
     "possession-leak canary",
     "thanks-ledger canary",
     "thanks-copy canary",
+    "source-chips canary",
+    "availability-badge canary",
+    "receipt-line canary",
     "timeline-page canary",
 )
 
@@ -5774,6 +5853,189 @@ def case_talents_page(ctx):
     if "level 60" not in text or "not in the client" not in text:
         _fail("talents-page", "a level-99 request falls back to 60 and says so",
               text[:400])
+# ---------------------------------------------------------------- receipts
+
+
+def _page(ctx, path, query=None):
+    status, content_type, body, _ = ctx.server.respond(
+        path, query or {}, ctx.read_db, ctx.read_db)
+    return status, body.decode("utf-8")
+
+
+CHIP_LINE = re.compile(r'<p class="provenance">(.*?)</p>', re.S)
+RECEIPT_LINE = re.compile(r'<p class="receipt">(.*?)</p>', re.S)
+CHIP_LABEL = re.compile(r'class="provenance__source"[^>]*>([^<]+)</a>')
+
+
+def case_source_chips(ctx):
+    """Every block that carries a number names its tier and its stamp.
+
+    The item page is the mixed-source case: the card and the KB tables are one
+    tier, the client table is another, and a pinned dataset is a third. A
+    blanket line at the top would hide that; this case requires the client
+    section's own line to name the client. The hover fragment and the footer
+    are the two places a chip must not appear (a fragment is not a document,
+    and the footer carries the receipt instead).
+    """
+    status, text = _page(ctx, f"/item/{GOLDEN_ITEM}")
+    if status != 200:
+        _fail("source-chips", "200 for the golden item", str(status))
+    labels = CHIP_LABEL.findall(text)
+    if "Knowledge base" not in labels:
+        _fail("source-chips", "a Knowledge base chip on the item page",
+              f"labels were {labels}")
+    if "Game client" not in labels:
+        _fail("source-chips", "a Game client chip on the item page",
+              f"labels were {labels}")
+    chips = CHIP_LINE.findall(text)
+    if len(chips) < 4:
+        _fail("source-chips", "a chip on every data block", f"{len(chips)} chips")
+    for chip in chips:
+        if "/credits" not in chip:
+            _fail("source-chips", "every chip links /credits", chip[:200])
+        if "docs/data-precedence.md" not in chip:
+            _fail("source-chips", "every chip links the precedence order", chip[:200])
+    # The client block's own line, not the page default: this is the "per
+    # block, not one blanket line" rule. 868's client row is `unknown` (its
+    # chunk is TACT-encrypted), so the block is the named-unknown notice; the
+    # chip still has to name the client table rather than the page's KB default.
+    client_chip = re.search(r'<a class="provenance__source"[^>]*>Game client</a>',
+                            text)
+    if client_chip is None:
+        _fail("source-chips", "a Game client chip", "absent")
+    before_client = text[max(0, client_chip.start() - 1600):client_chip.start()]
+    if "game client" not in before_client.lower():
+        _fail("source-chips", "the client block's own source line",
+              before_client[-300:])
+    # A pinned dataset names itself, not the knowledge base.
+    status, pinned = _page(ctx, f"/item/{QUEST_ONLY_ITEM}")
+    pinned_labels = CHIP_LABEL.findall(pinned)
+    if status != 200 or not any(label.startswith("polestar")
+                                for label in pinned_labels):
+        _fail("source-chips", "the pinned dataset named on its own section",
+              f"status {status}, labels {pinned_labels}")
+    # The page title carries no chip, and the footer carries the receipt instead.
+    before_form = text[:text.find('<form class="search"')]
+    heading_chip = CHIP_LINE.search(before_form)
+    if heading_chip:
+        _fail("source-chips", "no chip on the page heading",
+              heading_chip.group(1)[:120])
+    footer = text[text.find("<footer"):]
+    if CHIP_LINE.search(footer):
+        _fail("source-chips", "no chip in the footer", "the footer drew one")
+    # The hover card is a fragment: the badge stays, the source line does not.
+    status, tip = _page(ctx, f"/item/{GOLDEN_ITEM}/tooltip")
+    if status != 200:
+        _fail("source-chips", "200 for the tooltip fragment", str(status))
+    if CHIP_LINE.search(tip):
+        _fail("source-chips", "no chip in a fragment", "the fragment drew one")
+    if 'class="item-chip"' not in tip:
+        _fail("source-chips", "the availability chip in the fragment", "absent")
+
+
+AVAILABILITY = re.compile(r'<p class="item-chip"([^>]*)>(.*?)</p>', re.S)
+
+
+def _badge(ctx, item_id):
+    status, text = _page(ctx, f"/item/{item_id}")
+    match = AVAILABILITY.search(text)
+    if status != 200 or not match:
+        _fail("availability-badge", f"a badge on item {item_id}",
+              f"status {status}, no chip")
+    return match.group(1), match.group(2)
+
+
+def case_availability_badge(ctx):
+    """The item card answers "where can I get this?" before the click.
+
+    The four answers the card promises are each a real fixture row: a vendor and
+    drops (868), a quest-only reward (19019), and no known source (11726). A
+    drop rate is the server table's number and says "up to", never "measured";
+    the synthesized world-drop aggregate is not counted as an NPC, and a
+    missing row is "no known source", never "unobtainable".
+    """
+    attrs, text = _badge(ctx, GOLDEN_ITEM)
+    if "vendor · 2 sellers" not in text:
+        _fail("availability-badge", "vendor · 2 sellers", text)
+    if "drops · up to 3.5% from 2 NPCs" not in text:
+        _fail("availability-badge", "drops · up to 3.5% from 2 NPCs", text)
+    if 'data-source="server loot table"' not in attrs:
+        _fail("availability-badge", "the server table named on the chip", attrs)
+    if "not a measured sample" not in attrs:
+        _fail("availability-badge", "the drop rate's source in the title", attrs)
+    _, quest_only = _badge(ctx, 19019)
+    if quest_only != "quest only":
+        _fail("availability-badge", "quest only", quest_only)
+    _, none = _badge(ctx, 11726)
+    if none != "no known source":
+        _fail("availability-badge", "no known source", none)
+    # A synthesized aggregate is one row standing in for sources nobody named,
+    # so it is said as an aggregate and never counted as a creature.
+    aggregate = ctx.view._availability([{"kind": "drop", "source_id": 0,
+                                         "chance": 0.0012}])
+    if "aggregate only" not in aggregate["text"]:
+        _fail("availability-badge", "the aggregate named as an aggregate",
+              aggregate["text"])
+    if ctx.view._availability([])["text"] != "no known source":
+        _fail("availability-badge", "no rows reads as no known source",
+              ctx.view._availability([])["text"])
+    # One NPC listed twice is one seller, not two.
+    duplicate = ctx.view._availability([
+        {"kind": "vendor", "source_id": 7},
+        {"kind": "vendor", "source_id": 7}])
+    if duplicate["text"] != "vendor · 1 seller":
+        _fail("availability-badge", "a duplicate source counted once",
+              duplicate["text"])
+    # The hover card carries the chip too; it is the same document's rows.
+    status, tip = _page(ctx, f"/item/{GOLDEN_ITEM}/tooltip")
+    if status != 200 or "vendor · 2 sellers" not in tip:
+        _fail("availability-badge", "the badge in the hover card", str(status))
+
+
+def case_receipt_line(ctx):
+    """The footer's receipt is the projection, and the projection is the tables.
+
+    `receipts.py --check` proves the committed projection matches
+    CAPABILITIES.md and docs/design-system.md; this case proves the page draws
+    that projection and nothing beside it. The script and gate links are the
+    GitHub paths the two tables name, and the age is the document's own stamp.
+    """
+    ok, message = ctx.receipts.check(
+        ctx.module_dir / "data" / "receipts.json",
+        ROOT / "wow-site" / "CAPABILITIES.md",
+        ROOT / "docs" / "design-system.md")
+    if not ok:
+        _fail("receipt-line", "a projection that matches both tables", message)
+    projection = ctx.receipts.load(ctx.module_dir / "data" / "receipts.json")
+    for schema, path in (
+            ("item-page", f"/item/{GOLDEN_ITEM}"),
+            ("search-results", None),
+            ("about-page", "/about"),
+            ("thanks-page", "/thanks")):
+        status, text = (_page(ctx, path) if path
+                        else _page(ctx, "/search", {"q": ["thunder"]}))
+        if status != 200:
+            _fail("receipt-line", f"200 for {schema}", str(status))
+        receipts = RECEIPT_LINE.findall(text)
+        if len(receipts) != 1:
+            _fail("receipt-line", f"one receipt on {schema}", f"{len(receipts)}")
+        receipt = receipts[0]
+        for entry in projection["pages"][schema]["entry_points"]:
+            if f"blob/main/{entry}" not in receipt:
+                _fail("receipt-line", f"{schema}'s entry point {entry}", receipt[:400])
+        for gate in projection["pages"][schema]["gates"]:
+            if f"blob/main/{gate}" not in receipt:
+                _fail("receipt-line", f"{schema}'s gate {gate}", receipt[:400])
+    # The age is a stamp the document carried, on the page that has one.
+    status, item_text = _page(ctx, f"/item/{GOLDEN_ITEM}")
+    if "read model built 2026-12-02T04:53:37Z" not in RECEIPT_LINE.findall(item_text)[0]:
+        _fail("receipt-line", "the item page's data stamp on the receipt",
+              RECEIPT_LINE.findall(item_text)[0][:300])
+    # A page with no data says so rather than inventing an age.
+    status, about = _page(ctx, "/about")
+    if "no game data" not in RECEIPT_LINE.findall(about)[0]:
+        _fail("receipt-line", "the about page's no-data receipt",
+              RECEIPT_LINE.findall(about)[0][:300])
 
 
 CASES = (
@@ -5844,6 +6106,9 @@ CASES = (
     ("about-page", case_about_page),
     ("thanks-page", case_thanks_page),
     ("thanks-golden", case_thanks_golden),
+    ("source-chips", case_source_chips),
+    ("availability-badge", case_availability_badge),
+    ("receipt-line", case_receipt_line),
     ("http-smoke", case_http_smoke),
     ("unavailable", case_unavailable),
     ("imports", case_imports),
@@ -5920,6 +6185,7 @@ def load_context(module_dir, fixture, character_fixture=None, client_fixture=Non
     import dump  # noqa: E402
     import lua  # noqa: E402
     import quest  # noqa: E402
+    import receipts  # noqa: E402
     import server  # noqa: E402
     import view  # noqa: E402
     import search  # noqa: E402
@@ -5931,7 +6197,8 @@ def load_context(module_dir, fixture, character_fixture=None, client_fixture=Non
     return Context(module_dir, fixture, server, view, search, html_render,
                    character_fixture=character_fixture, character=character,
                    dump=dump, lua=lua, auction=auction, quest=quest, ask=ask,
-                   credits=credits, client_fixture=client_fixture)
+                   credits=credits, client_fixture=client_fixture,
+                   receipts=receipts)
 
 
 def write_golden(ctx):
@@ -6515,9 +6782,11 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-commentleak"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
-               '    return [_item_card(document["item"], compact=True)]',
+               '    return [_item_card(document["item"], compact=True,\n'
+               '                       availability=_availability(document.get("sources")))]',
                '    return [{"kind": "notice", "text": "The Moonbrook Archive"},\n'
-               '            _item_card(document["item"], compact=True)]')
+               '            _item_card(document["item"], compact=True,\n'
+               '                       availability=_availability(document.get("sources")))]')
         code, output = _run_child(module_copy, fixture, "comments-isolation")
         failures += expect_red("comments-isolation canary", code, output,
                                "comments-isolation")
@@ -6703,6 +6972,39 @@ def self_test(module_dir, fixture, character_fixture=None):
                '"rows": [{"name": "pfQuest", "href": "https://github.com/shagu/pfQuest",')
         code, output = _run_child(module_copy, fixture, "thanks-page")
         failures += expect_red("thanks-copy canary", code, output, "thanks-page")
+
+        # 34. Draw no source line at all: every block would lose the tier it
+        #     just showed, so source-chips must go red on the first missing chip.
+        module_copy = tmp / "module-nochips"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '    if schema_id != "item-tooltip":',
+               '    if False and schema_id != "item-tooltip":')
+        code, output = _run_child(module_copy, fixture, "source-chips")
+        failures += expect_red("source-chips canary", code, output, "source-chips")
+
+        # 35. Call the drop rate measured: the card would present the server
+        #     table's number as a sample, so availability-badge must go red.
+        module_copy = tmp / "module-measured"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'f"drops · up to {rate} from "',
+               'f"drops · measured at {rate} from "')
+        code, output = _run_child(module_copy, fixture, "availability-badge")
+        failures += expect_red("availability-badge canary", code, output,
+                               "availability-badge")
+
+        # 36. Hand-write one receipt script: the footer would name a file the
+        #     two tables do not, so receipt-line must go red.
+        module_copy = tmp / "module-receipthard"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '        "scripts": [{"path": path, "href": _github(path)}\n'
+               '                    for path in page["entry_points"]],',
+               '        "scripts": [{"path": "wow-site/typo.py",\n'
+               '                     "href": _github("wow-site/typo.py")}],')
+        code, output = _run_child(module_copy, fixture, "receipt-line")
+        failures += expect_red("receipt-line canary", code, output, "receipt-line")
 
         # Draw only the first row of every table: the page would still be a
         # timeline, and every row the card promised would be missing from the
