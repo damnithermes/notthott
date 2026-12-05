@@ -57,12 +57,35 @@ Either way the number to beat is 4/63 on prose and whatever the transformed set
 scores, and the loop should say which register it is scoring. `t_002bfa93` owns
 that question.
 
+## Findings are defects, not rows
+
+The ledger is keyed by a defect identity, not by the corpus row, so a repeat
+failure is a sighting on the same defect. The 58 refusals re-key to two defects:
+
+```
+ask:unrouted#unreadable            54   "Nothing here reads …"
+ask:leveling#slot-missing:level     4   "That reads as leveling chain … but it needs Level"
+```
+
+plus the one fall-through to search (`ask:unrouted#no-route`) and the leveling
+answer's own `data-refusal="quest_state_required"` (three answered probes, one
+defect). The keys, the classifier table and the state machine are in
+[`IDENTITY.md`](IDENTITY.md).
+
 ## Running it
 
 ```
 python3 testing/torture_probe.py --base http://10.0.1.104:8080
 python3 testing/torture_probe.py --self-test
+python3 testing/torture_probe.py --verify
+python3 testing/torture_probe.py --migrate --base http://10.0.1.104:8080
 ```
+
+`--migrate` re-runs the corpus and re-keys a v1 ledger; it refuses if the beta
+no longer reproduces the committed outcome counts, so the 4/63 baseline cannot
+move silently. `--verify` is the ledger's own gate: shape, arithmetic, key
+grammar, sightings and states.
 
 Exit 1 when the site does not answer, and the ledger records the skip without
 moving the cadence.
+
