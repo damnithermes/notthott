@@ -191,6 +191,18 @@ jobs:
           python testing/refusal_census.py --self-test
           python testing/refusal_census.py
 
+      # The torture ledger's identity machine. A repeat failure is a sighting on
+      # the same defect, never a new row; `verified` is earned by a complete run,
+      # and a sighting on a verified defect is `regressed` with its card named
+      # for reopening. The self-test plants the three acceptance cases (two
+      # probes of one defect, a reordered/re-punctuated corpus, a verified defect
+      # that reappears) plus faceted keys and the timeout-is-not-a-defect rule.
+      # `--verify` reads the committed ledger and asks no network.
+      - name: "Torture: stable defect keys, sightings, and a verified ledger"
+        run: |
+          python testing/torture_probe.py --self-test
+          python testing/torture_probe.py --verify
+
       # The census is the enforcement half, not a gate: it files one issue per
       # fingerprint, closes after two consecutive healthy runs, and creates at
       # most three cards a day. It blocks nothing, so CI runs only its canaries
@@ -259,15 +271,18 @@ jobs:
         run: |
           python testing/card_contract.py --self-test
 
-      # Merging: `gh pr merge` does not read CI and this repository's plan cannot
-      # require checks (branch protection and rulesets both answer 403), so a
-      # worker that merges a red head is discovered afterwards, from the run log.
-      # The script is the check that was missing. Its canaries drive the real
-      # decision through a fake `gh`: a red, pending, skipped or cancelled check,
-      # an UNSTABLE or UNKNOWN merge state, a duplicate head, a head already in
-      # origin/main, the same patch as a merged PR, and a head that moved after
-      # the read must each refuse and name what they saw; a green head must
-      # merge and print the evidence line the card contract asks for.
+      # Merging: `gh pr merge` does not read CI, and GitHub's own refusal at the
+      # merge attempt names no check. The `main protection` ruleset requires
+      # every PR to pass `pipeline`, `portability (static)` and `vendor (no
+      # client art in version control)` green on the exact head sha (this file
+      # defines those checks); `testing/merge_pr.py` is still the merge path
+      # because it refuses earlier and names the failing check. Its canaries
+      # drive the real decision through a fake `gh`: a red, pending, skipped or
+      # cancelled check, an UNSTABLE or UNKNOWN merge state, a duplicate head, a
+      # head already in origin/main, the same patch as a merged PR, and a head
+      # that moved after the read must each refuse and name what they saw; a
+      # green head must merge and print the evidence line the card contract asks
+      # for.
       - name: "Merging: prove a green head, then merge"
         run: python testing/merge_pr.py --self-test
 
