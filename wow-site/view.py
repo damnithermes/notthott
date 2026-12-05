@@ -57,6 +57,23 @@ SEARCH_KIND_LABELS = (
     ("sets", "Sets", "Set"),
 )
 
+# The page each kind's entity is opened on. `SEARCH_KIND_LABELS` is the
+# visitor's word for a kind; this is the route the search box has to follow,
+# and the two are written beside each other so a kind cannot gain one and lose
+# the other without `search-suggest` going red.
+SEARCH_KIND_PATHS = {
+    "items": "item",
+    "quests": "quest",
+    "npcs": "npc",
+    "spells": "spell",
+    "sets": "set",
+}
+
+# What the search box offers while a visitor types: one row per kind, so a term
+# that names an item and a quest shows both rather than eight items. Eight is
+# the cap because that is the list the design system draws; five kinds fit.
+SUGGEST_LIMIT = 8
+
 # The refusal page's closing lines, one set per state: what the page did not do
 # is different in each, and a shared footer would flatten that back together.
 ASK_FOOTER = {
@@ -728,6 +745,64 @@ def _search_block(term, kind=""):
     return block
 
 
+def _suggest_tier(term, name):
+    """The search's own tiers as a number: exact name, then prefix, then rest.
+
+    The box only offers rows `/search` would also draw, and this is the first
+    half of that promise: `search` ranks each kind exact, prefix, length, name,
+    id, and the third tier is whatever the full-text index matched — a contains
+    match for a token query. The term is the variant that matched, not the
+    sentence typed, so `where does thunderfury drop` ranks `Thunderfury` first.
+    """
+    folded = str(name or "").casefold()
+    wanted = str(term or "").casefold()
+    if folded == wanted:
+        return 0
+    if folded.startswith(wanted):
+        return 1
+    return 2
+
+
+def suggestions(read_conn, term):
+    """The search box's rows: one per kind, ranked, straight from the read model.
+
+    `search.search` answers this — the same document `/search` renders — rather
+    than a second query, because a suggestion the search page would not draw is
+    a suggestion the box must not make and a second ranking is free to drift
+    from the page it suggests. Each kind contributes the row `search` already
+    picked as its best; across kinds the order is the tier, then the kind's
+    place in `SEARCH_KIND_LABELS`, then the name, so no tie depends on
+    iteration order. One row per kind, at most `SUGGEST_LIMIT`.
+
+    A short term, or one nothing matched, is an empty list: the box then submits
+    the plain `/search` it always did, which is the page's answer to "no match".
+    """
+    document = search.search(read_conn, term, limit=search.SEARCH_LIMIT)
+    matched = document.get("matched") or ""
+    if document.get("short") or not matched:
+        return []
+    ranked = []
+    for position, (kind, _label, one) in enumerate(SEARCH_KIND_LABELS):
+        rows = document.get(kind) or []
+        if not rows:
+            continue
+        best = rows[0]
+        entity_id = int(best["id"])
+        ranked.append((
+            _suggest_tier(matched, best.get("name")), position,
+            str(best.get("name") or "").casefold(),
+            {
+                "kind": kind,
+                "label": one,
+                "id": entity_id,
+                "name": best["name"],
+                "href": f"/{SEARCH_KIND_PATHS[kind]}/{entity_id}",
+            },
+        ))
+    ranked.sort(key=lambda entry: entry[:3])
+    return [entry[3] for entry in ranked[:SUGGEST_LIMIT]]
+
+
 def _dataset_label(entry):
     """The dataset a source row came from, with its version; "" for the KB.
 
@@ -933,6 +1008,10 @@ def search_results(document):
                       "Notthott — World of Warcraft: Forever Database"),
             "heading": "",
             "subhead": "",
+            # The box's suggestions are the one thing on this page a browser
+            # draws: the script asks `/suggest` and renders rows the server
+            # already ranked. Without it the form submits as it always did.
+            "scripts": ["/static/suggest.js"],
         },
         _search_block(term, "" if refused else kind),
         # The menu a line that matches nothing lands on is a page a visitor can

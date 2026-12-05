@@ -10,6 +10,12 @@ What this refuses:
   search-wire        /search renders one results list with item links, and
                      spells, sets, a kind filter and an unknown-kind refusal
   search-golden      /search?q=thunder is byte-identical to the frozen page
+  search-suggest     /suggest answers JSON rows the box can open and only those:
+                     one per kind, every kind the labels name, every id a row in
+                     the read model with that name, exact-then-prefix-then-
+                     contains ranking that outranks kind order, no rows for a
+                     short or nonsense term, and the plain form still submits
+                     `/search` when nothing matches
   search-nameless    a NULL-named row never reaches a page
   item-golden        /item/868 is byte-identical to the frozen page
   comments-determinism the Archive is seeded, not sampled: the same page twice
@@ -718,6 +724,158 @@ def case_search_golden(ctx):
               _artifact(body))
     if content_type != "text/html; charset=utf-8":
         _fail("search-golden", "text/html; charset=utf-8", content_type)
+
+
+# The read-model table each search kind's rows live in. `search-suggest` reads
+# it back, so a suggestion naming an id the model does not hold is a red gate.
+SUGGEST_TABLES = {
+    "items": "r_items",
+    "quests": "r_quests",
+    "npcs": "r_npcs",
+    "spells": "r_spells",
+    "sets": "r_sets",
+}
+
+
+def case_search_suggest(ctx):
+    """`/suggest?q=` offers the rows the box can open, and only those.
+
+    A known term answers JSON with at most `SUGGEST_LIMIT` rows, one per kind,
+    every kind one `SEARCH_KIND_LABELS` names, and every id a row of that kind
+    in the read model carrying that name; the same request twice is the same
+    bytes. Ranking is the search's own tiers — exact name, then prefix, then a
+    contains match — and the tier outranks the kind's place in the label order,
+    proved on a copy whose three kinds are renamed to be exactly those tiers.
+    A short term and a nonsense term answer no rows, and the page still carries
+    the plain form and its script, so a visitor with no match lands on
+    `/search`'s own "No results" exactly as before.
+    """
+    def ask(term):
+        response = ctx.server.respond("/suggest", {"q": [term]},
+                                      ctx.read_db, ctx.read_db)
+        if response.status != 200:
+            _fail("search-suggest", f"200 for /suggest?q={term!r}",
+                  f"{response.status} {response.body[:200]!r}")
+        if response.content_type != "application/json; charset=utf-8":
+            _fail("search-suggest", "application/json; charset=utf-8",
+                  response.content_type)
+        try:
+            payload = json.loads(response.body)
+        except ValueError:
+            _fail("search-suggest", "a JSON body", response.body[:200])
+        return payload, response.body
+
+    labels = ctx.view.SEARCH_KIND_LABELS
+    paths = ctx.view.SEARCH_KIND_PATHS
+    limit = ctx.view.SUGGEST_LIMIT
+    if limit > 8:
+        _fail("search-suggest", "a cap of 8 rows", str(limit))
+    if [kind for kind, _label, _one in labels] != list(ctx.search.KINDS):
+        _fail("search-suggest", "one label per searchable kind",
+              [kind for kind, _label, _one in labels])
+    if set(paths) != {kind for kind, _label, _one in labels}:
+        _fail("search-suggest", "a route per labelled kind", sorted(paths))
+
+    payload, first = ask("gladiator")
+    again, second = ask("gladiator")
+    if first != second:
+        _fail("search-suggest", "the same bytes twice", "two runs differ")
+    rows = payload.get("rows")
+    if not isinstance(rows, list) or not rows:
+        _fail("search-suggest", "rows for a known term", payload)
+    if len(rows) > limit:
+        _fail("search-suggest", f"at most {limit} rows", str(len(rows)))
+    kinds = [row.get("kind") for row in rows]
+    if len(set(kinds)) != len(kinds):
+        _fail("search-suggest", "one row per kind", kinds)
+
+    conn = sqlite3.connect(str(ctx.read_db))
+    conn.row_factory = sqlite3.Row
+    try:
+        for row in rows:
+            kind = row.get("kind")
+            if kind not in SUGGEST_TABLES:
+                _fail("search-suggest", "a kind the labels name", str(kind))
+            for field in ("id", "name", "href"):
+                if field not in row:
+                    _fail("search-suggest", f"a {field} on every row", row)
+            held = conn.execute(
+                f"SELECT name FROM {SUGGEST_TABLES[kind]} WHERE id = ?",
+                (row["id"],)).fetchone()
+            if held is None:
+                _fail("search-suggest", f"{kind} id {row['id']} in the read model",
+                      "no row")
+            if held["name"] != row["name"]:
+                _fail("search-suggest", f"the read model's name for {row['id']}",
+                      f"{held['name']!r} vs {row['name']!r}")
+            wanted = f"/{paths[kind]}/{row['id']}"
+            if row["href"] != wanted:
+                _fail("search-suggest", wanted, row["href"])
+    finally:
+        conn.close()
+
+    # The box's page and the route one row opens are both reachable: the click
+    # is only worth offering because /item/19019 answers.
+    page_status, _, page, _ = ctx.server.respond(
+        "/search", {"q": ["thunder"]}, ctx.read_db, ctx.read_db)
+    text = page.decode("utf-8")
+    if page_status != 200 or 'action="/search"' not in text or 'name="q"' not in text:
+        _fail("search-suggest", "the plain /search form on the page",
+              f"{page_status} {text[:300]}")
+    if '<script src="/static/suggest.js" defer></script>' not in text:
+        _fail("search-suggest", "the suggestion script on the /search page",
+              text[:600])
+    script_status, script_type, script, _ = ctx.server.respond(
+        "/static/suggest.js", {}, ctx.read_db, ctx.read_db)
+    if script_status != 200 or "javascript" not in script_type or not script:
+        _fail("search-suggest", "the script served as JavaScript",
+              f"{script_status} {script_type} {len(script)} bytes")
+    thunder, _ = ask("thunder")
+    item_row = next((row for row in thunder.get("rows") or []
+                     if row.get("kind") == "items"), None)
+    if item_row is None:
+        _fail("search-suggest", "the item row for 'thunder'", thunder)
+    opened_status, _, _opened, _ = ctx.server.respond(
+        item_row["href"], {}, ctx.read_db, ctx.read_db)
+    if opened_status != 200:
+        _fail("search-suggest", f"200 for {item_row['href']}", str(opened_status))
+
+    # A term nothing carries is no rows, and the page says so itself.
+    empty, _ = ask("zzzznotathing")
+    if empty.get("rows") != []:
+        _fail("search-suggest", "no rows for a nonsense term", empty)
+    short, _ = ask("gl")
+    if short.get("rows") != []:
+        _fail("search-suggest", "no rows below the search's own minimum", short)
+    miss_status, _, miss, _ = ctx.server.respond(
+        "/search", {"q": ["zzzznotathing"]}, ctx.read_db, ctx.read_db)
+    if miss_status != 200 or b"No results" not in miss:
+        _fail("search-suggest", "an unmatched line still searches",
+              f"{miss_status} {miss[:200]!r}")
+
+    # Ranking, on a copy: the fixture's own full-text index still matches these
+    # rows after a rename, because a contentless FTS row indexes the tokens it
+    # was built with. The set is an exact name, the spell a prefix, the item a
+    # contains match — and the item's kind is first in `SEARCH_KIND_LABELS`, so
+    # a ranking that ignored the tier would answer items, spells, sets.
+    with tempfile.TemporaryDirectory(prefix="suggest-rank-") as tmp:
+        ranked_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, ranked_db)
+        conn = sqlite3.connect(str(ranked_db))
+        try:
+            conn.execute("UPDATE r_sets SET name = 'Gladiator' WHERE id = 1")
+            conn.execute("UPDATE r_spells SET name = 'Gladiator Set' "
+                         "WHERE id = 1314795")
+            conn.execute("UPDATE r_items SET name = 'Savage Gladiator Chain' "
+                         "WHERE id = 11726")
+            conn.commit()
+        finally:
+            conn.close()
+        ranked = ctx.view.suggestions(ctx.search.connect(ranked_db), "gladiator")
+    order = [(row["kind"], row["name"]) for row in ranked]
+    if [kind for kind, _name in order] != ["sets", "spells", "items"]:
+        _fail("search-suggest",
+              "exact set, then prefix spell, then contains item", order)
 
 
 # ---------------------------------------------------------------- item page
@@ -8783,6 +8941,9 @@ CANARY_LABELS = (
     "screen-machine-mode canary",
     "client-none canary",
     "flag-false canary",
+    "suggest-route canary",
+    "suggest-rank canary",
+    "suggest-ghost canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -9699,6 +9860,7 @@ CASES = (
     ("search-nameless", case_search_nameless),
     ("search-wire", case_search_wire),
     ("search-golden", case_search_golden),
+    ("search-suggest", case_search_suggest),
     ("item-golden", case_item_golden),
     ("comments-determinism", case_comments_determinism),
     ("comments-isolation", case_comments_isolation),
@@ -11233,6 +11395,37 @@ def self_test(module_dir, fixture, character_fixture=None):
             failures += 1
             print("FAIL flag-false canary: the case did not name the boolean it "
                   "rendered as a claim")
+
+        # 19. Unroute the box's suggestions: the route must go red by name, so a
+        #     tree whose `/suggest` answers 404 cannot ship a script that draws
+        #     nothing.
+        module_copy = tmp / "module-nosuggest-route"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py",
+               '    if path == "/suggest":\n',
+               '    if path == "/suggest-broken":\n')
+        code, output = _run_child(module_copy, fixture, "search-suggest")
+        failures += expect_red("suggest-route canary", code, output, "search-suggest")
+
+        # 20. Keep every match in the "rest" tier: exact and prefix stop
+        #     outranking a contains match, so the ranking assertion must go red.
+        module_copy = tmp / "module-notier"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               "    if folded == wanted:\n        return 0\n",
+               "    if folded == wanted:\n        return 2\n")
+        code, output = _run_child(module_copy, fixture, "search-suggest")
+        failures += expect_red("suggest-rank canary", code, output, "search-suggest")
+
+        # 21. Offer an id the read model does not hold: the suggestion is a dead
+        #     link, and the case must say so by name.
+        module_copy = tmp / "module-ghostrow"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '                "id": entity_id,\n',
+               '                "id": entity_id + 1000000,\n')
+        code, output = _run_child(module_copy, fixture, "search-suggest")
+        failures += expect_red("suggest-ghost canary", code, output, "search-suggest")
 
     # The declared list is the doc contract's count, so compare after every
     # plant has run. It sat before the plants above once, which silently made
