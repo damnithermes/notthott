@@ -120,7 +120,7 @@ def _receipts_projection():
 
 
 def _descriptor(label, detail):
-    return {"label": label, "detail": detail, "credits": "/credits",
+    return {"label": label, "detail": detail, "credits": "/thanks",
             "precedence": PRECEDENCE_URL}
 
 
@@ -4253,15 +4253,26 @@ def _timeline_cap_line(table, diff_from, build):
     return line + "."
 
 
-def _timeline_row(table_name, row, build, diff_from):
-    """One listed change as the page draws it: a line, and its own card."""
+def _timeline_row(table_name, row, build, diff_from, served):
+    """One listed change as the page draws it: a line, and its own card.
+
+    `served` holds the ids this site answers an item page for. A row whose id is
+    not in it is drawn as text carrying the reason: `removed` when the build no
+    longer has the row, `not-served` when the site's own database has no page
+    for it. A link is a promise the page keeps by asking first.
+    """
     facts = TIMELINE_TABLES.get(table_name, {"row": table_name, "route": None})
     href = facts["route"].format(id=row["id"]) if facts.get("route") else None
+    dead = None
+    if href is not None and int(row["id"]) not in served:
+        dead = "removed" if row["kind"] == "removed" else "not-served"
+        href = None
     entry = {
         "kind": row["kind"],
         "id": row["id"],
         "what": f"{facts['row']} {row['id']}",
         "href": href,
+        "dead": dead,
         "table": table_name,
         "build": build,
         "diff_from": diff_from,
@@ -4299,7 +4310,7 @@ def _timeline_row(table_name, row, build, diff_from):
     return entry
 
 
-def _timeline_groups(ledger):
+def _timeline_groups(ledger, served):
     build, diff_from = ledger["build"], ledger.get("diff_from")
     groups = []
     for table in ledger["tables"]:
@@ -4308,7 +4319,7 @@ def _timeline_groups(ledger):
             "cap_line": _timeline_cap_line(table, diff_from, build),
             "columns_added": table.get("columns_added") or [],
             "columns_removed": table.get("columns_removed") or [],
-            "rows": [_timeline_row(table["table"], row, build, diff_from)
+            "rows": [_timeline_row(table["table"], row, build, diff_from, served)
                      for row in table["rows"]],
         })
     return groups
@@ -4356,7 +4367,7 @@ def _timeline_patch_notes(ledger):
     return notes
 
 
-def _timeline_build_node(ledger, latest):
+def _timeline_build_node(ledger, latest, served):
     version = ledger.get("version") or ledger["build"]
     node = {
         "id": "build-" + ledger["build"].replace(".", "-"),
@@ -4381,7 +4392,8 @@ def _timeline_build_node(ledger, latest):
                         "removed": table["counts"]["removed"],
                         "changed": table["counts"]["changed"]}
                        for table in ledger.get("tables") or []],
-        "groups": _timeline_groups(ledger) if ledger.get("tables") else [],
+        "groups": (_timeline_groups(ledger, served)
+                   if ledger.get("tables") else []),
         "notes": ledger.get("notes") or [],
         "href": None,
     }
@@ -4542,11 +4554,15 @@ def timeline_page(document):
     hotfix_note = (document.get("hotfixes") or {}).get("note") or ""
     prehistory = list(document.get("prehistory") or [])
 
+    # The route asks the served database which item pages exist and hands the
+    # ids here; a row outside the set is drawn as text with the reason, so the
+    # page links only pages this site answers.
+    served = frozenset(document.get("_item_pages") or ())
     nodes = [_timeline_prehistory_node(node) for node in prehistory]
     latest = builds[-1] if builds else None
     placed = set()
     for ledger in builds:
-        nodes.append(_timeline_build_node(ledger, latest))
+        nodes.append(_timeline_build_node(ledger, latest, served))
         for node in hotfixes:
             if node.get("build") == ledger["build"]:
                 nodes.append(_timeline_hotfix_node(node))
@@ -4606,6 +4622,13 @@ ROADMAP_THEME_LINE = re.compile(r"^## Theme: (?P<key>\S+) \u2014 (?P<title>.+)$"
 ROADMAP_NOT_DOING = "## Not doing"
 ROADMAP_DASH = " \u2014 "
 ROADMAP_STATES = ("shipped", "building", "next", "considering")
+# The modules whose screens answer from a pinned auction book rather than from
+# the tree. `/roadmap` names such a route and its condition instead of linking
+# it: the static page cannot promise a fresh book, and a link that answers 409
+# is a promise the page breaks on the click.
+ROADMAP_NO_ROUTE = "\u2014"
+ROADMAP_MARKET_MODULES = frozenset({"wow-auction"})
+ROADMAP_MARKET_CONDITION = "answers from a pinned auction snapshot"
 ROADMAP_MISSING_DOC = (
     "The roadmap document (docs/roadmap.md) is not committed in this tree, so "
     "there are no themes or outcomes to draw. The committed snapshot holds the "
@@ -4695,6 +4718,39 @@ def roadmap_document(text):
     return intro, themes, not_doing
 
 
+def _roadmap_modules():
+    """capability -> module, from the matrix the page's items come from.
+
+    Read at request time like `/gaps` reads its `not-yet` rows, so the page
+    cannot disagree with the matrix about which module serves a capability.
+    """
+    try:
+        text = CAPABILITIES.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    return {cells[0]: cells[1] for cells in _matrix_rows(text)
+            if len(cells) == len(MATRIX_HEADER)}
+
+
+def _roadmap_link(state, route, module):
+    """(href, condition) for one item: a link only when the tree can serve it.
+
+    A route template is not a page, the em dash is the matrix saying there is no
+    route, and a market screen answers only from a pinned auction book. Each is
+    drawn as text; a market route also names its condition. Everything else is
+    a link the page can keep.
+    """
+    if not isinstance(route, str) or not route:
+        return None, None
+    if state != "shipped" or route == ROADMAP_NO_ROUTE:
+        return None, None
+    if "{" in route or "}" in route:
+        return None, None
+    if module in ROADMAP_MARKET_MODULES:
+        return None, ROADMAP_MARKET_CONDITION
+    return route, None
+
+
 def roadmap_page(document):
     """`/roadmap`: the doc's themes and order, each item in its public state.
 
@@ -4726,15 +4782,22 @@ def roadmap_page(document):
     keys = {theme["key"] for theme in themes}
     placed: dict[str, list[dict]] = {}
     unplaced = 0
+    modules = _roadmap_modules()
     for item in items:
         theme = item.get("theme")
         if not isinstance(theme, str) or theme not in keys:
             unplaced += 1
             continue
+        capability = str(item.get("capability") or "")
+        state = str(item.get("state") or "")
+        route = item.get("route")
+        href, condition = _roadmap_link(state, route, modules.get(capability))
         placed.setdefault(theme, []).append({
-            "capability": str(item.get("capability") or ""),
-            "state": str(item.get("state") or ""),
-            "route": item.get("route"),
+            "capability": capability,
+            "state": state,
+            "route": route,
+            "href": href,
+            "condition": condition,
             "note": item.get("note"),
         })
     for theme in themes:

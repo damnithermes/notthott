@@ -13,6 +13,27 @@ that made this tree public at all.
 
 ### Fixed
 
+- **Every link a visitor can click resolves, or says why it does not.**
+  Three dead classes were live at once: `/credits` answered 404 while every
+  provenance chip linked it; the `/timeline` rows for items removed between
+  builds linked `/item/<id>` pages the current build cannot draw; and
+  `/roadmap` published a live link for a shipped route whose screen answered
+  409 `stale_snapshot` (the market screens), while the same route column also
+  linked `{id}` templates and the CLI-first em dash as if they were pages.
+  `/credits` is a 302 to `/thanks` and the chips link `/thanks` directly; a
+  timeline item row links its page only when the served database answers it and
+  otherwise renders as text carrying `data-dead="removed"` or `"not-served"`
+  with the reason visible; `/roadmap` names a template, the em dash and a
+  market route as text, and a market row says which pinned book it answers
+  from. Rows are never dropped to make a link disappear: the row is the honest
+  part. `testing/link_gate.py` serves the tree on a kernel-chosen loopback
+  port, crawls one hop from a fixed seed tuple, and fails on a dead href, a
+  shipped route that does not answer, a timeline row linking a page that does
+  not exist, or a `data-dead` reason outside the pinned tuple or missing from
+  the visible text; six planted defects prove each check can go red. It is
+  wired as `site_gates.py`'s `link-resolution` case and as its own CI step.
+  Closes #22. `t_12ad55a2`.
+
 - **Legendary items are legendary again, not epic.** `theme-2006.css` aliased
   `--legendary` to `--epic`'s `#8f2bd6`, and `tooltip.css` painted epic and
   legendary with one merged rule (`#bd7bff`), so Thunderfury and the other 37

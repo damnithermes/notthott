@@ -99,7 +99,7 @@ Three lines carry the Data rule from `CONTRIBUTING.md` onto the page itself:
   it in one pass, from stamps the document already carried: the knowledge base
   build and the read model's `built_at`, the game client's build, a pinned
   dataset's label and version, an auction snapshot's `retrieved_at`, a character
-  folder's capture and import times. The chip links `/credits` for the source
+  folder's capture and import times. The chip links `/thanks` for the source
   and `docs/data-precedence.md` for the order. There is no clock in the view: a
   page that carries no stamp says the stamp is unrecorded, and a block that
   mixes sources is split by the builder (`tier=`), never covered by one blanket
