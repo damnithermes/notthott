@@ -151,6 +151,20 @@ jobs:
           python testing/refusal_census.py --self-test
           python testing/refusal_census.py
 
+      # One vocabulary for every absence. Eleven phrasings for "this site does
+      # not know" is why each missing-value bug had to be found by hand: no
+      # single place owned the words. `wow-site/absence.py` is that place and
+      # `absence_gate.py` renders the fixture's pages plus documents with one
+      # fact removed, lists every phrase with its reason code, fails on any
+      # other known absence wording (or N/A/None/null), fails a duplicate
+      # phrase, and fails a registry entry no seeded page consumes (counted at
+      # render time, so a code nobody asks for cannot hide). Its self-test
+      # plants each defect in a throwaway copy and requires the red.
+      - name: "Absences: one registry, every phrase consumed by a page"
+        run: |
+          python testing/absence_gate.py --self-test
+          python testing/absence_gate.py
+
       # Precedence: docs/data-precedence.md is the authority on which tier
       # answers which field. The self-test plants one defect per rule; the live
       # run fails on a renderer key with no tier, or a tier order that drifts.

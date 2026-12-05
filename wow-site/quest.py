@@ -28,6 +28,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
+import absence
 import search
 
 OBJECTIVE_LABELS = {
@@ -265,7 +266,8 @@ def main(argv=None):
         count = f"x{row['count']}" if row["count"] else ""
         print(f"  [{label}] {row['text']} {count}".rstrip())
     for row in document["rewards"]:
-        print(f"  reward: {row['name']} — {row.get('effect') or 'no effect recorded'}")
+        print(f"  reward: {row['name']} — "
+              f"{row.get('effect') or absence.phrase('not_recorded')}")
     gains = document["gains"]
     xp = gains.get("xp")
     if isinstance(xp, int) and xp > 0:

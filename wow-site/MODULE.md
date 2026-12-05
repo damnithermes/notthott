@@ -40,6 +40,11 @@ menu, as a form with a label and an answer region.
   keeps `.lastsynced` (the import) apart from `identity.lastUpdated` (the
   capture). It never writes a state folder; the importer in `wow-sync` is the
   only writer.
+- `absence.py` — the one vocabulary for a fact the site does not hold. Four
+  reason codes (`not_recorded`, `not_computed`, `no_data`, `not_applicable`)
+  and one phrase each; every renderer prints `absence.phrase(code)` and never
+  writes its own wording, and `quest.py` prints the same phrase so the CLI and
+  the page cannot drift. A fifth code is a decision, not a spelling.
 - `view.py` — `(schema_id, document)` → blocks. An unmapped schema id raises.
   The five `wow-auction-*` schemas are the planner's and the screens' own
   documents; the site draws them and recomputes nothing about a market.
