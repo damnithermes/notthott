@@ -169,6 +169,15 @@ jobs:
           python testing/vendor_gate.py --self-test
           python testing/vendor_gate.py
 
+      # Provenance: the build id is quoted in four places that are written
+      # independently, and a mixed build looks exactly like a correct one. The
+      # live run needs the gitignored client cache and export, so CI runs the
+      # canaries only: a renamed icon directory, a corrupted recorded hash, a
+      # second build directory and an absent export must each change the verdict
+      # (fail, fail, fail, unverified-exit-3).
+      - name: "Provenance: one build id, or a named refusal"
+        run: python testing/provenance_gate.py --self-test
+
       # Serving: the process behind the reverse proxy keeps its own promises.
       # TCP_NODELAY (a 40 ms per-response stall without it), a listen backlog
       # above five, an item page that does not start an interpreter per request,
