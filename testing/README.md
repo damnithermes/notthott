@@ -63,6 +63,32 @@ second build directory, a missing icon, a page that renders another build and a
 tree with no export, and requires each to change the verdict. CI runs only the
 self-test: the live run needs gitignored data a runner does not have.
 
+# One absence vocabulary
+
+`wow-site/absence.py` owns the words the site uses when it does not know
+something. The audit of missing values found eleven phrasings for that one
+idea — "no known source", "Icon not read", "level unrecorded", "no effect
+recorded" — which is why each of those bugs had to be found by hand: nothing
+could be asked whether every absence phrase was true. There are four reasons
+now (`not_recorded`, `not_computed`, `no_data`, `not_applicable`) and one
+phrase each, and a renderer that wants to state an absence calls
+`absence.phrase(code)`; `quest.py` prints the same phrase, so the CLI and the
+page cannot disagree.
+
+```bash
+python3 testing/absence_gate.py              # seeded pages, in CI
+python3 testing/absence_gate.py --json
+python3 testing/absence_gate.py --self-test  # every planted defect
+```
+
+The gate renders the committed fixture's pages plus documents with one fact
+removed, lists every registry phrase each page drew with its reason code, and
+fails on any other known absence wording (and on `N/A`, `None`, `null`). It
+also counts `absence.phrase` calls at render time: a code no seeded page asks
+for is an entry nobody checked, and it goes red by name. `Sharable` /
+`Not sharable` are the client's flags bit, not an absence, and the page draws
+the row only where the bit was read.
+
 # The refusal census
 
 `testing/refusal_census.py` joins three facts that were each true and never

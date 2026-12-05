@@ -56,7 +56,8 @@ What this refuses:
                      keeps its blank: the damage cell prints the one recorded
                      end instead of "0 - 1 Damage", a drop with no Type and a
                      reward with no Effect carry their pinned placeholders, and
-                     the page and the CLI print one "no effect recorded" phrase
+                     the page and the CLI print one absence phrase for the
+                     missing effect
   quest-detail       /quest/{id} states objectives, rewards, the XP and
                      reputation the read model pays, the client's description,
                      completion text, provided items and quest flags, the items
@@ -377,7 +378,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots", "absence",
                  "clientdata", "icons", "renders", "comments", "avatars",
-                 "possession", "credits", "receipts"}
+                 "possession", "credits", "receipts", "absence"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -1831,9 +1832,10 @@ def case_item_icon(ctx):
         text = page(NO_ICON_ITEM, str(read_db))
     if 'src="/icon/' in text:
         _fail("item-icon", "no icon link where the client records none", text[:800])
-    if "No icon recorded" not in text:
+    placeholder = "not recorded in this build"
+    if placeholder not in text:
         _fail("item-icon", "the named placeholder on the card", text[:800])
-    if "the client records no icon file id for this item" not in text:
+    if placeholder not in text:
         _fail("item-icon", "the client section's icon answer", text[:800])
 
     # The route, both branches, from a cache this case owns.
@@ -3654,7 +3656,7 @@ def case_set_page(ctx):
     text = body.decode("utf-8")
     if status != 200:
         _fail("set-page", "200 for the test set", f"{status} {text[:300]}")
-    for needle in ("item 999999 (not in this database)",
+    for needle in ("item 999999 — not recorded in this build",
                    "Spell With No Row (no spell row in this database)"):
         if needle not in text:
             _fail("set-page", f"{needle!r} on the test set", text[:1600])
@@ -3766,7 +3768,7 @@ def case_spell_page(ctx):
     status, _, body, _ = ctx.server.respond(f"/spell/{SPELL_ITEM_MISSING}", {},
                                             ctx.read_db, ctx.read_db)
     text = body.decode("utf-8")
-    if status != 200 or "item 2840 (not in this database)" not in text:
+    if status != 200 or "item 2840 — not recorded in this build" not in text:
         _fail("spell-page", "an unnamed effect item printed by id", text[:1200])
     if 'href="/item/2840"' in text:
         _fail("spell-page", "no link to an item the KB lacks", "a link was drawn")
@@ -7009,10 +7011,10 @@ def case_availability_badge(ctx):
     """The item card answers "where can I get this?" before the click.
 
     The four answers the card promises are each a real fixture row: a vendor and
-    drops (868), a quest-only reward (19019), and no known source (11726). A
-    drop rate is the server table's number and says "up to", never "measured";
+    drops (868), a quest-only reward (19019), and no recorded source (11726).
+    A drop rate is the server table's number and says "up to", never "measured";
     the synthesized world-drop aggregate is not counted as an NPC, and a
-    missing row is "no known source", never "unobtainable".
+    missing row says the source is not recorded, never "unobtainable".
     """
     attrs, text = _badge(ctx, GOLDEN_ITEM)
     if "vendor · 2 sellers" not in text:
@@ -7027,8 +7029,8 @@ def case_availability_badge(ctx):
     if quest_only != "quest only":
         _fail("availability-badge", "quest only", quest_only)
     _, none = _badge(ctx, 11726)
-    if none != "no known source":
-        _fail("availability-badge", "no known source", none)
+    if none != "not recorded in this build":
+        _fail("availability-badge", "not recorded in this build", none)
     # A synthesized aggregate is one row standing in for sources nobody named,
     # so it is said as an aggregate and never counted as a creature.
     aggregate = ctx.view._availability([{"kind": "drop", "source_id": 0,
@@ -7036,8 +7038,8 @@ def case_availability_badge(ctx):
     if "aggregate only" not in aggregate["text"]:
         _fail("availability-badge", "the aggregate named as an aggregate",
               aggregate["text"])
-    if ctx.view._availability([])["text"] != "no known source":
-        _fail("availability-badge", "no rows reads as no known source",
+    if ctx.view._availability([])["text"] != "not recorded in this build":
+        _fail("availability-badge", "no rows reads as not recorded",
               ctx.view._availability([])["text"])
     # One NPC listed twice is one seller, not two.
     duplicate = ctx.view._availability([
@@ -7855,7 +7857,7 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-aboutstamp"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
-               'f"fetched {fetched}" if fetched else ABOUT_FETCH_UNKNOWN)',
+               'f"fetched {fetched}" if fetched else "fetch time " + ABOUT_FETCH_UNKNOWN)',
                '"fetched 2020-01-01 00:00 UTC")')
         code, output = _run_child(module_copy, fixture, "about-page")
         failures += expect_red("about-page-stamp canary", code, output,

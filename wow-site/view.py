@@ -26,6 +26,7 @@ import receipts
 import renders
 import search
 
+import absence
 import quest as quest_data
 
 # The AGPL source offer lives in every footer, so it cannot drift from the
@@ -357,8 +358,9 @@ def _availability(sources):
     an NPC once per difficulty in some builds, and "4 sources" must not become
     "12 sources" because of it. The drop rate is the highest chance the server's
     table records, worded "up to" because it is that table's number, not a
-    measured sample. A missing row is never "unobtainable": the chip has a
-    "no known source" answer for exactly that reason.
+    measured sample. A missing row is never "unobtainable": the chip says the
+    source is not recorded, from the one absence vocabulary, for exactly that
+    reason.
     """
     seen, counts = set(), {}
     best_chance = None
@@ -402,7 +404,7 @@ def _availability(sources):
                                            "containers"))
     if not parts and aggregate:
         parts.append("world drop · aggregate only, no per-source row")
-    text = " · ".join(parts) or "no known source"
+    text = " · ".join(parts) or absence.phrase("not_recorded")
     if counts.get("drop") or counts.get("vendor"):
         source = "server loot table"
     elif parts:
@@ -528,9 +530,14 @@ def _vendor_price(copper):
 
 
 def _vendor_text(copper):
-    """A vendor price for a sentence; a zero is named, never quoted as `0c`."""
+    """A vendor price for a sentence; a zero is named, never quoted as `0c`.
+
+    A stored zero is the client saying no vendor transaction exists, so the
+    phrase is `not_applicable`, not "the price is missing": the question has no
+    answer, which is a different claim from an answer this build never got.
+    """
     value = _vendor_price(copper)
-    return money(value) if value else "no vendor price"
+    return money(value) if value else absence.phrase("not_applicable")
 
 
 def percent(chance):
@@ -928,8 +935,8 @@ def _client_conflicts(item, row):
 
 def _client_value(row, key, render):
     """One client cell: the fact it holds, or that the export did not carry it."""
-    if key not in row:
-        return _cell("not recorded in this export")
+    if key not in row or row.get(key) is None:
+        return _cell(absence.phrase("not_recorded"))
     return _cell(render(row.get(key)))
 
 
@@ -942,7 +949,7 @@ def _client_price(row, key):
     as `0c`.
     """
     if key not in row:
-        return _cell("not recorded in this export")
+        return _cell(absence.phrase("not_recorded"))
     value = _vendor_price(row.get(key))
     return _cell(money(value)) if value else None
 
@@ -972,7 +979,7 @@ def _icon_cell(client):
     icon = client.get("icon") or {}
     if icon.get("resolved") and icon.get("icon_file_data_id"):
         return _cell(f"file id {icon['icon_file_data_id']}, drawn on the card above")
-    return _cell("the client records no icon file id for this item")
+    return _cell(absence.phrase("not_recorded"))
 
 
 def _client_blocks(item, client):
@@ -1343,11 +1350,13 @@ def _quest_facts(document):
     flags (bit 3 is sharable) and the bands are the quest level's, computed the
     way Wowhead's Quick Facts prints them. A quest the client cache does not
     cover draws the bands only — the sharable row is the flag, so it is absent
-    rather than guessed.
+    rather than guessed. The bands are this site's arithmetic over the quest
+    level, so a client record whose level is absent says they were not computed
+    instead of drawing nothing.
     """
     facts = document.get("facts") or {}
     rows = []
-    if facts.get("flags") is not None:
+    if facts.get("sharable") is not None:
         rows.append([_cell("Sharable"),
                      _cell("Sharable" if facts.get("sharable") else "Not sharable")])
     bands = facts.get("difficulty") or []
@@ -1355,6 +1364,8 @@ def _quest_facts(document):
         rows.append([_cell("Difficulty"),
                      _cell(", ".join(f"{entry['band']} at {entry['at']}"
                                      for entry in bands))])
+    elif facts.get("flags") is not None:
+        rows.append([_cell("Difficulty"), _cell(absence.phrase("not_computed"))])
     if not rows:
         return []
     return [{
@@ -1498,8 +1509,8 @@ def quest_page(document):
             "columns": ["Reward", "Effect"],
             "rows": [[_cell(row.get("name") or "", href=f"/item/{row['item_id']}",
                             item_id=row["item_id"]),
-                      # The CLI already says "no effect recorded"
-                      # (quest.py), and one phrase serves both callers.
+                      # The CLI prints the same value (quest.py), and one
+                      # phrase serves both callers.
                       _cell(absence.named(row.get("effect"),
                                           absence.EFFECT_UNRECORDED))] for row in rewards],
         })
@@ -1547,8 +1558,8 @@ def _quest_footer(document):
                      + header["content_checked_at"] + ": objectives, required "
                      "items, the experience and reputation the quest pays, and "
                      "the chain.")
-    lines.append("A turn-in fee in money is not recorded in either dataset, so "
-                 "this page states no price.")
+    lines.append("A turn-in fee in money is " + absence.phrase("not_recorded")
+                 + ", so this page states no price.")
     facts = document.get("facts") or {}
     source = facts.get("source") or ""
     if source.startswith("client/"):
@@ -1856,14 +1867,16 @@ def _dump_rows(document):
     for row in document.get("characters") or []:
         identity = " ".join(part for part in (row.get("race"), row.get("class")) if part)
         completed = row.get("completed")
-        quests = "not captured" if completed is None else f"{completed:,}"
+        quests = (absence.phrase("not_recorded") if completed is None
+                  else f"{completed:,}")
         rows.append([
             _cell(row.get("name") or row.get("key")),
-            _cell(f"Level {row['level']}" if row.get("level") else "level unrecorded"),
+            _cell(f"Level {row['level']}" if row.get("level")
+                  else absence.phrase("not_recorded")),
             _cell(identity),
             _cell(row.get("realm")),
             _cell(quests),
-            _cell(row.get("captured") or "time unrecorded"),
+            _cell(row.get("captured") or absence.phrase("not_recorded")),
         ])
     return rows
 
@@ -2205,13 +2218,27 @@ def _report_verdict_text(headline):
             f"({reason}).")
 
 
+def _return_cell(headline):
+    """The report's return on spend: a percentage, or why there is none.
+
+    A return is a ratio over a spend. With nothing spent the ratio has no
+    meaning (`not_applicable`); with a spend and no ratio the report's producer
+    never computed it (`not_computed`). Neither is a blank cell, which would
+    read as zero.
+    """
+    roi = headline.get("roi")
+    if isinstance(roi, (int, float)):
+        return _cell(f"{round(roi * 100)}% on spend")
+    if headline.get("spend_copper"):
+        return _cell(absence.phrase("not_computed"))
+    return _cell(absence.phrase("not_applicable"))
+
+
 def auction_report_page(document):
     if document.get("ok") is False:
         return _auction_refusal(document)
     headline = document.get("headline") or {}
     scope = document.get("scope") or {}
-    roi = headline.get("roi")
-    return_value = f"{round(roi * 100)}% on spend" if isinstance(roi, (int, float)) else ""
     return [
         {
             "kind": "page",
@@ -2233,8 +2260,8 @@ def auction_report_page(document):
                 _cell(headline.get("distinct_recipes")),
                 _cell(_auction_money(headline.get("spend_copper"))),
                 _cell(_auction_money(headline.get("revenue_copper"))),
-                _cell(_auction_money(headline.get("profit_copper"))),
-                _cell(return_value),
+                _cell(headline.get("profit_copper")),
+                _return_cell(headline),
             ]],
         },
         {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
@@ -2776,7 +2803,7 @@ def _about_nameplate(content):
 # What the page says about a render whose sidecar carries no parsible stamp: a
 # cache copied here by hand, or a sidecar older than the stamp. It is an
 # absence, not an age, and the page says which.
-ABOUT_FETCH_UNKNOWN = "fetch time not recorded"
+ABOUT_FETCH_UNKNOWN = absence.phrase("not_recorded")
 
 
 def render_fetched(meta):
@@ -2826,7 +2853,7 @@ def about_page(document):
         fetched = render_fetched(meta)
         sync_line = str(content["sync"]).replace(
             "{fetched}",
-            f"fetched {fetched}" if fetched else ABOUT_FETCH_UNKNOWN)
+            f"fetched {fetched}" if fetched else "fetch time " + ABOUT_FETCH_UNKNOWN)
         portrait = {
             "src": "/about/portrait.png",
             "alt": name,
@@ -3788,7 +3815,8 @@ def _npc_item_rows(entries, priced=False):
     rows = []
     for entry in entries:
         ident = entry.get("item_id")
-        name = entry.get("name") or f"item {ident} (not in this database)"
+        name = (entry.get("name") or
+                f"item {ident} — " + absence.phrase("not_recorded"))
         if ident:
             first = _cell(name, href=f"/item/{ident}", quality=entry.get("quality"),
                           item_id=ident)
@@ -3799,7 +3827,8 @@ def _npc_item_rows(entries, priced=False):
         if priced:
             price = _vendor_price(entry.get("buy_price_copper"))
             rows.append([first, _cell(item_level or ""), _cell(slot),
-                         _cell(money(price) if price else "price not recorded")])
+                         _cell(money(price) if price
+                               else absence.phrase("not_recorded"))])
         else:
             rows.append([first, _cell(item_level or ""), _cell(slot),
                          _cell(percent(entry.get("chance")))])
@@ -3933,7 +3962,7 @@ def _set_piece_rows(pieces):
         elif piece.get("row"):
             first = _cell(f"item {ident} (unnamed in this database)")
         else:
-            first = _cell(f"item {ident} (not in this database)")
+            first = _cell(f"item {ident} — " + absence.phrase("not_recorded"))
         rows.append([first, _cell(piece.get("item_level") or ""),
                      _cell(piece.get("slot") or "")])
     return rows
@@ -4108,7 +4137,7 @@ def _spell_effect_table(effects):
         elif effect.get("item_row"):
             cells.append(_cell(f"item {item['id']} (unnamed in this database)"))
         else:
-            cells.append(_cell(f"item {item['id']} (not in this database)"))
+            cells.append(_cell(f"item {item['id']} — " + absence.phrase("not_recorded")))
         rows.append(cells)
     return columns, rows
 
@@ -4457,7 +4486,11 @@ def _timeline_hotfix_node(node):
 
 
 def _timeline_prehistory_node(node):
+    # The ledger's mark `no data` is a classification, so the page words it with
+    # the site's one absence phrase rather than printing the ledger's shorthand.
     mark = node.get("mark") or "no data"
+    if mark == "no data":
+        mark = absence.phrase("no_data")
     return {
         "id": "pre-" + str(node.get("id")),
         "kind": "prehistory",
@@ -4558,9 +4591,11 @@ def _timeline_server(document):
                  + ("s" if days != 1 else "") + ".")
     source_line = (
         f"{source.get('dump')}, {int(source.get('bytes') or 0):,} bytes, "
-        f"sha256 {source.get('sha256')}. {source.get('db_version') or 'version not recorded'}, "
-        f"core {source.get('core_revision') or 'not recorded'}, "
-        f"dumped {_timeline_date(source.get('dumped')) or 'with no recorded date'}."
+        f"sha256 {source.get('sha256') or absence.phrase('not_recorded')}. "
+        f"{source.get('db_version') or absence.phrase('not_recorded')}, "
+        f"core {source.get('core_revision') or absence.phrase('not_recorded')}, "
+        f"dumped " + (_timeline_date(source.get("dumped"))
+                     or "at a time " + absence.phrase("not_recorded")) + "."
     )
     return {"available": True, "title": "Server patch log", "lede": lede,
             "rows": rows, "recent": recent, "source_line": source_line,
