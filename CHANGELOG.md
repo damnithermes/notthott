@@ -159,6 +159,21 @@ that made this tree public at all.
   is the client's flags bit, and the row is drawn only when the bit was read.
   `t_d776d2cf`.
 
+- **An unrecorded quality is no longer painted as common.** `quality_class(None)`
+  answered `"common"`, and the tooltip applied its class unconditionally, so an
+  item whose quality the client never recorded was painted tier 1's white with
+  `q-common` beside it — the renderer stating a tier the client had not. That is
+  the legendary-purple bug with a different trigger (`t_fca78319`,
+  `t_a24dd080`): the ninth state is the *absence* of a tier, and it now answers
+  with an empty class. A value outside 0-7 (including Python's `True == 1`)
+  wears no tier either, on any of the four renderers that can paint one, and
+  `data-quality=""` is the honest spelling of "not recorded".
+  `testing/site_gates.py` gains `quality-paint`, the value side of
+  `quality-colours`: it asks the renderers rather than grepping today's source,
+  pins 0-7 against both the sheet's tier order and the client's words, and
+  requires the one `q-` class spelling to live in the helper. Found by the
+  missing-value audit on `t_a555de4e`.
+
 - **Three fact cells stopped stating a falsehood.** A drop's damage line printed
   `0 - 1 Damage` on 49 items: the client writes 0 for a minimum it never
   recorded, and `min_damage or 0` turned that absence into a claim about the low
