@@ -1,10 +1,10 @@
 {
   "board": {
     "board": "notthott",
-    "fingerprint": "a06fbbeda2396feebccc81c1c1508824b1a0adf20750d35131c4c16906cc4f02"
+    "fingerprint": "9620fb82bffab8739d8dd60e04f0446c446bd1b49324d1f79462663c961339fc"
   },
   "doc_sha256": "1a653edb69347098fbaa6edf130703845e97706934e6cbde6ceaa15861976eef",
-  "generated_at": "2026-12-05T05:11:33-05:00",
+  "generated_at": "2026-12-05T13:08:50-05:00",
   "items": [
     {
       "capability": "what changed between two client builds, and when",
@@ -162,9 +162,10 @@
     },
     {
       "capability": "vendor watch",
-      "card": null,
-      "route": "/vendor-watch",
-      "state": "shipped",
+      "card": "t_bf7fd299",
+      "note": "waiting on data or a decision",
+      "route": null,
+      "state": "next",
       "theme": "know-what-it-is-worth"
     },
     {
@@ -219,5 +220,5 @@
     }
   ],
   "schema": "notthott-roadmap/1",
-  "source_sha": "b4eda6812d1a26ca300c5fbab28b20ff4d254e42"
+  "source_sha": "2f5851f7ddfea2fcffa20dc75ff8e5a8a4961280"
 }
