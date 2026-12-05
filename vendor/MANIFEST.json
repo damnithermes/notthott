@@ -9,7 +9,7 @@
       "name": "hermes-addon",
       "label": "addon fork",
       "fork": true,
-      "version": "0.25.0",
+      "version": "0.27.0",
       "licence": "GPL-3.0",
       "upstream": "https://github.com/Piekario/wow-mcp",
       "upstream_base": {
@@ -48,7 +48,7 @@
         },
         {
           "path": "wow-character/router/hermes-addon/HermesAddon/Commands.lua",
-          "sha256": "42be5c38e6477358496578e19d36b23cdd4932b360c86b1df3e87c29ceeb0553",
+          "sha256": "17b47e670aa5e25d59f4a2d7e3113cc9a98e3013c0943870426e682a147bbea6",
           "base_sha256": "5fe9ee0a6e8dca42ef6a6f9cc3d74b9339af2bc9c61d1f1ce29ef4b9b3109e34"
         },
         {
@@ -58,7 +58,7 @@
         },
         {
           "path": "wow-character/router/hermes-addon/HermesAddon/Core.lua",
-          "sha256": "bca0e358dea54115a553e5ca618e225f6655a9d7f6671fc9f5e6727100ea0fea",
+          "sha256": "4c376f39de22a5c02040f7b55b42de0e2ec7834a446bb89ea1c07ce2152bc776",
           "base_sha256": "b059105e02edb3766ae592d72bfac9536f0c2441f9a74ec148c3531d858405fb"
         },
         {
@@ -72,7 +72,7 @@
         },
         {
           "path": "wow-character/router/hermes-addon/HermesAddon/HermesAddon.toc",
-          "sha256": "a860b5ab4d27b68708ab6efe1f467d54c3a77d130cc3a168881832fb5b08ddff",
+          "sha256": "47fad934e307fc7e966acc35b23a151fb18c673d111c8670a3d3d396f055bfd4",
           "base_sha256": "61e6b61279dffc6733d846ffce15d7a3f3ccef68e99a0f696f9c671c0124cf43",
           "base_path": "WowMcp.toc"
         },
@@ -336,6 +336,14 @@
           "base_sha256": "6f1fa253265c31b51a2772890b4b0d8ffc9e4945d7e0448a46b72b7492277ca6"
         },
         {
+          "path": "wow-character/router/hermes-addon/HermesAddon/SpawnData.lua",
+          "sha256": "8cb55aa6b0e996e9f8d718ec4617fd18863fa8d230e1eeba49dfbe13023f9b2a"
+        },
+        {
+          "path": "wow-character/router/hermes-addon/HermesAddon/SpawnPins.lua",
+          "sha256": "e657ecedeca105f5ab5435110ed6bc7c957fe3616e311d0fc50d924a9baecb95"
+        },
+        {
           "path": "wow-character/router/hermes-addon/HermesAddon/Store.lua",
           "sha256": "969df17e0862859cdbb3b1ecd70cb30b675872108ebd8827244c3a878ad58c63",
           "base_sha256": "7791e8614e6967e80897659b4cce352e18f9b0cc577a2095b68bb0f87e5aa762"
@@ -375,11 +383,11 @@
         },
         {
           "path": "wow-character/router/hermes-addon/README.md",
-          "sha256": "d4f4b5ab86ea689da1cf95479427bea48e02dfb1232524298b8be75be4e5b935"
+          "sha256": "d452a479d53766c188073b7221345ca5ddf7609de4523cdf310ffb147b4810b2"
         },
         {
           "path": "wow-character/router/hermes-addon/SCOPE.md",
-          "sha256": "5c11e43d0456d7de0ae16b1b664aa744f80c71d483e05b9c28c42247a6262520"
+          "sha256": "a7eed7634caa905f7984c00d2d84384bc11f5c7bfa5ea6aa708f0d5ad6781a60"
         }
       ]
     },
