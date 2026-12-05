@@ -1141,6 +1141,39 @@
         }
       },
       "why": "The level is a route slot the line never said, so the result carries the class and names the level as missing instead of guessing 60."
+    },
+    {
+      "id": "route-roadmap-next",
+      "q": "what are you building next",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "roadmap",
+        "slots": {}
+      },
+      "why": "The site's own plan is the object of the question; the route takes no value, so the whole line is the answer."
+    },
+    {
+      "id": "route-roadmap-word",
+      "q": "is there a roadmap",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "roadmap",
+        "slots": {}
+      },
+      "why": "The page's own name reaches it, like 'known gaps' reaches the gaps page."
+    },
+    {
+      "id": "route-roadmap-coming-next",
+      "q": "what's coming next",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "roadmap",
+        "slots": {}
+      },
+      "why": "A bare 'what's next' is the leveling question and stays there; 'coming next' names the site's plan instead."
     }
   ]
 }

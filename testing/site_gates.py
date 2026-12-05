@@ -212,6 +212,11 @@ What this refuses:
                      the sidecar has none), and the stylesheet keeps the fade
                      and the sub-900px stack
   http-smoke         routes answer on a real socket, static files included
+  roadmap-page       /roadmap draws the doc's themes and order, each item in one
+                     of four public states, a route only on a shipped item and
+                     byte-for-byte from the snapshot, no card id and no date, and
+                     Not doing with its reasons; the snapshot itself is never
+                     byte-goldened, because it moves on every refresh
   imports            wow-site imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
   unavailable        a missing read model is a 503, not a traceback
@@ -346,6 +351,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "wow-auction-professions/1",
                     "ask-menu", "chat-page", "addon-install", "about-page",
                     "thanks-page", "how-page", "gaps-page", "timeline-page",
+                    "roadmap-page",
                     "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots",
@@ -3669,6 +3675,144 @@ def case_timeline_page(ctx):
               "the second render differs")
 
 
+# ---------------------------------------------------------------- roadmap
+
+ROADMAP_STATES = ("shipped", "building", "next", "considering")
+ROADMAP_THEME_SECTION = re.compile(
+    r'<section class="roadmap__theme" data-roadmap-theme="([^"]+)">')
+ROADMAP_ITEM = re.compile(
+    r'<li class="roadmap__item" data-roadmap-state="([^"]*)">(.*?)</li>', re.S)
+ROADMAP_ROUTE = re.compile(r'<a class="roadmap__route" href="([^"]*)">')
+ROADMAP_CARD = re.compile(r"\bt_[0-9a-f]{8}\b")
+# The defect the self-test plants: a shipped item with no route is a shipped
+# item the page cannot point at, and the case must fail naming it.
+ROADMAP_CANARY = "a canary capability shipped with no route"
+# A date is anything a reader would take as one: an ISO day or month, a month
+# name, or a quarter. The page refuses all of them — the order is editorial and
+# the state is answered by the snapshot, so a date here would be a promise.
+ROADMAP_DATE = re.compile(
+    r"\b\d{4}-\d{2}(?:-\d{2})?\b|\b(?:January|February|March|April|May|June|"
+    r"July|August|September|October|November|December)\b|\bQ[1-4]\s*\d{4}\b")
+
+
+def _roadmap_files(ctx):
+    """(the doc beside the module, the snapshot inside it)."""
+    module = Path(ctx.module_dir)
+    return module.parent / "docs" / "roadmap.md", module / "data" / "roadmap.json"
+
+
+def _roadmap_doc_facts(text):
+    """([(key, title)], [(name, reason)]) read from the doc, in file order.
+
+    Deliberately not `view.roadmap_document`: a case that asks the page's own
+    reader what the doc says would agree with a page that misread it.
+    """
+    themes, not_doing, section = [], [], None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("## Theme: "):
+            key, _dash, title = stripped[len("## Theme: "):].partition("\u2014")
+            themes.append((key.strip(), title.strip()))
+            section = "theme"
+        elif stripped == "## Not doing":
+            section = "not-doing"
+        elif stripped.startswith("- ") and section == "not-doing":
+            name, _dash, reason = stripped[2:].partition("\u2014")
+            not_doing.append((name.strip(), reason.strip()))
+    return themes, not_doing
+
+
+def case_roadmap_page(ctx):
+    """`/roadmap`: the doc's themes and order, drawn with the committed states.
+
+    Five claims, all read from the rendered bytes. Every theme in
+    docs/roadmap.md is a section in doc order; a state is one of four words;
+    only a shipped item carries its route, and it is the snapshot's route byte
+    for byte; no card id and no date reaches the page; and Not doing is drawn
+    with each reason when the doc has one. The snapshot is not byte-goldened on
+    purpose: it moves on every refresh, and a frozen page would be refrozen into
+    agreeing with whatever data happened to be committed.
+    """
+    status, content_type, body, _ = ctx.server.respond(
+        "/roadmap", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("roadmap-page", "200 for /roadmap", f"{status} {body[:200]!r}")
+    if content_type != "text/html; charset=utf-8":
+        _fail("roadmap-page", "text/html; charset=utf-8", content_type)
+    doc_path, snapshot_path = _roadmap_files(ctx)
+    for path in (doc_path, snapshot_path):
+        if not path.is_file():
+            _fail("roadmap-page", "a committed input", f"missing at {path}")
+    themes, not_doing = _roadmap_doc_facts(doc_path.read_text(encoding="utf-8"))
+    snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    text = body.decode("utf-8")
+
+    drawn = ROADMAP_THEME_SECTION.findall(text)
+    if drawn != [key for key, _title in themes]:
+        _fail("roadmap-page",
+              f"the doc's theme keys, in doc order {[key for key, _ in themes]}",
+              str(drawn))
+    for key, title in themes:
+        if f'<h2 class="roadmap__title">{escape_text(title)}</h2>' not in text:
+            _fail("roadmap-page", f"{title!r} as the heading under {key!r}",
+                  "not on the page")
+
+    expected = snapshot.get("items") or []
+    items = ROADMAP_ITEM.findall(text)
+    if len(items) != len(expected):
+        _fail("roadmap-page", f"{len(expected)} item(s) drawn", str(len(items)))
+    for number, (item, (state, chunk)) in enumerate(zip(expected, items), 1):
+        capability = str(item.get("capability") or "")
+        label = capability[:50]
+        if escape_text(capability) not in chunk:
+            _fail("roadmap-page", f"item {number} ({label!r}) shows the matrix's words",
+                  chunk[:240])
+        if state not in ROADMAP_STATES:
+            _fail("roadmap-page", f"item {number} ({label!r}) in one of {ROADMAP_STATES}",
+                  state)
+        if state != item.get("state"):
+            _fail("roadmap-page",
+                  f"item {number} ({label!r}) drawn as {item.get('state')!r}", state)
+        hrefs = ROADMAP_ROUTE.findall(chunk)
+        route = item.get("route")
+        if state == "shipped":
+            if not route:
+                _fail("roadmap-page",
+                      f"item {number} ({label!r}) is shipped with a route",
+                      "the snapshot carries none")
+            if hrefs != [escape_text(str(route))]:
+                _fail("roadmap-page",
+                      f"item {number} ({label!r}) links its route {route!r}", str(hrefs))
+        elif hrefs:
+            _fail("roadmap-page", f"item {number} ({label!r}) is {state} and carries "
+                  "no link", str(hrefs))
+
+    card = ROADMAP_CARD.search(text)
+    if card:
+        _fail("roadmap-page", "no card id on the page", card.group(0))
+    date = ROADMAP_DATE.search(text)
+    if date:
+        _fail("roadmap-page", "no date on the page", date.group(0))
+
+    if not_doing:
+        if ">Not doing<" not in text:
+            _fail("roadmap-page", "the Not doing heading", "missing")
+        for name, reason in not_doing:
+            for field in (name, reason):
+                if escape_text(field) not in text:
+                    _fail("roadmap-page",
+                          f"the Not doing entry {name[:40]!r} with its reason",
+                          escape_text(field)[:200])
+    elif ">Not doing<" in text:
+        _fail("roadmap-page", "no Not doing section when the doc has none",
+              "one is drawn")
+
+    again_status, _, again, _ = ctx.server.respond(
+        "/roadmap", {}, ctx.read_db, ctx.read_db)
+    if again_status != status or again != body:
+        _fail("roadmap-page", "the same bytes twice", "the page moved between reads")
+
+
 def case_view_completeness(ctx):
     for schema in EXPECTED_SCHEMAS:
         if schema not in ctx.view.SCHEMAS:
@@ -3738,6 +3882,11 @@ def case_view_completeness(ctx):
         "thanks-page": ctx.credits.load(),
         "how-page": {},
         "gaps-page": {},
+        "roadmap-page": {
+            "snapshot": json.loads(
+                _roadmap_files(ctx)[1].read_text(encoding="utf-8")),
+            "doc": _roadmap_files(ctx)[0].read_text(encoding="utf-8"),
+        },
         "chat-page": {"turns": [{"line": "item 868",
                                  "blocks": [{"kind": "notice", "text": "gone"}]}],
                       "cap": 20},
@@ -4842,6 +4991,8 @@ EXPECTED_MENU_ROWS = (
     ("how does this site answer a question", "how an answer is made", "/how"),
     ("what can't this site answer", "what this site cannot answer, and why",
      "/gaps"),
+    ("what are you building next",
+     "what is being built next, and where each item stands", "/roadmap"),
     ("upload my dump", "upload a Notthott.bot Addon dump, see your characters",
      "/upload"),
     ("show character ada-lovelace", "professions, reputations, quest log", None),
@@ -5871,6 +6022,7 @@ CANARY_LABELS = (
     "availability-badge canary",
     "receipt-line canary",
     "timeline-page canary",
+    "roadmap-page canary",
     "how-path canary",
     "gaps-row canary",
     "gaps-promise canary",
@@ -6290,6 +6442,7 @@ CASES = (
     ("leveling-drafted", case_leveling_drafted),
     ("leveling-golden", case_leveling_golden),
     ("timeline-page", case_timeline_page),
+    ("roadmap-page", case_roadmap_page),
     ("talents-page", case_talents_page),
     ("view-completeness", case_view_completeness),
     ("tooltip", case_tooltip),
@@ -6579,6 +6732,12 @@ def self_test(module_dir, fixture, character_fixture=None):
         planted_timeline = tmp / "wow-timeline" / "data" / "timeline.json"
         planted_timeline.parent.mkdir(parents=True, exist_ok=True)
         planted_timeline.write_bytes(timeline_source.read_bytes())
+        # The roadmap page reads the doc one level above the module and the
+        # snapshot inside it, so one doc copy in this temp root serves every
+        # module copy below.
+        roadmap_doc = tmp / "docs" / "roadmap.md"
+        roadmap_doc.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / "docs" / "roadmap.md", roadmap_doc)
 
         # 1. Drop the rowid join's name: search-join must go red.
         module_copy = tmp / "module-nojoin"
@@ -7208,6 +7367,26 @@ def self_test(module_dir, fixture, character_fixture=None):
                '            for row in group["rows"][:1]:')
         code, output = _run_child(module_copy, fixture, "timeline-page")
         failures += expect_red("timeline-page canary", code, output, "timeline-page")
+
+        # A snapshot item marked shipped with no route: the page must not draw a
+        # shipped item it cannot point at. The case has to go red naming that
+        # item — an exit code alone would not prove the route rule fired.
+        module_copy = tmp / "module-roadmaproute"
+        shutil.copytree(module_dir, module_copy)
+        snapshot_path = module_copy / "data" / "roadmap.json"
+        snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+        snapshot["items"].append({"capability": ROADMAP_CANARY,
+                                  "theme": "know-what-is-true",
+                                  "state": "shipped", "route": None, "card": None})
+        snapshot_path.write_text(
+            json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8", newline="")
+        code, output = _run_child(module_copy, fixture, "roadmap-page")
+        failures += expect_red("roadmap-page canary", code, output, "roadmap-page")
+        if ROADMAP_CANARY not in output:
+            failures += 1
+            print(f"FAIL roadmap-page canary: the case did not name "
+                  f"{ROADMAP_CANARY!r}")
 
         # The method page's whole claim: a path it names is in the checkout.
         # Rename the precedence document in a copy of the content file and

@@ -192,6 +192,16 @@ menu, as a form with a label and an answer region.
   cannot read is a named notice, never an empty list, because an empty list of
   gaps reads as "there are none". `site_gates.py` (`gaps-page`) fails a page
   that drops a row or softens one into a promise.
+- `/roadmap` — `server.roadmap_response()`. Where this is going, theme by theme:
+  a heading and the outcome the theme serves, then the items under it. The
+  themes, their order and Not doing are `docs/roadmap.md`; an item's words are
+  its capability-matrix cell and its state is the committed projection
+  `data/roadmap.json`, built by `testing/roadmap_snapshot.py`. A shipped item
+  carries its route; the page shows no card id, no date and no count. A snapshot
+  that is missing, unparseable or empty is a named 503, never an empty roadmap,
+  and a tree with no doc says the document is missing instead of inventing
+  headings. `site_gates.py` (`roadmap-page`) and `testing/roadmap_gate.py` hold
+  the two halves.
 - `CAPABILITIES.md` — every capability a visit can reach, with its schema id,
   route and honest status. `testing/capability_gate.py` is why it stays true.
 - `static/` — CSS and the hover tooltip. `chat.js` is the column's whole script

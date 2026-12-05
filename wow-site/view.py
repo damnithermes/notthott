@@ -246,6 +246,14 @@ def _source_context(schema_id, document):
     if schema_id == "timeline-page":
         return {"default": _descriptor(
             "Client exports and the server dump", _timeline_detail(document))}
+    if schema_id == "roadmap-page":
+        # The page shows no date and no count, so the chip carries neither: the
+        # snapshot's stamp is its own business, and a rendered date is the one
+        # thing this page's contract refuses.
+        return {"default": _descriptor(
+            "Roadmap document and snapshot",
+            "themes, order and Not doing from docs/roadmap.md; each item's state "
+            "from the committed snapshot of the capability matrix and the board")}
     if schema_id == "character-page":
         parts = []
         if document.get("captured_at"):
@@ -4579,6 +4587,169 @@ def timeline_page(document):
     return blocks
 
 
+# ------------------------------------------------------------ roadmap
+#
+# The roadmap has two committed halves. The editorial one — the theme order, each
+# theme's outcome, and what is not being done — is `docs/roadmap.md`. The state
+# one is `wow-site/data/roadmap.json`, generated from that doc, the capability
+# matrix and the board by `testing/roadmap_snapshot.py`. This page draws both and
+# holds no list of its own: an item comes from the snapshot, its words are the
+# matrix cell the snapshot copied, and an item naming a theme the doc does not
+# carry is not drawn under an invented heading.
+#
+# The doc is read by its own small reader rather than by importing the gate's:
+# a page that imports the code auditing it proves nothing, `testing/` is not on
+# this module's import path, and `testing/roadmap_gate.py` reads the same grammar
+# independently precisely so the two can disagree.
+
+ROADMAP_THEME_LINE = re.compile(r"^## Theme: (?P<key>\S+) \u2014 (?P<title>.+)$")
+ROADMAP_NOT_DOING = "## Not doing"
+ROADMAP_DASH = " \u2014 "
+ROADMAP_STATES = ("shipped", "building", "next", "considering")
+ROADMAP_MISSING_DOC = (
+    "The roadmap document (docs/roadmap.md) is not committed in this tree, so "
+    "there are no themes or outcomes to draw. The committed snapshot holds the "
+    "items, but a list without the document that orders it is not a roadmap, so "
+    "this page draws neither rather than guessing the order.")
+ROADMAP_FOOTER = (
+    "The themes, their order and the reasons under Not doing are docs/roadmap.md; "
+    "each item's words are its capability-matrix cell, and its state is the "
+    "committed snapshot built from the matrix and the board.",
+    "No date, no percentage and no countdown: the order here is editorial, and a "
+    "date on a static page is a promise nothing in this tree keeps.",
+)
+
+
+def roadmap_document(text):
+    """(intro paragraphs, themes, not-doing) read from `docs/roadmap.md`.
+
+    Raises ValueError naming the line when the document is not the shape its own
+    contract fixes, so the page can say what is wrong with it instead of drawing
+    the half that parsed. The capability bullets are not returned: the page takes
+    its items from the snapshot, which is the doc's bullets joined to the matrix
+    and the board, so reading them here would be a second list.
+    """
+    intro, themes, not_doing = [], [], []
+    paragraphs: list[str] = []
+    current: dict | str | None = None   # the theme being filled, "not-doing", or None
+    in_capabilities = False
+
+    def flush():
+        nonlocal paragraphs
+        body = " ".join(part.strip() for part in paragraphs).strip()
+        paragraphs = []
+        if not body:
+            return
+        if isinstance(current, dict):
+            current["paragraphs"].append(body)
+        elif current is None:
+            intro.append(body)
+
+    for number, line in enumerate(text.splitlines(), 1):
+        stripped = line.strip()
+        if stripped.startswith("## "):
+            in_capabilities = False
+            flush()
+            if stripped == ROADMAP_NOT_DOING:
+                current = "not-doing"
+                continue
+            match = ROADMAP_THEME_LINE.match(stripped)
+            if match is None:
+                raise ValueError(f"line {number}: {stripped!r} is neither a theme "
+                                 "heading nor Not doing")
+            current = {"key": match.group("key"),
+                       "title": match.group("title").strip(),
+                       "paragraphs": [], "bullets": []}
+            themes.append(current)
+            continue
+        if stripped == "Capabilities:":
+            if not isinstance(current, dict):
+                raise ValueError(f"line {number}: 'Capabilities:' outside a theme")
+            in_capabilities = True
+            flush()
+            continue
+        if stripped.startswith("- "):
+            entry = stripped[2:].strip()
+            if in_capabilities:
+                if not isinstance(current, dict):
+                    raise ValueError(f"line {number}: a capability bullet outside a theme")
+                if not entry:
+                    raise ValueError(f"line {number}: an empty capability bullet")
+                current["bullets"].append(entry)
+            elif current == "not-doing":
+                name, separator, reason = entry.partition(ROADMAP_DASH)
+                if not separator or not name.strip() or not reason.strip():
+                    raise ValueError(f"line {number}: {stripped!r} is not "
+                                     "'<what is not being done> \u2014 <reason>'")
+                not_doing.append({"name": name.strip(), "reason": reason.strip()})
+            continue
+        if not stripped:
+            flush()
+            continue
+        if in_capabilities or stripped.startswith("# "):
+            continue
+        paragraphs.append(stripped)
+    flush()
+    if not themes:
+        raise ValueError("the document names no theme")
+    return intro, themes, not_doing
+
+
+def roadmap_page(document):
+    """`/roadmap`: the doc's themes and order, each item in its public state.
+
+    The document holds the snapshot and the doc's own text; this function joins
+    them and nothing else. A state is one of four words, a shipped item carries
+    the matrix's route cell byte for byte (a template stays a template), and the
+    snapshot's card id is never drawn: the page shows the visitor's words.
+    """
+    document = document or {}
+    snapshot = document.get("snapshot")
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    items = [item for item in snapshot.get("items") or [] if isinstance(item, dict)]
+    blocks: list[dict] = [{"kind": "page", "title": "Roadmap \u2014 Notthott",
+                           "heading": "Roadmap"}]
+    text = document.get("doc")
+    if not isinstance(text, str) or not text.strip():
+        blocks.append({"kind": "notice", "text": ROADMAP_MISSING_DOC})
+        blocks.append(_footer_block(ROADMAP_FOOTER))
+        return blocks
+    try:
+        intro, themes, not_doing = roadmap_document(text)
+    except ValueError as error:
+        blocks.append({"kind": "notice",
+                       "text": f"The roadmap document does not parse ({error}), so "
+                               "this page draws no themes rather than half of them."})
+        blocks.append(_footer_block(ROADMAP_FOOTER))
+        return blocks
+    blocks.extend({"kind": "prose", "text": paragraph} for paragraph in intro)
+    keys = {theme["key"] for theme in themes}
+    placed: dict[str, list[dict]] = {}
+    unplaced = 0
+    for item in items:
+        theme = item.get("theme")
+        if not isinstance(theme, str) or theme not in keys:
+            unplaced += 1
+            continue
+        placed.setdefault(theme, []).append({
+            "capability": str(item.get("capability") or ""),
+            "state": str(item.get("state") or ""),
+            "route": item.get("route"),
+            "note": item.get("note"),
+        })
+    for theme in themes:
+        theme["items"] = placed.get(theme["key"], [])
+    blocks.append({"kind": "roadmap", "themes": themes,
+                   "not_doing_title": "Not doing", "not_doing": not_doing})
+    if unplaced:
+        blocks.append({"kind": "notice",
+                       "text": "Some committed items name a theme the roadmap "
+                               "document does not carry, so they are not drawn "
+                               "here; the roadmap gate names them."})
+    blocks.append(_footer_block(ROADMAP_FOOTER))
+    return blocks
+
+
 def _talent_display(talent):
     """The one number the row shows, with the tier that produced it.
 
@@ -4710,6 +4881,7 @@ SCHEMAS = {
     "thanks-page": thanks_page,
     "about-page": about_page,
     "timeline-page": timeline_page,
+    "roadmap-page": roadmap_page,
     "talents-page": talents_page,
     "not-found": not_found,
     "unavailable": unavailable,

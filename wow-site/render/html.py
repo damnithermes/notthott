@@ -735,6 +735,52 @@ def _timeline_node(node, out):
     out.append("</li>")
 
 
+def _roadmap(block, out):
+    """The roadmap: a section per theme, then what is not being done.
+
+    An item is the capability matrix's own words with its public state as a word.
+    Only a shipped item carries its route, and the route is drawn exactly as the
+    matrix spells it — a template with braces stays a template, because a filled
+    one would be a value the page invented. No card id, no date and no count is
+    drawn here: the page's contract refuses all three.
+    """
+    for theme in block.get("themes") or []:
+        out.append('<section class="roadmap__theme" data-roadmap-theme="'
+                   + _esc(theme.get("key")) + '">')
+        out.append(f'<h2 class="roadmap__title">{_esc(theme.get("title"))}</h2>')
+        for paragraph in theme.get("paragraphs") or []:
+            out.append(f'<p class="roadmap__outcome">{_esc(paragraph)}</p>')
+        out.append('<ul class="roadmap__items">')
+        for item in theme.get("items") or []:
+            state = str(item.get("state") or "")
+            out.append('<li class="roadmap__item" data-roadmap-state="'
+                       + _esc(state) + '">')
+            out.append('<span class="roadmap__capability">'
+                       + _esc(item.get("capability")) + '</span>')
+            out.append(f'<span class="roadmap__state">{_esc(state)}</span>')
+            if state == "shipped" and item.get("route"):
+                route = item["route"]
+                out.append(f'<a class="roadmap__route" href="{_esc(route)}">'
+                           f'{_esc(route)}</a>')
+            if item.get("note"):
+                out.append('<span class="roadmap__note">'
+                           + _esc(item["note"]) + '</span>')
+            out.append("</li>")
+        out.append("</ul>")
+        out.append("</section>")
+    not_doing = block.get("not_doing") or []
+    if not_doing:
+        title = block.get("not_doing_title") or "Not doing"
+        out.append('<section class="roadmap__not-doing">')
+        out.append(f'<h2 class="roadmap__title">{_esc(title)}</h2>')
+        out.append('<dl class="roadmap__reasons">')
+        for entry in not_doing:
+            out.append(f'<dt>{_esc(entry.get("name"))}</dt>')
+            out.append(f'<dd>{_esc(entry.get("reason"))}</dd>')
+        out.append("</dl>")
+        out.append("</section>")
+
+
 def _timeline(block, out):
     """The patch ledger's page: one spine, three densities, no script required.
 
@@ -885,6 +931,7 @@ RENDERERS = {
     "turn": _turn,
     "comments": _comments,
     "timeline": _timeline,
+    "roadmap": _roadmap,
     "talents": _talents,
     "upload-form": _upload_form,
     "refusal": _refusal,
@@ -975,6 +1022,7 @@ def render(blocks, fragment=False, announce=False):
         '<a class="visually-hidden-focusable" href="#main">Skip to content</a>\n'
         '<a class="nav-link" href="/ask">Ask</a>\n'
         '<a class="nav-link" href="/search">Search</a>\n'
+        '<a class="nav-link" href="/roadmap">Roadmap</a>\n'
         "</nav>\n</header>\n",
         '<main class="page" id="main" tabindex="-1">\n',
         _render_block(page) + "\n" if page.get("heading") else "",

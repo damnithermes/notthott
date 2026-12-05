@@ -9,6 +9,18 @@ reputation table (a state-contract change).
 
 ## [Unreleased]
 
+### Added
+
+- **The roadmap page: `/roadmap`.** Five themes in the owner's order, each with
+  the outcome it serves and the capabilities under it. Every item quotes its
+  capability-matrix cell word for word and shows its public state — shipped,
+  building, next, considering — with the route linked only when it shipped. The
+  themes, their order and Not doing are `docs/roadmap.md`; the states are the
+  committed snapshot `wow-site/data/roadmap.json`, and the page holds no list of
+  its own. A snapshot that is missing, unparseable or empty is a named 503, never
+  an empty roadmap. The page is in the shell nav and the `/ask` menu ("what are
+  you building next").
+
 ### Changed
 
 - **Addon: the panel, the options page and the minimap button wear the client's

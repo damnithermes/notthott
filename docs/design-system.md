@@ -25,7 +25,7 @@ it, which is why it is not a row here.
 
 | module | surfaces it owns | data source behind each | gate that proves it |
 |---|---|---|---|
-| `wow-site` | `/ask`, `/chat`, `/item/{id}`, `/item/{id}/tooltip`, `/quest/{id}`, `/npc/{id}`, `/addon`, `/about`, `/thanks`, `/upload`, `/talents/{class}` | `wow_read.db` (`r_items`, `r_quests`, `r_npcs` and the three contentless FTS tables); `wow_forever.db` (`items`, `item_sources`, the `db2_` tables); `wow-character/<slug>/` state folders; `wow-timeline/data/timeline.json`; `wow-talents/data/talents-<build>.json`; `wow-site/content/*.toml` | `capability_gate.py` (route → schema probe), `site_gates.py` (six byte-compared goldens, escaping, search order, refusal codes, the talents page's tier span), `no_model_gate.py` (no model, no outbound network at request time) |
+| `wow-site` | `/ask`, `/chat`, `/item/{id}`, `/item/{id}/tooltip`, `/quest/{id}`, `/npc/{id}`, `/addon`, `/about`, `/thanks`, `/upload`, `/talents/{class}`, `/roadmap` | `wow_read.db` (`r_items`, `r_quests`, `r_npcs` and the three contentless FTS tables); `wow_forever.db` (`items`, `item_sources`, the `db2_` tables); `wow-character/<slug>/` state folders; `wow-timeline/data/timeline.json`; `wow-talents/data/talents-<build>.json`; `docs/roadmap.md` and its projection `wow-site/data/roadmap.json`; `wow-site/content/*.toml` | `capability_gate.py` (route → schema probe), `site_gates.py` (six byte-compared goldens, escaping, search order, refusal codes, the talents page's tier span, the roadmap page's states), `no_model_gate.py` (no model, no outbound network at request time) |
 | `wow-sync` | `/search`, `/character/{slug}` | the read model it builds (`wow_read_build.py`) over `wow_forever.db`, and the character folder `wow_character_sync.py` writes | `capability_gate.py`, `site_gates.py` (search order, the contentless-join case), `import_stress.py` (the importer) |
 | `wow-leveling` | `/plan/leveling` (twice: chain, and chain plus open quests), `/plan/turnins`, `/plan/guide/{slug}` | `data/route-levels.json`, the guide packs, `forever-db/data/quest.jsonl` from the polestar checkout; `wow-leveling/out/<slug>/` for a drafted guide | `capability_gate.py`, `site_gates.py` (the leveling golden) |
 | `wow-auction` | `/plan`, `/plan?report=1`, `/flips`, `/professions`, `/flip-scan`, `/vendor-watch` | the pinned snapshot in `ah_cache.db`, the TSM CSV feed, `router/settings/defaults.json` for house and cut | `money_contract.py`, `auction_stress.py`, `capability_gate.py` (the plan golden) |
@@ -68,6 +68,7 @@ cannot draw.
 | credits | `/thanks` | `thanks-page` | `wow-site` | `thanks.html` |
 | how an answer is made | `/how` | `how-page` | `wow-site` | — |
 | known gaps | `/gaps` | `gaps-page` | `wow-site` | — |
+| roadmap | `/roadmap` | `roadmap-page` | `wow-site` | — |
 | upload a dump | `/upload` | `dump-plan` | `wow-site` | — |
 | character | `/character/{slug}` | `character-page` | `wow-sync` | — |
 
@@ -102,6 +103,11 @@ returns no problem, so every capability except the door is one menu row on
 the missing field named, never a value invented. One link to `/ask` from
 `/search` puts any of them at two clicks. A menu row for a route with an
 unfilled slot carries no `href` at all.
+
+*Re-counted after `/roadmap` was added:* 25 shipped capability rows, 24 schema
+ids, 24 visitor intents, and `audit_manifest` still returns no problem. The page
+is both a nav link and a menu row, so it is one click from `/ask` and two from
+`/search`, and no row without a route is counted.
 
 *The gap this measurement found, which no earlier card had:* `/search` is the
 only page that links to `/ask`. Every other document page — `/item/{id}`,
@@ -562,8 +568,8 @@ the cost estimate.
 
 ## 4. The component contract
 
-Ten candidate components; one is cut, nine are specified. A component is in this
-document because a shipped or planned surface uses it, and it says which.
+Eleven candidate components; one is cut, ten are specified. A component is in
+this document because a shipped or planned surface uses it, and it says which.
 
 **Cut: tabs.** A tab strip needs JavaScript and a roving tabindex to be correct,
 it hides every panel but one from a no-JS render, and it hides all of them from
@@ -589,6 +595,7 @@ rather than inferred; it is zero.
 | empty state | `/chat`, `/timeline`, `/search`, `/flip-scan` | `chat__empty` | shipped |
 | error state | `/item/{id}`, `/plan`, `/character/{slug}`, any path | `_notice` | shipped |
 | refusal / unknown block | `/ask`, `/plan`, `/upload`, `/plan/guide/{slug}` | `data-refusal` | shipped |
+| roadmap list | `/roadmap` | `.roadmap__items` | shipped |
 
 ### card
 
@@ -723,6 +730,24 @@ specified above.
 once.
 *Tokens:* `--nt-panel`, `--nt-gold`, `--nt-bad`, `--nt-rule`.
 *Surfaces:* `/ask`, `/plan`, `/upload`, `/plan/guide/{slug}`.
+
+### roadmap list
+
+*Markup:* one `<section class="roadmap__theme" data-roadmap-theme="{key}">` per
+theme in the doc's order, each an `<h2 class="roadmap__title">`, the theme's
+outcome as `p.roadmap__outcome`, then `<ul class="roadmap__items">`. An item is
+`<li class="roadmap__item" data-roadmap-state="{state}">` carrying the matrix's
+words in `span.roadmap__capability`, the state as a word in
+`span.roadmap__state`, and — only when shipped — its route as
+`a.roadmap__route`. Not doing is a separate `section.roadmap__not-doing` with a
+`dl.roadmap__reasons`.
+*Bootstrap:* none; it is a definition list, not a table, because a roadmap item
+is a term and a state rather than a row of comparable cells.
+*Inherits:* the `h2` level from the page's own heading, and nothing that needs
+JavaScript: the whole page is in the static HTML.
+*Tokens:* `--nt-hair`, `--nt-panel`, `--nt-gold`, `--nt-ink-muted`; no new
+tokens.
+*Surfaces:* `/roadmap`.
 
 ## 5. The growth set
 

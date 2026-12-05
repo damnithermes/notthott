@@ -219,6 +219,11 @@ INTENTS = (
            route="/gaps", slots=(), kind="query",
            examples=("what can't this site answer", "known gaps",
                      "what is missing")),
+    Intent(name="roadmap",
+           capability="what is being built next, and where each item stands",
+           route="/roadmap", slots=(), kind="query",
+           examples=("what are you building next", "what is on the roadmap",
+                     "what is being built next")),
     Intent(name="dump_upload", capability="upload a Notthott.bot Addon dump, see your characters",
            route="/upload", slots=(), kind="action",
            examples=("upload my dump", "import my addon dump")),
@@ -387,6 +392,12 @@ RULES = (
                   r"(?:answer|tell)\b", 92),
     _rule("gaps", r"\bwhat\s+(?:is|'s)\s+(?:missing|not\s+covered)\b", 90),
     _rule("gaps", r"^gaps?$", 90),
+    # The roadmap is the site's own plan, so the object has to be the plan: a
+    # bare "what's next" is the leveling question and stays there.
+    _rule("roadmap", r"\broadmap\b", 92),
+    _rule("roadmap", r"\bwhat\s+are\s+you\s+building(?:\s+next)?\b", 90),
+    _rule("roadmap", r"\bwhat\s+is\s+being\s+built(?:\s+next)?\b", 90),
+    _rule("roadmap", r"\bwhat(?:'s|\s+is)\s+(?:still\s+)?coming\s+next\b", 88),
     # Installing the addon is support for our own tool, not a fact about the
     # game, so it is the one ask that has a page instead of the menu. The cue
     # has to be the addon itself: "import my addon dump" is still the upload,

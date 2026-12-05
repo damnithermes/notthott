@@ -98,6 +98,7 @@ A document is a plain dict with a schema id. Shapes shipped now:
 | `chat-page` | `server.chat_response` over `server.chat_document` | `turns` (each `line` and the answer document's own blocks, less the question box the column owns), `cap`. A turn's blocks are `view.blocks(schema, document)` for the line's route; the column adds no block of its own except the question and the one composer |
 | `addon-install` | `server.addon_install_response` | no fields: the page is fixed text, so the document is `{}` and nothing on the request path is read |
 | `about-page` | `server.about_response` | no fields: the prose is `wow-site/content/about.toml` verbatim and the portrait is the cached render; no database and no query string are read |
+| `roadmap-page` | `server.roadmap_response` | `snapshot` (the committed `data/roadmap.json`, unmodified) and `doc` (`docs/roadmap.md` verbatim, `null` when the tree has none); the view joins them and adds no item of its own |
 | `not-found` | `server.*_response` on a miss | `what`, `id`, `counts`, `built_at` |
 | `unavailable` | `server.unavailable_response` | `notice`, `counts`, `built_at` |
 
@@ -190,6 +191,7 @@ shipped ones; it does not claim to be complete.
 | `GET /about/portrait.png` | 200 / 404 | the cached cropped render as `image/png`, or a named 404 when this host's armory sync has not filled the cache |
 | `GET /how` | 200 | `how-page` — how an answer is made: the source ladder, what runs at request time, what is written versus generated, and how a wrong number gets fixed. Every claim names the file or the gate beside it, and the page links `/gaps`. No database and no query |
 | `GET /gaps` | 200 | `gaps-page` — what this site cannot answer, and why: the capability matrix's `not-yet` rows read at request time with their reason and card, plus the data gaps no row can carry. No database and no query |
+| `GET /roadmap` | 200 / 503 | `roadmap-page` — where this is going: the themes, their order and Not doing from `docs/roadmap.md`, each item in one of four public states from the committed snapshot. A snapshot that is missing, unparseable or empty is a named 503, never an empty roadmap. No database and no query |
 | `POST /upload` | 200 / 400 / 408 / 413 / 422 | `dump-plan` with a plan, or a named refusal page; the body is capped from `Content-Length` |
 | `GET /healthz` | 200 | `ok` |
 | `POST` anywhere else | 405 | a plain text refusal, connection closed |
