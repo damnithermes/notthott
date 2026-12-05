@@ -1183,6 +1183,16 @@ def item_page(document):
         _item_card(item, compact=False, icon=_item_icon(client),
                    availability=_availability(sources)),
     ]
+    # The item's own description. `items.description` is populated on 4,875
+    # live rows — 232454's "Proof of assisting the Shadowtooth Emissary" is the
+    # one that noticed — and the item branch drew none of it while the spell and
+    # quest pages have always drawn theirs. A row without one keeps no block:
+    # most items never had a description, so an absent one is not a missing
+    # fact and a page-sized placeholder would be noise.
+    description = (item.get("description") or "").strip()
+    if description:
+        blocks.append({"kind": "prose", "title": "Description",
+                       "text": description})
     if client is not None:
         for block in _client_blocks(item, client):
             block["tier"] = "client"
