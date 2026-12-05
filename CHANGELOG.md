@@ -23,6 +23,19 @@ that made this tree public at all.
 
 ### Fixed
 
+- **Legendary items are legendary again, not epic.** `theme-2006.css` aliased
+  `--legendary` to `--epic`'s `#8f2bd6`, and `tooltip.css` painted epic and
+  legendary with one merged rule (`#bd7bff`), so Thunderfury and the other 37
+  quality-5 items rendered in the tier below's colour while the markup said
+  `q-legendary`. Legendary now carries its own warm token (`#a8560f` on cream,
+  4.65:1) and its own lightened tooltip hue (`#ff9d3a`, 9.18:1 on the card's
+  `#080e28`); epic keeps the violet. `tokens.css` gains `--nt-q-legendary` so
+  the skin's mirror is not the alias either, and `docs/design-system.md` names
+  the tier. `testing/site_gates.py` gains `quality-colours`: a browser-free CSS
+  parse that requires all eight tiers distinct within each sheet, no tooltip
+  rule selecting two quality classes, and `--legendary` ≠ `--epic`.
+  `t_fca78319`.
+
 - **`/timeline` fits a 390px phone again.** The server patch log's provenance
   line ends in the dump's whole `sha256`, and a 64-character hash is one
   unbreakable word: `/timeline` laid out 443px wide in a 390×844 emulation, so
