@@ -19,7 +19,10 @@ wow-timeline/
   client-tables/<build>/     gitignored cache: <Table>.csv + source.json
   hotfixes/*.json            gitignored cache: the hotfix sweep's snapshots
   data/timeline/<build>.json committed ledger, one per build
-  data/timeline.json         committed document (builds + pre-history + hotfixes)
+  data/timeline/server.json   committed projection of the world dump's dated
+                              `updates` log (the server side)
+  data/timeline.json         committed document (builds + pre-history + hotfixes
+                             + server log)
   data/prehistory.json       hand-written nodes before the first export
   tests/fixtures/builds/     two tiny synthetic exports for the contract test
   tests/golden/              the bytes those fixtures must produce
@@ -56,15 +59,18 @@ wago side of both builds so the diff compares like with like.
 ```
 python3 wow-timeline/build.py --all                    # every cached build, then the document
 python3 wow-timeline/build.py --build 1.60.1.71139     # one ledger, then the document
+python3 wow-timeline/build.py --server <dump.sql>      # the server log, then the document
 python3 wow-timeline/build.py --document               # document only, from committed ledgers
 python3 wow-timeline/build.py --check                  # rebuild in a temp dir, compare bytes
 ```
 
 `--tables-root` and `--data` move the inputs and outputs; the defaults are the
-directories above. A refusal exits 3 and names its reason:
-`missing_source`, `missing_build`, `bad_build`, `missing_table`, `ragged_row`,
-`duplicate_row_id`, `duplicate_column`, `bad_encoding`, `empty_table`,
-`bad_hotfix`, `bad_prehistory`, `bad_ledger`. Nothing is invented: a row the
+directories above. `--server` takes the path explicitly, because the dump is a
+build-time cache and no module embeds a host path. A refusal exits 3 and names
+its reason: `missing_source`, `missing_build`, `bad_build`, `missing_table`,
+`ragged_row`, `duplicate_row_id`, `duplicate_column`, `bad_encoding`,
+`empty_table`, `bad_hotfix`, `bad_prehistory`, `bad_ledger`, `missing_dump`,
+`bad_dump`, `bad_server`. Nothing is invented: a row the
 exporter could not decrypt is absent from the export, and treating that as a
 removal would be a lie, which is why both sides of a diff come from the same
 exporter.
@@ -132,6 +138,30 @@ promises; which kinds survived the cap is `listed`, never inferred from order.
 cached, not a claim that the server overrode nothing. The note travels with the
 number so the page can say which zero it is.
 
+### The server layer
+
+The client ledgers say what moved between builds. The server dump says what the
+server itself applied, and it is the only dated source for vendor and loot
+changes: `npc_vendor` and the `*_loot_template` tables are one snapshot, but the
+dump's own `updates` table lists every SQL update it applied, named
+`YYYY_MM_DD_NN_world_<subject>.sql`. `--server <dump.sql>` reads that table and
+writes `data/timeline/server.json`; `assemble()` embeds it in the document, so a
+page reader needs neither the dump nor a second file.
+
+The projection carries the dump's own provenance (`dump`, bytes, sha256,
+`db_version`, `core_revision`, the dump's completion date), the update totals
+(`updates`, `released`, `archived`), a span, per-year totals, per-subject
+counts, the released days, and the newest `SERVER_RECENT` release files. A
+subject is read from the file name against a fixed keyword list, first match
+wins; a name that carries none is counted as uncategorized, never guessed into
+a category. `released` means applied by the server's updater after the base
+dump; `archived` means folded into it. The date is the name's own date; the
+table's `timestamp` column records when the dump loaded the file and is
+deliberately not used as a ship date.
+
+The hotfix sweep's snapshots stay separate: until it writes one, the document's
+`hotfixes` section is the honest zero it already was.
+
 ## The page, as `wow-chat` draws it
 
 `wow-chat/server.py` reads `wow-timeline/data/timeline.json` (the dataset
@@ -155,6 +185,15 @@ Each build becomes a node with three densities:
 3. **row diff** — the listed rows with `before → after`, the values a changed
    row moved, and a link to the item page where one exists. The hover card is
    the row's own detail; it is `:hover`/`:focus-within`, not a script.
+
+Before the aggregate table the node draws its **patch notes**: the same counts
+under `Items`, `Spells` and `Quests`, one sentence per table, so a reader who
+does not know a `SpellEffect` from an `ItemSparse` can still see what moved.
+The sentences are the ledger's numbers with fixed verbs; a table that did not
+move says so. After the spine, the **server patch log** draws the dump's dated
+`updates` projection: the provenance line, the subject table (`released` and
+all applied), the newest release files, and the projection's own notes. No
+count in either section is written by a model.
 
 Everything above is server-rendered. `static/timeline.js` is an enhancement: it
 tracks the node nearest the middle of the viewport, dims the ones further away,
@@ -181,8 +220,10 @@ The contract test rebuilds the fixture exports twice into two temp dirs, require
 identical bytes, and requires those bytes to equal `tests/golden/`. It then
 re-assembles the committed document into a temp dir and requires it to equal
 `data/timeline.json`, which is the part a checkout with no exports can still
-prove. `--self-test` plants a clock, an unordered ledger and a lying cap, and
-requires each check to go red.
+prove. The server log has its own synthetic dump (`tests/fixtures/server/`), its
+own golden (`tests/golden/server.json`) and the same two-builds-one-bytes rule;
+a missing or malformed dump is refused by name. `--self-test` plants a clock, an
+unordered ledger and a lying cap, and requires each check to go red.
 
 ## What this module does not do
 

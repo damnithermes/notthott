@@ -27,6 +27,20 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The timeline now writes patch notes a player can read, and the server's own
+  dated update log.** Each non-baseline build on `/timeline` draws its diff
+  under `Items`, `Spells` and `Quests` instead of table names, one fixed-verb
+  sentence per table with the ledger's counts; a table that did not move says
+  so. `wow-timeline/build.py --server <dump.sql>` reads the world dump's
+  `updates` table and writes `data/timeline/server.json`: the dump's provenance
+  (name, bytes, sha256, `db_version`, core revision, dump date), applied /
+  released / archived totals, per-subject counts read from the update file's
+  own `YYYY_MM_DD_NN_world_<subject>.sql` name against a fixed keyword list,
+  the released days and the newest release files. `assemble()` embeds it in the
+  document, so the page needs neither the dump nor a second file. A name with
+  no subject keyword is counted as uncategorized, never guessed. Every sentence
+  the page prints is a template over a count; no model text is stored or drawn.
+
 - **Merging proves a green head: `testing/merge_pr.py` is the only merge path.**
   `gh pr merge` does not read CI, and this repository cannot require checks
   (private on the free plan: branch protection and rulesets answer 403), so two
