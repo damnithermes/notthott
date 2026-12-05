@@ -13,6 +13,19 @@ that made this tree public at all.
 
 ### Added
 
+- **The client block reads the table the build actually carries, and no page
+  prints the machine.** A build directory is now read from `ItemSparse.csv` when
+  the export is there and from `client_items.sqlite3` when it has been pruned —
+  the state of every checked-out build — with the cache's recorded export hash
+  as its provenance. The item page's "table unavailable" notice says which block
+  is missing and that the numbers above are the knowledge base's; the exception
+  and the path go to the server log once per reason. `testing/site_gates.py`
+  gains `client-block`: nine surfaces swept for `Errno`, `No such file`,
+  `Traceback`, `FileNotFoundError`, an absolute home path, `.csv` and
+  `wow-sync/`; a cache-only fixture that must render the export's client section
+  byte for byte; the reader's reported file required to exist; and one item per
+  quality 0-7, plus 19019, drawn from the live build with its icon on disk.
+  `docs/data.md` states the layout.
 - **A map that does not cover the build says so.** `testing/mapping_gate.py`
   sweeps every fixed table a renderer looks a datum up in — item quality, source
   kind, NPC class, faction side, objective kind, the client's `$X` tokens, the

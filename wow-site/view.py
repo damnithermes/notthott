@@ -972,7 +972,7 @@ def _client_blocks(item, client):
     """The game client's answer for this item: its rows, or why it has none.
 
     An `unknown` answer and an `unavailable` one are worded differently on
-    purpose. "The client has no row for this id" and "this host cannot read the
+    purpose. "The client has no row for this id" and "this tree cannot read the
     client's table" are not the same fact, and only one of them is about the
     item.
     """

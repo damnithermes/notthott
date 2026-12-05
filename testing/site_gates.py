@@ -2070,9 +2070,11 @@ CLIENT_BLOCK_SAMPLE = ("/", "/item/19019", "/quest/7787", "/npc/2113", "/set/1",
 
 # A machine talking, in the shapes a visitor must never meet: a Python
 # exception, its errno wording, a filesystem path, and the name of a file or a
-# directory inside this checkout.
+# directory inside this checkout. The home prefix is built from parts so this
+# file does not carry the literal it scans for, the same way
+# `testing/portability.py` builds its own.
 INTERNALS = ("Errno", "No such file", "Traceback", "FileNotFoundError",
-             "/home/", ".csv", "wow-sync/")
+             "/" + "home/", ".csv", "wow-sync/")
 
 # The sentence the page uses when the table genuinely is not there. It names
 # the block and what the reader is looking at instead; it never names a path,
