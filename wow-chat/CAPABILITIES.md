@@ -20,7 +20,9 @@ Columns:
   `route` and `schema id` columns are its contract.
 - `schema id` — the `view.py` `SCHEMAS` key that draws the answer.
 - `route` — the `server.py` URL that reaches it. `{id}` and `{q}` are probes,
-  not literals; the gate substitutes a fixture value.
+  not literals; the gate substitutes a fixture value. A `—` means the capability
+  has no visitor surface yet: it ships CLI-first, and the gate proves the entry
+  point's own `--self-test` instead of probing a route.
 - `status` — `shipped`, or `not-yet` plus the card that will build it. A
   `not-yet` row has no schema id and no route, and says nothing else.
 
@@ -35,6 +37,7 @@ Columns:
 | item hover card | wow-chat | `wow-chat/view.py` item_tooltip() over the same item document | `item-tooltip` | `/item/{id}/tooltip` | shipped |
 | repair cost on an item (what a vendor charges to repair it) | wow-chat | — the client's `DurabilityCosts` and `DurabilityQuality` export cleanly, but build 1.60.1.71139 carries no per-item max durability, so the cost cannot be computed yet | — | — | not-yet t_771213be |
 | quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain | wow-chat | `wow-chat/quest.py` answer() over wow_read.db; `wow-sync/router/scripts/wow_read_build.py` adds objectives, required items, the experience and reputation the quest pays, and the chain from the campaign merge; `wow-sync/router/scripts/quest_client_facts.py` mines the client quest cache for the description, completion text, flags and provided items | `quest-page` | `/quest/{id}` | shipped |
+| quest objectives with their sources — where each item an objective asks for drops, who sells it, or what makes it | wow-chat | `wow-chat/quest_sources.py` answer() joins `r_quest_objectives` to `item_sources`: the read model names the objective and the NPC it is handed to, the KB names the drop, vendor, quest, object, container or craft; CLI-first with no route, because the quest page draws the objectives and not their sources | `quest-objectives-sources/1` | — | shipped |
 | NPC detail — level, faction, drops, vendor stock, quests | wow-chat | `wow-chat/search.py` npc(), npc_detail(), npc_items() and npc_quests(): the row is `r_npcs`, the level band and elite flag are the KB's `npcs` table, drops and vendor stock are `item_sources` read in reverse, and quests join on the giver name the read model records | `npc-page` | `/npc/{id}` | shipped |
 | leveling chain, "what next at 43" | wow-leveling | `wow-leveling/router/scripts/gps/forge_plan.py` — the level-ordered chain and its exact XP cost | `leveling-plan` | `/plan/leveling?level={level}` | shipped |
 | turn-in locations | wow-leveling | `wow-leveling/router/scripts/quest_endpoints.py` | `quest-endpoints` | `/plan/turnins?ids={ids}` | shipped |
@@ -131,7 +134,16 @@ roadmap.
   instead of inventing a download URL; when a zip is published, that paragraph
   is the one thing to change.
 - A capability is not shipped because a module's CLI can answer it. It is
-  shipped when a visitor's route returns the schema above.
+  shipped when a visitor's route returns the schema above. The one exception is
+  a row whose route is `—`: that is the recorded fact that no visitor surface
+  exists yet, so the gate holds the row to its entry point's own `--self-test`
+  instead of a route. `quest objectives with their sources` is that row today —
+  the quest page draws the objectives, the sources are CLI-only until a page
+  renders the join — and the `schema id` it names (`quest-objectives-sources/1`)
+  is the CLI document, not a `view.py` schema. A row cannot claim both: a schema
+  in `SCHEMAS` requires a route, and a route requires the intent table to serve
+  it (`ask.audit_manifest`), so the manifest's `—` is what keeps the menu honest
+  about what a visit can reach.
 - `/ask` is the door, not another answer. Its row carries `ask-menu` because
   that is the only document it draws itself: a line that resolves to one intent
   is re-routed through that intent's own route inside the same request, so

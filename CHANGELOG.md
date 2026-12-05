@@ -11,6 +11,17 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **Quest objectives with their sources (CLI).** `wow-chat/quest_sources.py`
+  joins a quest's `r_quest_objectives` to the KB's `item_sources`, so one call
+  answers what an objective asks for, where it drops or who sells it, and who to
+  hand it to. Every objective is `live`, `unverified` (a world-drop band or a
+  drop with no measured chance) or `void` with "no source recorded" — never an
+  omitted row. `--coverage` prints `N of M objective items resolve to at least
+  one source` (896 of 2,829 today); `capability_gate` holds that ratio against
+  `testing/fixtures/quest-sources/coverage.json` so a KB import that loses loot
+  rows is red. Corpus case `H01` covers the class; the manifest row is CLI-first
+  with no route, because the quest page draws the objectives and not their
+  sources.
 - **Bootstrap 5.3.3, pinned (CSS only).** `vendor/bootstrap/bootstrap.min.css`
   and its MIT licence, hashed in `vendor/MANIFEST.json` alongside the npm
   tarball's sha512. Served at `/vendor/bootstrap.min.css` from a closed name map

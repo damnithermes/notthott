@@ -972,6 +972,23 @@
         "level": 60
       },
       "quote_scope": "title"
+    },
+    {
+      "id": "H01",
+      "src": "wowhead",
+      "url": "https://www.wowhead.com/forever/quest=8251",
+      "date": "2026-12-04",
+      "family": "item-source",
+      "path": "quest-sources",
+      "title": "Magic Dust - where do I pick up Glittering Dust?",
+      "quote": "I need to go pick up Magic Dust for a Sunken Temple run. How do I pick it up?",
+      "intent": "quest-sources",
+      "slots": {
+        "quest": "Magic Dust",
+        "item": "Glittering Dust"
+      },
+      "note": "Written for card t_b56aec81 as the class of question the join must answer; the quest page states the ask (\"find the blood elves along the cliffs of Azshara\"). The expected drop answer is recorded in the card, not in item_sources: item 20028 has zero rows, which is why this case expects an honest void.",
+      "quote_scope": "body"
     }
   ],
   "fixture": "testing/fixtures/question-corpus/questions.json — the corpus as a test input. Provenance per case (url, date, quote) is the contract: a case with no source cannot ship.",

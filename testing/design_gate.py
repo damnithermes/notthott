@@ -203,7 +203,8 @@ def check_surface_map(ctx):
                         "the surface table")
 
     # The manifest is the route table of record; every shipped row must agree
-    # with the document about which schema its route answers.
+    # with the document about which schema its route answers. A CLI-first row
+    # has no route and no surface, so it is not in this agreement.
     manifest = (ctx["root"] / MANIFEST)
     if manifest.is_file():
         tables = cg.parse_tables(manifest.read_text(encoding="utf-8"))
@@ -211,6 +212,8 @@ def check_surface_map(ctx):
             if len(row) != len(cg.MATRIX_HEADER) or row[5] != "shipped":
                 continue
             capability, _module, _entry, schema_id, route, _status = row
+            if route == cg.NO_ROUTE:
+                continue
             pairs = documented.get(schema_id, [])
             if not any(pair_route == route for _surface, pair_route in pairs):
                 failures.append(f"capability {capability[:40]!r} answers {route!r} "

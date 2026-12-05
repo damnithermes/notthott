@@ -66,6 +66,7 @@ PATHS = {
     "quest-detail": "quest detail",
     "npc-location": None,
     "quest-item": "item detail",
+    "quest-sources": "quest objectives with their sources",
 }
 
 

@@ -60,6 +60,10 @@ MENU = "menu"
 # route is the door the other rows are reached through, so it names no answer of
 # its own and the table does not repeat it.
 SURFACE_ROUTE = "/ask?q={q}"
+# A shipped row with no route has no visit surface: it is CLI-first, and the
+# capability gate proves its script's `--self-test`. It is not an intent and the
+# menu must not offer it, because there is nothing a visit could reach.
+NO_ROUTE = "\u2014"
 
 _MATRIX_HEADER = ("capability", "module", "entry point", "schema id", "route",
                   "status")
@@ -704,12 +708,13 @@ def route_slots(route):
 
 
 def audit_manifest(text, intents=None):
-    """Every shipped row has exactly one intent whose route is the row's route.
+    """Every shipped row *with a route* has exactly one intent at that route.
 
     One row is the exception and it is named, not inferred: the row whose route
     is `SURFACE_ROUTE` is `/ask` itself — the door, not an answer, because its
     answers are the other rows' documents. It must exist exactly once and the
-    table must not repeat it.
+    table must not repeat it. A row whose route is `NO_ROUTE` is CLI-first and is
+    not a visit surface at all, so it is not an intent either.
 
     Returns a list of problems; empty means the table and the manifest agree.
     `intents` is injectable so the self-test can prove a drift is caught.
@@ -722,7 +727,8 @@ def audit_manifest(text, intents=None):
     if len(surfaces) != 1:
         problems.append(f"exactly one shipped row must be the question surface "
                         f"whose route is {SURFACE_ROUTE}; found {len(surfaces)}")
-    answer_rows = [row for row in shipped if row[4] != SURFACE_ROUTE]
+    answer_rows = [row for row in shipped
+                   if row[4] not in (SURFACE_ROUTE, NO_ROUTE)]
     named = [intent for intent in intents if intent.capability is not None]
 
     manifest_caps = [row[0] for row in answer_rows]

@@ -4026,7 +4026,8 @@ def _manifest_shipped(ctx):
             continue
         rows.append(cells)
     return [(cells[0], cells[4]) for cells in rows
-            if len(cells) == 6 and cells[5] == "shipped"]
+            if len(cells) == 6 and cells[5] == "shipped"
+            and cells[4] != "\u2014"]  # CLI-first rows are not visit surfaces
 
 
 def case_ask_menu(ctx):

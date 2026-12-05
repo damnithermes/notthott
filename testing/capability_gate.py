@@ -9,7 +9,13 @@ serves. This gate is why it stays true:
                      or a declared non-capability, and every module named exists
   entry-points       every .py path a row names exists in this tree
   shipped-coverage   a `shipped` row names a schema id in view.SCHEMAS, and its
-                     route answers 200 with that schema id (probed, not trusted)
+                     route answers 200 with that schema id (probed, not trusted);
+                     a `shipped` row with no route is CLI-first instead, so its
+                     entry point must run its own `--self-test` green
+  objective-coverage when the live databases are present, the share of quest
+                     objective items that resolve to an item source is compared
+                     with a recorded baseline; loot rows lost in a KB import are
+                     red even when the page still draws
   schema-orphans     every non-infrastructure schema id in SCHEMAS is claimed by
                      a shipped row, so a page cannot appear with no capability
   not-yet-cards      a `not-yet` row names the card id that will build it
@@ -18,11 +24,12 @@ A row that is neither shipped nor `not-yet` with a card id is the defect this
 file exists to catch: that is how wow-leveling dropped out of a roadmap while
 its three rows (four entry points) stayed reachable from the CLI.
 
-`--self-test` plants six defects in a throwaway tree — a schema id SCHEMAS does
-not have, a route that 404s, a `not-yet` row with no card, a whole module
+`--self-test` plants seven defects in a throwaway tree — a schema id SCHEMAS
+does not have, a route that 404s, a `not-yet` row with no card, a whole module
 dropped from the matrix, a declared module that is absent from the checkout and
-not gitignored, and a schema with no capability row — and requires each to turn
-the gate red. A gate that cannot be shown to fail guards nothing.
+not gitignored, a schema with no capability row, and a resolvable-objective
+count that falls while its total stands — and requires each to turn the gate
+red. A gate that cannot be shown to fail guards nothing.
 
 Exit 0 clean, 1 on any failure.
 
@@ -32,6 +39,9 @@ Run: python3 testing/capability_gate.py
 from __future__ import annotations
 
 import argparse
+import importlib.util
+import json
+import os
 import re
 import shutil
 import subprocess
@@ -46,7 +56,13 @@ ROOT = Path(__file__).resolve().parents[1]
 MATRIX_HEADER = ("capability", "module", "entry point", "schema id", "route", "status")
 REGISTRY_HEADER = ("module", "why it is not a capability")
 INFRASTRUCTURE_SCHEMAS = {"not-found", "unavailable"}
+# A shipped row with no route is CLI-first: there is no visit surface to probe,
+# so its entry point proves itself. The manifest prints an em dash, never a
+# route the server does not serve.
+NO_ROUTE = "\u2014"
 MINIMUM_ROWS = 9
+COVERAGE_BASELINE = (Path(__file__).resolve().parents[1] / "testing" / "fixtures"
+                     / "quest-sources" / "coverage.json")
 CARD_ID = re.compile(r"\bt_[0-9a-f]{8}\b")
 PY_PATH = re.compile(r"[A-Za-z0-9_./-]+\.py")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
@@ -216,12 +232,53 @@ def check_not_yet_cards(matrix):
     return failures
 
 
+def probe_cli(root, entry_cell):
+    """Run a CLI-first row's entry point in its own `--self-test` mode.
+
+    A shipped row with no route has no page to probe, so the manifest names the
+    script instead. Every `.py` in the cell must pass its own self-test: a
+    script with no self-test cannot prove a shipped row, and a row naming two
+    scripts does not get to hide behind one green half.
+    """
+    scripts = PY_PATH.findall(entry_cell)
+    if not scripts:
+        return {"error": "a CLI-first row must name a .py entry point"}
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    for script in scripts:
+        path = Path(root) / script
+        try:
+            done = subprocess.run([sys.executable, str(path), "--self-test"],
+                                  cwd=str(root), capture_output=True, text=True,
+                                  timeout=120, env=env)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return {"error": f"{script} --self-test could not run: {exc}"}
+        if done.returncode != 0:
+            detail = (done.stdout + done.stderr).strip().splitlines()
+            return {"error": f"{script} --self-test exits {done.returncode}: "
+                             f"{(detail[-1] if detail else 'no output')[:200]}"}
+    return {"status": "cli"}
+
+
 def check_shipped_coverage(ctx, matrix):
     failures = []
     for row in matrix:
         if len(row) != len(MATRIX_HEADER) or row[5] != "shipped":
             continue
-        capability, _module, _entry, schema_id, route, _status = row
+        capability, _module, entry, schema_id, route, _status = row
+        if route == NO_ROUTE:
+            if schema_id in ("", NO_ROUTE):
+                failures.append(f"{capability!r} is CLI-first with no document "
+                                "schema id; a shipped row names the document it prints")
+                continue
+            if schema_id in ctx["view"].SCHEMAS:
+                failures.append(f"{capability!r} names view schema {schema_id!r} "
+                                "but has no route; a schema SCHEMAS can draw is a "
+                                "page, and a page needs a route to answer")
+                continue
+            result = probe_cli(ctx["root"], entry)
+            if "error" in result:
+                failures.append(f"{capability!r} entry point: {result['error']}")
+            continue
         if schema_id not in ctx["view"].SCHEMAS:
             failures.append(f"{capability!r} names schema {schema_id!r}, which "
                             "view.SCHEMAS does not have")
@@ -241,6 +298,63 @@ def check_shipped_coverage(ctx, matrix):
     return failures
 
 
+def _load_quest_sources(module_dir):
+    spec = importlib.util.spec_from_file_location(
+        "capability_gate_quest_sources", Path(module_dir) / "quest_sources.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def check_objective_coverage(ctx, measure=None, baseline=None):
+    """Hold the ratio: loot rows lost in a KB import cannot pass as an answer.
+
+    The rule is the card's, not a ratio floor: a resolver count that falls while
+    the objective total holds is a KB import dropping `item_sources` rows. A
+    total that falls with it is content leaving the game, which no gate can
+    call a regression. The live databases are gitignored, so a checkout SKIPS
+    with the reason rather than passing quietly.
+    """
+    if baseline is None:
+        if not COVERAGE_BASELINE.is_file():
+            return [], None, f"coverage baseline missing at {COVERAGE_BASELINE}"
+        baseline = json.loads(COVERAGE_BASELINE.read_text(encoding="utf-8"))
+    if measure is None:
+        try:
+            module = _load_quest_sources(ctx["module_dir"])
+        except Exception as exc:  # a broken import must not read as a lost ratio
+            return [], None, f"quest_sources.py could not load: {exc}"
+        read_db, kb_db = module.search.default_paths()
+        if not Path(read_db).is_file() or not Path(kb_db).is_file():
+            return [], None, (f"no live databases at {Path(read_db).parent} — "
+                              "the resolvable-objective ratio was not measured")
+
+        def live_measure():
+            read_conn = module.search.connect(read_db)
+            kb_conn = module.search.connect(kb_db)
+            try:
+                return module.coverage(read_conn, kb_conn)
+            finally:
+                read_conn.close()
+                kb_conn.close()
+
+        measure = live_measure
+
+    now = measure()
+    failures = []
+    if (now["resolved_items"] < baseline["resolved_items"]
+            and now["objective_items"] >= baseline["objective_items"]):
+        failures.append(
+            f"resolvable objective items fell {baseline['resolved_items']} -> "
+            f"{now['resolved_items']} while the objective total did not fall "
+            f"({baseline['objective_items']} -> {now['objective_items']}); a KB "
+            "import lost loot rows")
+    note = (f"{now['resolved_items']} of {now['objective_items']} objective items "
+            f"resolve to a source ({now['ratio']:.1%}); baseline "
+            f"{baseline['resolved_items']} of {baseline['objective_items']}")
+    return failures, (note if not failures else None), ""
+
+
 def check_schema_orphans(ctx, matrix):
     failures = []
     shipped = {row[3] for row in matrix
@@ -256,13 +370,15 @@ def run_checks(ctx):
     tables = parse_tables(text)
     matrix = find_table(tables, MATRIX_HEADER, "capability matrix")
     registry = find_table(tables, REGISTRY_HEADER, "non-capability registry")
+    coverage_problems, coverage_note, coverage_skip = check_objective_coverage(ctx)
     return (
-        ("manifest-parses", check_manifest_parses(ctx, matrix)),
-        ("module-coverage", check_module_coverage(ctx, matrix, registry)),
-        ("entry-points", check_entry_points(ctx, matrix)),
-        ("not-yet-cards", check_not_yet_cards(matrix)),
-        ("shipped-coverage", check_shipped_coverage(ctx, matrix)),
-        ("schema-orphans", check_schema_orphans(ctx, matrix)),
+        ("manifest-parses", check_manifest_parses(ctx, matrix), "", ""),
+        ("module-coverage", check_module_coverage(ctx, matrix, registry), "", ""),
+        ("entry-points", check_entry_points(ctx, matrix), "", ""),
+        ("not-yet-cards", check_not_yet_cards(matrix), "", ""),
+        ("shipped-coverage", check_shipped_coverage(ctx, matrix), "", ""),
+        ("objective-coverage", coverage_problems, coverage_skip, coverage_note or ""),
+        ("schema-orphans", check_schema_orphans(ctx, matrix), "", ""),
     )
 
 
@@ -278,6 +394,7 @@ def load_context(root, manifest, module_dir, fixture, character_fixture=None):
     auction = plan_fixture.build(server)
     return {
         "root": root,
+        "module_dir": module_dir,
         "manifest": Path(manifest).resolve(),
         "fixture": Path(fixture).resolve(),
         "read_db": Path(fixture).resolve() / "read.db",
@@ -377,7 +494,8 @@ def _expect_red(label, root, case):
 # if the executed canaries differ — so a new canary cannot leave the number
 # behind in prose.
 CANARY_LABELS = ("schema-id-canary", "route-canary", "card-canary",
-                 "module-canary", "typo-canary", "orphan-canary")
+                 "module-canary", "typo-canary", "orphan-canary",
+                 "coverage-canary")
 
 
 def self_test():
@@ -436,6 +554,25 @@ def self_test():
                '    "unavailable": unavailable,\n    "orphan-page": unavailable,\n')
         failures += expect_red("orphan-canary", root, "schema-orphans")
 
+    # 6. The ratio rule, exercised without a database: the resolver count falls
+    #    while the objective total holds. A total that falls with it is allowed,
+    #    so the same case proves the rule is about loot rows, not about shrinkage.
+    canaries.append("coverage-canary")
+    red, _note, _skip = check_objective_coverage(
+        {}, baseline={"objective_items": 10, "resolved_items": 6},
+        measure=lambda: {"objective_items": 10, "resolved_items": 5,
+                         "ratio": 0.5})
+    allowed, _note, _skip = check_objective_coverage(
+        {}, baseline={"objective_items": 10, "resolved_items": 6},
+        measure=lambda: {"objective_items": 9, "resolved_items": 5,
+                         "ratio": 5 / 9})
+    if red and not allowed:
+        print("PASS coverage-canary: a lost loot row with a steady total went red")
+    else:
+        print("FAIL coverage-canary: the ratio rule did not behave "
+              f"(red={bool(red)}, allowed-refused={bool(allowed)})")
+        failures += 1
+
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")
         print(f"  executed: {canaries}")
@@ -477,13 +614,15 @@ def main(argv=None):
     ctx = load_context(root, manifest, module_dir, fixture, character_fixture)
 
     failures = 0
-    for case, problems in run_checks(ctx):
-        if problems:
+    for case, problems, skip_reason, note in run_checks(ctx):
+        if skip_reason:
+            print(f"SKIP {case} — {skip_reason}")
+        elif problems:
             failures += len(problems)
             for problem in problems:
                 print(f"FAIL {case}: {problem}")
         else:
-            print(f"PASS {case}")
+            print(f"PASS {case}" + (f" — {note}" if note else ""))
     if failures:
         print(f"FAIL — {failures} capability manifest problem(s)")
         return 1

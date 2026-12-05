@@ -28,6 +28,13 @@ menu, as a form with a label and an answer region.
   campaign merge. It also runs as a CLI (`--quest`, `--json`), so the same
   document reaches a shell and a page; a turn-in fee neither dataset records is
   named as unrecorded.
+- `quest_sources.py` — the join between one quest's objectives and the KB's
+  `item_sources`: what each objective asks for, where it drops, who sells it, and
+  the same start/end NPC one call. CLI-first (`--quest`, `--objective`,
+  `--coverage`, `--json`), with no route: the quest page draws the objectives and
+  not their sources. An item with no row prints "no source recorded" and the
+  coverage line says how many objective items resolve, so a KB import that loses
+  loot rows is visible rather than quiet.
 - `character.py` — character state access. Reads one `wow-character/<slug>/`
   folder through `wow-character/STATE-CONTRACT.md` (never the state report) and
   keeps `.lastsynced` (the import) apart from `identity.lastUpdated` (the
@@ -267,7 +274,7 @@ different owner, one green line in CI.
 
 ```bash
 python3 testing/capability_gate.py              # manifest rows → schema id + route
-python3 testing/capability_gate.py --self-test  # six planted defects must fail
+python3 testing/capability_gate.py --self-test  # 7 planted defects must fail
 ```
 
 `testing/portability.py` scans this directory like any pipeline module; the
