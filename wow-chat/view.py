@@ -3581,11 +3581,11 @@ TIMELINE_NODE_MARKS = ("measured here", "reported by", "no data")
 # because two tables can carry the same entity, and a count that double-counts
 # is not arithmetic, it is a wrong sentence.
 TIMELINE_PATCH_NOTES = (
-    ("items", "Items", (("ItemSparse", "items"), ("Item", "item records"))),
+    ("items", "Items", (("ItemSparse", "item details"), ("Item", "base item records"))),
     ("spells", "Spells", (("SpellName", "spell names"),
                           ("SpellEffect", "spell effects"),
                           ("SpellReagents", "reagent rows"))),
-    ("quests", "Quests", (("QuestXP", "quest XP rows"),)),
+    ("quests", "Quests", (("QuestXP", "quest XP"),)),
 )
 
 
@@ -3747,7 +3747,7 @@ def _timeline_patch_line(table, noun, diff_from, build):
     if counts["removed"]:
         bits.append(f"{counts['removed']:,} removed")
     if not bits:
-        return (f"No row in {table['table']} differs between {diff_from} and "
+        return (f"Nothing in {noun} differs between {diff_from} and "
                 f"{build}; that is a result, not a missing comparison.")
     return f"{noun}: " + "; ".join(bits) + "."
 

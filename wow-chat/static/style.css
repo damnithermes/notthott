@@ -518,6 +518,12 @@ section.credits h2 {
   margin: 3px 0;
 }
 
+.timeline__patch-lines {
+  margin: 2px 0 0;
+  padding-left: 14px;
+  color: var(--ink-soft, inherit);
+}
+
 .timeline__server {
   margin: 18px 0 0;
   padding-top: 12px;

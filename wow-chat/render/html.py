@@ -611,9 +611,12 @@ def _timeline_node(node, out):
                    'would notice</h3>')
         out.append('<ul class="timeline__patch-list">')
         for group in node["patch_notes"]:
-            lines = " ".join(_esc(line) for line in group.get("lines") or [])
             out.append(f'<li data-patch-group="{_esc(group.get("key"))}">'
-                       f'<b>{_esc(group.get("title"))}</b> — {lines}</li>')
+                       f'<b>{_esc(group.get("title"))}</b>'
+                       '<ul class="timeline__patch-lines">')
+            for line in group.get("lines") or []:
+                out.append(f"<li>{_esc(line)}</li>")
+            out.append("</ul></li>")
         out.append("</ul>")
         out.append("</section>")
     if node.get("measured"):
