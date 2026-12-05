@@ -185,6 +185,30 @@ Debounce: one alert per `(finding, detail)` signature per 6 hours, state kept
 outside the repository. A watchdog that repeats itself hourly is one that gets
 muted.
 
+### Installing it
+
+The units are committed at `docs/qa/autonomy/systemd/` and copied, not linked, so
+a removed unit is visible instead of silently dangling:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp docs/qa/autonomy/systemd/notthott-loop-watchdog.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now notthott-loop-watchdog.timer
+systemctl --user list-timers notthott-loop-watchdog.timer   # NEXT/LAST, not a guess
+systemctl --user status notthott-loop-watchdog.service      # last assess, failures
+```
+
+`Linger=yes` on the account is what keeps the timer alive with no login session;
+without it the timer stops when the last session closes. Verify on the host, not
+from memory: `loginctl show-user "$USER" --property=Linger`.
+
+Before enabling, one manual pass makes the first alert honest rather than a
+missing-receipt alarm: run the tick once (`bash
+~/.hermes/scripts/notthott-torture-tick.sh`) so a receipt exists, then
+`python3 testing/loop_watchdog.py --channel-test` so the channel record exists,
+then `python3 testing/loop_watchdog.py --dry-run` must print `healthy`.
+
 ## 5. `/pulse` reads the receipt, and this card does not build it
 
 `/pulse` is owned by `t_d719d13e` (*site: /pulse — the loop's own record*), which
