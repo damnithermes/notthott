@@ -16,7 +16,8 @@
 -- It proves: a creature's points land on the map it was recorded on; the same points follow the
 -- map to an ancestor (the zone onto the continent, the continent onto the world); a point keyed
 -- to a city draws on the zone beside it; a creature with no recorded spawn draws nothing and
--- opens nothing; and clearing hides every pin.
+-- opens nothing; clearing hides every pin; and a known NPC lands where the game itself puts it
+-- (Marshal Dughan in Goldshire, 42/66 of Elwynn), which is what catches a transposed projection.
 --
 --     lua5.1 testing/addon_spawn_pins.lua [addon dir]
 
@@ -344,9 +345,32 @@ if Pins.zoneText(6) ~= "Elwynn Forest" then
     fail("creature 6's zone label is " .. tostring(Pins.zoneText(6)) .. ", expected Elwynn Forest")
 end
 
+-- 10. A landmark the game itself places: Marshal Dughan stands in Goldshire, which the
+--     world map puts at 42 / 66 of Elwynn Forest. The expected percentages are hard-coded
+--     here on purpose: recomputing them with the generator's arithmetic would agree with
+--     the generator even if its axes were transposed. This is the case that goes red when
+--     world x and y are swapped, which is what this client's zone maps do.
+map.mapID = 1429
+Pins.show(240)
+local landmark = pins()
+local nearest, bestX, bestY
+for _, frame in ipairs(landmark) do
+    local x, y = frame.point.x / CANVAS_WIDTH, -frame.point.y / CANVAS_HEIGHT
+    local d = math.sqrt((x - 0.42) ^ 2 + (y - 0.66) ^ 2)
+    if not nearest or d < nearest then
+        nearest, bestX, bestY = d, x, y
+    end
+end
+if not nearest then
+    fail("creature 240 (Marshal Dughan) drew no pin on the Elwynn map")
+elseif nearest > 0.02 then
+    fail(string.format("Marshal Dughan draws at %.0f,%.0f of Elwynn; Goldshire is 42,66",
+        bestX * 100, bestY * 100))
+end
+
 if failures > 0 then
     print(string.format("%d failure(s) in the spawn pin layer", failures))
     os.exit(1)
 end
-print("spawn pins: 9 cases pass (zone, continent, world map, unplaceable map, city beside zone,"
-    .. " two zones, no recorded spawn, clear, zone label)")
+print("spawn pins: 10 cases pass (zone, continent, world map, unplaceable map, city beside zone,"
+    .. " two zones, no recorded spawn, clear, zone label, Goldshire landmark)")

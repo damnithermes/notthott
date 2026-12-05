@@ -112,6 +112,7 @@ def lua_runner():
 
 
 INSTALL_ID_SCRIPT = ROOT / "testing" / "addon_install_id.lua"
+SPAWN_PINS_SCRIPT = ROOT / "testing" / "addon_spawn_pins.lua"
 
 
 def check_install_id(addon_dir: Path):
@@ -135,26 +136,70 @@ def check_install_id(addon_dir: Path):
     return [f"install id: {detail}"]
 
 
-def check_spawn_pins(root: Path, addon_dir: Path):
+def check_spawn_pins(addon_dir: Path):
     """Run the spawn pin layer against a stubbed client.
 
     The pins are placed by client geometry no offline check can see, so this is
     the only place the shipped SpawnData.lua and SpawnPins.lua are executed: it
     proves a point lands on the map it was recorded on, follows the map to its
-    ancestors, and that a creature with no recorded spawn draws nothing.
+    ancestors, puts a known NPC where the game puts it, and that a creature with
+    no recorded spawn draws nothing.
     """
     runner = lua_runner()
     if runner is None:
         print("spawn pins: skipped (no Lua interpreter on PATH)", file=sys.stderr)
         return []
-    script = root / "testing" / "addon_spawn_pins.lua"
-    proc = subprocess.run([runner, str(script), str(addon_dir)],
+    proc = subprocess.run([runner, str(SPAWN_PINS_SCRIPT), str(addon_dir)],
                           capture_output=True, text=True, timeout=300)
     if proc.returncode == 0:
         return []
     failed = [line for line in proc.stdout.splitlines() if line.startswith("FAIL")]
     detail = "; ".join(failed) or ((proc.stderr or proc.stdout).strip().splitlines() or [""])[-1]
     return [f"spawn pins: {detail}"]
+
+
+# Magic numbers of the art this addon must never carry: the client draws its own
+# maps, and redistributing a BLP or a screenshot of one is a licence problem, not
+# a packaging detail.
+IMAGE_MAGIC = (
+    (b"BLP1", "BLP texture"),
+    (b"BLP2", "BLP texture"),
+    (b"\x89PNG\r\n\x1a\n", "PNG image"),
+    (b"\xff\xd8\xff", "JPEG image"),
+    (b"GIF87a", "GIF image"),
+    (b"GIF89a", "GIF image"),
+    (b"DDS ", "DDS texture"),
+    (b"BM", "BMP image"),
+)
+IMAGE_SUFFIXES = {".blp", ".png", ".jpg", ".jpeg", ".gif", ".tga", ".dds", ".bmp", ".tiff"}
+
+
+def check_no_media(addon_dir: Path, files):
+    """The payload is facts and code: no map art, no client-extracted bytes.
+
+    Every shipped file is either a TOC-listed Lua source or an archive-root
+    document, so an image can only arrive by being listed. This refuses one by
+    suffix and by content, and refuses a file that carries binary bytes at all —
+    which is what an exported client table would look like.
+    """
+    fails = []
+    for rel in list(files) + sorted(IMPLICIT_FILES):
+        path = addon_dir / rel
+        if not path.is_file():
+            continue
+        if path.suffix.lower() in IMAGE_SUFFIXES:
+            fails.append(f"{rel}: ships an image ({path.suffix}); the client draws its own maps")
+            continue
+        raw = path.read_bytes()
+        head = raw[:16]
+        for magic, kind in IMAGE_MAGIC:
+            if head.startswith(magic):
+                fails.append(f"{rel}: ships a {kind}; the client draws its own maps")
+                break
+        else:
+            if b"\x00" in raw:
+                fails.append(f"{rel}: carries binary bytes; the payload is Lua source and text")
+    return fails
 
 
 def check_lua_syntax(addon_dir: Path, files, require=True):
@@ -241,6 +286,10 @@ def check(root: Path, fork: Path, require_lua=True):
     # --- the payload must parse --------------------------------------------
     fails.extend(check_lua_syntax(addon_dir, files, require=require_lua))
     fails.extend(check_install_id(addon_dir))
+    fails.extend(check_spawn_pins(addon_dir))
+
+    # --- the payload carries facts, never art ------------------------------
+    fails.extend(check_no_media(addon_dir, files))
 
     # --- version agreement --------------------------------------------------
     core = addon_dir / "Core.lua"
@@ -485,6 +534,45 @@ def self_test():
         p.write_text(p.read_text(encoding="utf-8").replace(
             "if isInstallId(saved) then", "if false then"), encoding="utf-8")
 
+    def transpose_the_zone_map(dst):
+        # The pins read their fractions off the data; flipping u is the defect that
+        # puts every zone pin in the wrong place while still drawing something.
+        p = dst / "HermesAddon" / "SpawnPins.lua"
+        text = p.read_text(encoding="utf-8")
+        needle = "return function(u, v) return u, v end"
+        if needle not in text:
+            raise AssertionError("SpawnPins.lua no longer has the identity placer")
+        p.write_text(text.replace(needle, "return function(u, v) return 1 - u, v end", 1),
+                     encoding="utf-8")
+
+    def drop_the_ancestor_walk(dst):
+        # A zone pin must follow the map to its continent; without the common
+        # ancestor the layer draws nothing rather than something misplaced.
+        p = dst / "HermesAddon" / "SpawnPins.lua"
+        text = p.read_text(encoding="utf-8")
+        needle = "local common = commonAncestor(frameMap, displayMap)"
+        if needle not in text:
+            raise AssertionError("SpawnPins.lua no longer composes through a common ancestor")
+        p.write_text(text.replace(needle, "local common = frameMap", 1), encoding="utf-8")
+
+    def guess_a_pin_without_data(dst):
+        # A creature the dump never placed must answer "no recorded spawn", never a
+        # pin at a guessed spot.
+        p = dst / "HermesAddon" / "SpawnPins.lua"
+        text = p.read_text(encoding="utf-8")
+        needle = "if not counts then"
+        if needle not in text:
+            raise AssertionError("SpawnPins.show no longer refuses a creature with no points")
+        p.write_text(text.replace(needle, "if false then", 1), encoding="utf-8")
+
+    def ship_map_art(dst):
+        # Plant a BLP listed in the TOC: the only rule that can catch it is the one
+        # that looks at what a shipped file is made of.
+        (dst / "HermesAddon" / "MapArt.blp").write_bytes(b"BLP2" + b"\x00" * 64)
+        p = dst / "HermesAddon" / TOC_NAME
+        p.write_text(p.read_text(encoding="utf-8").replace(
+            "SpawnPins.lua\n", "SpawnPins.lua\nMapArt.blp\n", 1), encoding="utf-8")
+
     cases = [
         ("a TOC entry with no file", drop_a_listed_file),
         ("a shipped file missing from the TOC", add_an_unlisted_file),
@@ -495,6 +583,10 @@ def self_test():
         ("the dump contract gutted", lose_contract),
         ("a file that does not parse", break_syntax),
         ("an install id regenerated on every run", regenerate_every_call),
+        ("spawn pins with the zone axes transposed", transpose_the_zone_map),
+        ("spawn pins that cannot walk to the continent", drop_the_ancestor_walk),
+        ("a creature with no spawn drawing a pin", guess_a_pin_without_data),
+        ("map art shipped in the addon", ship_map_art),
     ]
     for label, mutate in cases:
         expect_caught(label, mutate)

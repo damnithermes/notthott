@@ -76,6 +76,7 @@ because the upstream addon used it and it may already be in a macro.
 | `/notthott options` | the same switches as a page in the game's options |
 | `/notthott note <text>` | attach a note to the dump; bare command removes it |
 | `/notthott quest <id or name>` | where a quest starts and ends, from your Questie DB |
+| `/notthott map <creature id>` | that NPC's recorded spawn points as pins on the world map; bare command clears them |
 | `/notthott off <section>` / `on <section>` | stop or resume collecting one section |
 | `/notthott minimap on\|off` | minimap button |
 | `/notthott compact on\|off` | one-line panel |
@@ -88,6 +89,16 @@ trainer, stable, flight paths, professions, the auction house, inspect, and NPC
 quest dialogs. Deaths, your own loot and XP gains are recorded continuously.
 Everything is captured from client memory; the addon asks the server for
 nothing beyond what the client already has.
+
+### Spawn pins
+
+`/notthott map 240` puts Marshal Dughan's recorded spawn points on the world
+map: open Elwynn Forest, Eastern Kingdoms or Azeroth and the pins follow, using
+the client's own map rectangles. The points are the server's world data, drawn
+over the map picture the client already has — the addon carries no map art and
+copies nothing out of the client's files. An NPC the world data never placed
+says so instead of showing a guessed spot; 2,796 of them, mostly quest-only
+templates, have no recorded spawn at all.
 
 ## What it saves
 

@@ -36,7 +36,10 @@ pin. It is counted, never guessed at a zone centroid.
     python3 wow-character/router/build_spawn_data.py --verify   # read it back
 
 The dump is pinned by sha256; a dump with a different hash is refused by name
-rather than silently producing a different set of pins.
+rather than silently producing a different set of pins. The client tables and
+the knowledge base (for the zone labels) are not in a worktree, so run it with
+`NOTTHOTT_HOME=/path/to/notthott`; without them it refuses instead of writing a
+file with no labels.
 """
 from __future__ import annotations
 
@@ -53,7 +56,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ADDON = ROOT / "wow-character" / "router" / "hermes-addon" / "HermesAddon"
 OUT = ADDON / "SpawnData.lua"
-KB = ROOT / "wow-sync" / "databases" / "recipes" / "wow-forever-db" / "wow_forever.db"
 
 DUMP_NAME = "TDB_full_world_forever_2026_10_14.sql"
 DUMP_SHA256 = "3357f62451dcdef27123243c83c76a1a2e3251cf730aea01abf2f7f3d776d341"
@@ -85,6 +87,18 @@ def client_tables(cli: str | None) -> Path:
         return Path(cli).expanduser()
     root = home_root() / "wow-sync" / "databases" / "polestar" / "data" / "sources" / "client-tables"
     return root / BUILD
+
+
+def kb_path(cli: str | None = None) -> Path:
+    """The knowledge base, following NOTTHOTT_HOME like the client tables.
+
+    A worktree has neither, so the caller names the live checkout with
+    NOTTHOTT_HOME; defaulting to the script's own tree would otherwise read no
+    zone text and write a file with no labels at all.
+    """
+    if cli:
+        return Path(cli).expanduser()
+    return home_root() / "wow-sync" / "databases" / "recipes" / "wow-forever-db" / "wow_forever.db"
 
 
 def sha256_of(path: Path) -> str:
@@ -448,7 +462,13 @@ def main(argv=None) -> int:
                   file=sys.stderr)
             return 2
 
-    kb = Path(args.kb).expanduser() if args.kb else KB
+    kb = kb_path(args.kb)
+    if not kb.is_file():
+        print(f"refused: missing_kb {kb}\n"
+              f"  the zone label is the knowledge base's text, so a build without it\n"
+              f"  would write pins with no label; set NOTTHOTT_HOME to the checkout",
+              file=sys.stderr)
+        return 2
     out = Path(args.out).expanduser() if args.out else OUT
 
     if args.check:

@@ -277,7 +277,11 @@ function SpawnPins.counts(npcID)
         local count = math.floor(#packed / 8)
         counts[mapID] = count
         total = total + count
-        if not main or count > counts[main] then main = mapID end
+        -- The lowest map wins a tie, so two maps with the same number of points open the
+        -- same one on every run instead of whichever pairs() happened to visit first.
+        if not main or count > counts[main] or (count == counts[main] and mapID < main) then
+            main = mapID
+        end
     end
     return counts, total, main
 end
