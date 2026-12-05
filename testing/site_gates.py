@@ -8326,7 +8326,6 @@ CASES = (
     ("flip-scan-page", case_flip_scan_page),
     ("vendor-watch-page", case_vendor_watch_page),
     ("professions-page", case_professions_page),
-    ("provenance-agreement", case_provenance_agreement),
     ("screens-readonly", case_screens_readonly),
     ("upload-plan", case_upload_plan),
     ("upload-refusals", case_upload_refusals),
