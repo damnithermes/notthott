@@ -20,7 +20,14 @@ What this refuses:
                    file lives under one of them — a scope that shrank is a red,
                    not a quieter walk
   manifest-parses  vendor/MANIFEST.json exists with an entries list
-  covered          every file under a scope root is claimed by exactly one entry
+  covered          every *tracked* file under a scope root is claimed by exactly
+                   one entry. The list comes from git's index, not from walking
+                   the disk: a build artefact git ignores (`dist/*.zip`) is
+                   input produced here, not third-party bytes carried in the
+                   tree, so it is a named skip — `ignored build artefact, not
+                   carried: <path>`, exit 0. An untracked file git does *not*
+                   ignore is red too: it is either a vendor file somebody
+                   forgot to manifest or litter that belongs in .gitignore
   hash-matches     every claimed file exists and hashes to the recorded sha256
   named            every entry names a version, a licence and an upstream URL
   licence-allowed  the licence is one an AGPL project can carry in-tree
@@ -79,6 +86,27 @@ def _git_head(path: Path) -> str | None:
     if done.returncode != 0 or not SHA.match(head):
         return None
     return head
+
+
+def _git_paths(root: Path, *args: str) -> set[str] | None:
+    """Paths git reports, relative to `root`, or None when git cannot answer.
+
+    `root` is a checkout for every run that matters — the gate is run by hand
+    after adding a vendor file and by CI afterwards — so the index is the honest
+    source for "is this file carried?". A root that is not a git checkout (the
+    self-test's planted trees before `git init`, a tarball export) gets None and
+    the gate falls back to treating every unclaimed file as a red.
+    """
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", *args],
+            capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return {raw.decode("utf-8", "surrogateescape")
+            for raw in done.stdout.split(b"\0") if raw}
 
 
 def _read_version(root: Path, rel: str) -> str | None:
@@ -199,6 +227,18 @@ def check(root: Path) -> tuple[list[str], list[str]]:
                 f"scope-recorded: {rel} is claimed by {label} but sits outside "
                 f"every recorded scope root")
 
+    tracked = _git_paths(root, "--", *scope) if scope else set()
+    ignored: set[str] | None = set()
+    if tracked is None:
+        notes.append(
+            f"git-unavailable: {root} is not a checkout git can read; every "
+            f"file under a scope root is treated as carried")
+    else:
+        ignored = _git_paths(root, "--others", "--ignored",
+                             "--exclude-standard", "--", *scope)
+        if ignored is None:
+            ignored = set()
+
     for scoped in scope:
         base = root / scoped
         if not base.is_dir():
@@ -207,10 +247,19 @@ def check(root: Path) -> tuple[list[str], list[str]]:
             if not path.is_file():
                 continue
             rel = path.relative_to(root).as_posix()
-            if rel in SKIP:
+            if rel in SKIP or rel in claimed:
                 continue
-            if rel not in claimed:
+            if tracked is None:
                 problems.append(f"covered: {rel} is not in the manifest")
+            elif rel in tracked:
+                problems.append(
+                    f"covered: {rel} is tracked but not in the manifest")
+            elif rel in ignored:
+                notes.append(f"ignored build artefact, not carried: {rel}")
+            else:
+                problems.append(
+                    f"covered: {rel} is untracked and not ignored; add it to "
+                    f"the manifest or ignore it")
 
     clones = manifest.get("clones")
     if clones is None:
@@ -276,6 +325,8 @@ def self_test() -> int:
     rather than pass silently or crash.
     """
     recorded_clone = "a" * 40
+    reddened: list[str] = []
+    greened: list[str] = []
 
     def manifest(root: Path) -> dict:
         tiny = root / "vendor" / "tiny"
@@ -335,6 +386,10 @@ def self_test() -> int:
         _write(root, "shipped/addon/Export.lua", "-- added by the fork\n")
         _write(root, "shipped/addon/addon.toc", "## Title: addon\n## Version: 0.25.0\n")
         _write(root, "vendor/MANIFEST.json", json.dumps(manifest(root), indent=2))
+        # The gate asks git which files are carried, so the planted tree is a
+        # checkout too: an index is what makes tracked-vs-ignored meaningful.
+        _git(root, "init", "-q")
+        _git(root, "add", "-A")
         return root
 
     def clean_clone(root: Path) -> str:
@@ -351,7 +406,8 @@ def self_test() -> int:
         mutate(data)
         _write(root, "vendor/MANIFEST.json", json.dumps(data, indent=2))
 
-    def plant(name: str, mutate, want: str | None) -> None:
+    def plant(name: str, mutate, want: str | None,
+              want_note: str | None = None) -> None:
         root = fresh()
         try:
             mutate(root)
@@ -359,13 +415,18 @@ def self_test() -> int:
             if want is None:
                 if problems:
                     raise SystemExit(f"self-test: {name} should be green, got {problems}")
-                print(f"PASS {name}")
+                if want_note and not [n for n in notes if n.startswith(want_note)]:
+                    raise SystemExit(
+                        f"self-test: {name} should name {want_note!r}: {notes}")
+                print(f"PASS {name}" + (f" -> {want_note}" if want_note else ""))
+                greened.append(name)
                 return
             hits = [p for p in problems if p.startswith(want)]
             if not hits:
                 raise SystemExit(
                     f"self-test: {name} did not turn the gate red with {want}: {problems}")
             print(f"PASS {name} -> {hits[0]}")
+            reddened.append(name)
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
@@ -378,6 +439,19 @@ def self_test() -> int:
     def unlisted_under_addon(root: Path) -> None:
         # The second scope root: a file the project ships, claimed by nothing.
         _write(root, "shipped/addon/Planted.lua", "-- third-party-looking\n")
+
+    def tracked_unlisted(root: Path) -> None:
+        # Carried in the index and claimed by nothing: the canary. A gate that
+        # only read the disk could go green here; reading git keeps it red.
+        _write(root, "shipped/addon/Planted.lua", "-- third-party-looking\n")
+        _git(root, "add", "shipped/addon/Planted.lua")
+
+    def ignored_artefact(root: Path) -> None:
+        # Build output under a scope root, excluded by the tree's .gitignore:
+        # not carried, so not third-party bytes. Named skip, exit 0.
+        _write(root, ".gitignore", "shipped/addon/dist/\n")
+        _git(root, "add", ".gitignore")
+        _write(root, "shipped/addon/dist/Planted-0.25.0.zip", "PK\x03\x04\n")
 
     def tampered_addon(root: Path) -> None:
         _write(root, "shipped/addon/addon.lua", "-- changed under the hash\n")
@@ -446,6 +520,9 @@ def self_test() -> int:
     plant("tampered-bytes", tamper, "hash-matches")
     plant("unlisted-file", unlisted, "covered")
     plant("unlisted-file-under-addon-root", unlisted_under_addon, "covered")
+    plant("tracked-file-unlisted", tracked_unlisted, "covered")
+    plant("ignored-artefact-is-a-skip", ignored_artefact, None,
+          "ignored build artefact, not carried: shipped/addon/dist/Planted-0.25.0.zip")
     plant("tampered-addon-bytes", tampered_addon, "hash-matches")
     plant("missing-upstream", missing_upstream, "named")
     plant("licence-not-allowed", proprietary, "licence-allowed")
@@ -459,8 +536,8 @@ def self_test() -> int:
     plant("clone-at-recorded-commit", clone_matches, None)
     plant("clone-drifted", clone_drifts, "clone-drifted")
     plant("clone-unrecorded", clone_unrecorded, "clone-pinned")
-    print("PASS self-test: every planted defect turned the gate red (12), every "
-          "legit drop-in stayed green (3)")
+    print(f"PASS self-test: every planted defect turned the gate red "
+          f"({len(reddened)}), every legit drop-in stayed green ({len(greened)})")
     return 0
 
 
@@ -482,8 +559,14 @@ def main(argv=None) -> int:
         print(f"FAIL — {len(problems)} vendor problem(s)")
         return 1
     skipped = sum(1 for note in notes if "clone absent" in note)
+    ignored = sum(1 for note in notes if note.startswith("ignored build artefact"))
+    extra = []
+    if ignored:
+        extra.append(f"{ignored} ignored artefact(s) not carried")
+    if skipped:
+        extra.append(f"{skipped} clone(s) absent and named")
     print(f"PASS — every shipped third-party file is pinned, licensed and counted"
-          f"{f'; {skipped} clone(s) absent and named' if skipped else ''}")
+          f"{'; ' + ', '.join(extra) if extra else ''}")
     return 0
 
 

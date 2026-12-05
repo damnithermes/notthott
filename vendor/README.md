@@ -19,6 +19,11 @@ red too, so the scope cannot quietly shrink while the sentence stays.
 Ships means *handed to someone*: the copies under `vendor/` that the site may
 import, and the addon fork that leaves the repository in a release zip.
 
+The files the gate counts are the ones `git ls-files` reports under a `scope`
+root — a file the tree's `.gitignore` excludes is not carried, so the addon's
+`dist/*.zip` release archive is a named skip (`ignored build artefact, not
+carried: …`), never a manifest entry and never a red.
+
 ## Why the scope stops there
 
 `lab/chat/mockups/framework/pico-2.1.1.min.css` is Pico CSS 2.1.1, MIT, with
@@ -62,7 +67,7 @@ entry here and a note saying why the platform cannot do it.
 
 ## What it refuses
 
-- a file under a scope root with no manifest entry, or one claimed twice;
+- a tracked file under a scope root with no manifest entry, or one claimed twice;
 - a sha256 that does not match the bytes on disk;
 - an entry with no version, licence or upstream URL;
 - a licence outside the allowlist: MIT, BSD-2/3-Clause, ISC, Zlib, Apache-2.0,

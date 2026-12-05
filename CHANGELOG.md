@@ -892,6 +892,16 @@ reputation table (a state-contract change).
 
 ### Fixed
 
+- **`vendor_gate` counts the files git carries, not every file on disk.** The
+  gate walked the scope roots on the filesystem, so a developer machine with the
+  addon's gitignored `dist/*.zip` release archive failed a check CI passed on the
+  same commit. `testing/vendor_gate.py` now reads `git ls-files` over each `scope`
+  root: a tracked file with no manifest entry is still red, an artefact
+  `.gitignore` excludes is a named skip (`ignored build artefact, not carried:
+  <path>`), and an untracked file git does not ignore is red because it is either
+  an unmanifested vendor file or litter. Two planted self-test cases pin both
+  directions, and `vendor/README.md` states which files count.
+
 - **The six AA failures the design system found are fixed, and the tooltip gets
   its own palette.** `wow-chat/static/theme-2006.css` carried `--uncommon`
   `#1e8f1e`, `--rare` `#0070dd`, `--epic`/`--legendary` `#a335ee`, `.q-poor`
