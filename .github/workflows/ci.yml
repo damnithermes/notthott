@@ -54,7 +54,9 @@ jobs:
           python3 -V
 
       - name: Importer mutation suite
-        run: python testing/import_stress.py
+        run: |
+          python testing/import_stress.py --self-test
+          python testing/import_stress.py
 
       # The addon ships to players, so its manifest is a gate, not a convention.
       # The TOC decides what loads; a file that exists but is not listed is dead
