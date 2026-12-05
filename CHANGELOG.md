@@ -13,6 +13,21 @@ that made this tree public at all.
 
 ### Added
 
+- **An absence is a null with a reason, never a plausible value.**
+  `wow-site/absence.py` owns the site's one spelling of a missing value —
+  `{"value": null, "reason": <code>, "source": <index>}` — with the same closed
+  set (`not_computed`, `no_data`, `not_applicable`) and phrases as
+  `wow-auction`'s document contract. Six renderers that printed the hole as
+  data now emit or look up the wrapper: `_client_value` no longer prints
+  `None` for a present-but-null export column, `_timeline_server` no longer
+  prints `sha256 None` or `0 bytes`, `_quest_facts` no longer turns an absent
+  sharable bit into `Not sharable`, `_quest_blocks`/`quest_endpoints` no longer
+  turn a missing boolean into `no` (and a missing endpoint name into `?`),
+  `_dump_rows` no longer passes a key off as a display name, and the Moonbrook
+  roster no longer draws a nameless member or a grey disc for a missing class
+  colour. `testing/site_gates.py`'s `absence-literal` renders each shape through
+  the live renderer and refuses a page containing `None`, `nan`, `sha256 None`,
+  a `0 bytes` for an absent size, a `?` placeholder or the grey disc.
 - **One build id, or a named refusal.** `testing/provenance_gate.py` reads
   `meta.build` from `client_items.sqlite3` as the one authority and refuses a
   tree where the `client-tables/<build>/` directory, the icon cache or a build

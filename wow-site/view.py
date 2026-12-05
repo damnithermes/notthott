@@ -537,6 +537,44 @@ def _cell(text, href=None, quality=None, item_id=None):
             "href": href, "quality": quality, "item_id": item_id}
 
 
+def _absent_cell(entry):
+    """A fact cell that names its absence instead of drawing a blank.
+
+    The wrapper travels in the block's document so the HTML renderer can look
+    the reason up. A cell that says "not recorded in this build" is a fact
+    about the export; an empty <td> reads as a value nobody typed.
+    """
+    return {"text": "", "absent": entry, "href": None, "quality": None,
+            "item_id": None}
+
+
+def _value_cell(value):
+    """A datum as a cell, or the named absence the builder's wrapper carries.
+
+    A bare ``None`` a builder let through is still an absence, never a blank
+    cell: the renderer is the last place a hole can stop looking like a value.
+    """
+    if absence.is_missing(value):
+        return _absent_cell(value)
+    if value is None:
+        return _absent_cell(absence.unnamed())
+    return _cell(value)
+
+
+def _flag_cell(value, true_text="yes", false_text="no"):
+    """A boolean cell with a third answer: the named absence.
+
+    A missing flag is not "no". A builder that coerced None to False (the old
+    `bool(q.get("startable"))`) made an absence read as a claim about the game;
+    this lookup prints a side only when the document recorded one.
+    """
+    if absence.is_missing(value):
+        return _absent_cell(value)
+    if value is None:
+        return _absent_cell(absence.unnamed())
+    return _cell(true_text if value else false_text)
+
+
 def _unknown_schema(schema_id) -> NoReturn:
     raise KeyError(f"unmapped schema id: {schema_id!r}")
 
@@ -907,10 +945,22 @@ def _client_conflicts(item, row):
 
 
 def _client_value(row, key, render):
-    """One client cell: the fact it holds, or that the export did not carry it."""
+    """One client cell: the fact it holds, or that the export did not carry it.
+
+    A key present with a null value is the export saying it carries the column
+    and not that row's value — an absence, not the text "None". The old
+    `str(row.get(key))` printed the Python repr; the audit found it on the item
+    page's client section. Both the missing key and the present null now carry
+    the same wrapper, because both are the same fact about the export.
+    """
     if key not in row:
-        return _cell("not recorded in this export")
-    return _cell(render(row.get(key)))
+        return _absent_cell(absence.missing(
+            "no_data", "the game client's ItemSparse export"))
+    value = row[key]
+    if value is None:
+        return _absent_cell(absence.missing(
+            "no_data", "the game client's ItemSparse export"))
+    return _cell(render(value))
 
 
 def _client_price(row, key):
@@ -1328,8 +1378,17 @@ def _quest_facts(document):
     facts = document.get("facts") or {}
     rows = []
     if facts.get("flags") is not None:
-        rows.append([_cell("Sharable"),
-                     _cell("Sharable" if facts.get("sharable") else "Not sharable")])
+        sharable = facts.get("sharable")
+        if sharable is None:
+            # The client row carries flags but the decode did not produce the
+            # bit: that is a computation this document lacks, not a quest the
+            # game refuses to share. "Not sharable" would be a claim about the
+            # game derived from a missing column.
+            cell = _absent_cell(absence.missing(
+                "not_computed", "the client quest flag decode"))
+        else:
+            cell = _cell("Sharable" if sharable else "Not sharable")
+        rows.append([_cell("Sharable"), cell])
     bands = facts.get("difficulty") or []
     if bands:
         rows.append([_cell("Difficulty"),
@@ -1837,8 +1896,20 @@ def _dump_rows(document):
         identity = " ".join(part for part in (row.get("race"), row.get("class")) if part)
         completed = row.get("completed")
         quests = "not captured" if completed is None else f"{completed:,}"
+        # A dump row's display name is the name it recorded. The old
+        # `row.get("name") or row.get("key")` passed the slug off as the name;
+        # when only the key is known, it is quoted as a key, never as a person.
+        name = row.get("name")
+        key = row.get("key")
+        if name:
+            name_cell = _cell(name)
+        elif key:
+            name_cell = _cell(f"key {key}: " + absence.phrase(
+                absence.missing("no_data", "the addon dump")))
+        else:
+            name_cell = _absent_cell(absence.missing("no_data", "the addon dump"))
         rows.append([
-            _cell(row.get("name") or row.get("key")),
+            name_cell,
             _cell(f"Level {row['level']}" if row.get("level") else "level unrecorded"),
             _cell(identity),
             _cell(row.get("realm")),
@@ -3470,9 +3541,9 @@ def _quest_blocks(document):
                                "character: every startable quest is already done."})
     for guide in guides:
         rows = [
-            [_cell(row.get("title")), _cell(row.get("id")),
+            [_value_cell(row.get("title")), _cell(row.get("id")),
              _cell(f"Level {row['level']}" if row.get("level") else ""),
-             _cell("yes" if row.get("startable") else "no")]
+             _flag_cell(row.get("startable"))]
             for row in guide.get("open") or []
         ]
         blocks.append({
@@ -3525,16 +3596,26 @@ def leveling_plan(document):
 
 
 def _where(endpoint):
+    """Where a quest is accepted or handed in, as a table cell.
+
+    The endpoint's name is the fact; a zone alone does not say who. A missing
+    name is a named absence — the old `or "?"` printed a question mark a reader
+    cannot act on.
+    """
     if not endpoint:
-        return "—"
-    bits = [endpoint.get("name") or "?"]
+        return _cell("—")
+    name = endpoint.get("name")
+    if name in (None, ""):
+        return _absent_cell(absence.missing(
+            "no_data", "the quest endpoint index"))
+    bits = [str(name)]
     zone = endpoint.get("zone")
     point = endpoint.get("point")
     if zone and point:
         bits.append(f"{zone} ({point[0]}, {point[1]})")
     elif zone:
         bits.append(zone)
-    return " — ".join(bits)
+    return _cell(" — ".join(bits))
 
 
 def quest_endpoints(document):
@@ -3549,9 +3630,10 @@ def quest_endpoints(document):
         blocks.append({"kind": "refusal", "code": refusal.get("code"),
                        "text": refusal.get("text"), "detail": refusal.get("detail")})
     rows = [
-        [_cell(row.get("title")), _cell(f"Level {row['level']}" if row.get("level") else ""),
-         _cell(_where(row.get("accept"))), _cell(_where(row.get("turnin"))),
-         _cell("yes" if row.get("zone_differs") else "no")]
+        [_value_cell(row.get("title")),
+         _cell(f"Level {row['level']}" if row.get("level") else ""),
+         _where(row.get("accept")), _where(row.get("turnin")),
+         _flag_cell(row.get("zone_differs"))]
         for row in document.get("endpoints") or []
     ]
     if rows:
@@ -4537,8 +4619,10 @@ def _timeline_server(document):
         lede += (f" The released updates land on {days} date"
                  + ("s" if days != 1 else "") + ".")
     source_line = (
-        f"{source.get('dump')}, {int(source.get('bytes') or 0):,} bytes, "
-        f"sha256 {source.get('sha256')}. {source.get('db_version') or 'version not recorded'}, "
+        f"{absence.text_of(source.get('dump'))}, "
+        f"{absence.labelled('size', source.get('bytes'), lambda v: f'{int(v):,} bytes')}, "
+        f"{absence.labelled('sha256', source.get('sha256'), lambda v: f'sha256 {v}')}. "
+        f"{source.get('db_version') or 'version not recorded'}, "
         f"core {source.get('core_revision') or 'not recorded'}, "
         f"dumped {_timeline_date(source.get('dumped')) or 'with no recorded date'}."
     )

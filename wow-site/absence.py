@@ -1,19 +1,37 @@
-"""The words a page uses when a fact is absent.
+"""The site's one spelling of absence: a phrase, or a null with a reason.
 
-Two rules, and they are deliberately not "make every absence loud":
+A page that prints "None", "sha256 None", "0 bytes" or "Not sharable" has turned
+a value the document does not contain into a fact. The audit (`t_a555de4e`)
+found six renderers doing exactly that, and the fix is not a placeholder in each
+one. This module owns both shapes a hole may take on this site.
 
-1. **A fact column names its absence; an optional detail may stay blank.** A
-   drop's Type is a fact about that row, so a row whose type was never recorded
-   says so. A vendor's title line is detail: a row without one keeps its blank
-   cell and the page stays quiet.
-2. **One phrase, one home.** The quest CLI (`quest.py`) and the page
-   (`view.py`) both say `no effect recorded`, so they import it from here rather
-   than each spelling it out — a page that improves on the CLI's wording is two
-   answers to one question.
+**A fixed phrase for a fact column** (``named``). A drop's Type is a fact about
+that row, so a row whose type was never recorded says so; a vendor's title line
+is detail, so a row without one keeps its blank cell. `0 - 1 Damage` claims a
+minimum the row never carried, and an empty `<td>` under a "Type" heading reads
+as a type nobody named (`t_c25d54d4`). One phrase, one home — the quest CLI
+(`quest.py`) and the page (`view.py`) both say `no effect recorded`, so they
+import it from here rather than each spelling it out.
 
-A cell that states a value where the data has none is the defect this module
-exists for: `0 - 1 Damage` claims a minimum the row never carried, and an empty
-`<td>` under a "Type" heading reads as a type nobody named (t_c25d54d4).
+**A reason-coded wrapper for a key the builder has and a value it does not**
+(``missing``)::
+
+    {"value": null, "reason": "<code>", "source": "<which index or export>"}
+
+`reason` is a closed set, and it is the same closed set `wow-auction`'s
+`router/scripts/absent.py` owns: ``not_computed`` (the producer never measured
+it), ``no_data`` (the source the document reads has no row or no field) and
+``not_applicable`` (the request makes the figure meaningless). The site cannot
+import that module — AGENTS.md forbids a module reaching into a neighbour's
+tree, and `testing/portability.py` enforces it — so the codes and their phrases
+are copied verbatim rather than reinterpreted. A new code is a decision, not a
+spelling: add it in both files or neither, and `site_gates.py`'s
+`absence-literal` case refuses a drift in either direction.
+
+The reason owns the phrase, so a reader who has learned one page's wording has
+learned all of them. The source travels beside the phrase as a tooltip rather
+than in the sentence: it is evidence for the reviewer, not reading matter for
+the visitor.
 """
 from __future__ import annotations
 
@@ -30,6 +48,19 @@ EFFECT_UNRECORDED = "no effect recorded"
 # rows, and 0 for the minimum alone on 49, in the pinned build.)
 DAMAGE_MAX_UNRECORDED = "max not recorded"
 
+# The closed set, copied from wow-auction/router/scripts/absent.py. Keep the
+# phrases identical: a site that paraphrases a code has two spellings again.
+REASONS = {
+    "not_computed": "not computed for this document",
+    "no_data": "not recorded in this build",
+    "not_applicable": "not applicable to this request",
+}
+
+# The wrapper always has exactly these keys. A renderer that reads a value and
+# gets a bare `None` has a builder that forgot its contract; the renderer still
+# names the absence rather than printing the Python repr.
+FIELDS = ("value", "reason", "source")
+
 
 def named(value, placeholder):
     """`value`, or `placeholder` when the fact was never recorded.
@@ -42,3 +73,70 @@ def named(value, placeholder):
     if value is None or value == "":
         return placeholder
     return value
+
+
+def missing(reason, source):
+    """The wrapper a builder emits where it has a key but no value.
+
+    Raises on an unknown code instead of rendering a phrase nobody wrote: the
+    set is closed so a typo is a build failure, not a page.
+    """
+    if reason not in REASONS:
+        raise ValueError(f"unknown absence reason {reason!r}; "
+                         f"the set is {sorted(REASONS)}")
+    return {"value": None, "reason": reason, "source": source}
+
+
+def is_missing(value):
+    """True only for the wrapper shape — a dict with a null and a legal code."""
+    return (isinstance(value, dict)
+            and value.get("value", 1) is None
+            and value.get("reason") in REASONS)
+
+
+def phrase(entry):
+    """The sentence the wrapper's reason owns."""
+    return REASONS[entry["reason"]]
+
+
+def source_of(entry):
+    """The index or export the builder names as the place the value is not."""
+    return entry.get("source") or ""
+
+
+def unnamed():
+    """The wrapper a renderer substitutes for a bare null a builder let through.
+
+    This is the safety net, not the contract: a builder that forgot to call
+    ``missing`` still must not leak the word "None" onto a page, so a bare
+    ``None`` reads as ``no_data`` against an unstated export. The gates assert
+    the builders emit their own wrappers with a real source.
+    """
+    return missing("no_data", "an unstated export")
+
+
+def text_of(value, render=None):
+    """A wrapper's phrase, or ``render`` applied to a real datum.
+
+    This is the lookup a prose builder calls where it used to write
+    ``str(value)``. A bare ``None`` is still an absence — a builder that skipped
+    the wrapper is not allowed to leak the word "None" onto a page.
+    """
+    if is_missing(value):
+        return phrase(value)
+    if value is None:
+        return phrase(unnamed())
+    return (render or str)(value)
+
+
+def labelled(label, value, render=None):
+    """A datum as ``render`` makes it, or ``label`` plus the reason's phrase.
+
+    Prose has no table header to say which field a bare phrase belongs to, so a
+    missing field names itself: "sha256 not recorded in this build", never a
+    sentence with two identical holes in it. A present datum gets no label, so
+    the sentence it was already in does not move.
+    """
+    if is_missing(value) or value is None:
+        return f"{label} {text_of(value)}"
+    return (render or str)(value)
