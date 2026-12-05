@@ -13,6 +13,21 @@ that made this tree public at all.
 
 ### Added
 
+- **The census: one implementation, two entry points.** `testing/census.py`
+  imports the checks the gates already own (`site_gates`, `numbers_gate`,
+  `issue_links`, `link_gate`, `refusal_census`, `data_census`) instead of
+  copying a rule. `--tree` runs the deterministic half; `--live URL` reads the
+  running site. It files one issue per fingerprint
+  (`sha256(check + "\x00" + subject)[:16]`, never the message text), closes an
+  issue only after the fingerprint is absent from two consecutive healthy runs,
+  and creates at most three cards a day with `--idempotency-key census:<fp>`.
+  An unreachable site is one finding, suppresses every live check and disables
+  closing. `link_gate` failures now carry a `.subject` so the fingerprint is
+  never parsed back out of prose, and its probes accept the LAN host the
+  operator serves. The hourly no-agent job runs
+  `~/.hermes/scripts/notthott_census.py`, whose only job is to call the census:
+  the URL and the policy live in `testing/census.toml`.
+
 - **One build id, or a named refusal.** `testing/provenance_gate.py` reads
   `meta.build` from `client_items.sqlite3` as the one authority and refuses a
   tree where the `client-tables/<build>/` directory, the icon cache or a build
