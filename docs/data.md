@@ -148,3 +148,37 @@ here. `--check-doc` refuses a row the code does not read and a dependency the
 page forgets; changing a reader's bound without changing this table is the same
 red. The self-test plants each of those four disagreements and requires the
 catch, so the gate cannot pass by finding nothing.
+
+## The client tables
+
+`wow-sync/databases/polestar/data/sources/client-tables/<build>/` holds what was
+read off the game client for one build. The site reads it through
+`wow-sync/router/scripts/client_items.py` (the documented CLI), never by
+importing it.
+
+A build directory is read in one of two shapes, and both are the same table:
+
+| File in `<build>/` | What it is |
+|---|---|
+| `ItemSparse.csv`, `Item.csv` | the export (a fresh `forge` run) |
+| `client_items.sqlite3` | the export, parsed once: `items`, `icon`, `models` and a `meta` table |
+| `icons/<fileDataId>.png` | the client art for the icon ids the table records |
+| `source.json` | product, build and the exporter's notes |
+
+**The SQLite is the record.** The export CSVs are inputs: after a build has been
+cached, the CSVs are pruned to reclaim disk, and the site answers from
+`client_items.sqlite3` instead. `meta` keeps the provenance of the export the
+cache was built from (`sha256`, `sparse_size`, `stats`), so the cache still says
+which export it describes. `client_items.py --cache-build` writes the cache from
+the CSVs; `--stats` prints the build, the file that answered and whether that
+was `csv` or `cache`.
+
+A directory with neither a CSV nor a usable cache is a named refusal
+(`client_table_unavailable`, exit 3), not "the client has no row for this item" —
+and never a page that prints the path it looked in.
+
+`testing/site_gates.py`'s `client-block` case asserts the agreement: it builds
+the cache from the committed fixture export, deletes the CSVs, renders the item
+page, and requires the same client section the export produced, with the reader's
+reported file present. `testing/provenance_gate.py` owns the build id: every
+place that names a build must name `meta.build`.

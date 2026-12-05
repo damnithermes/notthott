@@ -18,6 +18,14 @@ It is a build-keyed cache, not a fourth data root: the same directory holds the
 `Item.csv`, `AreaTable.csv` and friends those tables were exported to, and
 `source.json` names the product and build they were read from.
 
+The export CSVs are inputs, not the build's permanent shape. Once a build has
+been cached, `client_items.sqlite3` beside them is the record: it holds every
+row and icon the CSVs did, and its `meta` still names the export it was built
+from (`sha256`, `sparse_size`, `stats`). A build directory is therefore read
+from its CSV when the CSV is there, and from the SQLite when the export has
+been pruned — which is the state of every checked-out build today. A directory
+with neither is refused by name; it is never answered as "no such item".
+
 `Item.csv` also carries the inventory icon (`IconFileDataID`) and it covers ids
 `ItemSparse` does not name — item 868 is a named row in the knowledge base, has
 no `ItemSparse` row here (its chunk is TACT-encrypted) and still has an icon, so
@@ -63,10 +71,13 @@ table with the build name, the sha256 of `ItemSparse.csv`, the sha256 of
 `--id` and `--document` read that cache when `meta.sha256` still describes the
 CSV in the build directory. Size and mtime are the cheap proof; a file whose
 stat moved is hashed, and a mismatch is rejected with the reason on stderr and
-the export parsed again — never a silent answer from the wrong build. The cache
-is rebuilt from that parse, so the next request is cheap again. `--no-cache`
-(or `NOTTHOTT_CLIENT_ITEMS_NO_CACHE=1`) refuses to read or write it; the serving
-gate plants that as its defect.
+the export parsed again — never a silent answer from the wrong build. When the
+export has been pruned the cache is the only record, so the check is its own
+provenance: `schema`, `meta.build`, and the export hash it records must be
+present, and it answers without a CSV to compare against. The cache is rebuilt
+from a rejectable parse when a CSV is there, so the next request is cheap
+again. `--no-cache` (or `NOTTHOTT_CLIENT_ITEMS_NO_CACHE=1`) refuses to read or
+write it; the serving gate plants that as its defect.
 
 The file is build output: it sits in the build directory the exporter already
 writes, matches the tree's `*.sqlite3` ignore, and is never committed.
@@ -235,11 +246,22 @@ def find_build_dir(build=None, tables_root: Path = TABLES_ROOT) -> Path:
             raise ItemTableError(
                 f"no client-table directory for build {needle} under {tables_root}")
         dirs = matching
-    with_table = [d for d in dirs if (d / "ItemSparse.csv").is_file()]
+    with_table = [d for d in dirs if _carries_item_table(d)]
     pool = with_table or dirs
     if not pool:
         raise ItemTableError(f"no client-table directory under {tables_root}")
     return max(pool, key=lambda d: _version_key(d.name))
+
+
+def _carries_item_table(build_dir: Path) -> bool:
+    """Does this build directory hold a client item table this tool can read?
+
+    Two shapes, one table: the export CSVs (a fresh export) or the SQLite the
+    exporter caches beside them (a pruned build). A directory with neither is
+    not the newest build, it is a directory someone emptied.
+    """
+    build_dir = Path(build_dir)
+    return (build_dir / "ItemSparse.csv").is_file() or cache_path(build_dir).is_file()
 
 
 def forge_binary(forge=None) -> str:
@@ -579,10 +601,17 @@ class ItemResolver:
 
     def __init__(self, build_dir: Path, records, skipped: dict,
                  encrypted_notes=(), encrypted_rows: int = 0, icons=None,
-                 item_stats=None):
+                 item_stats=None, source: str | None = None):
         self.build_dir = Path(build_dir)
         self.build = self.build_dir.name
-        self.path = self.build_dir / "ItemSparse.csv"
+        # What answered: the export when the resolver parsed it, the cache when
+        # the rows came from SQLite. `stats()` prints both the kind and the
+        # file, and a caller that opens that file must find it — the serving
+        # gate asserts exactly that.
+        self.source = source or ("csv" if (self.build_dir / "ItemSparse.csv").is_file()
+                                 else "cache")
+        self.path = (self.build_dir / "ItemSparse.csv" if self.source == "csv"
+                     else cache_path(self.build_dir))
         # `records` and `icons` may be a plain dict or a lazily-queried map
         # over the cache file; both answer `.get` and `len`, which is all this
         # class asks of them.
@@ -608,6 +637,13 @@ class ItemResolver:
              forge=None, defs=None) -> "ItemResolver":
         build_dir = find_build_dir(build, tables_root)
         sparse = build_dir / "ItemSparse.csv"
+        if not sparse.is_file() and not refresh:
+            # The export was pruned and the SQLite is the record. Answer from it
+            # instead of asking forge for a table that was already read once.
+            try:
+                return ClientCache.open(build_dir).resolver()
+            except CacheRejected:
+                pass  # fall through: no CSV and no usable cache is a refusal
         if refresh or not sparse.is_file():
             export_table("ItemSparse", build_dir, forge, defs)
         return cls._load_build(build_dir)
@@ -680,6 +716,7 @@ class ItemResolver:
         return {
             "build": self.build,
             "path": str(self.path),
+            "source": self.source,
             "rows": len(self._records),
             "unnamed_rows": self.skipped.get("unnamed", 0),
             "zero_id_rows": self.skipped.get("zero_id", 0),
@@ -808,16 +845,28 @@ class ClientCache:
         if meta.get("build") != build_dir.name:
             raise CacheRejected(
                 f"meta.build {meta.get('build')!r} is not {build_dir.name!r}")
-        ClientCache._verify_source(build_dir / "ItemSparse.csv", meta, "sha256", True)
+        sparse = build_dir / "ItemSparse.csv"
+        if sparse.is_file():
+            ClientCache._verify_source(sparse, meta, "sha256", True)
+        else:
+            # The export was pruned and this file is the build's record, so
+            # there is no second copy of the bytes to compare. What remains is
+            # the cache's own provenance: it must say which export it came
+            # from. A cache built without that half is refused, not trusted.
+            ClientCache._verify_record(meta)
         item_csv = build_dir / "Item.csv"
-        if item_csv.is_file() and "item_sha256" in meta:
+        if item_csv.is_file():
             ClientCache._verify_source(item_csv, meta, "item_sha256", False)
-        elif item_csv.is_file():
+
+    @staticmethod
+    def _verify_record(meta: dict) -> None:
+        """A cache standing in for a pruned export must carry its provenance."""
+        missing = [key for key in ("sha256", "sparse_size", "sparse_mtime_ns")
+                   if not str(meta.get(key) or "").strip()]
+        if missing:
             raise CacheRejected(
-                f"cache was built without Item.csv and {item_csv.name} is now there")
-        elif "item_sha256" in meta:
-            raise CacheRejected(
-                f"cache was built with Item.csv and {item_csv} is gone")
+                "cache records no export provenance (" + ", ".join(missing)
+                + "); rebuild it from ItemSparse.csv")
 
     @staticmethod
     def _verify_source(path: Path, meta: dict, sha_key: str, required: bool) -> None:
@@ -854,6 +903,7 @@ class ClientCache:
             int(stats.get("encrypted_rows") or 0),
             icons=_CachedIcons(self._conn),
             item_stats=stats.get("item_stats") or {},
+            source="cache",
         )
 
     def appearances(self) -> AppearanceIndex:
@@ -943,9 +993,12 @@ def resolver_for_answer(build=None, tables_root: Path = TABLES_ROOT,
 
     A cache that exists but does not describe this export is *printed* and
     rebuilt from the parse — an answer from the wrong build is the failure
-    mode this rejects, so it may not be silent.
+    mode this rejects, so it may not be silent. A build with no CSV is not a
+    parse to fall back to: when its cache is unusable the refusal names both
+    shapes, because the caller has no table at all.
     """
     build_dir = find_build_dir(build, tables_root)
+    refusal = ""
     if not _no_cache_requested(no_cache):
         path = cache_path(build_dir)
         if path.is_file():
@@ -953,7 +1006,12 @@ def resolver_for_answer(build=None, tables_root: Path = TABLES_ROOT,
                 cache = ClientCache.open(build_dir)
                 return cache.resolver(), cache.appearances()
             except CacheRejected as exc:
+                refusal = str(exc)
                 print(f"client_items: cache rejected: {exc}; rebuilding", file=sys.stderr)
+    if not (build_dir / "ItemSparse.csv").is_file():
+        raise ItemTableError(
+            f"no ItemSparse.csv and no usable {CACHE_NAME} in {build_dir}"
+            + (f" (cache rejected: {refusal})" if refusal else ""))
     resolver = ItemResolver._load_build(build_dir)
     appearances = AppearanceIndex.load(build_dir)
     if not _no_cache_requested(no_cache):

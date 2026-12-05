@@ -998,12 +998,11 @@ def _client_price(row, key):
 def _item_icon(client):
     """The icon the item card draws, or the reason it draws a placeholder.
 
-    `None` means the caller has no icon answer at all — the hover tooltip, which
-    is built from the knowledge base's document and must not ask the client's
-    tables. A dict with `fdid` is a real icon; `{"none": "recorded"}` is the
-    client saying it records no icon; `{"none": "unreadable"}` is this host
-    failing to read the table, which is a different sentence and a different
-    placeholder label.
+    `None` means there is no icon answer to draw and therefore no element: the
+    hover tooltip, built from the knowledge base's document, and a client table
+    this page could not read. A dict with `fdid` is a real icon; `{"none":
+    "recorded"}` is the client saying it records no icon, which is a fact about
+    the item and gets the named placeholder.
     """
     if client is None:
         return None
@@ -1011,7 +1010,7 @@ def _item_icon(client):
     if isinstance(icon, dict) and icon.get("resolved") and icon.get("icon_file_data_id"):
         return {"fdid": int(icon["icon_file_data_id"])}
     if not isinstance(icon, dict) or client.get("status") == clientdata.UNAVAILABLE:
-        return {"none": "unreadable"}
+        return None
     return {"none": "recorded"}
 
 
@@ -1027,7 +1026,7 @@ def _client_blocks(item, client):
     """The game client's answer for this item: its rows, or why it has none.
 
     An `unknown` answer and an `unavailable` one are worded differently on
-    purpose. "The client has no row for this id" and "this host cannot read the
+    purpose. "The client has no row for this id" and "this tree cannot read the
     client's table" are not the same fact, and only one of them is about the
     item.
     """
@@ -1085,16 +1084,16 @@ def _client_blocks(item, client):
                     "price or icon, so none of them are shown for it, and every "
                     "number above is the knowledge base's alone.")
         return [{"kind": "notice", "text": head + body + tail}]
-    detail = str(client.get("detail") or "").strip()
-    if len(detail) > 200:
-        detail = detail[:197].rstrip() + "..."
+    # A client table this page could not read is not a fact about the item, and
+    # the exception and the machine's paths belong in the server log, never on
+    # a public page. So the page names the block that is missing and says what
+    # it does show: the knowledge base's numbers, which are above it.
     return [{
         "kind": "notice",
-        "text": ("The game client's item table could not be read"
-                 + (f" ({detail})" if detail else "")
-                 + ", so this page cannot show what the client answers for "
-                 "this item. That is a fact about this host, not about the "
-                 "item; the numbers above are the knowledge base's."),
+        "text": ("The game client's item table is unavailable here, so this "
+                 "page cannot show the client's own quality, item level, "
+                 "vendor price or icon for this item. Every number above is "
+                 "the knowledge base's."),
     }]
 
 
@@ -1117,11 +1116,11 @@ def _same_model_blocks(models):
         return []
     status = models.get("status")
     if status == "unavailable":
-        detail = str(models.get("detail") or "").strip()
+        # Same rule as the item table's notice: name the block, never the
+        # exception behind it.
         return [{"kind": "notice",
-                 "text": ("The game client's appearance tables could not be read"
-                          + (f" ({detail})" if detail else "")
-                          + ", so this page cannot say what else shares this "
+                 "text": ("The game client's appearance tables are unavailable "
+                          "here, so this page cannot say what else shares this "
                           "item's model.")}]
     if status != "resolved":
         return []
@@ -1930,19 +1929,62 @@ def character_page(document):
     return blocks
 
 
-DUMP_PREAMBLE = (
-    "The upload is read in memory and dropped. This server writes nothing for "
-    "a visitor: no character folder, no cache, no copy of the file, and nothing "
-    "is kept for a second request. The wow-character state folders belong to "
-    "the operator and are written only by the importer, so a visitor's dump "
-    "never lands there."
-)
+# ----------------------------------------------------- the owner's words
+#
+# Four short pieces of prose that are the owner's, not the module's: why a
+# refusal is an answer, what happens to an uploaded dump, why the addon is
+# read-only, and why the market book is thin. They live in TOML files a human
+# edits, beside about.toml and thanks.toml, and the pages show them verbatim.
+# Nothing here is generated and nothing here reads the clock.
+CONTENT_DIR = Path(__file__).resolve().parent / "content"
 
-DUMP_NOT = (
-    "This page is a reading of the file, not an import: it does not check the "
-    "quest ids against the quest database, it does not build a leveling plan, "
-    "and it keeps no state to build one from later."
-)
+
+def _voice_content(name, required, path=None):
+    """One TOML file, every prose key checked non-empty before it ships."""
+    source = Path(path) if path is not None else CONTENT_DIR / f"{name}.toml"
+    content = tomllib.loads(source.read_text(encoding="utf-8"))
+    for key in required:
+        if not str(content.get(key) or "").strip():
+            raise KeyError(f"{name} content has no {key!r}: {source}")
+    return content
+
+
+def refusals_content(path=None):
+    """The refusal pages' words: why a page is an answer here."""
+    return _voice_content("refusals", ("title", "text"), path)
+
+
+def upload_content(path=None):
+    """The /upload page's words: what is read, what is kept, what it is not."""
+    return _voice_content("upload", ("title", "text", "not_import"), path)
+
+
+def addon_content(path=None):
+    """The /addon page's words: what the addon is, and why read-only matters."""
+    return _voice_content("addon", ("what", "why_title", "why"), path)
+
+
+def market_content(path=None):
+    """The market screens' words: the one-book caveat and the thin-book note."""
+    return _voice_content("market", ("caveat", "thin_title", "thin"), path)
+
+
+def refusal_block():
+    """The owner's paragraph under the ask menu's no-single-answer states."""
+    content = refusals_content()
+    return {"kind": "prose", "title": content["title"],
+            "text": _paragraph(content["text"])}
+
+
+def market_caveat():
+    return _paragraph(market_content()["caveat"])
+
+
+def market_thin_block():
+    """Why the auction book is thin, and the three things the page does about it."""
+    content = market_content()
+    return {"kind": "prose", "title": content["thin_title"],
+            "text": _paragraph(content["thin"])}
 
 
 def _dump_form():
@@ -2019,6 +2061,7 @@ def _dump_footer(document):
 def dump_plan(document):
     state = document.get("state") or "empty"
     refused = state == "refusal"
+    upload = upload_content()
     blocks = [
         {
             "kind": "page",
@@ -2037,12 +2080,12 @@ def dump_plan(document):
             "detail": document.get("detail") or "",
         })
         blocks.append({"kind": "prose", "title": "Nothing was kept",
-                       "text": DUMP_PREAMBLE})
+                       "text": _paragraph(upload["text"])})
         blocks.append(_dump_footer(document))
         return blocks
     if state == "empty":
-        blocks.append({"kind": "prose", "title": "What this page does",
-                       "text": DUMP_PREAMBLE})
+        blocks.append({"kind": "prose", "title": upload["title"],
+                       "text": _paragraph(upload["text"])})
         blocks.append({"kind": "notice", "text": _dump_limits(document)})
         blocks.append(_dump_footer(document))
         return blocks
@@ -2054,18 +2097,13 @@ def dump_plan(document):
                     "Completed quests", "Captured"],
         "rows": _dump_rows(document),
     })
-    blocks.append({"kind": "prose", "title": "What this is not", "text": DUMP_NOT})
+    blocks.append({"kind": "prose", "title": "What this is not",
+                   "text": _paragraph(upload["not_import"])})
     blocks.append(_dump_footer(document))
     return blocks
 
 
-AUCTION_CAVEAT = (
-    "One market, one book: this figure is one auction house's snapshot priced "
-    "against one character's known recipes. It is not a cross-market or "
-    "cross-character number — another house is another book, and another "
-    "character is another recipe set. It is a snapshot, not a live auction: the "
-    "age above is the age of the prices, not when the page was drawn."
-)
+AUCTION_CAVEAT_HEADING = "One market, one book"
 
 EMPTY_REASONS = {
     "no_known_recipe_is_priced": "none of the character's known recipes in scope "
@@ -2075,6 +2113,37 @@ EMPTY_REASONS = {
     "no_candidate_is_profitable": "no craft clears the auction cut at the "
                                   "snapshot's prices",
 }
+
+# The phrases the engine's absence codes are rendered as. The codes are a
+# closed set owned by `wow-auction/router/scripts/absent.py`; this table is the
+# one place a page turns one into words, and `site_gates`' `absence-phrases`
+# case fails when the two tables disagree. A missing figure is never a zero:
+# "0 recipes" is a measurement, and a page that has none must not print one.
+ABSENT_TEXT = {
+    "not_computed": "not computed for this document",
+    "no_data": "not recorded in this build",
+    "not_applicable": "not applicable to this request",
+}
+
+
+def _absent(block, name):
+    """The phrase the field's reason code owns — never a number, never a blank.
+
+    A document that leaves a watched field null names why in the block's own
+    `nulls` map. A field that is null with no reason at all (or missing) is a
+    document that never computed it, and the page says that instead of choosing
+    a plausible value.
+    """
+    reason = (block.get("nulls") or {}).get(name)
+    return ABSENT_TEXT.get(reason, ABSENT_TEXT["not_computed"])
+
+
+def _count_or_absent(block, name):
+    """A count as written, or the phrase its reason code owns."""
+    value = block.get(name)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return f"{value:,}"
+    return _absent(block, name)
 
 
 def _auction_money(copper):
@@ -2211,6 +2280,8 @@ def _plan_totals_prose(document):
     roi = totals.get("roi")
     if isinstance(roi, (int, float)):
         bits.append(f"{round(roi * 100)}% on spend")
+    elif "roi" in totals:
+        bits.append(f"return on spend {_absent(totals, 'roi')}")
     left = budget.get("left_copper")
     if isinstance(left, int):
         bits.append(f"{_auction_money(left)} left")
@@ -2235,10 +2306,17 @@ def _plan_empty_text(document):
 def _plan_index_prose(document):
     index = document.get("recipe_index") or {}
     character = ((document.get("scope") or {}).get("player") or {}).get("character")
-    bits = [f"{index.get('scoped_recipes', 0):,} recipes in scope"]
+    count = index.get("scoped_recipes")
+    if isinstance(count, int) and not isinstance(count, bool):
+        bits = [f"{count:,} recipes in scope"]
+    else:
+        bits = [f"recipes in scope: {_absent(index, 'scoped_recipes')}"]
     if isinstance(index.get("unknown_recipes"), int):
         bits.append(f"{index['unknown_recipes']:,} not known to "
                     f"{character or 'this character'}")
+    elif "unknown_recipes" in index:
+        bits.append(f"not known to {character or 'this character'}: "
+                    f"{_absent(index, 'unknown_recipes')}")
     if index.get("unresolved_recipe_rows"):
         bits.append(f"{index['unresolved_recipe_rows']:,} with an unresolved "
                     "reagent")
@@ -2282,7 +2360,9 @@ def auction_plan_page(document):
         _search_block(""),
         {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
-        {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
+        {"kind": "prose", "title": AUCTION_CAVEAT_HEADING,
+         "text": market_caveat()},
+        market_thin_block(),
     ]
     if crafts:
         blocks.append({
@@ -2369,7 +2449,9 @@ def auction_report_page(document):
             ]],
         },
         {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
-        {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
+        {"kind": "prose", "title": AUCTION_CAVEAT_HEADING,
+         "text": market_caveat()},
+        market_thin_block(),
         _auction_footer(document),
     ]
 
@@ -2399,11 +2481,31 @@ FLIP_SCAN_HOW = (
     "is not a cross-market comparison."
 )
 
+# What the page says when the document does not carry the floor it applied:
+# a screen whose threshold is missing is not a screen a reader can judge. The
+# missing bound is named field by field, each with the phrase its reason code
+# owns, instead of being poured into a numeric sentence it does not fit.
+FLIP_SCAN_UNRECORDED = (
+    "This document does not record the whole floor the scan applied, so a match "
+    "below is unqualified: {missing}. The floor is a live-listing count, a "
+    "cheapest listing at most a share of the median (lower is a wider "
+    "dislocation), and a net amount after the auction cut. This screen reads "
+    "one house's snapshot and one cut; it is not a cross-market comparison."
+)
+
 VENDOR_HOW = (
     "A vendor flip needs at least {net} net per flip after the auction cut and a "
     "listing at least {ratio}x the vendor price. The watch refuses a book older "
     "than {age} minutes rather than reporting a stale flip, and vendor stock is "
     "finite: confirm the vendor still sells it before buying."
+)
+
+VENDOR_UNRECORDED = (
+    "This document does not record the whole floor the watch applied, so a row "
+    "below is unqualified: {missing}. The floor is a net amount per flip after "
+    "the auction cut, a listing at least a multiple of the vendor price, and a "
+    "book-age bound in minutes. Vendor stock is finite: confirm the vendor "
+    "still sells it before buying."
 )
 
 
@@ -2413,6 +2515,14 @@ def _flip_setting_scope(document):
     return {"market": settings.get("market") or {},
             "player": settings.get("player") or {},
             "cut": document.get("cut")}
+
+
+def _known_cell(line):
+    """The known column: a measured flag, or the phrase its absence earns."""
+    known = line.get("known")
+    if isinstance(known, bool):
+        return "known" if known else "learn needed"
+    return _absent(line, "known")
 
 
 def _flip_rows(document):
@@ -2427,10 +2537,10 @@ def _flip_rows(document):
             _cell(_auction_money(line.get("ah_median"))),
             _cell(_auction_money(line.get("net_min"))),
             _cell(_auction_money(line.get("net_median"))),
-            _cell(line.get("max_crafts")),
-            _cell(line.get("depth_crafts")),
+            _cell(_count_or_absent(line, "max_crafts")),
+            _cell(_count_or_absent(line, "depth_crafts")),
             _cell(line.get("book_units")),
-            _cell("known" if line.get("known") else "learn needed"),
+            _cell(_known_cell(line)),
         ])
     return rows
 
@@ -2442,12 +2552,18 @@ def _flip_stats_prose(document):
     parts = []
     for name in sorted(stats):
         block = stats[name] or {}
-        parts.append(
-            f"{name}: {block.get('total', 0)} indexed, {block.get('priced', 0)} "
-            f"priced, {block.get('known', 0)} known, {block.get('unknown', 0)} "
-            f"learn-needed, {block.get('cooldown', 0)} on cooldown, "
-            f"{block.get('over_budget', 0)} over the purse, "
-            f"{block.get('no_price', 0)} without a price")
+        line = (f"{name}: {_count_or_absent(block, 'total')} indexed, "
+                f"{_count_or_absent(block, 'priced')} priced")
+        known = block.get("known")
+        if isinstance(known, int) and not isinstance(known, bool):
+            line += (f", {known:,} known, {block.get('unknown', 0):,} "
+                     f"learn-needed")
+        else:
+            line += f", known state {_absent(block, 'known')}"
+        line += (f", {block.get('cooldown', 0)} on cooldown, "
+                 f"{block.get('over_budget', 0)} over the purse, "
+                 f"{block.get('no_price', 0)} without a price")
+        parts.append(line)
     return "Screened — " + "; ".join(parts) + "."
 
 
@@ -2456,6 +2572,8 @@ def _flip_known_prose(document):
     bits = []
     if isinstance(known.get("known_recipes"), int):
         bits.append(f"{known['known_recipes']:,} known recipes")
+    elif "known_recipes" in known:
+        bits.append(f"known recipes: {_absent(known, 'known_recipes')}")
     if known.get("character"):
         bits.append(f"for {known['character']}")
     if known.get("retrieved_at"):
@@ -2493,7 +2611,9 @@ def auction_flips_page(document):
          "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "notice", "text": _auction_market_line(scope) or "Market unrecorded"},
         {"kind": "prose", "title": "What a margin is", "text": FLIP_HOW},
-        {"kind": "prose", "title": "One market, one book", "text": AUCTION_CAVEAT},
+        {"kind": "prose", "title": AUCTION_CAVEAT_HEADING,
+         "text": market_caveat()},
+        market_thin_block(),
     ]
     rows = _flip_rows(document)
     if rows:
@@ -2523,11 +2643,32 @@ def auction_flips_page(document):
     return blocks
 
 
+def _named_absent(block, fields):
+    """`the a is <phrase>, the b is <phrase> and the c is <phrase>` for the
+    fields with no value, in the order given. The phrase is the one the reason
+    code owns, so the page never invents a bound it was not handed."""
+    parts = [f"the {label} is {_absent(block, name)}"
+             for name, label in fields
+             if not isinstance(block.get(name), (int, float))
+             or isinstance(block.get(name), bool)]
+    if len(parts) > 1:
+        return ", ".join(parts[:-1]) + " and " + parts[-1]
+    return parts[0] if parts else ""
+
+
 def _flip_scan_how(floor):
-    return FLIP_SCAN_HOW.format(
-        listings=floor.get("min_listings", 5),
-        ratio=round(float(floor.get("max_ratio") or 0) * 100),
-        net=_auction_money(floor.get("min_net_copper")) or "1g")
+    listings = floor.get("min_listings")
+    ratio = floor.get("max_ratio")
+    net = floor.get("min_net_copper")
+    if (isinstance(listings, int) and isinstance(ratio, (int, float))
+            and isinstance(net, int)):
+        return FLIP_SCAN_HOW.format(listings=listings,
+                                    ratio=round(float(ratio) * 100),
+                                    net=_auction_money(net))
+    return FLIP_SCAN_UNRECORDED.format(missing=_named_absent(floor, (
+        ("min_listings", "live-listing floor"),
+        ("max_ratio", "cheapest-listing ceiling"),
+        ("min_net_copper", "net floor"))))
 
 
 def auction_flip_scan_page(document):
@@ -2583,11 +2724,18 @@ def auction_flip_scan_page(document):
 
 
 def _vendor_how(limits):
+    net = limits.get("min_net")
+    ratio = limits.get("min_ratio")
     age = limits.get("max_age_minutes")
-    return VENDOR_HOW.format(
-        net=_auction_money(limits.get("min_net")) or "5g",
-        ratio=f"{float(limits.get('min_ratio') or 0):g}",
-        age=f"{float(age):g}" if isinstance(age, (int, float)) else "25")
+    if (isinstance(net, int) and isinstance(ratio, (int, float))
+            and isinstance(age, (int, float))):
+        return VENDOR_HOW.format(net=_auction_money(net),
+                                 ratio=f"{float(ratio):g}",
+                                 age=f"{float(age):g}")
+    return VENDOR_UNRECORDED.format(missing=_named_absent(limits, (
+        ("min_net", "net floor"),
+        ("min_ratio", "vendor-price multiple"),
+        ("max_age_minutes", "book-age bound"))))
 
 
 def auction_vendor_watch_page(document):
@@ -2769,20 +2917,12 @@ def auction_professions_page(document):
 #
 # "How do I install the addon" is the one question the site owes a visitor that
 # is not about the game: it is support for our own tool. The procedure is the
-# addon's README's, and this module may not read another module's `router/` at
-# request time, so the words are copied here. `testing/site_gates.py` holds the
-# copy to the README's own facts — the folder name, the AddOns path, the
-# command — so a README change turns that gate red instead of aging this page.
-# Every sentence below is one the README also makes; nothing is added.
-
-ADDON_WHAT = (
-    "Notthott.bot Addon is a read-only addon for World of Warcraft: Forever. "
-    "It reads the client's own API and writes one Lua file to your "
-    "SavedVariables folder: level, gear, bags, professions, talents, "
-    "reputation, completed quests, and what you have open right now. It clicks "
-    "nothing, trades nothing, sends nothing to any server, and never touches "
-    "your credentials. No automation."
-)
+# The install procedure is the addon's README's, and this module may not read
+# another module's `router/` at request time, so the steps are copied here.
+# `testing/site_gates.py` holds the copy to the README's own facts — the folder
+# name, the AddOns path, the command — so a README change turns that gate red
+# instead of aging this page. Every step below is one the README also makes;
+# nothing is added. The prose around the steps is `content/addon.toml`.
 
 ADDON_STEPS = (
     {
@@ -3332,6 +3472,7 @@ def addon_install(document):
     bytes for every visitor, which is why the document it takes is empty and
     nothing here reads it.
     """
+    addon = addon_content()
     blocks: list[dict] = [
         {
             "kind": "page",
@@ -3340,7 +3481,10 @@ def addon_install(document):
             "subhead": "one folder, one command, one file to upload",
         },
         _ask_form(""),
-        {"kind": "prose", "title": "What it is", "text": ADDON_WHAT},
+        {"kind": "prose", "title": "What it is",
+         "text": _paragraph(addon["what"])},
+        {"kind": "prose", "title": addon["why_title"],
+         "text": _paragraph(addon["why"])},
         {"kind": "steps", "title": "The install, in order",
          "items": [dict(step) for step in ADDON_STEPS]},
         {"kind": "prose", "title": "Where the addon comes from",
@@ -3487,6 +3631,11 @@ def ask_menu(document):
             blocks.append({"kind": "section",
                            "title": "What a visit can reach",
                            "columns": ["Say", "Get"], "rows": rows})
+
+    if status in ("ambiguous", "menu"):
+        # The owner's paragraph, once, under either no-single-answer state: the
+        # question is refused, so the page says why a refusal is the answer.
+        blocks.append(refusal_block())
 
     blocks.append(_footer_block(ASK_FOOTER[status if status in ASK_FOOTER
                                            else "menu"]))
@@ -4549,7 +4698,10 @@ def _timeline_patch_notes(ledger):
 
 
 def _timeline_build_node(ledger, latest):
-    version = ledger.get("version") or ledger["build"]
+    # A build id is not a version. The ledger's `version` is derived from the
+    # build and recorded beside it; when a ledger carries none, the version slot
+    # says so instead of lending the build id the version's authority.
+    version = ledger.get("version")
     node = {
         "id": "build-" + ledger["build"].replace(".", "-"),
         "kind": "patch",
@@ -4558,9 +4710,7 @@ def _timeline_build_node(ledger, latest):
         "build_id": str(ledger.get("build_id") or ""),
         "stamp": _timeline_date(ledger.get("stamp")),
         "stamp_iso": ledger.get("stamp"),
-        "when": _timeline_when("patch", version, str(ledger.get("build_id") or ""),
-                               ledger.get("stamp")),
-        "headline": version,
+        "headline": version or f"build {ledger['build']}",
         "tagline": "newest build this tree can read" if ledger is latest else "",
         "lede": _timeline_lede(ledger.get("tables") or [], ledger.get("baseline"),
                                ledger.get("diff_from")),
@@ -4577,6 +4727,15 @@ def _timeline_build_node(ledger, latest):
         "notes": ledger.get("notes") or [],
         "href": None,
     }
+    if version is None:
+        node["nulls"] = {"version": "no_data"}
+        node["when"] = _timeline_when("patch", _absent(node, "version"),
+                                      str(ledger.get("build_id") or ""),
+                                      ledger.get("stamp"))
+    else:
+        node["when"] = _timeline_when("patch", version,
+                                      str(ledger.get("build_id") or ""),
+                                      ledger.get("stamp"))
     return node
 
 
