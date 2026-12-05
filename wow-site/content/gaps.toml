@@ -26,8 +26,8 @@ closing = "A gap is closed by a card that builds the surface and a gate that pro
 id = "loot"
 title = "Drops, vendor stock and spawn points are not in the client"
 paragraphs = [
-  "The installed client is the authority on what the game ships, and it carries no drop table, no vendor stock and no spawn position: of its 1,161 tables, two are loot tables and neither is classic NPC vendor stock, and none carries a spawn. So those fields are answered by the server's world dump, and where the dump has no row the site says \"no known source\" rather than naming a plausible creature.",
-  "The same limit decides the availability chip on an item card: vendor and drop counts are the server table's rows, a drop rate is printed as \"up to\" because it is a table value and not a measured sample, and an item with no source row is drawn as no known source — not as unobtainable, which is a different claim the data does not support.",
+  "The installed client is the authority on what the game ships, and it carries no drop table, no vendor stock and no spawn position: of its 1,161 tables, two are loot tables and neither is classic NPC vendor stock, and none carries a spawn. So those fields are answered by the server's world dump, and where the dump has no row the site says the source is not recorded in this build rather than naming a plausible creature.",
+  "The same limit decides the availability chip on an item card: vendor and drop counts are the server table's rows, a drop rate is printed as \"up to\" because it is a table value and not a measured sample, and an item with no source row is drawn as \"source not recorded in this build\" — not as unobtainable, which is a different claim the data does not support.",
 ]
 sources = [
   "docs/data-precedence.md",

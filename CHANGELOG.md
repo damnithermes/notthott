@@ -89,6 +89,22 @@ that made this tree public at all.
 
 ### Fixed
 
+- **The availability chip names its source, and a gate holds the claim.** The
+  chip rendered `no known source` for any item with zero `item_sources` rows —
+  11,690 live item pages — beside the page's own `Source is unverified ... index
+  holds no row for it` notice: two verdicts, and the chip's was the one the
+  index cannot support. It now prints `absence.SOURCE_UNRECORDED`, the absence
+  registry's `not_recorded` phrase with its subject (`source not recorded in
+  this build`), so it stays inside the one vocabulary instead of introducing a
+  twelfth phrasing. The aggregate-only chip and the unverified notice are
+  untouched; `CAPABILITIES.md` and `/gaps` no longer quote the old phrase.
+  `testing/site_gates.py` gains `availability-honesty`: item 11726 with both
+  source tables cleared renders the pinned chip, the old string appears nowhere
+  on the page or the hover card, the unverified notice survives and still names
+  the index, no page carries both verdicts, and an aggregate-only fixture keeps
+  its own chip and notice; a canary restores the old literal and requires the
+  case red. Found by the empty-value audit (`t_a555de4e`), built as
+  `t_0e9d99b0`.
 - **An unknown client token is no longer stripped to its tail.** Quest 1's
   `$Tpunk;` rendered as "punk;", a fragment of the client's own markup drawn as
   content, and `$g his:her;` rendered as "you his:her;" on 83 quest instances.

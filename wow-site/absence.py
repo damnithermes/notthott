@@ -41,7 +41,8 @@ checked).
 from __future__ import annotations
 
 __all__ = ["REASONS", "PHRASES", "phrase", "named",
-           "TYPE_UNRECORDED", "EFFECT_UNRECORDED", "DAMAGE_MAX_UNRECORDED"]
+           "TYPE_UNRECORDED", "EFFECT_UNRECORDED", "DAMAGE_MAX_UNRECORDED",
+           "SOURCE_UNRECORDED"]
 
 # The closed set, in the order a reader of a page meets them.
 REASONS = ("not_recorded", "not_computed", "no_data", "not_applicable")
@@ -85,6 +86,13 @@ def named(value, placeholder):
 # and the page quote the same bytes.
 TYPE_UNRECORDED = phrase("not_recorded")
 EFFECT_UNRECORDED = phrase("not_recorded")
+# The item card's availability chip when `item_sources` holds no row for the
+# item. A bare fragment reads as an error message in a chip that otherwise
+# answers "where can I get this" (`vendor · 2 sellers`, `quest only`), so the
+# subject is part of the sentence. The claim stays the registry's: the row is
+# not in the build this page serves, which is not the same statement as "the
+# game has no source" — the page's notice says which index was checked.
+SOURCE_UNRECORDED = "source " + phrase("not_recorded")
 
 # A damage range needs both ends. When only the maximum is recorded the page
 # prints the one value it has (`1 Damage`); when only the *minimum* is recorded
