@@ -19,5 +19,8 @@
   early, so the plan-schema, traceback, plan-no-write and machine-mode plants
   were nested inside it and executed only when the declared count was already
   wrong. The comparison now runs after every plant and all six labels are
-  declared, so the self-test reports 73 canaries and the four plants are held by
-  it again.
+  declared, so the self-test reports 77 canaries and the four plants are held by
+  it again. Reviving the machine-mode plant also re-pointed it at the
+  `json_mode` switch the dispatch grew in #82, so it plants the same defect
+  (the engine answers in text mode) rather than a literal that no longer
+  exists.

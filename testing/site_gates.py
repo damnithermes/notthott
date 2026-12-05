@@ -9392,12 +9392,14 @@ def self_test(module_dir, fixture, character_fixture=None):
 
         # 16. Drop the machine mode from the dispatch: every screen beyond the
         # plan must go red, because a text-mode engine answers something that
-        # is not the screen's schema.
+        # is not the screen's schema. The dispatch grew a `json_mode` switch
+        # (#82), so the plant closes that branch instead of editing a literal
+        # that no longer exists.
         module_copy = tmp / "module-nojson"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "server.py",
-               '    command = [sys.executable, str(Path(auction.scripts) / script), "--json"]',
-               '    command = [sys.executable, str(Path(auction.scripts) / script), ""]')
+               '        command.append("--json")\n',
+               '        pass\n')
         code, output = _run_child(module_copy, fixture, "flip-scan-page")
         failures += expect_red("screen-machine-mode canary", code, output,
                                 "flip-scan-page")
