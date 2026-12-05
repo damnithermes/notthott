@@ -57,7 +57,8 @@ FIELD_TUPLES = ("STAT_LABELS", "SOURCE_SECTIONS")
 
 # Document keys that are envelope, provenance or presentation, not answer fields.
 PRESENTATION = {
-    "item", "npc", "quest", "items", "npcs", "quests", "detail", "facts", "gains",
+    "item", "npc", "quest", "items", "npcs", "quests", "spells", "sets", "detail",
+    "facts", "gains",
     "client", "sources", "status", "build", "resolved", "source", "source_id",
     "stale", "name_matches", "columns", "rows", "title", "text", "kind_label",
 }
@@ -140,6 +141,10 @@ FIELD_OF = {
     "container": ("source.container",),
     "crafted": ("source.crafted",),
     "quest": ("source.quest",),
+    "subtext": ("spell.subtext",),
+    "category_name": ("spell.category",),
+    "pieces": ("set.pieces",),
+    "profession": ("set.profession",),
 }
 # STAT_LABELS keys: every stat column the item card draws.
 STAT_KEYS = ("agility", "strength", "stamina", "intellect", "spirit",
