@@ -50,6 +50,10 @@ What this refuses:
                      route serves cached PNG bytes, answers a named placeholder
                      for an id it lacks, and 404s anything that is not one icon;
                      the exporter's resolved/unresolved counts add up
+  type-not-recorded  a blank subclass is a missing type, not the item's class:
+                     item 122270's tooltip and page subhead say "type not
+                     recorded" and never the class text, the row keeps its
+                     item_class, and a recorded subclass still prints
   unknown-source-kind an unlisted source kind is named on the page instead of
                      a false "no source recorded" notice
   quest-detail       /quest/{id} states objectives, rewards, the XP and
@@ -310,6 +314,13 @@ NO_ICON_ITEM = 19972
 # 258882 is a real 20c sale and a 1s 4c purchase.
 ZERO_PRICE_ITEM = 264908
 PAID_PRICE_ITEM = 258882
+# The pinned blank-subclass case. Item 122270 (`WoW Token`) is one of the only
+# two named rows in pinned build 1.60.1.71139 whose `subclass` is empty, and its
+# `item_class` is "WoW Token" — the value the type slot must not borrow. The
+# fixture carries no WoW Token of its own, so the case inserts the row field for
+# field. The golden item is the control: its subclass is recorded.
+TYPE_UNRECORDED_ITEM = 122270
+TYPE_RECORDED_ITEM = GOLDEN_ITEM
 PLAN_GOLDEN = "plan-canary.html"
 SET_GOLDEN = "set-1.html"
 # Set 1 is the live `db2_item_sets` row this host answers first
@@ -1881,6 +1892,99 @@ def case_item_icon(ctx):
         _fail("item-icon",
               "resolved + unresolved == every named item, both non-zero",
               json.dumps(stats)[:400])
+
+
+def _type_slots(text):
+    """The two rendered type slots: the page subhead and every tooltip meta line."""
+    subheads = re.findall(r'<p class="page-subhead">(.*?)</p>', text, re.S)
+    metas = re.findall(r'<div class="wow-tooltip__meta">(.*?)</div>', text, re.S)
+    return subheads, metas
+
+
+def case_type_not_recorded(ctx):
+    """A missing subclass is a missing type, never the item's class.
+
+    Item 122270 (`WoW Token`) carries `subclass = ''` and `item_class = 'WoW
+    Token'`, and `subclass or item_class` printed the class in the type slot —
+    on the tooltip's meta line and in the page's subhead, so a reader was told
+    the subclass field's value with the class field's value. Both slots must
+    say "type not recorded"; the class may appear only as the item's name. The
+    row keeps its `item_class`, and a recorded subclass still prints (the golden
+    item is the control, so the placeholder cannot pass by replacing every type
+    line). t_9d0062f4.
+    """
+    with tempfile.TemporaryDirectory(prefix="chat-gates-typetoken-") as tmp:
+        read_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, read_db)
+        conn = sqlite3.connect(str(read_db))
+        try:
+            # Item 122270's row field for field from pinned build 1.60.1.71139.
+            conn.execute(
+                "INSERT OR REPLACE INTO items(id, name, quality, quality_name, "
+                "item_level, required_level, item_class, subclass, slot, bonding) "
+                "VALUES (?, 'WoW Token', 1, 'Common', 1, 1, 'WoW Token', '', "
+                "'Non-equippable', 'Binds when picked up')",
+                (TYPE_UNRECORDED_ITEM,))
+            conn.commit()
+        finally:
+            conn.close()
+
+        status, text = _item_page_text(ctx, TYPE_UNRECORDED_ITEM, str(read_db))
+        if status != 200:
+            _fail("type-not-recorded", f"200 for item {TYPE_UNRECORDED_ITEM}",
+                  str(status))
+        subheads, metas = _type_slots(text)
+        if subheads != ["Common · type not recorded"]:
+            _fail("type-not-recorded",
+                  'the page subhead is "Common · type not recorded"',
+                  str(subheads))
+        if "Non-equippable · type not recorded" not in metas:
+            _fail("type-not-recorded",
+                  'the tooltip meta is "Non-equippable · type not recorded"',
+                  str(metas))
+        if any("WoW Token" in part for part in subheads + metas):
+            _fail("type-not-recorded",
+                  "the class text is in no type slot", str(subheads + metas))
+
+        status, _, body, _ = ctx.server.respond(
+            f"/item/{TYPE_UNRECORDED_ITEM}/tooltip", {}, str(read_db),
+            str(read_db))
+        if status != 200:
+            _fail("type-not-recorded", "200 for the tooltip fragment", str(status))
+        _, tooltip_metas = _type_slots(body.decode("utf-8"))
+        if "Non-equippable · type not recorded" not in tooltip_metas:
+            _fail("type-not-recorded",
+                  "the fragment's type line names the absence", str(tooltip_metas))
+        if any("WoW Token" in part for part in tooltip_metas):
+            _fail("type-not-recorded",
+                  "the fragment's type line is not the class", str(tooltip_metas))
+
+        # The class is still the row's, and the subclass is still blank: this
+        # change removes the substitution, not the information the row carries.
+        conn = ctx.search.connect(read_db)
+        try:
+            row = ctx.search.item(conn, TYPE_UNRECORDED_ITEM)
+        finally:
+            conn.close()
+        if row is None or row.get("item_class") != "WoW Token" \
+                or row.get("subclass") not in (None, ""):
+            _fail("type-not-recorded",
+                  "the row keeps its class and its blank subclass",
+                  str(dict(row) if row else row)[:400])
+
+        # The control: a recorded subclass still prints as itself.
+        control_status, control_text = _item_page_text(ctx, TYPE_RECORDED_ITEM)
+        if control_status != 200:
+            _fail("type-not-recorded", f"200 for control item {TYPE_RECORDED_ITEM}",
+                  str(control_status))
+        control_subheads, control_metas = _type_slots(control_text)
+        if not any("One-Handed Mace" in part for part in control_subheads):
+            _fail("type-not-recorded", "the control subhead keeps its subclass",
+                  str(control_subheads))
+        if any("not recorded" in part for part in control_subheads + control_metas):
+            _fail("type-not-recorded",
+                  "no absence phrase on a row whose type is recorded",
+                  str(control_subheads + control_metas))
 
 
 def case_unknown_source_kind(ctx):
@@ -6275,6 +6379,7 @@ CANARY_LABELS = (
     "client-refusal canary",
     "zero-vendor canary",
     "item-icon canary",
+    "type-not-recorded canary",
     "about-page canary",
     "about-page-stamp canary",
     "comments-determinism canary",
@@ -6678,6 +6783,7 @@ CASES = (
     ("item-client-unavailable", case_item_client_unavailable),
     ("item-zero-vendor", case_item_zero_vendor),
     ("item-icon", case_item_icon),
+    ("type-not-recorded", case_type_not_recorded),
     ("unknown-source-kind", case_unknown_source_kind),
     ("quest-detail", case_quest_detail),
     ("quest-facts-source", case_quest_facts_source),
@@ -7372,6 +7478,20 @@ def self_test(module_dir, fixture, character_fixture=None):
                "    icon = block.get(\"icon\")\n    if True:\n")
         code, output = _run_child(module_copy, fixture, "item-icon")
         failures += expect_red("item-icon canary", code, output, "item-icon")
+
+        # 28b. Put the class back in the type slot: a blank subclass would print
+        #      the item's class as if it were the type, which is the substitution
+        #      this case exists to end. The case must go red.
+        module_copy = tmp / "module-typetoken"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '        part for part in (item.get("slot"),\n'
+               '                          item.get("subclass") or TYPE_UNRECORDED)',
+               '        part for part in (item.get("slot"),\n'
+               '                          item.get("subclass") or item.get("item_class"))')
+        code, output = _run_child(module_copy, fixture, "type-not-recorded")
+        failures += expect_red("type-not-recorded canary", code, output,
+                               "type-not-recorded")
 
         # 29. Route /about somewhere else: the page would 404 with no database,
         #     which is the one promise the about row makes. The case must go red.

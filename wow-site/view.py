@@ -41,6 +41,15 @@ PRECEDENCE_URL = f"{SOURCE_URL}/blob/main/{PRECEDENCE_DOC}"
 # leading-slash constant as an absolute path outside the checkout, and it is
 # right to — from the source alone it cannot tell a route from a file.
 
+# The phrase for an item fact the row does not carry. A missing subclass is a
+# missing *type*; printing the row's class there tells the reader a value that
+# belongs to another field. Two render sites print this phrase (the tooltip's
+# type line and the page's subhead), so it is defined once. `t_d776d2cf`'s
+# absence registry will own the phrase; when it lands this becomes
+# `absence.TYPE_UNRECORDED` and both call sites move with it. `t_c25d54d4`
+# names the same words for a drop row's Type cell — the phrase must not diverge.
+TYPE_UNRECORDED = "type not recorded"
+
 # The page's word for each searchable kind, in the fixed order a mixed result
 # groups them. `search.KINDS` is the machine name; this is what the visitor
 # reads and what a `?kind=` link spells.
@@ -739,7 +748,11 @@ def _item_meta(item):
     if item.get("is_unique"):
         meta.append("Unique")
     second = " · ".join(
-        part for part in (item.get("slot"), item.get("subclass") or item.get("item_class"))
+        # The type slot: the slot a reader understands as the item's kind. A
+        # blank subclass is a missing type, not a licence to print the class
+        # (which is a different field, and stays one).
+        part for part in (item.get("slot"),
+                          item.get("subclass") or TYPE_UNRECORDED)
         if part
     )
     if second:
@@ -1107,7 +1120,9 @@ def item_page(document):
             "subhead": " · ".join(
                 part for part in (
                     quality_name(item.get("quality"), item.get("quality_name")),
-                    item.get("subclass") or item.get("item_class"),
+                    # The same type slot as the card's, so it names the same
+                    # absence rather than lending the subhead the class.
+                    item.get("subclass") or TYPE_UNRECORDED,
                 ) if part
             ),
         },
