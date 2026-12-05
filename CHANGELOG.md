@@ -11,6 +11,28 @@ that made this tree public at all.
 
 ## [Unreleased]
 
+### Added
+
+- **A refusing route must be visible: `testing/refusal_census.py`.** A 409 is
+  correct design and an invisible one is the defect, so the census probes the
+  five market routes, classifies every refusal as the request's fault
+  (`settings_incomplete` and its neighbours — a bare `/plan` or `/flips` must
+  keep refusing, or the route has started pricing the operator's defaults for a
+  stranger) or this host's data going bad (`stale_snapshot`, `missing_snapshot`,
+  `market_mismatch`, …), and recomputes each stale age from the snapshot id on
+  the page instead of trusting the minutes it printed: 1500 min against the
+  documented 180 is checked field by field, and 179 against 180 is caught as a
+  route refusing inside its own bound. `/roadmap` may not advertise a route that
+  is refusing for an operational reason as `shipped`, and `/gaps` must carry one
+  line per stale dependency with the live age and `wow_ah_sync.py`. `--live`
+  reads the running site over HTTP and opens no database; `--monitor` runs the
+  same census as a check the owner can schedule, exiting non-zero when an
+  operational refusal is past a pinned threshold (6 h by default) and reporting
+  only — it never syncs and never writes. The self-test plants 32 defects,
+  including the 181/179 minute pair either side of the bound, an age lie, a
+  bound drift, an unclassified code, a roadmap contradiction, a silent `/gaps`,
+  and the monitor's exit code both ways. Found by `t_945caa7d`.
+
 ### Fixed
 
 - **Three fact cells stopped stating a falsehood.** A drop's damage line printed
