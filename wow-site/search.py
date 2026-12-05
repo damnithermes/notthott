@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 from pathlib import Path
 
@@ -932,6 +933,44 @@ def spell_effects(kb_conn, spell_id):
                         if ident else None))
         row["item_row"] = bool(ident and ident in items)
     return rows
+
+
+# A reference to another spell inside a description's template: `$25771d` is
+# that spell's duration, `$25771s1` its first effect's base points, and
+# `$@spelldesc25771` asks for that spell's description in place of this one.
+SPELL_REFERENCE = re.compile(r"\$@spelldesc(\d+)|\$(\d+)([A-Za-z])(\d*)?")
+
+
+def spell_references(kb_conn, description):
+    """The spells a description's template names by id, with the rows it asks for.
+
+    The client's markup can point at a second spell ("Applies Forbearance for
+    `$25771d`", or a blank template that is only `$@spelldesc<id>`), and the
+    page can answer that from the same two tables it already reads. One entry
+    per referenced id: that spell's own `duration_ms` and `description`, and its
+    effect rows as `spell_effects` returns them. An id the KB does not hold
+    keeps an empty entry, so the view names the gap instead of printing a value
+    nobody recorded.
+    """
+    references = {}
+    for match in SPELL_REFERENCE.finditer(description or ""):
+        spell_id = match.group(1) or match.group(2)
+        if spell_id in references:
+            continue
+        row = kb_conn.execute(
+            "SELECT spell_id, name, description, duration_ms FROM db2_spells "
+            "WHERE spell_id = ?", (spell_id,)
+        ).fetchone()
+        effects = []
+        for effect in kb_conn.execute(
+                "SELECT effect_index, base_points FROM db2_spell_effects "
+                "WHERE spell_id = ? ORDER BY CAST(effect_index AS INTEGER), "
+                "effect_index", (spell_id,)):
+            effects.append({"effect_index": effect["effect_index"],
+                            "base_points": effect["base_points"]})
+        references[spell_id] = {"spell": dict(row) if row is not None else None,
+                                "effects": effects}
+    return references
 
 
 def spell_grants(kb_conn, spell_id):
