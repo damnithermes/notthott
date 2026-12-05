@@ -142,23 +142,46 @@ the revert PR cannot pass the ruleset.
 
 ## 7. Running one fix end to end
 
+The enrolled permit runs from the hourly `notthott torture tick`, with no agent
+in the loop. The tick keeps a scratch clone at `origin/main`, resets it, and
+calls the one command that is the whole cycle:
+
+```
+python3 testing/autonomy_permit.py --run --run-dir <the tick's output dir>
+```
+
+It is quiet when the detector is clean, which is most hours. When it is not:
+
+1. `--check-permits` refuses the whole set first, so a drifted permit stops the
+   pass instead of being half obeyed.
+2. The detector names the finding, the guard holds it inside `allowed_paths`,
+   the cap and the judging-file list, and the rate counter refuses a third merge
+   for a class or a fifth in the hour.
+3. The fixer rewrites exactly what the detector named; the detector must then be
+   green and the file must compile, or nothing is committed.
+4. The run writes `run-<stamp>-permit.json` into the tick's output directory,
+   cuts `autonomy/<class>-<stamp>`, commits with `Permit-Class:`, `Detector:`,
+   `Proof:` and `Cron-Run:` trailers, pushes, and opens the PR.
+5. `testing/merge_pr.py` decides the merge. The runner only re-asks a refusal
+   that said the checks were still running; it never merges anything itself.
+6. The receipt is a second commit, in its own trailer-free PR, because the merge
+   sha does not exist until the fix has merged:
+   `docs/qa/autonomy/receipts/<class>-<merge7>.json`, holding the tick run id,
+   the detector's keys, the `merge_pr:` evidence line and the merge commit.
+
+A refusal at any step is one line and no retry: the PR, if one was opened, stays
+for the lander or a person, and the next hourly tick starts from origin/main
+again. If the detector is red after the merge, the revert path below is the
+response, not a second fix.
+
+The same cycle by hand, for a class being re-enrolled:
+
 ```
 python3 testing/autonomy_permit.py --check-permits
 python3 testing/autonomy_permit.py --detect <class> --json     # exit 1 = findings
 python3 testing/autonomy_permit.py --rate <class>              # exit 1 = over limit
-python3 testing/autonomy_permit.py --fix <class>
-python3 testing/autonomy_permit.py --detect <class> --json     # exit 0 = clean
-git switch -c autonomy/<class>-<stamp> origin/main
-git add <the path the detector named>
-git commit -m "<type>(<area>): <imperative>" -m "Permit-Class: <class>" \
-  -m "Detector: <finding key>. Proof: permits/<class>.json."
-gh pr create --base main --head autonomy/<class>-<stamp>
-python3 testing/merge_pr.py <pr>                               # three checks, squash
+python3 testing/autonomy_permit.py --run --dry-run             # detect, fix, print; no git
 ```
-
-After the merge, the receipt is the `merge_pr:` line plus the post-merge
-detector run. If the detector is red after the merge, the revert path above is
-the response, not a second fix.
 
 ## 8. Class B, and what would enrol it
 

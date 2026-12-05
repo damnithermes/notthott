@@ -15,6 +15,7 @@ Modes:
     --check-permits [--root .]           validate docs/qa/autonomy/permits/*.json
     --rate <class> [--now ISO]           merges in the last hour for the class
     --revert-plan <class> <merge-sha>    the owner-free revert, as commands
+    --run [--run-dir DIR]                the whole cycle, from a scheduled tick
     --self-test                          every check above, with planted defects
 
 Two classes are implemented, both from 2026-12-05's board:
@@ -58,10 +59,12 @@ import argparse
 import fnmatch
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -547,6 +550,369 @@ def revert_plan(class_name, merge_sha):
     ]
 
 
+# --- the scheduled runner ---------------------------------------------------
+#
+# `--run` is what the hourly tick calls. It is the executor end to end, not a
+# second implementation of any part: the detector, the guard, the fixer, the
+# rate counter and `testing/merge_pr.py` all stay where they are. What this
+# adds is the order — detect, refuse or fix, branch, commit, PR, merge on green
+# checks, receipt keyed by the tick's run id — and the rule that a step which
+# cannot be done stops the cycle instead of widening it.
+#
+# A receipt is `receipts/<class>-<merge7>.json`. It cannot ride in the fix's
+# own PR: the merge sha does not exist until the fix has merged. So the receipt
+# is a second, trailer-free commit whose PR says what it is, and it is the only
+# evidence `autonomy_check.py` condition (2) can read — a receipt that never
+# landed is a receipt nobody else can see.
+
+RECEIPTS = ROOT / "docs" / "qa" / "autonomy" / "receipts"
+# The one evidence line `testing/merge_pr.py` prints. `autonomy_check.py`
+# imports it, so a receipt's shape and the gate that validates the receipt
+# cannot drift apart.
+MERGE_EVIDENCE = re.compile(
+    r"merge_pr:\s*pr=#(?P<pr>\d+)\s+head=(?P<head>[0-9a-f]{7,40})\s+"
+    r"merge=(?P<merge>[0-9a-f]{7,40})\s+checks=(?P<checks>\S.*)")
+# A refusal a later read clears on its own. Anything else — a red check, a
+# duplicate patch, a BEHIND base, a non-CLEAN state — is a person's call or the
+# lander's job, and waiting on it only spends the tick.
+TRANSIENT_REFUSAL = re.compile(
+    r"(?i)pending|queued|in progress|UNSTABLE|still evaluating|"
+    r"no check has run")
+COMMIT_SUBJECT = {
+    "stale-ruleset-paragraph":
+        "fix(testing): replace the frozen stale ruleset paragraph",
+    "stale-ruleset-clause": "fix(testing): replace the stale ruleset claim",
+    "crlf-in-generated-artifact":
+        "fix: normalise CRLF in a generated artifact",
+}
+DEFAULT_WAIT_SECONDS = 900
+# The one class agy enrolled with a run-time condition: its three check names are
+# re-read at fix time, not trusted from the permit.
+LIVE_CHECK_CLASSES = ("stale-ruleset-paragraph",)
+
+
+def _run(argv, cwd=None, stdin=None):
+    return subprocess.run(argv, cwd=None if cwd is None else str(cwd),
+                          input=stdin, capture_output=True, text=True)
+
+
+def _git(root, *args):
+    return _run(["git", "-C", str(root), *args])
+
+
+def _gh(*args):
+    return _run(["gh", *args])
+
+
+def _stamp(run_at):
+    return datetime.fromisoformat(
+        run_at.replace("Z", "+00:00")).strftime("%Y%m%dT%H%M%SZ")
+
+
+def _run_id(run_at):
+    return hashlib.sha256(f"{run_at}|permit".encode("utf-8")).hexdigest()[:16]
+
+
+def record_run(run_dir, run_id, run_at, class_name):
+    """The tick's record of the run that acts, written before the merge.
+
+    `autonomy_check.py` attributes a receipt to a cycle only when its run id is
+    one of the tick's `run-*.json` files, so the run that acts writes one here.
+    Written first, on purpose: a refused merge then leaves a sighting instead of
+    an unattributable claim.
+    """
+    if run_dir is None:
+        return None
+    directory = Path(run_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"run-{_stamp(run_at)}-permit.json"
+    path.write_text(json.dumps({"run_id": run_id, "run_at": run_at,
+                                "surface": "permit", "class": class_name,
+                                "cadence": "tick"}, indent=1) + "\n",
+                    encoding="utf-8")
+    return path
+
+
+def _first_line(proc):
+    text = (proc.stdout or proc.stderr or "").strip().splitlines()
+    return text[0] if text else f"exit {proc.returncode} with no output"
+
+
+def _compiles(root, rel):
+    if not rel.endswith(".py"):
+        return ""
+    try:
+        compile((Path(root) / rel).read_text(encoding="utf-8"), rel, "exec")
+    except SyntaxError as exc:
+        return f"the fixed file does not compile: {rel}:{exc.lineno}: {exc.msg}"
+    return ""
+
+
+def _merge_with_wait(root, pr, wait):
+    """Call `merge_pr.py` until it merges, refuses hard, or the wait runs out.
+
+    The merge decision stays `merge_pr`'s: this only re-asks a refusal that
+    said the checks were still running. It never merges anything itself.
+    """
+    script = Path(root) / "testing" / "merge_pr.py"
+    deadline = time.monotonic() + max(0, wait)
+    while True:
+        proc = _run([sys.executable, str(script), str(pr)], cwd=root)
+        if proc.returncode == 0:
+            return proc, ""
+        text = (proc.stdout + proc.stderr).strip()
+        if not TRANSIENT_REFUSAL.search(text) or time.monotonic() >= deadline:
+            return proc, text
+        time.sleep(min(30, max(1, deadline - time.monotonic())))
+
+
+def _pr_body(doc, keys, run_id):
+    class_name = doc["class"]
+    return "\n".join([
+        f"The permit `{class_name}` detected {keys} on `origin/main` and the",
+        "fixer rewrote exactly what the detector named. This PR was opened and",
+        "merged by the scheduled tick; no person ran or read it.",
+        "",
+        f"Detector: {keys}",
+        f"Permit-Class: {class_name}",
+        f"Proof: docs/qa/autonomy/permits/{class_name}.json",
+        f"Cron-Run: {run_id}",
+        "",
+        "No issue: the enrolled permit produced this fix from the scheduled",
+        "tick, so there is no filed issue to close.",
+        "",
+    ])
+
+
+def _receipt(doc, keys, run_id, run_at, pr, head, merge, message, evidence):
+    return {
+        "class": doc["class"],
+        "detector": doc.get("detector"),
+        "finding_keys": keys,
+        "cron_run": {"run_id": run_id, "run_at": run_at},
+        "merge": {"pr": pr, "head": head, "merge": merge,
+                  "evidence_line": evidence, "message": message},
+    }
+
+
+def cycle(doc, root, run_id, run_at, *, run_dir=None, dry_run=False,
+          wait=DEFAULT_WAIT_SECONDS):
+    """One class, one pass. A clean pass returns quietly and touches nothing."""
+    class_name = str(doc["class"])
+    root = Path(root)
+    findings = DETECTORS[class_name](root)
+    if not findings:
+        return {"class": class_name, "findings": 0, "acted": False}
+    keys = ", ".join(str(finding["key"]) for finding in findings)
+    try:
+        _guard(class_name, findings)
+    except PermissionError as exc:
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "refused": f"the guard refused: {exc}"}
+    now = _now(run_at)
+    class_rate = rate_state(class_name, root, now,
+                            doc["rate_limit"]["merges_per_hour"])
+    all_rate = rate_all_state(root, now, GLOBAL_MERGES_PER_HOUR)
+    if class_rate is None or all_rate is None:
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "refused": "the merge history cannot be read from git"}
+    if not class_rate["allowed"] or not all_rate["allowed"]:
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "refused": (f"over the rate limit: {class_rate['merges_last_hour']}"
+                            f"/{class_rate['limit']} merge(s) for the class, "
+                            f"{all_rate['merges_last_hour']}/{all_rate['limit']} "
+                            f"overall in the last hour")}
+    if class_name in LIVE_CHECK_CLASSES:
+        # agy's enrolment ruling: the three names are re-read at run time, and a
+        # drift refuses the class rather than rewriting a comment against a
+        # ruleset that changed underneath it.
+        drift = live_check_names(root)
+        if drift:
+            return {"class": class_name, "findings": len(findings),
+                    "acted": False, "refused": "check-name drift: "
+                                               + "; ".join(drift)}
+
+    if dry_run:
+        fixed = FIXERS[class_name](root, findings)
+        left = DETECTORS[class_name](root)
+        bad = next((msg for rel in fixed
+                    if (msg := _compiles(root, rel))), "")
+        return {"class": class_name, "findings": len(findings), "acted": True,
+                "dry_run": True, "fixed": fixed, "keys": keys,
+                "remaining": len(left), "refused": bad}
+
+    dirty = _git(root, "status", "--porcelain")
+    if dirty.returncode or dirty.stdout.strip():
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "refused": "the checkout is not clean at origin/main; refusing "
+                           "to commit a tree somebody else is holding"}
+    fixed = FIXERS[class_name](root, findings)
+    remaining = DETECTORS[class_name](root)
+    if remaining:
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "refused": f"the fixer left {len(remaining)} finding(s); "
+                           f"a partial fix is not a fix"}
+    if not fixed:
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "refused": "the fixer changed no file"}
+    bad = next((msg for rel in fixed if (msg := _compiles(root, rel))), "")
+    if bad:
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "refused": bad}
+
+    record_run(run_dir, run_id, run_at, class_name)
+    subject = COMMIT_SUBJECT[class_name]
+    branch = f"autonomy/{class_name}-{_stamp(run_at)}"
+    switched = _git(root, "switch", "-C", branch)
+    if switched.returncode:
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "refused": f"cannot cut {branch}: {_first_line(switched)}"}
+    added = _git(root, "add", "--", *fixed)
+    if added.returncode:
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "refused": f"cannot stage the fix: {_first_line(added)}"}
+    message = "\n".join([f"Permit-Class: {class_name}", f"Detector: {keys}",
+                         f"Proof: docs/qa/autonomy/permits/{class_name}.json",
+                         f"Cron-Run: {run_id}"])
+    committed = _git(root, "commit", "-q", "-m", subject, "-m", message)
+    if committed.returncode:
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "refused": f"cannot commit: {_first_line(committed)}"}
+    pushed = _git(root, "push", "-q", "-u", "origin", branch)
+    if pushed.returncode:
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "refused": f"cannot push {branch}: {_first_line(pushed)}"}
+    created = _gh("pr", "create", "--base", "main", "--head", branch,
+                  "--title", subject, "--body", _pr_body(doc, keys, run_id))
+    found = re.search(r"/pull/(\d+)", created.stdout or "")
+    if created.returncode or not found:
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "refused": f"cannot open the PR: {_first_line(created)}"}
+    pr = int(found.group(1))
+    merged, refusal = _merge_with_wait(root, pr, wait)
+    if merged.returncode != 0:
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "pr": pr, "refused": f"merge_pr refused #{pr}: {refusal[:300]}"}
+    evidence = MERGE_EVIDENCE.search(merged.stdout or "")
+    if not evidence:
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "pr": pr, "refused": f"#{pr} merged with no evidence line"}
+    view = _gh("pr", "view", str(pr), "--json", "headRefOid,mergeCommit")
+    try:
+        doc_view = json.loads(view.stdout or "{}")
+        head_full = str(doc_view.get("headRefOid") or "")
+        merge_full = str((doc_view.get("mergeCommit") or {}).get("oid") or "")
+    except ValueError:
+        head_full = merge_full = ""
+    if view.returncode or not (head_full and merge_full):
+        return {"class": class_name, "findings": len(findings), "acted": False,
+                "pr": pr, "refused": f"#{pr} merged but its shas cannot be read"}
+    _git(root, "fetch", "-q", "origin", "main")
+    commit_message = _git(root, "show", "-s", "--format=%B",
+                          merge_full).stdout or ""
+    receipt = _receipt(doc, keys.split(", "), run_id, run_at, pr, head_full,
+                       merge_full, commit_message, evidence.group(0).strip())
+    result = {"class": class_name, "findings": len(findings), "acted": True,
+              "pr": pr, "merge": merge_full, "head": head_full, "keys": keys,
+              "receipt": None}
+    landed, why = _land_receipt(root, receipt, wait)
+    result["receipt"] = landed
+    if why:
+        result["refused"] = why
+    return result
+
+
+def _land_receipt(root, receipt, wait):
+    """Commit the receipt on main, through the same merge path as the fix."""
+    class_name = receipt["class"]
+    merge7 = receipt["merge"]["merge"][:7]
+    name = f"{class_name}-{merge7}.json"
+    rel = (Path("docs") / "qa" / "autonomy" / "receipts" / name).as_posix()
+    if _git(root, "cat-file", "-e", f"origin/main:{rel}").returncode == 0:
+        return rel, ""
+    branch = f"receipt/{class_name}-{merge7}"
+    switched = _git(root, "switch", "-C", branch, "origin/main")
+    if switched.returncode:
+        return None, f"cannot cut {branch}: {_first_line(switched)}"
+    target = Path(root) / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    body = "\n".join([
+        f"The merge receipt for `{class_name}` `{merge7}`: the tick run id, the",
+        "detector's keys, the merge_pr evidence line and the merge commit.",
+        "`autonomy_check.py` condition (2) reads this file and nothing else,",
+        "so a receipt that is not on main is not evidence.",
+        "",
+        "No issue: a receipt for a merge the permit already made.",
+        "",
+    ])
+    staged = _git(root, "add", "--", rel)
+    committed = _git(root, "commit", "-q", "-m",
+                     f"chore(autonomy): receipt for {class_name} {merge7}",
+                     "-m", f"Receipt-Of: {receipt['merge']['merge']}\n"
+                           f"Cron-Run: {receipt['cron_run']['run_id']}")
+    if staged.returncode or committed.returncode:
+        return None, f"cannot commit the receipt: {_first_line(committed)}"
+    pushed = _git(root, "push", "-q", "-u", "origin", branch)
+    if pushed.returncode:
+        return None, f"cannot push the receipt: {_first_line(pushed)}"
+    created = _gh("pr", "create", "--base", "main", "--head", branch,
+                  "--title", f"chore(autonomy): receipt for {class_name} {merge7}",
+                  "--body", body)
+    found = re.search(r"/pull/(\d+)", created.stdout or "")
+    if created.returncode or not found:
+        return None, f"cannot open the receipt PR: {_first_line(created)}"
+    merged, refusal = _merge_with_wait(root, int(found.group(1)), wait)
+    if merged.returncode != 0:
+        return None, (f"the receipt PR #{found.group(1)} was refused: "
+                      f"{refusal[:300]}")
+    return rel, ""
+
+
+def run_cycles(root, run_dir=None, dry_run=False, wait=DEFAULT_WAIT_SECONDS,
+               only=None, log=print):
+    """Every enrolled class, in name order. Quiet when there is nothing to do."""
+    root = Path(root).resolve()
+    ok, results = check_permits(root)
+    if not ok:
+        bad = [f"{row['permit']}: {'; '.join(row['errors'])}"
+               for row in results if not row["ok"]]
+        log("autonomy: the permit set is refused — " + "; ".join(bad))
+        return 1
+    permits = root / "docs" / "qa" / "autonomy" / "permits"
+    docs = [doc for _, doc, error in load_permits(permits)
+            if error is None and doc and doc.get("auto_merge") is True]
+    if only:
+        docs = [doc for doc in docs if doc.get("class") == only]
+    if not docs:
+        return 0
+    run_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    run_id = _run_id(run_at)
+    code = 0
+    for doc in sorted(docs, key=lambda item: str(item.get("class"))):
+        try:
+            result = cycle(doc, root, run_id, run_at, run_dir=run_dir,
+                           dry_run=dry_run, wait=wait)
+        except Exception as exc:  # a fixer that raises is a refusal, not a crash
+            result = {"class": doc.get("class"), "acted": False,
+                      "refused": f"the pass raised {type(exc).__name__}: {exc}"}
+        if result.get("refused"):
+            code = 1
+            log(f"autonomy: {result['class']} refused — {result['refused']}")
+            continue
+        if not result.get("acted"):
+            continue
+        if result.get("dry_run"):
+            log(f"autonomy: {result['class']} would fix "
+                f"{len(result['fixed'])} file(s) for {result['keys']}; "
+                f"{result['remaining']} finding(s) left after the fix")
+            continue
+        receipt = result.get("receipt") or "(no receipt landed)"
+        log(f"autonomy: {result['class']} {result['keys']} → PR #{result['pr']} "
+            f"merge {result['merge'][:7]}; receipt {receipt}")
+    return code
+
+
 # --- self-test -------------------------------------------------------------
 
 
@@ -578,6 +944,50 @@ def _selftest_tree(base):
     return root
 
 
+# The retired paragraph, byte for byte (`STALE_PARAGRAPH_SHA256`). Written from
+# `git show 655c1b2:testing/card_contract.py`, and the self-test asserts the
+# digest rather than trusting the copy.
+STALE_PARAGRAPH_TEXT = "\n".join([
+    "# A card that claims a merge has to quote the evidence `testing/merge_pr.py`",
+    "# printed. `AGENTS.md` makes that script the only merge path because `gh pr",
+    "# merge` does not read CI and this repository's plan cannot require checks, so",
+    "# a card saying \"merged as #170\" without the line is a merge nobody can point",
+    "# at a green head for. The claim form is the one workers already write",
+    "# (\"squash-merged as #168\"); a mention of history (\"#161 merged with a failing",
+    "# check\") is prose, not a claim, and does not match.",
+])
+
+
+def _git_fixture(root, *args):
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
+               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")
+    return subprocess.run(["git", "-C", str(root), *args], env=env,
+                          capture_output=True, text=True)
+
+
+def _runner_commit(root, body):
+    """A commit carrying a `Permit-Class` trailer, dated now for the rate check."""
+    _git_fixture(root, "add", "-A")
+    _git_fixture(root, "commit", "-q", "--allow-empty", "-m", "fixture move",
+                 "-m", body)
+
+
+def _runner_tree(base):
+    """A throwaway repo: the real permit set, the live-check files, no defect."""
+    root = _selftest_tree(base)
+    permits = ROOT / "docs" / "qa" / "autonomy" / "permits"
+    dest = root / "docs" / "qa" / "autonomy" / "permits"
+    dest.mkdir(parents=True, exist_ok=True)
+    for path in sorted(permits.glob("*.json")):
+        dest.joinpath(path.name).write_text(path.read_text(encoding="utf-8"),
+                                            encoding="utf-8")
+    _git_fixture(root, "init", "-q", "-b", "main")
+    _git_fixture(root, "add", "-A")
+    _git_fixture(root, "commit", "-q", "-m", "fixture")
+    _git_fixture(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+    return root
+
+
 def self_test():
     failures = []
 
@@ -591,15 +1001,12 @@ def self_test():
 
         stale = detect_stale_ruleset_clause(root)
         check("stale clause detected", len(stale) == 1, str(stale))
+        check("the planted paragraph is the frozen block",
+              hashlib.sha256(STALE_PARAGRAPH_TEXT.encode("utf-8")).hexdigest()
+              == STALE_PARAGRAPH_SHA256)
         (root / "testing" / "paragraph.py").write_text(
-            "# A card that claims a merge has to quote the evidence `testing/merge_pr.py`\n"
-            "# printed. `AGENTS.md` makes that script the only merge path because `gh pr\n"
-            "# merge` does not read CI and this repository's plan cannot require checks, so\n"
-            "# a card saying \"merged as #170\" without the line is a merge nobody can point\n"
-            "# at a green head for. The claim form is the one workers already write\n"
-            "# (\"squash-merged as #168\"); a mention of history (\"#161 merged with a failing\n"
-            "# check\") is prose, not a claim, and does not match.\n"
-            "VALUE = 2\n", encoding="utf-8", newline="")
+            STALE_PARAGRAPH_TEXT + "\nVALUE = 2\n",
+            encoding="utf-8", newline="")
         paragraph = detect_stale_paragraph(root)
         check("stale paragraph detected", len(paragraph) == 1, str(paragraph))
         crlf = detect_crlf(root)
@@ -679,6 +1086,58 @@ def self_test():
             "name: pipeline\n", encoding="utf-8", newline="")
         check("live check name drift detected", bool(live_check_names(root)))
 
+        # 13. The scheduled runner. Quiet on a clean tree; one cycle on a
+        #     planted instance, refusing to cut a branch in a dry run; over the
+        #     rate limit it refuses instead of queueing a second merge; a
+        #     finding in a judging file is refused before any fix.
+        run_root = _runner_tree(Path(tmp) / "runner")
+        lines: list[str] = []
+        code = run_cycles(run_root, dry_run=True, log=lines.append)
+        check("the runner is quiet on a clean tree", code == 0 and not lines,
+              str(lines))
+
+        (run_root / "testing" / "sample.py").write_text(
+            STALE_PARAGRAPH_TEXT + "\n", encoding="utf-8", newline="")
+        lines = []
+        code = run_cycles(run_root, dry_run=True, log=lines.append)
+        check("a planted paragraph yields one cycle line",
+              code == 0 and len(lines) == 1 and "would fix 1 file(s)" in lines[0]
+              and "0 finding(s) left" in lines[0], str(lines))
+        check("the dry run applied the fixer",
+              CANONICAL_PARAGRAPH in (run_root / "testing" /
+                                      "sample.py").read_text(encoding="utf-8"))
+        branches = subprocess.run(
+            ["git", "-C", str(run_root), "branch", "--list", "autonomy/*"],
+            capture_output=True, text=True).stdout.strip()
+        check("the dry run cut no branch", branches == "", branches)
+
+        # The permit allows 2 merges/hour, so the third asks for a refusal.
+        for _ in range(2):
+            _runner_commit(run_root, "Permit-Class: stale-ruleset-paragraph")
+        (run_root / "testing" / "sample.py").write_text(
+            STALE_PARAGRAPH_TEXT + "\n", encoding="utf-8", newline="")
+        lines = []
+        code = run_cycles(run_root, dry_run=True, log=lines.append)
+        check("the rate limit refuses a second merge",
+              code == 1 and any("over the rate limit" in line for line in lines),
+              str(lines))
+
+        (run_root / "testing" / "merge_pr.py").write_text(
+            STALE_PARAGRAPH_TEXT + "\n"
+            "REQUIRED = ('pipeline', 'portability (static)',\n"
+            "            'vendor (no client art in version control)')\n",
+            encoding="utf-8", newline="")
+        (run_root / "testing" / "sample.py").write_text(
+            "VALUE = 1\n", encoding="utf-8", newline="")
+        lines = []
+        code = run_cycles(run_root, dry_run=True, log=lines.append)
+        check("a judging-file finding is refused before the fix",
+              code == 1 and any("refused" in line and "merge_pr.py" in line
+                                for line in lines), str(lines))
+        check("the refused judging file was left alone",
+              (run_root / "testing" / "merge_pr.py").read_text(
+                  encoding="utf-8").startswith("# A card that claims"))
+
     if failures:
         print(f"FAIL - {len(failures)} self-test failure(s)")
         for line in failures:
@@ -717,10 +1176,29 @@ def main(argv=None):
     parser.add_argument("--rate-all", action="store_true")
     parser.add_argument("--revert-plan", nargs=2, metavar=("CLASS", "SHA"))
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--run", action="store_true",
+                        help="the whole cycle from a scheduled tick")
+    parser.add_argument("--run-dir", default=None,
+                        help="where the tick keeps its run files ($TORTURE_OUT)")
+    parser.add_argument("--only", default=None, metavar="CLASS",
+                        help="restrict --run to one class")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="detect and fix, but cut no branch and open no PR")
+    parser.add_argument("--wait", type=int, default=DEFAULT_WAIT_SECONDS,
+                        help="seconds to re-ask merge_pr while checks run")
     parser.add_argument("--root", default=str(ROOT))
     parser.add_argument("--now", default=None)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+
+    if args.run:
+        collected: list[str] = []
+        code = run_cycles(args.root, run_dir=args.run_dir,
+                          dry_run=args.dry_run, wait=args.wait,
+                          only=args.only, log=collected.append)
+        for line in collected:
+            print(line)
+        return code
 
     if args.self_test:
         return self_test()
