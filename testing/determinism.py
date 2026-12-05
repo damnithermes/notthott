@@ -296,7 +296,9 @@ def main(argv=None) -> int:
     if args.check_bindings:
         return check_bindings()
     if args.header:
-        print(json.dumps(header(args.root), indent=2, sort_keys=True))
+        # process_watchdog reads document["header"]: a flat dict reads as a
+        # missing header, which is how this failed its own gate twice.
+        print(json.dumps({"header": header(args.root)}, indent=2, sort_keys=True))
         return 0
     if args.replay:
         return replay(Path(args.replay))
