@@ -70,7 +70,8 @@ ask:leveling#slot-missing:level     4   "That reads as leveling chain … but it
 plus the one fall-through to search (`ask:unrouted#no-route`) and the leveling
 answer's own `data-refusal="quest_state_required"` (three answered probes, one
 defect). The keys, the classifier table and the state machine are in
-[`IDENTITY.md`](IDENTITY.md).
+[`IDENTITY.md`](IDENTITY.md). Where the ledger lives, who may move a row, how a
+finding becomes a card and what the gate refuses are in [`LEDGER.md`](LEDGER.md).
 
 ## Running it
 
