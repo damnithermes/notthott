@@ -320,6 +320,11 @@ section.credits h2 {
   margin: 4px 0 0;
   font-size: 11px;
   color: var(--muted);
+  /* The server log's provenance line ends in `sha256 <64 hex>`, which is one
+     unbreakable token, and a source name can be long too. The hash stays whole
+     (it is provenance), so the line has to break inside it or the page scrolls
+     sideways on a phone. Same reasoning as `.credits__note`. */
+  overflow-wrap: anywhere;
 }
 
 .timeline__mark-tag {

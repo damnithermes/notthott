@@ -11,6 +11,21 @@ that made this tree public at all.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`/timeline` fits a 390px phone again.** The server patch log's provenance
+  line ends in the dump's whole `sha256`, and a 64-character hash is one
+  unbreakable word: `/timeline` laid out 443px wide in a 390×844 emulation, so
+  a phone got a sideways scrollbar. `.timeline__note` carries
+  `overflow-wrap: anywhere` now (and `.timeline__reason`, its sibling in the
+  same rule), and the hash stays whole — a truncated hash would be a smaller
+  page bought with worse provenance. `testing/site_gates.py` gains
+  `timeline-token-wrap`, which reads the served page and requires every 32+
+  character run with no soft wrap opportunity of its own to sit under a class
+  that declares a mid-token break; it cannot see computed width, so the
+  390/390 browser measurement is still the card's evidence. Found by the v0.9
+  acceptance run and shipped as a fast-follow (`t_7e03987b`).
+
 ## [0.9.0] - 2026-12-05
 
 ### Added
