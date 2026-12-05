@@ -56,6 +56,24 @@ reputation table (a state-contract change).
 
 ### Added
 
+- **The roadmap projection: a committed `wow-site/data/roadmap.json`, generated
+  from the doc, the matrix and the board, and the gate that refuses it.**
+  `testing/roadmap_snapshot.py --write` joins `docs/roadmap.md` (themes and their
+  capabilities in doc order), `wow-site/CAPABILITIES.md` (shipped rows and the
+  card that builds a `not-yet` row) and the kanban board (read with sqlite3,
+  read-only, from `$HERMES_KANBAN_DB`: `id`, `status`, `title` only), and writes
+  a `notthott-roadmap/1` document carrying `generated_at`, `source_sha`,
+  `doc_sha256` and a content fingerprint of the board. `--check` rebuilds every
+  part of it the doc and the matrix decide, without opening the board or the
+  network. `testing/roadmap_gate.py` refuses a bullet that is not an exact matrix
+  cell, an item out of doc order, a state outside the four emitted states, a
+  shipped item without a route, a card no `not-yet` row names, a card missing
+  from the board or in a status the public mapping does not reach, and a
+  fingerprint older than the board. Board prose (`body`, `result`,
+  `block_reason`) never reaches the file. A `not-yet` row whose card is `done`
+  is refused with both names, because the fix is a matrix edit rather than a
+  guess in the projection.
+
 - **The roadmap, as an editorial document.** `docs/roadmap.md` states the five
   themes the site answers in, in the owner's order, the outcome each one serves,
   and the things this site is not going to do. Every item under a theme is a

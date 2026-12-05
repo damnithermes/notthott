@@ -118,6 +118,21 @@ jobs:
           python testing/docs_gate.py --self-test
           python testing/docs_gate.py
 
+      # The roadmap projection. docs/roadmap.md names capabilities and says what
+      # is not being done; the matrix says which of those shipped and which card
+      # builds the rest; wow-site/data/roadmap.json joins them. The gate refuses a
+      # bullet that is not an exact matrix cell, a state outside the four emitted
+      # states, a shipped item with no route, a card no `not-yet` row names, and a
+      # doc edited without a refreshed snapshot. The board half needs the board
+      # database, so CI runs only the doc-and-matrix half; the generator's own
+      # --check reads neither board nor network.
+      - name: "Roadmap: projection matches the doc and the matrix"
+        run: |
+          python testing/roadmap_snapshot.py --self-test
+          python testing/roadmap_snapshot.py --check
+          python testing/roadmap_gate.py --self-test
+          python testing/roadmap_gate.py
+
       # Precedence: docs/data-precedence.md is the authority on which tier
       # answers which field. The self-test plants one defect per rule; the live
       # run fails on a renderer key with no tier, or a tier order that drifts.
