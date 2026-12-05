@@ -109,8 +109,8 @@ Three lines carry the Data rule from `CONTRIBUTING.md` onto the page itself:
   overlay) and draws one of: `vendor · N sellers`, `drops · up to X% from N
   NPCs`, `quest only`, `crafted`, `found in N objects/containers`, `world drop ·
   aggregate only` for a synthesized `source_id = 0` row, or `source not recorded
-  in this index` when the index holds no row for the item — a fact about this
-  index, never a claim that the world knows of no source.
+  in this build` when the index holds no row for the item — the registry's
+  phrase with its subject, never a claim that the world knows of no source.
   A duplicate NPC listed twice is counted once, and the rate is worded "up to"
   because it is the server loot table's number, not a measured sample. No row
   is never "unobtainable".
