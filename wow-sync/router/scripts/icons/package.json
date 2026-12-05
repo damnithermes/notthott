@@ -2,7 +2,7 @@
   "name": "notthott-icon-decoder",
   "version": "1.0.0",
   "private": true,
-  "description": "Decode the game client's BLP item icons to PNG for the Notthott read model. Build-time only: nothing Node-shaped runs in wow-chat.",
+  "description": "Decode the game client's BLP item icons to PNG for the Notthott read model. Build-time only: nothing Node-shaped runs in wow-site.",
   "license": "MIT",
   "type": "commonjs",
   "main": "decode_blp.js",

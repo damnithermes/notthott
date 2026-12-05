@@ -28,7 +28,7 @@ schema, one promoter, one committed mirror, one table of repairs.
 `repair-escalations.json`) and nothing else. The repair *actions* are neighbour
 CLIs the table names; each writes inside its own module's scope, under the
 sync tick's control. This module never writes `wow-character/`, never edits
-`wow-chat/`, never publishes the site, and never edits or closes an existing
+`wow-site/`, never publishes the site, and never edits or closes an existing
 issue.
 
 ## Never

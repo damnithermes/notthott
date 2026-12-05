@@ -198,8 +198,8 @@ jobs:
       # the run red, so a gate that stops looking cannot pass.
       - name: "Chat: search join, view completeness, golden item page"
         run: |
-          python testing/chat_gates.py --self-test
-          python testing/chat_gates.py
+          python testing/site_gates.py --self-test
+          python testing/site_gates.py
 
       # The intent corpus: the words a player types still reach the capability
       # they name. `--self-test` plants a third-party import beside a local
@@ -312,7 +312,7 @@ jobs:
         run: python wow-sync/router/scripts/test_item_source_overlay.py
 
       # The capability manifest is the only enumeration of what a visit can
-      # reach, so the gate owns two claims chat_gates cannot: every wow-* module
+      # reach, so the gate owns two claims site_gates cannot: every wow-* module
       # at the root is either a capability row or a declared non-capability
       # (wow-leveling was silently dropped from a roadmap), and every shipped
       # row's route is probed against view.SCHEMAS rather than trusted. Its

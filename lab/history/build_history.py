@@ -21,7 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-MODULES = ("wow-chat", "wow-sync", "wow-character", "wow-leveling",
+MODULES = ("wow-site", "wow-chat", "wow-sync", "wow-character", "wow-leveling",
            "wow-auction", "wow-timeline", "wow-learning", "testing", "lab")
 KIND_ORDER = ("feat", "fix", "test", "ci", "docs", "chore", "refactor", "perf")
 

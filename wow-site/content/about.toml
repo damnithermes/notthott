@@ -12,7 +12,7 @@ nameplate = "Douglas Falcon"
 realm_label = "US-Forever"
 # `{fetched}` is the render cache's own sidecar stamp, filled in by view.py.
 # Do not replace it with a cadence: no job refreshes the portrait on a
-# schedule, and `testing/chat_gates.py` fails the page when the statement and
+# schedule, and `testing/site_gates.py` fails the page when the statement and
 # the cache disagree.
 sync = "portrait kept in step with the armory · {fetched}"
 

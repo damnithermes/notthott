@@ -1,14 +1,14 @@
-# Notthott — wow-chat
+# Notthott — wow-site
 
-A searchable World of Warcraft: Forever database with a chat skin planned on top, and no
-model in the loop. This module is the site itself: stdlib HTTP, SQLite FTS5, no
+A searchable World of Warcraft: Forever database drawn as a site, with no model
+in the loop. This module is the site itself: stdlib HTTP, SQLite FTS5, no
 install step.
 
 ## Run it
 
 ```bash
 cd /home/ian/notthott
-python3 wow-chat/server.py --port 8765
+python3 wow-site/server.py --port 8765
 ```
 
 Then open <http://127.0.0.1:8765/search?q=thunderfury> or
@@ -108,9 +108,9 @@ as `not-yet` beside the card that will build them.
 ## Gate
 
 ```bash
-python3 testing/chat_gates.py --self-test   # every planted defect must fail
-python3 testing/chat_gates.py               # search, view, item, character, upload, leveling
-python3 testing/chat_gates.py --live        # optional: search the live read model
+python3 testing/site_gates.py --self-test   # every planted defect must fail
+python3 testing/site_gates.py               # search, view, item, character, upload, leveling
+python3 testing/site_gates.py --live        # optional: search the live read model
 
 python3 testing/capability_gate.py --self-test  # 7 planted defects must fail
 python3 testing/capability_gate.py              # manifest → schema id + route

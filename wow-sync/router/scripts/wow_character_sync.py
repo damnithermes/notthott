@@ -68,7 +68,7 @@ RESERVED_DIRS = {"router", "hermes-addon", "templates"}
 # A dump is a public input now: the site's /upload reads one straight from a
 # stranger's browser. So the reader refuses a file by name instead of dying on
 # it, and every cap is checked while reading. The codes are the same ones
-# `wow-chat/lua.py` renders (DUMP-FORMAT.md is the contract both obey); this
+# `wow-site/lua.py` renders (DUMP-FORMAT.md is the contract both obey); this
 # reader keeps its own copy of the rules because a module never reaches into
 # another module's router/.
 MAX_DUMP_BYTES = 16 * 1024 * 1024

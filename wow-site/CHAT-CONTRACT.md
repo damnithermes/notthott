@@ -1,4 +1,4 @@
-# wow-chat — CHAT-CONTRACT
+# wow-site — CHAT-CONTRACT
 
 The contract between the search/read model and any surface that draws it.
 Phases 0-2 implement search, item pages and the tooltip. The dump upload and the
@@ -42,7 +42,7 @@ the same carry `/ask`'s reply form does:
 | 4 | `what about 44` | after a pending level, level 44 |
 
 A value said in turn 2 is not inherited by turn 3, and a follow-up's value does
-not leak into turn 4's own question. `testing/chat_gates.py` (`chat-boundary`)
+not leak into turn 4's own question. `testing/site_gates.py` (`chat-boundary`)
 holds both, and adds the cap: the column keeps its last 20 turns.
 
 With no script the composer is a plain GET, so `/chat?q=` answers one question
@@ -53,7 +53,7 @@ sharing, and one control clears both.
 
 ### Slot values
 
-`ask.py` picks the intent; `wow-chat/slots.py` decides what each slot holds, and
+`ask.py` picks the intent; `wow-site/slots.py` decides what each slot holds, and
 it reads a value from the line's own grammar rather than from the shape a page
 wanted:
 
@@ -97,7 +97,7 @@ A document is a plain dict with a schema id. Shapes shipped now:
 | `ask-menu` | `server.ask_menu_document` over `ask.to_document` when no single answer fits | `line`, `status` (`menu`/`ambiguous`/`matched`), `intent`, `slots`, `missing` (each `slot`, `label`, `takes`, `say`), `candidates`, `intents`, `search` |
 | `chat-page` | `server.chat_response` over `server.chat_document` | `turns` (each `line` and the answer document's own blocks, less the question box the column owns), `cap`. A turn's blocks are `view.blocks(schema, document)` for the line's route; the column adds no block of its own except the question and the one composer |
 | `addon-install` | `server.addon_install_response` | no fields: the page is fixed text, so the document is `{}` and nothing on the request path is read |
-| `about-page` | `server.about_response` | no fields: the prose is `wow-chat/content/about.toml` verbatim and the portrait is the cached render; no database and no query string are read |
+| `about-page` | `server.about_response` | no fields: the prose is `wow-site/content/about.toml` verbatim and the portrait is the cached render; no database and no query string are read |
 | `not-found` | `server.*_response` on a miss | `what`, `id`, `counts`, `built_at` |
 | `unavailable` | `server.unavailable_response` | `notice`, `counts`, `built_at` |
 
@@ -254,7 +254,7 @@ page never draws a table when the engine refused.
 
 ## Exit codes and fingerprints (gates)
 
-`testing/chat_gates.py` runs every case, prints one `FAIL` line per failing case
+`testing/site_gates.py` runs every case, prints one `FAIL` line per failing case
 with `case`, `expected`, `got` and the artifact path for a mismatched golden,
 then exits non-zero after the last case if any case failed. A clean run prints
 one line per case plus the fingerprint: commit, read-model sha256, golden
@@ -273,7 +273,7 @@ sha256, Python version.
   when the database holds such a kind.
 - The item page carries a second source beside the knowledge base: what the game
   client's `ItemSparse` export answers for the id, with the build named
-  (`wow-chat/clientdata.py` runs `client_items.py --document`; nothing is
+  (`wow-site/clientdata.py` runs `client_items.py --document`; nothing is
   re-parsed or cached in the page). `unknown` (the table was read and has no row)
   and `unavailable` (this host could not read the table) are different sentences,
   a disagreement between the two sources names both sides instead of picking one,

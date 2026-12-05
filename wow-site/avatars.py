@@ -33,7 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "wow-sync" / "databases" / "comment-avatars"
-CAST = ROOT / "wow-chat" / "data" / "comments" / "cast.json"
+CAST = ROOT / "wow-site" / "data" / "comments" / "cast.json"
 
 # A cast id is a lowercase slug from `cast.json`. The pattern is what keeps a
 # request out of the filesystem.

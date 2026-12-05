@@ -835,7 +835,7 @@ def timeline_response():
 def about_response():
     """`/about`: who runs this and why. No database and no request input.
 
-    The words are `wow-chat/content/about.toml`; the portrait is the cached
+    The words are `wow-site/content/about.toml`; the portrait is the cached
     render the armory sync wrote. Neither is a query, so the page is the same
     bytes for every visitor on a host whose sync has run.
     """

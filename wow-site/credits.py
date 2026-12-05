@@ -10,14 +10,14 @@ committed. The request path reads that projection and nothing else.
 Nothing here is hand-maintained beside the ledger: a section is a column of the
 ledger's own rows, and the order of a section is the order the rows appear in the
 file. Editing the projection by hand is the defect `--check` exists to catch —
-`testing/chat_gates.py` runs it, so a ledger edit that forgets the rebuild is a
+`testing/site_gates.py` runs it, so a ledger edit that forgets the rebuild is a
 red gate rather than a page that quietly disagrees with the file it claims to
 render.
 
 Run:
 
-    python3 wow-chat/credits.py --check     # projection matches the ledger
-    python3 wow-chat/credits.py --write     # rebuild it (a deliberate ledger change)
+    python3 wow-site/credits.py --check     # projection matches the ledger
+    python3 wow-site/credits.py --write     # rebuild it (a deliberate ledger change)
 """
 from __future__ import annotations
 
@@ -189,7 +189,7 @@ def check(path=None, ledger=None):
              hashlib.sha256(text.encode("utf-8")).hexdigest())
     return False, ("the projection is stale" if stale
                    else "the projection does not match what the ledger builds") + \
-        f"; run python3 wow-chat/credits.py --write"
+        f"; run python3 wow-site/credits.py --write"
 
 
 def main(argv=None):

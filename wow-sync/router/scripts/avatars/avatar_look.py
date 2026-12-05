@@ -27,7 +27,7 @@ choice's position in its own option list (UI order), which is the same index the
 client uses.
 
 Usage (through the driver):
-    archive_avatars.py --cast wow-chat/data/comments/cast.json --sizes 44 88
+    archive_avatars.py --cast wow-site/data/comments/cast.json --sizes 44 88
 
 Nothing here reads the cast, the seed or a requirement table. A look that the
 renderer cannot resolve raises `LookError` and costs that member the render; it

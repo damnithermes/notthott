@@ -7,7 +7,7 @@ It mirrors the tables the server reads, including the contentless FTS5 tables
 synthetic but shaped like production rows; item 868 is the golden page.
 
 Rebuild with: python3 testing/fixtures/chat-read-model/build.py
-Then regenerate the golden with: python3 testing/chat_gates.py --write-golden
+Then regenerate the golden with: python3 testing/site_gates.py --write-golden
 """
 from __future__ import annotations
 

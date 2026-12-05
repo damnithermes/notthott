@@ -10,7 +10,7 @@ python3 testing/page_gallery.py # writes one page that links every surface
 `serve.py` takes no arguments. It resolves the databases this checkout has,
 refuses by name when one is missing, and prints the URL and the read model's
 `built_at` before it starts answering. `page_gallery.py` reads
-`wow-chat/CAPABILITIES.md` through `testing/capability_gate.py`'s parser and
+`wow-site/CAPABILITIES.md` through `testing/capability_gate.py`'s parser and
 probe table, so the page and the CI gate cannot disagree about what exists.
 
 ## What has to be on disk

@@ -86,10 +86,10 @@ this field's rank, highest first; **note** carries the measured evidence and any
 | `item.sell_price` | item-page, item-tooltip | yes | no | yes | no | client+kb | client>kb>void | 0 differ over 19,377; both values are printed. A client zero means no vendor transaction and is dropped, never quoted as `0c`. |
 | `item.buy_price` | item-page, npc-page | yes | yes | yes | no | client+kb | client>server>kb | 0 differ over 19,377; NPC vendor tables print the KB's column. |
 | `item.icon` | item-page | yes | no | no | no | client | client>void | 18,448 of 19,377 ids carry an `IconFileDataID`; the icon cache is extracted from the client and keyed by build. A missing PNG is a named placeholder, never art from another item. |
-| `item.bonding` | item-page, item-tooltip | yes | partial | yes | no | kb | client>server>kb | reason: the client holds the enum id (`Bonding` 1 = binds when picked up); wow-chat has no id-to-sentence map, so the KB's sentence answers. |
+| `item.bonding` | item-page, item-tooltip | yes | partial | yes | no | kb | client>server>kb | reason: the client holds the enum id (`Bonding` 1 = binds when picked up); wow-site has no id-to-sentence map, so the KB's sentence answers. |
 | `item.unique` | item-page, item-tooltip | yes | no | yes | no | kb | client>kb>void | reason: `MaxCount` answers it in the export, but no client read is wired for this field on the card; the KB's flag answers. Measure agreement before flipping. |
 | `item.slot` | item-page, item-tooltip, search-results | yes | partial | yes | no | kb | client>server>kb | reason: `InventoryType` is numeric and the slot sentence is the KB's. Same map gap as bonding. |
-| `item.class` | item-page, item-tooltip, search-results | yes | partial | yes | no | kb | client>server>kb | reason: `Item.csv` carries `ClassID`/`SubclassID`; the names on the page are KB text and no ClassID map exists in wow-chat. |
+| `item.class` | item-page, item-tooltip, search-results | yes | partial | yes | no | kb | client>server>kb | reason: `Item.csv` carries `ClassID`/`SubclassID`; the names on the page are KB text and no ClassID map exists in wow-site. |
 | `item.speed` | item-page, item-tooltip | yes | no | yes | no | kb | client>kb>void | reason: `ItemDelay` answers the delay in ms (1900 = 1.90); the page reads the KB's speed column. |
 | `item.dps` | item-page, item-tooltip | partial | no | yes | yes | kb | computed>client>kb | reason: DPS needs the damage range, and `ItemDamage` is not in this export, so the computed tier cannot run on client rows yet. The KB marks its own estimate with `dps_approx`. |
 | `item.damage` | item-page, item-tooltip | no | no | yes | yes | kb | computed>kb | reason: `ItemDamage` and the damage curves are not in the export; the KB's min/max answers. |
@@ -164,7 +164,7 @@ this field's rank, highest first; **note** carries the measured evidence and any
 ## Pages that name their tier
 
 Every surface in the matrix prints a sentence naming the tier that answered it. The
-gate checks that each backticked literal below is still in `wow-chat/view.py`; a
+gate checks that each backticked literal below is still in `wow-site/view.py`; a
 renamed section title or a deleted footer line is a red gate, not a cosmetic edit.
 
 | surface | what names the tier today | gap |
@@ -177,7 +177,7 @@ renamed section title or a deleted footer line is a red gate, not a cosmetic edi
 | `set-page` | `Read model: ` and the footer `Data from the WoW Forever database` | no per-section tier; pieces and thresholds are KB rows and the footer names the database once for the page |
 | `search-results` | `Read model: ` and the footer `Data from the WoW Forever database` | a search hit names the read model, not the KB or the client |
 
-The other schema ids in `wow-chat/view.py` (`ask-menu`, `chat-page`, `addon-install`,
+The other schema ids in `wow-site/view.py` (`ask-menu`, `chat-page`, `addon-install`,
 `thanks-page`, `about-page`, `timeline-page`, the auction screens, `not-found`,
 `unavailable`) draw no tiered game-data field: the auction screens own prices that
 carry their own snapshot age, and the rest carry prose. They are out of this

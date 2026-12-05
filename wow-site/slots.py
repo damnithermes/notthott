@@ -18,7 +18,7 @@ Every reader is a closed vocabulary or a stated shape, never a best guess:
 
 `PROFESSIONS` is a copy of the recipe database's own list
 (`SELECT DISTINCT profession FROM recipes`), not a memory of what vanilla had.
-`testing/chat_gates.py` compares it to the recorded list in
+`testing/site_gates.py` compares it to the recorded list in
 `testing/fixtures/chat-intent-corpus/professions.json` and, when a live database
 is present, to that database. A name the database does not carry is never
 produced: a phrase that half-matches is not normalised, it fails to fill.

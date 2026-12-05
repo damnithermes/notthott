@@ -109,7 +109,7 @@ Every card body carries these lines once, at the top, before any prose:
 ```
 Lane: analysis | premise | implementation | docs | integration
 Base: origin/main @ <sha>
-Owns: wow-chat/view.py, testing/fixtures/    (or "-" for read-only lanes)
+Owns: wow-site/view.py, testing/fixtures/    (or "-" for read-only lanes)
 Existing capability: <path this extends> | none — grepped <terms>
 Gates: <exact commands the handoff must show green>
 Evidence: the one artefact that proves it: a PR, or the gate output for a
@@ -159,7 +159,7 @@ gates do not run there, so a change that breaks them is not caught.
 | Auction scope | `ah_settings.py --self-test` and `--scope` on the canary settings | a resolver that reads a built-in identity or market |
 | Auction planner | `auction_plan.py --self-test` | a plan that spends a reagent stack twice or sells past the book |
 | Auction report + stress | `testing/auction_stress.py` | a report that contradicts its own prices, a refusal that tracebacks, or an identity literal back in module code |
-| Chat read model | `testing/chat_gates.py` | a search that returns NULL names, a view schema with no blocks, or a drifting golden item page |
+| Chat read model | `testing/site_gates.py` | a search that returns NULL names, a view schema with no blocks, or a drifting golden item page |
 | Chat intent corpus | `testing/ask_eval.py --self-test` and `testing/ask_eval.py --strict` | a phrasing that no longer reaches the capability it names, an import that is a dependency rather than a module living beside `ask.py`, or a corpus that stops covering an intent |
 | Docs: intent and db paths | `testing/docs_gate.py --self-test` and `testing/docs_gate.py` | a rule doc that stops naming the visitor or names a file nobody can open, a credit row without a link or terms, or a 0-byte `.db` at a path `db_paths.py` does not resolve |
 | Design system | `testing/design_gate.py --self-test` and `testing/design_gate.py` | a `--bs-` name the pinned release does not have, a colour pair under its AA floor, a component with no implementation, a surface the router draws but the map lacks, or a bare `!important` in the site's CSS |
@@ -196,7 +196,7 @@ import a third-party package, and only in one way:
 2. Add an entry to `vendor/MANIFEST.json`: `name`, `version`, `licence`,
    `upstream` (a URL), `files` with a sha256 each, and `python_module` when the
    copy is importable.
-3. `python3 testing/vendor_gate.py` and `python3 testing/chat_gates.py` must pass.
+3. `python3 testing/vendor_gate.py` and `python3 testing/site_gates.py` must pass.
 
 `vendor/README.md` has the detail, including what does not belong there. A
 dependency with a native build step is out: a clone has to run with Python and
@@ -207,10 +207,10 @@ never committed.
 
 The path through the site, in order, so a new answer is not a scavenger hunt:
 
-1. `wow-chat/CAPABILITIES.md` — a row: what a visit can reach, its schema id,
+1. `wow-site/CAPABILITIES.md` — a row: what a visit can reach, its schema id,
    its route, and a card id while it is still `not-yet`.
-2. `wow-chat/view.py` — the schema in `SCHEMAS` and the document it builds.
-3. `wow-chat/server.py` — the route. This file is the only place that knows a URL.
+2. `wow-site/view.py` — the schema in `SCHEMAS` and the document it builds.
+3. `wow-site/server.py` — the route. This file is the only place that knows a URL.
 4. `testing/fixtures/chat-intent-corpus/cases.json` — the line a player would
    type, the outcome expected, and `why`. Verbatim player text gets a `source`.
 5. `python3 testing/capability_gate.py` and `python3 testing/ask_eval.py`.

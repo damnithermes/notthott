@@ -25,12 +25,12 @@ it, which is why it is not a row here.
 
 | module | surfaces it owns | data source behind each | gate that proves it |
 |---|---|---|---|
-| `wow-chat` | `/ask`, `/chat`, `/item/{id}`, `/item/{id}/tooltip`, `/quest/{id}`, `/npc/{id}`, `/addon`, `/about`, `/thanks`, `/upload` | `wow_read.db` (`r_items`, `r_quests`, `r_npcs` and the three contentless FTS tables); `wow_forever.db` (`items`, `item_sources`, the `db2_` tables); `wow-character/<slug>/` state folders; `wow-timeline/data/timeline.json`; `wow-chat/content/*.toml` | `capability_gate.py` (route → schema probe), `chat_gates.py` (six byte-compared goldens, escaping, search order, refusal codes) |
-| `wow-sync` | `/search`, `/character/{slug}` | the read model it builds (`wow_read_build.py`) over `wow_forever.db`, and the character folder `wow_character_sync.py` writes | `capability_gate.py`, `chat_gates.py` (search order, the contentless-join case), `import_stress.py` (the importer) |
-| `wow-leveling` | `/plan/leveling` (twice: chain, and chain plus open quests), `/plan/turnins`, `/plan/guide/{slug}` | `data/route-levels.json`, the guide packs, `forever-db/data/quest.jsonl` from the polestar checkout; `wow-leveling/out/<slug>/` for a drafted guide | `capability_gate.py`, `chat_gates.py` (the leveling golden) |
+| `wow-site` | `/ask`, `/chat`, `/item/{id}`, `/item/{id}/tooltip`, `/quest/{id}`, `/npc/{id}`, `/addon`, `/about`, `/thanks`, `/upload` | `wow_read.db` (`r_items`, `r_quests`, `r_npcs` and the three contentless FTS tables); `wow_forever.db` (`items`, `item_sources`, the `db2_` tables); `wow-character/<slug>/` state folders; `wow-timeline/data/timeline.json`; `wow-site/content/*.toml` | `capability_gate.py` (route → schema probe), `site_gates.py` (six byte-compared goldens, escaping, search order, refusal codes) |
+| `wow-sync` | `/search`, `/character/{slug}` | the read model it builds (`wow_read_build.py`) over `wow_forever.db`, and the character folder `wow_character_sync.py` writes | `capability_gate.py`, `site_gates.py` (search order, the contentless-join case), `import_stress.py` (the importer) |
+| `wow-leveling` | `/plan/leveling` (twice: chain, and chain plus open quests), `/plan/turnins`, `/plan/guide/{slug}` | `data/route-levels.json`, the guide packs, `forever-db/data/quest.jsonl` from the polestar checkout; `wow-leveling/out/<slug>/` for a drafted guide | `capability_gate.py`, `site_gates.py` (the leveling golden) |
 | `wow-auction` | `/plan`, `/plan?report=1`, `/flips`, `/professions`, `/flip-scan`, `/vendor-watch` | the pinned snapshot in `ah_cache.db`, the TSM CSV feed, `router/settings/defaults.json` for house and cut | `money_contract.py`, `auction_stress.py`, `capability_gate.py` (the plan golden) |
-| `wow-timeline` | `/timeline` | `data/timeline/<build>.json` ledgers, assembled into `data/timeline.json` | `capability_gate.py`, `chat_gates.py` (the timeline golden) |
-| `wow-character` | none — it is the state contract | `STATE-CONTRACT.md`; `wow-character/<slug>/` written only by the importer | `capability_gate.py` (declared non-capability), `chat_gates.py` (the character page's own cases) |
+| `wow-timeline` | `/timeline` | `data/timeline/<build>.json` ledgers, assembled into `data/timeline.json` | `capability_gate.py`, `site_gates.py` (the timeline golden) |
+| `wow-character` | none — it is the state contract | `STATE-CONTRACT.md`; `wow-character/<slug>/` written only by the importer | `capability_gate.py` (declared non-capability), `site_gates.py` (the character page's own cases) |
 | `wow-learning` | none — it is the gap ledger | `snapshot/gaps.json`, `repairs.json` | `learning_gate.py` |
 
 The surface table is the machine-readable half of the map: one row per shipped
@@ -41,15 +41,15 @@ cannot draw.
 
 | surface | route | schema id | module | golden |
 |---|---|---|---|---|
-| ask the door | `/ask?q={q}` | `ask-menu` | `wow-chat` | `ask-thunderfury.html` |
-| conversation column | `/chat` | `chat-page` | `wow-chat` | — |
+| ask the door | `/ask?q={q}` | `ask-menu` | `wow-site` | `ask-thunderfury.html` |
+| conversation column | `/chat` | `chat-page` | `wow-site` | — |
 | search results | `/search?q={q}` | `search-results` | `wow-sync` | — |
-| item detail | `/item/{id}` | `item-page` | `wow-chat` | `item-868.html` |
-| item hover card | `/item/{id}/tooltip` | `item-tooltip` | `wow-chat` | — |
-| item set detail | `/set/{id}` | `set-page` | `wow-chat` | `set-1.html` |
-| spell detail | `/spell/{id}` | `spell-page` | `wow-chat` | `spell-1022.html` |
-| quest detail | `/quest/{id}` | `quest-page` | `wow-chat` | — |
-| NPC detail | `/npc/{id}` | `npc-page` | `wow-chat` | — |
+| item detail | `/item/{id}` | `item-page` | `wow-site` | `item-868.html` |
+| item hover card | `/item/{id}/tooltip` | `item-tooltip` | `wow-site` | — |
+| item set detail | `/set/{id}` | `set-page` | `wow-site` | `set-1.html` |
+| spell detail | `/spell/{id}` | `spell-page` | `wow-site` | `spell-1022.html` |
+| quest detail | `/quest/{id}` | `quest-page` | `wow-site` | — |
+| NPC detail | `/npc/{id}` | `npc-page` | `wow-site` | — |
 | leveling chain | `/plan/leveling?level={level}` | `leveling-plan` | `wow-leveling` | `leveling-48-alliance.html` |
 | turn-in locations | `/plan/turnins?ids={ids}` | `quest-endpoints` | `wow-leveling` | — |
 | route and open quests | `/plan/leveling?level={level}&character={slug}` | `leveling-plan` | `wow-leveling` | — |
@@ -60,11 +60,11 @@ cannot draw.
 | professions | `/professions` | `wow-auction-professions/1` | `wow-auction` | — |
 | flip scan | `/flip-scan` | `wow-auction-flip-scan/1` | `wow-auction` | — |
 | vendor watch | `/vendor-watch` | `wow-auction-vendor-watch/1` | `wow-auction` | — |
-| addon install | `/addon` | `addon-install` | `wow-chat` | — |
+| addon install | `/addon` | `addon-install` | `wow-site` | — |
 | build timeline | `/timeline` | `timeline-page` | `wow-timeline` | `timeline.html` |
-| about | `/about` | `about-page` | `wow-chat` | — |
-| credits | `/thanks` | `thanks-page` | `wow-chat` | `thanks.html` |
-| upload a dump | `/upload` | `dump-plan` | `wow-chat` | — |
+| about | `/about` | `about-page` | `wow-site` | — |
+| credits | `/thanks` | `thanks-page` | `wow-site` | `thanks.html` |
+| upload a dump | `/upload` | `dump-plan` | `wow-site` | — |
 | character | `/character/{slug}` | `character-page` | `wow-sync` | — |
 
 Two schemas are infrastructure, not surfaces: `not-found` and `unavailable` are
@@ -75,7 +75,7 @@ this table on the commit that gives it one.
 
 **A card that cannot be placed on this map is not work.** Either it names a
 module and a surface above, or it adds a row to this table (and to
-`wow-chat/CAPABILITIES.md`) in the same commit. Capture work that no surface
+`wow-site/CAPABILITIES.md`) in the same commit. Capture work that no surface
 reads is not on the map either; section 5 says where that line is.
 
 ## 2. The ship bar
@@ -181,7 +181,7 @@ A surface measured at 1280 only is not measured.
 ### 2.4 Every surface has empty, error and unknown states
 
 *Checked:* the three states are named per surface in the card that ships it, and
-`chat_gates.py` holds the ones that exist as documents (a refusal code per case,
+`site_gates.py` holds the ones that exist as documents (a refusal code per case,
 an empty page per case). A state that cannot be produced by a document is a
 markup defect, not a copy defect.
 
@@ -195,10 +195,10 @@ The three states, with the shipped copy that satisfies them:
 
 ### 2.5 An unknown answer always hands the visitor a next step
 
-*Checked:* `chat_gates.py` asserts the offered actions per refusal code, and the
+*Checked:* `site_gates.py` asserts the offered actions per refusal code, and the
 `/ask` menu is compared to the intent table on every run.
 
-*Quoted from the shipped copy* (`wow-chat/view.py`, `ask_menu`):
+*Quoted from the shipped copy* (`wow-site/view.py`, `ask_menu`):
 
 - Nothing matched: *"Nothing here reads “{line}” as a question this site
   answers."* — followed by the table *"What a visit can reach"*, every intent in
@@ -219,7 +219,7 @@ of things the site can actually draw, and every row of it is reachable.
 value, with a regression guard. The ship bar adds **no cap of its own** — a cap on
 a page that must show 62,831 drop rows is a cap on the data, not on the design.
 
-One cap already exists and stays where it is: `testing/chat_gates.py` fails a
+One cap already exists and stays where it is: `testing/site_gates.py` fails a
 three-turn chat page over 64,000 B and the shell assets it names over 64,000 B.
 That is a regression guard on the page with the most machinery behind it, not a
 design budget, and it is deliberately not extended to the other surfaces.
@@ -253,7 +253,7 @@ and three scripts 10,473 B raw / 4,151 B gzip (`tooltip.js` 3,121, `chat.js`
 pass in `t_e2f2eb63` added 608 B of CSS: the tooltip's quality block is 619 B
 and `theme-2006.css` lost 11.
 
-`chat_gates.py`'s own number is smaller on purpose and is not a second opinion:
+`site_gates.py`'s own number is smaller on purpose and is not a second opinion:
 its `chat-media` case counts the four files a chat page loads directly
 (`style.css`, `tooltip.css`, `tooltip.js`, `chat.js` = 21,856 B) and not
 `theme-2006.css` or `timeline.js`, because it is answering "what does this page
@@ -284,7 +284,7 @@ gzip more than before. The HTML grows by 336 B on every page (the nav, the skip
 link and two stylesheet links), and the other surfaces carry the same asset
 constant — their own HTML grows by that 336 B plus whatever their markup gained.
 
-`chat_gates.py`'s own number is smaller on purpose and is not a second opinion:
+`site_gates.py`'s own number is smaller on purpose and is not a second opinion:
 its `chat-media` case counts the four files a chat page loads directly
 (`style.css`, `tooltip.css`, `tooltip.js`, `chat.js` = 21,237 B) and not
 `theme-2006.css` or `timeline.js`, because it is answering "what does this page
@@ -297,7 +297,7 @@ constant and the page.
 ## 3. Tokens
 
 Every token is a CSS custom property with a `--nt-` prefix, declared once in
-`wow-chat/static/tokens.css` and consumed by both the theme and the skin over
+`wow-site/static/tokens.css` and consumed by both the theme and the skin over
 Bootstrap. Values are **units of one kind per scale**: px for type and space, hex
 for colour, no rem for either — the 2006 look is a fixed-density look, and a rem
 scale is the first thing that makes a 13px page render at 16px on a machine whose
@@ -499,7 +499,7 @@ those seven pairs are in this table instead of an exception being written
 around them.
 
 **What the stylesheet shipped, and what `t_e2f2eb63` changed.** The left columns
-are the defects in `wow-chat/static/theme-2006.css` at `2891f26`; the right
+are the defects in `wow-site/static/theme-2006.css` at `2891f26`; the right
 columns are what the CSS carries now. Every literal below is a colour value and
 nothing else moved in the three stylesheets; the pre-fix numbers are the reason
 each row exists.

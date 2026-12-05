@@ -28,8 +28,8 @@ commands are in wow-sync's `character-avatars` recipe.
 
 Run:
 
-    python3 wow-chat/data/comments/make_cast.py
-    python3 wow-chat/data/comments/make_cast.py --check
+    python3 wow-site/data/comments/make_cast.py
+    python3 wow-site/data/comments/make_cast.py --check
 
 `--check` rebuilds the roster in memory and compares it with the committed file
 instead of writing: exit 0 when the bytes agree, 1 when they do not (naming the

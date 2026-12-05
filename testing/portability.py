@@ -16,12 +16,12 @@ What it refuses:
     shape is allowed without an entry here: a file that starts a process
     (`import subprocess`, `sys.executable`) and reads nothing (`DISPATCH_TOKENS`
     below) runs a neighbour's documented CLI, and the contract is the JSON and
-    the exit code. `wow-chat/leveling.py` and
+    the exit code. `wow-site/leveling.py` and
     `wow-auction/router/scripts/client_table_cli.py` are the worked examples,
     and the self-test plants one that must pass. Two reaches still need a named
     entry in `CROSS_MODULE_ALLOWED`, because each also opens files and so cannot
-    be a dispatcher: `wow-chat/server.py` runs the auction plan engine as a
-    subprocess, and `wow-chat/drafted.py` checks `is_dir()` on the vendored
+    be a dispatcher: `wow-site/server.py` runs the auction plan engine as a
+    subprocess, and `wow-site/drafted.py` checks `is_dir()` on the vendored
     polestar checkout to say which host dependency is missing. Each exception is
     written there with its reason, rather than split into path fragments in the
     module so the scan cannot see it. Importing a neighbour's module is never on
@@ -46,7 +46,7 @@ PIPELINE = [
     "wow-leveling/router/scripts",
     "wow-auction/router/scripts",
     "wow-character/router",
-    "wow-chat",
+    "wow-site",
     "wow-learning",
     "wow-timeline",
     "testing",
@@ -56,21 +56,21 @@ UNIX_HOME = "/" + "home/"
 USERS_HOME = "/" + "Users/"
 HOME_PATHS = re.compile(r"""["'](?:""" + UNIX_HOME + r"|" + USERS_HOME + r")")
 MODULES = ("wow-sync", "wow-leveling", "wow-character", "wow-auction", "wow-assistant",
-           "wow-chat", "wow-learning", "wow-timeline")
+           "wow-site", "wow-learning", "wow-timeline")
 CROSS_MODULE = re.compile(
     r"""["'][^"']*?(wow-(?:sync|leveling|character|auction|assistant))/router/""")
 # (owner file) -> the neighbour modules it may name. One entry, one reason: the
 # site's plan route dispatches the engine as a subprocess, which the boundary
 # rule requires instead of an import, so the script path has to be somewhere.
 CROSS_MODULE_ALLOWED = {
-    "wow-chat/server.py": {"wow-auction"},
+    "wow-site/server.py": {"wow-auction"},
     # The drafted-guide route does not dispatch. It reads the folder
     # `char_guide.py` wrote (`wow-leveling/out/<slug>/`, the drafter's documented
     # output) and has to say which host dependency blocks a draft when that
     # folder is absent. The only `router/` name is the vendored polestar
     # checkout, and it is tested with `is_dir()` — named so the refusal can be
     # exact, never read.
-    "wow-chat/drafted.py": {"wow-leveling"},
+    "wow-site/drafted.py": {"wow-leveling"},
 }
 
 
@@ -82,7 +82,7 @@ def _repo_relative(path, root):
 # neighbour's files. So the exemption is narrow and behavioural: a file that
 # starts a process (`import subprocess`, `sys.executable`) and opens nothing
 # (`open(`, `.read_text(`, `.read_bytes(`, `sqlite3.connect(`) may name an entry
-# point. `wow-chat/leveling.py` is the worked example; the self-test plants both
+# point. `wow-site/leveling.py` is the worked example; the self-test plants both
 # a dispatcher that must pass and a reader that must still fail.
 DISPATCH_TOKENS = ("import subprocess", "sys.executable")
 READER_TOKENS = ("open(", ".read_text(", ".read_bytes(", "sqlite3.connect(")
@@ -186,7 +186,7 @@ def _self_test_tree(base):
           'PACK = "wow-leveling/router/polestar/polestar/data"\n', "reaches into wow-leveling/router")
     # 2b. A dispatcher that runs a neighbour's documented CLI and opens nothing
     #     is allowed: the contract is the runner's JSON and exit codes.
-    plant("wow-chat/leveling.py",
+    plant("wow-site/leveling.py",
           "import subprocess\n"
           "import sys\n"
           "TOOLS = {'plan': 'wow-leveling/router/scripts/gps/forge_plan.py'}\n"
@@ -194,7 +194,7 @@ def _self_test_tree(base):
           "    return subprocess.run([sys.executable, TOOLS[name], *args])\n", None)
     # 2c. The same shape minus the bar on reading: a dispatcher that also reads
     #     the neighbour's data is the violation the exemption must not cover.
-    plant("wow-chat/reader.py",
+    plant("wow-site/reader.py",
           "import subprocess\n"
           "import sys\n"
           "from pathlib import Path\n"
@@ -209,12 +209,12 @@ def _self_test_tree(base):
           b"# guide\r\nstep one\r\n", "CRLF line endings")
     # 4. The module added in phases 0-2 is scanned too — otherwise "must pass
     # the portability gate" would be true by not looking.
-    plant("wow-chat/search.py",
+    plant("wow-site/search.py",
           'STATE = "' + UNIX_HOME + 'operator/state"\n', "literal home path")
     # 5. The one allowlisted reach is the plan dispatch, and the allowlist is by
     # target: the same file naming a *different* module's router/ is still a
     # violation, and the allowed line does not count as one.
-    plant("wow-chat/server.py",
+    plant("wow-site/server.py",
           'ENGINE = "wow-auction/router/scripts"\n'
           'QUEUE = "wow-leveling/router/scripts/next.py"\n',
           "reaches into wow-leveling/router")

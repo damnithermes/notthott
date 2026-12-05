@@ -25,12 +25,12 @@ model is missing.
 
 ## What is read
 
-`wow-chat/lua.py` turns the Lua table literal into Python dicts and scalars. It
+`wow-site/lua.py` turns the Lua table literal into Python dicts and scalars. It
 is a table-literal reader and nothing else: no `eval`, no `compile`, no Lua
 interpreter, no `lupa`. **A dump cannot execute anything**, so the threat model
 is a file that is expensive to read — not remote code execution.
 
-`wow-chat/dump.py` then reads the documented shape: `characters` must be a table
+`wow-site/dump.py` then reads the documented shape: `characters` must be a table
 keyed `"<Name>-<realmId>"`, and each block's `character` section supplies the
 name, level, race, class, faction and zone. The plan also counts the sections it
 does not render — completed quests, the open quest log, professions, equipment,
@@ -59,7 +59,7 @@ and no state kept to build one from later.
   costs a re-upload and nothing else.
 - **Nothing is executed.** The `upload-no-exec` case refuses `eval`, `exec`,
   `compile`, `__import__`, `os.system`, `os.popen`, `lupa` and `loadstring`
-  anywhere under `wow-chat/`, and the same eval/exec/interpreter rule on the
+  anywhere under `wow-site/`, and the same eval/exec/interpreter rule on the
   importer's reader. It fails the build if a future change reaches for one. A
   planted `eval()` in `dump.py` is one of the gate's `--self-test` canaries.
 
@@ -105,7 +105,7 @@ would import it.
 
 ## The gate
 
-`testing/chat_gates.py` carries the upload cases:
+`testing/site_gates.py` carries the upload cases:
 
 - `upload-plan` — a real capture renders every character, deterministically, the
   same from a form body and a plain body, with no link into `wow-character/`.
@@ -115,7 +115,7 @@ would import it.
   exceed it, including both wall-clock paths.
 - `upload-no-writes` — no write call or filesystem import in the reader, and the
   state/module trees are byte-identical across requests.
-- `upload-no-exec` — no eval/exec/interpreter in `wow-chat` or the importer.
+- `upload-no-exec` — no eval/exec/interpreter in `wow-site` or the importer.
 - `upload-claim` — a dump that names its installation sets `notthott_claim` to
   its sha256 (HttpOnly, path `/`, one year); a dump with no key and one with a
   malformed key set no cookie at all, and no page holds either value.

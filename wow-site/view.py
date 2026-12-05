@@ -2242,7 +2242,7 @@ def auction_professions_page(document):
 # "How do I install the addon" is the one question the site owes a visitor that
 # is not about the game: it is support for our own tool. The procedure is the
 # addon's README's, and this module may not read another module's `router/` at
-# request time, so the words are copied here. `testing/chat_gates.py` holds the
+# request time, so the words are copied here. `testing/site_gates.py` holds the
 # copy to the README's own facts — the folder name, the AddOns path, the
 # command — so a README change turns that gate red instead of aging this page.
 # Every sentence below is one the README also makes; nothing is added.

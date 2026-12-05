@@ -8,7 +8,7 @@ corpus stays a fixture and not a document, and why it drives the roadmap:
 
   provenance      every case has an id, a source URL, a capture date, a quote of
                   real length, a family, a path and a quote scope; ids are unique
-  paths           every `path` maps to a capability row in wow-chat/CAPABILITIES.md,
+  paths           every `path` maps to a capability row in wow-site/CAPABILITIES.md,
                   is a known refusal, or is a declared gap; an unmapped path is
                   a failure, because that is demand nobody has classified
   tier1           for cases naming an item, NPC or quest, does the search box put
@@ -40,8 +40,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "testing" / "fixtures" / "question-corpus" / "questions.json"
-MANIFEST = ROOT / "wow-chat" / "CAPABILITIES.md"
-SEARCH = ROOT / "wow-chat" / "search.py"
+MANIFEST = ROOT / "wow-site" / "CAPABILITIES.md"
+SEARCH = ROOT / "wow-site" / "search.py"
 
 FAMILIES = {"route", "quest-chain", "item-source", "economy", "profession",
             "state", "character"}

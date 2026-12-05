@@ -20,7 +20,7 @@ Two different fixtures, two different jobs:
   what proves an item answer is keyed by the build window and not by the id
   alone.
 - `looks/cast.json` — a four-member roster written for the looks producer. Not
-  the site's cast: `wow-chat/data/comments/cast.json` is, and it is checked by
+  the site's cast: `wow-site/data/comments/cast.json` is, and it is checked by
   `make_cast.py --check`, which needs no client tables.
 - `looks/character_looks.json` — the bytes `wow-sync/router/scripts/avatars/
   looks.py` emits for that roster and `read/1.60.1.71139`. `cast-bytes`

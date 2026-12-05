@@ -3,7 +3,7 @@
 The item page draws the game client's own icon for an item. The bytes live in
 the client's CASC; `forge` writes one out as BLP, a small Node decoder re-encodes
 it as PNG, and the site serves that PNG from a gitignored cache. Nothing Node
-runs in `wow-chat`, and no art is ever committed.
+runs in `wow-site`, and no art is ever committed.
 
 ## Prerequisites
 
@@ -48,7 +48,7 @@ committed. `source.json` names the product, the build, the decoder and the
 counts; `encrypted` lists the file data ids whose chunks this install has no
 TACT key for, so a later `--check` does not report them as missing forever.
 
-The site reaches it through `wow-chat/icons.py`, which takes the newest build
+The site reaches it through `wow-site/icons.py`, which takes the newest build
 directory that has an `icons/` folder. `NOTTHOTT_ICONS` overrides the directory
 (the gates use it to exercise both a cached PNG and the placeholder).
 
@@ -73,10 +73,10 @@ run to seconds; that is the upstream ask, filed separately.
 ## Where the page uses it
 
 - `Item.csv`'s `icon_file_data_id` reaches the page in `client_items.py
-  --document` (the `icons` array), which `wow-chat/clientdata.py` reads.
+  --document` (the `icons` array), which `wow-site/clientdata.py` reads.
 - The item card links `/icon/<fdid>.png`. A hover tooltip is built from the
   knowledge base's document and carries no icon.
-- `wow-chat/server.py` serves one id per request: cached bytes as `image/png`
+- `wow-site/server.py` serves one id per request: cached bytes as `image/png`
   with `X-Icon-Status: served` and an immutable cache header; anything the host
   has not extracted as a named placeholder tile (`image/svg+xml`, `no-store`,
   `X-Icon-Status: missing`); everything else is a 404. No listing, no archive,

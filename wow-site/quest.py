@@ -17,7 +17,7 @@ A fact the dataset does not hold is an absence with a name — the money a
 turn-in charges, for instance, is not recorded anywhere locally — never a
 plausible number.
 
-Run: python3 wow-chat/quest.py --quest 4463 [--json]
+Run: python3 wow-site/quest.py --quest 4463 [--json]
 Exit 0 rows, 1 no such quest, 2 usage.
 """
 from __future__ import annotations

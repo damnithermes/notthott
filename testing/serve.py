@@ -41,7 +41,7 @@ from contextlib import closing
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-MODULE_DIR = HERE.parent / "wow-chat"
+MODULE_DIR = HERE.parent / "wow-site"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 

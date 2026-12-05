@@ -26,7 +26,7 @@ python3 lab/chat/mockups/framework/build.py
 
 ## Screenshot method
 
-The mockup asks for `/icon/135349.png`, the route wow-chat serves the
+The mockup asks for `/icon/135349.png`, the route wow-site serves the
 client-derived icon on. For a screenshot, serve the directory with that one route
 mapped onto the icon cache, then load the page and capture the viewport:
 

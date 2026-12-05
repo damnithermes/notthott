@@ -91,7 +91,7 @@ python3 testing/learning_gate.py --self-test && python3 testing/learning_gate.py
 
 ### Not built: the notice side
 
-**Nothing in the tree emits a gap candidate.** There is no code in `wow-chat/`
+**Nothing in the tree emits a gap candidate.** There is no code in `wow-site/`
 that hands a 404, a menu dead end or a refusal to `promote.py`, and nothing
 outside the module produces a `--detections` file. `promote.py` is a door with
 no knocker.
@@ -131,7 +131,7 @@ ls wow-learning/repairs.json        # No such file
    that miss into a record and hand it to the promoter. The classification
    ladder that says *why* the page did not draw it is not on main; if it lands
    first the producer reads its verdict, and if it does not, the producer owns
-   the classification too. Either way the emitting code lives in `wow-chat/` and
+   the classification too. Either way the emitting code lives in `wow-site/` and
    ends at `promote.py`, and until it exists nothing else in this list matters.
 2. **The other two producers.** `menu` (a search that lands on a choice no page
    answers) and `refusal` (a recorded reason code that a visitor actually hit).

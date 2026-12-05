@@ -1,8 +1,8 @@
 # Ada Lovelace — character-state availability report
 
-Fixture report. `wow-chat` never parses this file; the numbers here are
+Fixture report. `wow-site` never parses this file; the numbers here are
 deliberately wrong so a page that reads the report instead of the contracted
-JSON is caught by `testing/chat_gates.py`.
+JSON is caught by `testing/site_gates.py`.
 
 | Field | Value | Source |
 |---|---|---|

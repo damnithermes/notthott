@@ -369,7 +369,7 @@ def self_test(directory=None):
             "number": 121, "title": "fix(chat): the counts are JSON again",
             "body": "Closes #65.\n", "merged_at": "2026-12-04T20:00:00Z"})
         document["issues"].append({
-            "number": 65, "title": "wow-chat: counts were stored as a repr",
+            "number": 65, "title": "wow-site: counts were stored as a repr",
             "state": "open", "created_at": "2026-12-04T01:00:00Z",
             "updated_at": "2026-12-04T02:50:18Z"})
 

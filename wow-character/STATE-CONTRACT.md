@@ -69,7 +69,7 @@ Invariants:
   not share one. A consumer relies on that and on nothing else.
 - It never leaves the folder: not in the state report, the armory document, the
   run manifest, the roster (`wow-sync/router/characters.json`), a log line, an
-  error page or any HTML. `testing/chat_gates.py` greps rendered output and the
+  error page or any HTML. `testing/site_gates.py` greps rendered output and the
   importer's own output for a known value and fails on a hit.
 
 ## Quest document

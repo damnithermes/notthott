@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """archive_avatars.py — render the cast's looks into the site's avatar cache.
 
-The cast is data (`wow-chat/data/comments/cast.json`). Each member carries a
+The cast is data (`wow-site/data/comments/cast.json`). Each member carries a
 resolved `look` — race, gender, model, every customisation choice by id, and one
 item per armour slot — produced by `avatars/looks.py` and embedded by
 `make_cast.py`. This script is the driver: it reads that record, asks
@@ -53,7 +53,7 @@ ROOT = Path(__file__).resolve().parents[3]
 CACHE = Path(os.environ.get("CACHE")
              or Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
              / "notthott" / "avatars")
-# The cache `wow-chat/avatars.py` reads. NOTTHOTT_AVATARS overrides the reader,
+# The cache `wow-site/avatars.py` reads. NOTTHOTT_AVATARS overrides the reader,
 # not this writer, so a gate can point the site at a throwaway directory.
 RENDERS = ROOT / "wow-sync" / "databases" / "comment-avatars"
 
@@ -61,7 +61,7 @@ RENDERS = ROOT / "wow-sync" / "databases" / "comment-avatars"
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--cast", type=Path, default=ROOT / "wow-chat/data/comments/cast.json")
+    ap.add_argument("--cast", type=Path, default=ROOT / "wow-site/data/comments/cast.json")
     ap.add_argument("--tables", type=Path, default=CACHE / "tables")
     ap.add_argument("--raw", type=Path, default=CACHE / "raw")
     ap.add_argument("--renders", type=Path, default=RENDERS)

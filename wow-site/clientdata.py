@@ -49,7 +49,7 @@ import time
 from collections import OrderedDict
 from pathlib import Path
 
-# The checkout that ships wow-chat, reached the way `leveling.py` reaches
+# The checkout that ships wow-site, reached the way `leveling.py` reaches
 # wow-leveling: `wow-sync/router/scripts` is the neighbour's documented CLI
 # directory and `client_items.py` its entry point. Which client tables that tool
 # reads is its business — it follows NOTTHOTT_HOME itself.

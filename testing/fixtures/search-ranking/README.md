@@ -13,7 +13,7 @@ python3 testing/search_eval.py --self-test  # every expectation, corrupted, must
 
 The corpus is a spec, not a snapshot of today's output. `rule` is a closed
 vocabulary defined in `search_eval.RULES`, and it must name the tier of
-`wow-chat/search.py` that should win: exact match, then prefix, then length,
+`wow-site/search.py` that should win: exact match, then prefix, then length,
 then name, then id.
 
 | rule | what it asserts |

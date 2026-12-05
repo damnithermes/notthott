@@ -37,11 +37,11 @@ ItemSparse has no name for Forever-added reagents and a borrowed name libels the
 item (the answerable-questions skill's rule).
 
 Run:
-  python3 wow-chat/quest_sources.py --quest 8251 [--json]
-  python3 wow-chat/quest_sources.py --quest "Magic Dust"
-  python3 wow-chat/quest_sources.py --objective 20028
-  python3 wow-chat/quest_sources.py --coverage [--json]
-  python3 wow-chat/quest_sources.py --self-test
+  python3 wow-site/quest_sources.py --quest 8251 [--json]
+  python3 wow-site/quest_sources.py --quest "Magic Dust"
+  python3 wow-site/quest_sources.py --objective 20028
+  python3 wow-site/quest_sources.py --coverage [--json]
+  python3 wow-site/quest_sources.py --self-test
 
 Exit 0 rows, 1 none, 2 usage.
 """

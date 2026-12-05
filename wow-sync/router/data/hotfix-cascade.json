@@ -17,21 +17,21 @@
         {
           "capability": "item detail — stats, drops, vendors, quests, crafted",
           "route": "/item/{id}",
-          "module": "wow-chat",
-          "entry_point": "wow-chat/clientdata.py",
+          "module": "wow-site",
+          "entry_point": "wow-site/clientdata.py",
           "fields": ["Display_lang", "OverallQualityID", "ItemLevel", "SellPrice", "BuyPrice", "InventoryType", "Stackable", "AllowableClass"],
           "confidence": "read",
-          "evidence": {"path": "wow-chat/clientdata.py", "contains": "client_items"},
+          "evidence": {"path": "wow-site/clientdata.py", "contains": "client_items"},
           "note": "the page starts client_items.py and shows the client's numbers with the build they were read from; a withheld row stays unknown, never zero"
         },
         {
           "capability": "item hover card",
           "route": "/item/{id}/tooltip",
-          "module": "wow-chat",
-          "entry_point": "wow-chat/view.py",
+          "module": "wow-site",
+          "entry_point": "wow-site/view.py",
           "fields": ["Display_lang", "OverallQualityID", "ItemLevel", "SellPrice", "BuyPrice"],
           "confidence": "read",
-          "evidence": {"path": "wow-chat/view.py", "contains": "item_tooltip"}
+          "evidence": {"path": "wow-site/view.py", "contains": "item_tooltip"}
         },
         {
           "capability": "professions, reputations, quest log",
@@ -59,7 +59,7 @@
           "note": "the XP estimate is forge's data build reading the QuestXP table; wow_read.md carries no QuestXP column"
         }
       ],
-      "gap": "QuestXP: the wow-chat read model has no quest-XP column, so a QuestXP hotfix changes no r_* row today; the leveling plan is the only reader and it reads the table at build time."
+      "gap": "QuestXP: the wow-site read model has no quest-XP column, so a QuestXP hotfix changes no r_* row today; the leveling plan is the only reader and it reads the table at build time."
     },
     "QuestV2": {
       "read_model": [],
@@ -106,21 +106,21 @@
         {
           "capability": "search everything the database knows — items, quests, NPCs, spells, sets — and filter by kind",
           "route": "/search?q={q}",
-          "module": "wow-chat",
-          "entry_point": "wow-chat/search.py",
+          "module": "wow-site",
+          "entry_point": "wow-site/search.py",
           "fields": ["Name_lang"],
           "confidence": "read",
-          "evidence": {"path": "wow-chat/search.py", "contains": "r_npcs"},
+          "evidence": {"path": "wow-site/search.py", "contains": "r_npcs"},
           "note": "NPC search matches r_npcs.name; a renamed creature is a renamed search hit"
         },
         {
           "capability": "quest detail — objectives, rewards, requirements, chain",
           "route": "/quest/{id}",
-          "module": "wow-chat",
-          "entry_point": "wow-chat/quest.py",
+          "module": "wow-site",
+          "entry_point": "wow-site/quest.py",
           "fields": ["Name_lang", "Classification"],
           "confidence": "upstream",
-          "evidence": {"path": "wow-chat/quest.py", "contains": "r_quests"},
+          "evidence": {"path": "wow-site/quest.py", "contains": "r_quests"},
           "note": "giver and ender names are resolved into r_quests.start_npc/end_npc by wow_read_build.py from the KB's npcs table, so a renamed creature renames the quest page's giver"
         }
       ]

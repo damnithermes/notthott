@@ -1,8 +1,8 @@
-# wow-chat — module contract
+# wow-site — module contract
 
-The Notthott proof of concept: a searchable World of Warcraft: Forever database with a
-chat skin planned on top, and no model anywhere in the loop. Search, item pages,
-the character panel and the dump upload ship. The auction routes ship too, and
+The Notthott site: a searchable World of Warcraft: Forever database with no model
+anywhere in the loop. Search, item pages, the character panel, the chat column
+and the dump upload ship. The auction routes ship too, and
 they are a dispatcher rather than a planner: `/plan` runs the wow-auction
 planner, `/flips`, `/flip-scan` and `/vendor-watch` run its screens, and the
 page draws the document each prints. The intent layer ships as `ask.py`
@@ -120,7 +120,7 @@ menu, as a form with a label and an answer region.
   and deterministic, stdlib only, no model and no clock. `audit_manifest` fails
   when the table and the manifest drift — including when the `/ask` surface row
   is missing, because that row is the door and every answer travels through it.
-  `chat_gates.py` runs it. `to_document(result)` is the refusal page's meaning —
+  `site_gates.py` runs it. `to_document(result)` is the refusal page's meaning —
   the table's words, the field a route still needs, the candidates a tie fits —
   and `resume(document, line)` completes the intent a reply page carried, so a
   second line is the value and not a fresh question.
@@ -167,7 +167,7 @@ menu, as a form with a label and an answer region.
   `_forever_/Interface/AddOns/HermesAddon`, enable it at character select, run
   `/notthott`, upload the SavedVariables file — copied into `view.py` because
   the boundary forbids reading a neighbour's `router/` on a request.
-  `chat_gates.py` (`ask-addon`) holds the copy to the README's facts and their
+  `site_gates.py` (`ask-addon`) holds the copy to the README's facts and their
   order, so the page cannot drift from the procedure it names.
 - `/about` — `server.about_response()`. Who runs this and why: the operator's
   own words from `content/about.toml`, shown verbatim, beside the armory's
@@ -233,7 +233,7 @@ at request time, and never writes a `wow-character/` folder — the importer in
 
 ```bash
 cd /home/ian/notthott
-python3 wow-chat/server.py --port 8765
+python3 wow-site/server.py --port 8765
 # http://127.0.0.1:8765/search?q=thunderfury
 # http://127.0.0.1:8765/item/19019
 # http://127.0.0.1:8765/character/douglas-falcon
@@ -250,15 +250,15 @@ No install step, no build system, no dependency file.
 
 ## Gates
 
-`testing/chat_gates.py` is this module's contract test. It runs on the
+`testing/site_gates.py` is this module's contract test. It runs on the
 committed fixture, because the live databases are gitignored:
 
 ```bash
-python3 testing/chat_gates.py                 # all cases, then the fingerprint
-python3 testing/chat_gates.py --self-test     # every planted defect must fail
-python3 testing/chat_gates.py --live          # additionally searches the live DB
-python3 testing/chat_gates.py --write-golden  # deliberate golden change only
-python3 wow-chat/ask.py --self-test           # intent table vs manifest, then its canaries
+python3 testing/site_gates.py                 # all cases, then the fingerprint
+python3 testing/site_gates.py --self-test     # every planted defect must fail
+python3 testing/site_gates.py --live          # additionally searches the live DB
+python3 testing/site_gates.py --write-golden  # deliberate golden change only
+python3 wow-site/ask.py --self-test           # intent table vs manifest, then its canaries
 ```
 
 The plan and screen cases need no live auction cache or game client:
@@ -267,7 +267,7 @@ with vendor sources, and a dated vendor-price file, then hands `server.py` the
 dispatch config for it.
 
 `testing/capability_gate.py` is the module's coverage gate and a separate file
-from `chat_gates.py` on purpose: chat_gates exercises this module against its
+from `site_gates.py` on purpose: site_gates exercises this module against its
 fixture, while capability coverage is a repository-level claim that spans
 modules and discovers `wow-*` directories at the root. Different input,
 different owner, one green line in CI.

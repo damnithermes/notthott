@@ -8,7 +8,7 @@ experiment that is never served, so it is not redistributed and not this gate's
 business. `vendor/README.md` states the rule; `vendor/MANIFEST.json` records the
 roots it is checked over, so the sentence and the walk cannot drift apart.
 
-This gate is the other half of the rule `chat_gates.py` enforces. That one says
+This gate is the other half of the rule `site_gates.py` enforces. That one says
 which imports the site may write; this one says which copies it may carry. The
 pair replaces "stdlib only" with "nothing installed": a dependency may live in
 `vendor/`, but only as a copy that names its version, its licence and its
