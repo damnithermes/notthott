@@ -1921,6 +1921,37 @@ EMPTY_REASONS = {
                                   "snapshot's prices",
 }
 
+# The phrases the engine's absence codes are rendered as. The codes are a
+# closed set owned by `wow-auction/router/scripts/absent.py`; this table is the
+# one place a page turns one into words, and `site_gates`' `absence-phrases`
+# case fails when the two tables disagree. A missing figure is never a zero:
+# "0 recipes" is a measurement, and a page that has none must not print one.
+ABSENT_TEXT = {
+    "not_computed": "not computed for this document",
+    "no_data": "not recorded in this build",
+    "not_applicable": "not applicable to this request",
+}
+
+
+def _absent(block, name):
+    """The phrase the field's reason code owns — never a number, never a blank.
+
+    A document that leaves a watched field null names why in the block's own
+    `nulls` map. A field that is null with no reason at all (or missing) is a
+    document that never computed it, and the page says that instead of choosing
+    a plausible value.
+    """
+    reason = (block.get("nulls") or {}).get(name)
+    return ABSENT_TEXT.get(reason, ABSENT_TEXT["not_computed"])
+
+
+def _count_or_absent(block, name):
+    """A count as written, or the phrase its reason code owns."""
+    value = block.get(name)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return f"{value:,}"
+    return _absent(block, name)
+
 
 def _auction_money(copper):
     """Copper as gold/silver/copper; a negative total keeps its sign."""
@@ -2056,6 +2087,8 @@ def _plan_totals_prose(document):
     roi = totals.get("roi")
     if isinstance(roi, (int, float)):
         bits.append(f"{round(roi * 100)}% on spend")
+    elif "roi" in totals:
+        bits.append(f"return on spend {_absent(totals, 'roi')}")
     left = budget.get("left_copper")
     if isinstance(left, int):
         bits.append(f"{_auction_money(left)} left")
@@ -2080,10 +2113,17 @@ def _plan_empty_text(document):
 def _plan_index_prose(document):
     index = document.get("recipe_index") or {}
     character = ((document.get("scope") or {}).get("player") or {}).get("character")
-    bits = [f"{index.get('scoped_recipes', 0):,} recipes in scope"]
+    count = index.get("scoped_recipes")
+    if isinstance(count, int) and not isinstance(count, bool):
+        bits = [f"{count:,} recipes in scope"]
+    else:
+        bits = [f"recipes in scope: {_absent(index, 'scoped_recipes')}"]
     if isinstance(index.get("unknown_recipes"), int):
         bits.append(f"{index['unknown_recipes']:,} not known to "
                     f"{character or 'this character'}")
+    elif "unknown_recipes" in index:
+        bits.append(f"not known to {character or 'this character'}: "
+                    f"{_absent(index, 'unknown_recipes')}")
     if index.get("unresolved_recipe_rows"):
         bits.append(f"{index['unresolved_recipe_rows']:,} with an unresolved "
                     "reagent")
@@ -2230,11 +2270,31 @@ FLIP_SCAN_HOW = (
     "is not a cross-market comparison."
 )
 
+# What the page says when the document does not carry the floor it applied:
+# a screen whose threshold is missing is not a screen a reader can judge. The
+# missing bound is named field by field, each with the phrase its reason code
+# owns, instead of being poured into a numeric sentence it does not fit.
+FLIP_SCAN_UNRECORDED = (
+    "This document does not record the whole floor the scan applied, so a match "
+    "below is unqualified: {missing}. The floor is a live-listing count, a "
+    "cheapest listing at most a share of the median (lower is a wider "
+    "dislocation), and a net amount after the auction cut. This screen reads "
+    "one house's snapshot and one cut; it is not a cross-market comparison."
+)
+
 VENDOR_HOW = (
     "A vendor flip needs at least {net} net per flip after the auction cut and a "
     "listing at least {ratio}x the vendor price. The watch refuses a book older "
     "than {age} minutes rather than reporting a stale flip, and vendor stock is "
     "finite: confirm the vendor still sells it before buying."
+)
+
+VENDOR_UNRECORDED = (
+    "This document does not record the whole floor the watch applied, so a row "
+    "below is unqualified: {missing}. The floor is a net amount per flip after "
+    "the auction cut, a listing at least a multiple of the vendor price, and a "
+    "book-age bound in minutes. Vendor stock is finite: confirm the vendor "
+    "still sells it before buying."
 )
 
 
@@ -2244,6 +2304,14 @@ def _flip_setting_scope(document):
     return {"market": settings.get("market") or {},
             "player": settings.get("player") or {},
             "cut": document.get("cut")}
+
+
+def _known_cell(line):
+    """The known column: a measured flag, or the phrase its absence earns."""
+    known = line.get("known")
+    if isinstance(known, bool):
+        return "known" if known else "learn needed"
+    return _absent(line, "known")
 
 
 def _flip_rows(document):
@@ -2258,10 +2326,10 @@ def _flip_rows(document):
             _cell(_auction_money(line.get("ah_median"))),
             _cell(_auction_money(line.get("net_min"))),
             _cell(_auction_money(line.get("net_median"))),
-            _cell(line.get("max_crafts")),
-            _cell(line.get("depth_crafts")),
+            _cell(_count_or_absent(line, "max_crafts")),
+            _cell(_count_or_absent(line, "depth_crafts")),
             _cell(line.get("book_units")),
-            _cell("known" if line.get("known") else "learn needed"),
+            _cell(_known_cell(line)),
         ])
     return rows
 
@@ -2273,12 +2341,18 @@ def _flip_stats_prose(document):
     parts = []
     for name in sorted(stats):
         block = stats[name] or {}
-        parts.append(
-            f"{name}: {block.get('total', 0)} indexed, {block.get('priced', 0)} "
-            f"priced, {block.get('known', 0)} known, {block.get('unknown', 0)} "
-            f"learn-needed, {block.get('cooldown', 0)} on cooldown, "
-            f"{block.get('over_budget', 0)} over the purse, "
-            f"{block.get('no_price', 0)} without a price")
+        line = (f"{name}: {_count_or_absent(block, 'total')} indexed, "
+                f"{_count_or_absent(block, 'priced')} priced")
+        known = block.get("known")
+        if isinstance(known, int) and not isinstance(known, bool):
+            line += (f", {known:,} known, {block.get('unknown', 0):,} "
+                     f"learn-needed")
+        else:
+            line += f", known state {_absent(block, 'known')}"
+        line += (f", {block.get('cooldown', 0)} on cooldown, "
+                 f"{block.get('over_budget', 0)} over the purse, "
+                 f"{block.get('no_price', 0)} without a price")
+        parts.append(line)
     return "Screened — " + "; ".join(parts) + "."
 
 
@@ -2287,6 +2361,8 @@ def _flip_known_prose(document):
     bits = []
     if isinstance(known.get("known_recipes"), int):
         bits.append(f"{known['known_recipes']:,} known recipes")
+    elif "known_recipes" in known:
+        bits.append(f"known recipes: {_absent(known, 'known_recipes')}")
     if known.get("character"):
         bits.append(f"for {known['character']}")
     if known.get("retrieved_at"):
@@ -2354,11 +2430,32 @@ def auction_flips_page(document):
     return blocks
 
 
+def _named_absent(block, fields):
+    """`the a is <phrase>, the b is <phrase> and the c is <phrase>` for the
+    fields with no value, in the order given. The phrase is the one the reason
+    code owns, so the page never invents a bound it was not handed."""
+    parts = [f"the {label} is {_absent(block, name)}"
+             for name, label in fields
+             if not isinstance(block.get(name), (int, float))
+             or isinstance(block.get(name), bool)]
+    if len(parts) > 1:
+        return ", ".join(parts[:-1]) + " and " + parts[-1]
+    return parts[0] if parts else ""
+
+
 def _flip_scan_how(floor):
-    return FLIP_SCAN_HOW.format(
-        listings=floor.get("min_listings", 5),
-        ratio=round(float(floor.get("max_ratio") or 0) * 100),
-        net=_auction_money(floor.get("min_net_copper")) or "1g")
+    listings = floor.get("min_listings")
+    ratio = floor.get("max_ratio")
+    net = floor.get("min_net_copper")
+    if (isinstance(listings, int) and isinstance(ratio, (int, float))
+            and isinstance(net, int)):
+        return FLIP_SCAN_HOW.format(listings=listings,
+                                    ratio=round(float(ratio) * 100),
+                                    net=_auction_money(net))
+    return FLIP_SCAN_UNRECORDED.format(missing=_named_absent(floor, (
+        ("min_listings", "live-listing floor"),
+        ("max_ratio", "cheapest-listing ceiling"),
+        ("min_net_copper", "net floor"))))
 
 
 def auction_flip_scan_page(document):
@@ -2414,11 +2511,18 @@ def auction_flip_scan_page(document):
 
 
 def _vendor_how(limits):
+    net = limits.get("min_net")
+    ratio = limits.get("min_ratio")
     age = limits.get("max_age_minutes")
-    return VENDOR_HOW.format(
-        net=_auction_money(limits.get("min_net")) or "5g",
-        ratio=f"{float(limits.get('min_ratio') or 0):g}",
-        age=f"{float(age):g}" if isinstance(age, (int, float)) else "25")
+    if (isinstance(net, int) and isinstance(ratio, (int, float))
+            and isinstance(age, (int, float))):
+        return VENDOR_HOW.format(net=_auction_money(net),
+                                 ratio=f"{float(ratio):g}",
+                                 age=f"{float(age):g}")
+    return VENDOR_UNRECORDED.format(missing=_named_absent(limits, (
+        ("min_net", "net floor"),
+        ("min_ratio", "vendor-price multiple"),
+        ("max_age_minutes", "book-age bound"))))
 
 
 def auction_vendor_watch_page(document):
@@ -4357,7 +4461,10 @@ def _timeline_patch_notes(ledger):
 
 
 def _timeline_build_node(ledger, latest):
-    version = ledger.get("version") or ledger["build"]
+    # A build id is not a version. The ledger's `version` is derived from the
+    # build and recorded beside it; when a ledger carries none, the version slot
+    # says so instead of lending the build id the version's authority.
+    version = ledger.get("version")
     node = {
         "id": "build-" + ledger["build"].replace(".", "-"),
         "kind": "patch",
@@ -4366,9 +4473,7 @@ def _timeline_build_node(ledger, latest):
         "build_id": str(ledger.get("build_id") or ""),
         "stamp": _timeline_date(ledger.get("stamp")),
         "stamp_iso": ledger.get("stamp"),
-        "when": _timeline_when("patch", version, str(ledger.get("build_id") or ""),
-                               ledger.get("stamp")),
-        "headline": version,
+        "headline": version or f"build {ledger['build']}",
         "tagline": "newest build this tree can read" if ledger is latest else "",
         "lede": _timeline_lede(ledger.get("tables") or [], ledger.get("baseline"),
                                ledger.get("diff_from")),
@@ -4385,6 +4490,15 @@ def _timeline_build_node(ledger, latest):
         "notes": ledger.get("notes") or [],
         "href": None,
     }
+    if version is None:
+        node["nulls"] = {"version": "no_data"}
+        node["when"] = _timeline_when("patch", _absent(node, "version"),
+                                      str(ledger.get("build_id") or ""),
+                                      ledger.get("stamp"))
+    else:
+        node["when"] = _timeline_when("patch", version,
+                                      str(ledger.get("build_id") or ""),
+                                      ledger.get("stamp"))
     return node
 
 

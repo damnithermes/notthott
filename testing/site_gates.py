@@ -147,6 +147,10 @@ What this refuses:
                      empty screen says the filter found nothing
   vendor-watch-page  /vendor-watch draws the flips with the vendor source and
                      its own age; an undated price file is a named refusal
+  absence-phrases    a document's null is a phrase, never a number: the four
+                     auction screens and the timeline name a missing count,
+                     flag, ratio, age or version instead of printing 0,
+                     "learn needed", 0%, 25 minutes or the build id
   screens-readonly   the three screens dispatch a list argv without --out and
                      leave the data root byte-identical
   tooltip            the tooltip endpoint is a fragment; the item page is not
@@ -3004,6 +3008,155 @@ def case_vendor_watch_page(ctx):
     if status != 409 or 'data-refusal="vendor_undated"' not in refused:
         _fail("vendor-watch-page", "409 vendor_undated for an undated file",
               f"{status} {refused[:600]}")
+
+
+def _document_blocks_text(blocks):
+    """A block list as the words a reader would get, for a phrase assertion."""
+    return json.dumps(blocks, ensure_ascii=False)
+
+
+# One field name the phrase lookup is exercised on, and the phrase each code
+# must own. The site's table is compared with the engine's on every run.
+ABSENT_CASE_FIELD = "measurement"
+ABSENT_CASE_PHRASES = {
+    "not_computed": "not computed for this document",
+    "no_data": "not recorded in this build",
+    "not_applicable": "not applicable to this request",
+}
+
+
+def _absent_engine():
+    """The engine's own absence module, as the contract's one owner."""
+    scripts = str(ROOT / "wow-auction" / "router" / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import absent  # noqa: E402  (the module's own vocabulary)
+    return absent
+
+
+def _screen_document(ctx, script):
+    """The document an engine mode prints, straight from its own CLI.
+
+    `market_argv` carries the canary settings and the pinned instant; the three
+    screens beyond the plan have no `--out`, so the call asks for no file.
+    """
+    auction = _screen_auction(ctx)
+    argv = ctx.server.market_argv(auction)
+    completed = ctx.server.auction_call(script, argv, auction, out=False)
+    if completed.returncode != 0:
+        _fail("absence-phrases", f"{script} exits 0 on the canary market",
+              f"{completed.returncode} {completed.stdout[-300:]}"
+              f" {completed.stderr[-300:]}")
+    return json.loads(completed.stdout)
+
+
+def case_absence_phrases(ctx):
+    """An absent measurement is a phrase, never a plausible number.
+
+    Each of the four auction screens and the timeline is handed the engine's
+    own document with one watched field left null the way a producer emits it
+    when its source is absent. The page must print the phrase the reason code
+    owns — never "0 recipes", "learn needed", "0%", "25 minutes" or the build id
+    in the version slot — and the site's phrase table must be the engine's
+    closed set, which is what makes the renderer a lookup rather than a default.
+    """
+    absent = _absent_engine()
+    if dict(ctx.view.ABSENT_TEXT) != dict(absent.REASONS):
+        _fail("absence-phrases", "the site's phrases are the engine's set",
+              f"site {sorted(ctx.view.ABSENT_TEXT)} / engine "
+              f"{sorted(absent.REASONS)}")
+    for code, phrase in ABSENT_CASE_PHRASES.items():
+        probe = {"nulls": {ABSENT_CASE_FIELD: code}}
+        probe[ABSENT_CASE_FIELD] = None
+        if ctx.view._absent(probe, ABSENT_CASE_FIELD) != phrase:
+            _fail("absence-phrases", f"{code!r} renders {phrase!r}",
+                  ctx.view._absent(probe, ABSENT_CASE_FIELD))
+
+    # /plan: a recipe count the document never computed.
+    plan = plan_fixture.document(ctx.server, ctx.auction)
+    if plan.get("schema") != ctx.server.PLAN_SCHEMA:
+        _fail("absence-phrases", "the plan document on the canary market",
+              str(plan)[:400])
+    probe = json.loads(json.dumps(plan))
+    absent.null(probe["recipe_index"], "scoped_recipes", "no_data")
+    text = _document_blocks_text(ctx.view.auction_plan_page(probe))
+    if "recipes in scope: not recorded in this build" not in text:
+        _fail("absence-phrases", "the plan names the absent recipe count",
+              text[:1200])
+    if "0 recipes" in text:
+        _fail("absence-phrases", "no '0 recipes' for a missing count", "the "
+              "page asserted a measurement it does not have")
+
+    # /flips: a known flag the document never measured.
+    flips = plan_fixture.document(ctx.server, ctx.auction,
+                                  script=ctx.server.FLIPS_SCRIPT)
+    if not flips.get("rows"):
+        _fail("absence-phrases", "the flips document carries rows",
+              str(flips)[:400])
+    probe = json.loads(json.dumps(flips))
+    absent.null(probe["known_source"], "known_recipes", "no_data")
+    for row in probe["rows"]:
+        absent.null(row, "known", "no_data")
+    for block in probe["stats"].values():
+        absent.null(block, "known", "no_data")
+        absent.null(block, "unknown", "no_data")
+    text = _document_blocks_text(ctx.view.auction_flips_page(probe))
+    for needle in ("not recorded in this build", "known recipes: not recorded"):
+        if needle not in text:
+            _fail("absence-phrases", f"{needle!r} on the margins page",
+                  text[:1200])
+    if "learn needed" in text:
+        _fail("absence-phrases", "no 'learn needed' for a missing known flag",
+              "the page turned an absence into an instruction")
+
+    # /flip-scan and /vendor-watch: a floor the document does not carry.
+    scan = _screen_document(ctx, ctx.server.FLIP_SCAN_SCRIPT)
+    probe = json.loads(json.dumps(scan))
+    for name in ("min_listings", "max_ratio", "min_net_copper"):
+        absent.null(probe["floor"], name, "not_computed")
+    text = _document_blocks_text(ctx.view.auction_flip_scan_page(probe))
+    if ("cheapest-listing ceiling is not computed for this document"
+            not in text):
+        _fail("absence-phrases", "the scan names its missing floor", text[:1200])
+    if "no more than 0%" in text:
+        _fail("absence-phrases", "no '0%' for a missing ratio",
+              "a ratio nobody measured")
+
+    vendor = _screen_document(ctx, ctx.server.VENDOR_SCRIPT)
+    probe = json.loads(json.dumps(vendor))
+    for name in ("min_net", "min_ratio", "max_age_minutes"):
+        absent.null(probe["limits"], name, "not_computed")
+    text = _document_blocks_text(ctx.view.auction_vendor_watch_page(probe))
+    if "the book-age bound is not computed for this document" not in text:
+        _fail("absence-phrases", "the watch names its missing floor", text[:1200])
+    if "older than 25 minutes" in text:
+        _fail("absence-phrases", "no '25 minutes' for a missing age bound",
+              "an age nobody measured")
+
+    # /timeline: a build id is not a version.
+    path = (ROOT / "wow-timeline" / "data" / "timeline.json")
+    document = json.loads(path.read_text(encoding="utf-8"))
+    probe = json.loads(json.dumps(document))
+    target = probe["builds"][-1]
+    build = dict(target)
+    target.pop("version", None)
+    blocks = ctx.view.timeline_page(probe)
+    spine = next((block for block in blocks if block.get("kind") == "timeline"),
+                 {})
+    node = next((item for item in spine.get("nodes") or []
+                 if item.get("build") == build["build"]), None)
+    if node is None:
+        _fail("absence-phrases", "the timeline keeps its build node", "missing")
+    if node.get("version") is not None or (
+            node.get("nulls") or {}).get("version") != "no_data":
+        _fail("absence-phrases", "the version slot is null with no_data",
+              json.dumps({k: node.get(k) for k in ("version", "nulls")}))
+    if "not recorded in this build" not in (node.get("when") or ""):
+        _fail("absence-phrases", "the node's when line names the absence",
+              str(node.get("when")))
+    if node.get("headline") == build["build"]:
+        _fail("absence-phrases", "the build id is not printed as the version",
+              str(node.get("headline")))
 
 
 def case_professions_page(ctx):
@@ -6298,6 +6451,7 @@ CANARY_LABELS = (
     "receipt-line canary",
     "timeline-page canary",
     "timeline-token-wrap canary",
+    "absence-phrases canary",
     "quality-colours canary",
     "roadmap-page canary",
     "how-path canary",
@@ -6703,6 +6857,7 @@ CASES = (
     ("flips-refusals", case_flips_refusals),
     ("flip-scan-page", case_flip_scan_page),
     ("vendor-watch-page", case_vendor_watch_page),
+    ("absence-phrases", case_absence_phrases),
     ("professions-page", case_professions_page),
     ("screens-readonly", case_screens_readonly),
     ("upload-plan", case_upload_plan),
@@ -7659,6 +7814,18 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "timeline-token-wrap")
         failures += expect_red("timeline-token-wrap canary", code, output,
                                "timeline-token-wrap")
+
+        # Let the renderer default a missing count to zero: the page would say
+        # "0 recipes in scope" for a document that never counted them, so
+        # absence-phrases must go red on the first plausible number.
+        module_copy = tmp / "module-zerocount"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               "        bits = [f\"recipes in scope: {_absent(index, 'scoped_recipes')}\"]",
+               "        bits = [\"0 recipes in scope\"]")
+        code, output = _run_child(module_copy, fixture, "absence-phrases")
+        failures += expect_red("absence-phrases canary", code, output,
+                               "absence-phrases")
 
         # Restore the two defects t_fca78319 found: one tooltip rule for epic
         # and legendary, and the theme token aliased to epic's purple. The case
