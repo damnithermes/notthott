@@ -102,6 +102,24 @@ that made this tree public at all.
 
 ### Fixed
 
+- **The importer suite got one sandbox per run, and a red case names its own
+  cause.** `testing/import_stress.py` kept every case under one fixed host
+  path and deleted a case's tree before running it, so two suites on this host
+  — the two self-hosted runners, or two dispatched workers sharing `$HOME` —
+  removed each other's character trees mid-import. Both then reported
+  `scale_40x2000 rc=1 folders=0` after 2.8 s, which reads as a scale failure
+  and is why the required `pipeline` check went red on diffs that never touch
+  the importer. Six concurrent suites reproduced it five red out of six, in
+  two shapes: the harness died `FileNotFoundError` on a path that had just
+  vanished, and the importer exited rc=1 when its own `.tmp` rename lost the
+  directory. Each run now gets `tempfile.mkdtemp()` under that scratch
+  directory and removes it on exit, so six concurrent suites and twenty
+  consecutive runs are green. A red case also quotes the importer's own words
+  — the manifest's per-character `error`, else stderr — and a run that wrote
+  no character folder says exactly that instead of reporting a bare `rc=1`;
+  `--self-test` plants a read-only character root and requires that message,
+  and requires two processes to get two sandboxes. `t_fd832a38`.
+
 - **The availability chip names its source, and a gate holds the claim.** The
   chip rendered `no known source` for any item with zero `item_sources` rows —
   11,690 live item pages — beside the page's own `Source is unverified ... index
@@ -140,6 +158,21 @@ that made this tree public at all.
   spend it is `not_computed`). `Sharable`/`Not sharable` stay as they are: that
   is the client's flags bit, and the row is drawn only when the bit was read.
   `t_d776d2cf`.
+
+- **An unrecorded quality is no longer painted as common.** `quality_class(None)`
+  answered `"common"`, and the tooltip applied its class unconditionally, so an
+  item whose quality the client never recorded was painted tier 1's white with
+  `q-common` beside it — the renderer stating a tier the client had not. That is
+  the legendary-purple bug with a different trigger (`t_fca78319`,
+  `t_a24dd080`): the ninth state is the *absence* of a tier, and it now answers
+  with an empty class. A value outside 0-7 (including Python's `True == 1`)
+  wears no tier either, on any of the four renderers that can paint one, and
+  `data-quality=""` is the honest spelling of "not recorded".
+  `testing/site_gates.py` gains `quality-paint`, the value side of
+  `quality-colours`: it asks the renderers rather than grepping today's source,
+  pins 0-7 against both the sheet's tier order and the client's words, and
+  requires the one `q-` class spelling to live in the helper. Found by the
+  missing-value audit on `t_a555de4e`.
 
 - **Three fact cells stopped stating a falsehood.** A drop's damage line printed
   `0 - 1 Damage` on 49 items: the client writes 0 for a minimum it never
