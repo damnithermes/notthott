@@ -584,8 +584,8 @@ def self_test():
         #     because a not-yet row is not a surface.
         root = _build_tree(tmp / "not-yet-schema")
         _plant(root, "wow-site/CAPABILITIES.md",
-               "| `wow-auction-vendor-watch/1` | — | not-yet t_bf7fd299 |",
-               "| `wow-auction-vendor-page/1` | — | not-yet t_bf7fd299 |")
+               "| `wow-auction-vendor-watch/1` | `/vendor-watch` | not-yet t_bf7fd299 |",
+               "| `wow-auction-vendor-page/1` | `/vendor-watch` | not-yet t_bf7fd299 |")
         failures += expect_red("not-yet-schema-canary", root, "schema-orphans")
 
     # 6. The ratio rule, exercised without a database: the resolver count falls
