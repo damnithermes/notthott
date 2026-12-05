@@ -67,9 +67,12 @@ What this refuses:
                      item, and the sweep over every named fixture item (plus one
                      page per binding the fixture lacks) renders zero comments
                      that place an item in a container refusing its binding
-  item-sources       every stored source kind is named in SOURCE_SECTIONS, and
+  item-sources       every stored source kind is named in SOURCE_SECTIONS,
                      drops/vendors render in the contract's order even though
-                     the fixture stores them out of order
+                     the fixture stores them out of order, and a source table is
+                     drawn only when its row count earns one: one row is a
+                     sentence, two or more are the table, zero rows keep the
+                     unverified notice
   item-client        the item page shows the client's own quality, item level,
                      vendor price and icon file id beside the build they were
                      read from; an id the table has no row for says unknown and
@@ -2175,6 +2178,55 @@ def case_item_sources(ctx):
         _fail("item-sources", "no false 'no source recorded' notice",
               notices[:400])
 
+    # A single real row is one fact, so the page states it rather than drawing
+    # a header over one body row. Two or more still earn the table (868 above),
+    # and zero rows keep the unverified notice with no table at all.
+    one_row = ctx.view.item_page({
+        "item": {"id": 2, "name": "Single Drop", "quality": 2},
+        "sources": [{"kind": "drop", "source_id": 5811, "name": "Brontus",
+                     "min_level": 27, "max_level": 27, "zone": "The Barrens",
+                     "extra": "rare elite", "chance": 1.282}],
+    })
+    tables = [block.get("title") or "" for block in one_row
+              if block.get("kind") == "section"]
+    if tables:
+        _fail("item-sources", "no table for exactly one drop row", str(tables))
+    said = [block.get("text") or "" for block in one_row
+            if block.get("kind") == "prose"
+            and block.get("title") == "Dropped by"]
+    if not said:
+        _fail("item-sources", "a 'Dropped by' sentence for one drop row",
+              str([(block.get("kind"), block.get("title")) for block in one_row]))
+    sentence = said[0]
+    for fact in ("Brontus", "at level 27", "in The Barrens", "rare elite",
+                 "at up to 1.282% of kills"):
+        if fact not in sentence:
+            _fail("item-sources", f"{fact!r} in the one-row sentence", sentence)
+    one_row_html = ctx.html.render(one_row)
+    if "<table" in one_row_html:
+        _fail("item-sources", "no table element for one drop row",
+              one_row_html[:600])
+    if "Dropped by" not in one_row_html:
+        _fail("item-sources", "the 'Dropped by' heading over the sentence",
+              one_row_html[:600])
+
+    no_rows = ctx.view.item_page({
+        "item": {"id": 3, "name": "Unrecorded", "quality": 1}, "sources": [],
+        "built_at": "2026-12-02T04:53:37Z", "build": "1.60.1.71139",
+    })
+    zero_tables = [block.get("title") or "" for block in no_rows
+                   if block.get("kind") == "section"]
+    if zero_tables:
+        _fail("item-sources", "no table for zero source rows", str(zero_tables))
+    zero_notices = " ".join(block.get("text") or "" for block in no_rows
+                            if block.get("kind") == "notice")
+    if "Source is unverified for this item" not in zero_notices:
+        _fail("item-sources", "the existing zero-row absence phrasing",
+              zero_notices[:400])
+    if "<table" in ctx.html.render(no_rows):
+        _fail("item-sources", "no table element for zero source rows",
+              ctx.html.render(no_rows)[:600])
+
 
 def case_item_unverified(ctx):
     """Zero rows in `item_sources` is a coverage gap, not "this item has none".
@@ -2348,12 +2400,17 @@ def case_item_source_attribution(ctx):
               "no negative 'no source recorded' notice once a row exists",
               text[:900])
 
-    # An object the KB cannot name is still a row, and says so.
-    object_heading = "Found in objects (1) · polestar 2026.11.2"
+    # An object the KB cannot name is still a row, and says so. One object row
+    # is a sentence, not a section: the heading carries the dataset, the text
+    # carries the unresolved name.
+    object_heading = "Found in objects · polestar 2026.11.2"
     if object_heading not in text:
-        _fail("item-source-attribution", f"the labelled section {object_heading!r}",
+        _fail("item-source-attribution", f"the labelled heading {object_heading!r}",
               text[:900])
-    if "(name unresolved)" not in text:
+    if "Found in objects (1)" in text:
+        _fail("item-source-attribution",
+              "no table header over a single object row", text[:900])
+    if "Found in (name unresolved)" not in text:
         _fail("item-source-attribution",
               "an unresolved object name is named, not left blank", text[:900])
 
@@ -3496,18 +3553,28 @@ def case_absence_contract(ctx):
               "a min-only row says " + repr(absence.DAMAGE_MAX_UNRECORDED),
               match.group(1) if match else low_only[:600])
 
-    # 2. Drop Type: a fact about the row, so the placeholder is drawn and no
-    #    fact cell in the table is empty.
-    type_page = ctx.html.render(ctx.view.item_page({
-        "item": {"id": ABSENCE_ITEM_TYPE, "name": "Squire's Shirt",
+    # 2. Drop Type: a fact about the row, so the placeholder is stated and no
+    #    fact is left blank — in both shapes, the one-row sentence and the
+    #    two-row table.
+    type_item = {"id": ABSENCE_ITEM_TYPE, "name": "Squire's Shirt",
                  "quality": 1, "quality_name": "Common",
-                 "item_class": "Armor", "subclass": "Miscellaneous"},
-        "sources": [{"kind": "drop", "source_id": 5623,
-                     "name": "Wastewander Assassin", "extra": None,
-                     "zone": "Tanaris", "chance": 0.02,
-                     "min_level": 44, "max_level": 45}],
-    }))
-    columns, rows = _absence_cells(type_page, "Dropped by")
+                 "item_class": "Armor", "subclass": "Miscellaneous"}
+    type_row = {"kind": "drop", "source_id": 5623,
+                "name": "Wastewander Assassin", "extra": None,
+                "zone": "Tanaris", "chance": 0.02,
+                "min_level": 44, "max_level": 45}
+    type_page = ctx.html.render(ctx.view.item_page({
+        "item": type_item, "sources": [dict(type_row)]}))
+    if absence.TYPE_UNRECORDED not in type_page:
+        _fail("absence-contract",
+              "the one-row drop sentence says " + repr(absence.TYPE_UNRECORDED),
+              type_page[:900])
+    if "<th>Type</th>" in type_page or "<h2>Dropped by (" in type_page:
+        _fail("absence-contract", "no one-row Type table on the pinned drop page",
+              type_page[:600])
+    table_page = ctx.html.render(ctx.view.item_page({
+        "item": type_item, "sources": [dict(type_row), dict(type_row)]}))
+    columns, rows = _absence_cells(table_page, "Dropped by")
     if "Type" not in columns:
         _fail("absence-contract", "a Type column in the drop table", str(columns))
     if not rows or rows[0][columns.index("Type")] != absence.TYPE_UNRECORDED:
@@ -3558,6 +3625,15 @@ def case_absence_contract(ctx):
             (ABSENCE_VENDOR_ITEM, "Sold by", "Title"),
             (ABSENCE_OBJECT_ITEM, "Found in objects", "Detail")):
         detail_page = _absence_item_page(ctx, item_id, ctx.read_db)
+        if f"<h2>{heading} (" not in detail_page:
+            # One row is a sentence: the optional detail it does not carry
+            # stays unsaid, never spelled as an absence.
+            if absence.TYPE_UNRECORDED in detail_page:
+                _fail("absence-contract",
+                      f"the blank {column} detail stays unsaid under {heading}",
+                      detail_page[:900])
+            blank_details += 1
+            continue
         columns, rows = _absence_cells(detail_page, heading)
         if column not in columns:
             _fail("absence-contract",
@@ -3602,11 +3678,17 @@ def case_absence_contract(ctx):
               f"max {damage_item.get('max_damage')}")
     live_type = ctx.html.render(ctx.view.item_page({"item": type_item,
                                                     "sources": type_sources}))
-    columns, rows = _absence_cells(live_type, "Dropped by")
-    if rows and rows[0][columns.index("Type")] != absence.TYPE_UNRECORDED:
-        _fail("absence-contract",
-              f"the live item {ABSENCE_ITEM_TYPE} page says "
-              + repr(absence.TYPE_UNRECORDED), str(rows))
+    if len(drops) == 1:
+        if absence.TYPE_UNRECORDED not in live_type:
+            _fail("absence-contract",
+                  f"the live item {ABSENCE_ITEM_TYPE} one-row drop sentence says "
+                  + repr(absence.TYPE_UNRECORDED), live_type[:800])
+    else:
+        columns, rows = _absence_cells(live_type, "Dropped by")
+        if not rows or rows[0][columns.index("Type")] != absence.TYPE_UNRECORDED:
+            _fail("absence-contract",
+                  f"the live item {ABSENCE_ITEM_TYPE} page says "
+                  + repr(absence.TYPE_UNRECORDED), str(rows))
     live_damage = ctx.html.render(ctx.view.item_page({"item": damage_item,
                                                       "sources": []}))
     if "0 - " in live_damage or "1 Damage" not in live_damage:
@@ -5207,14 +5289,18 @@ def case_quest_zone_membership(ctx):
     if "The Barrens" not in area or "Category:" in area:
         _fail("quest-zone-membership",
               "an area QuestSort is a place, not a category", area)
-    # The item page's reward row: the place under Zone, the sort under Category.
+    # The item page's reward row: one reward is a sentence, and the sort word
+    # is kept apart from the place there, never drawn as a Zone.
     reward = page("/item/19019")
-    if "<th>Zone</th><th>Category</th>" not in reward:
-        _fail("quest-zone-membership", "a Category column on the reward row",
+    if "<h2>Rewarded by</h2>" not in reward:
+        _fail("quest-zone-membership", "a 'Rewarded by' sentence on item 19019",
               reward[:900])
-    if "<td>Silithus</td><td>Legendary</td>" not in reward:
-        _fail("quest-zone-membership",
-              "Silithus under Zone and Legendary under Category", reward[:1200])
+    if "<th>Zone</th><th>Category</th>" in reward:
+        _fail("quest-zone-membership", "no one-row reward table", reward[:900])
+    for fragment in ("Rise, Thunderfury!", "Silithus", "Legendary"):
+        if fragment not in reward:
+            _fail("quest-zone-membership",
+                  f"{fragment!r} in the reward sentence", reward[:1200])
 
 
 def case_npc_page(ctx):
@@ -8863,6 +8949,7 @@ CANARY_LABELS = (
     "unlisted-kind canary",
     "zero-row-unverified canary",
     "source-attribution canary",
+    "one-row-source canary",
     "armory-caveat canary",
     "no-eval canary",
     "no-write canary",
@@ -10364,12 +10451,22 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-nolabel"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
-               '                "title": (f"{heading} ({len(group)})" if not label\n'
-               '                          else f"{heading} ({len(group)}) · {label}"),',
-               '                "title": f"{heading} ({len(group)})",')
+               '                    "title": (f"{heading} ({len(group)})" if not label\n'
+               '                              else f"{heading} ({len(group)}) · {label}"),',
+               '                    "title": f"{heading} ({len(group)})",')
         code, output = _run_child(module_copy, fixture, "item-source-attribution")
         failures += expect_red("source-attribution canary", code, output,
                                 "item-source-attribution")
+        # 6c. Draw the table over a single row again: one row is one fact, and
+        #     the case must go red when the count gate is removed.
+        module_copy = tmp / "module-onerow"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '            if len(group) == 1:',
+               '            if False:')
+        code, output = _run_child(module_copy, fixture, "item-sources")
+        failures += expect_red("one-row-source canary", code, output,
+                               "item-sources")
 
         # 7. Drop the armory caveat: an armory-only folder must stop reading as
         # "unknown source" and the character-armory case must go red, because
@@ -10973,12 +11070,12 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("quest-zone-header canary", code, output,
                                "quest-zone-membership")
 
-        # The reward table's Zone cell draws the QuestSort word: a non-zone under
-        # the label Zone, which is the membership half.
+        # The reward sentence draws the QuestSort word where the place belongs:
+        # a non-zone under a place word, which is the membership half.
         module_copy = tmp / "module-questzone-column"
         shutil.copytree(module_dir, module_copy)
-        _plant(module_copy, "view.py", '_cell(entry.get("place"))',
-               '_cell(entry.get("zone"))')
+        _plant(module_copy, "view.py", 'f"in {entry[\'place\']}"',
+               'f"in {entry[\'zone\']}"')
         code, output = _run_child(module_copy, fixture, "quest-zone-membership")
         failures += expect_red("quest-zone-column canary", code, output,
                                "quest-zone-membership")
