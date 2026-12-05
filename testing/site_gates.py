@@ -2148,6 +2148,18 @@ def _sweep_internals(pages, where=""):
                       visible[max(0, at - 200):at + 200])
 
 
+def _carries_item_table(build_dir):
+    """Does this build directory hold the table, in either documented shape?
+
+    The two names are `docs/data.md`'s: the export CSVs, or the SQLite built
+    from them. A directory with only `source.json` is the tracked husk a clone
+    gets, not a build.
+    """
+    build_dir = Path(build_dir)
+    return ((build_dir / "ItemSparse.csv").is_file()
+            or (build_dir / "client_items.sqlite3").is_file())
+
+
 def _client_section(text, where, build=None):
     """The client block on a page, with the build it names checked when given."""
     match = CLIENT_SECTION_RE.search(text)
@@ -2252,9 +2264,12 @@ def case_client_block(ctx):
             _fail("client-block", "the path the reader opens exists in the build",
                   json.dumps(stats)[:400])
 
-    # 4. The live build, when this checkout has one.
+    # 4. The live build, when this checkout has one. A tracked `source.json`
+    #    makes the directory exist on a fresh clone, so the test is the table
+    #    itself, in either shape `docs/data.md` names — not the folder.
     live_tables = ROOT / CLIENT_TABLES_REL
-    builds = ([entry for entry in live_tables.iterdir() if entry.is_dir()]
+    builds = ([entry for entry in live_tables.iterdir()
+               if entry.is_dir() and _carries_item_table(entry)]
               if live_tables.is_dir() else [])
     if not builds:
         print("client-block: no client tables in this checkout; the live sample "
