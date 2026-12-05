@@ -184,7 +184,9 @@ menu, as a form with a label and an answer region.
   `/notthott`, upload the SavedVariables file — copied into `view.py` because
   the boundary forbids reading a neighbour's `router/` on a request.
   `site_gates.py` (`ask-addon`) holds the copy to the README's facts and their
-  order, so the page cannot drift from the procedure it names.
+  order, so the page cannot drift from the procedure it names. The prose around
+  the steps — what the addon is, and why read-only matters — is
+  `content/addon.toml`, shown verbatim.
 - `/about` — `server.about_response()`. Who runs this and why: the operator's
   own words from `content/about.toml`, shown verbatim, beside the armory's
   full-body render. The portrait is the cropped cache the armory sync writes
@@ -201,6 +203,14 @@ menu, as a form with a label and an answer region.
   names the file or the gate beside it; `site_gates.py` (`how-page`) fails the
   page when a repository path it names is not in the checkout. The page links
   `/gaps`, and it answers with both databases absent.
+- **The owner's four blurbs.** The refusal paragraph under the ask menu's
+  no-single-answer states, the upload privacy note, the addon's read-only
+  rationale and the market screens' thin-book note are `content/refusals.toml`,
+  `content/upload.toml`, `content/addon.toml` and `content/market.toml`, read by
+  `view.py` and shown verbatim on generated pages the way `/about` shows its own
+  file. `site_gates.py` (`voice-copy`) fails a page whose words drift from the
+  file, and its `--self-test` answers one of them from Python to prove the case
+  bites.
 - `/gaps` — `server.gaps_response()`. What this site cannot answer, and why:
   `view.gaps_page()` reads this directory's `CAPABILITIES.md` when the page is
   drawn and draws every `not-yet` row with its reason and the card that builds

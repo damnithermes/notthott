@@ -245,6 +245,10 @@ What this refuses:
                      addon page, and that page is held to the addon's README:
                      every load-bearing fact on it, in the README's order, and
                      no download link the site cannot honour
+  voice-copy         the four owner-voiced blurbs — the refusal paragraph, the
+                     upload page, the addon page and the market screens — are
+                     TOML files, and each page carries its file's words
+                     verbatim with no system copy left in Python
   about-page         /about answers with no database: the prose is the one TOML
                      file verbatim, the portrait is the cropped render cache
                      (and a named 404 when this host has none), the nameplate
@@ -6617,6 +6621,18 @@ def _manifest_routes(ctx):
             and (cells[5] == "shipped" or cells[5].startswith("not-yet"))]
 
 
+def _refusal_expected(ctx):
+    """The refusal paragraph as the block the page draws, read from its TOML.
+
+    The expectation is the file's own text, never the view's output: a loader
+    that returned the wrong paragraph would otherwise be compared against
+    itself. The `voice-copy` canary edits the file and requires that case red.
+    """
+    content = ctx.view.refusals_content()
+    return {"kind": "prose", "title": content["title"],
+            "text": _prose_text(content["text"])}
+
+
 def case_ask_menu(ctx):
     """Unmatched: the menu, and it is exactly the manifest's routed answers.
 
@@ -6636,6 +6652,7 @@ def case_ask_menu(ctx):
          "Nothing here reads \u201czxcvbnm\u201d as a question this site answers."},
         {"kind": "section", "title": "What a visit can reach",
          "columns": ["Say", "Get"], "rows": _menu_rows()},
+        _refusal_expected(ctx),
         _ask_footer(ctx, "menu"),
     ]
     if blocks != expected:
@@ -6693,6 +6710,7 @@ def case_ask_choice(ctx):
              [_ask_cell("search for \u201cthunderfury\u201d", "/search?q=thunderfury"),
               _ask_cell("search everything the database knows — items, quests, NPCs, spells, sets — and filter by kind")],
          ]},
+        _refusal_expected(ctx),
         _ask_footer(ctx, "ambiguous"),
     ]
     if blocks != expected:
@@ -6904,6 +6922,77 @@ def case_ask_addon(ctx):
     if "releases/download" in page or "download the addon" in page.lower():
         _fail("ask-addon", "no download link the site cannot honour",
               page[:600])
+
+
+def _voice_paragraph(content, key):
+    """One TOML paragraph as the renderer draws it: escaped and unwrapped."""
+    return f"<p>{escape_text(_prose_text(content[key]))}</p>"
+
+
+def case_voice_copy(ctx):
+    """The owner's four blurbs are files, and the pages read those files.
+
+    The refusal paragraph, the upload page's two paragraphs, the addon page's
+    what-and-why and the market screens' caveat and thin-book note each come
+    from one TOML file under `content/` and appear on their page verbatim. The
+    old system strings are checked as absent, because a copy left in Python
+    would let the owner edit a file and see nothing change. `--self-test` edits
+    `content/upload.toml` in a copy and requires this case to go red, which is
+    what proves the page is reading the file rather than quoting it.
+    """
+    upload = ctx.view.upload_content()
+    addon = ctx.view.addon_content()
+    refusals = ctx.view.refusals_content()
+    market = ctx.view.market_content()
+
+    status, body, _ = _captured(ctx, "/upload", {})
+    if status != 200:
+        _fail("voice-copy", "200 for the upload form", str(status))
+    form = body.decode("utf-8")
+    if _voice_paragraph(upload, "text") not in form:
+        _fail("voice-copy", "the upload form carries upload.toml 'text'",
+              form[:1500])
+    if "The upload is read in memory and dropped" in form:
+        _fail("voice-copy", "no system copy of the upload paragraph",
+              "the old string is still on the page")
+
+    status, text = _upload(ctx, ctx.dump_fixture.read_bytes())
+    if status != 200:
+        _fail("voice-copy", "200 for the upload plan", f"{status} {text[:300]}")
+    if _voice_paragraph(upload, "not_import") not in text:
+        _fail("voice-copy", "the upload plan carries upload.toml 'not_import'",
+              text[:1500])
+
+    status, body, _ = _captured(ctx, "/addon", {})
+    if status != 200:
+        _fail("voice-copy", "200 for /addon", str(status))
+    page = body.decode("utf-8")
+    for key in ("what", "why"):
+        if _voice_paragraph(addon, key) not in page:
+            _fail("voice-copy", f"the addon page carries addon.toml {key!r}",
+                  page[:1500])
+    if "and writes one Lua file to your SavedVariables folder" in page:
+        _fail("voice-copy", "no system copy of the addon paragraph",
+              "the old string is still on the page")
+
+    status, body, _ = _captured(ctx, "/ask", {"q": ["zxcvbnm"]})
+    if status != 200:
+        _fail("voice-copy", "200 for the ask menu", str(status))
+    page = body.decode("utf-8")
+    if _voice_paragraph(refusals, "text") not in page:
+        _fail("voice-copy", "the refusal menu carries refusals.toml 'text'",
+              page[:1500])
+
+    status, text = _plan_response(ctx)
+    if status != 200:
+        _fail("voice-copy", "200 for the plan page", f"{status} {text[:300]}")
+    for key in ("caveat", "thin"):
+        if _voice_paragraph(market, key) not in text:
+            _fail("voice-copy", f"the plan page carries market.toml {key!r}",
+                  text[:1500])
+    if "this figure is one auction house's snapshot priced" in text:
+        _fail("voice-copy", "no system copy of the market caveat",
+              "the old string is still on the page")
 
 
 # ---------------------------------------------------------------- /ask dispatch
@@ -7527,6 +7616,7 @@ CANARY_LABELS = (
     "ask-guess canary",
     "ask-render canary",
     "ask-addon canary",
+    "voice-copy canary",
     "client-refusal canary",
     "zero-vendor canary",
     "item-icon canary",
@@ -8347,6 +8437,7 @@ CASES = (
     ("ask-choice", case_ask_choice),
     ("ask-missing", case_ask_missing),
     ("ask-addon", case_ask_addon),
+    ("voice-copy", case_voice_copy),
     *ASK_CASES,
     ("ask-golden", case_ask_golden),
     ("chat-page", case_chat_page),
@@ -8959,6 +9050,20 @@ def self_test(module_dir, fixture, character_fixture=None):
                '"World of Warcraft/_retail_/Interface/AddOns/HermesAddon"')
         code, output = _run_child(module_copy, fixture, "ask-addon")
         failures += expect_red("ask-addon canary", code, output, "ask-addon")
+
+        # 25b. Answer the upload page from a string in Python instead of the
+        #      content file: the owner could edit upload.toml and watch the page
+        #      not change, so voice-copy must go red.
+        module_copy = tmp / "module-voicecopy"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               'return _voice_content("upload", ("title", "text", "not_import"), '
+               'path)',
+               'return {"title": "What this page does", "text": "The upload is '
+               'read in memory and dropped.", "not_import": "This is a reading, '
+               'not an import."}')
+        code, output = _run_child(module_copy, fixture, "voice-copy")
+        failures += expect_red("voice-copy canary", code, output, "voice-copy")
 
         # 26. Treat an unreadable client table as "the client has no row": the
         #     page would then say the install cannot answer for an item when
