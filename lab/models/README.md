@@ -213,11 +213,13 @@ The rule that matters for this directory:
 
 Nothing in `lab/models/` commits a client byte:
 
-- `cache/` (client tables, M2, SKIN, BLP) is gitignored by `lab/models/.gitignore`;
+- `cache/` (client tables, M2, SKIN, BLP) is gitignored by the **root**
+  `.gitignore` — the rule sits beside the icon and avatar rules it copies;
 - `out/` (the two WebP renders) is gitignored by the root `.gitignore`'s
   `lab/**/out/`;
-- what *is* committed is provenance: `manifest.json` (file data ids, build id,
-  per-file source and size, sha256 of every output, timings) and
+- what *is* committed is provenance: `manifest.json` (one row per subject, with
+  `origin: client`, the build id, the file data id, the attribution row it
+  names, per-file source and size, sha256 of every output, timings) and
   `absence-6048.json`.
 
 A checkout therefore has the recipe and the proof, not the art. Reproduce it with
@@ -225,18 +227,22 @@ A checkout therefore has the recipe and the proof, not the art. Reproduce it wit
 must match.
 
 Attribution for served renders is the repo's existing path
-(`ATTRIBUTION.md` / `wow-site/data/credits.json`); this spike adds no new file
-for it.
+(`ATTRIBUTION.md` / `wow-site/data/credits.json`); a row names the credit it
+carries rather than quoting it, and this directory adds no new file for it.
 
-**One piece of the ruling is not in this change.** The `client` origin class is
-supposed to be enforced by `testing/vendor_gate.py` — a tracked client-art render
-refused by name, a checkout whose `.gitignore` stopped covering the render cache
-refused by name, a `client` row without build id / file data id / attribution
-refused by name, and a planted `generated` asset in a served path refused with a
-canary. All of that is outside `lab/models/`, and this card's own acceptance
-criterion says nothing outside `lab/models/` is modified. A spike that also
-rewrites a CI gate is not a spike, and that gate deserves its own diff and its
-own planted canary. It is filed as a follow-up card rather than done here.
+**The class is a gate, not a convention.** `testing/vendor_gate.py` enforces the
+table above: `client-art-tracked` refuses a client format or a cached render in
+the index (including the `out` render a row names), `client-cache-uncovered`
+refuses a checkout where one of the caches stopped being ignored,
+`client-row-incomplete` refuses a row with no `origin: client`, build id or file
+data id, `client-attribution-missing` refuses one whose credit does not resolve
+in a current `credits.json`, and `generated-in-served-path` refuses any tracked
+file under `wow-site/static/` that is not authored text. Each one is planted in
+the gate's `--self-test`, so the refusals are proven hunting rather than proven
+passing.
+
+A backfill adds its provenance manifest path to the gate's `CLIENT_MANIFESTS` in
+the same change that ships it; the rows are the same shape as the two here.
 
 ## Pointing it somewhere else
 

@@ -59,6 +59,12 @@ DEFS = _defs()
 FORGE = os.environ.get("FORGE", "forge")
 BUILD = "1.60.1.71139"
 WAGO = "https://wago.tools/api/casc/{fdid}?build=" + BUILD
+# Every row this manifest writes is a `client` row: the art is Blizzard's,
+# served for display and never committed. The credit is a row in ATTRIBUTION.md,
+# named here rather than paraphrased, so `testing/vendor_gate.py` can resolve it
+# against `wow-site/data/credits.json` and a reworded ledger turns that red.
+ORIGIN = "client"
+ATTRIBUTION = "WoW: Forever client files (DB2 tables, DBCache, WDB caches)"
 
 # The two subjects this spike renders, and the one it proves cannot be rendered.
 SUBJECTS = [
@@ -394,7 +400,8 @@ def main() -> int:
             failures += 1
         manifest["subjects"].append({
             **{k: subject.get(k) for k in ("kind", "name", "item_id", "npc_id", "display_id")},
-            "build": BUILD, "resolved": resolved, "files": provenance,
+            "build": BUILD, "origin": ORIGIN, "attribution": ATTRIBUTION,
+            "resolved": resolved, "files": provenance,
             "m2": {"path": str(m2.name), "sha256": sha256(m2)},
             "skin_fdid": skin_fdid,
             "surface_slots": sorted(int(s) for s in surfaces),
