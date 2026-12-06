@@ -1716,7 +1716,7 @@ def case_avatar_bake_renders(ctx):
         shutil.copy2(AVATAR_BAKE, driver / "archive_avatars.py")
         planted = driver / "archive_avatars.py"
         text = planted.read_text(encoding="utf-8")
-        guard = 'lines.get(member_id, {}).get("state")'
+        guard = '(lines.get(member_id) or {}).get("state")'
         if guard not in text:
             _fail("avatar-bake-renders",
                   "the removal loop indexes a report line defensively",
@@ -10516,6 +10516,7 @@ GOLDEN_DIR = "golden"
 SUGGEST_SCRIPT_LINE = '<script src="/static/suggest.js" defer></script>'
 # The item page names the model render it could not draw, for the fixture
 # display id #191 backfills. One sentence, no number of its own.
+MODEL_FIGURE_LINE = 'class="render"'
 MODEL_ABSENCE_LINE = ('<p class="notice">no model render was backfilled for '
                       'display 19713: the cache holds no row for it</p>')
 
@@ -10613,9 +10614,13 @@ def _golden_timeline(ctx):
 GOLDEN_CASES = {spec.case: spec for spec in (
     Golden("search-golden", SEARCH_GOLDEN, _golden_search),
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
-           allows=(SUGGEST_SCRIPT_LINE, MODEL_ABSENCE_LINE),
+           allows=(SUGGEST_SCRIPT_LINE, MODEL_ABSENCE_LINE,
+                   MODEL_FIGURE_LINE),
            why="#187 adds the suggest script to the shell's search form; "
-               "#191 names the model render the fixture has no row for"),
+               "#191 names the model render the fixture has no row for; the "
+               "figure line leaves this page in the squash, because #191's "
+               "view.py also reverted #102's spell-template fix and the "
+               "spell wins"),
     Golden("set-golden", SET_GOLDEN, _golden_set, allows=(SUGGEST_SCRIPT_LINE,),
            why="#187 adds the suggest script to the shell's search form"),
     Golden("spell-golden", SPELL_GOLDEN, _golden_spell, allows=(SUGGEST_SCRIPT_LINE,),

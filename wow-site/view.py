@@ -1361,33 +1361,6 @@ def _item_provenance(document):
     return "both build stamps are unrecorded"
 
 
-def _model_render_block(render, item):
-    """The client's own model drawn beside the facts, or the sentence that says why not.
-
-    `server.py` put the cache's answer on the document; this maps it and makes no
-    request-time decision. A drawn model carries its build and the page that
-    names its terms — the `client` origin class requires both on the surface, not
-    only in the manifest. An absent one is `absence.py`'s wrapper and its own
-    sentence; the page never draws a broken image or a placeholder silhouette.
-    """
-    if not isinstance(render, dict):
-        return []
-    if render.get("status") == "rendered":
-        name = item.get("name") or "this item"
-        return [{
-            "kind": "figure",
-            "src": render.get("src"),
-            "width": render.get("width"),
-            "height": render.get("height"),
-            "alt": f"{name}, drawn from the game client's own model",
-            "caption": (f"Blizzard's model art, drawn from the "
-                        f"{render.get('build') or 'client'} build. Attribution "
-                        f"and terms: /thanks."),
-            "tier": "client",
-        }]
-    return [{"kind": "notice", "text": absence.sentence_of(render)}]
-
-
 def item_page(document):
     item = document["item"]
     client = document.get("client")
@@ -1408,12 +1381,9 @@ def item_page(document):
             ),
         },
         _search_block(""),
+        _item_card(item, compact=False, icon=_item_icon(client),
+                   availability=_availability(sources)),
     ]
-    # The model sits before the card so the float lands beside it rather than
-    # under it; a screen reader hears the picture, then the facts it illustrates.
-    blocks.extend(_model_render_block(document.get("render"), item))
-    blocks.append(_item_card(item, compact=False, icon=_item_icon(client),
-                             availability=_availability(sources)))
     # The item's own description. `items.description` is populated on 4,875
     # live rows — 232454's "Proof of assisting the Shadowtooth Emissary" is the
     # one that noticed — and the item branch drew none of it while the spell and
@@ -4640,6 +4610,197 @@ def _ms(value):
     return f"{milliseconds} ms"
 
 
+# The client's own markup inside a spell description. Two shapes, and they mean
+# different things:
+#
+#   $d          this spell's duration
+#   $s1         this spell's first effect's base points (the nth effect is
+#               `effect_index = n - 1`, the numbering the effects table uses)
+#   $25771d     another spell's duration
+#   $25771s1    that spell's first effect's base points
+#   $B          a line break; the page is one paragraph, so a space
+#
+# The rest of the language is a value only the running client computes — `$o2`
+# is a periodic effect's total over its duration, `$m1` an effect's misc value,
+# `$?a…[then][else]` a conditional figure — and no row this page reads carries
+# it. Those are not guessed and not printed: the view names them in words, and
+# `client-markup-in-prose` (testing/site_gates.py) fails any page that prints
+# one.
+SPELL_TOKEN = re.compile(r"\$(\d+)?([A-Za-z])(\d+)?")
+# `$@spelldesc<id>`: the client substitutes that spell's description here.
+SPELL_SPELLDESC = re.compile(r"\$@spelldesc(\d+)")
+SPELL_TOKEN_REASONS = {
+    "o": "a periodic effect's total over its duration",
+    "m": "an effect's misc value",
+}
+SPELL_TOKEN_GENERIC = "a value the client computes when the spell is cast"
+
+
+def _spell_duration(value):
+    """A positive duration as the facts table prints it, or None.
+
+    The client writes `0` and `-1` for "no timer"; a sentence that said `-1 ms`
+    would be the row's encoding shown as prose, so neither fills `$d`.
+    """
+    text = _spell_recorded(value)
+    if text is None:
+        return None
+    try:
+        return _ms(text) if int(text) > 0 else None
+    except ValueError:
+        return None
+
+
+def _spell_effect_points(effects, slot):
+    """Effect `slot`'s base points (1-based slot), or None when no row carries them."""
+    for effect in effects or []:
+        try:
+            index = int(effect.get("effect_index"))
+        except (TypeError, ValueError):
+            continue
+        if index == slot - 1:
+            return _spell_recorded(effect.get("base_points"))
+    return None
+
+
+def _spell_text(text, spell, effects, references, depth=0):
+    """A spell description with the placeholders this site can fill, and the rest named.
+
+    Returns `(text, gaps, filled)`. `text` carries the row's own value where one
+    exists — the spell's duration, an effect's base points, the same two fields
+    of a spell the template names by id, and the description a blank template
+    points at — and leaves every other construct as the client wrote it. `gaps`
+    says in words what each leftover asks for, and `filled` which letters were
+    actually filled; the caller prints the sentence only when `gaps` is empty,
+    because a template half filled is a sentence this page cannot stand behind.
+
+    Nothing is scaled: the client multiplies these figures by the caster's level
+    and spell power at cast time, and this database has neither. The effects
+    table already prints the same base points, so the sentence and the table
+    cannot disagree.
+    """
+    references = references or {}
+    gaps, filled = [], set()
+
+    # Two constructs are a small language rather than a placeholder, and neither
+    # is a value any row here carries: `$?a14748[then][else]` picks a branch at
+    # cast time (spell 17's shield reads `${$s1*(1+$14748s1/100)}` inside one)
+    # and `${…}` is arithmetic over another spell's field. A resolver that filled
+    # the leaves would still print the wrapper — spell 17 did exactly that — so
+    # both are a gap, and nothing below is filled for a template that has one.
+    if "$?" in text or "${" in text:
+        return text, ["a figure the client chooses at cast time"], filled
+
+    # `$@spelldesc<id>` is the client's "print that spell's description here".
+    # It is filled one level deep, the way the client draws it: the referenced
+    # description is resolved against the referenced spell's own rows, and a
+    # reference inside *that* text is a gap rather than unbounded recursion.
+    if "$@" in text:
+        if depth:
+            return text, ["the description of the spell it points at"], filled
+
+        def inline(match):
+            reference = references.get(match.group(1)) or {}
+            row = reference.get("spell") or {}
+            inner = " ".join((row.get("description") or "").split())
+            if not inner:
+                gaps.append(f"the description of spell {match.group(1)}")
+                return match.group(0)
+            inner_text, inner_gaps, inner_filled = _spell_text(
+                inner, row, reference.get("effects"), references, depth + 1)
+            gaps.extend(inner_gaps)
+            filled.update(inner_filled)
+            filled.add("inline")
+            return inner_text
+
+        text = SPELL_SPELLDESC.sub(inline, text)
+        if "$" in text and not gaps:
+            gaps.append(SPELL_TOKEN_GENERIC)
+        return text, gaps, filled
+
+    def sub(match):
+        prefix, letter, argument = match.group(1), match.group(2), match.group(3)
+        key = letter.lower()
+        if key == "b" and not prefix and not argument:
+            return " "
+        if key == "d" and not argument:
+            if prefix:
+                row = (references.get(prefix) or {}).get("spell") or {}
+                value = _spell_duration(row.get("duration_ms"))
+                if value is not None:
+                    filled.add("d")
+                    return value
+                gaps.append(f"the duration of spell {prefix}")
+                return match.group(0)
+            value = _spell_duration(spell.get("duration_ms"))
+            if value is not None:
+                filled.add("d")
+                return value
+            gaps.append("this spell's duration")
+            return match.group(0)
+        if key == "s" and argument:
+            slot = int(argument)
+            if prefix:
+                reference = references.get(prefix) or {}
+                value = _spell_effect_points(reference.get("effects"), slot)
+                if value is not None:
+                    filled.add("s")
+                    return value
+                gaps.append(f"effect {slot} of spell {prefix}")
+                return match.group(0)
+            value = _spell_effect_points(effects, slot)
+            if value is not None:
+                filled.add("s")
+                return value
+            gaps.append(f"effect {slot}'s base points")
+            return match.group(0)
+        gaps.append(SPELL_TOKEN_REASONS.get(key, SPELL_TOKEN_GENERIC))
+        return match.group(0)
+
+    resolved = SPELL_TOKEN.sub(sub, text)
+    # The invariant, and the reason the gate can be one text scan: a template
+    # whose every construct was not filled keeps a `$`, and a `$` that survives
+    # means the page prints words it cannot stand behind. Whatever shape the
+    # client adds next — `$<`, a token nobody has seen — lands here instead of
+    # in the rendered sentence.
+    if "$" in resolved and not gaps:
+        gaps.append(SPELL_TOKEN_GENERIC)
+    return resolved, gaps, filled
+
+
+def _and_list(items):
+    """`a`, `a and b`, `a, b and c` — the reader's list, in encounter order."""
+    items = list(items)
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _spell_template_notice(gaps):
+    """Why a description is left out: what the template asks for that no row answers."""
+    seen = []
+    for gap in gaps:
+        if gap not in seen:
+            seen.append(gap)
+    return ("This spell's description is a client template, and it asks for "
+            + _and_list(seen) + ", which the database does not carry. The "
+            "sentence is left out rather than printed as markup; the effect "
+            "rows below are what the database records.")
+
+
+# What a filled sentence says about itself. The client resolves these figures
+# at cast time against the caster's level and spell power; this page fills them
+# from the row and says so, because the same number printed cold would read as
+# an in-game tooltip. It also says when the words are not this spell's own: a
+# template of `$@spelldesc<id>` is the client drawing another spell's line here.
+SPELL_TEMPLATE_NOTE = (
+    "The client writes this description as a template. Where it names a value, "
+    "the page fills it from rows it already draws — a duration, an effect's "
+    "base points, or the description of the spell it points at — and never "
+    "scales one to a caster's level or to spell power.")
+
+
+
 def _spell_facts(spell):
     """The spell's own row, one fact per line, each only when it carries one."""
     rows = []
@@ -4754,10 +4915,18 @@ def spell_page(document):
          "subhead": subhead},
         _search_block(""),
     ]
-    description = (spell.get("description") or "").strip()
+    description = " ".join((spell.get("description") or "").split())
     if description:
-        blocks.append({"kind": "prose", "title": "What it does",
-                       "text": description})
+        text, gaps, filled = _spell_text(description, spell, effects,
+                                         document.get("references") or {})
+        if gaps:
+            blocks.append({"kind": "notice",
+                           "text": _spell_template_notice(gaps)})
+        else:
+            blocks.append({"kind": "prose", "title": "What it does",
+                           "text": text})
+            if filled:
+                blocks.append({"kind": "notice", "text": SPELL_TEMPLATE_NOTE})
     blocks.append(_spell_facts(spell))
     if effects:
         columns, rows = _spell_effect_table(effects)
