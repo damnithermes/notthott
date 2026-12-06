@@ -1,0 +1,10 @@
+--- a/testing/fixtures/chat-read-model/golden/spell-1022.html
++++ b/testing/fixtures/chat-read-model/golden/spell-1022.html
+@@ -10,6 +10,7 @@
+ <link rel="stylesheet" href="/static/theme-2006.css">
+ <link rel="stylesheet" href="/static/tooltip.css">
+ <script src="/static/tooltip.js" defer></script>
++<script src="/static/suggest.js" defer></script>
+ </head>
+ <body>
+ <header class="site">
