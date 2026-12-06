@@ -1361,10 +1361,33 @@ def _item_provenance(document):
     return "both build stamps are unrecorded"
 
 
+def _kb_source_summary(item, sources):
+    """The KB's source prose, minus a quest segment a structured row replaces.
+
+    `items.source_summary` composes a quest's QuestSort word into its `Quest:`
+    segment (#106): "Legendary" is a category, not a place, and the structured
+    quest rows already carry the real place and category in their own fields.
+    The page draws the summary in two places — the item card's source line and
+    the "Where it comes from" prose — so both read it through here. Summaries
+    of other source kinds, and quest summaries with no structured row (the
+    quest is only known as prose), are kept as the KB wrote them.
+    """
+    summary = item.get("source_summary") or ""
+    if summary.startswith("Quest:") and any(
+            entry.get("kind") == "quest" and entry.get("source_id") != 0
+            for entry in sources):
+        return ""
+    return summary
+
+
 def item_page(document):
     item = document["item"]
     client = document.get("client")
     sources = document.get("sources") or []
+    # One suppression for every view of the page, card included: the card's
+    # source line drew the KB prose verbatim, so the malformed quest summary
+    # moved from the prose block to the tooltip when only the block was fixed.
+    item = {**item, "source_summary": _kb_source_summary(item, sources)}
     blocks = [
         {
             "kind": "page",
@@ -1398,17 +1421,12 @@ def item_page(document):
         for block in _client_blocks(item, client):
             block["tier"] = "client"
             blocks.append(block)
+    # The summary is already suppressed at the top of the page, so the KB
+    # prose here is the kept kind: another source, or a quest with no
+    # structured row.
     if item.get("source_summary"):
-        source_summary = item["source_summary"]
-        quest_sources = [entry for entry in sources
-                         if entry.get("kind") == "quest" and entry.get("source_id") != 0]
-        # The KB composes QuestSort into source_summary; structured quest rows
-        # already carry the real place and category in their own fields.
-        if source_summary.startswith("Quest:") and quest_sources:
-            source_summary = ""
-        if source_summary:
-            blocks.append({"kind": "prose", "title": "Where it comes from",
-                           "text": source_summary})
+        blocks.append({"kind": "prose", "title": "Where it comes from",
+                       "text": item["source_summary"]})
     known_kinds = {kind for kind, _, _ in SOURCE_SECTIONS}
     unlisted = {}
     aggregates = {}
