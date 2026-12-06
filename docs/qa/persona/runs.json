@@ -1,0 +1,232 @@
+{
+  "schema": "notthott-persona-runs/1",
+  "base": "http://127.0.0.1:8080",
+  "build": "1.60.1.71139",
+  "runs": [
+    {
+      "task": "fresh-attuned",
+      "persona": "fresh-60",
+      "goal": "am I attuned for Molten Core?",
+      "steps": [
+        {
+          "n": 1,
+          "kind": "site",
+          "path": "/",
+          "status": 200
+        },
+        {
+          "n": 2,
+          "kind": "site",
+          "path": "/ask?q=am%20i%20attuned%20for%20molten%20core",
+          "status": 200
+        },
+        {
+          "n": 3,
+          "kind": "site",
+          "path": "/search?q=attunement",
+          "status": 200
+        }
+      ],
+      "answer_path": 3,
+      "link_probes": 5,
+      "findings": [
+        {
+          "finding": "dead-end",
+          "subject": "suggest-reader-absent:/ask?q=am%20i%20attuned%20for%20molten%20core"
+        },
+        {
+          "finding": "wrong-genre",
+          "subject": "ask door answers a different question"
+        }
+      ],
+      "clean": false
+    },
+    {
+      "task": "fresh-next-hour",
+      "persona": "fresh-60",
+      "goal": "I'm a 43 warrior with 40g \u2014 what should I do with the next hour?",
+      "steps": [
+        {
+          "n": 1,
+          "kind": "site",
+          "path": "/",
+          "status": 200
+        },
+        {
+          "n": 2,
+          "kind": "site",
+          "path": "/ask?q=what%20next%20at%2043",
+          "status": 200
+        },
+        {
+          "n": 3,
+          "kind": "site",
+          "path": "/plan/leveling?level=43",
+          "status": 200
+        }
+      ],
+      "answer_path": 3,
+      "link_probes": 0,
+      "findings": [],
+      "clean": true
+    },
+    {
+      "task": "operator-orb",
+      "persona": "operator",
+      "goal": "what does a righteous orb sell for and is it worth farming?",
+      "steps": [
+        {
+          "n": 1,
+          "kind": "site",
+          "path": "/",
+          "status": 200
+        },
+        {
+          "n": 2,
+          "kind": "site",
+          "path": "/search?q=righteous%20orb",
+          "status": 200
+        },
+        {
+          "n": 3,
+          "kind": "site",
+          "path": "/item/12811",
+          "status": 200
+        }
+      ],
+      "answer_path": 3,
+      "link_probes": 1,
+      "findings": [
+        {
+          "finding": "dead-end",
+          "subject": "suggest-reader-absent:/item/12811"
+        }
+      ],
+      "clean": false
+    },
+    {
+      "task": "operator-professions",
+      "persona": "operator",
+      "goal": "which profession makes the most margin this week?",
+      "steps": [
+        {
+          "n": 1,
+          "kind": "site",
+          "path": "/",
+          "status": 200
+        },
+        {
+          "n": 2,
+          "kind": "site",
+          "path": "/professions",
+          "status": 200
+        },
+        {
+          "n": 3,
+          "kind": "site",
+          "path": "/flips",
+          "status": 409
+        }
+      ],
+      "answer_path": 3,
+      "link_probes": 0,
+      "findings": [
+        {
+          "finding": "dead-end",
+          "subject": "suggest-reader-absent:/flips"
+        },
+        {
+          "finding": "dead-end",
+          "subject": "suggest-reader-absent:/professions"
+        }
+      ],
+      "clean": false
+    },
+    {
+      "task": "returning-onyxia",
+      "persona": "returning-2006",
+      "goal": "where does onyxia live, and who drops the head of onyxia",
+      "steps": [
+        {
+          "n": 1,
+          "kind": "site",
+          "path": "/",
+          "status": 200
+        },
+        {
+          "n": 2,
+          "kind": "site",
+          "path": "/suggest?q=onyxia",
+          "status": 200
+        },
+        {
+          "n": 3,
+          "kind": "site",
+          "path": "/npc/10184",
+          "status": 200
+        }
+      ],
+      "answer_path": 3,
+      "link_probes": 25,
+      "findings": [
+        {
+          "finding": "dead-end",
+          "subject": "suggest-reader-absent:/npc/10184"
+        },
+        {
+          "finding": "wrong-genre",
+          "subject": "returning-onyxia missed 1 done-condition(s)"
+        }
+      ],
+      "clean": false
+    },
+    {
+      "task": "returning-thunderfury",
+      "persona": "returning-2006",
+      "goal": "where does thunderfury actually drop, and what do I have to be doing to get it?",
+      "steps": [
+        {
+          "n": 1,
+          "kind": "site",
+          "path": "/",
+          "status": 200
+        },
+        {
+          "n": 2,
+          "kind": "site",
+          "path": "/suggest?q=thunderfury",
+          "status": 200
+        },
+        {
+          "n": 3,
+          "kind": "site",
+          "path": "/item/19019",
+          "status": 200
+        },
+        {
+          "n": 4,
+          "kind": "site",
+          "path": "/quest/7787",
+          "status": 200
+        }
+      ],
+      "answer_path": 4,
+      "link_probes": 3,
+      "findings": [
+        {
+          "finding": "answer-contradicts-source",
+          "subject": "item/19019 same-model count"
+        },
+        {
+          "finding": "dead-end",
+          "subject": "suggest-reader-absent:/item/19019"
+        },
+        {
+          "finding": "dead-end",
+          "subject": "suggest-reader-absent:/quest/7787"
+        }
+      ],
+      "clean": false
+    }
+  ]
+}
