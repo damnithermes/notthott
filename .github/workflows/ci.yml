@@ -596,6 +596,20 @@ jobs:
           python testing/design_gate.py --self-test
           python testing/design_gate.py
 
+      # No browser. The cascade decides a colour before the page exists, and
+      # `getComputedStyle` reports the unvisited colour on purpose, so a visited
+      # suggestion could be purple on every render audit and every screenshot.
+      # This gate resolves specificity instead: component colours must win in
+      # both states, a :visited rule may not repaint a component, and a colour
+      # literal must be a token value or a counted, declared exemption. Its
+      # self-test reverts the suggest opt-out (which must fail naming
+      # .suggest__row), writes a purple opt-in, plants an undeclared literal, and
+      # moves the base rule into the wrong sheet.
+      - name: "Cascade: visited colour leaks and undeclared literals"
+        run: |
+          python testing/style_gate.py --self-test
+          python testing/style_gate.py
+
       # Demand, not opinion: 62 real player questions, each with its source and
       # the path an answer has to travel. Integrity and path classification are
       # enforced here; the tier-1 retrieval score needs the gitignored read
