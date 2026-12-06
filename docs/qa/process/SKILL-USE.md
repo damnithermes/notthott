@@ -66,6 +66,8 @@ a reviewer's suspicion.
 | "the header has provenance" | the header JSON carries a non-empty `source` and an age (`generated_at` or `content_checked_at`) | `{"header": {}}` → `deterministic-header-no-source` / `-no-age` |
 | "we attacked it" | all four fields are present and non-placeholder, then `agy` rules on whether the command, the observed output and the forced change are real | "Attack: tested it, worked" → `adversarial-attack-output-empty` or an `agy` FALSE |
 | "not applicable" | a reason of at least 12 characters, and no capability path in the diff — or an `agy` TRUE when the diff disagrees | `not-applicable — n/a` → `not-applicable-without-reason`; a claim over `testing/foo.py` → `not-applicable-refuted` |
+| "the block is complete" | a blank line ends a block, so a field after a gap is stranded and the gate scans forward for the block's own field names | a blank line inside a proof block → `block-truncated`, naming the stranded fields, beside the `deterministic-missing-*` it causes |
+| "the proof exercises the script it names" | the `Script:` path is a path the diff touches, and every command in the block names it | a command running `testing/other.py` → `evidence-mismatched-script`, naming both scripts; a proof for a file the diff does not touch → the same code |
 | "the cache works" | the same unchanged bundle re-checked returns the same verdicts with `calls: 0` | a cache keyed by the run clock → the zero-call canary goes red |
 | "agy checked it" | one batched call per card; unreachable, throttled, empty, malformed or missing-item answers are `adjudicator-unavailable` | swallowing the error or mapping it to a pass → the unreachable canaries go red |
 
@@ -78,7 +80,10 @@ is not a gate, test, fixture or process tool (the exclusion is a written list,
 1. A `Skill-use: deterministic-answers` block whose `Script:` is that path. No
    block → `missing-deterministic-proof`.
 2. Every command in the block names that script and exits 0, within
-   `--timeout` (default 120 s). A timeout or non-zero exit is named by field.
+   `--timeout` (default 120 s). A timeout or non-zero exit is named by field. A
+   command that runs another script, or a `Script:` the diff does not touch, is
+   `evidence-mismatched-script` — and a block with no `Script:` line at all is
+   `deterministic-missing-script`, never a claim about a file nobody named.
 3. `--self-test` output matches an assertion count (`38/38 checks passed`,
    `9 planted defects, all named`) — a silent pass is no assertion.
 4. `--replay` names a fixture that parses and carries a `source`; the block's
@@ -96,6 +101,14 @@ UNDECIDED ruling blocks.
 `not-applicable` is mechanically valid only when the diff holds no capability
 path. When it holds one, the claim and the diff disagree, and that disagreement
 is exactly the adjudicator's remit: one item, one ruling.
+
+`testing/pr_preflight.py` runs this same assessment on an intended pull-request
+body before the branch is pushed, by calling `process_watchdog.assess` rather
+than restating its rules, and exits with the same codes. `--self-test` substitutes
+that function and requires the substitution to be called, so a re-implementation
+turns red instead of drifting. `testing/agy_packet.py` can draft an adversarial
+block for the packet under review; the draft is appended and assessed like any
+other claim, and an author that cannot answer is `adjudicator-unavailable`.
 
 ## `agy`: one batch, no second call, and a named single point of failure
 

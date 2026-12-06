@@ -473,6 +473,35 @@ the call shape and remit are `docs/decisions/agy-as-adjudicator.md`.
 mode, 130 KB wall, cache keyed by `sha256(canonical request)`, and a refusal
 (`unavailable`) for every shape that is not a complete verdict.
 
+Two block-shape faults are refused by shape rather than by symptom, because both
+cost a CI cycle each on 2026-12-05 and the message named the symptom:
+`block-truncated` (a blank line inside a block, so the fields after it read as
+absent) and `evidence-mismatched-script` (the `Script:` a block names is not the
+script its command runs, or is not a path the diff touches). Both live in the
+gate, so every consumer gets them.
+
+# Preflight: the body before the pull request
+
+`testing/pr_preflight.py` runs the gate's own assessment on an intended
+pull-request body, so a body that would be refused in CI is refused at the
+workstation in seconds. It calls `process_watchdog.assess` rather than
+re-implementing it, and prints the same finding names.
+
+```bash
+python3 testing/pr_preflight.py --body-file pr.md
+python3 testing/pr_preflight.py --body-file pr.md --attack   # agy drafts, then it is checked
+python3 testing/pr_preflight.py --self-test
+python3 testing/pr_preflight.py --replay testing/fixtures/pr-preflight/cases.json
+python3 testing/pr_preflight.py --check-bindings
+```
+
+`--attack` asks `testing/agy_packet.py` for a drafted adversarial block (a packet
+written to disk before a bounded call) and appends it to the body before
+assessing. `agy` drafts and the preflight checks the draft; CI's adjudicator
+still rules on the body that is pushed. The four valid block shapes, the six
+recorded faults and the two shape refusals are `docs/qa/PREFLIGHT.md`.
+
+
 # The cascade, checked without a browser
 
 `testing/style_gate.py` reads the four authored sheets and the markup sources

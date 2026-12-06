@@ -40,6 +40,18 @@ What the proof has to contain is fixed, not interpreted:
 
     Skill-use: not-applicable — docs-only: two paragraphs in docs/qa, no script
 
+A field's value is its line and any continuation lines directly after it
+(indented text or a fenced block), so an attack's observed output can be
+quoted verbatim. A blank line ends a block, and the two shape faults that cost
+the most are refused **by name** rather than by symptom:
+
+    block-truncated             a blank line inside a block, so the fields after
+                                it are present in the body and read as absent.
+                                The finding names the stranded fields.
+    evidence-mismatched-script  the `Script:` a block names is not the script its
+                                command runs, or is not a path the diff touches.
+                                The finding names both scripts.
+
 The watchdog **runs** the declared commands, so a proof is a measurement, not a
 claim: `--self-test` must exit 0 and print an assertion count or a planted-defect
 line; `--replay` must pass against a fixture whose own `source` names where the
@@ -135,6 +147,11 @@ SKILL_NA = re.compile(r"^\s*skill-use:\s*not-applicable\s*[—:-]+\s*(.+?)\s*$",
 PLAN_LINE = re.compile(r"^\s*(?:\*\*)?plan(?:\*\*)?\s*:\s*(\S.*)$", re.I)
 FIELD = re.compile(r"^\s*([A-Za-z][A-Za-z -]{1,30}):\s*(.*)$")
 HEADING = re.compile(r"^\s*#{1,6}\s")
+# The fields each block carries, in the order the contract prints them. One
+# table names both what is required and what a blank line strands, so the two
+# readings cannot drift apart.
+DET_FIELDS = ("script", "self-test", "replay", "fixture source", "bindings", "header")
+ADV_FIELDS = ("attack", "attack command", "attack output", "forced change")
 # "38/38 checks passed", "9 planted defects, all named", "12 assertions". A
 # self-test that prints "ok" only has asserted nothing this gate can see.
 ASSERTION = re.compile(
@@ -144,6 +161,8 @@ ASSERTION = re.compile(
 PLACEHOLDER = re.compile(r"(?i)^(?:n/?a|none|tbd|todo|\.\.\.|<[^>]*>)$")
 DET_APPLY = re.compile(r"--(?:self-test|replay|check-bindings)\b")
 SCRIPT_PATH = re.compile(r"(?i)(?:testing|wow-[a-z]+/router/scripts)/[A-Za-z0-9_./-]+\.py")
+# An interpreter token: `python`, `python3`, `python3.12`, or a path to one.
+PYTHON = re.compile(r"(?i)^(?:.*/)?python(?:3(?:\.\d+)?)?$")
 
 PROOF_RULE = """The repository requires proof that a skill was applied, not loaded.
 For every capability script a change touches:
@@ -249,10 +268,13 @@ def parse_body(body: str) -> dict:
 
     A field's value is its line and any continuation lines directly after it
     (indented text or a fenced block), so an attack's observed output can be
-    quoted verbatim. A blank line ends a block.
+    quoted verbatim. A blank line ends a block. A block whose blank line is
+    followed by more of its own field names is recorded in `truncated`: the
+    reader stops at the header, and the fields after the gap would otherwise be
+    reported as absent when they are present.
     """
     parsed = {"deterministic": [], "adversarial": [], "not_applicable": None,
-              "plan": ""}
+              "plan": "", "truncated": []}
     lines = (body or "").splitlines()
     index = 0
     while index < len(lines):
@@ -267,10 +289,44 @@ def parse_body(body: str) -> dict:
                 else "adversarial" if SKILL_ADV.match(line) else None)
         if kind:
             block, index = _read_block(lines, index + 1)
+            stranded = _stranded_fields(lines, index, kind)
+            if stranded:
+                parsed["truncated"].append({"kind": kind, "fields": stranded})
             parsed[kind].append(block)
             continue
         index += 1
     return parsed
+
+
+def _stranded_fields(lines: list[str], index: int, kind: str) -> list[str]:
+    """Field names that follow the blank line which ended a block.
+
+    Read-only lookahead. A blank line starts the scan; the first line that is
+    neither blank nor one of this block's own field names ends it, so prose, a
+    fence, a heading or the next `Skill-use:` block is never claimed as a
+    continuation.
+    """
+    expected = DET_FIELDS if kind == "deterministic" else ADV_FIELDS
+    found: list[str] = []
+    cursor = index
+    while cursor < len(lines):
+        line = lines[cursor]
+        if not line.strip():
+            cursor += 1
+            continue
+        if (SKILL_DET.match(line) or SKILL_ADV.match(line) or SKILL_NA.match(line)
+                or HEADING.match(line) or PLAN_LINE.match(line)):
+            break
+        field = FIELD.match(line)
+        if field and not line[:1].isspace():
+            name = field.group(1).strip().lower()
+            if name not in expected:
+                break
+            found.append(name)
+            cursor += 1
+            continue
+        break
+    return found
 
 
 def _read_block(lines: list[str], index: int) -> tuple[dict, int]:
@@ -339,6 +395,31 @@ def _flag_value(command: str, flag: str) -> str:
     return ""
 
 
+def executed_scripts(command: str) -> list[str]:
+    """The script paths a command actually runs, one hop after an interpreter.
+
+    `shlex.split(..., comments=True)` drops a trailing `# ...`, and that is the
+    whole difference between a proof and a comment: an authored attack on
+    2026-12-05 ran `testing/other.py` while naming `testing/demo.py` in a shell
+    comment, and a substring check called the command a match. The check is
+    therefore the script after `python3`, not the text of the line.
+    """
+    try:
+        tokens = shlex.split(command, comments=True)
+    except ValueError:
+        return []
+    found: list[str] = []
+    for index, token in enumerate(tokens):
+        if not PYTHON.match(token):
+            continue
+        for follow in tokens[index + 1:]:
+            if follow.startswith("-"):
+                continue
+            found.append(follow)
+            break
+    return found
+
+
 def check_deterministic(block: dict, root: Path, run=run_command,
                         timeout: int = DEFAULT_TIMEOUT) -> tuple[list, dict]:
     findings: list[dict] = []
@@ -356,10 +437,19 @@ def check_deterministic(block: dict, root: Path, run=run_command,
             findings.append(finding(f"deterministic-missing-{key}",
                                     f"no {key.title()}: line", script))
             continue
-        if script and script not in command:
-            findings.append(finding(f"deterministic-{key}-other-script",
-                                    f"the command does not name {script}: {command}",
-                                    script))
+        if script:
+            ran = executed_scripts(command)
+            wrong = [path for path in dict.fromkeys(ran) if path != script]
+            if wrong:
+                findings.append(finding(
+                    "evidence-mismatched-script",
+                    f"`{key}` runs {', '.join(wrong)}, but the block "
+                    f"names Script: {script}", script))
+            elif not ran and script not in command:
+                findings.append(finding(
+                    "evidence-mismatched-script",
+                    f"`{key}` runs no script this gate can see and does "
+                    f"not name {script}: {command.strip()[:120]}", script))
         result = run(command, root, timeout)
         outputs[key] = result
         if result["timed_out"]:
@@ -413,14 +503,20 @@ def check_deterministic(block: dict, root: Path, run=run_command,
                                 "the Bindings: command does not call --check-bindings",
                                 script))
     source_text = ""
+    source_readable = False
     if script and (Path(root) / script).is_file():
         try:
             source_text = (Path(root) / script).read_text(encoding="utf-8",
                                                           errors="replace")
+            source_readable = True
         except OSError:
             source_text = ""
-    if (block.get("bindings") or "").strip() and not re.search(
-            r"(?<![\w])BINDINGS\s*=", source_text):
+    # Only a readable script can be asked whether it declares BINDINGS. Without
+    # a `Script:` line the source is empty, and claiming "no BINDINGS" for a
+    # file nobody named is the symptom-instead-of-shape message this gate is
+    # removing (it fired beside deterministic-missing-script on 2026-12-05).
+    if ((block.get("bindings") or "").strip() and source_readable
+            and not re.search(r"(?<![\w])BINDINGS\s*=", source_text)):
         findings.append(finding("deterministic-no-bindings",
                                 f"{script} declares no BINDINGS; the proof cannot "
                                 f"show what its answer is bound to", script))
@@ -548,6 +644,12 @@ def assess(*, scope: str, subject: str, body: str, changed: list[str],
                                    for path in changed))
     caps = capability_paths(changed)
     parsed = parse_body(body)
+    for gap in parsed["truncated"]:
+        findings.append(finding(
+            "block-truncated",
+            f"the {gap['kind']} block's fields continue after a blank line "
+            f"({', '.join(gap['fields'])}); the reader stops at the blank line, "
+            f"so those fields read as absent when the body carries them"))
     items: list[dict] = []
     proofs = {"deterministic": [], "adversarial": []}
     not_applicable = None
@@ -576,7 +678,15 @@ def assess(*, scope: str, subject: str, body: str, changed: list[str],
                                         path))
         for block in parsed["deterministic"]:
             script = (block.get("script") or "").strip()
-            if script not in caps:
+            if script and script not in caps:
+                # The block proves a script this change does not touch. Running
+                # it would prove something about someone else's file; the claim
+                # and the diff disagree, which is the finding.
+                findings.append(finding(
+                    "evidence-mismatched-script",
+                    f"Script: {script or '(none)'} is not a path this change "
+                    f"touches ({', '.join(caps[:6]) or 'no capability path'})",
+                    script))
                 continue
             problems, evidence = check_deterministic(block, root, run, timeout)
             findings.extend(problems)
@@ -1091,6 +1201,70 @@ def self_test(quiet: bool = False) -> int:
                "deterministic-header-no-age", header_age=False)
         mutant("a replay fixture with no source is refused",
                "deterministic-replay-fixture-names-no-source", fixture_source=False)
+
+        # Block shape, refused by name. Both faults were paid for in CI on
+        # 2026-12-05, twice each, and the message named a symptom.
+        gap = deterministic_block().replace(
+            "Self-test: python3 testing/demo.py --self-test\n",
+            "\nSelf-test: python3 testing/demo.py --self-test\n")
+        doc = _assess_fixture(gap, ["testing/demo.py"], tree["root"], FakeAdjudicator())
+        truncated = [row for row in doc["findings"] if row["code"] == "block-truncated"]
+        check("a blank line inside a proof block is refused as block-truncated",
+              doc["verdict"] == "blocked" and bool(truncated),
+              json.dumps(codes(doc["findings"])))
+        check("the truncation names the field stranded after the gap",
+              bool(truncated) and "self-test" in truncated[0]["detail"],
+              truncated[0]["detail"] if truncated else "")
+        check("an intact block is not refused as block-truncated",
+              "block-truncated" not in codes(_assess_fixture(
+                  deterministic_block(), ["testing/demo.py"], tree["root"],
+                  FakeAdjudicator())["findings"]))
+
+        wrong = deterministic_block().replace(
+            "Self-test: python3 testing/demo.py --self-test",
+            "Self-test: python3 testing/other.py --self-test")
+        mismatched = [row for row in _assess_fixture(
+            wrong, ["testing/demo.py", "testing/other.py"], tree["root"],
+            FakeAdjudicator())["findings"] if row["code"] == "evidence-mismatched-script"]
+        check("a proof running another script is evidence-mismatched-script",
+              bool(mismatched),
+              json.dumps(codes(_assess_fixture(
+                  wrong, ["testing/demo.py", "testing/other.py"], tree["root"],
+                  FakeAdjudicator())["findings"])))
+        check("the mismatch names the script run and the script claimed",
+              bool(mismatched) and "testing/other.py" in mismatched[0]["detail"]
+              and "testing/demo.py" in mismatched[0]["detail"],
+              mismatched[0]["detail"] if mismatched else "")
+        doc = _assess_fixture(deterministic_block(), ["testing/other.py"],
+                              tree["root"], FakeAdjudicator())
+        check("a proof for a script the diff does not touch is "
+              "evidence-mismatched-script",
+              "evidence-mismatched-script" in codes(doc["findings"]))
+        check("a proof that names its own script is not evidence-mismatched",
+              "evidence-mismatched-script" not in codes(_assess_fixture(
+                  deterministic_block() + "\n" + ADVERSARIAL_BLOCK,
+                  ["testing/demo.py"], tree["root"], FakeAdjudicator())["findings"]))
+
+        # The authored attack (agy, 2026-12-05): name the script in a shell
+        # comment and run another one. A substring check calls that a match, so
+        # the command is tokenized and the script after the interpreter is what
+        # counts.
+        commented = deterministic_block().replace(
+            "Self-test: python3 testing/demo.py --self-test",
+            "Self-test: python3 testing/other.py --self-test # testing/demo.py")
+        doc = _assess_fixture(commented, ["testing/demo.py", "testing/other.py"],
+                              tree["root"], FakeAdjudicator())
+        check("the named script in a shell comment is not a match",
+              "evidence-mismatched-script" in codes(doc["findings"]),
+              json.dumps(codes(doc["findings"])))
+        check("executed_scripts reads the script after the interpreter",
+              executed_scripts("python3 testing/demo.py --self-test # testing/other.py")
+              == ["testing/demo.py"]
+              and executed_scripts("cd testing && python3 demo.py") == ["demo.py"]
+              and executed_scripts("pytest testing/demo.py") == [],
+              json.dumps([executed_scripts("python3 testing/demo.py --x # testing/other.py"),
+                          executed_scripts("cd testing && python3 demo.py"),
+                          executed_scripts("pytest testing/demo.py")]))
 
         no_self = deterministic_block().replace(
             "Self-test: python3 testing/demo.py --self-test", "Self-test: ")
