@@ -739,12 +739,38 @@ def as_document(rows: list[dict], head: dict, problems: list[str] | None = None)
 # --- the live read ----------------------------------------------------------
 
 def board_path(given: str | None) -> Path:
+    """The board database to read, resolved the way the sibling tools do.
+
+    `~/.hermes/kanban.db` is the pre-boards layout and holds a frozen copy (19
+    cards from Dec 5 where the notthott board had 59 on Dec 6), so a default
+    that lands there answers "this PR's card is not live" for every card and
+    lets the tool close a wanted PR. `$HERMES_KANBAN_DB` still names a file,
+    `$HERMES_KANBAN_BOARD` names a board under `$HERMES_KANBAN_HOME`, and the
+    default is the notthott board. The read itself prints the path and count.
+    """
     if given:
         return Path(given)
     env = os.environ.get("HERMES_KANBAN_DB")
     if env:
         return Path(env)
-    return Path.home() / ".hermes" / "kanban.db"
+    home = Path(os.environ.get("HERMES_KANBAN_HOME")
+                or Path.home() / ".hermes").expanduser()
+    boards = home / "kanban" / "boards"
+    named = (os.environ.get("HERMES_KANBAN_BOARD") or "").strip()
+    if named:
+        return boards / named / "kanban.db"
+    live = boards / "notthott" / "kanban.db"
+    if live.is_file():
+        return live
+    default = boards / "default" / "kanban.db"
+    if default.is_file():
+        return default
+    return home / "kanban.db"
+
+
+def board_line(note: str) -> str:
+    """The line every run prints, so a wrong board is visible rather than silent."""
+    return f"pr_triage: board {note}"
 
 
 def board_cards(db: Path) -> tuple[list[dict], str]:
@@ -779,8 +805,29 @@ def changed(path: Path) -> bool:
     return bool((out.stdout or "").strip())
 
 
-def classify_worktree(repo: Path, item: dict, main: str) -> tuple[str, int, str, bool]:
-    """(class, commits not on the remote, remote name, pushed) for one tree.
+def sweep_interface(sweep, name: str):
+    """One callable from `worktree_sweep`, or None when this copy lacks it.
+
+    The sweep is a sibling tool with its own interface. pr_triage called
+    `net_change()`, which it has never exposed, and a live run died with
+    `AttributeError`. Names are read from the module that owns them; a missing
+    one is a reported fact, never a raised traceback.
+    """
+    fn = getattr(sweep, name, None)
+    return fn if callable(fn) else None
+
+
+def sweep_missing(sweep, *names: str) -> str:
+    absent = [name for name in names if sweep_interface(sweep, name) is None]
+    if not absent:
+        return ""
+    return (f"worktree_sweep exposes no {', '.join(name + '()' for name in absent)};"
+            f" the sweep could not be read")
+
+
+def classify_worktree(repo: Path, item: dict, main: str,
+                      sweep=None) -> tuple[str, int, str, bool, str]:
+    """(class, commits not on the remote, remote name, pushed, detail) for one tree.
 
     The question is narrow on purpose: *is there work here that origin does not
     have?* So the comparison is against the branch's own remote ref, not against
@@ -791,52 +838,70 @@ def classify_worktree(repo: Path, item: dict, main: str) -> tuple[str, int, str,
     `worktree_sweep.classify` is written for removal: it tests dirt first (a
     removal would take ignored files with it) and it short-circuits a tree whose
     card is live. Both are wrong here — the second one hid a blocked card's tree
-    — but its primitives for the content question (net change from the merge
-    base, patches still upstream, a revert on the same files) are the ones that
-    answer "is this already on main", so they are called, not re-derived.
+    — but its primitives for the content question (merge base, content landed,
+    patches still upstream, a revert on the same files) are the ones that answer
+    "is this already on main", so they are called, not re-derived.
     """
-    import worktree_sweep as sweep
+    if sweep is None:
+        import worktree_sweep as sweep
     path = Path(item["path"])
     branch = item.get("branch") or ""
     if item.get("detached"):
         reachable = git(path, "merge-base", "--is-ancestor", "HEAD",
                         main).returncode == 0
-        return ("detached-reachable" if reachable else "detached-lost"), 0, "", False
+        return (("detached-reachable" if reachable else "detached-lost"), 0, "",
+                False, "")
     if not branch:
-        return "no-branch", 0, "", False
+        return "no-branch", 0, "", False, ""
     remote = f"origin/{branch}"
     if git(path, "rev-parse", "--verify", "-q",
            f"refs/remotes/{remote}").returncode == 0:
         count = git(path, "rev-list", "--count", f"{remote}..HEAD")
         ahead = int(count.stdout.strip() or 0) if count.returncode == 0 else 0
-        return ("unpushed-commits" if ahead else "pushed"), ahead, remote, True
+        return (("unpushed-commits" if ahead else "pushed"), ahead, remote, True, "")
     if git(path, "merge-base", main, "HEAD").returncode != 0:
         # Cut before the public root commit: there is no merge base, so no diff
         # against main means anything. The archive holds that history; the
         # sweep keeps the tree. Naming it as unpushed work would be a guess.
-        return "unrelated-history", 0, "", False
-    if not sweep.net_change(path, main):
-        return "merged", 0, "", False
-    ahead = sweep.patches_not_upstream(path, main)
-    if sweep.reverted_upstream(path, main):
-        return "suspect-reverted", ahead, main, False
-    return "unmerged", ahead, main, False
+        return "unrelated-history", 0, "", False, ""
+    why = sweep_missing(sweep, "merge_base", "content_landed",
+                        "patches_not_upstream", "reverted_upstream")
+    if why:
+        return "sweep-unavailable", 0, "", False, why
+    try:
+        base = sweep.merge_base(path, main)
+        if not base:
+            return "unrelated-history", 0, "", False, ""
+        if sweep.content_landed(path, main, base):
+            return "merged", 0, "", False, ""
+        ahead = sweep.patches_not_upstream(path, main)
+        if sweep.reverted_upstream(path, main, base):
+            return "suspect-reverted", ahead, main, False, ""
+        return "unmerged", ahead, main, False, ""
+    except (AttributeError, TypeError) as exc:
+        return ("sweep-unavailable", 0, "", False,
+                f"worktree_sweep changed shape: {type(exc).__name__}: {exc}")
+
 
 
 REPORTED = ("unpushed-commits", "unmerged", "suspect-reverted", "detached-lost")
 
 
-def scan_worktrees(repo: Path, main: str, cards: list[dict]) -> list[dict]:
+def scan_worktrees(repo: Path, main: str, cards: list[dict]) -> tuple[list[dict], list[str]]:
     """Every linked worktree whose path names a card this board knows.
 
     A tree the board has never heard of is `testing/worktree_sweep.py`'s, so it
     is not a line here. A `running` card has a worker in that tree right now;
     its dirt is work in progress, not stranded work, and it is the one state
     this tool deliberately passes over.
+
+    Returns the rows and the sweep problems: a tree whose verdict could not be
+    read (the sweep's interface moved) is named in the second list, so the run
+    reports it and exits 2 instead of raising.
     """
     import worktree_sweep as sweep
     status = {card["id"]: card["status"] for card in cards}
-    out = []
+    out, problems = [], []
     for item in sweep.worktrees(repo):
         path = Path(item["path"])
         card = sweep.owning_card(path)
@@ -844,7 +909,10 @@ def scan_worktrees(repo: Path, main: str, cards: list[dict]) -> list[dict]:
             continue
         if status[card] == "running":
             continue
-        kind, ahead, remote, pushed = classify_worktree(repo, item, main)
+        kind, ahead, remote, pushed, detail = classify_worktree(repo, item, main)
+        if kind == "sweep-unavailable":
+            problems.append(f"{detail} (card {card} at {path})")
+            continue
         dirt = changed(path)
         if kind not in REPORTED and not (dirt and kind != "unrelated-history"):
             continue
@@ -855,7 +923,7 @@ def scan_worktrees(repo: Path, main: str, cards: list[dict]) -> list[dict]:
                     "class": kind if ahead or kind == "detached-lost" else "dirty",
                     "dirty": dirt, "ahead": ahead, "remote": remote,
                     "pushed": pushed})
-    return out
+    return out, problems
 
 
 def live_arguments(args) -> tuple[dict, str]:
@@ -884,9 +952,12 @@ def live_arguments(args) -> tuple[dict, str]:
                              f"{(view.stderr or '').strip()[:160]}")
         prs.append(parse_pr(json.loads(view.stdout or "{}")))
     cards, board_note = board_cards(board_path(args.board_db))
-    worktrees = scan_worktrees(repo, args.main, cards) if args.worktrees else []
+    worktrees, sweep_problems = (scan_worktrees(repo, args.main, cards)
+                                 if args.worktrees else ([], []))
     return ({"prs": prs, "cards": cards, "worktrees": worktrees,
-             "repo": repo, "main": args.main, "fetch": True},
+             "sweep_problems": sweep_problems,
+             "repo": repo, "main": args.main, "fetch": True,
+             "board": board_note},
             f"gh pr view --json; git worktree list; board {board_note}")
 
 
@@ -1223,6 +1294,71 @@ def self_test() -> int:
           any(entry["read"] == "repo" and entry["varies"] is False
               and entry["why"] for entry in results))
 
+    # The board read: the stale pre-boards file at `~/.hermes/kanban.db` holds
+    # 19 frozen cards where the notthott board holds the live ones, so a default
+    # that lands there answers "this card is not live" for every card and lets a
+    # wanted PR be closed. A temp kanban home carries both, and the run's own
+    # line must name the path and the count.
+    import sqlite3
+    board_home = Path(tempfile.mkdtemp(prefix="pr-triage-board-"))
+    live_db = board_home / "kanban" / "boards" / "notthott" / "kanban.db"
+    stale_db = board_home / "kanban.db"
+    for db, count in ((live_db, 3), (stale_db, 99)):
+        db.parent.mkdir(parents=True, exist_ok=True)
+        con = sqlite3.connect(db)
+        con.execute("create table tasks (id text primary key, status text, "
+                    "title text, body text)")
+        con.execute("create table task_comments (task_id text, body text)")
+        con.executemany("insert into tasks values (?, 'ready', ?, '')",
+                        [(f"t_{index:08x}", f"card {index}") for index in range(count)])
+        con.commit()
+        con.close()
+    saved = {key: os.environ.pop(key, None) for key in
+             ("HERMES_KANBAN_DB", "HERMES_KANBAN_BOARD", "HERMES_KANBAN_HOME")}
+    try:
+        os.environ["HERMES_KANBAN_HOME"] = str(board_home)
+        check("board: the default is the notthott board, not the stale root db",
+              board_path(None) == live_db, str(board_path(None)))
+        os.environ["HERMES_KANBAN_BOARD"] = "named"
+        check("board: $HERMES_KANBAN_BOARD names the board it points at",
+              board_path(None) == board_home / "kanban" / "boards" / "named" / "kanban.db",
+              str(board_path(None)))
+        os.environ.pop("HERMES_KANBAN_BOARD")
+        cards, note = board_cards(board_path(None))
+        check("board: the run line prints the path and the card count",
+              board_line(note) == f"pr_triage: board {live_db} (3 live card(s))"
+              and len(cards) == 3, board_line(note))
+    finally:
+        for key, value in saved.items():
+            if value is not None:
+                os.environ[key] = value
+        shutil.rmtree(board_home, ignore_errors=True)
+
+    # The sweep's interface. pr_triage called `net_change()`, which
+    # worktree_sweep has never exposed, and a live run died with AttributeError.
+    # A sweep that lacks a primitive is now a named class with the missing name
+    # in the detail, and nothing is raised.
+    import types
+    stub = types.SimpleNamespace(merge_base=lambda path, main: "0" * 40)
+    kind, _, _, _, detail = classify_worktree(
+        ROOT, {"path": str(ROOT), "branch": "no-such-branch-for-canary"},
+        "origin/main", sweep=stub)
+    check("canary: a sweep without content_landed() is reported by name",
+          kind == "sweep-unavailable" and "content_landed()" in detail,
+          f"{kind}: {detail}")
+    complete = types.SimpleNamespace(**{
+        "merge_base": lambda path, main: "0" * 40,
+        "content_landed": lambda path, main, base: False,
+        "patches_not_upstream": lambda path, main: 2,
+        "reverted_upstream": lambda path, main, base: False})
+    check("sweep: the real interface answers unmerged, not a traceback",
+          classify_worktree(ROOT, {"path": str(ROOT),
+                                   "branch": "no-such-branch-for-canary"},
+                            "origin/main", sweep=complete)[:2] == ("unmerged", 2),
+          str(classify_worktree(ROOT, {"path": str(ROOT),
+                                       "branch": "no-such-branch-for-canary"},
+                                "origin/main", sweep=complete)))
+
     failed = [name for name, ok, _ in checks if not ok]
     for name, ok, detail in checks:
         if not ok:
@@ -1291,10 +1427,13 @@ def main(argv: list[str]) -> int:
         print(json.dumps({"header": declared}, indent=2))
         return 0
     arguments, source = live_arguments(args)
+    # Which database the "is this card live" answer came from, on every run: a
+    # stale board answers no for every card, and silence is how that went unseen.
+    print(board_line(arguments["board"]), file=sys.stderr)
     rows = triage(arguments["prs"], arguments["cards"], arguments["worktrees"],
                   {"repo": arguments["repo"], "main": arguments["main"],
                    "fetch": True, "now": now, "age_hours": args.age_hours})
-    problems = check_writes(rows)
+    problems = check_writes(rows) + list(arguments.get("sweep_problems") or [])
     head = header(source, args.age_hours, now, rows,
                   {"open_prs": len(arguments["prs"]),
                    "worktrees_scanned": len(arguments["worktrees"]),
