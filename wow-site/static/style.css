@@ -752,3 +752,41 @@ form.search { position: relative; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+
+/* The item's own model, beside the card it belongs to. Floated rather than
+   gridded: the card below is a single column, so a float keeps the two side by
+   side without wrapping the page in a layout container. The width and height
+   attributes on the image reserve its box, so nothing on the page moves when
+   the bytes arrive; a phone drops the float and stacks it. */
+.model-render {
+  float: right;
+  width: 256px;
+  margin: 0 0 var(--nt-space-6) var(--nt-space-9);
+  text-align: center;
+}
+
+.model-render img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+
+.model-render figcaption {
+  margin-top: var(--nt-space-3);
+  font-size: var(--nt-type-small);
+  line-height: var(--nt-leading);
+  color: var(--muted);
+}
+
+@media (max-width: 560px) {
+  .model-render {
+    float: none;
+    width: auto;
+    max-width: 256px;
+    margin: 0 auto var(--nt-space-6);
+  }
+}

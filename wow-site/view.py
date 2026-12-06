@@ -1361,6 +1361,33 @@ def _item_provenance(document):
     return "both build stamps are unrecorded"
 
 
+def _model_render_block(render, item):
+    """The client's own model drawn beside the facts, or the sentence that says why not.
+
+    `server.py` put the cache's answer on the document; this maps it and makes no
+    request-time decision. A drawn model carries its build and the page that
+    names its terms — the `client` origin class requires both on the surface, not
+    only in the manifest. An absent one is `absence.py`'s wrapper and its own
+    sentence; the page never draws a broken image or a placeholder silhouette.
+    """
+    if not isinstance(render, dict):
+        return []
+    if render.get("status") == "rendered":
+        name = item.get("name") or "this item"
+        return [{
+            "kind": "figure",
+            "src": render.get("src"),
+            "width": render.get("width"),
+            "height": render.get("height"),
+            "alt": f"{name}, drawn from the game client's own model",
+            "caption": (f"Blizzard's model art, drawn from the "
+                        f"{render.get('build') or 'client'} build. Attribution "
+                        f"and terms: /thanks."),
+            "tier": "client",
+        }]
+    return [{"kind": "notice", "text": absence.sentence_of(render)}]
+
+
 def item_page(document):
     item = document["item"]
     client = document.get("client")
@@ -1381,9 +1408,12 @@ def item_page(document):
             ),
         },
         _search_block(""),
-        _item_card(item, compact=False, icon=_item_icon(client),
-                   availability=_availability(sources)),
     ]
+    # The model sits before the card so the float lands beside it rather than
+    # under it; a screen reader hears the picture, then the facts it illustrates.
+    blocks.extend(_model_render_block(document.get("render"), item))
+    blocks.append(_item_card(item, compact=False, icon=_item_icon(client),
+                             availability=_availability(sources)))
     # The item's own description. `items.description` is populated on 4,875
     # live rows — 232454's "Proof of assisting the Shadowtooth Emissary" is the
     # one that noticed — and the item branch drew none of it while the spell and

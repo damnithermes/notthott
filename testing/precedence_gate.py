@@ -102,6 +102,10 @@ FIELD_OF = {
     "icon": ("item.icon",),
     "icon_file_data_id": ("item.icon",),
     "models": ("item.model",),
+    # The drawn model is the same client fact as the appearance row: the display
+    # id `models` resolves, drawn. A page that shows the picture and a page that
+    # names the appearance share one tier, so one matrix row covers both.
+    "render": ("item.model",),
     "min_damage": ("item.damage",),
     "max_damage": ("item.damage",),
     "chance": ("source.chance",),
