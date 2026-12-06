@@ -19,6 +19,16 @@ second opinion:
     malformed response or a missing item is `AdjudicationUnavailable`. It is
     never a pass and never an empty verdict map that reads as one. The caller
     must block.
+* **A chain, not a single house.** The primary is agy on `gemini-4-neon-high`,
+  exactly as the call shape the record fixes. If it cannot answer, the next
+  target is a different provider — the Nous free model this host is configured
+  for — not another model from agy's house. Every model `agy models` lists is
+  one provider, so swapping models inside agy is not a backup. A target that
+  cannot run is recorded with its reason and the next is tried; if every target
+  refuses, the error is `every-adjudicator-failed` with every reason joined.
+  Unavailable is still a refusal, never a pass. The self-test is the canary:
+  remove the backup target and it goes red, because the fallback it proves is
+  gone.
   * **130 KB is a wall, not a target.** Linux caps one argv element at 131,072
     bytes, and the wrapper passes the prompt as one argument. A prompt over
     `MAX_PROMPT_BYTES` is refused by name. Evidence is never summarised to fit:
@@ -50,6 +60,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 SCHEMA = "agy-verdict/1"
@@ -57,6 +69,14 @@ REQUEST_SCHEMA = "agy-request/1"
 RULE_VERSION = "skill-use/1"
 
 MODEL = "gemini-4-neon-high"
+# The backup is a different provider, not another model from agy's house. Nous is
+# the provider this host is configured for, and the free model it runs. The
+# FREELLMAPI proxy was not implemented: no key is discoverable on the host (it
+# answers "Invalid API key" and no FREELLMAPI_API_KEY exists in the environment),
+# and a target that cannot run is worse than none.
+NOUS_MODEL = "deepseek/deepseek-v4.1-flash-1017"
+NOUS_BASE_URL = "https://inference-api.nousresearch.com/v1"
+NOUS_AUTH = Path.home() / ".hermes" / "auth.json"
 MAX_PROMPT_BYTES = 130_000          # 130 KB of prompt; the kernel's wall is 131,072
 MAX_EVIDENCE_BYTES = 120_000        # leaves room for the template and the rule
 DEFAULT_TIMEOUT = 300               # the adjudicator's own bound, per the record
@@ -76,8 +96,8 @@ BINDINGS = {
         "rule": "the governing rule text; varies with the request",
         "items": "each item's id, question and evidence; varies with the request",
     },
-    "writes": ["schema", "key", "at", "model", "prompt_sha256", "prompt_bytes",
-               "raw_sha256", "verdicts"],
+    "writes": ["schema", "key", "at", "model", "provider", "prompt_sha256",
+               "prompt_bytes", "raw_sha256", "verdicts"],
 }
 
 PROMPT_TEMPLATE = """You are an adjudicator inside a repository gate. The model
@@ -118,6 +138,23 @@ class AdjudicationRefused(Exception):
         super().__init__(f"{code}: {detail}" if detail else code)
         self.code = code
         self.detail = detail
+
+
+class Answer(str):
+    """The ruling text and the provider that produced it.
+
+    A fallback cached under a request the record attributes to agy would otherwise
+    look like agy's ruling. The provider travels with the text so the cache entry
+    and the result say who answered; everything downstream that treats it as a
+    `str` is unchanged.
+    """
+
+    provider: str
+
+    def __new__(cls, text: str, provider: str):
+        obj = super().__new__(cls, text)
+        obj.provider = provider
+        return obj
 
 
 def canonical_bytes(document) -> bytes:
@@ -219,8 +256,30 @@ def parse_verdicts(text: str, ids: list[str]) -> dict:
     return found
 
 
-def default_runner(prompt: str, timeout: int = DEFAULT_TIMEOUT,
-                   model: str = MODEL) -> str:
+class AdjudicatorTarget:
+    """One provider in the chain. `run` is patchable so the self-test can put a
+    target down and prove the next one answers — the canary is the point.
+
+    `primary` marks the first target: it is the only one that receives the
+    request's model, because the backup has its own pinned model and must never
+    be asked for an agy model id.
+    """
+
+    def __init__(self, name: str, provider: str, model: str, run,
+                 primary: bool = False):
+        self.name = name
+        self.provider = provider
+        self.model = model
+        self.run = run
+        self.primary = primary
+
+    def __call__(self, prompt: str, timeout: int = DEFAULT_TIMEOUT,
+                 model: str | None = None) -> str:
+        return self.run(prompt, timeout=timeout, model=model or self.model)
+
+
+def _call_agy(prompt: str, timeout: int = DEFAULT_TIMEOUT,
+              model: str = MODEL) -> str:
     """One prompt, the wrapper, plan mode — the call shape the record fixes."""
     if not DELEGATE.is_file():
         raise AdjudicationUnavailable("no-wrapper", f"{DELEGATE} is missing")
@@ -251,7 +310,7 @@ def default_runner(prompt: str, timeout: int = DEFAULT_TIMEOUT,
         if isinstance(envelope, dict) and envelope.get("ok"):
             response = envelope.get("response")
             if isinstance(response, str) and response.strip():
-                return response
+                return Answer(response, "agy")
             raise AdjudicationUnavailable("empty-response",
                                           "the wrapper returned no response text")
         raise AdjudicationUnavailable("bad-envelope",
@@ -261,6 +320,106 @@ def default_runner(prompt: str, timeout: int = DEFAULT_TIMEOUT,
             os.unlink(prompt_file)
         except OSError:
             pass
+
+
+def _nous_token() -> str | None:
+    """The host's live Nous access token, read at call time.
+
+    It is never refreshed here: Nous refresh tokens are single-use and only
+    Hermes may redeem them, so an expired token is a reason to skip the target,
+    not a licence to spend the agent's own session credentials. The agent
+    refreshes the token on its own calls; when it is stale the target reports
+    401 and the chain refuses rather than pass.
+    """
+    override = os.environ.get("NOUS_ACCESS_TOKEN")
+    if override:
+        return override.strip()
+    try:
+        state = json.loads(NOUS_AUTH.read_text(encoding="utf-8"))
+        token = state["providers"]["nous"]["access_token"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return token if isinstance(token, str) and token.strip() else None
+
+
+def _call_nous(prompt: str, timeout: int = DEFAULT_TIMEOUT,
+               model: str | None = None) -> str:
+    """The backup: a different provider (Nous), the free model this host runs."""
+    token = _nous_token()
+    if not token:
+        raise AdjudicationUnavailable(
+            "no-nous-credentials",
+            f"{NOUS_AUTH} holds no Nous access token; the free target is "
+            f"unavailable and the chain refuses rather than pass")
+    body = json.dumps({
+        "model": model or NOUS_MODEL,
+        "messages": [{"role": "user", "content": prompt}],
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        f"{NOUS_BASE_URL}/chat/completions", data=body, method="POST",
+        headers={"Authorization": f"Bearer {token}",
+                 "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.load(response)
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            detail = exc.read().decode("utf-8", "replace")[:400]
+        except OSError:
+            pass
+        if exc.code == 401:
+            detail = ("the Nous access token was rejected (401); this target does "
+                      "not refresh, and Nous refresh tokens are single-use and "
+                      f"belong to the agent: {detail[:200]}")
+        raise AdjudicationUnavailable("nous-http",
+                                     f"HTTP {exc.code}: {detail}".strip())
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise AdjudicationUnavailable("nous-unreachable", str(exc))
+    try:
+        content = payload["choices"][0]["message"]["content"]
+    except (TypeError, KeyError, IndexError):
+        raise AdjudicationUnavailable(
+            "nous-envelope",
+            f"unexpected response shape: {json.dumps(payload)[:200]}")
+    if not isinstance(content, str) or not content.strip():
+        raise AdjudicationUnavailable("nous-empty-response", "no text came back")
+    return Answer(content, "nous-free")
+
+
+# The order is the chain. The first entry is the call shape the record fixes; the
+# second must stay a different provider — a canary in self_test() fails if it is
+# not, so "swap to another agy model" cannot quietly become the backup.
+ADJUDICATOR_TARGETS: tuple[AdjudicatorTarget, ...] = (
+    AdjudicatorTarget("agy", "agy", MODEL, _call_agy, primary=True),
+    AdjudicatorTarget("nous-free", "nous", NOUS_MODEL, _call_nous),
+)
+
+
+def default_runner(prompt: str, timeout: int = DEFAULT_TIMEOUT,
+                   model: str = MODEL) -> str:
+    """The provider chain, first successful answer wins.
+
+    The primary call is untouched: agy, the wrapper, plan mode, one prompt. A
+    target that cannot run raises its own `AdjudicationUnavailable`; the reason
+    is kept and the next target is tried. If every target refuses, the error is
+    `every-adjudicator-failed` with every reason joined — a refusal, never a pass.
+    """
+    reasons = []
+    for target in ADJUDICATOR_TARGETS:
+        try:
+            # The primary carries the request's model; the backup keeps its own.
+            return target(prompt, timeout=timeout,
+                          model=model if target.primary else None)
+        except AdjudicationUnavailable as exc:
+            reasons.append(f"{target.name} ({target.provider}): "
+                           f"{exc.code}: {exc.detail}")
+        except Exception as exc:                  # a target that crashed is no answer
+            reasons.append(f"{target.name} ({target.provider}): "
+                           f"{type(exc).__name__}: {exc}")
+    raise AdjudicationUnavailable(
+        "every-adjudicator-failed",
+        "no adjudicator answered: " + " | ".join(reasons))
 
 
 def cache_path(cache_dir: Path, key: str) -> Path:
@@ -314,7 +473,8 @@ def adjudicate(request: dict, *, cache_dir: Path | str = DEFAULT_CACHE,
         return {"key": key, "cache": "hit", "calls": 0,
                 "prompt_sha256": cached.get("prompt_sha256"),
                 "prompt_bytes": cached.get("prompt_bytes"),
-                "verdicts": cached["verdicts"], "at": cached.get("at", "")}
+                "verdicts": cached["verdicts"], "at": cached.get("at", ""),
+                "provider": cached.get("provider", "")}
 
     runner = runner or default_runner
     try:
@@ -328,11 +488,13 @@ def adjudicate(request: dict, *, cache_dir: Path | str = DEFAULT_CACHE,
     if not isinstance(text, str) or not text.strip():
         raise AdjudicationUnavailable("empty-response", "no text came back")
     verdicts = parse_verdicts(text, ids)
+    provider = getattr(text, "provider", "") or ""
     entry = {
         "schema": SCHEMA,
         "key": key,
         "at": at or "",
         "model": request.get("model") or MODEL,
+        "provider": provider,
         "rule_version": request.get("rule_version") or RULE_VERSION,
         "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
         "prompt_bytes": len(prompt.encode("utf-8")),
@@ -343,7 +505,8 @@ def adjudicate(request: dict, *, cache_dir: Path | str = DEFAULT_CACHE,
     return {"key": key, "cache": "miss", "calls": 1,
             "prompt_sha256": entry["prompt_sha256"],
             "prompt_bytes": entry["prompt_bytes"],
-            "verdicts": verdicts, "at": entry["at"]}
+            "verdicts": verdicts, "at": entry["at"],
+            "provider": entry["provider"]}
 
 
 # --- offline proof -----------------------------------------------------------
@@ -433,6 +596,72 @@ def self_test(quiet: bool = False) -> int:
         check("an unreachable adjudicator is never a pass", False)
     except AdjudicationUnavailable as exc:
         check("an unreachable adjudicator is never a pass", exc.code == "no-cli")
+
+    # The chain canary. The per-target calls are patched, so these cases spend no
+    # quota and stay deterministic; what they prove is the wiring and the fallback.
+    chain = list(ADJUDICATOR_TARGETS)
+    check("the first target is agy on the pinned model",
+          bool(chain) and chain[0].name == "agy" and chain[0].provider == "agy"
+          and chain[0].model == MODEL,
+          f"chain starts at {[(t.name, t.provider, t.model) for t in chain]}")
+    check("the backup is a different provider, not another agy model",
+          len(chain) >= 2 and chain[-1].provider != "agy"
+          and "gemini" not in chain[-1].model.lower(),
+          f"backup is {chain[-1].name}/{chain[-1].provider}/{chain[-1].model}"
+          if len(chain) >= 2 else "no backup target")
+
+    primary = next((target for target in chain if target.name == "agy"), None)
+    backup = next((target for target in chain if target.name == "nous-free"), None)
+    seen: list[str] = []
+
+    def primary_down(prompt, timeout=DEFAULT_TIMEOUT, model=MODEL):
+        seen.append("agy")
+        raise AdjudicationUnavailable("no-cli", "agy is not installed")
+
+    def backup_up(prompt, timeout=DEFAULT_TIMEOUT, model=MODEL):
+        seen.append("nous-free")
+        return _reply("a", "b")
+
+    saved = [(target, target.run) for target in chain]
+    try:
+        if primary is not None:
+            primary.run = primary_down
+        if backup is not None:
+            backup.run = backup_up
+        answer = default_runner(build_prompt(base), timeout=5)
+        fallback_ok = answer == _reply("a", "b") and seen == ["agy", "nous-free"]
+    except AdjudicationUnavailable:
+        fallback_ok = False
+    finally:
+        for target, run in saved:
+            target.run = run
+    check("the free provider answers when agy is unavailable", fallback_ok,
+          f"seen={seen}")
+
+    seen_all: list[str] = []
+
+    def make_down(name: str):
+        def run(prompt, timeout=DEFAULT_TIMEOUT, model=MODEL):
+            seen_all.append(name)
+            raise AdjudicationUnavailable(f"{name}-down", f"{name} is not installed")
+        return run
+
+    saved_all = [(target, target.run) for target in chain]
+    try:
+        for target in chain:
+            target.run = make_down(target.name)
+        try:
+            default_runner(build_prompt(base), timeout=5)
+            all_down = False
+        except AdjudicationUnavailable as exc:
+            all_down = (exc.code == "every-adjudicator-failed"
+                        and "agy-down" in exc.detail
+                        and "nous-free-down" in exc.detail)
+    finally:
+        for target, run in saved_all:
+            target.run = run
+    check("every target down is a refusal naming every reason", all_down,
+          f"seen={seen_all}")
 
     tried = FakeRunner(_reply("a", "b"))
     try:
