@@ -1071,8 +1071,20 @@ def render(blocks, fragment=False, announce: bool | dict | None = False):
     if aside:
         body += "\n" + aside
     title = _esc(page.get("title") or "Notthott")
+    # The box and the script that fills it are one feature. Every page whose
+    # shell draws the search form needs `/static/suggest.js`, or the input sits
+    # there offering nothing until the visitor submits it — which is what
+    # /item, /quest and /npc did: the script was attached to the search page's
+    # own block and to no other, so the dropdown worked on `/` and was dead
+    # everywhere a visitor actually landed from a search result.
+    wanted = list(page.get("scripts") or ())
+    if any(isinstance(block, dict) and block.get("kind") == "search"
+           for block in rest):
+        if "/static/suggest.js" not in wanted:
+            wanted.append("/static/suggest.js")
     scripts = "".join(f'<script src="{_esc(src)}" defer></script>\n'
-                      for src in page.get("scripts") or ())
+                      for src in wanted)
+
     # The shell. Load order is the skin's rule: the vendored release first, the
     # token layer second, the two sheets that still own the other 22 surfaces
     # last — a later sheet wins a tie, which is why a migrated surface reads the
