@@ -224,6 +224,32 @@ criterion says nothing outside `lab/models/` is modified. A spike that also
 rewrites a CI gate is not a spike, and that gate deserves its own diff and its
 own planted canary. It is filed as a follow-up card rather than done here.
 
+## Pointing it somewhere else
+
+Two environment variables move the data source, and nothing else needs one:
+
+- `NOTTHOTT_CLIENT` — the client install (default `~/notthott/wow-client`);
+- `FORGE` — the exporter binary (default `forge` on `PATH`), which also reads
+  tables and extracts files.
+
+`@wowserhq/format` is resolved from the repo's gitignored `node_modules`, walking
+out to the primary checkout when this file is run from a worktree, so a worker
+needs no exported environment.
+
+**A host with no client cannot run this, and the fallback does not fix that.**
+Resolution needs the tables (`ItemDisplayInfo`, `ModelFileData`,
+`CreatureDisplayInfo`, …), and those are exported from the install too. What
+`fetch()` covers is a *partial* install: when the tables resolve a file the local
+storage does not carry, it requests
+`wago.tools/api/casc/<fdid>?build=<build>` and records
+`"source": "wago.tools"` for that file instead of `"local"`. That path was
+measured rather than assumed — `491268.skin` fetched from wago hashes identically
+to the local extract (`4e96b3c7…`), so the fallback serves the same bytes.
+
+Making this runnable on a client-less host means shipping the five exported
+tables as a pinned, hashed cache — a decision for the backfill card, not this
+spike.
+
 ## What this does not establish
 
 - **Animation, poses and effects are not drawn.** The render is the bind-pose
