@@ -66,6 +66,13 @@ wow-sync/databases/polestar/data/forever/*.json
 # sync rewrites it from the snapshot's own render URL.
 wow-sync/databases/character-renders/
 
+# The loot/vendor diff's keyed export: the measurement `loot_vendor_diff.py`
+# takes against a 616 MB third-party world dump that is not in the tree, written
+# per dump sha256 and rebuilt byte-identically by `--export --check`. The facts
+# a page draws belong to the read model; this is the diff a migration cites, and
+# a checkout without the dump cannot use it.
+wow-sync/databases/server-loot/
+
 # The sync writes a timestamped state snapshot on every run; it is output, not
 # source. Old ones stay tracked only in history; new ones stay out of the tree.
 wow-sync/state/*-*.json

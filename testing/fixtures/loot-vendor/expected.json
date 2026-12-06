@@ -1,0 +1,168 @@
+{
+  "source": "hand-written from testing/fixtures/loot-vendor/world.sql and kb.sql; every count below was derived by reading those rows, none was dumped from the tool",
+  "inputs": {
+    "dump": "world.sql",
+    "kb": "kb.sql"
+  },
+  "limit": 8,
+  "expect": {
+    "tables": {
+      "creature": 2,
+      "creature_loot_template": 5,
+      "reference_loot_template": 4,
+      "npc_vendor": 2
+    },
+    "columns": {
+      "creature_loot_template": [
+        "Entry",
+        "ItemType",
+        "Item",
+        "Chance",
+        "QuestRequired",
+        "LootMode",
+        "GroupId",
+        "MinCount",
+        "MaxCount",
+        "Comment"
+      ]
+    },
+    "creature": {
+      "rows": 2,
+      "ids": 2,
+      "maps": 2
+    },
+    "loot": {
+      "item_rows": 3,
+      "reference_rows": 2,
+      "expanded_rows": 4,
+      "pairs": 7,
+      "items": 7,
+      "npcs": 2,
+      "reference_entries": 2,
+      "reference_rows_in_tables": 4,
+      "missing_reference_entries": [],
+      "reference_chain_entries": [],
+      "other_item_type_rows": 0,
+      "quest_required_rows": 1,
+      "quest_required_pairs": 1
+    },
+    "vendor": {
+      "rows": 2,
+      "pairs": 2,
+      "items": 2,
+      "npcs": 1,
+      "maxcount_rows": 1,
+      "incrtime_rows": 1,
+      "extended_cost_rows": 0
+    },
+    "diff": {
+      "drop": {
+        "kb_pairs": 4,
+        "kb_aggregate_rows": 1,
+        "kb_npcs": 2,
+        "kb_items": 4,
+        "server_pairs": 7,
+        "agree": 4,
+        "kb_only": 0,
+        "server_only": 3,
+        "kb_npcs_in_server": 2,
+        "kb_items_in_server": 4,
+        "server_items_without_kb_row": 3,
+        "kb_npcs_not_in_creature": [],
+        "chance": {
+          "match_row": 3,
+          "derived_group": 1,
+          "derived_group_match": 1,
+          "differ": 0
+        },
+        "quest_required_rows": 1,
+        "quest_required_pairs": 1,
+        "quest_required_in_kb": 0,
+        "count_rows": 2,
+        "comments": {
+          "VMaNGOS 1.12": 8,
+          "quest item of the creature query (drop not seen in the sniffs)": 1
+        },
+        "comment_rows": 9,
+        "examples": [
+          {
+            "npc": 9001,
+            "item": 400,
+            "label": "item 400 / Fixture Wolf",
+            "kb": "no KB row",
+            "server": "pair present (server)",
+            "verdict": "differ"
+          },
+          {
+            "npc": 9002,
+            "item": 200,
+            "label": "Fixture Ore / Fixture Boar",
+            "kb": "no KB row",
+            "server": "pair present (server)",
+            "verdict": "differ"
+          },
+          {
+            "npc": 9002,
+            "item": 204,
+            "label": "Fixture Dust / Fixture Boar",
+            "kb": "no KB row",
+            "server": "pair present (server)",
+            "verdict": "differ"
+          }
+        ],
+        "chance_examples": [
+          {
+            "npc": 9001,
+            "item": 100,
+            "label": "Fixture Cloth / Fixture Wolf",
+            "kb": "80.874 (kb)",
+            "server": "80.8736 (server)",
+            "verdict": "match_row"
+          },
+          {
+            "npc": 9001,
+            "item": 201,
+            "label": "Fixture Hide / Fixture Wolf",
+            "kb": "50.000 (kb)",
+            "server": "50 (server)",
+            "verdict": "match_row"
+          },
+          {
+            "npc": 9002,
+            "item": 203,
+            "label": "Fixture Gem / Fixture Boar",
+            "kb": "50.000 (kb)",
+            "server": "reference 501 group 1: 100 over 2 rows (server)",
+            "verdict": "derived_group"
+          }
+        ],
+        "kb_npcs_missing": 0,
+        "kb_only_npcs": 0,
+        "kb_only_items": 0,
+        "server_only_npcs": 2,
+        "server_only_items": 3
+      },
+      "vendor": {
+        "kb_pairs": 2,
+        "kb_npcs": 1,
+        "kb_items": 2,
+        "server_pairs": 2,
+        "agree": 2,
+        "kb_only": 0,
+        "server_only": 0,
+        "kb_npcs_in_server": 1,
+        "kb_items_in_server": 2,
+        "server_items_without_kb_row": 0,
+        "stock": {
+          "maxcount_rows": 1,
+          "incrtime_rows": 1,
+          "extended_cost_rows": 0
+        },
+        "kb_only_npcs": 0,
+        "kb_only_items": 0,
+        "server_only_npcs": 0,
+        "server_only_items": 0
+      }
+    }
+  }
+}
