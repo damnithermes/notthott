@@ -136,6 +136,11 @@ line that stops a card from paying for work twice. `Evidence` is what the handof
 must contain; a card without it closes on a claim, and a branch is proof the work
 is correct, never proof the work is reachable.
 
+A trailing parenthetical on any `Owns:` or `Data:` entry is an annotation, not
+part of the value — `python3 testing/card_contract.py` strips it (and the
+backticks around a path) before resolving, so `wow-site/view.py (its canaries)`
+owns `wow-site/view.py` and `(absolute, read-only)` never becomes a second path.
+
 A user-visible change writes `changelog.d/<card>-<slug>.md`, one file per card,
 and claims that path in `Owns:`. Two branches adding fragments never conflict,
 which is the point: append-only `CHANGELOG.md` guaranteed one conflict per pair of
