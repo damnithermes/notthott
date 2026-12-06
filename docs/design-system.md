@@ -589,8 +589,11 @@ The instrument is `testing/design_reference.py`. It reads the captures, the
 computed-style probes written when each page was rendered, this tree's tokens
 and §3.1's type table; it decodes the PNGs with the standard library, so it
 needs no build step and no imaging dependency. A capture with no provenance row
-and a capture whose sha256 disagrees with its row are both refused by name;
-`--self-test` plants both and requires each refusal.
+and a capture whose sha256 disagrees with its row are both refused by name, and
+so is a probe sidecar whose hash no longer matches its row — the type, density
+and link numbers are read from those sidecars, so a hash over the pixels alone
+would let a forged number into the report while every capture still checked out.
+`--self-test` plants all three defects and requires each refusal.
 
 ```
 $ python3 testing/design_reference.py

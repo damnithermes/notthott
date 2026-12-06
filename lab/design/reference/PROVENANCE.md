@@ -61,9 +61,12 @@ What each one is for:
 
 ## Probe sidecars and archived stylesheets
 
-`testing/design_reference.py` refuses a capture with no probe. The probes and the
-two archived stylesheets are recorded here so a later edit to any of them is
-visible:
+`testing/design_reference.py` refuses a capture with no probe, and it refuses one
+whose hash is not the hash recorded here: a capture's sha256 covers the pixels,
+so without this table the numbers read out of a probe could be edited while every
+capture still checked out. The probes and the two archived stylesheets are
+therefore hashed, and one probe with no row or a disagreeing row is refused by
+name:
 
 | file | sha256 | what it is |
 |---|---|---|

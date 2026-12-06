@@ -21,8 +21,11 @@ here — no Pillow, no ImageMagick, standard library only.
 
 Provenance is enforced, not described: every capture must carry exactly one row
 in `PROVENANCE.md` whose sha256 equals the file's, and a capture without a row
-or with a wrong hash is refused by name. `--self-test` plants both defects in a
-temporary tree and requires each refusal.
+or with a wrong hash is refused by name. The same holds for the probe sidecars
+that supply type, density and link colour — a probe with no row, or whose hash
+disagrees with its row, is refused by name too, because a capture's hash covers
+the pixels and not the numbers read out of them. `--self-test` plants each
+defect in a temporary tree and requires each refusal.
 
     python3 testing/design_reference.py
     python3 testing/design_reference.py --json
@@ -98,6 +101,7 @@ PROVENANCE_HEADER = (
     "| file | source URL | captured at (ISO) | wayback snapshot id | sha256 | archivist |",
     "|---|---|---|---|---|---|",
 )
+SIDECAR_HEADER = ("| file | sha256 | what it is |", "|---|---|---|")
 TABLE_EDGE_PX = 2  # Thottbot's table.report paints a 2px two-tone bevel; ours paints none
 
 
@@ -188,6 +192,68 @@ def check_provenance(root: Path, rows: list[dict], captures: list[Path]) -> dict
 
 def probe_path(root: Path, capture: Path) -> Path:
     return root / CAPTURE_DIR / "probes" / (capture.stem + ".json")
+
+
+def parse_sidecars(text: str) -> list[dict]:
+    """The rows of the probe/sha256 table, validated. Raises on a bad shape."""
+    lines = text.splitlines()
+    try:
+        start = lines.index(SIDECAR_HEADER[0])
+    except ValueError:
+        raise Refusal(
+            "sidecar-header: PROVENANCE.md has no file/sha256 table for the "
+            "probes — the numbers would travel with no hash at all") from None
+    rows: list[dict] = []
+    for line in lines[start + 1:]:
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            break
+        if stripped == SIDECAR_HEADER[1]:
+            continue
+        cells = [c.strip() for c in stripped.strip("|").split("|")]
+        if len(cells) != 3:
+            raise Refusal(
+                f"sidecar-row: {stripped[:60]!r} has {len(cells)} cells, needs 3 "
+                "(file, sha256, what it is)")
+        name, digest = cells[0].strip("`"), cells[1]
+        if not name.startswith("probes/") or "/" in name[len("probes/"):]:
+            raise Refusal(f"sidecar-file: {name!r} is not a probes/<file> path")
+        if not SHA.match(digest):
+            raise Refusal(f"sidecar-sha256: {name} carries {digest!r}, not a sha256")
+        rows.append({"file": name, "sha256": digest})
+    return rows
+
+
+def check_sidecars(root: Path, text: str) -> dict:
+    """One row per probe, every hash matching, nothing extra.
+
+    A capture's sha256 covers the pixels and nothing else. Type, density and link
+    colour are read from the probe sidecars, so a probe with no enforced hash lets
+    a forged number into the report while every capture still checks out. This is
+    the check that closes that: the same table, enforced rather than described.
+    """
+    by_file = {}
+    for row in parse_sidecars(text):
+        if row["file"] in by_file:
+            raise Refusal(f"sidecar-duplicate: {row['file']} has two rows; one probe, one row")
+        by_file[row["file"]] = row
+    directory = root / CAPTURE_DIR / "probes"
+    present = {f"probes/{p.name}" for p in directory.iterdir() if p.is_file()}
+    for name in sorted(present):
+        if name not in by_file:
+            raise Refusal(
+                f"sidecar-less: {name} supplies numbers to the report and has no "
+                "sha256 row in PROVENANCE.md — a measurement nobody dated")
+        actual = sha256_of(directory / Path(name).name)
+        if actual != by_file[name]["sha256"]:
+            raise Refusal(
+                f"sidecar sha256 mismatch: {name} hashes to {actual}, PROVENANCE.md "
+                f"records {by_file[name]['sha256']} — the numbers changed after "
+                "they were recorded")
+    for name in sorted(set(by_file) - present):
+        raise Refusal(
+            f"sidecar-stale: PROVENANCE.md names {name}, which is not in captures/probes/")
+    return by_file
 
 
 def load_probe(root: Path, capture: Path) -> dict:
@@ -424,7 +490,9 @@ def measure(root: Path) -> dict:
     captures = sorted((root / CAPTURE_DIR).glob("*.png"))
     if not captures:
         raise Refusal(f"no captures: {CAPTURE_DIR} holds no .png — nothing to measure")
-    rows = check_provenance(root, parse_provenance(read(root, PROVENANCE)), captures)
+    provenance = read(root, PROVENANCE)
+    rows = check_provenance(root, parse_provenance(provenance), captures)
+    check_sidecars(root, provenance)
     probes = {capture.name: load_probe(root, capture) for capture in captures}
     tokens = parse_tokens(read(root, TOKENS))
     type_table = parse_type_table(read(root, DOC))
@@ -664,7 +732,9 @@ def header_document(root: Path) -> dict:
     captures = sorted((root / CAPTURE_DIR).glob("*.png"))
     if not captures:
         raise Refusal(f"no captures: {CAPTURE_DIR} holds no .png — nothing to measure")
-    rows = check_provenance(root, parse_provenance(read(root, PROVENANCE)), captures)
+    provenance = read(root, PROVENANCE)
+    rows = check_provenance(root, parse_provenance(provenance), captures)
+    sidecars = check_sidecars(root, provenance)
     checked = max(capture_path(root, row["file"]).stat().st_mtime for row in rows.values())
     return {"header": {
         "source": CAPTURE_DIR,
@@ -673,6 +743,7 @@ def header_document(root: Path) -> dict:
         "generated_at": iso_instant(checked),
         "content_checked_at": iso_instant(checked),
         "provenance_rows": len(rows),
+        "sidecar_rows": len(sidecars),
         "bindings": {read["path"]: read["varies"] for read in BINDINGS["reads"]},
         "writes": list(BINDINGS["writes"]),
     }}
@@ -772,7 +843,7 @@ def write_png(path: Path, rows: list[list[tuple[int, int, int]]]) -> None:
 
 
 def self_test(root: Path) -> int:
-    """Two planted defects, each refused by name, on a temporary tree."""
+    """Three planted defects, each refused by name, on a temporary tree."""
     import tempfile
 
     source_rows = parse_provenance(read(root, PROVENANCE))
@@ -781,7 +852,8 @@ def self_test(root: Path) -> int:
     base = ["000000", "000055", "ffdd00", "ffffff"]
     samples = [[hex_to_rgb("#" + base[i % 4]) for i in range(4)] for _ in range(4)]
 
-    def build(tree: Path, *, fabricated: bool = False, tamper: bool = False) -> Path:
+    def build(tree: Path, *, fabricated: bool = False, tamper: bool = False,
+              attack_probe: bool = False) -> Path:
         (tree / CAPTURE_DIR / "probes").mkdir(parents=True)
         for rel in (TOKENS, THEME, STYLE, DOC):
             (tree / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -794,6 +866,9 @@ def self_test(root: Path) -> int:
         if tamper:
             write_png(tree / CAPTURE_DIR / "tampered.png", samples)
             (tree / CAPTURE_DIR / "probes" / "tampered.json").write_bytes(source_probe.read_bytes())
+        if attack_probe:
+            write_png(tree / CAPTURE_DIR / "second.png", samples)
+            (tree / CAPTURE_DIR / "probes" / "second.json").write_bytes(source_probe.read_bytes())
         for sheet in (root / CAPTURE_DIR / "probes").glob("*.css"):
             (tree / CAPTURE_DIR / "probes" / sheet.name).write_bytes(sheet.read_bytes())
         rows = []
@@ -801,8 +876,22 @@ def self_test(root: Path) -> int:
         rows.append(f"| `captures/good.png` | https://example.invalid/good | 2026-12-05T20:00:00-05:00 | 20070615023130 | {good_sha} | self-test |")
         if tamper:
             rows.append(f"| `captures/tampered.png` | https://example.invalid/tampered | 2026-12-05T20:00:00-05:00 | 20070615023130 | {'0' * 64} | self-test |")
-        body = "# Provenance\n\n" + PROVENANCE_HEADER[0] + "\n" + PROVENANCE_HEADER[1] + "\n" + "\n".join(rows) + "\n"
+        if attack_probe:
+            second_sha = sha256_of(tree / CAPTURE_DIR / "second.png")
+            rows.append(f"| `captures/second.png` | https://example.invalid/second | 2026-12-05T20:00:00-05:00 | 20070615023130 | {second_sha} | self-test |")
+        sidecars = [f"| `probes/{path.name}` | {sha256_of(path)} | self-test sidecar |"
+                    for path in sorted((tree / CAPTURE_DIR / "probes").iterdir())]
+        body = "".join((
+            "# Provenance\n\n", PROVENANCE_HEADER[0], "\n", PROVENANCE_HEADER[1], "\n",
+            "\n".join(rows), "\n\n## Probe sidecars\n\n", SIDECAR_HEADER[0], "\n",
+            SIDECAR_HEADER[1], "\n", "\n".join(sidecars), "\n"))
         (tree / PROVENANCE).write_text(body, encoding="utf-8")
+        if attack_probe:
+            # After the table is written, move the number the report reads.
+            attacked = tree / CAPTURE_DIR / "probes" / "second.json"
+            data = json.loads(attacked.read_text(encoding="utf-8"))
+            data["ramp"]["body"]["font_size"] = 22
+            attacked.write_text(json.dumps(data), encoding="utf-8")
         return tree
 
     failures = []
@@ -839,11 +928,21 @@ def self_test(root: Path) -> int:
             else:
                 print("PASS - sha256 mismatch: refused by name (tampered.png)")
 
+        bad_probe = build(tmpdir / "probe-tamper", attack_probe=True)
+        try:
+            measure(bad_probe)
+            failures.append("a probe whose sha256 disagrees with its row was accepted")
+        except Refusal as exc:
+            if "sidecar sha256 mismatch" not in str(exc) or "second.json" not in str(exc):
+                failures.append(f"the tampered probe was refused, but not by name: {exc}")
+            else:
+                print("PASS - probe sha256 mismatch: refused by name (probes/second.json)")
+
     if failures:
         for failure in failures:
             print(f"FAIL - {failure}")
         return 2
-    print("PASS - 3/3 self-test cases; 2 planted defects refused, each by name")
+    print("PASS - 4/4 self-test cases; 3 planted defects refused, each by name")
     return 0
 
 

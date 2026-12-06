@@ -17,10 +17,12 @@
   it needs no imaging dependency. It lives under `testing/` because the proof
   gate recognises capability scripts only there and in a module's
   `router/scripts/`, and an instrument left in `lab/` would never be adjudicated.
-  It refuses a capture with no provenance row and a capture whose sha256
-  disagrees with its row, by name, and `--self-test` plants both defects and
-  requires each refusal. A frozen `expected.json` and `--replay` hold the six
-  summary numbers against future drift. `t_0a556602`.
+  It refuses a capture with no provenance row, a capture whose sha256 disagrees
+  with its row, and a probe sidecar whose hash disagrees with its row — the
+  numbers come from the sidecars, so a hash over the pixels alone would leave
+  them editable. `--self-test` plants all three and requires each refusal. A
+  frozen `expected.json` and `--replay` hold the six summary numbers against
+  future drift. `t_0a556602`.
 
 - **`docs/design-system.md` §3.8** carries the measured report. It states the
   findings the archive contradicted: our body type is three pixels denser than
