@@ -525,7 +525,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots", "absence",
                  "clientdata", "icons", "renders", "comments", "avatars",
-                 "possession", "credits", "receipts", "shape"}
+                 "possession", "credits", "receipts", "miss", "shape"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
