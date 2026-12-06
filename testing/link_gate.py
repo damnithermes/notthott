@@ -353,7 +353,17 @@ def check_links(site, root):
     """Every internal href on every seed page answers a page."""
     failures, targets, seeds = [], {}, []
     for seed in SEEDS:
-        status, _location, body = site.get(seed)
+        try:
+            status, _location, body = site.get(seed)
+        except OSError as drop:
+            # A connection that dies mid-probe is a fact about the probe, not a
+            # crash of the census: the deploy restarts the site on its own
+            # schedule, and http.client.RemoteDisconnected used to take the whole
+            # run down with it (2026-12-05T20:00, census and deploy both at :00).
+            failures.append(Finding(
+                seed, f"{seed} could not be fetched: {type(drop).__name__}: {drop}",
+                klass="probe-unreachable"))
+            continue
         if site.status(seed) != 200:
             failures.append(Finding(
                 seed, f"{seed} answers {status} and does not land on 200",
