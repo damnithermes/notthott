@@ -677,6 +677,19 @@ def read_jobs(now: float, text: str | None,
         if row is None and spec.get("script"):
             row = by_script.get(spec["script"])
             matched_by = "script" if row is not None else ""
+        if row is None and spec.get("name"):
+            # Identity has to survive a wrapper. A job scheduled through a shell
+            # script (`notthott-land.sh`) is still the land job, and reporting it
+            # absent because its script name differs would make the watchdog cry
+            # wolf on a healthy scheduler — which is how a real silence gets
+            # ignored.
+            for candidate in rows:
+                if not isinstance(candidate, dict):
+                    continue
+                if str(candidate.get("name") or "").startswith(spec["name"]):
+                    row = candidate
+                    matched_by = "name"
+                    break
         record = {
             "key": spec["key"],
             "name": spec["name"],
