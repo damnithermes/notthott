@@ -146,7 +146,7 @@ is four things at once, and only one of them is the one that matters:
 | item rows in `models` | 16,875 | 66.8 min | — |
 | distinct item display ids | 8,582 | — | — |
 | item display ids with a model | 3,745 | 14.8 min | 49 MB |
-| **distinct item M2 models** | **954** | **3.8 min** | — |
+| **distinct item model resources** | **954** — 678 with one file, 258 with several, 18 with none | **3.8 min** | — |
 | creature display ids (all carry a model) | 14,210 | 77.4 min | 770 MB |
 | distinct creature M2 models | 1,019 | 5.6 min | — |
 
@@ -168,6 +168,20 @@ Read the table this way:
   hash as the local extract. The fallback source is the same file, not a
   different asset.
 - **Table export is noise**: 14,210 rows out of `CreatureDisplayInfo` in 23.7 ms.
+
+These counts are a tool, not a paragraph: `python3 lab/models/census.py` prints
+them from the same tables and exits 2 with a named gap if one is missing.
+
+One more thing the counts expose. `ModelFileData` holds 121,133 rows over 73,742
+model resources, and 2,756 resources in the whole table own several candidate
+files — up to 39 for one. An item's `ModelResourcesID_0` therefore does not name
+one file; it names a set. `spike.py` does not take the first or the last of that
+set (which is how a render silently draws the wrong object); it fetches the
+candidates in file data id order and keeps the one whose magic is `MD20`/`MD21`,
+recording the whole candidate list in the manifest. Both subjects here are
+one-file resources, so the picker was exercised and not stressed: 258 of the 954
+item models are the multi-file kind, and the backfill card is where they get
+tested at scale.
 
 So the honest total for items plus creatures keyed by display id is about
 **92 minutes of single-core render time and 820 MB**, plus 24 minutes of

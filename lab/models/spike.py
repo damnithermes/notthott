@@ -137,6 +137,34 @@ def by_id(path: Path, key: str = "ID") -> dict:
     return {r[key]: r for r in rows(path)}
 
 
+def candidates_by_resources(path: Path) -> dict:
+    """ModelResourcesID -> every candidate FileDataID carrying that model.
+
+    121,133 rows over 73,742 model resources: most resources own exactly one
+    file, but 2,756 own several (up to 39). Guessing the first or last is how a
+    render silently draws the wrong object, so the caller gets the whole list and
+    `pick_m2` decides by magic bytes.
+    """
+    out: dict[str, list[int]] = {}
+    for row in rows(path):
+        fdid = (row.get("FileDataID") or "").strip()
+        res = (row.get("ModelResourcesID") or "").strip()
+        if fdid and res:
+            out.setdefault(res, []).append(int(fdid))
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def pick_m2(candidates: list[int], raw: Path, provenance: dict) -> tuple[int, Path] | None:
+    """The candidate that is actually an M2, by its own magic (MD20 / MD21)."""
+    for fdid in candidates:
+        path = fetch(fdid, ".m2", raw, provenance)
+        if path is None:
+            continue
+        if path.read_bytes()[:4] in (b"MD20", b"MD21"):
+            return fdid, path
+    return None
+
+
 def fetch(fdid: int, suffix: str, raw: Path, provenance: dict) -> Path | None:
     """One client file: local storage first, wago.tools only when it is absent."""
     target = raw / f"{fdid}{suffix}"
@@ -203,15 +231,16 @@ def resolve(subject: dict, cache: Path) -> dict:
         if mres in ("0", ""):
             return {"gap": "no-model",
                     "detail": f"ItemDisplayInfo.ModelResourcesID_0 = {mres or '0'}"}
-        model = by_id(tables_table("ModelFileData", cache), "ModelResourcesID").get(mres)
-        if model is None:
-            return {"gap": "no-model", "detail": f"ModelFileData has no ModelResourcesID {mres}"}
+        candidates = candidates_by_resources(tables_table("ModelFileData", cache)).get(mres, [])
+        if not candidates:
+            return {"gap": "no-model", "detail": f"ModelFileData holds no file for resource {mres}"}
         tex_by_res = {}
         for row in rows(tables_table("TextureFileData", cache)):
             tex_by_res.setdefault(row.get("MaterialResourcesID", ""), row.get("FileDataID", ""))
         mat = (info.get("ModelMaterialResourcesID_0") or "0").strip()
         return {
-            "model_fdid": int(model["FileDataID"]),
+            "model_fdid": candidates[0],
+            "model_candidates": candidates,
             "filled_texture_fdid": int(tex_by_res[mat]) if tex_by_res.get(mat) else None,
             "model_resources_id": int(mres),
             "material_resources_id": int(mat) if mat not in ("0", "") else 0,
@@ -225,6 +254,7 @@ def resolve(subject: dict, cache: Path) -> dict:
     var = int((disp.get("TextureVariationFileDataID_0") or "0").strip() or 0)
     return {
         "model_fdid": int(model["FileDataID"]),
+        "model_candidates": [int(model["FileDataID"])],
         "filled_texture_fdid": var or None,
         "creature_model_id": int(disp["ModelID"]),
     }
@@ -323,13 +353,21 @@ def main() -> int:
             failures += 1
             continue
         provenance: dict = {}
-        m2 = fetch(resolved["model_fdid"], ".m2", raw, provenance)
-        if m2 is None:
-            print(f"spike: model {resolved['model_fdid']} is not in storage", file=sys.stderr)
+        picked = pick_m2(resolved["model_candidates"], raw, provenance)
+        if picked is None:
+            print(f"spike: none of {resolved['model_candidates']} is an M2 the build carries",
+                  file=sys.stderr)
             failures += 1
             continue
+        m2_fdid, m2 = picked
+        resolved = dict(resolved, model_fdid=m2_fdid)
         skin_fdid, txids = sfid_and_txids(m2)
         skin = fetch(skin_fdid, ".skin", raw, provenance)
+        if skin is None:
+            print(f"spike: M2 {m2_fdid} names SKIN {skin_fdid} and the build does not carry it",
+                  file=sys.stderr)
+            failures += 1
+            continue
         surfaces = {}
         filled = resolved.get("filled_texture_fdid")
         for slot, txid in enumerate(txids):
