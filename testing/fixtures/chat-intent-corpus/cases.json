@@ -168,6 +168,42 @@
       "why": "The question a visitor asks about a creature behind a drop link resolves to the creature's own page."
     },
     {
+      "id": "npc-map-for-id",
+      "q": "map for 5827",
+      "group": "npc_map",
+      "expect": {
+        "status": "matched",
+        "intent": "npc_map",
+        "slots": {
+          "id": 5827
+        }
+      },
+      "why": "The chart is the answer, so the cue names it: a bare id after `map for` would otherwise be read as an item id or a quest id, and the visitor is offered a choice of the wrong two pages."
+    },
+    {
+      "id": "npc-map-where-does-it-stand",
+      "q": "where does npc 5827 stand",
+      "group": "npc_map",
+      "expect": {
+        "status": "matched",
+        "intent": "npc_map",
+        "slots": {
+          "id": 5827
+        }
+      },
+      "why": "The standing question carries the creature cue and the id together, so it reaches the chart without a search hop."
+    },
+    {
+      "id": "npc-map-alone-is-menu",
+      "q": "map",
+      "group": "npc_map",
+      "expect": {
+        "status": "menu",
+        "intent": "menu"
+      },
+      "why": "`map` alone is the interface's own word, not a name: the line names no creature, so the answer is the menu, never an entity guessed from the cue."
+    },
+    {
       "id": "leveling-boundary-33-34",
       "q": "Where do I go at 33/34 to quest?",
       "group": "leveling",

@@ -40,6 +40,7 @@ import dump
 import icons
 import leveling
 import lua
+import map_cache
 import miss
 import model_renders
 import possession
@@ -124,6 +125,11 @@ STALE_DETAIL = re.compile(
 ICON_PATH = re.compile(r"^(\d{1,10})\.png$")
 # A model render is one display id and the WebP suffix, nothing else.
 MODEL_RENDER_PATH = re.compile(r"^(\d{1,10})\.webp$")
+# A chart is one UiMapID and the PNG suffix; a pin document is one creature id
+# and the JSON suffix. The patterns are the whole request: no directory is
+# ever listed, and a name that is not exactly one id is a 404, not a lookup.
+MAP_CHART_PATH = re.compile(r"^(\d{1,10})\.png$")
+MAP_PINS_PATH = re.compile(r"^pins/(\d{1,10})\.json$")
 
 STATIC_TYPES = {
     "style.css": "text/css; charset=utf-8",
@@ -403,6 +409,124 @@ def npc_response(npc_id, read_db, kb_db):
     return _html(HTTPStatus.OK,
                  _render_page("npc-page", document,
                               comment_block=comments.for_npc(document)))
+
+
+def _npc_map_document(read_conn, npc_id):
+    """One creature's map document: the read model's row plus the cached pins.
+
+    The page always has a document while the read model names the creature, so
+    the three absent states are the cache's, drawn by the view: no recorded
+    spawn, spawns only on maps no frame draws, and a host whose chart cache has
+    not been built. `cache` records which of the last two a missing pin
+    document means — a cold host and an unspawned creature are different facts
+    and only the builder's manifest tells them apart.
+    """
+    npc = search.npc(read_conn, npc_id)
+    if npc is None:
+        return None
+    pins = map_cache.pins(npc_id)
+    cache = "present" if map_cache.manifest() is not None else "absent"
+    return {
+        "npc": npc,
+        "pins": pins,
+        "cache": cache,
+        "counts": search.counts(read_conn),
+        "built_at": search.built_at(read_conn),
+    }
+
+
+def npc_map_response(npc_id, read_db, kb_db):
+    """`/npc/{id}/map`: where one creature stands, on this site's own chart.
+
+    The chart is a survey drawn from the pinned world dump's spawn rows —
+    never extracted or traced client map art — and the page says so. An id
+    with no named NPC is the 404 the NPC page draws, because the map page is
+    that creature's, not a search of its own.
+    """
+    if _missing(read_db, kb_db):
+        return unavailable_response("database")
+    with closing(search.connect(read_db)) as read_conn, \
+            closing(search.connect(kb_db)) as kb_conn:
+        document = _npc_map_document(read_conn, npc_id)
+        counts = search.counts(read_conn)
+        built_at = search.built_at(read_conn)
+    if document is None:
+        miss.note("npc", npc_id, read_db, kb_db)
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "NPC", "id": npc_id,
+                                  "counts": counts, "built_at": built_at}),
+        )
+    return _html(HTTPStatus.OK,
+                 _render_page("npc-map-page", document,
+                              comment_block=comments.for_npc(document["npc"])))
+
+
+def map_placeholder(uimap: int) -> bytes:
+    """A named tile for a chart this host does not hold.
+
+    It is a label, not art: the UiMapID it stands in for is written on it, so
+    a visitor sees which zone's chart is missing instead of a broken image.
+    """
+    label = f"UiMap {int(uimap)}"
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" '
+        'viewBox="0 0 256 256" role="img" '
+        f'aria-label="chart not built: {label}">'
+        '<rect x="0.5" y="0.5" width="255" height="255" rx="4" fill="#0b1030" '
+        'stroke="#37479f"/>'
+        '<text x="128" y="122" text-anchor="middle" font-family="sans-serif" '
+        'font-size="20" fill="#8f9bc9">no chart</text>'
+        '<text x="128" y="148" text-anchor="middle" font-family="sans-serif" '
+        f'font-size="16" fill="#5d6ba8">{label}</text>'
+        "</svg>"
+    ).encode("utf-8")
+
+
+def map_chart_response(name):
+    """One cached zone chart, or a named placeholder for one this host lacks.
+
+    Served bytes are checked against the manifest's hash, so a chart that does
+    not match its own record is refused, not served. A chart is immutable the
+    way every other display byte is: it is a new build's new name, never a new
+    byte under an old one, while a placeholder is `no-store` so it upgrades the
+    moment the builder runs.
+    """
+    match = MAP_CHART_PATH.match(name)
+    uimap = int(match.group(1)) if match else 0
+    if uimap <= 0:
+        return _plain(HTTPStatus.NOT_FOUND, "not found\n")
+    data = map_cache.chart(uimap)
+    if data is None:
+        return Response(HTTPStatus.OK, "image/svg+xml", map_placeholder(uimap),
+                        {"Cache-Control": "no-store", "X-Map-Status": "missing"})
+    return Response(HTTPStatus.OK, "image/png", data,
+                    {"Cache-Control": "public, max-age=31536000, immutable",
+                     "X-Map-Status": "served"})
+
+
+def map_pins_response(name):
+    """One creature's cached pin document, the bytes the builder wrote.
+
+    The document is the same one the map page read server-side, served closed
+    for a visitor who wants the positions without the page: an id the dump
+    recorded no spawn for has no document, and a 404 that says so is the
+    honest answer — there is no placeholder JSON, because an empty pins array
+    would read as "stands nowhere" instead of "not recorded".
+    """
+    match = MAP_PINS_PATH.match(name)
+    if not match:
+        return _plain(HTTPStatus.NOT_FOUND, "not found\n")
+    npc = int(match.group(1))
+    document = map_cache.pins(npc)
+    if document is None:
+        return _plain(HTTPStatus.NOT_FOUND, "not found\n")
+    body = json.dumps(document, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":")) + "\n"
+    return Response(HTTPStatus.OK, "application/json; charset=utf-8",
+                    body.encode("utf-8"),
+                    {"Cache-Control": "public, max-age=31536000, immutable",
+                     "X-Map-Status": "served"})
 
 
 # The answer region is a property of the request, not of a document: `/ask?q=what
@@ -1920,11 +2044,30 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
             npc_id = _parse_id(parts[1])
             if npc_id is not None:
                 return npc_response(npc_id, read_db, kb_db)
+        if len(parts) == 3 and parts[2] == "map":
+            npc_id = _parse_id(parts[1])
+            if npc_id is not None:
+                return npc_map_response(npc_id, read_db, kb_db)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "NPC", "id": None,
                                   "counts": {}, "built_at": ""}),
         )
+    if path == "/map" or path == "/map/":
+        # The chart and pin routes name exactly one id each; there is no map
+        # index to list, so the bare path is the page-not-found 404.
+        return _html(
+            HTTPStatus.NOT_FOUND,
+            _render("not-found", {"what": "page", "id": None,
+                                  "counts": {}, "built_at": ""}),
+        )
+    if path.startswith("/map/"):
+        rest = path[len("/map/"):]
+        if MAP_PINS_PATH.fullmatch(rest):
+            return map_pins_response(rest)
+        if MAP_CHART_PATH.fullmatch(rest):
+            return map_chart_response(rest)
+        return _plain(HTTPStatus.NOT_FOUND, "not found\n")
     if path == "/set" or path == "/set/":
         # An item set: the pieces and the thresholds that name its bonuses.
         return _html(

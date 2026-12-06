@@ -466,6 +466,17 @@ jobs:
           # that a surface the matrix says nothing about still refuses.
           python wow-site/receipts.py --self-test
 
+      # The NPC map page: the chart builder replays against a committed fixture
+      # (mini dump plus mini client tables, hand-derived projections), and the
+      # route answers every state — framed, instance-only, unspawned, cold
+      # cache, tampered chart — by name. The self-test plants a deleted
+      # hash check, a reworded absence and a placeholder that lost its
+      # label; each must turn the gate red naming its case.
+      - name: "Map: the survey chart replays and every route state answers"
+        run: |
+          python testing/map_gate.py --self-test
+          python testing/map_gate.py
+
       # Every link a visitor can click. `site_gates.py`'s `link-resolution` case
       # runs the same checks inside the chat suite; this step also runs the
       # gate's own canaries, which is where a crawl that stopped looking shows

@@ -1,8 +1,8 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "c004106484dcd9e964b799e535c33aade1dadb022cb597a9fefa71aba18064b1",
-    "docs/design-system.md": "4db65aa283b8961c7c7099db843368425a8cd6b291dcaa2dcacf3a84db96d9e7"
+    "wow-site/CAPABILITIES.md": "e2789ef54c845b1e292152f593d9e5bf96a96a6fe22f4b3b0555eb29360aed95",
+    "docs/design-system.md": "f060437b02977cdb5f3614b29a2a45b7c033912fb3866518808cac82b0393223"
   },
   "pages": {
     "about-page": {
@@ -22,6 +22,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 1
@@ -42,6 +43,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -62,6 +64,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -101,6 +104,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -141,6 +145,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -161,6 +166,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -182,6 +188,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -203,6 +210,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -222,6 +230,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -247,6 +256,28 @@
       ],
       "entry_points_truncated": 0
     },
+    "npc-map-page": {
+      "schema": "npc-map-page",
+      "capabilities": [
+        "where this NPC stands, on the map"
+      ],
+      "routes": [
+        "/npc/{id}/map"
+      ],
+      "entry_points": [
+        "wow-site/map_render.py",
+        "wow-site/server.py",
+        "wow-site/map_cache.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/map_gate.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
     "npc-page": {
       "schema": "npc-page",
       "capabilities": [
@@ -262,6 +293,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -283,6 +315,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 1
@@ -322,6 +355,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -343,6 +377,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 1
@@ -382,6 +417,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -401,6 +437,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -440,6 +477,7 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
+        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
