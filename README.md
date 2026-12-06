@@ -169,12 +169,15 @@ because a gate that cannot be shown to fail guards nothing.
 - `testing/serve_gate.py` — the process behind the reverse proxy: TCP_NODELAY, a
   listen backlog above five, an item page that does not start an interpreter per
   request, and a log line that names the visitor rather than the proxy.
-- `testing/vendor_gate.py` — every file under `vendor/` is claimed by a manifest
-  entry, hashes to its recorded sha256, and names a version, a licence and an
-  upstream URL. The same gate holds the origin classes: a tracked client-art
-  render, a render cache that stopped being ignored, a `client` row with no build
-  id / file data id / attribution, and an image committed under `wow-site/static/`
-  each fail by name.
+- `testing/vendor_gate.py` — every tracked file under the scope roots recorded
+  in `vendor/MANIFEST.json` (`vendor/` and the addon fork today) is claimed by a
+  manifest entry, hashes to its recorded sha256, and names a version, a licence
+  and an upstream URL; a recorded clone present on disk sits at its pinned `HEAD`
+  commit, and an absent one is a named skip carrying the recorded sha.
+  `vendor/README.md` states what the scope covers. The same gate holds the origin
+  classes: a tracked client-art render, a render cache that stopped being ignored,
+  a `client` row with no build id / file data id / attribution, and an image
+  committed under `wow-site/static/` each fail by name.
 - `testing/addon_release.py` — the addon TOC, its packaging and its attribution.
 
 Gate counts are deliberately not written down here; they move with every canary.
