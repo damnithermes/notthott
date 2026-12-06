@@ -33,6 +33,13 @@ own output beyond the receipt it owns. It alerts on the host's delivery path
 (`hermes send`), which talks to the platform directly and therefore survives a
 dead gateway — the failure it exists to report.
 
+One reading is off-host: a clean assess run that is not a look pings
+`WATCHDOG_DEADMAN_URL` once. The ping is the only part of this design a dead
+host cannot fake — no ping is the alarm — and an unset variable means no ping,
+which is not a failure: the watchdog is complete without it. It is one GET with
+a two-second bound and it never raises, so a wrong URL cannot take down the
+alarm it is meant to feed.
+
 Exit codes: 0 the assessment completed (healthy or not), 1 the watchdog itself
 could not complete, 2 usage or a failed self-test. `--strict` turns findings into
 exit 1 for use as a gate. `--json` prints the same document the human form draws.
@@ -51,6 +58,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 from io import StringIO
@@ -72,7 +80,7 @@ GATEWAY_HEARTBEAT = Path.home() / ".hermes" / "state" / "gateway.heartbeat"
 JOBS_FILE = Path.home() / ".hermes" / "cron" / "jobs.json"
 BASELINE = ROOT / "docs" / "qa" / "autonomy" / "receipts" / "watchdog" / "baseline.json"
 
-# The three jobs besides the torture tick that this host relies on, and the
+# The jobs besides the torture tick that this host relies on, and the
 # cadence each one promises. `jobs.json` is the scheduler's own bookkeeping:
 # `last_run_at` advances after a fired run and `last_status` records how it
 # ended. Identity is the job id; `script` is the fallback because a re-created
@@ -84,6 +92,12 @@ JOB_SPECS = (
      "job_id": "d0dc1935c1c3", "script": "notthott-deploy.sh", "cadence_s": 900},
     {"key": "census", "name": "notthott census",
      "job_id": "765a64c8705c", "script": "notthott_census.py", "cadence_s": 3600},
+    # The merge path. A tick that lands, skips or holds the lock exits 0, so a
+    # clean tick and a quiet tick are the same evidence; 1 is a landing it
+    # could not route and 2 is a gh failure. Identity is the script, the
+    # fallback the module already uses for a re-created job.
+    {"key": "land", "name": "notthott land",
+     "script": "testing/land.py", "cadence_s": 900},
 )
 
 
@@ -118,6 +132,7 @@ FINDING_ORDER = (
     "dead-alert-channel",
     "canary-retired",
     "suspicious-health",
+    "job-failed",
     "job-silent",
 )
 
@@ -128,6 +143,69 @@ JOB_GRACE_SECONDS = 600         # the deploy's 15 min + 10 min of slack
 ALERT_COOLDOWN_SECONDS = 6 * 3600
 HEALTH_FACTOR = 3.0            # "sharply" = 3x the baseline, with a floor
 HEALTH_FLOOR = 0.10            # ... at least 10 percentage points above it
+
+# The off-host dead-man switch. A clean assess run pings it once; an unset
+# variable means no ping and is never a failure. The timeout is a bound, not a
+# target: the run must not wait on the far end for longer than this.
+DEADMAN_ENV = "WATCHDOG_DEADMAN_URL"
+DEADMAN_TIMEOUT_SECONDS = 2.0
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A dead-man ping is one GET.
+
+    A redirect would be a second request to a different host and a response
+    this module did not choose. The endpoint is named by the owner, so it
+    answers directly; a redirect is refused, not followed.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+DEADMAN_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+# What this module's answer is bound to. The PR proof gate requires a
+# `Bindings:` line whose command passes `--check-bindings`, so the bindings are
+# data the tool checks, not a sentence in a body.
+BINDINGS = {
+    "reads": (
+        {"path": "testing/loop_watchdog.py", "kind": "source", "varies": True,
+         "note": "the module itself: a change to the checks must move the answer"},
+        {"path": "docs/qa/autonomy/receipts/watchdog/replay.json",
+         "kind": "source", "varies": True,
+         "note": "the checked-in scenarios; the decision is judged on them"},
+        {"path": "docs/qa/autonomy/receipts/watchdog/baseline.json",
+         "kind": "source", "varies": True,
+         "note": "the baseline the suspicious-health rule compares against"},
+    ),
+    "writes": ("findings", "verdict"),
+}
+
+
+def check_bindings() -> list[str]:
+    """Every declared read is a file this checkout can open."""
+    problems = []
+    for key in ("reads", "writes"):
+        if key not in BINDINGS:
+            problems.append(f"binding-{key}: BINDINGS no longer declares {key}")
+    for read in BINDINGS.get("reads") or ():
+        if not (ROOT / str(read.get("path") or "")).is_file():
+            problems.append(f"binding-reads: {read.get('path')!r} is not in the tree")
+    return problems
+
+
+def bindings_document() -> dict:
+    return {
+        "header": {
+            "source": "testing/loop_watchdog.py",
+            "generated_at": iso(utc_now()),
+            "bindings": sorted(BINDINGS),
+        },
+        "bindings": BINDINGS,
+        "problems": check_bindings(),
+    }
 
 
 # --- small helpers ----------------------------------------------------------
@@ -594,7 +672,7 @@ def read_jobs(now: float, text: str | None,
     by_script = {str(row.get("script") or ""): row for row in rows
                  if isinstance(row, dict)}
     for spec in JOB_SPECS:
-        row = by_id.get(spec["job_id"])
+        row = by_id.get(spec.get("job_id") or "")
         matched_by = "id"
         if row is None and spec.get("script"):
             row = by_script.get(spec["script"])
@@ -602,7 +680,7 @@ def read_jobs(now: float, text: str | None,
         record = {
             "key": spec["key"],
             "name": spec["name"],
-            "job_id": spec["job_id"],
+            "job_id": spec.get("job_id") or "",
             "cadence_s": spec["cadence_s"],
             "present": row is not None,
             "matched_by": matched_by,
@@ -633,12 +711,20 @@ def stale_after(cadence_s: int, duration_s: float = 0.0,
     return max(cadence_s * 1.5, cadence_s + duration_s + grace_s)
 
 
-def job_silences(jobs_state: dict, grace_s: int) -> list[dict]:
-    """One named finding per job whose own stamp says it stopped.
+def job_findings(jobs_state: dict, grace_s: int) -> list[dict]:
+    """One named finding per job that is not running cleanly.
 
-    A job answers for itself: the stamp is the scheduler's, the cadence is the
-    contract's, and age is the only arithmetic. A job that is absent or paused is
-    named rather than skipped — a paused census is a census nobody is running.
+    Two faults, two names, because the fixes are different:
+
+    job-failed  the job ran and did not end ok. Its stamp is fresh, so a
+                silence check would never see it: an hourly job that fails on
+                every tick looks exactly like a healthy one. This is the
+                finding that makes failure visible without waiting for age at
+                all. A job with no recorded status is not failed by this
+                finding; the silence rule names it `job-silent` when its stamp
+                is missing or old.
+    job-silent  the job did not run: absent from the scheduler's list,
+                disabled, no readable last-run stamp, or older than its limit.
     """
     found: list[dict] = []
     for job in jobs_state.get("jobs") or []:
@@ -656,6 +742,14 @@ def job_silences(jobs_state: dict, grace_s: int) -> list[dict]:
                           "detail": f"{name} ({job_id}) is disabled "
                                     f"(enabled=false), last run {last}"})
             continue
+        status = job.get("last_status")
+        if status is not None and status != "ok":
+            age = job.get("last_run_age")
+            when = "age unknown" if age is None else f"{age / 60:.0f} min ago"
+            found.append({"name": "job-failed",
+                          "detail": f"{name} ({job_id}) ended {status!r}, "
+                                    f"last run {when} "
+                                    f"(cadence {cadence // 60} min)"})
         age = job.get("last_run_age")
         if age is None:
             found.append({"name": "job-silent",
@@ -690,8 +784,8 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
     No clock: `now` is an argument. No I/O. The findings are mutually exclusive
     by construction — one unreachable beta is `dead-worker` and nothing else —
     because a findings list that cannot say one thing is a list a person skims.
-    `job-silent` is the one name that may repeat: one entry per job, because each
-    stopped job is a separate cause with its own fix.
+    `job-failed` and `job-silent` may each repeat: one entry per job, because each
+    failed or stopped job is a separate cause with its own fix.
 
     A finding killed by a planted scenario in `--self-test` is the proof that it
     fires on a field, not prose.
@@ -840,7 +934,7 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
     # scheduler has already explained every stale job stamp, so this stays quiet
     # while `dead-scheduler` is named.
     if jobs_state is not None and "dead-scheduler" not in found:
-        result += job_silences(jobs_state, grace_s)
+        result += job_findings(jobs_state, grace_s)
     return result
 
 
@@ -906,6 +1000,44 @@ def alert_message(findings: list[dict], receipt: dict | None) -> str:
     lines = [f"watchdog: {len(findings)} problem(s), last receipt {stamp}"]
     lines += [f"  {item['name']}: {item['detail']}" for item in findings]
     return "\n".join(lines)
+
+
+def deadman_ping_if_healthy(findings: list[dict], *,
+                           timeout: float = DEADMAN_TIMEOUT_SECONDS,
+                           opener=None) -> dict:
+    """Ping the off-host dead-man endpoint once, and only on a clean run.
+
+    The switch is for silence: a host that dies, or a scheduler whose timer
+    stops firing, produces no pings, and the machine off-host notices. A run
+    with findings is already reporting, so it does not spend the one ping. An
+    unset `WATCHDOG_DEADMAN_URL` is not a failure and is not a ping — the
+    watchdog is complete without it. The caller skips the ping on `--dry-run`:
+    a look is not an assessment.
+
+    One GET, bounded by `timeout`, and never raised: a dead-man URL that is
+    wrong must not take down the watchdog that is supposed to report it. The
+    result is for the journal, not a finding — a failed ping is the off-host
+    side's alarm, and it will see the silence either way.
+
+    Returns `{"attempted": bool, "ok": bool, "detail": str}`. `attempted` is
+    False when the run was not clean, the variable was unset, or the run was a
+    dry run; `ok` is False when a ping was attempted and did not land.
+    """
+    if findings:
+        return {"attempted": False, "ok": False,
+                "detail": f"{len(findings)} finding(s) named"}
+    url = (os.environ.get(DEADMAN_ENV) or "").strip()
+    if not url:
+        return {"attempted": False, "ok": False,
+                "detail": f"{DEADMAN_ENV} is unset; no ping by design"}
+    try:
+        with (opener or DEADMAN_OPENER).open(url, timeout=timeout) as response:
+            response.read(1024)
+        return {"attempted": True, "ok": True,
+                "detail": f"HTTP {getattr(response, 'status', 'ok')}"}
+    except Exception as exc:  # noqa: BLE001 - a ping must never crash the watchdog
+        return {"attempted": True, "ok": False,
+                "detail": f"ping failed: {type(exc).__name__}: {exc}"}
 
 
 def job_summary(jobs_state: dict) -> str:
@@ -1083,15 +1215,17 @@ def _channel(now: float = T0, delivered: bool = True) -> list[dict]:
 
 
 def _jobs(*, ages: dict | None = None, absent=(), disabled=(),
-          problems=None) -> dict:
-    """The `jobs.json` reduction with every job fresh unless planted."""
-    ages = {"ah-snapshot": 300.0, "deploy": 120.0, "census": 300.0} | (ages or {})
+          statuses: dict | None = None, problems=None) -> dict:
+    """The `jobs.json` reduction with every job fresh and ok unless planted."""
+    ages = {"ah-snapshot": 300.0, "deploy": 120.0, "census": 300.0,
+            "land": 300.0} | (ages or {})
+    statuses = dict(statuses or {})
     records = []
     for spec in JOB_SPECS:
         key = spec["key"]
         present = key not in absent
         records.append({
-            "key": key, "name": spec["name"], "job_id": spec["job_id"],
+            "key": key, "name": spec["name"], "job_id": spec.get("job_id") or "",
             "cadence_s": spec["cadence_s"], "present": present,
             "matched_by": "id" if present else "",
             "enabled": (key not in disabled) if present else None,
@@ -1099,7 +1233,7 @@ def _jobs(*, ages: dict | None = None, absent=(), disabled=(),
                                                        timezone.utc))
                             if present else None),
             "last_run_age": ages[key] if present else None,
-            "last_status": "ok" if present else None,
+            "last_status": statuses.get(key, "ok") if present else None,
         })
     return {"source": str(JOBS_FILE), "jobs": records,
             "problems": list(problems or [])}
@@ -1211,6 +1345,21 @@ def self_test(quiet: bool = False) -> int:
         ("job-silent, the census stopped", dict(
             receipt=_receipt(), scheduler=_scheduler(), channel_tests=_channel(),
             jobs_state=_jobs(ages={"census": 7200.0})), ["job-silent"]),
+        # A non-ok status is a finding whether or not the stamp is old: the
+        # fresh case is the one the old rule could not see, and the old case
+        # shows the status is named alongside the silence, not replaced by it.
+        ("job-failed, the AH snapshot ended failed", dict(
+            receipt=_receipt(), scheduler=_scheduler(), channel_tests=_channel(),
+            jobs_state=_jobs(statuses={"ah-snapshot": "failed"})),
+         ["job-failed"]),
+        ("job-failed, the merge path ended failed", dict(
+            receipt=_receipt(), scheduler=_scheduler(), channel_tests=_channel(),
+            jobs_state=_jobs(statuses={"land": "failed"})), ["job-failed"]),
+        ("job-failed and job-silent, one old failed merge tick", dict(
+            receipt=_receipt(), scheduler=_scheduler(), channel_tests=_channel(),
+            jobs_state=_jobs(ages={"land": 7200.0},
+                            statuses={"land": "failed"})),
+         ["job-failed", "job-silent"]),
         ("job-silent, a job was deleted", dict(
             receipt=_receipt(), scheduler=_scheduler(), channel_tests=_channel(),
             jobs_state=_jobs(absent=("census",))), ["job-silent"]),
@@ -1401,8 +1550,122 @@ def self_test(quiet: bool = False) -> int:
                   f"next_due={receipt.get('next_due')!r} "
                   f"note={receipt.get('note')!r} findings={found}")
 
+    # The spec canary: removing land.py from JOB_SPECS must turn this red, not
+    # silently leave the merge path unwatched. The scenario above is the proof
+    # that the entry is wired; this pins the entry itself. Plus the four ping
+    # canaries below: one check each.
+    extra_checks = 5
+    land_spec = next((spec for spec in JOB_SPECS if spec["key"] == "land"), None)
+    ok = (land_spec is not None
+          and land_spec.get("script") == "testing/land.py"
+          and int(land_spec.get("cadence_s") or 0) > 0)
+    failures += 0 if ok else 1
+    print(f"{'PASS' if ok else 'FAIL'} spec: land.py is watched with a cadence")
+
+    # The off-host dead-man ping: a clean run pings once, an unset variable
+    # pings never, a finding suppresses it, and a broken opener cannot raise.
+    # The opener is a recorder, so no test makes a network call.
+    class _PingResponse:
+        status = 204
+
+        def read(self, *args):
+            return b""
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    class _PingOpener:
+        def __init__(self):
+            self.calls = []
+
+        def open(self, url, timeout=None):
+            self.calls.append((url, timeout))
+            return _PingResponse()
+
+    class _BrokenOpener:
+        def open(self, url, timeout=None):
+            raise OSError("no such host")
+
+    original_deadman = os.environ.get(DEADMAN_ENV)
+
+    def _run_with_ping(url, jobs_state):
+        """The real `main` assess path with the world planted and the ping
+        opener recorded. Returns (exit code, calls, output)."""
+        opener = _PingOpener()
+        saved = {name: globals()[name] for name in (
+            "DEADMAN_OPENER", "utc_now", "gather_scheduler", "read_jobs",
+            "newest_receipt", "read_channel_tests")}
+        globals()["DEADMAN_OPENER"] = opener
+        globals()["utc_now"] = lambda: datetime.fromtimestamp(T0, timezone.utc)
+        globals()["gather_scheduler"] = lambda now: _scheduler()
+        globals()["read_jobs"] = lambda now, text, source=None: jobs_state
+        globals()["newest_receipt"] = lambda directory: _receipt()
+        globals()["read_channel_tests"] = lambda directory: _channel(T0)
+        try:
+            if url is None:
+                os.environ.pop(DEADMAN_ENV, None)
+            else:
+                os.environ[DEADMAN_ENV] = url
+            with tempfile.TemporaryDirectory(prefix="deadman-selftest-") as tmp:
+                baseline = Path(tmp) / "baseline.json"
+                write_json(baseline, BASELINE_DOC)
+                out = StringIO()
+                argv = ["--assess", "--receipts", str(Path(tmp) / "receipts"),
+                        "--state", str(Path(tmp) / "state"),
+                        "--jobs-file", str(Path(tmp) / "jobs.json"),
+                        "--baseline", str(baseline)]
+                with redirect_stdout(out), redirect_stderr(out):
+                    code = main(argv)
+            return code, opener.calls, out.getvalue()
+        finally:
+            for name, value in saved.items():
+                globals()[name] = value
+            if original_deadman is None:
+                os.environ.pop(DEADMAN_ENV, None)
+            else:
+                os.environ[DEADMAN_ENV] = original_deadman
+
+    clean_jobs = _jobs()
+    code, calls, out = _run_with_ping("http://127.0.0.1:9/deadman", clean_jobs)
+    ok = (code == 0 and len(calls) == 1
+          and calls[0][0] == "http://127.0.0.1:9/deadman"
+          and (calls[0][1] or 0) <= DEADMAN_TIMEOUT_SECONDS
+          and "watchdog: healthy" in out)
+    failures += 0 if ok else 1
+    print(f"{'PASS' if ok else 'FAIL'} dead-man: a clean run pings once "
+          f"({len(calls)} call(s))")
+
+    code, calls, out = _run_with_ping(None, clean_jobs)
+    ok = code == 0 and calls == [] and "watchdog: healthy" in out
+    failures += 0 if ok else 1
+    print(f"{'PASS' if ok else 'FAIL'} dead-man: an unset variable pings never")
+
+    ok = deadman_ping_if_healthy(
+        [{"name": "job-failed", "detail": "x"}])["attempted"] is False
+    failures += 0 if ok else 1
+    print(f"{'PASS' if ok else 'FAIL'} dead-man: a finding suppresses the ping")
+
+    os.environ[DEADMAN_ENV] = "http://127.0.0.1:9/deadman"
+    try:
+        result = deadman_ping_if_healthy([], opener=_BrokenOpener())
+        ok = (result["attempted"] and not result["ok"]
+              and "ping failed" in result["detail"])
+    except Exception as exc:  # the ping must never raise
+        ok = False
+        print(f"     raised {type(exc).__name__}: {exc}")
+    finally:
+        if original_deadman is None:
+            os.environ.pop(DEADMAN_ENV, None)
+        else:
+            os.environ[DEADMAN_ENV] = original_deadman
+    failures += 0 if ok else 1
+    print(f"{'PASS' if ok else 'FAIL'} dead-man: a broken opener does not raise")
+
     total = (len(scenarios) + len(scheduler_cases) + len(declined_cases)
-             + len(job_cases) + 2)
+             + len(job_cases) + 2 + extra_checks)
     print(f"\n{total - failures}/{total} checks passed")
     return 0 if failures == 0 else 2
 
@@ -1456,6 +1719,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help="send the weekly channel test through the real path")
     parser.add_argument("--self-test", action="store_true",
                         help="plant one silence per failure mode and require its name")
+    parser.add_argument("--check-bindings", action="store_true",
+                        help="check BINDINGS and print the header JSON (exit 1 if a read is missing)")
+    parser.add_argument("--header", action="store_true",
+                        help="print the module's header JSON (source and age)")
     parser.add_argument("--replay", metavar="FILE",
                         help="judge one checked-in scenario and compare the names")
     parser.add_argument("--base", default="http://10.0.1.104:8080")
@@ -1487,6 +1754,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.self_test:
         return self_test()
+    if args.header or args.check_bindings:
+        document = bindings_document()
+        print(json.dumps(document, indent=1, sort_keys=True))
+        return 1 if args.check_bindings and document["problems"] else 0
     if args.replay:
         return replay(Path(args.replay))
     if args.record:
@@ -1525,6 +1796,15 @@ def main(argv: list[str] | None = None) -> int:
                       ticker_max_s=args.ticker_max_seconds,
                       channel_max_s=args.channel_max_seconds,
                       jobs_state=jobs_state)
+
+    # The off-host dead-man switch: a clean run pings once; a run with a
+    # finding, an unset variable or --dry-run does not. It can never fail the
+    # run or the watchdog, and it never blocks for more than two seconds.
+    if not args.dry_run:
+        ping = deadman_ping_if_healthy(findings)
+        if ping["attempted"] and not ping["ok"]:
+            print(f"watchdog: dead-man ping did not land ({ping['detail']})",
+                  file=sys.stderr)
 
     delivered = None
     if findings and not args.dry_run:
