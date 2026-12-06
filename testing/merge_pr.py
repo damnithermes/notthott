@@ -629,8 +629,31 @@ def preflight_refusals(pr: int, gh, root: Path) -> list[Refusal]:
 
 
 def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
-          sleep=time.sleep, clock=time.monotonic) -> int:
-    """Read, decide, re-read, merge, read back. The order is the guarantee."""
+          sleep=time.sleep, clock=time.monotonic, skip_preflight: bool = False,
+          root: Path | None = None) -> int:
+    """Read, decide, re-read, merge, read back. The order is the guarantee.
+
+    The body preflight and the `origin/main` refresh live here rather than in
+    `main()`, because every caller must get them — `land.py` calls this
+    function directly, and a gate that only the attended entry point enforces
+    is a hole in the unattended one. `skip_preflight` is the owner's override
+    and it travels with the call, so a bypass is visible at the call site
+    instead of being read out of argv somewhere below.
+    """
+    if not skip_preflight:
+        try:
+            refusals = preflight_refusals(
+                pr, gh, Path(root) if root else Path(__file__).resolve().parents[1])
+        except GhError as exc:
+            print(f"merge_pr: {exc}", file=sys.stderr)
+            return 2
+        if refusals:
+            return report_refusals(pr, refusals)
+
+    # A duplicate is judged against what main holds now: a stale origin/main
+    # says a landed change is still open.
+    git.refresh_main()
+
     first = gh.view(pr)
     refusals = check_refusals(first)
     if refusals:
@@ -721,6 +744,12 @@ def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
 # Self-test: the canaries the pipeline runs, offline and without a repository.
 
 
+CLEAN_BODY = (
+    "Skill-use: not-applicable — docs only, no capability script touched.\n"
+)
+BAD_BODY = "Fix the thing.\n"
+
+
 class FakeGh:
     """A `gh` shaped like the real one, answering from scripted views.
 
@@ -732,7 +761,8 @@ class FakeGh:
     def __init__(self, views: list[dict], merged: list[dict] | None = None,
                  diffs: dict[int, str] | None = None, merge_fails: str = "",
                  delete_fails: str = "", update_fails: str = "",
-                 pipeline_seconds: float | None = None):
+                 pipeline_seconds: float | None = None,
+                 body: str = CLEAN_BODY, files: list[str] | None = None):
         self.views = list(views)
         self.merged_list = merged or []
         self.diffs = diffs or {}
@@ -740,9 +770,20 @@ class FakeGh:
         self.delete_fails = delete_fails
         self.update_fails = update_fails
         self.pipeline_measurement = pipeline_seconds
+        self.body = body
+        self.files = ["README.md"] if files is None else list(files)
+        self.pr_body_calls = 0
+        self.refreshes = 0
         self.measured = 0
         self.merges: list[tuple[int, str]] = []
         self.updates: list[tuple[str, int, str]] = []
+
+    def pr_body(self, pr: int) -> str:
+        self.pr_body_calls += 1
+        return self.body
+
+    def pr_files(self, pr: int) -> list[str]:
+        return list(self.files)
 
     def _next(self, kind: str) -> dict:
         for index, view in enumerate(self.views):
@@ -795,6 +836,7 @@ class FakeGh:
 class FakeGit:
     def __init__(self, ancestor: bool | None = False):
         self.ancestor = ancestor
+        self.refreshes = 0
 
     def in_main(self, head: str) -> bool | None:
         return self.ancestor
@@ -805,7 +847,7 @@ class FakeGit:
         return str(hash(diff))
 
     def refresh_main(self) -> None:
-        return None
+        self.refreshes += 1
 
 
 class FakeClock:
@@ -887,7 +929,9 @@ def self_test() -> int:
                                       merge_fails=case.get("merge_fails", ""),
                                       delete_fails=case.get("delete_fails", ""),
                                       update_fails=case.get("update_fails", ""),
-                                      pipeline_seconds=case.get("pipeline_seconds"))
+                                      pipeline_seconds=case.get("pipeline_seconds"),
+                                      body=case.get("body", CLEAN_BODY),
+                                      files=case.get("files"))
         case["_gh"] = gh
         git = FakeGit(ancestor=case.get("ancestor", False))
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -1182,6 +1226,57 @@ def self_test() -> int:
               ["testing/demo.py"]) == [],
           "adjudicator-unavailable blocked the merge")
 
+    # 26. The gate lives in merge(), so a caller that never touches main() —
+    #     land.py is exactly that caller — is still gated. The bad body refuses
+    #     before the head is even read: no `gh pr view`, no merge, no update.
+    def drive(gh, git, **kwargs) -> int:
+        """The real merge(), driven by a fake gh and git: the lane's own call."""
+        return merge(7, gh, git, **kwargs)
+
+    def attempt(gh, git, **kwargs):
+        """drive(), with a crash folded into the answer: a canary line, not a traceback."""
+        try:
+            return drive(gh, git, **kwargs)
+        except Exception as exc:  # noqa: BLE001 - the test's whole point
+            return f"raised {type(exc).__name__}: {exc}"
+
+    bad = FakeGh([_view("first")], body=BAD_BODY, files=["testing/demo.py"])
+    with contextlib.redirect_stderr(io.StringIO()) as err:
+        refused_direct = attempt(bad, FakeGit())
+    check("a merge() call with a bad body is refused without main()",
+          refused_direct == 1 and not bad.merges and not bad.updates
+          and len(bad.views) == 1 and bad.pr_body_calls == 1
+          and "[preflight]" in err.getvalue()
+          and "missing-deterministic-proof" in err.getvalue(),
+          f"code={refused_direct} merges={bad.merges} views={len(bad.views)} "
+          f"stderr={err.getvalue()!r}")
+
+    # 27. The same call with a clean body merges, and the origin/main refresh
+    #     happened inside merge() rather than in the entry point above it.
+    good = FakeGh([_view("first"), _view("again"), _view("after")],
+                  body=CLEAN_BODY)
+    clean_git = FakeGit()
+    with contextlib.redirect_stdout(io.StringIO()):
+        merged_direct = drive(good, clean_git, clock=FakeClock())
+    check("a clean body merges through merge() and refreshes main there",
+          merged_direct == 0 and clean_git.refreshes == 1
+          and good.merges == [(7, "a" * 40)],
+          f"code={merged_direct} refreshes={clean_git.refreshes} "
+          f"merges={good.merges}")
+
+    # 28. --skip-preflight is a keyword on the call, not argv read below it:
+    #     the override travels with the call that asks for it.
+    override = FakeGh([_view("first"), _view("again"), _view("after")],
+                      body=BAD_BODY, files=["testing/demo.py"])
+    with contextlib.redirect_stdout(io.StringIO()):
+        overridden = drive(override, FakeGit(), skip_preflight=True,
+                           clock=FakeClock())
+    check("skip_preflight travels with the call",
+          overridden == 0 and override.merges == [(7, "a" * 40)]
+          and override.pr_body_calls == 0,
+          f"code={overridden} merges={override.merges} "
+          f"body_reads={override.pr_body_calls}")
+
     # A refusal must not have merged. Checked after the fact, once, because a
     # refusal that still calls `gh pr merge` is the defect this script exists
     # to prevent. The same pass holds the update count: no refusal may update
@@ -1191,7 +1286,9 @@ def self_test() -> int:
                     diffs=case.get("diffs"), merge_fails=case.get("merge_fails", ""),
                     delete_fails=case.get("delete_fails", ""),
                     update_fails=case.get("update_fails", ""),
-                    pipeline_seconds=case.get("pipeline_seconds"))
+                    pipeline_seconds=case.get("pipeline_seconds"),
+                    body=case.get("body", CLEAN_BODY),
+                    files=case.get("files"))
         git = FakeGit(ancestor=case.get("ancestor", False))
         with contextlib.redirect_stdout(io.StringIO()), \
                 contextlib.redirect_stderr(io.StringIO()):
@@ -1226,18 +1323,10 @@ def main(argv: list[str]) -> int:
         return 2
     pr = int(args[0])
     root = Path(__file__).resolve().parents[1]
-    if "--skip-preflight" not in argv:
-        try:
-            refusals = preflight_refusals(pr, Gh(root), root)
-        except GhError as exc:
-            print(f"merge_pr: {exc}", file=sys.stderr)
-            return 2
-        if refusals:
-            return report_refusals(pr, refusals)
     git = Git(root)
-    git.refresh_main()
     try:
-        return merge(pr, Gh(root), git)
+        return merge(pr, Gh(root), git, root=root,
+                     skip_preflight="--skip-preflight" in argv)
     except GhError as exc:
         print(f"merge_pr: {exc}", file=sys.stderr)
         return 2
