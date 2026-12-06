@@ -1,0 +1,181 @@
+{
+  "build": "1.60.1.71139",
+  "client": "/home/ian/notthott/wow-client",
+  "renderer": {
+    "entry": "lab/models/render_object.js",
+    "rasteriser": "wow-sync/router/scripts/avatars/render_bust.js",
+    "format_lib": "@wowserhq/format 0.28.0",
+    "licence": "MIT"
+  },
+  "render_px": 512,
+  "out_px": 256,
+  "subjects": [
+    {
+      "kind": "item",
+      "name": "Thunderfury, Blessed Blade of the Windseeker",
+      "item_id": 19019,
+      "npc_id": null,
+      "display_id": 30606,
+      "build": "1.60.1.71139",
+      "resolved": {
+        "model_fdid": 148234,
+        "filled_texture_fdid": 148236,
+        "model_resources_id": 16555,
+        "material_resources_id": 23358
+      },
+      "files": {
+        "148234": {
+          "source": "local",
+          "bytes": 23700
+        },
+        "491268": {
+          "source": "local",
+          "bytes": 3856
+        },
+        "167227": {
+          "source": "local",
+          "bytes": 6652
+        },
+        "167226": {
+          "source": "local",
+          "bytes": 6652
+        },
+        "137243": {
+          "source": "local",
+          "bytes": 23044
+        },
+        "166494": {
+          "source": "local",
+          "bytes": 3916
+        },
+        "148236": {
+          "source": "local",
+          "bytes": 350716
+        },
+        "249237": {
+          "source": "local",
+          "bytes": 44876
+        }
+      },
+      "m2": {
+        "path": "148234.m2",
+        "sha256": "a85d3d69152ec6422b6d970611992a7e28c59ada2b470259ae69138289c40819"
+      },
+      "skin_fdid": 491268,
+      "surface_slots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "camera": {
+        "yaw_deg": -75,
+        "pitch_deg": 12
+      },
+      "render_ms": [
+        116.1,
+        125.6
+      ],
+      "postprocess_ms": [
+        127.8,
+        105.5
+      ],
+      "png_sha256": [
+        "8d24545b5ae60f334dec288b527a2e406dd18b3fee9e5469201ed1d66b5c8289",
+        "8d24545b5ae60f334dec288b527a2e406dd18b3fee9e5469201ed1d66b5c8289"
+      ],
+      "webp_sha256": [
+        "5cbf2cf5b809b26e8c252ea7eb07a423053e27d29650122485f464585f90c609",
+        "5cbf2cf5b809b26e8c252ea7eb07a423053e27d29650122485f464585f90c609"
+      ],
+      "webp_bytes": [
+        13166,
+        13166
+      ],
+      "identical": true,
+      "out": "lab/models/out/item-30606.webp",
+      "out_sha256": "5cbf2cf5b809b26e8c252ea7eb07a423053e27d29650122485f464585f90c609",
+      "out_bytes": 13166
+    },
+    {
+      "kind": "creature",
+      "name": "a kobold (creature display 127670)",
+      "item_id": null,
+      "npc_id": null,
+      "display_id": 127670,
+      "build": "1.60.1.71139",
+      "resolved": {
+        "model_fdid": 124691,
+        "filled_texture_fdid": 124693,
+        "creature_model_id": 26
+      },
+      "files": {
+        "124691": {
+          "source": "local",
+          "bytes": 175328
+        },
+        "477655": {
+          "source": "local",
+          "bytes": 7088
+        },
+        "124693": {
+          "source": "local",
+          "bytes": 1399300
+        },
+        "1414974": {
+          "source": "local",
+          "bytes": 6660
+        }
+      },
+      "m2": {
+        "path": "124691.m2",
+        "sha256": "f6b8e801bb044cc04cd63a70915c0306b98e90338eb12ac47899ab23c8df69ed"
+      },
+      "skin_fdid": 477655,
+      "surface_slots": [
+        0,
+        1
+      ],
+      "camera": {
+        "yaw_deg": -20,
+        "pitch_deg": 8
+      },
+      "render_ms": [
+        160.7,
+        144.4
+      ],
+      "postprocess_ms": [
+        173.3,
+        175.6
+      ],
+      "png_sha256": [
+        "d72c1c8c3812a4624714b1371bc18cdf6787bd750f8469f89a2c09de7f8f4641",
+        "d72c1c8c3812a4624714b1371bc18cdf6787bd750f8469f89a2c09de7f8f4641"
+      ],
+      "webp_sha256": [
+        "07999c87275f847df35a863f7e82a25c9bcf3da2d54372fbfc9c1fa0ffcb14a8",
+        "07999c87275f847df35a863f7e82a25c9bcf3da2d54372fbfc9c1fa0ffcb14a8"
+      ],
+      "webp_bytes": [
+        54188,
+        54188
+      ],
+      "identical": true,
+      "out": "lab/models/out/creature-127670.webp",
+      "out_sha256": "07999c87275f847df35a863f7e82a25c9bcf3da2d54372fbfc9c1fa0ffcb14a8",
+      "out_bytes": 54188
+    }
+  ],
+  "absent": {
+    "value": null,
+    "reason": "not_recorded",
+    "source": "ItemDisplayInfo.6048",
+    "text": "the build does not carry the model for display 6048 (ItemDisplayInfo.ModelResourcesID_0 = 0)",
+    "display_id": 6048,
+    "build": "1.60.1.71139"
+  },
+  "runs_per_subject": 2,
+  "spike_wall_ms": 1786.8
+}

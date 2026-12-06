@@ -1,0 +1,8 @@
+{
+  "value": null,
+  "reason": "not_recorded",
+  "source": "ItemDisplayInfo.6048",
+  "text": "the build does not carry the model for display 6048 (ItemDisplayInfo.ModelResourcesID_0 = 0)",
+  "display_id": 6048,
+  "build": "1.60.1.71139"
+}
