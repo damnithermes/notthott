@@ -5737,6 +5737,165 @@ def talents_page(document):
     return blocks
 
 
+# The one sentence the page must never soften. `testing/site_gates.py` holds its
+# own copy and compares it to the render, so an edit here is a red gate rather
+# than a quieter page.
+PULSE_BLIND_SPOT = ("answered is not correct — this counts answers, and the "
+                    "corpus of expected answers does not exist yet.")
+
+
+def _pulse_run_label(stamp):
+    """A column head short enough to fit: `12-06 03:00` from an ISO stamp."""
+    text = str(stamp or "")
+    if len(text) >= 16 and text[4] == "-" and text[10] in "T ":
+        return f"{text[5:10]} {text[11:16]}"
+    return text or "run"
+
+
+def pulse_page(document):
+    """`/pulse`: the loop's own record, drawn from one committed artefact.
+
+    The document is `wow-site/data/loop.json`, written by `testing/loop_export.py`
+    from the torture ledger, the scheduled runs and the board. This function
+    maps it and nothing else: it opens no database and reads no clock, so the
+    page is the same bytes for every visitor and a second render cannot differ.
+
+    Two panels, one job each. The grid shows state — every question in the
+    corpus, one column per run, and whether that run answered it. The labour
+    panel shows the work — one line per defect class, from its sightings to the
+    card, the fix and the verification the ledger records. The figures beside
+    every encoding are the encoding: colour and shape are redundant here on
+    purpose, and a reader who cannot see the colour loses nothing.
+    """
+    probes = document.get("probes") or {}
+    rows = document.get("rows") or []
+    runs = document.get("runs") or []
+    sources = document.get("sources") or {}
+    receipt = sources.get("last_receipt") or {}
+    board = sources.get("board") or {}
+    labour = document.get("labour") or {}
+
+    expected = int(probes.get("expected") or len(rows))
+    answered = int(probes.get("answered") or 0)
+    rate = str(probes.get("answer_rate") or "")
+    counts = {name: int(probes.get(name) or 0)
+              for name in ("answered", "refused", "searched", "crashed")}
+
+    # Families in the artefact's order (most answers first), rows inside a
+    # family answered-first: the page answers "does this ever work" before
+    # "what is its name", which is the order a reader asks the question.
+    order = {entry.get("family"): position
+             for position, entry in enumerate(document.get("families") or [])}
+    grouped: dict[str, list[dict]] = {}
+    for row in rows:
+        grouped.setdefault(str(row.get("family") or "unknown"), []).append(row)
+    groups = []
+    for family in sorted(grouped, key=lambda name: (order.get(name, 999), name)):
+        members = sorted(grouped[family],
+                         key=lambda row: (0 if row.get("answered_runs") else 1,
+                                          str(row.get("id"))))
+        groups.append({
+            "family": family,
+            "probes": len(members),
+            "answered": sum(1 for row in members if row.get("answered_runs")),
+            "rows": [{
+                "id": row.get("id"),
+                "title": row.get("title") or "",
+                "answered": int(row.get("answered_runs") or 0),
+                "ever": bool(row.get("answered_runs")),
+                "cells": [{"outcome": cell} for cell in row.get("cells") or []],
+            } for row in members],
+        })
+
+    columns = [{"label": _pulse_run_label(run.get("run_at")),
+                "stamp": run.get("run_at"),
+                "answered": run.get("answered"),
+                "ledger": run.get("source") == "ledger",
+                "digest": bool(run.get("digest_recorded"))}
+               for run in runs]
+    ledger_columns = sum(1 for column in columns if column["ledger"])
+
+    if receipt:
+        receipt_line = (f"last receipt {receipt.get('run_at')} · "
+                        f"canary {((receipt.get('canary') or {}).get('state'))} · "
+                        f"{(receipt.get('outcomes') or {}).get('answered')}/"
+                        f"{receipt.get('probes_expected')} answered")
+    else:
+        receipt_line = ("no receipt on this host — the loop has not run since "
+                        "this artefact was built")
+
+    honesty = (f"{board.get('done_cards')} done cards over "
+               f"{board.get('attempts')} attempts — "
+               f"{board.get('attempts_per_card')} attempts per card"
+               + (f", as of {board['as_of']}" if board.get("as_of") else ""))
+
+    defects = []
+    for defect in document.get("defects") or []:
+        track = set(defect.get("track") or [])
+        segments = []
+        for name, stamped, detail in (
+                ("carded", defect.get("carded_at"), defect.get("card")),
+                ("fixed", defect.get("fixed_at"),
+                 (defect.get("fix") or {}).get("commit")),
+                ("verified", defect.get("verified_at"), None)):
+            segments.append({"name": name, "at": stamped or "",
+                             "filled": bool(stamped),
+                             "detail": str(detail or "")})
+        defects.append({
+            "key": defect.get("defect_key"),
+            "state": defect.get("state"),
+            "sightings": int(defect.get("sightings") or 0),
+            "probes": len(defect.get("probe_keys") or []),
+            "probe_keys": list(defect.get("probe_keys") or []),
+            "ticks": [position in track for position in range(len(columns))],
+            "segments": segments,
+            "off_grid": int(defect.get("off_grid") or 0),
+        })
+
+    blocks: list[dict] = [{
+        "kind": "page",
+        "title": "Pulse — the loop's own record",
+        "heading": "Pulse",
+        "subhead": ("What the question corpus asked, what the loop answered, "
+                    "and the work standing behind each defect class. One "
+                    "generated artefact, one grid, no live query."),
+    }, {
+        "kind": "pulse",
+        "generated_at": document.get("generated_at") or "",
+        "digest": str(document.get("sha256") or ""),
+        "receipt_line": receipt_line,
+        "grid": {
+            "expected": expected,
+            "answered": answered,
+            "rate": rate,
+            "counts": counts,
+            "columns": columns,
+            "groups": groups,
+            "runs": len(columns),
+            "ledger_columns": ledger_columns,
+        },
+        "honesty": honesty,
+        "blind_spot": PULSE_BLIND_SPOT,
+        "labour": {
+            "classes": int(labour.get("classes") or 0),
+            "sightings": int(labour.get("sightings") or 0),
+            "carded": int(labour.get("carded") or 0),
+            "fixed": int(labour.get("fixed") or 0),
+            "verified": int(labour.get("verified") or 0),
+            "defects": defects,
+            "runs": len(columns),
+        },
+    }]
+    blocks.append(_footer_block([
+        "Generated by `testing/loop_export.py` from the torture ledger, the "
+        "scheduled runs' own files and the board, read once; the page reads the "
+        "committed artefact and never the database.",
+        f"`python3 testing/loop_export.py --verify` refuses an artefact whose "
+        f"counts have moved from its sources.",
+    ]))
+    return blocks
+
+
 SCHEMAS = {
     "search-results": search_results,
     "item-page": item_page,
@@ -5765,6 +5924,7 @@ SCHEMAS = {
     "about-page": about_page,
     "timeline-page": timeline_page,
     "roadmap-page": roadmap_page,
+    "pulse-page": pulse_page,
     "talents-page": talents_page,
     "not-found": not_found,
     "unavailable": unavailable,

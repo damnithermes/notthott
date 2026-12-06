@@ -72,7 +72,7 @@ DEFAULT_FIXTURE = ROOT / "testing" / "fixtures" / "chat-read-model"
 # One seed per surface that exists as a page for every visitor. `/credits` is a
 # 302 to `/thanks` (a provenance chip still links the old name), so it is a seed
 # whose answer is a redirect: the crawl follows it and requires the landing page.
-SEEDS = ("/", "/chat", "/timeline", "/roadmap", "/how", "/gaps",
+SEEDS = ("/", "/chat", "/timeline", "/roadmap", "/pulse", "/how", "/gaps",
          "/search?q=thunder", "/talents", "/item/19019", "/credits", "/thanks")
 # A declared absence carries one of these reasons, and the phrase is what the
 # page has to say out loud. Silence is the failure.

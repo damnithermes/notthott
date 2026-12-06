@@ -1,10 +1,10 @@
 {
   "board": {
     "board": "notthott",
-    "fingerprint": "d3cf33a9b616050f86fac5d71f116d13db6717065209af956945563aa628822b"
+    "fingerprint": "8fdbdb5c09cfad084be2e2ec31be0ccf5f10d8d7b338eacc1fcbac290ff2c518"
   },
-  "doc_sha256": "83945dd122e90fc68b109abf338a20116f17d30f68c511f13d8161be99897f56",
-  "generated_at": "2026-12-05T22:35:34-05:00",
+  "doc_sha256": "392be430528be1ac53c77ef56fb7e91fa4b5f6aa0421e834a174f852bc302bbc",
+  "generated_at": "2026-12-05T22:45:20-05:00",
   "items": [
     {
       "capability": "what changed between two client builds, and when",
@@ -244,8 +244,15 @@
       "route": null,
       "state": "considering",
       "theme": "know-what-is-true"
+    },
+    {
+      "capability": "the loop's own record — what it answered, what it refused, and the work behind each defect",
+      "card": null,
+      "route": "/pulse",
+      "state": "shipped",
+      "theme": "know-what-is-true"
     }
   ],
   "schema": "notthott-roadmap/1",
-  "source_sha": "94ef4a33a28d0519ac0677f90baf92749ff644a0"
+  "source_sha": "7ca41e64b29c3afc1f346fe58f0653ba9ceade89"
 }

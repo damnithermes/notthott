@@ -1174,6 +1174,17 @@
         "slots": {}
       },
       "why": "A bare 'what's next' is the leveling question and stays there; 'coming next' names the site's plan instead."
+    },
+    {
+      "id": "route-pulse-loop-record",
+      "q": "how is the loop doing",
+      "group": "route",
+      "expect": {
+        "status": "matched",
+        "intent": "pulse",
+        "slots": {}
+      },
+      "why": "The loop is this site's own scheduler and /pulse is its record. The question names the loop, so it cannot be an entity lookup for an item, a quest or a spell."
     }
   ]
 }
