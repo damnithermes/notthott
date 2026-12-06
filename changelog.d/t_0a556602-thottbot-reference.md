@@ -12,12 +12,15 @@
   linked from a page, not copied into the served tree, and credited in
   `ATTRIBUTION.md`. `t_0a556602`.
 
-- **`lab/design/reference/measure.py`** prints the delta for palette, type ramp,
+- **`testing/design_reference.py`** prints the delta for palette, type ramp,
   density and link/visited colour, decoding the PNGs with the standard library so
-  it needs no imaging dependency. It refuses a capture with no provenance row and
-  a capture whose sha256 disagrees with its row, by name, and `--self-test`
-  plants both defects and requires each refusal. A frozen `expected.json` and
-  `--replay` hold the six summary numbers against future drift. `t_0a556602`.
+  it needs no imaging dependency. It lives under `testing/` because the proof
+  gate recognises capability scripts only there and in a module's
+  `router/scripts/`, and an instrument left in `lab/` would never be adjudicated.
+  It refuses a capture with no provenance row and a capture whose sha256
+  disagrees with its row, by name, and `--self-test` plants both defects and
+  requires each refusal. A frozen `expected.json` and `--replay` hold the six
+  summary numbers against future drift. `t_0a556602`.
 
 - **`docs/design-system.md` §3.8** carries the measured report. It states the
   findings the archive contradicted: our body type is three pixels denser than

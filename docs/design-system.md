@@ -585,7 +585,7 @@ source URL, capture instant, snapshot id, sha256, archivist — recorded in
 The captures are reference-only analysis artefacts: not linked from a page, not
 copied into `wow-site/static/`, never served.
 
-The instrument is `lab/design/reference/measure.py`. It reads the captures, the
+The instrument is `testing/design_reference.py`. It reads the captures, the
 computed-style probes written when each page was rendered, this tree's tokens
 and §3.1's type table; it decodes the PNGs with the standard library, so it
 needs no build step and no imaging dependency. A capture with no provenance row
@@ -593,7 +593,7 @@ and a capture whose sha256 disagrees with its row are both refused by name;
 `--self-test` plants both and requires each refusal.
 
 ```
-$ python3 lab/design/reference/measure.py
+$ python3 testing/design_reference.py
 Thottbot reference vs this skin
   5 captures, 54,708,800 pixels, 5 provenance rows, every sha256 matches
   source: lab/design/reference/captures   tokens: wow-site/static/tokens.css   type: docs/design-system.md §3.1

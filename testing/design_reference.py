@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""measure.py — the archived Thottbot reference against our 2006 skin, in numbers.
+"""design_reference.py — the archived Thottbot reference against our 2006 skin, in numbers.
 
-Reads the captures under `captures/`, the probe sidecars written when each page
-was rendered, `PROVENANCE.md`, this tree's tokens and the type table in
-`docs/design-system.md` §3.1, and prints one delta per property:
+Reads the captures under `lab/design/reference/captures/`, the probe sidecars
+written when each page was rendered, `PROVENANCE.md`, this tree's tokens and the
+type table in `docs/design-system.md` §3.1, and prints one delta per property:
 
   palette      the top colours by pixel count, each matched to the nearest
                `--nt-*` colour token, with the CIE76 colour distance
@@ -24,14 +24,19 @@ in `PROVENANCE.md` whose sha256 equals the file's, and a capture without a row
 or with a wrong hash is refused by name. `--self-test` plants both defects in a
 temporary tree and requires each refusal.
 
-    python3 lab/design/reference/measure.py
-    python3 lab/design/reference/measure.py --json
-    python3 lab/design/reference/measure.py --self-test
-    python3 lab/design/reference/measure.py --replay expected.json
-    python3 lab/design/reference/measure.py --check-bindings
-    python3 lab/design/reference/measure.py --header
+    python3 testing/design_reference.py
+    python3 testing/design_reference.py --json
+    python3 testing/design_reference.py --self-test
+    python3 testing/design_reference.py --replay lab/design/reference/expected.json
+    python3 testing/design_reference.py --check-bindings
+    python3 testing/design_reference.py --header
 
 Exit 0 = a report (or a passing self-test); 1 = no captures; 2 = a refusal.
+
+It lives under `testing/` and not beside the captures: `process_watchdog.py`
+recognises capability scripts only at `testing/*.py` and
+`wow-*/router/scripts/*.py`, so an instrument left in `lab/` would be invisible
+to the proof gate and its proof could never be adjudicated.
 
 Bindings: reads `captures/*.png` (source: varies false — the set on disk),
 `captures/probes/*.json` (source: one per capture, varies false),
@@ -55,7 +60,7 @@ import zlib
 from collections import Counter
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[1]
 CAPTURE_DIR = "lab/design/reference/captures"
 PROVENANCE = "lab/design/reference/PROVENANCE.md"
 TOKENS = "wow-site/static/tokens.css"
@@ -663,7 +668,7 @@ def header_document(root: Path) -> dict:
     checked = max(capture_path(root, row["file"]).stat().st_mtime for row in rows.values())
     return {"header": {
         "source": CAPTURE_DIR,
-        "build": "lab/design/reference/measure.py",
+        "build": "testing/design_reference.py",
         "captures": len(captures),
         "generated_at": iso_instant(checked),
         "content_checked_at": iso_instant(checked),

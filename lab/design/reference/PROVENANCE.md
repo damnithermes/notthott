@@ -1,7 +1,8 @@
 # Reference captures — Thottbot, archived
 
 Five whole pages of the site this skin imitates, captured at real size from the
-Internet Archive and measured by `measure.py`. They exist because the lineage
+Internet Archive and measured by `testing/design_reference.py`. They exist
+because the lineage
 `Thottbot → memory of Thottbot → theme-2006.css → tokens.css → mockups` had no
 reference artefact at any hop: every hop before this directory was recollection.
 Here is the artefact.
@@ -16,8 +17,8 @@ in the served tree loads these files.
 
 ## Captures
 
-One row per capture, six fields. `measure.py` refuses a capture with no row here
-and a capture whose sha256 disagrees with its row, by name.
+One row per capture, six fields. `testing/design_reference.py` refuses a capture
+with no row here and a capture whose sha256 disagrees with its row, by name.
 
 | file | source URL | captured at (ISO) | wayback snapshot id | sha256 | archivist |
 |---|---|---|---|---|---|
@@ -51,7 +52,8 @@ What each one is for:
   step also wrote `captures/probes/<capture>.json`: the computed family, size,
   line box, padding, border width/style/colour, row heights and the colour a
   link resolves to, read from the rendered DOM. Those are the numbers
-  `measure.py` compares; the PNG is the evidence that they were painted.
+  `testing/design_reference.py` compares; the PNG is the evidence that they
+  were painted.
 - **Line boxes** were measured with a one-line off-screen element carrying the
   element's own computed `font` and `line-height`, because `line-height: normal`
   resolves to a string, not a pixel count. The method is recorded inside each
@@ -59,8 +61,9 @@ What each one is for:
 
 ## Probe sidecars and archived stylesheets
 
-`measure.py` refuses a capture with no probe. The probes and the two archived
-stylesheets are recorded here so a later edit to any of them is visible:
+`testing/design_reference.py` refuses a capture with no probe. The probes and the
+two archived stylesheets are recorded here so a later edit to any of them is
+visible:
 
 | file | sha256 | what it is |
 |---|---|---|
@@ -73,8 +76,8 @@ stylesheets are recorded here so a later edit to any of them is visible:
 | `probes/thottbot-thott-20061205.css` | 428b3de266a55124595d05db62ce28bdf3512fa19b47b8ae930441b7c2e88510 | `i.thottbot.com/thott.css`, snapshot 20061205201202 — the sheet the 2007-01 search page links |
 
 The visited-link colour cannot be read from a computed style (browsers refuse to
-expose `:visited`), so `measure.py` reads the unscoped `a:visited` rule from the
-archived stylesheets: `#000088` in both.
+expose `:visited`), so `testing/design_reference.py` reads the unscoped
+`a:visited` rule from the archived stylesheets: `#000088` in both.
 
 ## Known limits, stated rather than hidden
 
