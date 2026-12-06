@@ -561,7 +561,9 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots", "absence",
                  "clientdata", "icons", "renders", "comments", "avatars",
-                 "possession", "credits", "receipts", "miss", "shape"}
+                 "possession", "credits", "receipts", "miss", "shape",
+                 "model_renders",
+}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -10513,6 +10515,14 @@ def case_absence_literal(ctx):
 GOLDEN_DIR = "golden"
 # The script `/`'s suggest box already loaded. #187 gives it to every page whose
 # shell draws the search form, and the line is identical wherever it lands.
+COMMENT_TEXT_ITEM_ALLOWS = (
+    "<p class=\"comment__text\">I have killed Morgaine the Sly more times than the archive has rows. Neither of us can prove the other happened.</p>",
+    "<p class=\"comment__text\">been farming Morgaine the Sly for weeks now, starting to think the drop table is personal</p>",
+    "<p class=\"comment__text\">One-Handed Mace is just Weapon with a better publicist.</p>",
+    "<p class=\"comment__text\">One-Handed Mace is just Weapon with better marketing</p>",
+    "<p class=\"comment__text\">I hit level 59 sometime between 2004 and 2006 and the realm has never had a patch day since. Neither have I.</p>",
+    "<p class=\"comment__text\">i hit level 59 sometime between 2004 and 2006 and this was already outdated, still wore it for months</p>",
+)
 SUGGEST_SCRIPT_LINE = '<script src="/static/suggest.js" defer></script>'
 # The item page names the model render it could not draw, for the fixture
 # display id #191 backfills. One sentence, no number of its own.
@@ -10615,7 +10625,7 @@ GOLDEN_CASES = {spec.case: spec for spec in (
     Golden("search-golden", SEARCH_GOLDEN, _golden_search),
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
            allows=(SUGGEST_SCRIPT_LINE, MODEL_ABSENCE_LINE,
-                   MODEL_FIGURE_LINE),
+                   MODEL_FIGURE_LINE) + COMMENT_TEXT_ITEM_ALLOWS,
            why="#187 adds the suggest script to the shell's search form; "
                "#191 names the model render the fixture has no row for; the "
                "figure line leaves this page in the squash, because #191's "
