@@ -315,7 +315,9 @@ def set_response(set_id, read_db, kb_db):
             _render("not-found", {"what": "item set", "id": set_id,
                                   "counts": counts, "built_at": built_at}),
         )
-    return _html(HTTPStatus.OK, _render("set-page", document))
+    return _html(HTTPStatus.OK,
+                 _render_page("set-page", document,
+                              comment_block=comments.for_set(document)))
 
 
 def spell_response(spell_id, read_db, kb_db):
@@ -348,7 +350,9 @@ def spell_response(spell_id, read_db, kb_db):
             _render("not-found", {"what": "spell", "id": spell_id,
                                   "counts": counts, "built_at": built_at}),
         )
-    return _html(HTTPStatus.OK, _render("spell-page", document))
+    return _html(HTTPStatus.OK,
+                 _render_page("spell-page", document,
+                              comment_block=comments.for_spell(document)))
 
 
 def npc_response(npc_id, read_db, kb_db):
@@ -372,7 +376,9 @@ def npc_response(npc_id, read_db, kb_db):
             _render("not-found", {"what": "NPC", "id": npc_id,
                                   "counts": counts, "built_at": built_at}),
         )
-    return _html(HTTPStatus.OK, _render("npc-page", document))
+    return _html(HTTPStatus.OK,
+                 _render_page("npc-page", document,
+                              comment_block=comments.for_npc(document)))
 
 
 # The answer region is a property of the request, not of a document: `/ask?q=what

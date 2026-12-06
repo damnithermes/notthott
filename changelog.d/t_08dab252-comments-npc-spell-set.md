@@ -1,0 +1,3 @@
+### Added
+
+- **The Moonbrook Archive reaches the creature, spell and set pages.** Three new template sets (`wow-site/data/comments/npc.json`, `spell.json`, `set.json`, 18 templates each) give `/npc/{id}`, `/spell/{id}` and `/set/{id}` the same seeded fiction block the item and quest pages carry. Every template declares the page facts it cites — an NPC's zone, title, level band, first drop, stock or quest; a spell's rank, level band, category, dispel type, mechanic or granting set; a set's named pieces, profession or bonus — and a page that holds none of them renders no block instead of inventing one. `comments-silent` holds that rule for the three kinds, with a planted `requires: []` canary per file, and the set and spell goldens move by the inserted section alone.

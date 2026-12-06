@@ -53,12 +53,19 @@ What this refuses:
                      `KeyError` on that same member, so deleting the guard
                      turns the case red
   comment-vocabulary a template's `requires` names a fact its page kind
-                     publishes: the vocabulary is `item_facts`/`quest_facts`
-                     run over a maximal page, every committed template is read
+                     publishes: the vocabulary is `item_facts`/`quest_facts`/
+                     `npc_facts`/`spell_facts`/`set_facts` run over a maximal
+                     page of each kind, every committed template is read
                      as data and validated against it, the keys the templates
                      rely on must still be produced, and a planted
                      `requires: ["item-nam"]` fails naming the template, the
                      key and the known keys
+  comments-silent    a page with no citable fact carries no fiction: an empty
+                     document produces no fact, selects zero templates and
+                     renders no block for npc, spell or set, so no template may
+                     be satisfied by the commenter alone; a template with
+                     `requires: []` planted in any of the three files turns the
+                     case red naming the kind
   comments-world     a comment's container accepts the item's binding: every
                      template's `institutions` are in `data/world.json`, the
                      phrases a template names match its declaration, a template
@@ -139,14 +146,16 @@ What this refuses:
                      from the read model and the KB, links both directions,
                      names an absent section instead of drawing an empty table,
                      never lends a creature the synthesized `source_id = 0`
-                     world drop, and 404s an unknown or non-numeric id
+                     world drop, carries the Archive block below the answer,
+                     and 404s an unknown or non-numeric id
   set-page           /set/{id} draws the set's name and profession line, its
                      pieces joined from `item_ids_json` with the item page's
                      links and quality classes, and the threshold rows
                      `db2_item_set_spells` carries in threshold order; a piece
                      or a spell the KB cannot name is printed as unknown, a set
                      with no pieces or no bonuses names the absence, an
-                     unreadable piece list is named, and an unknown id is a 404
+                     unreadable piece list is named, the page carries the
+                     Archive block below the answer, and an unknown id is a 404
                      that says which set is absent
   set-golden         /set/1 (the live "The Gladiator" row) is byte-identical to
                      the frozen page
@@ -194,7 +203,8 @@ What this refuses:
                      are in effect-index order with an effect's item linked when
                      `items` names it and printed by id when it does not; the
                      item sets whose bonuses name the spell are listed; a spell
-                     with no effects names the absence, an unreadable KB is a
+                     with no effects names the absence, the page carries the
+                     Archive block below the answer, an unreadable KB is a
                      named unavailable page, and an unknown or non-numeric id is
                      a 404 that says which spell is absent
   spell-golden       /spell/1022 (the live "Blessing of Protection" row) is
@@ -1783,6 +1793,35 @@ _ITEM_FOREVER_PAGE = {
              "bonding": "", "item_level": 1, "required_level": 1},
     "sources": [],
 }
+# One maximal page per page kind that has its own template set. Each is shaped
+# exactly like the document its route builds, so the vocabulary is the producer
+# run, not a second list that could drift from it.
+_NPC_PAGE = {
+    "npc": {"id": 5827, "name": "Brontus", "zone": "The Barrens",
+            "faction": "Creature"},
+    "detail": {"title": "Warchief's Herald", "min_level": 27, "max_level": 28,
+               "zone": "The Barrens", "elite": 1},
+    "loot": [{"item_id": 868, "name": "Ardent Custodian", "extra": "rare elite"}],
+    "vendor": [{"item_id": 117, "name": "Tough Jerky"}],
+    "quests": [{"name": "The Ardent Errand", "quest_level": 5, "role": "start"}],
+}
+_SPELL_PAGE = {
+    "spell": {"spell_id": 1022, "name": "Blessing of Protection",
+              "subtext": "Rank 1", "base_level": "10", "max_level": "0",
+              "category_id": "0", "category_name": "Invulnerability (Other)",
+              "dispel": "Magic", "mechanic": "invulnerable"},
+    "grants": [{"set_id": 1, "set_name": "The Gladiator", "threshold": 2}],
+}
+_SET_PAGE = {
+    "set": {"set_id": 1, "name": "The Gladiator", "required_skill": "197",
+            "required_skill_rank": "300", "required_skill_name": "Tailoring"},
+    "pieces": [{"id": 11729, "name": "Savage Gladiator Helm", "item_level": 60,
+                "slot": "Head"},
+               {"id": 11726, "name": "Savage Gladiator Chain", "item_level": 60,
+                "slot": "Chest"}],
+    "bonuses": [{"threshold": 2, "spell_id": 1301126,
+                 "spell_name": "Resist Fear 08"}],
+}
 # The one fact the generator supplies for every comment rather than the page, so
 # a template may require it without the page carrying it.
 COMMENT_UNIVERSAL_FACTS = frozenset({"level"})
@@ -1794,6 +1833,10 @@ _VOCABULARY_SENTINELS = {
              "item_level", "effect", "bonding", "era_phrase", "era_year"},
     "quest": {"name", "reward", "objective", "chain_next", "start_npc",
               "start_item", "repeatable", "faction", "era_phrase", "era_year"},
+    "npc": {"name", "zone", "title", "npc_level", "drops", "sells", "quest_name"},
+    "spell": {"name", "rank", "spell_level", "category", "dispel", "mechanic",
+              "grant_set"},
+    "set": {"name", "piece", "piece_other", "profession", "bonus"},
 }
 
 
@@ -1815,9 +1858,10 @@ def case_comment_vocabulary(ctx):
     `comments.block` selects a template with `facts.get(name)`, so a misspelled
     key does not fail: it removes that template from every page and every other
     gate stays green. The vocabulary here is what the page kinds actually
-    publish — `comments.item_facts` and `comments.quest_facts` run over a
-    maximal page of each kind — and every committed template is read as data and
-    validated against it, naming the template, the key and the known keys.
+    publish — `comments.item_facts`, `quest_facts`, `npc_facts`, `spell_facts`
+    and `set_facts` run over a maximal page of each kind — and every committed
+    template is read as data and validated against it, naming the template, the
+    key and the known keys.
 
     The synthetic pages are the gate's blind spot, so the keys the committed
     templates rely on are listed and must still be produced: a page that stops
@@ -1832,6 +1876,9 @@ def case_comment_vocabulary(ctx):
         "quest": set(comments.quest_facts(_QUEST_PAGE))
                  | set(comments.quest_facts(_QUEST_ITEM_PAGE))
                  | set(comments.quest_facts(_QUEST_FOREVER_PAGE)),
+        "npc": set(comments.npc_facts(_NPC_PAGE)),
+        "spell": set(comments.spell_facts(_SPELL_PAGE)),
+        "set": set(comments.set_facts(_SET_PAGE)),
     }
     for kind, sentinels in sorted(_VOCABULARY_SENTINELS.items()):
         missing = sentinels - vocabulary[kind]
@@ -1867,6 +1914,41 @@ def case_comment_vocabulary(ctx):
     if not kinds:
         _fail("comment-vocabulary", "the template files are committed",
               "no page_kind in any data/comments/*.json")
+
+
+def case_comments_silent(ctx):
+    """A page with no citable fact carries no fiction, for the authored kinds.
+
+    `block` returns None when no template is eligible, and the server appends
+    nothing for a falsy block — so the only way a page with no facts could still
+    carry a comment is a template that needs nothing from the page. An empty
+    document must produce no fact, select no template and render no block for
+    each of npc, spell and set; and every committed template in those files must
+    name at least one page fact in `requires`, so the rule cannot be satisfied
+    by a template that only needs the universal commenter level.
+    """
+    import comments  # noqa: E402  (the module under test, from `module_dir`)
+
+    for kind in ("npc", "spell", "set"):
+        facts = getattr(comments, kind + "_facts")({})
+        if facts:
+            _fail("comments-silent",
+                  f"an empty {kind} document produces no fact",
+                  f"it produced {sorted(facts)}")
+        chosen = comments.eligible(kind, facts)
+        if chosen:
+            _fail("comments-silent",
+                  f"an empty {kind} page selects no template",
+                  f"it selected {sorted(entry['id'] for entry in chosen)}")
+        block = getattr(comments, "for_" + kind)({})
+        if block is not None:
+            _fail("comments-silent", f"the {kind} block is absent, not empty",
+                  f"it drew {block.get('count')} comment(s)")
+        for entry in comments.templates(kind):
+            if not entry["requires"]:
+                _fail("comments-silent",
+                      f"{kind} template {entry['id']!r} requires a page fact",
+                      "its requires list is empty, so it fires on any page")
 
 
 # A binding the committed item fixture does not carry. `Quest item` is a real
@@ -5479,6 +5561,7 @@ def case_npc_page(ctx):
     text = body.decode("utf-8")
     if status != 200:
         _fail("npc-page", "200 for the fixture creature", f"{status} {text[:300]}")
+    _comments_section(text, "npc-page")
     for needle in ("Brontus", "Rare Elite", "Drops (3)", "Quests (1)",
                    "The Ardent Errand", "Starts and ends",
                    "No vendor stock is recorded for this NPC."):
@@ -5561,6 +5644,7 @@ def case_set_page(ctx):
     text = body.decode("utf-8")
     if status != 200:
         _fail("set-page", "200 for the fixture set", f"{status} {text[:300]}")
+    _comments_section(text, "set-page")
     for needle in ("The Gladiator", "Item set 1", "Pieces (6)",
                    "Set bonuses (4)", "Savage Gladiator Helm",
                    'data-item-id="11729" class="q-rare item-link"',
@@ -5676,6 +5760,7 @@ def case_spell_page(ctx):
     text = body.decode("utf-8")
     if status != 200:
         _fail("spell-page", "200 for the fixture spell", f"{status} {text[:300]}")
+    _comments_section(text, "spell-page")
     if content_type != "text/html; charset=utf-8":
         _fail("spell-page", "text/html; charset=utf-8", content_type)
     for needle in ("Blessing of Protection", "Spell 1022 · Rank 1",
@@ -9240,6 +9325,9 @@ CANARY_LABELS = (
     "cast-bytes looks canary",
     "cast-bytes tracked-tables canary",
     "comment-vocabulary canary",
+    "comments-silent npc canary",
+    "comments-silent spell canary",
+    "comments-silent set canary",
     "comments-world canary",
     "comments-world transfer canary",
     "comments-world reachable canary",
@@ -10223,6 +10311,7 @@ CASES = (
     ("avatar-bake-refuses", case_avatar_bake_refuses),
     ("avatar-bake-renders", case_avatar_bake_renders),
     ("comment-vocabulary", case_comment_vocabulary),
+    ("comments-silent", case_comments_silent),
     ("comments-world", case_comments_world),
     ("comment-era", case_comment_era),
     ("item-sources", case_item_sources),
@@ -11243,6 +11332,23 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "comment-vocabulary")
         failures += expect_red("comment-vocabulary canary", code, output,
                                "comment-vocabulary")
+
+        # A template that needs nothing from the page would draw a voice on a
+        # document the archive knows nothing about. One plant per authored kind,
+        # so comments-silent must go red on the kind whose file was opened.
+        for kind, anchor, template_id in (
+                ("npc", '    {"id": "npc-poste",', "npc-silent-canary"),
+                ("spell", '    {"id": "spell-page",', "spell-silent-canary"),
+                ("set", '    {"id": "set-page",', "set-silent-canary")):
+            module_copy = tmp / f"module-silent-{kind}"
+            shutil.copytree(module_dir, module_copy)
+            _plant(module_copy, f"data/comments/{kind}.json", anchor,
+                   '{"id": "%s", "requires": [], "text": '
+                   '"A page with no facts still gets a voice."},\n    %s'
+                   % (template_id, anchor.strip()))
+            code, output = _run_child(module_copy, fixture, "comments-silent")
+            failures += expect_red(f"comments-silent {kind} canary", code,
+                                   output, "comments-silent")
 
         # A guild-bank sentence with no world declaration: the container exists
         # in this server, so the binding rule is what must catch it. The old
