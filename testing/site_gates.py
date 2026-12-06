@@ -262,6 +262,11 @@ What this refuses:
   ask-menu           a line that matches nothing draws the menu, and the menu
                      is exactly the manifest's routed capabilities less /ask
                      itself — every row's phrasing parses back to its intent
+  ask-reason         every /ask outcome carries a closed-set `data-reason` on
+                     the answer region — answered, refused (missing field or
+                     unreadable line) and the search fall-through — with the
+                     route's filled facets in `data-slot`, and the prose is
+                     byte-identical to the same route's own page
   ask-choice         a line that fits two intents offers both as a choice,
                      dispatches nothing, and turns a name into an id by search
   ask-missing        a matched line with a field missing names the field, shows
@@ -8579,6 +8584,98 @@ def case_ask_golden(ctx):
               "two renders in one process differ")
 
 
+# The door's outcome codes live in `wow-site/absence.py`; the gate holds every
+# emitted attribute to that set rather than to its own copy of the words.
+def _answer_region(body):
+    """The opening tag of the one answer region, or "" when none was drawn."""
+    match = re.search(r'<div class="answer"([^>]*)>', body)
+    return match.group(1) if match else ""
+
+
+def _answer_reason(body):
+    """(reason, slot) the answer region states; ("", "") when it states none."""
+    attrs = _answer_region(body)
+    reason = re.search(r'data-reason="([^"]*)"', attrs)
+    slot = re.search(r'data-slot="([^"]*)"', attrs)
+    return ((reason.group(1) if reason else ""),
+            (slot.group(1) if slot else ""))
+
+
+def case_ask_reason(ctx):
+    """Every `/ask` outcome states a closed-set code on its answer region.
+
+    Three outcomes, one attribute on the region the door wraps: an answered
+    line carries the facets the route filled from its own defaults, a refusal
+    names the field it needs (or says the line was not readable), and the
+    search fall-through says the door had no route of its own. The codes are
+    read back through `absence.ask_reason`, so the set is the module's and not
+    the gate's copy, and the prose is the same sentence the answer was read
+    from — the code rides beside it and never replaces a word.
+    """
+    import absence
+
+    cases = (
+        # line, reason, slot, a sentence the surface still says
+        ("what next at 43", "slot-missing", "character,faction",
+         "Leveling plan"),
+        ("what next", "slot-missing", "level", "but it needs Level"),
+        ("zxcvbnm", "unreadable", "", "Nothing here reads"),
+        ("thunderfury", "unreadable", "", "fits more than one answer"),
+        ("search for thunderfury", "no-route", "", "Search: thunderfury"),
+    )
+    for line, reason, slot, prose in cases:
+        status, _content_type, body, _response = ctx.server.respond(
+            "/ask", {"q": [line]}, ctx.read_db, ctx.read_db,
+            ctx.character_fixture)
+        text = body.decode("utf-8")
+        if status != 200:
+            _fail("ask-reason", f"200 for {line!r}", str(status))
+        got_reason, got_slot = _answer_reason(text)
+        if got_reason != reason:
+            _fail("ask-reason", f"{line!r} states data-reason={reason!r}",
+                  f"{got_reason!r} on {_answer_region(text)!r}")
+        if got_slot != slot:
+            _fail("ask-reason", f"{line!r} states data-slot={slot!r}",
+                  f"{got_slot!r} on {_answer_region(text)!r}")
+        if got_reason not in absence.ASK_REASONS:
+            _fail("ask-reason", f"{line!r} names a closed-set reason",
+                  f"{got_reason!r} not in {absence.ASK_REASONS}")
+        try:
+            absence.ask_reason(got_reason)
+        except ValueError:
+            _fail("ask-reason", f"{line!r} passes the closed-set check",
+                  f"ask_reason refused its own code {got_reason!r}")
+        if prose not in text:
+            _fail("ask-reason", f"{line!r} still says {prose!r}", text[:800])
+
+    # The set is closed: an outcome nobody registered raises rather than
+    # shipping as an attribute no tool can name.
+    try:
+        absence.ask_reason("answered")
+    except ValueError:
+        pass
+    else:
+        _fail("ask-reason", "an unregistered outcome raises",
+              "absence.ask_reason('answered') returned a code")
+
+    # The attribute is the door's chrome, not the answer's: the same line
+    # answered directly is the same words, and that page draws no region at all.
+    _s, _ct, asked, _r = ctx.server.respond(
+        "/ask", {"q": ["what next at 43"]}, ctx.read_db, ctx.read_db,
+        ctx.character_fixture)
+    _s, _ct, direct, _r = ctx.server.respond(
+        "/plan/leveling", {"level": ["43"]}, ctx.read_db, ctx.read_db,
+        ctx.character_fixture)
+    spoken = lambda body: " ".join(re.sub(r"<[^>]+>", " ", body.decode("utf-8")).split())
+    if spoken(asked) != spoken(direct):
+        _fail("ask-reason",
+              "the answered page says exactly what its route's own page says",
+              "the prose moved with the code")
+    if _answer_region(direct.decode("utf-8")):
+        _fail("ask-reason", "the direct route draws no answer region",
+              "a page that did not come through the door announced one")
+
+
 # ---------------------------------------------------------------- conversation
 
 # A turn is the question as typed plus the document the existing renderer
@@ -8969,6 +9066,7 @@ CANARY_LABELS = (
     "ask-intent canary",
     "ask-guess canary",
     "ask-render canary",
+    "ask-reason canary",
     "ask-addon canary",
     "voice-copy canary",
     "client-refusal canary",
@@ -10059,6 +10157,7 @@ CASES = (
     ("voice-copy", case_voice_copy),
     *ASK_CASES,
     ("ask-golden", case_ask_golden),
+    ("ask-reason", case_ask_reason),
     ("chat-page", case_chat_page),
     ("chat-turns", case_chat_turns),
     ("chat-share", case_chat_share),
@@ -10696,6 +10795,18 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "ask-intent:item")
         failures += expect_red("ask-render canary", code, output,
                                "ask-intent:item")
+
+        # 24b. Drop the code from one surface: the refusal page would then state
+        #      no outcome at all, and ask-reason must go red on that surface —
+        #      a code that only ever appears on the answered page proves
+        #      nothing about the page a defect is actually reported from.
+        module_copy = tmp / "module-asknoreason"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '        return absence.ask_reason("unreadable"), ""',
+               '        return "", ""')
+        code, output = _run_child(module_copy, fixture, "ask-reason")
+        failures += expect_red("ask-reason canary", code, output, "ask-reason")
 
         # 25. Age the install page's copy of the addon's path: ask-addon must go
         #     red, because the page would then be telling a visitor to put the

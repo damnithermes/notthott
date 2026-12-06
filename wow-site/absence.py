@@ -70,6 +70,7 @@ are machine answers, and two codes can honestly describe one sentence's fact.
 from __future__ import annotations
 
 __all__ = ["REASONS", "PHRASES", "FIELDS", "SURFACES", "phrase", "named",
+           "ASK_REASONS", "ask_reason",
            "missing", "is_missing", "source_of", "sentence_of", "unnamed",
            "text_of", "labelled", "client_fact",
            "TYPE_UNRECORDED", "EFFECT_UNRECORDED", "DAMAGE_MAX_UNRECORDED",
@@ -163,6 +164,37 @@ def phrase(code: str) -> str:
         raise KeyError(
             "unknown absence reason {!r}; the set is {}".format(
                 code, ", ".join(REASONS))) from None
+
+
+# The ask door's outcome codes. They are a second closed set, not four more
+# entries in `PHRASES`: a phrase would invite a renderer to print the code's
+# words where the surface already has its own sentence, and the whole point is
+# that the code rides *beside* the sentence in `data-reason` so a copy edit
+# stays a copy edit. (Adding them to `REASONS` would also break `phrase` and
+# `absence_gate`, which require one phrase — and one consumer — per code.)
+#
+#   slot-missing  a slot of the matched intent was not in the line; on the
+#                 menu page the route refuses it by name, on an answered page
+#                 the route filled it from its own default
+#   unreadable    the line resolved to no single intent (nothing matched, or
+#                 more than one did), so the page is the menu/choice
+#   no-route      the door handed the line to the search page, which answers
+#                 no question of its own
+ASK_REASONS = ("slot-missing", "unreadable", "no-route")
+
+
+def ask_reason(code: str) -> str:
+    """`code` if it names an ask-door outcome; an unknown code raises.
+
+    Closed for the same reason the phrase set is: a typo is a build failure,
+    not an attribute nobody reads. A surface that wants a new outcome adds a
+    code here first, and the gate sees it.
+    """
+    if code not in ASK_REASONS:
+        raise ValueError(
+            "unknown ask reason {!r}; the set is {}".format(
+                code, ", ".join(ASK_REASONS)))
+    return code
 
 
 def named(value, placeholder):

@@ -19,6 +19,7 @@ import tomllib
 from urllib.parse import quote
 
 import absence
+import ask
 import character as character_state
 import credits
 import clientdata
@@ -3863,6 +3864,33 @@ def ask_menu(document):
     blocks.append(_footer_block(ASK_FOOTER[status if status in ASK_FOOTER
                                            else "menu"]))
     return blocks
+
+
+def answer_reason(result):
+    """(code, slot facet) the `/ask` answer region states for one turn.
+
+    The code is the door's *outcome*, drawn beside the sentence and never in
+    place of it, so a QA loop can name a defect without reading prose. It is a
+    member of `absence.ASK_REASONS` and goes through `absence.ask_reason`, so an
+    outcome nobody registered raises instead of shipping as an unread attribute.
+
+    A line the door answered is `slot-missing` with the route's default-filled
+    fields as its facet (`character,faction` for "what next at 43"): the answer
+    is real, and what it was built without is the thing worth naming. A route
+    with no such field, and one the line reached through search, carry no facet.
+    """
+    if result.missing:
+        # The matched intent needs a field the line did not carry; the menu
+        # page names it, and the route refuses it rather than guessing.
+        return absence.ask_reason("slot-missing"), ",".join(result.missing)
+    if not result.matched:
+        # Nothing matched, or more than one did: no single intent was read.
+        return absence.ask_reason("unreadable"), ""
+    if result.intent == "search":
+        # The door handed the line to the page that answers no question of its
+        # own — the fall-through a caller can see without scraping a title.
+        return absence.ask_reason("no-route"), ""
+    return absence.ask_reason("slot-missing"), ",".join(ask.facets(result))
 
 
 CHAT_SUBHEAD = "a conversation with the routes that already answer"
