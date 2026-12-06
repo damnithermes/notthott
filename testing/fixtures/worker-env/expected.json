@@ -1,0 +1,21 @@
+{
+  "source": "hand-derived from the committed read fixture: neither build under testing/fixtures/client-build/read/ has avatars/ or icons/, and 1.60.1.71139 has no client_items.sqlite3, so both are gaps, newest first",
+  "body": "Lane: implementation\nNeeds: client-tables\n",
+  "workspace": ".",
+  "host": true,
+  "roots": [
+    {"by": "fixture", "root": "testing/fixtures/client-build/read"}
+  ],
+  "rows": [
+    {
+      "need": "client-tables",
+      "ok": false,
+      "gap": "client_table_unavailable",
+      "resolved_by": null,
+      "root": null,
+      "build": null,
+      "detail": "fixture: 1.60.1.71140 lacks avatars, icons; fixture: 1.60.1.71139 lacks client_items.sqlite3, avatars, icons",
+      "searched": ["fixture: testing/fixtures/client-build/read"]
+    }
+  ]
+}
