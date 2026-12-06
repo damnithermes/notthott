@@ -19,9 +19,14 @@ question is a menu, never a paragraph.
 | "here is my addon dump" | `/upload` reads the `HermesAddon.lua` the **Notthott.bot Addon** wrote and lists every character inside it: level, race and class, realm, completed quests, capture time. Read in memory, persisted nowhere |
 | "what has my character done" | `/character/{slug}`: professions and skills with their tier, reputations, and the quest log, each labelled with the source that wrote it and the time it was captured |
 
-**Not yet.** Leveling plans, auction purse plans, per-craft margins and flip
-scans run as scripts but are not pages. A capability is shipped when a visitor's
-route returns it, not when a CLI can answer it locally.
+**Also served today.** Leveling plans (`/plan/leveling`), purse plans (`/plan`),
+per-craft margins (`/flips`) and flip scans (`/flip-scan`) are pages, not just
+scripts: each draws its module's own answer, and a `/plan` or `/flips` request
+that leaves the visitor's character, professions or faction unset refuses
+`settings_incomplete` rather than pricing the operator's default market.
+
+Two rows are still `not-yet` — repair cost on an item, and the vendor-watch
+screen — and `/gaps` lists both with the card that will build each.
 [`wow-site/CAPABILITIES.md`](wow-site/CAPABILITIES.md) is the manifest of what a
 visit can reach; `testing/capability_gate.py` fails CI when a row drifts from
 what the routes actually answer.
@@ -91,8 +96,8 @@ python3 wow-sync/router/scripts/wow_character_sync.py --dump HermesAddon.lua
 
 ### The CLI harness
 
-The modules that are not pages yet still run as scripts. They are the harness
-behind the site, not a second product:
+The pages are the surface; the modules behind them also run from a terminal, for
+a batch job the site reads back or a check without a browser:
 
 ```bash
 python3 wow-leveling/router/scripts/char_guide.py --char douglas-falcon

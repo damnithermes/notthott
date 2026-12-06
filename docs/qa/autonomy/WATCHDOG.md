@@ -1,4 +1,4 @@
-# The loop watchdog: a contract for four silences
+# The loop watchdog: a contract for four silences and the jobs beside them
 
 This is the contract the implementation follows. It was adjudicated by `agy` before
 the module existed, refused on five points, and revised; the ruling log is at the
@@ -18,6 +18,13 @@ Four distinct failures produce that one identical silence:
 | the worker stopped running (the job fires, the script writes nothing) | no output |
 | the detector went blind (the run completes, reads nothing, reports a clean run) | no output, or a green-looking number |
 | the alert channel died (`hermes send` cannot deliver) | no output |
+
+The same silence covers three jobs that are not the torture tick — the AH snapshot
+sync, the deploy tick and the census — and a receipt for the torture run cannot
+see any of them. A census that stopped is the worst case, because the census is
+what notices a stale site; a deploy tick that stopped is caught only by the
+census's own freshness read, and by nothing at all if the census is the thing
+that died. §4b extends the contract to them.
 
 A fifth, subtler failure is the reason this is not only a liveness check: **a run
 that is too healthy**. The baseline is 4 answered of 63 probes. A run reporting
@@ -131,6 +138,7 @@ formatted text. A pid that is not an integer is not a pid.
 | `dead-alert-channel` | no channel-test record, the newest is older than 8 days, or the newest says delivery failed |
 | `canary-retired` | the canary lines came back answered |
 | `suspicious-health` | a **complete, fully-attempted** run **whose canary is present** and whose answered rate exceeds `3 × baseline + 10 points`, an outcome class other than `answered` moves past `max(3 × baseline, baseline + 5)`, the corpus byte hash differs from the baseline, or the corpus row count changed |
+| `job-silent` | one of the three jobs beside the loop is absent from `jobs.json`, is `enabled: false`, has no readable `last_run_at`, or its stamp is older than `max(1.5 × cadence, cadence + 600 s)` |
 
 Zero or too-few probes is `dead-worker` **only**, and a run cut short is the
 worker, not the detector: the tick never passes `--limit`, so fewer probes than
@@ -141,6 +149,38 @@ run whose canary is missing or retired already has its name and the health rule
 would only duplicate it under a second one. And a stale receipt is the worker's
 fault only while the scheduler is alive to have fired it; with a dead scheduler
 the cause is the scheduler, and one cause gets one name.
+
+### 4b. The jobs that are not the torture tick
+
+`~/.hermes/cron/jobs.json` is the scheduler's own bookkeeping, and it is the only
+source this check reads. Every job row carries `id`, `script`, `enabled`,
+`last_run_at` and `last_status`, written by the ticker; nothing here asks an agent
+whether a job ran.
+
+| job | id | cadence | silence at |
+|---|---|---|---|
+| AH snapshot sync | `36842666d39d` | 60 min | 90 min |
+| notthott deploy | `d0dc1935c1c3` | 15 min | 25 min |
+| notthott census | `765a64c8705c` | 60 min | 90 min |
+
+The job id is the identity, and the script is the fallback: a re-created job keeps
+its script and gets a new id, and going blind at that moment would hide exactly
+the change a person made. A job found by neither the id nor the script is named
+absent. A paused job (`enabled: false`) is named too: a census nobody runs is a
+census that is not noticing a stale site, whatever the reason.
+
+The bound is the same formula as §2 with no run duration to add —
+`max(1.5 × cadence, cadence + 600 s)` — so the deploy's two missed ticks are 25
+minutes and the hourly jobs' one missed tick plus its grace is 90 minutes. The
+finding is `job-silent`, one per job, with the job name, its id, the age, its last
+status and the limit in the detail. It is suppressed while `dead-scheduler` is
+named, because a dead scheduler has already explained every stale stamp: one
+cause gets one name, the same rule `dead-worker` follows.
+
+`--dry-run` prints the per-job ages it read (`jobs: AH snapshot sync 43m, …`), so
+the observation can be quoted rather than described. `--jobs-file` overrides the
+path, which is how the planted cases are run through the real CLI.
+
 
 ### Precedence, stated once
 
@@ -242,9 +282,12 @@ from "the seam" to "the rendered line".
 
 Same host. A dead host, a dead network, a dead Telegram bot account, and a
 `hermes send` that lies all defeat this watchdog, and no amount of cleverness on
-one machine changes that. The external check — a second machine polling a
-heartbeat endpoint — is **out of scope** and named here instead of pretended
-covered.
+one machine changes that. The job check adds one more same-host limit: it trusts
+`jobs.json` to be the ticker's honest bookkeeping, so a scheduler that advances a
+stamp without running the script is a scheduler this watchdog cannot catch — the
+same class of lie as a `hermes send` that reports success. The external check — a
+second machine polling a heartbeat endpoint — is **out of scope** and named here
+instead of pretended covered.
 
 ## 7. Decisions agy ruled on
 
