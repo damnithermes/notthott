@@ -680,6 +680,51 @@ function surfacesFor(job, ctx, mesh) {
   return surfaces;
 }
 
+// Which groups a drawn group physically joins, in geoset-group numbers. The
+// owner of this rule is `avatar_armour.joins`; this copy is the renderer's own
+// refusal, because an open set has to be named at draw time rather than left for
+// a later reader to notice. `job.arm_shell` is the one per-model fact the tables
+// do not carry: the arm is group 4 on a tauren and the body group 0 on a human.
+function joins(group, arm) {
+  const out = [];
+  if (group === 0 && arm) out.push(arm);   // the hands are the ends of the arm
+  if (group === 5) out.push(0);            // a boot is the foot's own shell
+  if (group === 8) out.push(arm);          // a sleeve is the arm's outer surface
+  if (group === 10) out.push(22);          // a chest shell is the torso's own
+  if (group === 13) out.push(11);          // a robe hangs off the leg
+  return out.filter((need) => need !== group);
+}
+
+/**
+ * Every way one drawn set contradicts the mesh, by fault name.
+ *
+ * `geoset-open` is a drawn group whose partner this model presents and the set
+ * does not draw: the drawn part has no surface to join, so it floats. A join
+ * whose partner the model does not have is vacuous, not a fault.
+ */
+function closureProblems(chosen, sections, arm) {
+  const present = new Set(sections.map((s) => Math.floor(s.id / 100)));
+  const groups = new Map();
+  for (const s of chosen) {
+    const group = Math.floor(s.id / 100);
+    if (!groups.has(group)) groups.set(group, new Set());
+    groups.get(group).add(s.id);
+  }
+  const problems = [];
+  for (const [group, ids] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
+    const unique = [...ids].sort((a, b) => a - b);
+    if (unique.length > 1) {
+      problems.push(`geoset-doubled: group ${group} draws variants ${unique.join(',')}`);
+    }
+    for (const need of joins(group, arm)) {
+      if (groups.has(need) || !present.has(need)) continue;
+      problems.push(`geoset-open: group ${group} (${unique[0]}) joins group ${need}, `
+        + 'which this model has and the set does not draw');
+    }
+  }
+  return problems;
+}
+
 function draw(job, mesh) {
   const ctx = { cache: new Map(), blpFor: job.blpFor || null };
   const surfaces = surfacesFor(job, ctx, mesh);
@@ -698,9 +743,24 @@ function draw(job, mesh) {
   // every race, and the exact section ids differ between builds.
   const ranges = job.geoset_ranges || [];
   const inRange = (id) => ranges.some(([lo, hi]) => id >= lo && id < hi);
-  const chosen = job.geosets
+  const wanted = job.geosets
     ? mesh.sections.filter((s) => job.geosets.includes(s.id) || torso(s) || eye(s) || inRange(s.id))
     : mesh.sections;
+  // One variant per group. A group's numbers are alternatives -- `22**: torso
+  // {1: regular, 2: armoured}`, `11**: pant doublet {2: skirt, 4: armoured}` --
+  // and a range names the group, so every render drew 2201 and 2202 on top of
+  // each other: two hollow shells, one inside the other. Keep the lowest id each
+  // group presents, which is the base variant; a garment page is painted into
+  // the component rects either way, so the variant's job is only the silhouette.
+  const lowest = new Map();
+  for (const s of wanted) {
+    const group = Math.floor(s.id / 100);
+    if (!lowest.has(group) || s.id < lowest.get(group)) lowest.set(group, s.id);
+  }
+  const chosen = wanted.filter((s) => s.id === lowest.get(Math.floor(s.id / 100)));
+  const arm = job.arm_shell === undefined ? 0 : job.arm_shell;
+  const open = closureProblems(chosen, mesh.sections, arm);
+  if (open.length) throw new Error(open.join('; '));
   const all = triangles(mesh, chosen);
   const headFraction = job.head_fraction === undefined ? 0.42 : job.head_fraction;
   const frame = bustFrame(mesh, all, { hunched: !!job.hunched, headFraction });
@@ -716,6 +776,7 @@ function draw(job, mesh) {
       gamma: job.gamma === undefined ? 1 : job.gamma,
     }),
     frame, tris: bust.length, surfaces: surfaces.size,
+    drawn: [...new Set(chosen.map((s) => s.id))].sort((a, b) => a - b),
   };
 }
 

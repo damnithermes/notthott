@@ -240,6 +240,84 @@ carry the class silhouette more than any chest texture does. Helms do not: a hel
 covers the face, and the face is the entire point of a portrait. If the cast is ever
 shown full-body, that ordering reverses.
 
+## Closure: which geoset ids a look must draw, and which it must not
+
+The gear table above says where a garment's *pixels* go. It does not say which ids
+the renderer must draw, and that is a different question: an M2 has **no geometry
+behind a suppressed section**, so a set of ids can contradict its own mesh even
+when every id in it is correct. The rule is therefore not "draw what the look
+names" but:
+
+> **A drawn geoset set must be closed under adjacency.** If a group is drawn,
+> every group it physically joins is drawn too — or the render names the gap
+> instead of shipping a floating part.
+
+Two faults, named, are the two ways a set breaks it:
+
+| fault | what it is | what it looks like on screen |
+|---|---|---|
+| `geoset-open` | a drawn group joins a group this model has and the set does not draw | a bracer with no forearm, a hand at the frame corner with nothing above it, armour over a hole |
+| `geoset-doubled` | two variants of one group drawn at once | one hollow shell inside another — the "second smaller body mass" |
+
+**Where the adjacency comes from.** Not from the group table. The group table is
+`<group><variant>`, and one number means different things on different models:
+`04xx` is the whole arm on a tauren (measured: 433 filled pixels) and only the
+glove on a human, whose arm is inside the body group `00xx`. The joins are
+declared in `avatar_armour.joins`:
+
+| drawn group | joins | why |
+|---|---|---|
+| `00xx` skin (hands and feet) | this model's arm group | the hands are the ends of the arm |
+| `05xx` boots | `00xx` | a boot is the foot's own outer surface |
+| `08xx` sleeves | this model's arm group | a sleeve is the arm's outer surface |
+| `10xx` chest doublet | `22xx` | a chest shell is the torso's outer surface |
+| `13xx` robe | `11xx` | a robe hangs off the leg |
+
+`ARM_SHELL` carries the one fact the tables never state — which group holds the
+arm between shoulder and hand — per model stem, and it is measured rather than
+assumed. Suppress the arm group, draw a dressed look's ranges, and ask which
+pixels of the full silhouette the suppression leaves empty:
+
+```bash
+DBG_SKIP=401,402,403,404 node render_probe.js --job job.json --cover
+```
+
+Group `04xx` owns 433 of those pixels on the tauren male, 553 on the orc male, 444
+on the dwarf male and 0 on every human, night elf, troll and undead — so those
+three models' arm is a separate shell and the rest carry it in `00xx`. A stem
+missing from the table falls back to `00xx`, which renders exactly as it did
+before this section existed; `testing/avatar_geoset.py --self-test` fails while
+the table does not cover every race `avatar_look.RACES` can serve.
+
+**Where the selection is read from.** Nothing new — three columns already loaded:
+
+| what the renderer needs | column | table |
+|---|---|---|
+| a slot's garment groups | `ComponentSection`, through the gear table above | `ItemDisplayInfoMaterialRes` |
+| a choice's own geometry | `GeosetType` × 100 + `GeosetID` | `ChrCustomizationGeoset` |
+| what the model actually has | `M2SkinSection.skinSectionId` | the `.skin` |
+
+`avatar_armour.close()` adds the joined ranges to the job; `render_bust.js`
+resolves them against the model's own sections (a group this model lacks adds no
+geometry), keeps **one variant per group** — the lowest id the group presents —
+and refuses a job whose chosen set still contradicts the mesh, naming the fault.
+`archive_avatars.py` writes the ids each render drew into its report line, so
+"missing chunk" is a diff between two sets of integers instead of an opinion, and
+`testing/avatar_geoset.py --scan` judges the committed report.
+
+**The variant numbers are alternatives, not layers.** `22**: torso {1: regular,
+2: armored torso}` and `11**: pant doublet {2: skirt, 4: armored}` are one group
+with several silhouettes; drawing two is the doubling above. A range names the
+group, so the renderer picks one — and the garment's appearance comes from the
+page composited into the component rects either way, never from the variant
+number, which no table keys on.
+
+**A garment page composites `over`, never `copy`.** The item page is a 512 atlas
+whose transparent texels are the parts of the body it does not cover. Copying it
+over the body page replaces those texels with nothing: measured on halvor, 19228
+opaque pixels with `copy` and 23417 with `over`, the difference being the chest.
+A `copy` layer is the "armour over a hole" fault with the ids all correct.
+
 ## Rendering rules worth knowing before debugging by eye
 
 From M2/Rendering:
