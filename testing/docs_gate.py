@@ -72,7 +72,13 @@ DOCS = ("AGENTS.md", "wow-auction/AGENTS.md", "wow-auction/AH-CONTRACT.md")
 # DOCS above is required to exist.
 RULE_DOCS = DOCS + (".hermes.md", "wow-site/AGENTS.md", "RUNNING.md",
                         "docs/data.md", "docs/qa/autonomy/ITERATIONS.md",
-                        "docs/qa/autonomy/WATCHDOG.md")
+                        "docs/qa/autonomy/WATCHDOG.md",
+                        # The torture loop's contract and its key grammar. Both
+                        # name repo-relative scripts, so a renamed probe or a
+                        # moved ledger turns path-missing here instead of rotting
+                        # a rule nobody re-reads.
+                        "docs/qa/torture/LEDGER.md",
+                        "docs/qa/torture/IDENTITY.md")
 CONTRACT = "wow-auction/AH-CONTRACT.md"
 SETTINGS = "wow-auction/router/settings/defaults.json"
 ATTRIBUTION = "ATTRIBUTION.md"
@@ -639,6 +645,14 @@ CLEAN = {
                       "upstream": "https://github.com/shagu/pfQuest"}]},
         indent=2) + "\n",
     "testing/docs_gate.py": "# stand-in for the real gate in the self-test tree\n",
+    # Rule docs added to RULE_DOCS need a green stand-in: the gate resolves the
+    # paths they backtick against the fixture tree, not the host.
+    "docs/qa/torture/LEDGER.md": (
+        "# The torture ledger — fixture\n\n"
+        "The probe is `testing/docs_gate.py`; its record is beside this file.\n"),
+    "docs/qa/torture/IDENTITY.md": (
+        "# Finding identity — fixture\n\n"
+        "The probe is `testing/docs_gate.py`.\n"),
     "CHANGELOG.md": (
         "# Changelog\n\n## [Unreleased]\n\n### Added\n\n"
         "- **A fixture entry.** It is here so the section exists.\n"),
@@ -725,6 +739,16 @@ def self_test():
         ("a local-run doc names a runner that is not in the tree", "RUNNING.md",
          lambda t: t.replace("testing/docs_gate.py",
                              "testing/missing_runner.py"),
+         "path-missing"),
+        ("the ledger contract names a probe that is not in the tree",
+         "docs/qa/torture/LEDGER.md",
+         lambda t: t.replace("testing/docs_gate.py",
+                             "testing/missing_probe.py"),
+         "path-missing"),
+        ("the identity doc names a probe that is not in the tree",
+         "docs/qa/torture/IDENTITY.md",
+         lambda t: t.replace("testing/docs_gate.py",
+                             "testing/missing_probe.py"),
          "path-missing"),
         ("credit ledger loses its inspiration section", ATTRIBUTION,
          lambda t: t.replace("## What this project learned from", "## Notes"),
