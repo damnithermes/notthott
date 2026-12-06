@@ -113,7 +113,7 @@ inventing a second opinion.
 checked and how many were refused. That number is the point: a class that checks
 a hundred sentences and refuses none is either a very clean repository or a
 checker that is not looking, and the count makes the difference visible. At the
-time of writing the numbers are 10 lineage sentences, 1 number sentence, 53 route
+time of writing the numbers are 19 lineage sentences, 1 number sentence, 53 route
 claims and 32 rule sentences, with 37 refusals between them.
 
 ## Using it
