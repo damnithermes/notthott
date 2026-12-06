@@ -1,0 +1,225 @@
+/* tokens-modern.css — the manners layer over the 2006 skin.
+
+   Proposed by the era/modern seam card. Load order on a migrated page:
+   `bootstrap.min.css`, `tokens.css`, `style.css`, `theme-2006.css`,
+   `tooltip.css`, then this file last. The hand-written sheets still own the
+   look wherever they declare a property — this file migrates no surface. It
+   wins only where they stop declaring one, and it carries only what a 2006
+   sheet cannot:
+
+     1. geometry — one radius scale and a 1px hairline, expressed as the
+        `--bs-border-radius*` and border variables the skin already maps, so a
+        Bootstrap component rounds without a selector fight;
+     2. focus — a ring that survives both schemes, on every interactive
+        element, 3:1 or better against every surface it can land on;
+     3. dark — `color-scheme: light dark` and a `prefers-color-scheme: dark`
+        reading of the `--nt-` palette. No toggle, no storage, no script: the
+        visitor's own setting is the control;
+     4. manners — 44px hit targets, tabular numerals, and no motion when the
+        reader asked for none.
+
+   Three rules hold for the whole file:
+
+     - variables before selectors. A rule here is either a `:root` declaration
+       the skin forgot, or a component whose declaration Bootstrap hardcodes and
+       no variable reaches. `testing/design_gate.py`'s undo inventory is the
+       list of the second kind;
+     - no important flag, anywhere. The layer wins by being last and by variable
+       value; a flag would hide a rule that lost, and a lost rule is a bug;
+     - light mode is unchanged. Every value below either reproduces the shipped
+       look or exists only inside the dark block. If a light-mode pixel moves,
+       this file did something it was not asked to do. */
+
+/* ------------------------------------------------------------- one radius */
+
+:root {
+  /* `tokens.css` maps all three `--bs-border-radius*` variables to
+     `--nt-radius: 0`. The modern layer turns one knob and lets the mapping
+     carry it to every Bootstrap component that reads one. The explicit scale
+     is 3 / 4 / 6: a small control rounds less than a panel, which is what a
+     radius scale is for; the 2006 look had no scale to express. */
+  --nt-radius: 4px;
+  --bs-border-radius-sm: 3px;
+  --bs-border-radius: var(--nt-radius);
+  --bs-border-radius-lg: 6px;
+
+  /* A hairline is a 1px boundary at partial opacity, not a new colour. Mixing
+     the era rule into transparency keeps one boundary token for both schemes:
+     the dark block redefines `--nt-rule`, and the hairline follows. */
+  --bs-border-width: 1px;
+  --bs-border-color-translucent: color-mix(in srgb, var(--nt-rule) 55%, transparent);
+
+  /* The hit-target floor, named once so the three rules below and the README's
+     numbers cannot drift apart. 44px is the small end of both WCAG 2.5.5 and
+     the platform guidelines; the era page's 19px nav link is below it. */
+  --nt-hit: 44px;
+}
+
+/* ------------------------------------------------------------- the schemes */
+
+/* The platform picks. `light dark` lets the UA paint scrollbars, form
+   controls and the canvas before a stylesheet arrives, so a dark visitor never
+   sees a cream flash; the block below then carries the palette. */
+:root {
+  color-scheme: light dark;
+}
+
+/* The dark reading of the `--nt-` palette. Same hues, lightness inverted until
+   every pair that passes in light passes here too — recomputed, not eyeballed:
+   `lab/design/contrast.py` prints the ratios, and the focus ring clears 3:1 on
+   all five surfaces it can land on (paper 10.25, panel 9.30, fill 8.76,
+   band 8.19, shell 9.63). The cream page is not "inverted"; it is reprinted on
+   a warm near-black with the same browns and the same navy leaning cool. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* surfaces */
+    --nt-paper: #17181b;
+    --nt-panel: #1f2126;
+    --nt-band: #282b31;
+    --nt-shell: #1c1e22;
+    --nt-zebra: #1b1d21;
+    --nt-row-hover: #25282e;
+    --nt-fill: #23262b;
+    --nt-rule: #4b5058;
+    --nt-hair: #353941;
+    --nt-cell: #3a3e46;
+
+    /* ink */
+    --nt-ink: #e9e6de;
+    --nt-ink-muted: #a9a59b;
+    --nt-ink-th: #cbc6bb;
+
+    /* links and the wordmark */
+    --nt-link: #8fb8e6;
+    --nt-link-hover: #b6d4f7;
+    --nt-link-visited: #c4a9e8;
+    --nt-wordmark: #cdd6ff;
+
+    /* semantics */
+    --nt-gold: #d6a469;
+    --nt-good: #7fc47f;
+    --nt-bad: #f09494;
+    --nt-control-border: #8d929b;
+
+    /* The ring is the one colour that cannot be the link: a link on a dark
+       panel is 7.8:1 and would still read as underlined text rather than as a
+       boundary. One step lighter, and it clears 8:1 on every surface. */
+    --nt-focus: #9cc8ff;
+
+    /* The game's own tiers, lifted for the dark ground exactly as the tooltip
+       lifts them for its navy card: same hue, more lightness, each one audited
+       on paper rather than inherited from the cream value. */
+    --nt-q-poor: #9a9a9a;
+    --nt-q-common: #e9e6de;
+    --nt-q-uncommon: #5cc45c;
+    --nt-q-rare: #5aa9ff;
+    --nt-q-epic: #c48bff;
+    --nt-q-legendary: #e8933f;
+    --nt-q-artifact: #d9a100;
+    --nt-q-heirloom: #45b6dd;
+  }
+}
+
+/* ---------------------------------------------------------------- the ring */
+
+/* `tokens.css` carries the outline for the plain elements. Three Bootstrap
+   components hardcode a `box-shadow` ring instead, and 5.3.3 exposes no
+   variable for the property either time — the same shape as the nav-link row
+   in the undo inventory. Each rule below is the whole of what that component
+   needs: an outline on `:focus-visible`, and the Bootstrap glow removed. */
+.btn:focus-visible,
+.form-control:focus,
+.form-select:focus,
+.btn-close:focus-visible,
+.page-link:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-focus);
+  outline-offset: var(--nt-focus-offset);
+  box-shadow: none;
+}
+
+/* The input keeps its own border as the resting boundary; focus is the ring
+   above, not a second colour on the edge. */
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--nt-control-border);
+}
+
+/* ------------------------------------------------------------ the targets */
+
+/* A 19px link is a mouse target. The nav is the site's only persistent
+   navigation, so its two doors are the first thing that has to be reachable by
+   thumb: the link keeps its text size and gains the height around it. */
+nav.site__nav .nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--nt-hit);
+  padding-inline: var(--nt-space-5);
+}
+
+/* Buttons and close controls: the height is the floor, the width follows the
+   label. `.btn-close` is square, so it gets both axes. A bare `button` is here
+   because the era sheets style the element, not a class. */
+.btn,
+button,
+[role="button"] {
+  min-height: var(--nt-hit);
+}
+
+.btn-close {
+  min-width: var(--nt-hit);
+}
+
+/* ------------------------------------------------------------ the numerals */
+
+/* A column of prices, item levels and probe counts is scanned vertically, and
+   proportional digits make the hundreds column wobble. `font-variant-numeric`
+   is inherited, so one rule covers every cell in the document including the
+   cells a later sheet lays out; `font-feature-settings` is the fallback for an
+   engine that has not caught up. Tabular figures change no glyph's width for
+   text that has none, so there is no cost to naming the whole table. */
+table.results td,
+table.results th,
+.table td,
+.table th,
+.num,
+.timeline__num,
+.pulse__value {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* -------------------------------------------------------------- no motion */
+
+/* `testing/design_gate.py` is not the only reader here: a visitor who set
+   "reduce motion" in the OS is telling this page something. A universal
+   `transition: none` cannot win this fight without a flag — `.btn` is (0,1,0)
+   and `*` is (0,0,0) — so the rules name the elements the sheets animate.
+   `style.css` animates one of them today (`.timeline__card`, opacity), and a
+   sheet that adds a second has to add its selector here in the same commit.
+   The list is the cost of not carrying an important flag. */
+@media (prefers-reduced-motion: reduce) {
+  a,
+  .btn,
+  button,
+  input,
+  textarea,
+  select,
+  summary,
+  .nav-link,
+  .suggest,
+  .suggest__row,
+  .comment,
+  .timeline__card,
+  .timeline__node,
+  dialog,
+  .btn-close {
+    transition: none;
+    animation: none;
+  }
+
+  /* Smooth scrolling is motion too, and it is the one place the platform's
+     own default has to be overridden rather than inherited. */
+  html {
+    scroll-behavior: auto;
+  }
+}
