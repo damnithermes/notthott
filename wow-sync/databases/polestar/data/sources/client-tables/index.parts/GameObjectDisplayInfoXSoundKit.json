@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "SoundKitID",
+    "EventIndex",
+    "GameObjectDisplayInfoID"
+  ],
+  "filedata_id": 1345272,
+  "rows": 344
+}

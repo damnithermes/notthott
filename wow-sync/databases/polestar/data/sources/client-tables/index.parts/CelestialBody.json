@@ -1,0 +1,28 @@
+{
+  "columns": [
+    "ID",
+    "Position_0",
+    "Position_1",
+    "Position_2",
+    "BaseFileDataID",
+    "BodyBaseScale",
+    "AtmosphericMaskFileDataID",
+    "AtmosphericModifiedFileDataID",
+    "RotateRate",
+    "AtmosphericMaskScale",
+    "SkyArrayBand",
+    "LightMaskFileDataID",
+    "GlowMaskFileDataID_0",
+    "GlowMaskFileDataID_1",
+    "GlowMaskScale_0",
+    "GlowMaskScale_1",
+    "GlowModifiedFileDataID_0",
+    "GlowModifiedFileDataID_1",
+    "ScrollURate_0",
+    "ScrollURate_1",
+    "ScrollVRate_0",
+    "ScrollVRate_1"
+  ],
+  "filedata_id": 1592470,
+  "rows": 0
+}

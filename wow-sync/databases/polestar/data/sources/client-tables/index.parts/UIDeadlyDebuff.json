@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "WarningText_lang",
+    "ID",
+    "SpellID",
+    "OverrideCriticalTimeRemaining",
+    "Priority",
+    "PlayerConditionID",
+    "SoundKitID",
+    "Field_10_1_5_50199_007"
+  ],
+  "filedata_id": 4579858,
+  "rows": 0
+}

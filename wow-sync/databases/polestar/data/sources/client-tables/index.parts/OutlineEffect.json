@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "PassiveHighlightColorID",
+    "HighlightColorID",
+    "Priority",
+    "Flags",
+    "Range",
+    "UnitConditionID_0",
+    "UnitConditionID_1"
+  ],
+  "filedata_id": 1279739,
+  "rows": 0
+}

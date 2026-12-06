@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "DyeColorCategoryID",
+    "HouseDecorID",
+    "OrderIndex",
+    "Channel"
+  ],
+  "filedata_id": 6254050,
+  "rows": 0
+}

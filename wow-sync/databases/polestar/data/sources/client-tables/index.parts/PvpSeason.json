@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "MilestoneSeason",
+    "AllianceAchievementID",
+    "HordeAchievementID"
+  ],
+  "filedata_id": 2966426,
+  "rows": 1
+}

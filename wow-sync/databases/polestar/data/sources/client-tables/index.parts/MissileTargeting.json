@@ -1,0 +1,21 @@
+{
+  "columns": [
+    "ID",
+    "TurnLingering",
+    "PitchLingering",
+    "MouseLingering",
+    "EndOpacity",
+    "ArcSpeed",
+    "ArcRepeat",
+    "ArcWidth",
+    "ImpactTexRadius",
+    "ArcTextureFileID",
+    "ImpactTextureFileID",
+    "ImpactRadius_0",
+    "ImpactRadius_1",
+    "ImpactModelFileID_0",
+    "ImpactModelFileID_1"
+  ],
+  "filedata_id": 1710117,
+  "rows": 154
+}

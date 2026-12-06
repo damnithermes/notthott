@@ -1,0 +1,22 @@
+{
+  "columns": [
+    "Name",
+    "Position_0",
+    "Position_1",
+    "Position_2",
+    "Direction_0",
+    "Direction_1",
+    "Direction_2",
+    "ID",
+    "SoundEntriesID",
+    "WorldStateExpressionID",
+    "EmitterType",
+    "PhaseID",
+    "PhaseGroupID",
+    "PhaseUseFlags",
+    "Flags",
+    "MapID"
+  ],
+  "filedata_id": 1092316,
+  "rows": 1790
+}

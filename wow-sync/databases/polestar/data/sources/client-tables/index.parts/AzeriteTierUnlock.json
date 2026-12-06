@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "ItemCreationContext",
+    "Tier",
+    "AzeriteLevel",
+    "AzeriteTierUnlockSetID"
+  ],
+  "filedata_id": 1846043,
+  "rows": 0
+}

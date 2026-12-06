@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "VocalUIEnum",
+    "RaceID",
+    "ClassID",
+    "NormalSoundID_0",
+    "NormalSoundID_1"
+  ],
+  "filedata_id": 1267067,
+  "rows": 631
+}

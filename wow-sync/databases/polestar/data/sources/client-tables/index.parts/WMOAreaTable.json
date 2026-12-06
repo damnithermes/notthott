@@ -1,0 +1,21 @@
+{
+  "columns": [
+    "AreaName_lang",
+    "ID",
+    "WMOID",
+    "NameSetID",
+    "WMOGroupID",
+    "SoundProviderPref",
+    "SoundProviderPrefUnderwater",
+    "AmbienceID",
+    "UwAmbience",
+    "ZoneMusic",
+    "UwZoneMusic",
+    "IntroSound",
+    "UwIntroSound",
+    "AreaTableID",
+    "Flags"
+  ],
+  "filedata_id": 1355528,
+  "rows": 52737
+}

@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "InfoName_lang",
+    "Type",
+    "Modifiers",
+    "Profession"
+  ],
+  "filedata_id": 1120960,
+  "rows": 7
+}

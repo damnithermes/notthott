@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Description_lang",
+    "Cooldown",
+    "Duration",
+    "Flags",
+    "SchoolMask",
+    "IconFileDataID"
+  ],
+  "filedata_id": 3305400,
+  "rows": 0
+}

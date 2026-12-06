@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ActivityName_lang",
+    "Description_lang",
+    "ID",
+    "CriteriaTreeID",
+    "ThresholdContributionAmount",
+    "Supersedes",
+    "Priority"
+  ],
+  "filedata_id": 4519766,
+  "rows": 0
+}

@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "DifficultyID",
+    "MaxLevel",
+    "MaxPassiveAuraLevel",
+    "BaseLevel",
+    "SpellLevel",
+    "SpellID"
+  ],
+  "filedata_id": 1140079,
+  "rows": 13009
+}

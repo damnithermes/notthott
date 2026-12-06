@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "Pos_0",
+    "Pos_1",
+    "PosPreSquish_0",
+    "PosPreSquish_1",
+    "ID",
+    "CurveID",
+    "OrderIndex"
+  ],
+  "filedata_id": 892586,
+  "rows": 43168
+}

@@ -1,0 +1,25 @@
+{
+  "columns": [
+    "ID",
+    "Field_12_0_0_64741_000_0",
+    "Field_12_0_0_64741_000_1",
+    "Field_12_0_0_64741_001_0",
+    "Field_12_0_0_64741_001_1",
+    "SpellVisualKitID",
+    "DecalPropertiesID",
+    "Field_12_0_0_64741_004",
+    "Field_12_0_0_64741_005",
+    "Radius",
+    "Field_12_0_0_64741_007",
+    "Field_12_0_0_64741_008",
+    "Field_12_0_0_64741_009",
+    "Priority",
+    "FadeIn",
+    "FadeOut",
+    "ArbitraryBoxHeight",
+    "Field_12_0_0_64741_014",
+    "SpellID"
+  ],
+  "filedata_id": 7412806,
+  "rows": 0
+}

@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "MilestoneSeason",
+    "StartTimeEvent",
+    "ExpansionLevel",
+    "HeroicLFGDungeonMinGear"
+  ],
+  "filedata_id": 2400282,
+  "rows": 1
+}

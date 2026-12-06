@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "MinItemLevel",
+    "HeadBonus",
+    "ShoulderBonus",
+    "ChestBonus",
+    "SetID"
+  ],
+  "filedata_id": 2564314,
+  "rows": 0
+}

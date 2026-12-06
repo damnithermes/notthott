@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "TownHallUiPos_0",
+    "TownHallUiPos_1",
+    "GarrSiteID",
+    "GarrLevel",
+    "MapID",
+    "UpgradeMovieID",
+    "UiTextureKitID",
+    "MaxBuildingLevel",
+    "UpgradeCost",
+    "UpgradeGoldCost"
+  ],
+  "filedata_id": 939295,
+  "rows": 0
+}

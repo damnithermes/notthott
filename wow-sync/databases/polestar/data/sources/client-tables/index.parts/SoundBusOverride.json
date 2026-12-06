@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "SoundBusID",
+    "PlayerConditionID",
+    "PlaybackLimit",
+    "Volume",
+    "Priority",
+    "PriorityPenalty"
+  ],
+  "filedata_id": 1598732,
+  "rows": 0
+}

@@ -1,0 +1,22 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "Flags",
+    "DefaultPitchMin",
+    "DefaultPitchMax",
+    "DefaultSpeedMin",
+    "DefaultSpeedMax",
+    "RandomizeFacingMin",
+    "RandomizeFacingMax",
+    "RandomizePitchMin",
+    "RandomizePitchMax",
+    "RandomizeSpeedMin",
+    "RandomizeSpeedMax",
+    "Gravity",
+    "MaxDuration",
+    "CollisionRadius"
+  ],
+  "filedata_id": 897956,
+  "rows": 0
+}

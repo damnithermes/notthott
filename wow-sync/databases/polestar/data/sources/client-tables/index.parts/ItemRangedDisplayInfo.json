@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "CastSpellVisualID",
+    "AutoAttackSpellVisualID",
+    "QuiverFileDataID",
+    "MissileSpellVisualEffectNameID"
+  ],
+  "filedata_id": 1270315,
+  "rows": 32
+}

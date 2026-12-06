@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ItemLevel",
+    "Armor",
+    "Weapon"
+  ],
+  "filedata_id": 1121231,
+  "rows": 1300
+}

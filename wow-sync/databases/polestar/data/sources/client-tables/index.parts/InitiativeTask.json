@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "TaskName_lang",
+    "Description_lang",
+    "ID",
+    "CriteriaTreeID",
+    "QuestID",
+    "ProgressContributionAmount",
+    "RepetitionContributionDampeningCurve",
+    "Supersedes",
+    "Field_12_0_0_63534_008"
+  ],
+  "filedata_id": 6880281,
+  "rows": 0
+}

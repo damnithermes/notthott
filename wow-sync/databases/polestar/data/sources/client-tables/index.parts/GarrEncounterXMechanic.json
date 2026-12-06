@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "GarrMechanicID",
+    "GarrMechanicSetID",
+    "GarrEncounterID"
+  ],
+  "filedata_id": 967961,
+  "rows": 0
+}

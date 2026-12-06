@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "SrcAnimID",
+    "DstAnimID",
+    "ConditionalFlags",
+    "ParentAnimReplacementSetID"
+  ],
+  "filedata_id": 1301100,
+  "rows": 235
+}

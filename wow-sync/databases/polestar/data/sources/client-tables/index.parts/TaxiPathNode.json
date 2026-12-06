@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "Loc_0",
+    "Loc_1",
+    "Loc_2",
+    "ID",
+    "PathID",
+    "NodeIndex",
+    "ContinentID",
+    "Flags",
+    "Delay",
+    "ArrivalEventID",
+    "DepartureEventID"
+  ],
+  "filedata_id": 1000437,
+  "rows": 10965
+}

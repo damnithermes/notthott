@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "Description",
+    "ID",
+    "SourceTypeEnum",
+    "ItemModifiedAppearanceID",
+    "HouseDecorID"
+  ],
+  "filedata_id": 5152112,
+  "rows": 1283
+}

@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "SkillID",
+    "ClassMask",
+    "Flags",
+    "Availability",
+    "MinLevel",
+    "SkillTierID",
+    "RaceMasks_0",
+    "RaceMasks_1"
+  ],
+  "filedata_id": 1240406,
+  "rows": 186
+}

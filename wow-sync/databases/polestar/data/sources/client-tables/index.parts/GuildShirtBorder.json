@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Tier",
+    "Component",
+    "ShirtID",
+    "FileDataID",
+    "Color"
+  ],
+  "filedata_id": 2921475,
+  "rows": 459
+}

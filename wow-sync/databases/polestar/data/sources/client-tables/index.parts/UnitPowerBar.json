@@ -1,0 +1,33 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Cost_lang",
+    "OutOfError_lang",
+    "ToolTip_lang",
+    "MinPower",
+    "MaxPower",
+    "StartPower",
+    "CenterPower",
+    "RegenerationPeace",
+    "RegenerationCombat",
+    "BarType",
+    "Flags",
+    "StartInset",
+    "EndInset",
+    "FileDataID_0",
+    "FileDataID_1",
+    "FileDataID_2",
+    "FileDataID_3",
+    "FileDataID_4",
+    "FileDataID_5",
+    "Color_0",
+    "Color_1",
+    "Color_2",
+    "Color_3",
+    "Color_4",
+    "Color_5"
+  ],
+  "filedata_id": 1237753,
+  "rows": 0
+}

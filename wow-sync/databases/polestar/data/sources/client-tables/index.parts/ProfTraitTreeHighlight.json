@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "Description_lang",
+    "OrderIndex",
+    "ProfTraitTreeID"
+  ],
+  "filedata_id": 4999865,
+  "rows": 0
+}

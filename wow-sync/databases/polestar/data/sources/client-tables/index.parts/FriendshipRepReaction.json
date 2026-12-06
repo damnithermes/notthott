@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Reaction_lang",
+    "FriendshipRepID",
+    "ReactionThreshold",
+    "OverrideColor"
+  ],
+  "filedata_id": 1237638,
+  "rows": 0
+}

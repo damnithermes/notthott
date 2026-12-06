@@ -660,6 +660,17 @@ jobs:
           python testing/capability_gate.py --self-test
           python testing/capability_gate.py
 
+      # `docs/data-coverage.md` maps every ask.py intent and every corpus family
+      # to the client tables and columns that answer it, or to a recorded
+      # `no data` with the reason. This gate reads the intents out of ask.py and
+      # the families out of the corpus, and refuses a row the committed client
+      # index cannot back: an unnamed table, an unnamed column, a stale row, or
+      # a mapping with no table and a `no data` with no reason.
+      - name: "Data coverage: every intent and family is mapped or recorded absent"
+        run: |
+          python testing/coverage_gate.py --self-test
+          python testing/coverage_gate.py
+
       # The design system is a document, and a document that nothing checks is
       # already wrong. This gate recomputes the AA pairs, resolves every --bs-
       # name against the pinned release (SKIP until it is vendored), proves every

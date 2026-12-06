@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Slot",
+    "LevelRequired",
+    "DeathKnightLevelRequired",
+    "DemonHunterLevelRequired"
+  ],
+  "filedata_id": 1950197,
+  "rows": 0
+}

@@ -1,0 +1,21 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "InstanceType",
+    "OrderIndex",
+    "OldEnumValue",
+    "FallbackDifficultyID",
+    "MinPlayers",
+    "MaxPlayers",
+    "Flags",
+    "ItemContext",
+    "ToggleDifficultyID",
+    "GroupSizeHealthCurveID",
+    "GroupSizeDmgCurveID",
+    "GroupSizeSpellPointsCurveID",
+    "Field_1_15_4_56400_013"
+  ],
+  "filedata_id": 1352127,
+  "rows": 22
+}

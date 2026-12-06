@@ -1,0 +1,20 @@
+{
+  "columns": [
+    "ID",
+    "PrimaryColor",
+    "SecondaryColor",
+    "Duration",
+    "Value",
+    "FadeInTime",
+    "FadeOutTime",
+    "AttachPos",
+    "Flags",
+    "InnerStrength",
+    "OuterStrength",
+    "InitialDelay",
+    "CurveID",
+    "Priority"
+  ],
+  "filedata_id": 1239844,
+  "rows": 7
+}

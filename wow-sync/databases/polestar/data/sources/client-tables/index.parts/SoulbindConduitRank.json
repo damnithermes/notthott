@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "RankIndex",
+    "SpellID",
+    "AuraPointsOverride",
+    "SoulbindConduitID"
+  ],
+  "filedata_id": 3620681,
+  "rows": 0
+}

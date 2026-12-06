@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Description_lang",
+    "DescriptionShort_lang",
+    "Icon",
+    "Order",
+    "ChrRacesID"
+  ],
+  "filedata_id": 3507821,
+  "rows": 40
+}

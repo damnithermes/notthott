@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "SetName",
+    "SilenceIntervalMin_0",
+    "SilenceIntervalMin_1",
+    "SilenceIntervalMax_0",
+    "SilenceIntervalMax_1",
+    "Sounds_0",
+    "Sounds_1"
+  ],
+  "filedata_id": 1310254,
+  "rows": 165
+}

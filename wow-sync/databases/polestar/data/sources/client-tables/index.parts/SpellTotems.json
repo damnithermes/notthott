@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "RequiredTotemCategoryID_0",
+    "RequiredTotemCategoryID_1",
+    "Totem_0",
+    "Totem_1"
+  ],
+  "filedata_id": 1002162,
+  "rows": 1122
+}

@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "Timestamp",
+    "TimeEventID",
+    "Cfg_TimeEventRegionGroupID"
+  ],
+  "filedata_id": 3055910,
+  "rows": 0
+}

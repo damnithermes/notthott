@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "RaceID",
+    "ClassID",
+    "CreatureDisplayInfoID"
+  ],
+  "filedata_id": 4195187,
+  "rows": 0
+}

@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "MythicPlusSeasonID",
+    "ActivityTierID",
+    "DifficultyLevel",
+    "WeeklyRewardLevel",
+    "EndOfRunRewardLevel"
+  ],
+  "filedata_id": 2123783,
+  "rows": 0
+}

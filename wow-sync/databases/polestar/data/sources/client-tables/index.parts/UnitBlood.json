@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "PlayerCritBloodSpurtID",
+    "PlayerHitBloodSpurtID",
+    "DefaultBloodSpurtID",
+    "PlayerOmniCritBloodSpurtID",
+    "PlayerOmniHitBloodSpurtID",
+    "DefaultOmniBloodSpurtID"
+  ],
+  "filedata_id": 1284821,
+  "rows": 21
+}

@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "OrderIndex",
+    "RedirectContentTuningID",
+    "RedirectFlag",
+    "RedirectEnum",
+    "ParentContentTuningID"
+  ],
+  "filedata_id": 3501965,
+  "rows": 0
+}

@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "InternalName",
+    "ImmunityPossible",
+    "Mask"
+  ],
+  "filedata_id": 1137829,
+  "rows": 11
+}

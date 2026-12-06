@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "SpecializationID",
+    "PvpScalingEffectTypeID",
+    "Value"
+  ],
+  "filedata_id": 1591100,
+  "rows": 0
+}

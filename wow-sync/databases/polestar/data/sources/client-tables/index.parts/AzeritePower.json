@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "ItemBonusListID",
+    "SpecSetID",
+    "Flags"
+  ],
+  "filedata_id": 1846044,
+  "rows": 0
+}

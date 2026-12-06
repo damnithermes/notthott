@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "LayerIndex",
+    "LayerWidth",
+    "LayerHeight",
+    "TileWidth",
+    "TileHeight",
+    "MinScale",
+    "MaxScale",
+    "AdditionalZoomSteps",
+    "UiMapArtStyleID"
+  ],
+  "filedata_id": 1957208,
+  "rows": 6
+}

@@ -1,0 +1,21 @@
+{
+  "columns": [
+    "Name_lang",
+    "Description_lang",
+    "ID",
+    "GarrTalentTreeID",
+    "Tier",
+    "UiOrder",
+    "IconFileDataID",
+    "PlayerConditionID",
+    "GarrAbilityID",
+    "Flags",
+    "TalentType",
+    "PrerequisiteTalentID",
+    "ResearchCostSource",
+    "ActiveDurationSecs",
+    "GarrTalentSocketPropertiesID"
+  ],
+  "filedata_id": 1361032,
+  "rows": 0
+}

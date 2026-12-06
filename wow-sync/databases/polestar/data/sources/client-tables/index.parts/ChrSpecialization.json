@@ -1,0 +1,20 @@
+{
+  "columns": [
+    "Name_lang",
+    "FemaleName_lang",
+    "Description_lang",
+    "ID",
+    "ClassID",
+    "OrderIndex",
+    "PetTalentType",
+    "Role",
+    "Flags",
+    "SpellIconFileID",
+    "PrimaryStatPriority",
+    "AnimReplacements",
+    "MasterySpellID_0",
+    "MasterySpellID_1"
+  ],
+  "filedata_id": 1343390,
+  "rows": 10
+}

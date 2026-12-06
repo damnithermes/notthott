@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "OneShotDuration",
+    "OneShotStopAnimKitID",
+    "LowDefAnimKitID"
+  ],
+  "filedata_id": 1304323,
+  "rows": 809
+}

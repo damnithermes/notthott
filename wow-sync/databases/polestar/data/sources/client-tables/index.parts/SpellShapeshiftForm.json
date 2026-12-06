@@ -1,0 +1,24 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "CreatureDisplayID",
+    "CreatureType",
+    "Flags",
+    "AttackIconFileID",
+    "BonusActionBar",
+    "CombatRoundTime",
+    "DamageVariance",
+    "MountTypeID",
+    "PresetSpellID_0",
+    "PresetSpellID_1",
+    "PresetSpellID_2",
+    "PresetSpellID_3",
+    "PresetSpellID_4",
+    "PresetSpellID_5",
+    "PresetSpellID_6",
+    "PresetSpellID_7"
+  ],
+  "filedata_id": 1280618,
+  "rows": 32
+}

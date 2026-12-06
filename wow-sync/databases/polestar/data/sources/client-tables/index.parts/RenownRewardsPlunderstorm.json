@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Description_lang",
+    "CovenantID",
+    "Level",
+    "Icon",
+    "Field_10_2_6_53840_005",
+    "UiOrder",
+    "SpellID"
+  ],
+  "filedata_id": 5662591,
+  "rows": 0
+}

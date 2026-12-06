@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Name",
+    "SoundID",
+    "Priority",
+    "MinDelayMinutes"
+  ],
+  "filedata_id": 1310251,
+  "rows": 54
+}

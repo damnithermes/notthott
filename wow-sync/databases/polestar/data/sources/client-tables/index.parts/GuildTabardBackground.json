@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Tier",
+    "Component",
+    "FileDataID",
+    "Color"
+  ],
+  "filedata_id": 2909769,
+  "rows": 306
+}

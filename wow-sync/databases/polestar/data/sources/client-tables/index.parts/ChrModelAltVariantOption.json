@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ChrModelAltVariantID",
+    "SourceChrCustomizationOptionID",
+    "VariantChrCustomizationOptionID"
+  ],
+  "filedata_id": 8068385,
+  "rows": 93
+}

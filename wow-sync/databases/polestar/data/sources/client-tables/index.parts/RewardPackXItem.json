@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ItemID",
+    "ItemQuantity",
+    "RewardPackID"
+  ],
+  "filedata_id": 1307155,
+  "rows": 0
+}

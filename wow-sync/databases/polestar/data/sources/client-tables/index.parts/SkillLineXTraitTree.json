@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "SkillLineID",
+    "TraitTreeID",
+    "Variant"
+  ],
+  "filedata_id": 4505477,
+  "rows": 9
+}

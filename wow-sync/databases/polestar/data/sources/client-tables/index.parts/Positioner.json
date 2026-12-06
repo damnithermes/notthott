@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "FirstStateID",
+    "Flags",
+    "StartLife",
+    "StartLifePercent"
+  ],
+  "filedata_id": 1251523,
+  "rows": 187
+}

@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "RelicIndex",
+    "RelicTier",
+    "PlayerConditionID"
+  ],
+  "filedata_id": 1716803,
+  "rows": 0
+}

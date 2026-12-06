@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "FailureReason_lang",
+    "PlayerConditionID",
+    "OrderIndex",
+    "Flags",
+    "CampaignID"
+  ],
+  "filedata_id": 2031611,
+  "rows": 0
+}

@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "AddQuantity",
+    "PlayerConditionID",
+    "ParentItemLimitCategoryID"
+  ],
+  "filedata_id": 1378590,
+  "rows": 1
+}

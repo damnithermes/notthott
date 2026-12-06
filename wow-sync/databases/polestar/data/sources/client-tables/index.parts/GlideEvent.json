@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "ID",
+    "AfterTimeInAnimation",
+    "AnimationDataID",
+    "AnimKitID",
+    "Field_10_0_0_44795_002",
+    "Field_10_0_0_44795_003",
+    "Flags",
+    "SpellID",
+    "LabelID",
+    "Field_10_0_0_44795_006",
+    "Field_10_0_0_45232_007",
+    "DefaultBlendIn",
+    "DefaultBlendOut"
+  ],
+  "filedata_id": 4644012,
+  "rows": 0
+}

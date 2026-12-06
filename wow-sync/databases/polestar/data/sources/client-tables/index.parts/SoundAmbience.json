@@ -1,0 +1,18 @@
+{
+  "columns": [
+    "ID",
+    "Flags",
+    "SoundFilterID",
+    "FlavorSoundFilterID",
+    "AmbienceID_0",
+    "AmbienceID_1",
+    "AmbienceStartID_0",
+    "AmbienceStartID_1",
+    "AmbienceStopID_0",
+    "AmbienceStopID_1",
+    "SoundKitID_0",
+    "SoundKitID_1"
+  ],
+  "filedata_id": 1310628,
+  "rows": 308
+}

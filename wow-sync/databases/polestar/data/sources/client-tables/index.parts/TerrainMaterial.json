@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "Shader",
+    "EnvMapDiffuseFileID",
+    "EnvMapSpecularFileID"
+  ],
+  "filedata_id": 1307290,
+  "rows": 33
+}

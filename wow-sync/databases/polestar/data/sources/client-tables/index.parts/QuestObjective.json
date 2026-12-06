@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "Description_lang",
+    "Type",
+    "Amount",
+    "ObjectID",
+    "OrderIndex",
+    "Flags",
+    "StorageIndex",
+    "Field_12_0_0_63534_007",
+    "QuestID"
+  ],
+  "filedata_id": 1251960,
+  "rows": 0
+}

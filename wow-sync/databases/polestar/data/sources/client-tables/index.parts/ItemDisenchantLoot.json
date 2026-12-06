@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Subclass",
+    "Quality",
+    "MinLevel",
+    "MaxLevel",
+    "SkillRequired",
+    "ExpansionID",
+    "Class"
+  ],
+  "filedata_id": 1134087,
+  "rows": 54
+}

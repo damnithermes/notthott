@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "CombatLogText",
+    "Xp",
+    "Factor",
+    "OutdoorHours",
+    "InnHours",
+    "Threshold"
+  ],
+  "filedata_id": 1343313,
+  "rows": 5
+}

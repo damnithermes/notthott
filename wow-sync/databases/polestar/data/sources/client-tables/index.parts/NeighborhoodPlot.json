@@ -1,0 +1,32 @@
+{
+  "columns": [
+    "Cost",
+    "Name",
+    "Field_12_0_0_63534_004_0",
+    "Field_12_0_0_63534_004_1",
+    "Field_12_0_0_63534_004_2",
+    "Field_12_0_0_63534_005_0",
+    "Field_12_0_0_63534_005_1",
+    "Field_12_0_0_63534_005_2",
+    "CornerstonePosition_0",
+    "CornerstonePosition_1",
+    "CornerstonePosition_2",
+    "CornerstoneRotation_0",
+    "CornerstoneRotation_1",
+    "CornerstoneRotation_2",
+    "TeleportPosition_0",
+    "TeleportPosition_1",
+    "TeleportPosition_2",
+    "ID",
+    "NeighborhoodMapID",
+    "Field_12_0_0_63534_010",
+    "CornerstoneGameObjectID",
+    "PlotIndex",
+    "WorldState",
+    "PlotGameObjectID",
+    "Field_12_0_0_65028_014",
+    "Field_12_0_0_64741_016"
+  ],
+  "filedata_id": 5550625,
+  "rows": 0
+}

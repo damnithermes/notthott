@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "AnimationID",
+    "SequenceVariation",
+    "AnimKitID",
+    "SpellVisualKitID",
+    "Alpha",
+    "Scale",
+    "AnimSpeed"
+  ],
+  "filedata_id": 1548216,
+  "rows": 72
+}

@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "QuestFeedbackEffectID",
+    "WhenToDisplay",
+    "TargetType",
+    "TargetAsset",
+    "PlayerConditionID",
+    "CombatConditionID"
+  ],
+  "filedata_id": 1343312,
+  "rows": 206
+}

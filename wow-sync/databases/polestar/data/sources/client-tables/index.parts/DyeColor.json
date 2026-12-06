@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "DyeColorCategoryID",
+    "GradientTextureIndex",
+    "ItemID",
+    "SwatchColorStart",
+    "SwatchColorEnd",
+    "SortOrder"
+  ],
+  "filedata_id": 6254051,
+  "rows": 0
+}

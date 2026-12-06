@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Description_lang",
+    "GarrAbilityCategoryID",
+    "GarrFollowerTypeID",
+    "IconFileDataID",
+    "FactionChangeGarrAbilityID",
+    "Flags"
+  ],
+  "filedata_id": 966238,
+  "rows": 0
+}

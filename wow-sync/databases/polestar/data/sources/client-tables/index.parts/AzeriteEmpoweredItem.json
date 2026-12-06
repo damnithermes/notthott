@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ItemID",
+    "AzeriteTierUnlockSetID",
+    "AzeritePowerSetID"
+  ],
+  "filedata_id": 1846046,
+  "rows": 0
+}

@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Sex",
+    "BaseSection",
+    "UiCustomizationType",
+    "Flags",
+    "ComponentSection_0",
+    "ComponentSection_1",
+    "ComponentSection_2",
+    "RaceID"
+  ],
+  "filedata_id": 1611874,
+  "rows": 76
+}

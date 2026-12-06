@@ -1,0 +1,22 @@
+{
+  "columns": [
+    "ID",
+    "Name",
+    "Param_0",
+    "Param_1",
+    "Param_2",
+    "Param_3",
+    "Effect",
+    "FullScreenEffectID",
+    "LightParamsID",
+    "LightParamsFadeIn",
+    "LightParamsFadeOut",
+    "SoundAmbienceID",
+    "ZoneMusicID",
+    "TimeOfDayOverride",
+    "EffectMask",
+    "LightFlags"
+  ],
+  "filedata_id": 1302849,
+  "rows": 79
+}

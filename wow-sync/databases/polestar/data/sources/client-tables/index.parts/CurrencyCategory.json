@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Flags",
+    "ExpansionID",
+    "ParentCategoryID"
+  ],
+  "filedata_id": 1125667,
+  "rows": 6
+}

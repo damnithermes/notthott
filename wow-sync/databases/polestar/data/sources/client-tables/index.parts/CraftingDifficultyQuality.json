@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Order",
+    "CraftingQualityID",
+    "QualityPercentage",
+    "Field_10_0_0_44895_004",
+    "CraftingDifficultyID"
+  ],
+  "filedata_id": 4373537,
+  "rows": 0
+}

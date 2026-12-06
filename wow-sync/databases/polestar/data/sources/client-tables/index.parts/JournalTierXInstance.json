@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "JournalTierID",
+    "JournalInstanceID",
+    "OrderIndex",
+    "AvailabilityCondition"
+  ],
+  "filedata_id": 1285009,
+  "rows": 0
+}

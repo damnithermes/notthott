@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ObjectEffectPackageID",
+    "ObjectEffectGroupID",
+    "StateType"
+  ],
+  "filedata_id": 1090578,
+  "rows": 59
+}

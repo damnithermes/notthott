@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Fallback",
+    "BehaviorTier",
+    "BehaviorID",
+    "Flags_0",
+    "Flags_1"
+  ],
+  "filedata_id": 1375431,
+  "rows": 1806
+}

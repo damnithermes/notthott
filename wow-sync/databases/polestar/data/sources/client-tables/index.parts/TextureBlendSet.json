@@ -1,0 +1,31 @@
+{
+  "columns": [
+    "ID",
+    "TextureFileDataID_0",
+    "TextureFileDataID_1",
+    "TextureFileDataID_2",
+    "SwizzleRed",
+    "SwizzleGreen",
+    "SwizzleBlue",
+    "SwizzleAlpha",
+    "Flags",
+    "TextureScrollRateU_0",
+    "TextureScrollRateU_1",
+    "TextureScrollRateU_2",
+    "TextureScrollRateV_0",
+    "TextureScrollRateV_1",
+    "TextureScrollRateV_2",
+    "TextureScaleU_0",
+    "TextureScaleU_1",
+    "TextureScaleU_2",
+    "TextureScaleV_0",
+    "TextureScaleV_1",
+    "TextureScaleV_2",
+    "ModX_0",
+    "ModX_1",
+    "ModX_2",
+    "ModX_3"
+  ],
+  "filedata_id": 1328721,
+  "rows": 47
+}

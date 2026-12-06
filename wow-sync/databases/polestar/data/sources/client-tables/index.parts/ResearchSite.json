@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "MapID",
+    "QuestPOIBlobID",
+    "AreaPOIIconEnum"
+  ],
+  "filedata_id": 1134091,
+  "rows": 0
+}

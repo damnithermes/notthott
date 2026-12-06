@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "DifficultyID",
+    "Category",
+    "DefenseType",
+    "DiminishType",
+    "DispelType",
+    "Mechanic",
+    "PreventionType",
+    "StartRecoveryCategory",
+    "ChargeCategory",
+    "SpellID"
+  ],
+  "filedata_id": 1139939,
+  "rows": 10710
+}

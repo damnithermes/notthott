@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "Hand",
+    "Duration",
+    "FadeOutTime",
+    "EdgeLifeSpan",
+    "InitialDelay",
+    "SmoothSampleAngle",
+    "OverrideAttachTop",
+    "OverrideAttachBot",
+    "Flags",
+    "WeaponTrailID"
+  ],
+  "filedata_id": 1239842,
+  "rows": 2
+}

@@ -1,0 +1,22 @@
+{
+  "columns": [
+    "ID",
+    "Type",
+    "CraftingDifficultyID",
+    "CraftedItemID",
+    "ItemBonusTreeID",
+    "CraftingDifficulty",
+    "Field_10_0_0_44649_005",
+    "CraftSkillBonusPercent",
+    "ReCraftSkillBonusPercent",
+    "InspirationSkillBonusPercent",
+    "Field_10_0_0_44649_009",
+    "Field_10_0_0_45141_011",
+    "FirstCraftFlagQuestID",
+    "FirstCraftTreasureID",
+    "FirstCraftPlayerDataFlagCharacterID",
+    "CraftedTreasureID"
+  ],
+  "filedata_id": 4545611,
+  "rows": 0
+}

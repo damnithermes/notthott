@@ -1,0 +1,20 @@
+{
+  "columns": [
+    "ID",
+    "Offset_0",
+    "Offset_1",
+    "Offset_2",
+    "GameObjectID",
+    "StateIndex",
+    "GameEventID",
+    "Facing",
+    "TransitionInID",
+    "TransitionOutID",
+    "CollisionHull",
+    "Flags",
+    "SpellVisualKitID",
+    "MultiPropertiesID"
+  ],
+  "filedata_id": 1965592,
+  "rows": 0
+}

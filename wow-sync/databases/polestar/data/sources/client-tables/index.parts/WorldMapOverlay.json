@@ -1,0 +1,22 @@
+{
+  "columns": [
+    "ID",
+    "UiMapArtID",
+    "TextureWidth",
+    "TextureHeight",
+    "OffsetX",
+    "OffsetY",
+    "HitRectTop",
+    "HitRectBottom",
+    "HitRectLeft",
+    "HitRectRight",
+    "PlayerConditionID",
+    "Flags",
+    "AreaID_0",
+    "AreaID_1",
+    "AreaID_2",
+    "AreaID_3"
+  ],
+  "filedata_id": 1134579,
+  "rows": 1081
+}

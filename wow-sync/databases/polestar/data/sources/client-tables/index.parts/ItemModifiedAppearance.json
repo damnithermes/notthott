@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "ItemID",
+    "ItemAppearanceModifierID",
+    "ItemAppearanceID",
+    "OrderIndex",
+    "TransmogSourceTypeEnum",
+    "Flags"
+  ],
+  "filedata_id": 982457,
+  "rows": 16898
+}

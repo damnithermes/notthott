@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "ReqID",
+    "SourceType",
+    "SourceID",
+    "ParentWidgetID"
+  ],
+  "filedata_id": 1983640,
+  "rows": 59
+}

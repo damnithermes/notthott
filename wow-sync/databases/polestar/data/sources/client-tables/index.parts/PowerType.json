@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "NameGlobalStringTag",
+    "CostGlobalStringTag",
+    "ID",
+    "PowerTypeEnum",
+    "MinPower",
+    "MaxBasePower",
+    "CenterPower",
+    "DefaultPower",
+    "DisplayModifier",
+    "RegenInterruptTimeMS",
+    "RegenPeace",
+    "RegenCombat",
+    "Flags"
+  ],
+  "filedata_id": 1266022,
+  "rows": 6
+}

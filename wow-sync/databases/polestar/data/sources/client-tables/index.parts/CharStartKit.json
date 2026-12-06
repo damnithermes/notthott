@@ -1,0 +1,29 @@
+{
+  "columns": [
+    "ID",
+    "ZoneName_lang",
+    "AlteredFormCustomizeOffset_0",
+    "AlteredFormCustomizeOffset_1",
+    "AlteredFormCustomizeOffset_2",
+    "ChrModel_9_0_1_35522_001Override_0",
+    "ChrModel_9_0_1_35522_001Override_1",
+    "ChrModel_9_0_1_35522_001Override_2",
+    "ChrModel_9_0_1_35522_001Override_Female_0",
+    "ChrModel_9_0_1_35522_001Override_Female_1",
+    "ChrModel_9_0_1_35522_001Override_Female_2",
+    "ChrClassesID",
+    "ZoneImageAtlas",
+    "MaleCharacterCreationVisual",
+    "MaleCharacterCreationIdleVisual",
+    "FemaleCharacterCreationVisual",
+    "FemaleCharacterCreationIdleVisual",
+    "CharacterCreationIdleGroundVisual",
+    "CharacterCreationGroundVisual",
+    "AlteredFormCharacterCreationIdleVisual",
+    "AlteredFormCustomizeRotation",
+    "CharacterCreationAnimLoopWaitTimeMs",
+    "ChrRacesID"
+  ],
+  "filedata_id": 3055696,
+  "rows": 57
+}

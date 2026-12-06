@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "TargetPositionX",
+    "TargetPositionY",
+    "TargetPositionZ",
+    "TimeStamp",
+    "Field_9_0_1_34972_004",
+    "Field_9_0_1_34972_005",
+    "ChrCreateClassAnimTargetInfoID"
+  ],
+  "filedata_id": 3671168,
+  "rows": 48
+}

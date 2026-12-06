@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "ModalNextSpell",
+    "SpellClassSet",
+    "SpellClassMask_0",
+    "SpellClassMask_1",
+    "SpellClassMask_2",
+    "SpellClassMask_3"
+  ],
+  "filedata_id": 979663,
+  "rows": 6111
+}

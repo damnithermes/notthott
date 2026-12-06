@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "CooldownSetID",
+    "SpellID",
+    "Category",
+    "PlayerConditionID",
+    "OrderIndex",
+    "Flags",
+    "SpellCategoryID",
+    "EquipSlot",
+    "Field_12_1_0_68209_009"
+  ],
+  "filedata_id": 6405757,
+  "rows": 606
+}

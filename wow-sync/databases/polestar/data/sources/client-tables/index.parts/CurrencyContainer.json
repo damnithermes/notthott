@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "ContainerName_lang",
+    "ContainerDescription_lang",
+    "MinAmount",
+    "MaxAmount",
+    "ContainerIconID",
+    "ContainerQuality",
+    "OnLootSpellVisualKitID",
+    "CurrencyTypeID"
+  ],
+  "filedata_id": 1934603,
+  "rows": 0
+}

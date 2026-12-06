@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "SalvagedItemID",
+    "ItemSalvageID",
+    "ResultingTreasureID"
+  ],
+  "filedata_id": 4549058,
+  "rows": 527
+}

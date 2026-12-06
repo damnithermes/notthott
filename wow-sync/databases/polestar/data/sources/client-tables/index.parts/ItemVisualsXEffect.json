@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "AttachmentID",
+    "DisplayWeaponSubclassID",
+    "SpellVisualKitID",
+    "AttachmentModelFileID",
+    "Scale",
+    "ItemVisualsID"
+  ],
+  "filedata_id": 3043873,
+  "rows": 503
+}

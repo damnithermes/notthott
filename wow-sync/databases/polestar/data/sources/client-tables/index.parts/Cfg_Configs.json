@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "PlayerKillingAllowed",
+    "Roleplaying",
+    "PlayerAttackSpeedBase",
+    "MaxDamageReductionPctPhysical"
+  ],
+  "filedata_id": 1080949,
+  "rows": 14
+}

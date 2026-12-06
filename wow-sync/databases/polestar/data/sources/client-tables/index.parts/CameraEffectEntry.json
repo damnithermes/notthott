@@ -1,0 +1,23 @@
+{
+  "columns": [
+    "ID",
+    "OrderIndex",
+    "AmplitudeCurveID",
+    "Duration",
+    "Delay",
+    "Phase",
+    "Amplitude",
+    "AmplitudeB",
+    "Frequency",
+    "RadiusMin",
+    "RadiusMax",
+    "Flags",
+    "EffectType",
+    "DirectionType",
+    "MovementType",
+    "AttenuationType",
+    "CameraEffectID"
+  ],
+  "filedata_id": 1117696,
+  "rows": 38
+}

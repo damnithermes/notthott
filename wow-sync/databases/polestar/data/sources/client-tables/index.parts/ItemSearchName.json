@@ -1,0 +1,25 @@
+{
+  "columns": [
+    "ID",
+    "Display_lang",
+    "OverallQualityID",
+    "ExpansionID",
+    "MinFactionID",
+    "MinReputation",
+    "AllowableClass",
+    "RequiredLevel",
+    "RequiredSkill",
+    "RequiredSkillRank",
+    "RequiredAbility",
+    "ItemLevel",
+    "Flags_0",
+    "Flags_1",
+    "Flags_2",
+    "Flags_3",
+    "Flags_4",
+    "AllowableRaces_0",
+    "AllowableRaces_1"
+  ],
+  "filedata_id": 1273408,
+  "rows": 6709
+}

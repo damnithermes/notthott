@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "GarrEncounterID",
+    "GarrEncounterSetID",
+    "OrderIndex",
+    "BoardIndex",
+    "GarrMissionID"
+  ],
+  "filedata_id": 967960,
+  "rows": 0
+}

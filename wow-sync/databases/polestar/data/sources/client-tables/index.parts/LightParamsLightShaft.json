@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "LightShaftID",
+    "LightDataID",
+    "LightParamsID"
+  ],
+  "filedata_id": 5350588,
+  "rows": 8
+}

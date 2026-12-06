@@ -1,0 +1,31 @@
+{
+  "columns": [
+    "ID",
+    "HordeName_lang",
+    "AllianceName_lang",
+    "Description_lang",
+    "Tooltip_lang",
+    "GarrTypeID",
+    "BuildingType",
+    "HordeGameObjectID",
+    "AllianceGameObjectID",
+    "GarrSiteID",
+    "UpgradeLevel",
+    "BuildSeconds",
+    "CurrencyTypeID",
+    "CurrencyQty",
+    "HordeUiTextureKitID",
+    "AllianceUiTextureKitID",
+    "IconFileDataID",
+    "AllianceSceneScriptPackageID",
+    "HordeSceneScriptPackageID",
+    "MaxAssignments",
+    "ShipmentCapacity",
+    "GarrAbilityID",
+    "BonusGarrAbilityID",
+    "GoldCost",
+    "Flags"
+  ],
+  "filedata_id": 929747,
+  "rows": 0
+}

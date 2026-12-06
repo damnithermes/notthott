@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "KeyFloor",
+    "PlayerConditionID",
+    "DisplaySeasonID"
+  ],
+  "filedata_id": 6684235,
+  "rows": 0
+}

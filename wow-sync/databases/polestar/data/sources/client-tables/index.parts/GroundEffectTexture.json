@@ -1,0 +1,21 @@
+{
+  "columns": [
+    "ID",
+    "Density",
+    "Sound",
+    "DoodadID_0",
+    "DoodadID_1",
+    "DoodadID_2",
+    "DoodadID_3",
+    "DoodadWeight_0",
+    "DoodadWeight_1",
+    "DoodadWeight_2",
+    "DoodadWeight_3",
+    "SplatDensity_0",
+    "SplatDensity_1",
+    "SplatDensity_2",
+    "SplatDensity_3"
+  ],
+  "filedata_id": 1308499,
+  "rows": 2181
+}

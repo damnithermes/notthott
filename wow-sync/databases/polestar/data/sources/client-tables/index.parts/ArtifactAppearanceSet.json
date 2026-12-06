@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "Name_lang",
+    "Description_lang",
+    "ID",
+    "DisplayIndex",
+    "UiCameraID",
+    "AltHandUICameraID",
+    "ForgeAttachmentOverride",
+    "Flags",
+    "ArtifactID"
+  ],
+  "filedata_id": 1116408,
+  "rows": 0
+}

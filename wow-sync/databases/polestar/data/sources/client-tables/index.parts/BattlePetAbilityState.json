@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "BattlePetStateID",
+    "Value",
+    "BattlePetAbilityID"
+  ],
+  "filedata_id": 801576,
+  "rows": 0
+}

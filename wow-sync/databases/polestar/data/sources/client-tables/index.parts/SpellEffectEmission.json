@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "EmissionRate",
+    "ModelScale",
+    "AreaModelID",
+    "Flags"
+  ],
+  "filedata_id": 1310248,
+  "rows": 0
+}

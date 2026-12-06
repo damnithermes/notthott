@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "ChrRacesID",
+    "Sex",
+    "RaceIcon",
+    "RaceIconSD"
+  ],
+  "filedata_id": 4566929,
+  "rows": 22
+}

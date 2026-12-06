@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "ClassID",
+    "RaceID",
+    "Sex",
+    "Flags",
+    "SoundID",
+    "VoiceSoundFilterID"
+  ],
+  "filedata_id": 1306188,
+  "rows": 0
+}

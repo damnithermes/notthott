@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Tier",
+    "EndOfMatchILvl",
+    "WeeklyCacheILvl",
+    "PvpSeasonID"
+  ],
+  "filedata_id": 2470695,
+  "rows": 0
+}

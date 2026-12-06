@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "AnimTier",
+    "AnimationTierDataID1",
+    "AnimationTierDataID2",
+    "Milliseconds"
+  ],
+  "filedata_id": 3076928,
+  "rows": 11
+}

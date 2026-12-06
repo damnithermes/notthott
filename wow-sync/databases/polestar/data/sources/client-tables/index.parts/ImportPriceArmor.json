@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "ClothModifier",
+    "LeatherModifier",
+    "ChainModifier",
+    "PlateModifier"
+  ],
+  "filedata_id": 1121229,
+  "rows": 27
+}

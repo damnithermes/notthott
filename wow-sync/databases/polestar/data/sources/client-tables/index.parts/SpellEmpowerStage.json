@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "Stage",
+    "DurationMs",
+    "SpellEmpowerID"
+  ],
+  "filedata_id": 4871072,
+  "rows": 0
+}

@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "UiTextureKitID",
+    "UiNameColor",
+    "UiBarOverlayColor",
+    "UiBarBackgroundColor",
+    "ChrSpecializationID",
+    "Flags",
+    "ArtifactCategoryID",
+    "UiModelSceneID",
+    "SpellVisualKitID"
+  ],
+  "filedata_id": 1007934,
+  "rows": 0
+}

@@ -1,0 +1,18 @@
+{
+  "columns": [
+    "ID",
+    "OtherTreasureID",
+    "ArtisanTreasureID",
+    "Field_11_0_0_54464_002",
+    "Field_11_0_0_54464_003",
+    "Field_11_0_0_54605_004",
+    "Duration",
+    "MinCommission",
+    "MaxCommission",
+    "Field_11_0_0_55288_008",
+    "PostInterval",
+    "Field_11_0_0_55288_010"
+  ],
+  "filedata_id": 5875494,
+  "rows": 0
+}

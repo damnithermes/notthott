@@ -1,0 +1,9 @@
+{
+  "columns": [
+    "ID",
+    "FileDataID",
+    "BoneWindModifierID"
+  ],
+  "filedata_id": 1467254,
+  "rows": 279
+}

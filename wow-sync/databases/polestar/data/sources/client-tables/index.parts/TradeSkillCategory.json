@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "HordeName_lang",
+    "ParentTradeSkillCategoryID",
+    "SkillLineID",
+    "OrderIndex",
+    "Flags"
+  ],
+  "filedata_id": 1301101,
+  "rows": 216
+}

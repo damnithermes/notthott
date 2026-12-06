@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "TalentSpellID",
+    "TriggeredAuraSpellID",
+    "ChrSpecID"
+  ],
+  "filedata_id": 3067644,
+  "rows": 0
+}

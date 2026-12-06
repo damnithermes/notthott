@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "LocaleMask",
+    "Create_charsetMask",
+    "Existing_charsetMask",
+    "Flags",
+    "Order"
+  ],
+  "filedata_id": 1068162,
+  "rows": 100
+}

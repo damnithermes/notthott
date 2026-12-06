@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "CreatureID",
+    "PetDisplayID",
+    "PetFamilyID",
+    "CharacterLoadoutID"
+  ],
+  "filedata_id": 3724843,
+  "rows": 0
+}

@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "MaterialResourcesID",
+    "TextureType",
+    "ModelIndex",
+    "ItemDisplayInfoID"
+  ],
+  "filedata_id": 4050937,
+  "rows": 11226
+}

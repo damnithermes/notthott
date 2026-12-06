@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "IconFileDataID",
+    "UnequippedIconFileDataID",
+    "SheatheType",
+    "DisplayWeaponSubclassID",
+    "DisplayInventoryType"
+  ],
+  "filedata_id": 1278399,
+  "rows": 41
+}

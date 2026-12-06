@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "QuestLineID",
+    "QuestID",
+    "OrderIndex",
+    "Flags",
+    "Field_11_1_0_58221_004"
+  ],
+  "filedata_id": 973441,
+  "rows": 22
+}

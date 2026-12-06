@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "RaceID",
+    "ClassID",
+    "SexID",
+    "SoundID",
+    "EmotesTextID"
+  ],
+  "filedata_id": 1286524,
+  "rows": 671
+}

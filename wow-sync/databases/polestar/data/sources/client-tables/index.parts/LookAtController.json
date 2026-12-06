@@ -1,0 +1,25 @@
+{
+  "columns": [
+    "ID",
+    "ReactionEnableDistance",
+    "ReactionWarmUpTimeMSMin",
+    "ReactionWarmUpTimeMSMax",
+    "ReactionEnableFOVDeg",
+    "ReactionGiveupDistance",
+    "ReactionGiveupFOVDeg",
+    "ReactionGiveupTimeMS",
+    "ReactionIgnoreTimeMinMS",
+    "ReactionIgnoreTimeMaxMS",
+    "MaxTorsoYaw",
+    "MaxTorsoYawWhileMoving",
+    "MaxTorsoPitchUp",
+    "MaxTorsoPitchDown",
+    "MaxHeadYaw",
+    "MaxHeadPitch",
+    "TorsoSpeedFactor",
+    "HeadSpeedFactor",
+    "Flags"
+  ],
+  "filedata_id": 1098785,
+  "rows": 8
+}

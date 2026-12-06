@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "Name",
+    "MapID",
+    "LightID",
+    "Flags",
+    "Zmin",
+    "Zmax",
+    "TransitionType",
+    "PlayerConditionID"
+  ],
+  "filedata_id": 1310253,
+  "rows": 23
+}

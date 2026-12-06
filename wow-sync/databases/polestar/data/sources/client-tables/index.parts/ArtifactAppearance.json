@@ -1,0 +1,22 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "ArtifactAppearanceSetID",
+    "DisplayIndex",
+    "UnlockPlayerConditionID",
+    "ItemAppearanceModifierID",
+    "UiSwatchColor",
+    "UiModelSaturation",
+    "UiModelOpacity",
+    "OverrideShapeshiftFormID",
+    "OverrideShapeshiftDisplayID",
+    "UiItemAppearanceID",
+    "UiAltItemAppearanceID",
+    "Flags",
+    "UiCameraID",
+    "UsablePlayerConditionID"
+  ],
+  "filedata_id": 1116407,
+  "rows": 0
+}

@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "Description_lang",
+    "SoulbindID",
+    "CreatureDisplayInfoID",
+    "ModelSceneActorID",
+    "TextureKitID",
+    "OrderIndex",
+    "GlobalOrderIndex",
+    "ActivationSoundKitID"
+  ],
+  "filedata_id": 3490472,
+  "rows": 0
+}

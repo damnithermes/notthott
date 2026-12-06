@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "GarrClassSpecID",
+    "PlayerConditionID",
+    "IconFileDataID",
+    "FlavorGarrStringID",
+    "OrderIndex"
+  ],
+  "filedata_id": 1380674,
+  "rows": 0
+}

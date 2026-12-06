@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "ID",
+    "TextureType",
+    "Layer",
+    "Flags",
+    "BlendMode",
+    "TextureSectionTypeBitMask",
+    "TextureSectionTypeBitMask2",
+    "Field_9_0_1_34365_006_0",
+    "Field_9_0_1_34365_006_1",
+    "Field_9_0_1_34365_006_2",
+    "ChrModelTextureTargetID_0",
+    "ChrModelTextureTargetID_1",
+    "CharComponentTextureLayoutsID"
+  ],
+  "filedata_id": 3548976,
+  "rows": 940
+}

@@ -1,0 +1,20 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Description_lang",
+    "AllianceOverrideDesc_lang",
+    "HordeOverrideDesc_lang",
+    "SpellID",
+    "MapAtlasElement",
+    "PreviewAtlasElement",
+    "ShowPlayerConditionID",
+    "ExpansionMask",
+    "ContentTuningID",
+    "CompletedPlayerConditionID",
+    "SortPriority",
+    "RecommendPlayerConditionID"
+  ],
+  "filedata_id": 3488582,
+  "rows": 0
+}

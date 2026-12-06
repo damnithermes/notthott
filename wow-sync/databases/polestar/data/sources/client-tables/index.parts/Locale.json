@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "WowLocale",
+    "FontFileDataID",
+    "ClientDisplayExpansion",
+    "Secondary",
+    "Cfg_regionsID"
+  ],
+  "filedata_id": 801706,
+  "rows": 12
+}

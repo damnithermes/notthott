@@ -1,0 +1,33 @@
+{
+  "columns": [
+    "CastOffset_0",
+    "CastOffset_1",
+    "CastOffset_2",
+    "ImpactOffset_0",
+    "ImpactOffset_1",
+    "ImpactOffset_2",
+    "ID",
+    "SpellVisualEffectNameID",
+    "SoundEntriesID",
+    "Attachment",
+    "DestinationAttachment",
+    "CastPositionerID",
+    "ImpactPositionerID",
+    "FollowGroundHeight",
+    "FollowGroundDropSpeed",
+    "FollowGroundApproach",
+    "Flags",
+    "SpellMissileMotionID",
+    "AnimKitID",
+    "ClutterLevel",
+    "DecayTimeAfterImpact",
+    "Field_11_0_0_54210_017",
+    "MinimumSpellVisualDensityFilterType",
+    "MinimumSpellVisualDensityFilterParam",
+    "ReducedSpellVisualDensityFilterType",
+    "ReducedSpellVisualDensityFilterParam",
+    "SpellVisualMissileSetID"
+  ],
+  "filedata_id": 897954,
+  "rows": 740
+}

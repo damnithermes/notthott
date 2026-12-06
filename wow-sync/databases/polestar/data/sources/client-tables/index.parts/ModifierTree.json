@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Parent",
+    "Operator",
+    "Amount",
+    "Type",
+    "Asset",
+    "SecondaryAsset",
+    "TertiaryAsset"
+  ],
+  "filedata_id": 1267645,
+  "rows": 2883
+}

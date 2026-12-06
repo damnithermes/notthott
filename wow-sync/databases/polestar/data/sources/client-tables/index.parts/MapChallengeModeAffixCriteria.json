@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "MapChallengeModeID",
+    "KeystoneAffix",
+    "CriteriaCountBonus",
+    "MinChallengeLevel",
+    "MaxChallengeLevel"
+  ],
+  "filedata_id": 6374834,
+  "rows": 0
+}

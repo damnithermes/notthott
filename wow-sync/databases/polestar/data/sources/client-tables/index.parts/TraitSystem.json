@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Flags",
+    "WidgetSetID",
+    "TraitChangeSpell",
+    "ItemID",
+    "VariationType"
+  ],
+  "filedata_id": 4635649,
+  "rows": 2
+}

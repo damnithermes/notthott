@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "TitleText_lang",
+    "ID",
+    "TraitSystemID",
+    "TraitTreeID",
+    "FirstTraitNodeID",
+    "PlayerConditionID",
+    "Flags",
+    "Field_10_0_0_45697_006",
+    "Field_10_0_0_45697_007",
+    "UiTextureKitID"
+  ],
+  "filedata_id": 4420305,
+  "rows": 17
+}

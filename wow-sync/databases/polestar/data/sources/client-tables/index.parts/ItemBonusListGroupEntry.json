@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "ItemBonusListGroupID",
+    "ItemBonusListID",
+    "ItemLevelSelectorID",
+    "SequenceValue",
+    "ItemExtendedCostID",
+    "PlayerConditionID",
+    "Flags",
+    "ItemLogicalCostGroupID"
+  ],
+  "filedata_id": 3025306,
+  "rows": 0
+}

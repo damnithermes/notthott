@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "Name_lang",
+    "Description_lang",
+    "Map_0",
+    "Map_1",
+    "ID",
+    "JournalInstanceID",
+    "DungeonEncounterID",
+    "OrderIndex",
+    "FirstSectionID",
+    "UiMapID",
+    "MapDisplayConditionID",
+    "Flags",
+    "DifficultyMask"
+  ],
+  "filedata_id": 1240336,
+  "rows": 0
+}

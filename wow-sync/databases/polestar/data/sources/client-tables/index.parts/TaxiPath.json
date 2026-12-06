@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "FromTaxiNode",
+    "ToTaxiNode",
+    "Cost"
+  ],
+  "filedata_id": 1067802,
+  "rows": 328
+}

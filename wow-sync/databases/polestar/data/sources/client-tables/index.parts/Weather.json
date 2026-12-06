@@ -1,0 +1,33 @@
+{
+  "columns": [
+    "ID",
+    "Type",
+    "Field_9_0_1_33978_001",
+    "TransitionSkyBox",
+    "AmbienceID",
+    "SoundAmbienceID",
+    "EffectType",
+    "EffectTextureFileDataID",
+    "WindSettingsID",
+    "Scale",
+    "Volatility",
+    "TwinkleIntensity",
+    "FallModifier",
+    "RotationalSpeed",
+    "ParticulateFileDataID",
+    "VolumeEdgeFadeStart",
+    "OverrideColor",
+    "OverrideColorIntensity",
+    "OverrideCount",
+    "OverrideOpacity",
+    "VolumeFlags",
+    "LightningID",
+    "Intensity_0",
+    "Intensity_1",
+    "EffectColor_0",
+    "EffectColor_1",
+    "EffectColor_2"
+  ],
+  "filedata_id": 1343311,
+  "rows": 79
+}

@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "InteractCursor",
+    "FileDataID",
+    "MinimapAtlasMemberID",
+    "AttachPoint",
+    "PassiveHighlightColorType",
+    "Priority",
+    "Flags",
+    "SpellID"
+  ],
+  "filedata_id": 1343388,
+  "rows": 256
+}

@@ -1,0 +1,22 @@
+{
+  "columns": [
+    "ID",
+    "Name",
+    "Pos_0",
+    "Pos_1",
+    "Pos_2",
+    "LookAt_0",
+    "LookAt_1",
+    "LookAt_2",
+    "Up_0",
+    "Up_1",
+    "Up_2",
+    "UiCameraTypeID",
+    "AnimID",
+    "AnimFrame",
+    "AnimVariation",
+    "Flags"
+  ],
+  "filedata_id": 1120287,
+  "rows": 380
+}

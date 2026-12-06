@@ -1,0 +1,20 @@
+{
+  "columns": [
+    "CommittedName",
+    "ID",
+    "UiTextureAtlasID",
+    "Width",
+    "Height",
+    "CommittedLeft",
+    "CommittedRight",
+    "CommittedTop",
+    "CommittedBottom",
+    "UiTextureAtlasElementID",
+    "OverrideWidth",
+    "OverrideHeight",
+    "CommittedFlags",
+    "UiCanvasID"
+  ],
+  "filedata_id": 897532,
+  "rows": 20685
+}

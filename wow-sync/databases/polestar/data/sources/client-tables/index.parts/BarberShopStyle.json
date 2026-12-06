@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "DisplayName_lang",
+    "Description_lang",
+    "Type",
+    "Cost_Modifier",
+    "Race",
+    "Sex",
+    "Data"
+  ],
+  "filedata_id": 1237437,
+  "rows": 2824
+}

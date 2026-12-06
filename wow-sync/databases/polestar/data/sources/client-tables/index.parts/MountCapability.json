@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "Flags",
+    "ReqRidingSkill",
+    "ReqAreaID",
+    "ReqSpellAuraID",
+    "ReqSpellKnownID",
+    "ModSpellAuraID",
+    "ReqMapID",
+    "PlayerConditionID",
+    "FlightCapabilityID",
+    "DriveCapabilityID"
+  ],
+  "filedata_id": 1114709,
+  "rows": 27
+}

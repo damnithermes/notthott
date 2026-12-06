@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "Offset_0",
+    "Offset_1",
+    "Offset_2",
+    "ObjectEffectGroupID",
+    "TriggerType",
+    "EventType",
+    "EffectRecType",
+    "EffectRecID",
+    "Attachment",
+    "ObjectEffectModifierID"
+  ],
+  "filedata_id": 1090577,
+  "rows": 67
+}

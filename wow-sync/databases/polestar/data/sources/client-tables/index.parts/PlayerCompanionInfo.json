@@ -1,0 +1,23 @@
+{
+  "columns": [
+    "UnlockDescription_lang",
+    "Field_12_1_0_68209_001_lang",
+    "ID",
+    "DelvesSeasonID",
+    "TraitTreeID",
+    "TraitNodeID_DPS",
+    "TraitNodeID_Heal",
+    "TraitSubTreeID_DPS",
+    "TraitSubTreeID_Heal",
+    "TraitSubTreeID_Tank",
+    "FactionID",
+    "CreatureDisplayInfoID",
+    "UiModelSceneID",
+    "PlayerDataElementCharacterID",
+    "Field_12_0_0_64499_012",
+    "FlavorNodeID",
+    "Field_12_0_1_64889_014"
+  ],
+  "filedata_id": 5922429,
+  "rows": 0
+}

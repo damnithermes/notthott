@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "CharTitleID",
+    "Money",
+    "ArtifactXPDifficulty",
+    "ArtifactXPMultiplier",
+    "ArtifactXPCategoryID",
+    "TreasurePickerID"
+  ],
+  "filedata_id": 1307156,
+  "rows": 0
+}

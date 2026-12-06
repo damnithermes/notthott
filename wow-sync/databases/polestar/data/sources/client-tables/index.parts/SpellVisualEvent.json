@@ -1,0 +1,18 @@
+{
+  "columns": [
+    "ID",
+    "StartEvent",
+    "EndEvent",
+    "StartMinOffsetMs",
+    "StartMaxOffsetMs",
+    "EndMinOffsetMs",
+    "EndMaxOffsetMs",
+    "TargetType",
+    "SpellVisualKitID",
+    "StartEmpowerStage",
+    "EndEmpowerStage",
+    "SpellVisualID"
+  ],
+  "filedata_id": 1685317,
+  "rows": 15825
+}

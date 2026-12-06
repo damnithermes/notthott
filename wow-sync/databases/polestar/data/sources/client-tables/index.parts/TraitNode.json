@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "TraitTreeID",
+    "PosX",
+    "PosY",
+    "Type",
+    "Flags",
+    "TraitSubTreeID"
+  ],
+  "filedata_id": 4420297,
+  "rows": 559
+}

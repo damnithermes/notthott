@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "Description_lang",
+    "MapID",
+    "LFRItemLevel",
+    "NormalItemLevel",
+    "HeroicItemLevel",
+    "MythicItemLevel",
+    "UiTextureKitID",
+    "PlayerConditionID"
+  ],
+  "filedata_id": 4530951,
+  "rows": 0
+}

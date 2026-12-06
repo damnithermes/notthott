@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "MapID",
+    "DifficultyID",
+    "OrderIndex",
+    "CompleteWorldStateID",
+    "Bit",
+    "Flags",
+    "SpellIconFileID",
+    "Faction",
+    "ItemSequenceLevel"
+  ],
+  "filedata_id": 1347279,
+  "rows": 342
+}

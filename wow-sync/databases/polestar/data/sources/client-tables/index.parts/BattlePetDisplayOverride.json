@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "PlayerConditionID",
+    "CreatureDisplayInfoID",
+    "PriorityCategory",
+    "BattlePetSpeciesID"
+  ],
+  "filedata_id": 1802988,
+  "rows": 0
+}

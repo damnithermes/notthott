@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "PlayerConditionID",
+    "InSetIndex",
+    "GlobalPlayerConditionSetID"
+  ],
+  "filedata_id": 4082838,
+  "rows": 9
+}

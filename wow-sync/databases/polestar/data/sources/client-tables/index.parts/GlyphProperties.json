@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "GlyphType",
+    "GlyphExclusiveCategoryID",
+    "SpellIconFileDataID"
+  ],
+  "filedata_id": 1345274,
+  "rows": 0
+}

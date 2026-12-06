@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "OrderIndex",
+    "ChrSpecializationID"
+  ],
+  "filedata_id": 1347274,
+  "rows": 0
+}

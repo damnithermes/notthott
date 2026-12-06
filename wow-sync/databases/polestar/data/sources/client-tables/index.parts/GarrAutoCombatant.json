@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "HealthBase",
+    "HealthGainPerLevel",
+    "AttackBase",
+    "AttackGainPerLevel",
+    "AttackSpellID",
+    "AbilitySpellID",
+    "AbilitySpellID2",
+    "PassiveSpellID",
+    "Role"
+  ],
+  "filedata_id": 3305399,
+  "rows": 0
+}

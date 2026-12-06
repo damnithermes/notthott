@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "TraitTreeLoadoutID",
+    "SelectedTraitNodeID",
+    "SelectedTraitNodeEntryID",
+    "NumPoints",
+    "OrderIndex"
+  ],
+  "filedata_id": 4669509,
+  "rows": 0
+}

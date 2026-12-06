@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "GoldCost",
+    "CurrencyTypesID",
+    "CurrencyTypesCost",
+    "DurationSecs",
+    "RespecGoldCost",
+    "RespecCurrencyTypesID",
+    "RespecCurrencyTypesCost",
+    "RespecDurationSecs"
+  ],
+  "filedata_id": 3195518,
+  "rows": 0
+}

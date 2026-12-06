@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "Pos_0",
+    "Pos_1",
+    "Pos_2",
+    "SequenceID",
+    "TimeIndex",
+    "TransportID"
+  ],
+  "filedata_id": 1140686,
+  "rows": 1016
+}

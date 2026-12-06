@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "ChrRaceID",
+    "Gender",
+    "InventoryType",
+    "Variation",
+    "UiCameraID"
+  ],
+  "filedata_id": 1261406,
+  "rows": 374
+}

@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "PrimaryCurrencyTypeID",
+    "SecondaryCurrencyTypeID",
+    "ExpansionID",
+    "Flags",
+    "AutoFollowerHealRate",
+    "MissionCostCurveID",
+    "AutoFollowerHealCostMult",
+    "MapIDs_0",
+    "MapIDs_1"
+  ],
+  "filedata_id": 1333161,
+  "rows": 0
+}

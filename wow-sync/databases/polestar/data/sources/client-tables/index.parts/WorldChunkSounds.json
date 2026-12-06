@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "MapID",
+    "SoundOverrideID",
+    "MusicOverrideID",
+    "ChunkX",
+    "ChunkY",
+    "SubchunkX",
+    "SubchunkY"
+  ],
+  "filedata_id": 1267069,
+  "rows": 16019
+}

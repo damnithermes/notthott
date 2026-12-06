@@ -1,0 +1,33 @@
+{
+  "columns": [
+    "ID",
+    "Visual",
+    "VisualScale",
+    "Duration",
+    "Trajectory",
+    "StartSoundKitID",
+    "FinishSoundKitID",
+    "StartBehavior",
+    "FinishBehavior",
+    "FinishEffectID",
+    "YawRadians",
+    "PitchRadians",
+    "RollRadians",
+    "OffsetX",
+    "OffsetY",
+    "OffsetZ",
+    "AnimationSpeed",
+    "Animation",
+    "AnimationStartOffset",
+    "Alpha",
+    "StartAlphaFade",
+    "StartAlphaFadeDuration",
+    "EndAlphaFade",
+    "EndAlphaFadeDuration",
+    "LoopingSoundKitID",
+    "ParticleOverrideScale",
+    "Flags"
+  ],
+  "filedata_id": 3556601,
+  "rows": 15
+}

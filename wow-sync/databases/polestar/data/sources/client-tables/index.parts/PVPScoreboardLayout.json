@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "PVPStatID",
+    "PVPScoreboardColumnHeaderID",
+    "OrderIndex"
+  ],
+  "filedata_id": 2992918,
+  "rows": 12
+}

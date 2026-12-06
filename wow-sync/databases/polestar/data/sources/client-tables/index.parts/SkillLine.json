@@ -1,0 +1,21 @@
+{
+  "columns": [
+    "DisplayName_lang",
+    "AlternateVerb_lang",
+    "Description_lang",
+    "HordeDisplayName_lang",
+    "NeutralDisplayName",
+    "ID",
+    "CategoryID",
+    "SpellIconFileID",
+    "CanLink",
+    "ParentSkillLineID",
+    "ParentTierIndex",
+    "Flags",
+    "SpellBookSpellID",
+    "ExpansionNameSharedStringID",
+    "HordeExpansionNameSharedStringID"
+  ],
+  "filedata_id": 1240935,
+  "rows": 154
+}

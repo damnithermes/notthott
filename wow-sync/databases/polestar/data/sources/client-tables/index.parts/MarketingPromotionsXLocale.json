@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "AcceptURL",
+    "PromotionID",
+    "LocaleID",
+    "AdTexture",
+    "LogoTexture",
+    "AcceptButtonTexture",
+    "DeclineButtonTexture"
+  ],
+  "filedata_id": 801710,
+  "rows": 0
+}

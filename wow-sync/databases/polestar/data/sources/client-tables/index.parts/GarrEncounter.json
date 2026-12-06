@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "CreatureID",
+    "PortraitFileDataID",
+    "UiTextureKitID",
+    "UiAnimScale",
+    "UiAnimHeight",
+    "Flags",
+    "AutoCombatantID"
+  ],
+  "filedata_id": 975304,
+  "rows": 0
+}

@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "TutorialText_lang",
+    "SpellID",
+    "ActionBarOverrideSpellID",
+    "LabelID",
+    "UiTextureKitID",
+    "UiPriority"
+  ],
+  "filedata_id": 3527889,
+  "rows": 0
+}

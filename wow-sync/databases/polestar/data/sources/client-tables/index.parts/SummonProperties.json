@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "Control",
+    "Faction",
+    "Title",
+    "Slot",
+    "Flags_0",
+    "Flags_1"
+  ],
+  "filedata_id": 1345276,
+  "rows": 128
+}

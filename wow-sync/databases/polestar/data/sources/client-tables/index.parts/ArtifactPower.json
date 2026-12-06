@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "DisplayPos_0",
+    "DisplayPos_1",
+    "ID",
+    "ArtifactID",
+    "MaxPurchasableRank",
+    "Label",
+    "Flags",
+    "Tier"
+  ],
+  "filedata_id": 1007937,
+  "rows": 0
+}

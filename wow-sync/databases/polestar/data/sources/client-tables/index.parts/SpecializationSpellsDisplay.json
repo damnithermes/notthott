@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "SpecializationID",
+    "SpellID_0",
+    "SpellID_1",
+    "SpellID_2",
+    "SpellID_3",
+    "SpellID_4",
+    "SpellID_5"
+  ],
+  "filedata_id": 2067238,
+  "rows": 0
+}

@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "RaceID",
+    "Amount",
+    "HelmetGeosetVisDataID"
+  ],
+  "filedata_id": 1348283,
+  "rows": 140
+}

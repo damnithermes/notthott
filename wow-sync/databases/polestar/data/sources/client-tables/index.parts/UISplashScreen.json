@@ -1,0 +1,22 @@
+{
+  "columns": [
+    "ID",
+    "Header_lang",
+    "TopLeftFeatureTitle_lang",
+    "TopLeftFeatureDesc_lang",
+    "BottomLeftFeatureTitle_lang",
+    "BottomLeftFeatureDesc_lang",
+    "RightFeatureTitle_lang",
+    "RightFeatureDesc_lang",
+    "AllianceQuestID",
+    "HordeQuestID",
+    "ScreenType",
+    "TextureKitID",
+    "SoundKitID",
+    "PlayerConditionID",
+    "CharLevelConditionID",
+    "RequiredTimeEventPassed"
+  ],
+  "filedata_id": 2960122,
+  "rows": 0
+}

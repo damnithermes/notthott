@@ -1,0 +1,18 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "ChrCustomizationOptionID",
+    "ChrCustomizationReqID",
+    "ChrCustomizationVisReqID",
+    "OrderIndex",
+    "UiOrderIndex",
+    "Flags",
+    "AddedInPatch",
+    "SoundKitID",
+    "SwatchColor_0",
+    "SwatchColor_1"
+  ],
+  "filedata_id": 3450554,
+  "rows": 10449
+}

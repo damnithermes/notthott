@@ -1,0 +1,42 @@
+{
+  "source": "testing/fixtures/client-table-index/fake-forge.py, whose four tables and their columns are hand-written in that file; Beta's third name contains an embedded newline on purpose, and Bad is the table the sweep cannot export",
+  "header": {
+    "product": "wowf",
+    "build": "9.9.9.90001",
+    "stamp": "wowf 9.9.9.90001",
+    "content_checked_at": "wowf 9.9.9.90001",
+    "generated_at": null,
+    "table_count": 3,
+    "forge": {
+      "version": "forge 0.0.1 (fixture0)",
+      "commit": null
+    },
+    "defs_commit": null
+  },
+  "tables": {
+    "Alpha": {
+      "columns": [
+        "ID",
+        "Name_lang",
+        "Score"
+      ],
+      "filedata_id": 101,
+      "rows": 3
+    },
+    "Beta": {
+      "columns": [
+        "ID",
+        "Name_lang"
+      ],
+      "filedata_id": 102,
+      "rows": 5
+    },
+    "Gamma": {
+      "columns": [
+        "ID"
+      ],
+      "filedata_id": 103,
+      "rows": 0
+    }
+  }
+}

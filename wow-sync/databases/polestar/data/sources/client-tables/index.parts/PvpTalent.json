@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "Description_lang",
+    "ID",
+    "SpecID",
+    "SpellID",
+    "OverridesSpellID",
+    "Flags",
+    "ActionBarSpellID",
+    "PvpTalentCategoryID",
+    "LevelRequired",
+    "PlayerConditionID"
+  ],
+  "filedata_id": 1302853,
+  "rows": 0
+}

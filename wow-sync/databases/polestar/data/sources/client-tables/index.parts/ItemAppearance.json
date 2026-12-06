@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "DisplayType",
+    "ItemDisplayInfoID",
+    "DefaultIconFileDataID",
+    "UiOrder",
+    "TransmogPlayerConditionID"
+  ],
+  "filedata_id": 982462,
+  "rows": 9110
+}

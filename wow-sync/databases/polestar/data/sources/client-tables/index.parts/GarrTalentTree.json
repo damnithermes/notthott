@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "ID",
+    "Title_lang",
+    "GarrTypeID",
+    "ClassID",
+    "MaxTiers",
+    "UiOrder",
+    "Flags",
+    "UiTextureKitID",
+    "GarrTalentTreeType",
+    "PlayerConditionID",
+    "FeatureTypeIndex",
+    "FeatureSubtypeIndex",
+    "CurrencyID"
+  ],
+  "filedata_id": 1361030,
+  "rows": 0
+}

@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "Field_12_0_0_63967_001",
+    "Flags",
+    "Field_12_0_0_63724_002",
+    "RoomWmoDataID",
+    "UiTextureAtlasElementID",
+    "WeightCost",
+    "ItemID",
+    "SortPriority"
+  ],
+  "filedata_id": 5163003,
+  "rows": 0
+}

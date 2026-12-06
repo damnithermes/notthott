@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "GarrBuildingID",
+    "Type",
+    "HordeDoodadSet",
+    "AllianceDoodadSet",
+    "SpecializationID"
+  ],
+  "filedata_id": 943937,
+  "rows": 0
+}

@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "SourceText_lang",
+    "ID",
+    "ItemID",
+    "PvpFaction",
+    "SourceTypeEnum",
+    "SpellID"
+  ],
+  "filedata_id": 1313612,
+  "rows": 0
+}

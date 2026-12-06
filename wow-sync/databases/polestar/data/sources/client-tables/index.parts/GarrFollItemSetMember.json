@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "ItemID",
+    "ItemSlot",
+    "MinItemLevel",
+    "GarrFollItemSetID"
+  ],
+  "filedata_id": 981569,
+  "rows": 0
+}

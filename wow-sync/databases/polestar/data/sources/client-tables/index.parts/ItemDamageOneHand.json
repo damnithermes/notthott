@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "ItemLevel",
+    "Quality_0",
+    "Quality_1",
+    "Quality_2",
+    "Quality_3",
+    "Quality_4",
+    "Quality_5",
+    "Quality_6"
+  ],
+  "filedata_id": 1277743,
+  "rows": 100
+}

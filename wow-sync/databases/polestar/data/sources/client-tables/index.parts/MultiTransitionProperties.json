@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "TransitionType",
+    "DurationMS",
+    "Flags",
+    "StartSpellVisualKitID",
+    "EndSpellVisualKitID"
+  ],
+  "filedata_id": 1965589,
+  "rows": 0
+}

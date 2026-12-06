@@ -1,0 +1,25 @@
+{
+  "columns": [
+    "ID",
+    "Flags",
+    "ExpansionID",
+    "HPScalingCurveID",
+    "DMGScalingCurveID",
+    "HPPrimaryStatScalingCurveID",
+    "DMGPrimaryStatScalingCurveID",
+    "PrimaryStatScalingModPlayerDataElementCharacterID",
+    "PrimaryStatScalingModPlayerDataElementCharacterMultiplier",
+    "MinLevelSquish",
+    "MaxLevelSquish",
+    "MinLevelScalingOffset",
+    "MaxLevelScalingOffset",
+    "AllowedMinOffset",
+    "AllowedMaxOffset",
+    "LfgMinLevel",
+    "LfgMaxLevel",
+    "ILevel",
+    "XpMultQuest"
+  ],
+  "filedata_id": 1962930,
+  "rows": 102
+}

@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "MaxRandomSkillBonusPercent",
+    "CraftSkillBonusPercent",
+    "ReCraftSkillBonusPercent",
+    "InspirationSkillBonusPercent",
+    "Field_10_0_0_44649_004",
+    "ConcentrationSkillCurveID",
+    "ConcentrationDifficultyCurveID"
+  ],
+  "filedata_id": 4373536,
+  "rows": 0
+}

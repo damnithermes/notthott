@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "TraitNodeID",
+    "LeftTraitNodeGroupID",
+    "RightTraitNodeGroupID",
+    "TraitCurrencyID"
+  ],
+  "filedata_id": 4542069,
+  "rows": 0
+}

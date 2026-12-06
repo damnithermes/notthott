@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "GlobalStringBaseTag",
+    "ActualType",
+    "Red",
+    "Green",
+    "Blue"
+  ],
+  "filedata_id": 1332557,
+  "rows": 5
+}

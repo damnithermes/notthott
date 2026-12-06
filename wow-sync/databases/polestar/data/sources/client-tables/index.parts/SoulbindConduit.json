@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "ConduitType",
+    "CovenantID",
+    "SpecSetID",
+    "Flags"
+  ],
+  "filedata_id": 3594380,
+  "rows": 0
+}

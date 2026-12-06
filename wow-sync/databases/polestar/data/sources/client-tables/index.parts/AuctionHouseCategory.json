@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "Description_lang",
+    "SortedProperty_lang",
+    "ID",
+    "ItemClass",
+    "ItemSubClass",
+    "InventoryType",
+    "OrderIndex",
+    "ParentCategory",
+    "DefaultAuctionHouseFilter",
+    "AuctionHouseExtraColumn"
+  ],
+  "filedata_id": 4366440,
+  "rows": 0
+}

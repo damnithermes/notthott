@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "ItemCreationContext",
+    "OrderIndex",
+    "PVal",
+    "LabelID",
+    "Flags",
+    "PlayerConditionID",
+    "ItemContextPickerID"
+  ],
+  "filedata_id": 1405665,
+  "rows": 0
+}

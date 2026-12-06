@@ -1,0 +1,23 @@
+{
+  "columns": [
+    "ID",
+    "PositionOffset_0",
+    "PositionOffset_1",
+    "PositionOffset_2",
+    "TargetOffset_0",
+    "TargetOffset_1",
+    "TargetOffset_2",
+    "Type",
+    "Flags",
+    "PositionSmoothing",
+    "RotationSmoothing",
+    "FieldOfView",
+    "LockedPositionOffsetBase",
+    "LockedPositionOffsetDirection",
+    "LockedTargetOffsetBase",
+    "LockedTargetOffsetDirection",
+    "Field_10_1_5_50232_011"
+  ],
+  "filedata_id": 1343308,
+  "rows": 26
+}

@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "EffectDescription_lang",
+    "AuraDescription_lang",
+    "SpellEffectType",
+    "AuraEffectType",
+    "PointsSign",
+    "TargetType",
+    "SchoolMask",
+    "EffectOrderIndex",
+    "AuraOrderIndex"
+  ],
+  "filedata_id": 1888495,
+  "rows": 0
+}

@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "Name_lang",
+    "Description_lang",
+    "ID",
+    "JournalEncounterID",
+    "CreatureDisplayInfoID",
+    "FileDataID",
+    "OrderIndex",
+    "UiModelSceneID"
+  ],
+  "filedata_id": 1301155,
+  "rows": 0
+}

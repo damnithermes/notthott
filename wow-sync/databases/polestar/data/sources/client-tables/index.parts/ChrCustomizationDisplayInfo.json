@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "SpellShapeshiftFormID",
+    "CreatureDisplayInfoID",
+    "BarberShopMinCameraDistance",
+    "BarberShopHeightOffset",
+    "BarberShopCameraZoomOffset"
+  ],
+  "filedata_id": 3593032,
+  "rows": 47
+}

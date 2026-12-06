@@ -1,0 +1,29 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Description_lang",
+    "ButtonText_lang",
+    "RewardDescription_lang",
+    "ContinueDescription_lang",
+    "Type",
+    "PlayerConditionID",
+    "Flags",
+    "ButtonActionType",
+    "TextureFileDataID",
+    "LfgDungeonID",
+    "QuestID",
+    "BattleMasterListID",
+    "PriorityMin",
+    "PriorityMax",
+    "CurrencyType",
+    "CurrencyQuantity",
+    "UIMapID",
+    "BonusPlayerConditionID_0",
+    "BonusPlayerConditionID_1",
+    "BonusValue_0",
+    "BonusValue_1"
+  ],
+  "filedata_id": 1115949,
+  "rows": 0
+}

@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "SourceText_lang",
+    "ID",
+    "CostItemID",
+    "CurrencyID",
+    "OrderIndex",
+    "ItemBonusSeasonID",
+    "FragmentItemID",
+    "FragmentsEarnedTrackingCurrencyID"
+  ],
+  "filedata_id": 5155641,
+  "rows": 0
+}

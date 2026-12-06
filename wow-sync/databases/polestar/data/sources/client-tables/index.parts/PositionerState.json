@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "NextStateID",
+    "TransformMatrixID",
+    "PosEntryID",
+    "RotEntryID",
+    "ScaleEntryID",
+    "Flags",
+    "EndLife",
+    "EndLifePercent"
+  ],
+  "filedata_id": 1251506,
+  "rows": 189
+}

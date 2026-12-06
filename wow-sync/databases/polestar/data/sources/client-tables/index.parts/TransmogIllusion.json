@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "UnlockConditionID",
+    "TransmogCost",
+    "SpellItemEnchantmentID",
+    "Flags"
+  ],
+  "filedata_id": 3580450,
+  "rows": 0
+}

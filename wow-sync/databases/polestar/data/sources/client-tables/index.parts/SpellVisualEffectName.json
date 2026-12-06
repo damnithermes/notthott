@@ -1,0 +1,23 @@
+{
+  "columns": [
+    "ID",
+    "ModelFileDataID",
+    "BaseMissileSpeed",
+    "Scale",
+    "MinAllowedScale",
+    "MaxAllowedScale",
+    "Alpha",
+    "Flags",
+    "TextureFileDataID",
+    "EffectRadius",
+    "Type",
+    "GenericID",
+    "RibbonQualityID",
+    "DissolveEffectID",
+    "ModelPosition",
+    "Field_9_1_0_38549_014",
+    "Field_11_0_0_54210_015"
+  ],
+  "filedata_id": 897948,
+  "rows": 3003
+}

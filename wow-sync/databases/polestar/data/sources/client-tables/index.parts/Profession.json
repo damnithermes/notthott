@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "SkillLineID",
+    "ProfessionEnumValue",
+    "ResourcefulEffectLow",
+    "ResourcefulEffectHigh",
+    "MinCraftExtraQtyPct",
+    "MaxCraftExtraQtyPct",
+    "GatherTimeIncreasePct",
+    "ActionTypeEnumValue",
+    "RecraftModSkillGainPct",
+    "PublicOrderCapacityCurrencyID"
+  ],
+  "filedata_id": 4508544,
+  "rows": 12
+}

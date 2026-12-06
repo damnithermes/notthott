@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "WidgetTag",
+    "ID",
+    "ParentSetID",
+    "VisID",
+    "MapID",
+    "PlayerConditionID",
+    "OrderIndex",
+    "LayoutDirection",
+    "Field_8_2_5_31337_006"
+  ],
+  "filedata_id": 1983278,
+  "rows": 31
+}

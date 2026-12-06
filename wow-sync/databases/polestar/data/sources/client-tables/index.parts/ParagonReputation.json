@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "FactionID",
+    "LevelThreshold",
+    "QuestID"
+  ],
+  "filedata_id": 1581183,
+  "rows": 0
+}

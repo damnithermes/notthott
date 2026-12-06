@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "ID",
+    "Flags",
+    "Field_8_1_0_28616_001Max",
+    "Field_8_1_0_28616_001Min",
+    "Field_8_1_0_28440_003Max",
+    "Field_8_1_0_28440_003Min",
+    "Field_8_1_0_28440_005",
+    "ModelCountMax",
+    "ModelCountMin",
+    "AttachmentPoint",
+    "SpellVisualEffectNameID",
+    "ConeAngle",
+    "Range"
+  ],
+  "filedata_id": 2499852,
+  "rows": 0
+}

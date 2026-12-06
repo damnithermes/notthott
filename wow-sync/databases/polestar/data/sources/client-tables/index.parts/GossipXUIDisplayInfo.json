@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "CustomGossipDescriptionString_lang",
+    "CompletedOptionDescriptionString_lang",
+    "ID",
+    "GossipMenuID",
+    "UiTextureKitID"
+  ],
+  "filedata_id": 3622253,
+  "rows": 0
+}

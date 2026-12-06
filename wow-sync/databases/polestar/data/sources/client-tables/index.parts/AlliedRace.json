@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "RecruitmentHint_lang",
+    "RaceID",
+    "BannerColor",
+    "CrestTextureID",
+    "ModelBackgroundTextureID",
+    "MaleCreatureDisplayID",
+    "FemaleCreatureDisplayID",
+    "Ui_unlockAchievementID",
+    "Ui_unlockSecondaryAchievementID"
+  ],
+  "filedata_id": 1710672,
+  "rows": 0
+}

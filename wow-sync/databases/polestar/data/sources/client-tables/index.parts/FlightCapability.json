@@ -1,0 +1,32 @@
+{
+  "columns": [
+    "ID",
+    "AirFriction",
+    "MaxVel",
+    "Field_10_0_0_44167_002",
+    "DoubleJumpVelMod",
+    "LiftCoefficient",
+    "GlideStartMinHeight",
+    "AddImpulseMaxSpeed",
+    "BankingRateMin",
+    "BankingRateMax",
+    "PitchingRateDownMin",
+    "PitchingRateDownMax",
+    "PitchingRateUpMin",
+    "PitchingRateUpMax",
+    "TurnVelocityThresholdMin",
+    "TurnVelocityThresholdMax",
+    "SurfaceFriction",
+    "OverMaxDeceleration",
+    "Field_10_0_0_45232_017",
+    "Field_10_0_0_45232_018",
+    "Field_10_0_0_45232_019",
+    "Field_10_0_0_45232_020",
+    "Field_10_0_0_45232_021",
+    "LaunchSpeedCoefficient",
+    "Field_10_1_5_49719_023",
+    "SpellID"
+  ],
+  "filedata_id": 4501047,
+  "rows": 0
+}

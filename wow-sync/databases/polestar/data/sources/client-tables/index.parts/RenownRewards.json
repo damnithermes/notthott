@@ -1,0 +1,26 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Description_lang",
+    "ToastDescription_lang",
+    "CovenantID",
+    "Level",
+    "Icon",
+    "Flags",
+    "UiOrder",
+    "ItemID",
+    "SpellID",
+    "MountID",
+    "TransmogID",
+    "TransmogSetID",
+    "CharTitlesID",
+    "GarrFollowerID",
+    "TransmogIllusionID",
+    "Field_12_0_0_63534_016",
+    "QuestID",
+    "PlayerConditionID"
+  ],
+  "filedata_id": 3743117,
+  "rows": 22
+}

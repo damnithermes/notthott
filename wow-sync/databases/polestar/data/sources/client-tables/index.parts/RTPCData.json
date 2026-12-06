@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "RTPCID",
+    "Field_9_0_1_33978_001",
+    "CreatureID",
+    "SpellID",
+    "UnitPowerBarID"
+  ],
+  "filedata_id": 3405440,
+  "rows": 389
+}

@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "NumStrips",
+    "MaxSampleTimeDelta",
+    "AngleThreshold",
+    "MinDistancePerSlice",
+    "Flags"
+  ],
+  "filedata_id": 1398908,
+  "rows": 20
+}

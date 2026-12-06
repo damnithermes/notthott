@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Duration",
+    "Multiplier",
+    "Field_12_0_0_63854_003",
+    "ImmunityStacks",
+    "MaxStacks",
+    "IconFileDataID"
+  ],
+  "filedata_id": 3055891,
+  "rows": 12
+}

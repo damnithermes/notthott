@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "GlideEventIDTo",
+    "BlendTimeMs",
+    "GlideEventIDFrom"
+  ],
+  "filedata_id": 4682325,
+  "rows": 0
+}

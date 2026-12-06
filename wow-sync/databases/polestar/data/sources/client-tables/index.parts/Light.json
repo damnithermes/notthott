@@ -1,0 +1,21 @@
+{
+  "columns": [
+    "ID",
+    "GameCoords_0",
+    "GameCoords_1",
+    "GameCoords_2",
+    "GameFalloffStart",
+    "GameFalloffEnd",
+    "ContinentID",
+    "LightParamsID_0",
+    "LightParamsID_1",
+    "LightParamsID_2",
+    "LightParamsID_3",
+    "LightParamsID_4",
+    "LightParamsID_5",
+    "LightParamsID_6",
+    "LightParamsID_7"
+  ],
+  "filedata_id": 1375579,
+  "rows": 618
+}

@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "VirtualSeatIndex",
+    "XPos",
+    "YPos",
+    "VehicleUIIndicatorID"
+  ],
+  "filedata_id": 1279741,
+  "rows": 0
+}

@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "Field_8_2_0_30080_001",
+    "Field_8_2_0_30080_002",
+    "Field_8_2_0_30080_003",
+    "Radius",
+    "ShadowMult",
+    "ShadowPower",
+    "ShadowClamp",
+    "Field_12_0_0_63534_007"
+  ],
+  "filedata_id": 2056369,
+  "rows": 8
+}

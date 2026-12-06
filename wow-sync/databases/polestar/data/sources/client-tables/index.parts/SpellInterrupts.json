@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "DifficultyID",
+    "InterruptFlags",
+    "AuraInterruptFlags_0",
+    "AuraInterruptFlags_1",
+    "ChannelInterruptFlags_0",
+    "ChannelInterruptFlags_1",
+    "SpellID"
+  ],
+  "filedata_id": 1139906,
+  "rows": 9916
+}

@@ -1,0 +1,20 @@
+{
+  "columns": [
+    "ID",
+    "ChrCustomizationChoiceID",
+    "RelatedChrCustomizationChoiceID",
+    "ChrCustomizationGeosetID",
+    "ChrCustomizationSkinnedModelID",
+    "ChrCustomizationMaterialID",
+    "ChrCustomizationBoneSetID",
+    "ChrCustomizationCondModelID",
+    "ChrCustomizationDisplayInfoID",
+    "ChrCustItemGeoModifyID",
+    "ChrCustomizationVoiceID",
+    "AnimKitID",
+    "ParticleColorID",
+    "ChrCustGeoComponentLinkID"
+  ],
+  "filedata_id": 3512765,
+  "rows": 39109
+}

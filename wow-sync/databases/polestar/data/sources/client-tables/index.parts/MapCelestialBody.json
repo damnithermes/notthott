@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "CelestialBodyID",
+    "PlayerConditionID",
+    "MapID"
+  ],
+  "filedata_id": 1597466,
+  "rows": 0
+}

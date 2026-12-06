@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "CharComponentTextureLayoutsID",
+    "TextureType",
+    "Width",
+    "Height",
+    "Flags",
+    "Field_9_0_1_34615_006"
+  ],
+  "filedata_id": 3566562,
+  "rows": 319
+}

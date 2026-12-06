@@ -1,0 +1,20 @@
+{
+  "columns": [
+    "ID",
+    "ParamLabel_0",
+    "ParamLabel_1",
+    "ParamLabel_2",
+    "ParamLabel_3",
+    "ParamLabel_4",
+    "ParamLabel_5",
+    "BattlePetVisualID",
+    "ParamTypeEnum_0",
+    "ParamTypeEnum_1",
+    "ParamTypeEnum_2",
+    "ParamTypeEnum_3",
+    "ParamTypeEnum_4",
+    "ParamTypeEnum_5"
+  ],
+  "filedata_id": 801580,
+  "rows": 0
+}

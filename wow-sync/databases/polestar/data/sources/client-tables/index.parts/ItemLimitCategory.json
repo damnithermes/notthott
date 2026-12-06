@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Quantity",
+    "Flags"
+  ],
+  "filedata_id": 1237440,
+  "rows": 52
+}

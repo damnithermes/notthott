@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "JournalEncounterID",
+    "ItemID",
+    "FactionMask",
+    "Flags",
+    "DifficultyMask",
+    "DisplaySeasonID",
+    "WorldStateExpressionID"
+  ],
+  "filedata_id": 1344467,
+  "rows": 0
+}

@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "GameObjectAnimGroupID",
+    "GameObjectID",
+    "Flags",
+    "AnimationID"
+  ],
+  "filedata_id": 3565753,
+  "rows": 0
+}

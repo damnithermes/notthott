@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "AchievementID",
+    "QuestID",
+    "RetroactiveDecorRewardID"
+  ],
+  "filedata_id": 7507122,
+  "rows": 0
+}

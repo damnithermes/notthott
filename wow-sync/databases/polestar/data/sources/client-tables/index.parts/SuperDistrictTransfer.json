@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "SourceAvailableSuperDistrictID",
+    "DestAvailableSuperDistrictID",
+    "TransferType"
+  ],
+  "filedata_id": 8279874,
+  "rows": 6
+}

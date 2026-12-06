@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "BuffSpellID",
+    "PlayerConditionID",
+    "OccurrenceValue",
+    "ManagedWorldStateID"
+  ],
+  "filedata_id": 1587155,
+  "rows": 0
+}

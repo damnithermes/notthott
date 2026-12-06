@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Type",
+    "SplineType",
+    "Red",
+    "Green",
+    "Blue",
+    "Alpha",
+    "Flags"
+  ],
+  "filedata_id": 801732,
+  "rows": 13
+}

@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "DifficultyID",
+    "CumulativeAura",
+    "ProcCategoryRecovery",
+    "ProcChance",
+    "ProcCharges",
+    "SpellProcsPerMinuteID",
+    "ProcTypeMask_0",
+    "ProcTypeMask_1",
+    "SpellID"
+  ],
+  "filedata_id": 1139952,
+  "rows": 12758
+}

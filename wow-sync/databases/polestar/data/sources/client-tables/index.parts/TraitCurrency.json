@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Type",
+    "CurrencyTypesID",
+    "Flags",
+    "Icon",
+    "PlayerDataElementAccountID",
+    "PlayerDataElementCharacterID",
+    "SourcedMax"
+  ],
+  "filedata_id": 4524216,
+  "rows": 2
+}

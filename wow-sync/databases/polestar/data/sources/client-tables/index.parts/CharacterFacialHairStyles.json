@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "Geoset_0",
+    "Geoset_1",
+    "Geoset_2",
+    "Geoset_3",
+    "Geoset_4",
+    "RaceID",
+    "SexID",
+    "VariationID"
+  ],
+  "filedata_id": 1369752,
+  "rows": 186
+}

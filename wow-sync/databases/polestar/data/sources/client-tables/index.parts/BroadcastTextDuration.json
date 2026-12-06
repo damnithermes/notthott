@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "Locale",
+    "DurationMS",
+    "BroadcastTextID"
+  ],
+  "filedata_id": 2166900,
+  "rows": 251
+}

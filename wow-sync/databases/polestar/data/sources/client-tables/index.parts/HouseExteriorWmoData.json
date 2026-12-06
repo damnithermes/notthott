@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "Flags",
+    "UnlockItemID",
+    "IconFileDataID"
+  ],
+  "filedata_id": 6931309,
+  "rows": 0
+}

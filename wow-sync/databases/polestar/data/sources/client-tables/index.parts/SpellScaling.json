@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "MinScalingLevel",
+    "MaxScalingLevel"
+  ],
+  "filedata_id": 1139940,
+  "rows": 0
+}

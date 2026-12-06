@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "GarrClassSpecID",
+    "MovementType",
+    "ImpactDelaySecs",
+    "CastKit",
+    "ImpactKit",
+    "TargetImpactKit"
+  ],
+  "filedata_id": 976037,
+  "rows": 0
+}

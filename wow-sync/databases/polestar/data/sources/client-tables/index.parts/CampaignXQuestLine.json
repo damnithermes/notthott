@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "CampaignID",
+    "QuestLineID",
+    "OrderIndex"
+  ],
+  "filedata_id": 2036722,
+  "rows": 0
+}

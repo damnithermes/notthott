@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "CreatureDisplayInfoID",
+    "PlayerConditionID",
+    "Field_11_0_0_54210_002",
+    "MountID"
+  ],
+  "filedata_id": 1576117,
+  "rows": 216
+}

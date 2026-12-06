@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Description_lang",
+    "Parent",
+    "Amount",
+    "Operator",
+    "CriteriaID",
+    "OrderIndex",
+    "Flags"
+  ],
+  "filedata_id": 1263818,
+  "rows": 6797
+}

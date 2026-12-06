@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "UiMapGroupID",
+    "UiMapID",
+    "FloorIndex",
+    "RelativeHeightIndex"
+  ],
+  "filedata_id": 1957204,
+  "rows": 0
+}

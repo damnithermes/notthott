@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Tag",
+    "Name_lang",
+    "Region_ID",
+    "Raidorigin",
+    "Region_group_mask",
+    "Challenge_origin",
+    "Cfg_TimeEventRegionGroupID"
+  ],
+  "filedata_id": 1082876,
+  "rows": 247
+}

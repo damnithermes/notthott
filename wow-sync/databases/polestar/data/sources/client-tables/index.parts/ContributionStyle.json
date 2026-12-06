@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "StateName_lang",
+    "TooltipLine_lang",
+    "StateColor",
+    "Flags",
+    "StatusBarAtlas",
+    "BorderAtlas",
+    "BannerAtlas"
+  ],
+  "filedata_id": 2143633,
+  "rows": 0
+}

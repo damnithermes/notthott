@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Name",
+    "Flags",
+    "SkyboxFileDataID",
+    "CelestialSkyboxFileDataID"
+  ],
+  "filedata_id": 1308501,
+  "rows": 28
+}

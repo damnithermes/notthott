@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Description_lang",
+    "Rarity",
+    "SpellID",
+    "ResearchBranchID",
+    "NumSockets",
+    "TextureFileID",
+    "RequiredWeight"
+  ],
+  "filedata_id": 1134090,
+  "rows": 0
+}

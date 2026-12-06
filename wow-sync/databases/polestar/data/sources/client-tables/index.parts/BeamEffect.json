@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "BeamID",
+    "SourceMinDistance",
+    "FixedLength",
+    "Flags",
+    "SourceOffset",
+    "DestOffset",
+    "SourceAttachID",
+    "DestAttachID",
+    "SourcePositionerID",
+    "DestPositionerID"
+  ],
+  "filedata_id": 1525607,
+  "rows": 132
+}

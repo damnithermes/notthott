@@ -1,0 +1,26 @@
+{
+  "columns": [
+    "Name_lang",
+    "Description_lang",
+    "ID",
+    "StoreFrontID",
+    "AccountStoreCategoryID",
+    "OrderIndex",
+    "Price",
+    "CurrencyTypesID",
+    "Field_11_0_7_57361_008",
+    "RefundDuration",
+    "Field_11_0_7_57361_010",
+    "Field_11_0_7_57361_011",
+    "SpellID",
+    "TransmogSetID",
+    "CreatureDisplayInfoID",
+    "UiModelSceneID",
+    "Icon",
+    "Field_12_0_0_63534_017",
+    "Field_12_0_0_63534_018",
+    "Field_12_0_0_63534_019"
+  ],
+  "filedata_id": 6197817,
+  "rows": 0
+}

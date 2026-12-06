@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "FlowDirection",
+    "FlowSpeed",
+    "LiquidTypeID",
+    "Fishable",
+    "Reflection"
+  ],
+  "filedata_id": 1308058,
+  "rows": 1270
+}

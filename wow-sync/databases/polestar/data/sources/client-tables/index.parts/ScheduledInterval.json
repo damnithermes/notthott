@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Flags",
+    "RepeatType",
+    "DurationSecs",
+    "OffsetSecs",
+    "DateAlignmentType"
+  ],
+  "filedata_id": 1327082,
+  "rows": 38
+}

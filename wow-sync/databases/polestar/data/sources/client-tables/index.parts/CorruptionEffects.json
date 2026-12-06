@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "MinimumCorruption",
+    "Aura",
+    "PlayerConditionID",
+    "Flags"
+  ],
+  "filedata_id": 3220711,
+  "rows": 0
+}

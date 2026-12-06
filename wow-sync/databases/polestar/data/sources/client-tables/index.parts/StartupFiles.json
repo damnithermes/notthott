@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "FileDataID",
+    "Locale",
+    "BytesRequired"
+  ],
+  "filedata_id": 1604265,
+  "rows": 562
+}

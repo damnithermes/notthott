@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "DstCreatureDisplayInfoID",
+    "StartVisualKitID",
+    "FinishVisualKitID",
+    "MaxTime",
+    "DissolveEffectID",
+    "SrcCreatureDisplayInfoID"
+  ],
+  "filedata_id": 1146698,
+  "rows": 1
+}

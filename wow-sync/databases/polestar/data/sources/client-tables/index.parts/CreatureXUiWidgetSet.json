@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "CreatureID",
+    "UiWidgetSetID",
+    "UnitConditionID"
+  ],
+  "filedata_id": 3055738,
+  "rows": 0
+}

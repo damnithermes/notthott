@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "ChrSpecID",
+    "SpellID",
+    "TraitSubTreeID",
+    "Threshold",
+    "ItemSetID"
+  ],
+  "filedata_id": 1314689,
+  "rows": 1505
+}

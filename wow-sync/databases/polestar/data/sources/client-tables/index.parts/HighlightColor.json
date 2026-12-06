@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Type",
+    "StartColor",
+    "MidColor",
+    "EndColor",
+    "Flags"
+  ],
+  "filedata_id": 996358,
+  "rows": 74
+}
