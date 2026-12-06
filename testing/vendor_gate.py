@@ -130,6 +130,11 @@ CLIENT_ART = (
 # The build segment exists only to match the `*` the ignore rule uses; no build
 # of that number has ever existed and the number is never printed.
 PROBE_BUILD = "0.0.0.0"
+# The client-derived tables root: the tables are text this tree may cache, the
+# art under it is never ours. Any image anywhere below it is an extracted client
+# asset, whether or not a renderer subdirectory above claims it — the sentence
+# `wow-sync/router/recipes/item-icons.md` makes.
+CLIENT_TABLES = "wow-sync/databases/polestar/data/sources/client-tables"
 # Committed provenance records for client renders. Every subject row in one is a
 # `client` row and is validated as such. A new render surface (a backfill, a
 # second page type) adds its manifest here in the same change that ships it.
@@ -399,6 +404,12 @@ def check(root: Path) -> tuple[list[str], list[str]]:
                 problems.append(
                     f"client-art-tracked: {rel} sits in the {cache} cache; "
                     f"Blizzard's art is display-only and never committed")
+                client_flagged.add(rel)
+            elif suffix in IMAGE_SUFFIXES and rel.startswith(CLIENT_TABLES + "/"):
+                problems.append(
+                    f"client-art-tracked: {rel} is an extracted client asset "
+                    f"under the client tables root; the tables are caches, the "
+                    f"art is display-only and never committed")
                 client_flagged.add(rel)
             elif any(rel.startswith(served + "/") for served in SERVED) \
                     and suffix not in SERVED_TEXT:
@@ -878,6 +889,12 @@ def self_test() -> int:
         _write(root, "lab/models/stray.m2", "MD21")
         _git(root, "add", "lab/models/stray.m2")
 
+    def client_table_png_tracked(root: Path) -> None:
+        # An extracted asset under the client tables root but outside a renderer
+        # subdirectory: the tables are caches, the image is still Blizzard's.
+        _write(root, f"{CLIENT_TABLES}/1.60.1.71139/stray.png", "\x89PNG\r\n")
+        _git(root, "add", f"{CLIENT_TABLES}/1.60.1.71139/stray.png")
+
     def row_output_tracked(root: Path) -> None:
         # The provenance row names a render that is carried in the index, at a
         # path no cache root covers. The row and the bytes disagree with the rule.
@@ -980,6 +997,7 @@ def self_test() -> int:
     plant("game-data-on-disk-is-ignored", ignored_game_data, None)
     plant("client-render-tracked", client_render_tracked, "client-art-tracked")
     plant("client-format-tracked", client_format_tracked, "client-art-tracked")
+    plant("client-table-png-tracked", client_table_png_tracked, "client-art-tracked")
     plant("client-row-output-tracked", row_output_tracked, "client-art-tracked")
     plant("client-cache-uncovered", client_cache_uncovered, "client-cache-uncovered")
     plant("client-row-origin-missing", row_origin_missing, "client-row-incomplete")
