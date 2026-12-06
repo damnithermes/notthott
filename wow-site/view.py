@@ -1399,8 +1399,16 @@ def item_page(document):
             block["tier"] = "client"
             blocks.append(block)
     if item.get("source_summary"):
-        blocks.append({"kind": "prose", "title": "Where it comes from",
-                       "text": item["source_summary"]})
+        source_summary = item["source_summary"]
+        quest_sources = [entry for entry in sources
+                         if entry.get("kind") == "quest" and entry.get("source_id") != 0]
+        # The KB composes QuestSort into source_summary; structured quest rows
+        # already carry the real place and category in their own fields.
+        if source_summary.startswith("Quest:") and quest_sources:
+            source_summary = ""
+        if source_summary:
+            blocks.append({"kind": "prose", "title": "Where it comes from",
+                           "text": source_summary})
     known_kinds = {kind for kind, _, _ in SOURCE_SECTIONS}
     unlisted = {}
     aggregates = {}
