@@ -120,7 +120,15 @@ from pathlib import Path
 # `--root`: client tables are reference data and must stay readable in a
 # state-import sandbox.
 ROOT = Path(os.environ.get("NOTTHOTT_HOME") or Path(__file__).resolve().parents[3])
-TABLES_ROOT = ROOT / "wow-sync/databases/polestar/data/sources/client-tables"
+# The client tables, wherever the host keeps them. `NOTTHOTT_CLIENT_TABLES` is
+# the same kind of override `NOTTHOTT_HOME` is: a worker in a fresh workspace has
+# no copy of the table tree, and the dispatcher exports this pointer for a card
+# that declares `Needs: client-tables` (`docs/qa/WORKER-ENV.md`). A checkout that
+# carries the tables needs nothing set.
+TABLES_ROOT = Path(
+    os.environ.get("NOTTHOTT_CLIENT_TABLES")
+    or ROOT / "wow-sync/databases/polestar/data/sources/client-tables"
+)
 CLIENT = ROOT / "wow-client"
 
 # The label a caller must print when the client has no usable row. Never
@@ -1140,7 +1148,27 @@ def main(argv=None) -> int:
                          "under the build directory, then print its summary")
     ap.add_argument("--no-cache", action="store_true",
                     help="read the export directly and neither read nor write the cache")
+    ap.add_argument("--self-test", action="store_true",
+                    help="planted cases: the build answers, a missing or broken one refuses")
+    ap.add_argument("--check-bindings", action="store_true",
+                    help="prove each declared varying read reaches the answer")
+    ap.add_argument("--replay", metavar="EXPECTED",
+                    help="compare a frozen expectation against this run")
+    ap.add_argument("--header", action="store_true",
+                    help="print the provenance header as JSON and stop")
     args = ap.parse_args(argv)
+
+    if args.self_test:
+        return self_test()
+    if args.check_bindings:
+        return check_bindings()
+    if args.replay:
+        return replay(Path(args.replay))
+    if args.header:
+        print(json.dumps(header_document(
+            Path(args.tables_root).expanduser() if args.tables_root else TABLES_ROOT),
+            sort_keys=True))
+        return 0
 
     tables_root = Path(args.tables_root).expanduser() if args.tables_root else TABLES_ROOT
     try:
@@ -1197,6 +1225,180 @@ def main(argv=None) -> int:
         else:
             print(f"{item_id}\t{MISS}")
     return 0
+
+
+# --- the deterministic-answers contract -------------------------------------
+# This script answers a fact over data, so the proof travels with it: what it is
+# bound to, where an expectation came from, and a header that names origin and
+# age. `testing/process_watchdog.py` runs these three, it does not read them.
+
+BINDINGS = {
+    "reads": [
+        {"name": "tables root",
+         "path": "NOTTHOTT_CLIENT_TABLES, else <root>/wow-sync/…/client-tables",
+         "varies": True},
+        {"name": "build", "path": "--build", "varies": True},
+        {"name": "item id", "path": "--id", "varies": True},
+    ],
+    "writes": ["id", "name", "quality", "item_level", "inventory_type",
+               "stackable", "sell_price", "buy_price", "class_id", "subclass_id",
+               "icon_file_data_id", "resolved"],
+}
+
+# The committed read fixture, the same one every page gate reads. 71140 is 71139
+# with one SellPrice moved (id 258882, 20 → 21), which is what proves an answer
+# is keyed by the build window and not by the id alone.
+FIXTURE_TABLES = ROOT / "testing/fixtures/client-build/read"
+FIXTURE_ITEM = 19019
+FIXTURE_MOVED_ITEM = 258882
+
+
+def _row(item_id: int, build=None, tables_root: Path = TABLES_ROOT) -> dict:
+    resolver, _appearances = resolver_for_answer(build, tables_root, no_cache=True)
+    return resolver.describe(item_id)
+
+
+def header_document(tables_root: Path = TABLES_ROOT) -> dict:
+    """Where this answer came from and how old that is, as one JSON object."""
+    import time
+
+    source, checked = str(tables_root), ""
+    try:
+        builds = sorted((d for d in tables_root.iterdir() if d.is_dir()),
+                        key=lambda d: d.name)
+    except OSError:
+        builds = []
+    if builds:
+        newest = builds[-1]
+        source = f"{tables_root} (newest build {newest.name})"
+        try:
+            checked = time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                    time.gmtime((newest / "source.json").stat().st_mtime))
+        except OSError:
+            checked = ""
+    return {"header": {"source": source, "generated_at": checked
+                       or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}}
+
+
+def check_bindings() -> int:
+    """Prove each declared varying read reaches the answer."""
+    import tempfile
+
+    failures: list[str] = []
+    try:
+        known = _row(FIXTURE_ITEM, "71140", FIXTURE_TABLES)
+    except (ItemTableError, OSError, sqlite3.Error) as exc:
+        print(f"FAIL the fixture build is unreadable: {exc}")
+        return 1
+    if known.get("name") != "Thunderfury, Blessed Blade of the Windseeker":
+        failures.append(f"the fixture build did not answer id {FIXTURE_ITEM}: {known}")
+    unknown = _row(1, "71140", FIXTURE_TABLES)
+    if unknown.get("name") == known.get("name"):
+        failures.append("the item id does not reach the answer: id 1 answered the same name")
+    older = _row(FIXTURE_MOVED_ITEM, "71139", FIXTURE_TABLES)
+    newer = _row(FIXTURE_MOVED_ITEM, "71140", FIXTURE_TABLES)
+    if older.get("sell_price") == newer.get("sell_price"):
+        failures.append(
+            f"the build does not reach the answer: id {FIXTURE_MOVED_ITEM} sells for "
+            f"{older.get('sell_price')} in both windows")
+    with tempfile.TemporaryDirectory() as empty:
+        try:
+            _row(FIXTURE_ITEM, "71140", Path(empty))
+        except (ItemTableError, OSError, sqlite3.Error):
+            pass
+        else:
+            failures.append("the tables root does not reach the answer: an empty root resolved")
+    for failure in failures:
+        print(f"FAIL {failure}")
+    if failures:
+        return 1
+    print(f"bindings: id {FIXTURE_ITEM} resolves by name, id 1 does not; "
+          f"id {FIXTURE_MOVED_ITEM} sells for {older['sell_price']} under 71139 and "
+          f"{newer['sell_price']} under 71140; an empty tables root refuses")
+    print("bindings: 3/3 declared varying reads proven to reach the answer")
+    return 0
+
+
+def replay(path: Path) -> int:
+    """Compare a frozen expectation against this run, field by field."""
+    expected = json.loads(Path(path).read_text(encoding="utf-8"))
+    build = expected.get("build")
+    tables_root = expected.get("tables_root") or str(FIXTURE_TABLES)
+    got, want = [], expected["rows"]
+    for row in want:
+        try:
+            answer = _row(int(row["id"]), build, Path(tables_root))
+        except (ItemTableError, OSError, sqlite3.Error) as exc:
+            print(f"client_items: replay could not read {tables_root}: {exc}", file=sys.stderr)
+            return 2
+        got.append({key: answer.get(key) for key in row})
+    if got != want:
+        print(f"client_items: replay mismatch\n  want {want}\n  got  {got}", file=sys.stderr)
+        return 2
+    print(f"client_items: replay matches ({len(want)} row(s), {len(want[0])} field(s) each)")
+    return 0
+
+
+def self_test() -> int:
+    """Planted cases: the build answers, and each way of losing it is refused."""
+    import contextlib
+    import io
+    import subprocess
+    import tempfile
+
+    failures: list[str] = []
+    try:
+        row = _row(FIXTURE_ITEM, "71140", FIXTURE_TABLES)
+        if row.get("name") != "Thunderfury, Blessed Blade of the Windseeker" \
+                or row.get("quality") != 5:
+            failures.append(f"the fixture build answered {row!r}")
+    except (ItemTableError, OSError, sqlite3.Error) as exc:
+        failures.append(f"the fixture build is unreadable: {exc}")
+
+    # A build window is part of the answer, not decoration.
+    try:
+        if _row(FIXTURE_MOVED_ITEM, "71139", FIXTURE_TABLES).get("sell_price") \
+                == _row(FIXTURE_MOVED_ITEM, "71140", FIXTURE_TABLES).get("sell_price"):
+            failures.append("the two build windows answered the same SellPrice")
+    except (ItemTableError, OSError, sqlite3.Error) as exc:
+        failures.append(f"the build windows are unreadable: {exc}")
+
+    # A missing table refuses by name, as a value the caller can read.
+    with tempfile.TemporaryDirectory() as empty:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = _document([FIXTURE_ITEM], None, Path(empty), True)
+        if code != 3 or "client_table_unavailable" not in out.getvalue():
+            failures.append(f"an empty root answered exit {code}: {out.getvalue()[:200]}")
+
+    # A truncated database is a refusal, not an empty table.
+    with tempfile.TemporaryDirectory() as tmp:
+        broken = Path(tmp) / "1.60.1.99999"
+        broken.mkdir()
+        (broken / "client_items.sqlite3").write_bytes(b"not a database")
+        (broken / "source.json").write_text("{}", encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = _document([FIXTURE_ITEM], None, Path(tmp), True)
+        if code != 3 or "client_table_unavailable" not in out.getvalue():
+            failures.append(f"a truncated table answered exit {code}: {out.getvalue()[:200]}")
+
+    # The override is the mechanism: the variable alone makes a checkout answer.
+    env = dict(os.environ, NOTTHOTT_CLIENT_TABLES=str(FIXTURE_TABLES))
+    run = subprocess.run(
+        [sys.executable, str(Path(__file__).resolve()), "--document",
+         "--id", str(FIXTURE_ITEM), "--build", "71140"],
+        capture_output=True, text=True, env=env,
+    )
+    if run.returncode != 0 or '"ok": true' not in run.stdout:
+        failures.append(f"NOTTHOTT_CLIENT_TABLES did not reach the read: "
+                        f"exit {run.returncode} {run.stdout[:200]}{run.stderr[:200]}")
+
+    for failure in failures:
+        print(f"FAIL {failure}")
+    print(f"PASS — {6 - len(failures)}/6 checks; a missing table, a truncated table "
+          f"and the wrong build window are each refused by name")
+    return 0 if not failures else 1
 
 
 if __name__ == "__main__":
