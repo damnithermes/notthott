@@ -10,6 +10,7 @@ has five pieces:
 | the reconciler | `testing/learning_gate.py` | failing when the mirror and the open issues disagree |
 | the mirror | `wow-learning/snapshot/gaps.json` | the committed view of the open gap issues, with the captures behind them |
 | the repair table | `wow-learning/repairs.json` + `heal.py` + `verify.py` | the signal-to-script table, its runner, and the receipt that proves a repair worked |
+| the 404 producer | `wow-site/miss.py` + `wow-learning/notice.py` | classifying an absent id at the page that answered it, and reading the site's miss lines into candidates |
 
 GitHub is the UI, not the database. `wow-learning/snapshot/gaps.json` is the
 database a tokenless CI run can read, and it is written only by the promoter.
@@ -107,6 +108,10 @@ python3 wow-learning/promote.py --self-test
 # a real pass: fetch each URL, decide, file (or don't)
 python3 wow-learning/promote.py --detections detections.json --dry-run
 python3 wow-learning/promote.py --detections detections.json --file
+
+# the 404 producer: the site's miss lines -> the queue the promoter reads
+python3 wow-learning/notice.py --log /var/log/notthott.log --base-url https://…
+python3 wow-learning/promote.py --detections wow-learning/snapshot/misses.json --dry-run
 
 # rebuild the mirror from the open issues
 python3 wow-learning/promote.py --reconcile

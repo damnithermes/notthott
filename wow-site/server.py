@@ -37,6 +37,7 @@ import dump
 import icons
 import leveling
 import lua
+import miss
 import possession
 import quest
 import renders
@@ -362,6 +363,7 @@ def npc_response(npc_id, read_db, kb_db):
         counts = search.counts(read_conn)
         built_at = search.built_at(read_conn)
     if document is None:
+        miss.note("npc", npc_id, read_db, kb_db)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "NPC", "id": npc_id,
@@ -782,6 +784,10 @@ def item_response(item_id, read_db, kb_db):
         counts = search.counts(read_conn)
         built_at = search.built_at(read_conn)
         if document is None:
+            # A named 404 is a classification and one log line; the site writes
+            # no file at request time, and `wow-learning/notice.py` reads the
+            # line out of band. See `miss.py` for the ladder.
+            miss.note("item", item_id, read_db, kb_db)
             return _html(
                 HTTPStatus.NOT_FOUND,
                 _render("not-found", {"what": "item", "id": item_id,
@@ -822,6 +828,7 @@ def character_response(slug, character_dir=None, claim=None):
     """
     document = character.load(slug, character_dir, claim)
     if document is None:
+        miss.note("character", slug, None, None)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "character", "id": slug,
@@ -1188,17 +1195,19 @@ def avatar_response(name):
                     {"Cache-Control": "public, max-age=300"})
 
 
-def quest_response(quest_id, read_db):
+def quest_response(quest_id, read_db, kb_db=None):
     """One quest from the read model. `quest.answer()` owns the join.
 
     The page needs no second database: objectives, rewards, requirements and
     the chain all live in `wow_read.db`, so the document carries one build and
-    one content date.
+    one content date. `kb_db` is used only by the miss ladder, which asks
+    whether the knowledge base already holds the row the read model cannot.
     """
     if _missing(read_db):
         return unavailable_response("read model")
     document = quest.answer(read_db, quest_id)
     if document is None:
+        miss.note("quest", quest_id, read_db, kb_db or read_db)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "quest", "id": quest_id,
@@ -1784,7 +1793,7 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         if len(parts) == 2:
             quest_id = _parse_id(parts[1])
             if quest_id is not None:
-                return quest_response(quest_id, read_db)
+                return quest_response(quest_id, read_db, kb_db)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "page", "id": None,
