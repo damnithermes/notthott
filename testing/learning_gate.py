@@ -33,23 +33,30 @@ Exit codes: 0 clean, 1 failure, 2 usage, 3 skipped (no gh).
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import hashlib
 import http.server
 import json
+import re
 import shutil
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import threading
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "wow-learning"))
+sys.path.insert(0, str(ROOT / "wow-site"))
 
 import heal  # noqa: E402
 import ledger  # noqa: E402
+import miss  # noqa: E402
+import notice  # noqa: E402
 import promote  # noqa: E402
 
 SNAPSHOT = ROOT / "wow-learning" / "snapshot" / "gaps.json"
@@ -149,10 +156,153 @@ def offline(snapshot, ctx, with_fixture=True):
         ("labels", check_labels(snapshot)),
         ("state-machine", check_reachable(snapshot)),
         ("repairs", check_repairs()),
+        ("emitter", check_emitter(ctx)),
     ]
     if with_fixture:
         checks.append(("fixture", check_fixture(ctx)))
     return checks
+
+
+# ---------------------------------------------------------------- the emitter
+
+# One 404 per id space, and the verdict the fixture's data makes true: no store
+# records the three ids, and a character page needs a state folder no build
+# produces. A wrong verdict here is the defect the self-test plants.
+EMITTER_PROBES = (("/item/999999", "item", "recorded_source_gap"),
+                  ("/quest/999999", "quest", "recorded_source_gap"),
+                  ("/npc/999999", "npc", "recorded_source_gap"),
+                  ("/character/nobody", "character", "dead"))
+FIXTURE_READ = ROOT / "testing" / "fixtures" / "chat-read-model" / "read.db"
+
+
+def emitter_contract_problems():
+    """The writer's line and the reader's parser must stay one format.
+
+    `miss.py` owns the vocabulary and `notice.py` mirrors it because a module
+    may not import a neighbour's code; this is the check that the mirror is
+    exact, and the self-test breaks the line to prove the check bites.
+    """
+    problems = []
+    if notice.CLOSURES != miss.CLOSURES:
+        problems.append("notice.CLOSURES and miss.CLOSURES disagree; the reader "
+                        "would propose a closure the site never classified")
+    line = miss.LINE.format(space="item", id="868", verdict="renderer_bug")
+    parsed = notice.parse_line(line)
+    if parsed != ("miss", "item", "868", "renderer_bug"):
+        problems.append(f"the writer's line does not parse: {line!r} -> {parsed!r}")
+    return problems
+
+
+@contextlib.contextmanager
+def running_site(read_db=FIXTURE_READ):
+    """The real site as its own process, exactly as an operator starts it.
+
+    Its stderr is the file the reader consumes, so the probe asks the request
+    path nothing a visitor's 404 does not already ask. The site stays up for
+    the whole check: the promoter takes its captures while it is still there,
+    which is what makes this an end-to-end proof rather than a parse test.
+    """
+    with tempfile.TemporaryDirectory(prefix="learning-emitter-") as tmp:
+        log_path = Path(tmp) / "site.log"
+        with open(log_path, "w", encoding="utf-8") as sink:
+            process = subprocess.Popen(
+                [sys.executable, "-u", str(ROOT / "wow-site" / "server.py"),
+                 "--port", "0", "--read-db", str(read_db), "--db", str(read_db)],
+                stdout=subprocess.PIPE, stderr=sink, text=True)
+            try:
+                line = process.stdout.readline()
+                match = re.search(r"http://127\.0\.0\.1:(\d+)", line or "")
+                if not match:
+                    yield {"error": f"the site announced no port: {line!r}"}
+                    return
+                origin = f"http://127.0.0.1:{match.group(1)}"
+                bodies = {}
+                for path, _space, _verdict in EMITTER_PROBES:
+                    try:
+                        with urllib.request.urlopen(origin + path, timeout=10) as response:
+                            bodies[path] = (response.status, response.read())
+                    except urllib.error.HTTPError as exc:
+                        bodies[path] = (exc.code, exc.read())
+                yield {"origin": origin, "bodies": bodies, "log": log_path,
+                       "lines": lambda: log_path.read_text(
+                           encoding="utf-8", errors="replace").splitlines()}
+            finally:
+                process.terminate()
+                try:
+                    process.wait(timeout=20)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+
+
+def check_emitter(ctx, *, mutate=None):
+    """A 404 of each id space becomes a candidate the promoter accepts.
+
+    Accepted here means what it means to the promoter: a valid record whose key,
+    host count, stamps and predicates the promoter derived, with `reproducible`
+    the one predicate standing between it and an issue — one host cannot
+    promote, which is the ledger's own rule and not a defect.
+    """
+    with running_site() as site:
+        if "error" in site:
+            return [site["error"]]
+        lines = mutate(list(site["lines"]())) if mutate else site["lines"]()
+        return emitter_failures(ctx, site, lines)
+
+
+def emitter_failures(ctx, site, lines):
+    """The emitter's assertions, against one run's log and the live site."""
+    failures = []
+    for path, _space, _verdict in EMITTER_PROBES:
+        status, _body = site["bodies"].get(path, (None, b""))
+        if status != 404:
+            failures.append(f"{path} answered {status}, not the 404 the probe "
+                            "is about")
+    failures += emitter_contract_problems()
+
+    logged = [notice.parse_line(line) for line in lines]
+    logged = [row for row in logged if row and row[0] == "miss"]
+    expected = sorted((space, ident.split("/")[2], verdict)
+                      for ident, space, verdict in EMITTER_PROBES)
+    seen = sorted((row[1], row[2], row[3]) for row in logged)
+    if seen != expected:
+        failures.append(f"the log carries {seen}, not the four "
+                        f"(space, id, verdict) rows the 404s name {expected}")
+
+    try:
+        rows, parsed, _errors = notice.candidates(lines, site["origin"])
+    except notice.Refusal as exc:
+        return failures + [f"the reader refused its own site's log: {exc}"]
+
+    cache = {}
+    for row in rows:
+        for line in promote.capture(row["evidence"], cache, allow_status=(404,),
+                                    local_origins=(site["origin"],)):
+            failures.append(f"capture: {line}")
+    decisions = promote.decide_all(rows, cache=cache, corpus=ctx["corpus_ids"],
+                                   repairs=ctx["repairs"], open_rows=[], now=None)
+    if len(rows) != len(decisions) or len(rows) != len(EMITTER_PROBES):
+        failures.append(f"{parsed} miss line(s) made {len(rows)} candidate(s), "
+                        f"not {len(EMITTER_PROBES)}")
+    for decision in decisions:
+        record = decision.get("record")
+        if record is None:
+            failures.append(f"a candidate is not a record: "
+                            f"{decision.get('record_only')}")
+            continue
+        space = record["evidence"][0]["kind"]
+        ident = record["evidence"][0]["id"]
+        unproven = [name for name in ("classified", "evidenced", "deduped", "closable")
+                    if record["predicates"].get(name) is not True]
+        if unproven:
+            failures.append(f"{space} {ident} failed {unproven} against a capture "
+                            "the promoter took itself")
+        if decision["promote"]:
+            failures.append(f"{space} {ident} promoted on one host; reproducible "
+                            "must be false")
+        elif "reproducible" not in (decision["record_only"] or ""):
+            failures.append(f"{space} {ident} stopped on "
+                            f"{decision['record_only']!r}, not on one host")
+    return failures
 
 
 # ---------------------------------------------------------------- live
@@ -649,6 +799,53 @@ def self_test():
     print(("PASS " if ok else "FAIL ") + "a table that allows a third attempt is refused")
     failures += 0 if ok else 1
 
+    # The 404 producer, end to end: the real site's own log has to become four
+    # candidates the promoter accepts, and each planted lie has to turn it red.
+    # A gate that only ever sees a well-formed log guards nothing.
+    with running_site() as site:
+        if "error" in site:
+            print("FAIL the emitter's site started: " + site["error"])
+            failures += 1
+        else:
+            lines = site["lines"]()
+            clean = emitter_failures(ctx, site, lines)
+            print(("PASS " if not clean else "FAIL ")
+                  + "a 404 of each id space becomes a candidate the promoter accepts")
+            if clean:
+                failures += 1
+                for line in clean[:3]:
+                    print(f"       saw: {line}")
+
+            red = emitter_failures(
+                ctx, site, [row.replace("recorded_source_gap", "dead") for row in lines])
+            ok = any("(space, id, verdict)" in line for line in red)
+            print(("PASS " if ok else "FAIL ")
+                  + "a wrong verdict in the log turns the emitter red")
+            failures += 0 if ok else 1
+
+            red = emitter_failures(
+                ctx, site, [row for row in lines
+                            if not row.startswith("notthott-miss:")])
+            ok = any("emitter_blind" in line for line in red)
+            print(("PASS " if ok else "FAIL ")
+                  + "a 404 with no miss line beside it is blindness, not silence")
+            failures += 0 if ok else 1
+
+    saved = miss.LINE
+    miss.LINE = "notthott-miss {space} {id} {verdict}"
+    ok = bool(emitter_contract_problems())
+    miss.LINE = saved
+    print(("PASS " if ok else "FAIL ")
+          + "a writer whose line drifted from the reader is caught")
+    failures += 0 if ok else 1
+
+    record, problems = promote.build_record(
+        {"producer": "404", "verdict": "because", "evidence": []}, {})
+    ok = record is None and bool(problems)
+    print(("PASS " if ok else "FAIL ")
+          + "a candidate with no evidence and an invented verdict never becomes a record")
+    failures += 0 if ok else 1
+
     return 1 if failures else 0
 
 
@@ -673,6 +870,8 @@ def main(argv=None):
     except (OSError, json.JSONDecodeError) as exc:
         print(f"FAIL — cannot read the snapshot at {args.snapshot}: {exc}")
         return 1
+    guarded = Path(args.snapshot)
+    before = guarded.read_bytes() if guarded.is_file() else b""
 
     ctx = context()
     failures = []
@@ -696,6 +895,10 @@ def main(argv=None):
             print(f"{'FAIL' if live_failures else 'PASS'} live")
             failures += [f"live: {line}" for line in live_failures]
 
+    if guarded.is_file() and guarded.read_bytes() != before:
+        print("FAIL — the mirror changed under the run; the producer writes a "
+              "queue, and only `promote.py --file` writes gaps.json")
+        return 1
     if failures:
         print(f"FAIL — {len(failures)} problem(s)")
         for line in failures[:40]:
