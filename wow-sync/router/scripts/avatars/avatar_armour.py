@@ -45,6 +45,113 @@ GEOSETS = {
 SLOTS = ("chest", "robe", "legs", "feet")
 
 
+# --------------------------------------------------------------- closure
+#
+# A range says which geoset *groups* a garment fills; it does not say which body
+# group the garment sits on. Every render before this one drew the garment and
+# left the body under it suppressed, and an M2 has no geometry behind a
+# suppressed section, so the garment floated: a sleeve with no arm, a chest shell
+# over a hole, a hand at a frame corner with nothing above it. Two contradictions
+# are named, because they are the two ways a set of ids can disagree with a mesh:
+#
+#   geoset-open     a drawn group joins a group the model presents and this set
+#                   does not draw -- the drawn part has nothing to attach to.
+#   geoset-doubled  two variants of one group drawn at once. A group's numbers are
+#                   alternatives (`22**: torso {1: regular, 2: armoured}`), so
+#                   both is one hollow shell inside another.
+#
+# `ARM_SHELL` is the one fact the tables do not carry: whether the arm between
+# shoulder and hand is geoset group 4 or the body group 0. It is measured per
+# model, not guessed. With the arm group suppressed and a dressed look's ranges
+# drawn, `render_probe.js --cover` reports the pixels of the full silhouette the
+# suppression leaves empty: group 4 fills 433 of them on the tauren male, 553 on
+# the orc male, 444 on the dwarf male and 0 on every human, night elf, troll and
+# the undead. So those models' arm is a separate shell; the others' is in group
+# 0 already. Re-derive with the command in `recipes/model-geometry.md`. A stem
+# missing from this table renders as it did before, and `testing/avatar_geoset.py`
+# fails while the table does not cover every race `avatar_look.RACES` can render.
+ARM_SHELL = {
+    "dwarffemale": 4, "dwarfmale": 4,
+    "gnomefemale": 4, "gnomemale": 4,
+    "humanfemale": 0, "humanmale": 0,
+    "nightelffemale": 0, "nightelfmale": 0,
+    "orcfemale": 0, "orcmale": 4,
+    "scourgefemale": 0, "scourgemale": 0,
+    "taurenfemale": 4, "taurenmale": 4,
+    "trollfemale": 0, "trollmale": 0,
+}
+
+
+def joins(group, arm):
+    """The groups a drawn group physically joins, in geoset-group numbers.
+
+    `arm` is the group holding this model's arm shell (`ARM_SHELL`). A sleeve
+    lies on the arm whichever group the arm is in, and the hands hang off it, so
+    a look that draws either has to draw the arm with them.
+    """
+    out = []
+    if group == 0 and arm:
+        out.append(arm)      # the hands are the ends of the arm
+    if group == 5:
+        out.append(0)        # a boot is the foot's own shell
+    if group == 8:
+        out.append(arm)      # a sleeve is the arm's outer surface
+    if group == 10:
+        out.append(22)       # a chest shell is the torso's outer surface
+    if group == 13:
+        out.append(11)       # a robe hangs off the leg
+    return [need for need in out if need != group]
+
+
+def close(geosets, ranges, stem=""):
+    """`ranges` plus the body group every drawn garment joins.
+
+    Returns `(ranges, added)`. The renderer resolves a range against the model's
+    own sections, so a group this model does not present adds no geometry: the
+    closure can name a requirement, never invent a part.
+    """
+    arm = ARM_SHELL.get(stem, 0)
+    out = [tuple(pair) for pair in ranges]
+    seen = {lo // 100 for lo, _ in out} | {int(i) // 100 for i in geosets}
+    added = []
+    for group in sorted(seen):
+        for need in joins(group, arm):
+            if need in seen:
+                continue
+            out.append((need * 100, need * 100 + 100))
+            seen.add(need)
+            added.append(need)
+    return out, sorted(added)
+
+
+def closure_problems(drawn, present, stem=""):
+    """Every way one drawn set contradicts the mesh, by fault name.
+
+    `drawn` and `present` are geoset ids; `present` is every id the model's
+    `.skin` holds. A join whose partner the model does not present is vacuous --
+    there is no section to draw, so the drawn part floats over nothing.
+    """
+    arm = ARM_SHELL.get(stem, 0)
+    drawn = {int(i) for i in drawn}
+    present = {int(i) for i in present}
+    groups = {}
+    for gid in sorted(drawn):
+        groups.setdefault(gid // 100, []).append(gid)
+    present_groups = {gid // 100 for gid in present}
+    problems = []
+    for group, ids in sorted(groups.items()):
+        if len(ids) > 1:
+            problems.append("geoset-doubled: group %02d draws variants %s"
+                            % (group, ids))
+        for need in joins(group, arm):
+            if need in groups or need not in present_groups:
+                continue
+            problems.append("geoset-open: group %02d (%s) joins group %02d, "
+                            "which this model has and the set does not draw"
+                            % (group, ids[0], need))
+    return problems
+
+
 class ArmourError(RuntimeError):
     """A slot the look names that this install's pages cannot draw.
 
@@ -253,7 +360,13 @@ def layers(record, rects, order=SLOTS):
         for section, blp in sorted((int(k), v) for k, v in entry["sections"].items()):
             if section not in rects:
                 continue
-            out.append({"rect": rects[section], "blend": "copy", "blp": blp})
+            # `over`, not `copy`: a garment page is a 512 atlas whose
+            # transparent texels are the parts of the body it does not cover.
+            # Copying the page over the body page replaces those texels with
+            # nothing, so the chest renders as a hole wherever the item has no
+            # cloth -- measured on halvor: 19228 opaque pixels with `copy`,
+            # 23417 with `over`, the difference being the chest itself.
+            out.append({"rect": rects[section], "blend": "over", "blp": blp})
     return out
 
 

@@ -1,0 +1,28 @@
+{
+ "generated_at": "2026-12-06T00:00:00Z",
+ "summary": {
+  "probes": {"expected": 4, "answered": 1, "refused": 2, "searched": 1,
+             "crashed": 0, "answer_rate": "25.0%"},
+  "grid": {"rows": 4, "answered_rows": 1, "runs": 2,
+           "cells": {"answered": 2, "refused": 5, "searched": 1,
+                     "crashed": 0, "missing": 0},
+           "families": [{"family": "route", "probes": 2, "answered": 1},
+                        {"family": "economy", "probes": 2, "answered": 0}]},
+  "labour": {"classes": 2, "sightings": 3, "carded": 0, "fixed": 0,
+             "verified": 0,
+             "defects": [
+              {"defect_key": "ask:unrouted#unreadable", "sightings": 2,
+               "state": "new", "track": [0], "off_grid": 0,
+               "probe_keys": ["P01", "P04"]},
+              {"defect_key": "ask:economy#vague", "sightings": 1,
+               "state": "new", "track": [1], "off_grid": 0,
+               "probe_keys": ["P03"]}]},
+  "board": {"done_cards": 2, "attempts": 4, "attempts_per_card": "2.00"},
+  "last_receipt": {"run_at": "2026-12-06T02:00:00+00:00",
+                   "finished_at": "2026-12-06T02:00:02+00:00",
+                   "probes_attempted": 4, "probes_expected": 4,
+                   "outcomes": {"answered": 1, "refused": 2, "searched": 1,
+                                "crashed": 0},
+                   "canary": {"state": "present"}}
+ }
+}

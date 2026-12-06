@@ -363,6 +363,45 @@ def repo_root() -> Path:
         return here.parent.resolve()
 
 
+def audit_needs(card: dict, primary: Path, fail: list[dict], accepted: list[dict]) -> None:
+    """`Needs:` — the host data a card declares, resolved before a worker opens it.
+
+    A card that names a need says what it cannot build without. `--board` runs
+    on the host, so it asks the host's question: can this machine supply the
+    build, from `NOTTHOTT_HOME` or the checkout it is reading? A card whose need
+    the host cannot meet is refused here by name (`needs-unavailable`), not
+    forty turns into a worker. The workspace half is the dispatcher's job — it
+    provisions the build into the workspace before the worker starts, and that
+    is why this audit must not accept a workspace's own copy as the answer
+    (docs/qa/WORKER-ENV.md).
+    """
+    cid = card.get("id") or "?"
+    body = card.get("body") or ""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import worker_env_gate
+
+    try:
+        names = worker_env_gate.parse_needs(body)
+    except ValueError as exc:
+        fail.append({"kind": "needs-unavailable", "id": cid,
+                     "detail": f"{cid}: {exc}"})
+        return
+    if not names:
+        return
+    report = worker_env_gate.check(body, workspace_root(card, primary), host=True)
+    for row in report["rows"]:
+        if row["ok"]:
+            accepted.append({"id": cid, "need": row["need"], "kind": "need",
+                             "resolved": row["root"], "build": row["build"],
+                             "by": row["resolved_by"]})
+        else:
+            fail.append({
+                "kind": "needs-unavailable", "id": cid,
+                "detail": f"{cid} declares Needs: {row['need']}, which is unavailable: "
+                          f"{row['detail']}",
+            })
+
+
 def audit(cards: list[dict], primary: Path | None = None,
           include_inactive: bool = False) -> dict:
     """Audit card rows. Returns {"fail": [...], "warn": [...], "data": [...]}.
@@ -459,6 +498,7 @@ def audit(cards: list[dict], primary: Path | None = None,
             (fail if data_strict else warn).append(entry)
         else:
             audit_data(card, fields, owns, primary, fail, accepted)
+        audit_needs(card, primary, fail, accepted)
 
     # Shared lanes: compare every live card that declares ownership.
     owned = [
@@ -842,6 +882,54 @@ def self_test() -> int:
     cases.append(("dotted ledger pair passes", dotted_pair, lambda r: r["fail"] == []))
     print("ok   canary ledger spellings normalise")
 
+    # --- Needs: the host data a card declares ------------------------------
+    # A card that names `Needs: client-tables` must resolve it from the host the
+    # gate runs on, or be refused by name. The fixture is a host tree shaped like
+    # the real one (`wow-sync/…/client-tables/<build>`), holding a build with the
+    # four artefacts a reader expects; the planted defect is the same card with
+    # an empty host. `NOTTHOTT_HOME` is set for both cases, so the checkout this
+    # gate is reading cannot turn the planted gap green.
+    with tempfile.TemporaryDirectory() as tmp_needs:
+        import worker_env_gate
+
+        need_host = Path(tmp_needs) / "host"
+        need_build = need_host / worker_env_gate.CLIENT_TABLES_PATH / "1.60.1.99999"
+        (need_build / "avatars").mkdir(parents=True)
+        (need_build / "icons").mkdir()
+        for artefact in ("client_items.sqlite3", "source.json"):
+            (need_build / artefact).write_text("x", encoding="utf-8")
+        need_ws = Path(tmp_needs) / "ws"
+        need_ws.mkdir()
+        need_card = {
+            "id": "t_need", "status": "ready",
+            "body": GOOD.replace("Data: -", "Data: -\nNeeds: client-tables"),
+            "workspace_kind": "scratch", "workspace_path": str(need_ws),
+            "created_at": TEMPLATE_CUTOFF,
+        }
+        need_primary = Path(tmp_needs) / "primary"
+        empty_host = Path(tmp_needs) / "empty-host"
+        empty_host.mkdir()
+        saved_home = os.environ.get("NOTTHOTT_HOME")
+        os.environ["NOTTHOTT_HOME"] = str(need_host)
+        try:
+            met = audit([need_card], primary=need_primary)
+            os.environ["NOTTHOTT_HOME"] = str(empty_host)
+            unmet = audit([need_card], primary=need_primary)
+        finally:
+            if saved_home is None:
+                os.environ.pop("NOTTHOTT_HOME", None)
+            else:
+                os.environ["NOTTHOTT_HOME"] = saved_home
+        if met["fail"] or not any(item.get("need") == "client-tables" for item in met["data"]):
+            print(f"FAIL canary needs met: {json.dumps(met)}")
+            return 1
+        print("ok   canary needs met resolves from the host tree")
+        if not any(f["kind"] == "needs-unavailable" and "client-tables" in f["detail"]
+                   for f in unmet["fail"]):
+            print(f"FAIL canary needs-unavailable: {json.dumps(unmet)}")
+            return 1
+        print("ok   canary needs-unavailable fires by name")
+
     for name, cards, predicate in cases:
         result = audit(cards, primary=primary)
         if not predicate(result):
@@ -903,7 +991,7 @@ def self_test() -> int:
         return 1
     print("ok   canary merge history is not a claim")
 
-    print(f"PASS — {len(cases) + len(data_cases) + 8} canaries")
+    print(f"PASS — {len(cases) + len(data_cases) + 10} canaries")
     return 0
 
 

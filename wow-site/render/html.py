@@ -176,6 +176,25 @@ def _search(block, out):
     out.append("</form>")
 
 
+def _figure(block, out):
+    """One drawn model beside the facts it belongs to.
+
+    `width`/`height` are the intrinsic size, so the space is reserved before the
+    bytes arrive and the fact table does not jump. The caption is the
+    attribution the `client` origin class requires: the build the art was drawn
+    from and the page that names its terms. A figure with no caption is still
+    drawn — the element is the render, not the credit.
+    """
+    out.append('<figure class="model-render">')
+    out.append(f'<img src="{_esc(block.get("src"))}" alt="{_esc(block.get("alt"))}" '
+               f'width="{int(block.get("width") or 256)}" '
+               f'height="{int(block.get("height") or 256)}" '
+               'loading="lazy" decoding="async">')
+    if block.get("caption"):
+        out.append(f'<figcaption>{_esc(block["caption"])}</figcaption>')
+    out.append("</figure>")
+
+
 def _notice(block, out):
     """A plain line, or a line that is a link to the page that answers it.
 
@@ -972,6 +991,157 @@ def _talents(block, out):
     out.append('</section>')
 
 
+def _pulse(block, out):
+    """The loop's own record: one grid of runs, one line per defect class.
+
+    Every mark carries its word in text beside it, so the two panels survive a
+    reader who cannot see the hue: a cell's glyph *and* the visible count in its
+    row say what the colour says, and the legend repeats the corpus totals.
+    Nothing here is scripted, animated or computed at render time — the numbers
+    are the artefact's, and a page drawn twice is the same bytes.
+    """
+    grid = block.get("grid") or {}
+    labour = block.get("labour") or {}
+    columns = grid.get("columns") or []
+    counts = grid.get("counts") or {}
+    marks = {"answered": "●", "refused": "○", "searched": "◐",
+             "crashed": "✗", "missing": "·"}
+    words = {"answered": "answered", "refused": "refused",
+             "searched": "searched", "crashed": "crashed",
+             "missing": "not reported"}
+    span = len(columns) + 2
+
+    out.append('<section class="pulse" data-pulse>')
+    out.append('<p class="pulse__stamp">'
+               '<span class="pulse__stamp-key">generated</span> '
+               f'{_esc(block.get("generated_at"))} · '
+               '<span class="pulse__stamp-key">sha256</span> '
+               f'<code>{_esc(str(block.get("digest"))[:16])}…</code> · '
+               '<span class="pulse__stamp-key">witness</span> '
+               f'{_esc(grid.get("expected"))} probes × '
+               f'{_esc(grid.get("runs"))} runs</p>')
+    out.append(f'<p class="pulse__receipt">{_esc(block.get("receipt_line"))}</p>')
+
+    out.append('<h2 class="pulse__title" id="pulse-grid">'
+               'The corpus, one row per question</h2>')
+    out.append('<p class="pulse__lede">Each column is one scheduled run; each '
+               'cell is what that run did with that question. A cell carries '
+               'its outcome as a word and a shape, and the colour repeats it, '
+               'so the hue is never the only signal. The counts below are the '
+               'ledger\'s own last run, not a sum over the columns.</p>')
+    out.append('<ul class="pulse__legend">')
+    out.append(f'<li class="pulse__legend-run">'
+               f'the ledger\'s last run: {_esc(grid.get("expected"))} probes, '
+               f'{_esc(counts.get("answered"))} answered '
+               f'({_esc(grid.get("rate"))})</li>')
+    for name in ("answered", "refused", "searched", "crashed"):
+        out.append(f'<li><span class="pulse__mark pulse__mark--{name}" '
+                   f'aria-hidden="true">{marks[name]}</span> '
+                   f'{_esc(words[name])} — {_esc(counts.get(name))} of '
+                   f'{_esc(grid.get("expected"))}</li>')
+    out.append('<li><span class="pulse__mark pulse__mark--missing" '
+               'aria-hidden="true">·</span> not reported — a run that did not '
+               'carry the probe, never an answer</li>')
+    out.append('</ul>')
+
+    out.append('<div class="pulse__scroll">')
+    out.append('<table class="pulse__grid">')
+    out.append('<caption>One row per corpus question, one column per run; '
+               'the row\'s count says how many runs answered it.</caption>')
+    out.append('<thead><tr><th scope="col">question</th>'
+               '<th scope="col">answered</th>')
+    for column in columns:
+        marker = "*" if column.get("ledger") else ""
+        out.append(f'<th scope="col" class="pulse__col" '
+                   f'title="{_esc(column.get("stamp"))}">'
+                   f'{_esc(column.get("label"))}{marker}</th>')
+    out.append('</tr></thead>')
+    for group in grid.get("groups") or []:
+        out.append('<tbody>')
+        out.append(f'<tr class="pulse__group"><th colspan="{span}" '
+                   f'scope="rowgroup">{_esc(group.get("family"))} · '
+                   f'{_esc(group.get("probes"))} questions · '
+                   f'{_esc(group.get("answered"))} answered</th></tr>')
+        for row in group.get("rows") or []:
+            kind = "answers" if row.get("ever") else "noanswer"
+            out.append(f'<tr class="pulse__row pulse__row--{kind}">')
+            out.append(f'<th scope="row" class="pulse__q">'
+                       f'<span class="pulse__id">{_esc(row.get("id"))}</span> '
+                       f'{_esc(row.get("title"))}</th>')
+            out.append(f'<td class="pulse__count">{_esc(row.get("answered"))}'
+                       f'/{_esc(len(columns))}</td>')
+            for cell in row.get("cells") or []:
+                name = cell.get("outcome") or "missing"
+                out.append(
+                    f'<td class="pulse__cell pulse__cell--{name}">'
+                    f'<span class="pulse__mark pulse__mark--{name}" '
+                    f'aria-hidden="true">{marks.get(name, "·")}</span>'
+                    f'<span class="visually-hidden">{_esc(words.get(name, name))}'
+                    '</span></td>')
+            out.append('</tr>')
+        out.append('</tbody>')
+    out.append('<tfoot><tr><th colspan="2" scope="row">per run</th>')
+    for column in columns:
+        out.append(f'<td class="pulse__count">{_esc(column.get("answered"))}'
+                   f'/{_esc(grid.get("expected"))}</td>')
+    out.append('</tr></tfoot>')
+    out.append('</table></div>')
+    if grid.get("ledger_columns"):
+        out.append('<p class="pulse__note">* the committed ledger\'s own run; '
+                   'every other column is a run file beside it. A column is '
+                   'admitted only when every question it carries matches the '
+                   'corpus by probe key and question hash.</p>')
+
+    out.append(f'<p class="pulse__honesty">{_esc(block.get("honesty"))}</p>')
+    out.append(f'<p class="pulse__blind">{_esc(block.get("blind_spot"))}</p>')
+
+    out.append('<h2 class="pulse__title" id="pulse-labour">'
+               'Labour, one line per defect class</h2>')
+    out.append('<p class="pulse__lede">'
+               f'{_esc(labour.get("classes"))} classes · '
+               f'{_esc(labour.get("sightings"))} sightings over '
+               f'{_esc(grid.get("expected"))} probes · '
+               f'carded {_esc(labour.get("carded"))} · '
+               f'fixed {_esc(labour.get("fixed"))} · '
+               f'verified {_esc(labour.get("verified"))}. A tick is a run that '
+               'reported the class; the three segments after it are the work '
+               'the ledger records.</p>')
+    out.append('<table class="pulse__labour">')
+    out.append('<caption>Each class, its sightings on the run line, and the '
+               'card, fix and verification the ledger states.</caption>')
+    out.append('<thead><tr><th scope="col">defect class</th>'
+               '<th scope="col">sightings</th><th scope="col">runs</th>'
+               '<th scope="col">carded → fixed → verified</th>'
+               '<th scope="col">ledger state</th></tr></thead><tbody>')
+    for defect in labour.get("defects") or []:
+        out.append('<tr class="pulse__defect">')
+        out.append(f'<th scope="row" class="pulse__key">'
+                   f'{_esc(defect.get("key"))}</th>')
+        out.append(f'<td class="pulse__count">{_esc(defect.get("sightings"))} '
+                   f'over {_esc(defect.get("probes"))} probe'
+                   f'{"s" if defect.get("probes") != 1 else ""}</td>')
+        out.append('<td class="pulse__track">')
+        for position, tick in enumerate(defect.get("ticks") or []):
+            state = "on" if tick else "off"
+            out.append(f'<span class="pulse__tick pulse__tick--{state}" '
+                       'aria-hidden="true"></span>')
+        seen = sum(1 for tick in defect.get("ticks") or [] if tick)
+        out.append(f'<span class="pulse__track-text">seen in {seen} of '
+                   f'{len(defect.get("ticks") or [])} runs</span>')
+        out.append('</td>')
+        out.append('<td class="pulse__segments">')
+        for segment in defect.get("segments") or []:
+            filled = "filled" if segment.get("filled") else "empty"
+            detail = segment.get("at") or "not yet"
+            out.append(f'<span class="pulse__seg pulse__seg--{filled}">'
+                       f'{_esc(segment.get("name"))} · {_esc(detail)}</span>')
+        out.append('</td>')
+        out.append(f'<td class="pulse__state">{_esc(defect.get("state"))}</td>')
+        out.append('</tr>')
+    out.append('</tbody></table>')
+    out.append('</section>')
+
+
 RENDERERS = {
     "page": _page,
     "about": _about,
@@ -980,6 +1150,7 @@ RENDERERS = {
     "notice": _notice,
     "prose": _prose,
     "steps": _steps,
+    "figure": _figure,
     "section": _section,
     "credits": _credits,
     "guide": _guide,
@@ -990,6 +1161,7 @@ RENDERERS = {
     "timeline": _timeline,
     "roadmap": _roadmap,
     "talents": _talents,
+    "pulse": _pulse,
     "upload-form": _upload_form,
     "refusal": _refusal,
     "footer": _footer,

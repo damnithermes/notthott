@@ -1,0 +1,13 @@
+{
+  "source": "hand-written from the eight trees planted by testing/worktree_sweep.py::planted on 2026-12-05; each row is the class the rule must produce, written before the first replay run, not dumped from the tool",
+  "rows": {
+    "merged-closed":  {"class": "merged-closed",  "removal": "remove"},
+    "merged-orphan":  {"class": "merged-orphan",  "removal": "remove"},
+    "unmerged-work":  {"class": "unmerged-work",  "removal": "keep"},
+    "merged-dirty":   {"class": "merged-dirty",   "removal": "keep"},
+    "dirty":          {"class": "dirty",          "removal": "keep"},
+    "liveone":        {"class": "live",           "removal": "keep"},
+    "detached":       {"class": "detached-scratch", "removal": "remove"},
+    "manual-orphan":  {"class": "merged-orphan",  "removal": "keep: unmanaged path"}
+  }
+}

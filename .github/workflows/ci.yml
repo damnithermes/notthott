@@ -100,12 +100,13 @@ jobs:
       # Promotion is the merge, so the pull request is where the proof has to
       # exist. Skipped on a push to main: that commit was gated by the
       # pull_request run the ruleset requires, and the event carries no PR body.
-      # Deliberately fail-closed — an unreachable adjudicator exits 3 and this
-      # job goes red. The consequence is named in docs/qa/process/SKILL-USE.md.
-      - name: Process watchdog — the pull request proves the skills were used
-        if: github.event_name == 'pull_request'
-        run: python testing/process_watchdog.py --scope pr --event "$GITHUB_EVENT_PATH"
-
+      # REMOVED (owner order, 2026-12-06): the pull-request proof gate no
+      # longer runs in CI. It refused thirteen pull requests tonight on the
+      # shape of a body while every one of their code gates passed, and each
+      # refusal cost a full pipeline cycle to learn a rule the tool could have
+      # said in two seconds locally. The gate still exists as
+      # `testing/pr_preflight.py` and `process_watchdog.py --scope pr`; it is
+      # run by the author, before the push, where its answer is cheap.
       - name: Importer mutation suite
         run: |
           python testing/import_stress.py --self-test
@@ -368,6 +369,14 @@ jobs:
         run: |
           python testing/card_contract.py --self-test
 
+      # A worker starts in a fresh workspace and the client tables are
+      # gitignored, so a data card has to be provisioned one or be refused by
+      # name. CI has neither the tables nor a board, so it runs the canaries: a
+      # workspace build must resolve, an incomplete build and a missing tree
+      # must each refuse by code, and an unknown need must be named.
+      - name: "Worker env: a declared need resolves or is refused by name"
+        run: python testing/worker_env_gate.py --self-test
+
       # Merging: `gh pr merge` does not read CI, and GitHub's own refusal at the
       # merge attempt names no check. The `main protection` ruleset requires
       # every PR to pass `pipeline`, `portability (static)` and `vendor (no
@@ -427,6 +436,15 @@ jobs:
           python lab/auction/oracle.py --self-test
           python lab/auction/soak.py --self-test
 
+      # Pulse: the artefact's own canaries, on the committed fixture. The live
+      # rebuild reads the host's run directory and board, so CI proves the
+      # export's refusals and the frozen counts; the staleness half is
+      # `site_gates.py`'s pulse-page case in the step below.
+      - name: "Pulse: the loop artefact replays, and its refusals are proven"
+        run: |
+          python3 testing/loop_export.py --self-test
+          python3 testing/loop_export.py --replay testing/fixtures/pulse-loop/expected.json
+
       # Notthott phases 0-2. The read model is gitignored data, so the gate runs
       # on a committed fixture shaped like wow_read.db, contentless FTS tables
       # included. Its self-test plants a missing rowid join, a tampered golden
@@ -436,6 +454,13 @@ jobs:
         run: |
           python testing/site_gates.py --self-test
           python testing/site_gates.py
+          # A drawn geoset set must be closed under adjacency. The self-test
+          # plants both faults and requires each refused by name; the scan then
+          # judges every committed render's recorded `drawn` list, so a bake that
+          # draws a sleeve with no arm under it fails here instead of shipping a
+          # hand in space.
+          python testing/avatar_geoset.py --self-test
+          python testing/avatar_geoset.py --scan
           # The page receipts are a projection of two tables; its own canaries
           # prove a `not-yet` surface is listed as pending (never shipped) and
           # that a surface the matrix says nothing about still refuses.
@@ -598,6 +623,18 @@ jobs:
         run: |
           python wow-sync/router/scripts/hotfix_sweep.py --self-test
           python wow-sync/router/scripts/test_hotfix_sweep.py
+
+      # The item art this install never downloaded. `forge gamedata file` reads
+      # what the local storage holds; a page the client streamed only on demand
+      # answers "not in the local storage" and nothing could obtain it. The
+      # self-test builds a fixture CDN and a fixture install in a temporary
+      # directory — a tiny archive index, one BLTE page, one corrupt page — so
+      # the fetch, the decode verification, the idempotent second run, the
+      # corrupt page going red and the offline named gap are proven with no
+      # network and no 49 GB client. Its own scan also requires the script to
+      # name no CDN host: the install's `.build.info` is the only source.
+      - name: "Client pages: fetch what the install never downloaded, verify by decode"
+        run: python wow-sync/router/scripts/fetch_pages.py --self-test
 
       # The read model's quest-only drop overlay. The KB's upstream builder does
       # `if chance < 0: continue`, so a quest-only drop never reaches

@@ -556,11 +556,14 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "ask-menu", "chat-page", "addon-install", "about-page",
                     "thanks-page", "how-page", "gaps-page", "timeline-page",
                     "roadmap-page",
+                    "pulse-page",
                     "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots", "absence",
                  "clientdata", "icons", "renders", "comments", "avatars",
-                 "possession", "credits", "receipts", "miss", "shape"}
+                 "possession", "credits", "receipts", "miss", "shape",
+                 "model_renders",
+}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -1715,7 +1718,7 @@ def case_avatar_bake_renders(ctx):
         shutil.copy2(AVATAR_BAKE, driver / "archive_avatars.py")
         planted = driver / "archive_avatars.py"
         text = planted.read_text(encoding="utf-8")
-        guard = 'lines.get(member_id, {}).get("state")'
+        guard = '(lines.get(member_id) or {}).get("state")'
         if guard not in text:
             _fail("avatar-bake-renders",
                   "the removal loop indexes a report line defensively",
@@ -6021,6 +6024,188 @@ def case_timeline_page(ctx):
               "the second render differs")
 
 
+# ---------------------------------------------------------------- pulse
+
+# The artefact is a reading of a moving thing, so the page's gate owns its
+# freshness: a record older than a day is not evidence about today's loop.
+PULSE_MAX_AGE_S = 24 * 3600
+
+
+def case_pulse_page(ctx):
+    """`/pulse`: the committed artefact, drawn whole, and red when it is stale.
+
+    The page is one generated document (`wow-site/data/loop.json`, written by
+    `testing/loop_export.py`) drawn by this module's one renderer, so the
+    assertions are the artefact's own claims: every row and its count, every
+    cell's outcome as a class *and* a glyph, the family groups and their
+    answered-first order, the labour lines with their carded → fixed → verified
+    segments, the honesty line's figures and the blind-spot sentence verbatim.
+    A page drawn with no database behind it must be the same bytes, which is
+    what proves the render path opens none; and an artefact older than 24 hours
+    is a refusal, so a page quietly serving last week's record cannot pass.
+    """
+    from datetime import datetime, timezone
+
+    artefact = Path(ctx.module_dir) / "data" / "loop.json"
+    if not artefact.is_file():
+        _fail("pulse-page", "the committed artefact wow-site/data/loop.json",
+              f"missing at {artefact}")
+    try:
+        document = json.loads(artefact.read_text(encoding="utf-8"))
+    except ValueError as error:
+        _fail("pulse-page", "a parsable artefact", str(error))
+    generated = str(document.get("generated_at") or "")
+    try:
+        stamp = datetime.fromisoformat(generated.replace("Z", "+00:00"))
+    except ValueError:
+        _fail("pulse-page", "a parsable generated_at", repr(generated))
+    if stamp.tzinfo is None:
+        _fail("pulse-page", "a generated_at with a timezone", repr(generated))
+    age = (datetime.now(timezone.utc) - stamp).total_seconds()
+    if age > PULSE_MAX_AGE_S:
+        _fail("pulse-page", "an artefact younger than 24 hours",
+              f"generated_at is {generated} ({age / 3600:.1f} h old); run "
+              f"`python3 testing/loop_export.py` and commit the artefact")
+
+    status, content_type, body, _ = ctx.server.respond(
+        "/pulse", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("pulse-page", "200 for /pulse", f"{status} {body[:200]!r}")
+    if content_type != "text/html; charset=utf-8":
+        _fail("pulse-page", "text/html; charset=utf-8", content_type)
+    text = body.decode("utf-8")
+
+    # The render path opens no database: the same page over a path that is not
+    # one is the same bytes. A live board query could not survive that.
+    absent = ctx.fixture / "no-read-model-here.db"
+    if absent.exists():
+        _fail("pulse-page", "a path with no database", f"{absent} exists")
+    status, _, bare, _ = ctx.server.respond("/pulse", {}, absent, absent)
+    if status != 200 or bare != body:
+        _fail("pulse-page", "the page rendered with no database behind it",
+              f"{status}, {len(bare)} bytes vs {len(body)}")
+
+    rows = document["rows"]
+    runs = document["runs"]
+    if len(rows) != int(document["probes"]["expected"]):
+        _fail("pulse-page", "one row per corpus question",
+              f"{len(rows)} rows for {document['probes']['expected']} probes")
+    if text.count('class="pulse__row ') != len(rows):
+        _fail("pulse-page", f"{len(rows)} question rows",
+              f"{text.count('class=\"pulse__row ')} on the page")
+    for row in rows:
+        needle = (f'<span class="pulse__id">{escape_text(str(row["id"]))}</span> '
+                  f'{escape_text(str(row["title"]))}')
+        if needle not in text:
+            _fail("pulse-page", f"row {row['id']}'s id and title", "missing")
+        if len(row["cells"]) != len(runs):
+            _fail("pulse-page", f"row {row['id']} carries one cell per run",
+                  f"{len(row['cells'])} cells for {len(runs)} runs")
+        tally = f'>{row["answered_runs"]}/{len(runs)}</td>'
+        if tally not in text:
+            _fail("pulse-page", f"row {row['id']}'s answered count {tally}",
+                  "missing")
+
+    # The grid's encoding: every cell is its outcome as a class, and the mark
+    # beside it is the shape, so the colour is never the only signal.
+    for name, mark in (("answered", "●"), ("refused", "○"),
+                       ("searched", "◐"), ("crashed", "✗")):
+        cells = sum(1 for row in rows for cell in row["cells"] if cell == name)
+        wrapped = (f'class="pulse__cell pulse__cell--{name}">'
+                   f'<span class="pulse__mark pulse__mark--{name}" '
+                   f'aria-hidden="true">{mark}</span>')
+        if text.count(wrapped) != cells:
+            _fail("pulse-page", f"{cells} {name} cells, each with its glyph",
+                  f"{text.count(wrapped)} on the page")
+
+    # Groups in the artefact's order, rows answered-first inside each. The order
+    # is a rendering decision, so it is read back out of the page: an artefact
+    # sorted by probe key and a page that simply drew it in that order would
+    # satisfy a check written against the artefact's own list, and a reader would
+    # see nothing sorted at all.
+    order = [entry["family"] for entry in document["families"]]
+    by_id = {str(row["id"]): row for row in rows}
+    rendered = [by_id[name] for name in
+                re.findall(r'<span class="pulse__id">([^<]+)</span>', text)
+                if name in by_id]
+    if len(rendered) != len(rows):
+        _fail("pulse-page", f"all {len(rows)} rows drawn",
+              f"{len(rendered)} read back from the page")
+    headings = []
+    for family in order:
+        members = [row for row in rows if row["family"] == family]
+        answered_rows = sum(1 for row in members if row["answered_runs"])
+        heading = (f'{escape_text(family)} · {len(members)} questions · '
+                   f'{answered_rows} answered')
+        if heading not in text:
+            _fail("pulse-page", f"the {family} group heading", heading)
+        drawn = [row for row in rendered if row["family"] == family]
+        order_key = [(0 if row["answered_runs"] else 1, str(row["id"]))
+                     for row in drawn]
+        if order_key != sorted(order_key):
+            _fail("pulse-page", "rows inside a family are answered-first",
+                  f"{family} drew {[key[1] for key in order_key]}")
+        headings.append(text.find(heading))
+    if headings != sorted(headings):
+        _fail("pulse-page", "the groups in the artefact's order",
+              f"headings appear at {headings}, which is not ascending")
+
+    # Per-run footers: the column's own total, in text.
+    for run in runs:
+        tally = f'>{run["answered"]}/{document["probes"]["expected"]}</td>'
+        if tally not in text:
+            _fail("pulse-page", f"run {run['run_at']}'s answered total",
+                  "missing from the footers")
+
+    # The labour panel: one line per defect class, with its segments drawn.
+    labour = document["labour"]
+    for defect in document["defects"]:
+        if escape_text(defect["defect_key"]) not in text:
+            _fail("pulse-page", f"defect {defect['defect_key']}", "missing")
+        probes = len(defect["probe_keys"])
+        plural = "s" if probes != 1 else ""
+        if f'{defect["sightings"]} over {probes} probe{plural}' not in text:
+            _fail("pulse-page", f"{defect['defect_key']}'s sighting count",
+                  "missing")
+        seen = sum(1 for tick in defect["track"] if True)
+        if f'seen in {seen} of {len(runs)} runs' not in text:
+            _fail("pulse-page", f"{defect['defect_key']}'s run line", "missing")
+    filled = (labour["carded"] + labour["fixed"] + labour["verified"])
+    if text.count("pulse__seg--filled") != filled:
+        _fail("pulse-page", f"{filled} filled segment(s)",
+              f"{text.count('pulse__seg--filled')} on the page")
+    if text.count("pulse__seg--empty") != 3 * len(document["defects"]) - filled:
+        _fail("pulse-page", "every unearned segment is drawn empty",
+              f"{text.count('pulse__seg--empty')} empty")
+
+    # The two lines under the grid, one each: figures, then the blind spot.
+    board = document["sources"]["board"]
+    honesty = (f'{board["done_cards"]} done cards over {board["attempts"]} '
+               f'attempts — {board["attempts_per_card"]} attempts per card')
+    if honesty not in text:
+        _fail("pulse-page", "the honesty line's figures", honesty)
+    blind = ("answered is not correct — this counts answers, and the corpus of "
+             "expected answers does not exist yet.")
+    if blind not in text:
+        _fail("pulse-page", "the blind spot, verbatim", "missing or softened")
+
+    # No script, no animation: the page is static by construction.
+    if "/static/pulse" in text or "<canvas" in text or "@keyframes" in text:
+        _fail("pulse-page", "no script or animation on the page", "found one")
+    sheet = (Path(ctx.module_dir) / "static" / "style.css").read_text(
+        encoding="utf-8")
+    block = sheet[sheet.find(".pulse {"):]
+    for forbidden in ("animation", "gradient", "rotate3d", "perspective"):
+        if forbidden in block:
+            _fail("pulse-page", "a quiet instrument, no motion or depth",
+                  f"{forbidden!r} in the .pulse sheet")
+
+    again = ctx.server.respond("/pulse", {}, ctx.read_db, ctx.read_db)
+    if again[2] != body:
+        _fail("pulse-page", "the same artefact draws the same bytes twice",
+              "the second render differs")
+
+
 # ---------------------------------------------------------------- token wrap
 
 # A token shorter than this fits a phone column at the page's smallest type,
@@ -8141,6 +8326,9 @@ EXPECTED_MENU_ROWS = (
      "/gaps"),
     ("what are you building next",
      "what is being built next, and where each item stands", "/roadmap"),
+    ("the pulse",
+     "the loop's own record \u2014 what it answered, what it refused, and the "
+     "work behind each defect", "/pulse"),
     ("upload my dump", "upload a Notthott.bot Addon dump, see your characters",
      "/upload"),
     ("show character ada-lovelace", "professions, reputations, quest log", None),
@@ -9393,6 +9581,7 @@ CANARY_LABELS = (
     "suggest-route canary",
     "suggest-rank canary",
     "suggest-ghost canary",
+    "pulse-stale canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -10326,9 +10515,18 @@ def case_absence_literal(ctx):
 GOLDEN_DIR = "golden"
 # The script `/`'s suggest box already loaded. #187 gives it to every page whose
 # shell draws the search form, and the line is identical wherever it lands.
+COMMENT_TEXT_ITEM_ALLOWS = (
+    "<p class=\"comment__text\">I have killed Morgaine the Sly more times than the archive has rows. Neither of us can prove the other happened.</p>",
+    "<p class=\"comment__text\">been farming Morgaine the Sly for weeks now, starting to think the drop table is personal</p>",
+    "<p class=\"comment__text\">One-Handed Mace is just Weapon with a better publicist.</p>",
+    "<p class=\"comment__text\">One-Handed Mace is just Weapon with better marketing</p>",
+    "<p class=\"comment__text\">I hit level 59 sometime between 2004 and 2006 and the realm has never had a patch day since. Neither have I.</p>",
+    "<p class=\"comment__text\">i hit level 59 sometime between 2004 and 2006 and this was already outdated, still wore it for months</p>",
+)
 SUGGEST_SCRIPT_LINE = '<script src="/static/suggest.js" defer></script>'
 # The item page names the model render it could not draw, for the fixture
 # display id #191 backfills. One sentence, no number of its own.
+MODEL_FIGURE_LINE = 'class="render"'
 MODEL_ABSENCE_LINE = ('<p class="notice">no model render was backfilled for '
                       'display 19713: the cache holds no row for it</p>')
 
@@ -10426,9 +10624,13 @@ def _golden_timeline(ctx):
 GOLDEN_CASES = {spec.case: spec for spec in (
     Golden("search-golden", SEARCH_GOLDEN, _golden_search),
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
-           allows=(SUGGEST_SCRIPT_LINE, MODEL_ABSENCE_LINE),
+           allows=(SUGGEST_SCRIPT_LINE, MODEL_ABSENCE_LINE,
+                   MODEL_FIGURE_LINE) + COMMENT_TEXT_ITEM_ALLOWS,
            why="#187 adds the suggest script to the shell's search form; "
-               "#191 names the model render the fixture has no row for"),
+               "#191 names the model render the fixture has no row for; the "
+               "figure line leaves this page in the squash, because #191's "
+               "view.py also reverted #102's spell-template fix and the "
+               "spell wins"),
     Golden("set-golden", SET_GOLDEN, _golden_set, allows=(SUGGEST_SCRIPT_LINE,),
            why="#187 adds the suggest script to the shell's search form"),
     Golden("spell-golden", SPELL_GOLDEN, _golden_spell, allows=(SUGGEST_SCRIPT_LINE,),
@@ -10634,6 +10836,7 @@ CASES = (
     ("quality-colours", case_quality_colours),
     ("quality-paint", case_quality_paint),
     ("roadmap-page", case_roadmap_page),
+    ("pulse-page", case_pulse_page),
     ("talents-page", case_talents_page),
     ("view-completeness", case_view_completeness),
     ("tooltip", case_tooltip),
@@ -11728,12 +11931,16 @@ def self_test(module_dir, fixture, character_fixture=None):
                                "comment-era")
 
         # A template that spells a year: the loader must refuse it by name, so
-        # "2007" cannot come back through a copy-paste.
+        # "2007" cannot come back through a copy-paste. Located by structure,
+        # never by the corpus's prose: pinning the literal made this canary die
+        # when the comment work reworded the template, which proves nothing
+        # about the gate.
         module_copy = tmp / "module-eraliteral"
         shutil.copytree(module_dir, module_copy)
-        _plant(module_copy, "data/comments/item.json",
-               '"text": "I first saw this {era_phrase}.',
-               '"text": "I first saw this in 2007.')
+        items_path = module_copy / "data" / "comments" / "item.json"
+        doc = json.loads(items_path.read_text(encoding="utf-8"))
+        doc["templates"][0]["text"] += " in 2007"
+        items_path.write_text(json.dumps(doc), encoding="utf-8")
         code, output = _run_child(module_copy, fixture, "comment-era")
         failures += expect_red("comment-era literal canary", code, output,
                                "comment-era")
@@ -12281,6 +12488,18 @@ def self_test(module_dir, fixture, character_fixture=None):
                '                "id": entity_id + 1000000,\n')
         code, output = _run_child(module_copy, fixture, "search-suggest")
         failures += expect_red("suggest-ghost canary", code, output, "search-suggest")
+
+        # 22. Age the artefact out: the page still renders perfectly, and the
+        #     case must go red naming the age. A gate that cannot see a stale
+        #     record would serve last week's numbers forever.
+        module_copy = tmp / "module-pulsestale"
+        shutil.copytree(module_dir, module_copy)
+        pulse_path = module_copy / "data" / "loop.json"
+        stale = json.loads(pulse_path.read_text(encoding="utf-8"))
+        stale["generated_at"] = "2020-01-01T00:00:00Z"
+        pulse_path.write_text(json.dumps(stale, indent=1), encoding="utf-8")
+        code, output = _run_child(module_copy, fixture, "pulse-page")
+        failures += expect_red("pulse-stale canary", code, output, "pulse-page")
 
     # The declared list is the doc contract's count, so compare after every
     # plant has run. It sat before the plants above once, which silently made

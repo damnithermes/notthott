@@ -86,7 +86,11 @@ RULE_DOCS = DOCS + (".hermes.md", "wow-site/AGENTS.md", "RUNNING.md",
                         "docs/qa/PR-TRIAGE.md",
                         # The comment era rule names the code and the two
                         # template files, so a move has to be caught here.
-                        "docs/comment-timeline.md")
+                        "docs/comment-timeline.md",
+                        # The worker environment names the two scripts that
+                        # enforce a card's `Needs:` line, so a rename turns
+                        # path-missing here instead of rotting the contract.
+                        "docs/qa/WORKER-ENV.md")
 CONTRACT = "wow-auction/AH-CONTRACT.md"
 SETTINGS = "wow-auction/router/settings/defaults.json"
 ATTRIBUTION = "ATTRIBUTION.md"

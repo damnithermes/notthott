@@ -121,6 +121,9 @@ IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tga",
 CLIENT_ART = (
     ("model", "lab/models/cache", None),
     ("model render", "lab/models/out", None),
+    # The item page's drawn models: one WebP per display id, written by
+    # `lab/models/backfill.py` into the cache the `/render/` route reads.
+    ("model render", "wow-site/static/render", None),
     ("character render", "wow-sync/databases/character-renders", None),
     ("comment avatar", "wow-sync/databases/comment-avatars*", None),
     ("item icon", "wow-sync/databases/polestar/data/sources/client-tables", "icons"),

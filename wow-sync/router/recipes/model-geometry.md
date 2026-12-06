@@ -105,6 +105,76 @@ choices renders a mouth without a mandible. Undead bones and the mandible itself
 belong to group `19xx` per the table above. If an undead renders jawless, look
 there before touching the jaw option.
 
+## A non-character model: which file, which skin, which texture
+
+A character arrives with a `ChrModel` row naming its `.m2`. An item or a
+creature does not: the display entry names a **model resource**, and a second
+table turns that resource into file data ids. Every hop below is a column in
+this build's own tables; `lab/models/backfill.py --check-sources` refuses a
+column this section does not name, so a new hop is a change here first.
+
+```
+item        items.id                -> models.item_id -> models.display_id     (client_items.sqlite3)
+            display_id              -> ItemDisplayInfo.ID
+            ItemDisplayInfo.ModelResourcesID_0
+                                    -> ModelFileData.ModelResourcesID -> ModelFileData.FileDataID   (the .m2)
+            ItemDisplayInfo.ModelMaterialResourcesID_0
+                                    -> TextureFileData.MaterialResourcesID -> TextureFileData.FileDataID
+
+creature    display_id              -> CreatureDisplayInfo.ID
+            CreatureDisplayInfo.ModelID
+                                    -> CreatureModelData.ID -> CreatureModelData.FileDataID         (the .m2)
+            CreatureDisplayInfo.TextureVariationFileDataID_0
+                                    -> that file's own id, fed to the .m2's empty TXID slot
+```
+
+Three things this chain does that the character path does not:
+
+- **`ModelResourcesID_0 = 0` is the armour case, not a bug.** Armour in this era
+  is a texture page composited onto the body model (see *Adding gear* above), so
+  a chest piece has no `.m2` of its own. Of the 8,582 item display ids the `models`
+  table names, 3,745 carry a model; the other 4,837 are that case.
+- **A model resource names a set of files, not one file.** `ModelFileData` holds
+  121,133 rows over 73,742 resources and 2,756 resources own several candidates
+  (up to 39). Take the candidate whose own first four bytes are `MD20`/`MD21`;
+  never the first or the last row, which is how a render silently draws the wrong
+  object.
+- **A material names a set of textures, not one.** `TextureFileData` holds
+  several rows for 2,641 of the item materials (up to four each). Read the whole
+  set in file-data-id order and record every candidate; the empty TXID slot takes
+  the first, and the row's provenance names the rest.
+
+### The two M2 chunks that name other files
+
+The `.m2` is a 4-byte magic (`MD20`, or `MD21` for modern files) followed by
+chunks of `id[4] + size[4] + data[size]`. Two chunks matter here, and both are
+wowdev's names, not ours:
+
+- **`SFID`** — `uint32_t skinFileDataIDs[header.nViews]` plus the LOD skins
+  (wowdev.wiki M2 §SFID). `SFID[0]` is the view-0 skin, and view 0 is what we
+  render, so the scan takes the first `uint32` after the 8-byte header. Before
+  Legion the skin was found by filename (`${basename}${view}.skin`); this build
+  is 1.60.1.71139, so the chunk is present and the filename rule does not apply.
+- **`TXID`** — an array of `{ uint32 fileDataID }`, one per texture slot, that
+  replaces in-file texture filenames (wowdev.wiki M2 §TXID). A slot whose value
+  is `0` is filled at load time by the display entry — that is what
+  `ModelMaterialResourcesID_0` / `TextureVariationFileDataID_0` above are for.
+
+> `?snex`-style tail search warning: these chunks sit at the *end* of the file
+> (after the MD21 sub-chunk block), so a search from the front finds a string in
+> an embedded filename first. Search from the last occurrence, as
+> `sfid_and_txids()` does, and treat a missing `SFID` as a named gap rather than
+> falling back to a guessed filename.
+
+### Reading the tables
+
+`client_items.sqlite3` beside the export carries only the display join
+(`items`, `models`, `icon`) and the meta build; it does **not** carry
+`ItemDisplayInfo` or `ModelFileData`. Those come from
+`forge gamedata export --table <name>` into the same build directory, and a
+worker who needs one more table exports it there rather than reading the CASC at
+render time.
+
 ## How a customization choice becomes geometry and pixels
 
 ```
@@ -239,6 +309,84 @@ renderer starts needing a world transform rather than a single model in model sp
 carry the class silhouette more than any chest texture does. Helms do not: a helm
 covers the face, and the face is the entire point of a portrait. If the cast is ever
 shown full-body, that ordering reverses.
+
+## Closure: which geoset ids a look must draw, and which it must not
+
+The gear table above says where a garment's *pixels* go. It does not say which ids
+the renderer must draw, and that is a different question: an M2 has **no geometry
+behind a suppressed section**, so a set of ids can contradict its own mesh even
+when every id in it is correct. The rule is therefore not "draw what the look
+names" but:
+
+> **A drawn geoset set must be closed under adjacency.** If a group is drawn,
+> every group it physically joins is drawn too — or the render names the gap
+> instead of shipping a floating part.
+
+Two faults, named, are the two ways a set breaks it:
+
+| fault | what it is | what it looks like on screen |
+|---|---|---|
+| `geoset-open` | a drawn group joins a group this model has and the set does not draw | a bracer with no forearm, a hand at the frame corner with nothing above it, armour over a hole |
+| `geoset-doubled` | two variants of one group drawn at once | one hollow shell inside another — the "second smaller body mass" |
+
+**Where the adjacency comes from.** Not from the group table. The group table is
+`<group><variant>`, and one number means different things on different models:
+`04xx` is the whole arm on a tauren (measured: 433 filled pixels) and only the
+glove on a human, whose arm is inside the body group `00xx`. The joins are
+declared in `avatar_armour.joins`:
+
+| drawn group | joins | why |
+|---|---|---|
+| `00xx` skin (hands and feet) | this model's arm group | the hands are the ends of the arm |
+| `05xx` boots | `00xx` | a boot is the foot's own outer surface |
+| `08xx` sleeves | this model's arm group | a sleeve is the arm's outer surface |
+| `10xx` chest doublet | `22xx` | a chest shell is the torso's outer surface |
+| `13xx` robe | `11xx` | a robe hangs off the leg |
+
+`ARM_SHELL` carries the one fact the tables never state — which group holds the
+arm between shoulder and hand — per model stem, and it is measured rather than
+assumed. Suppress the arm group, draw a dressed look's ranges, and ask which
+pixels of the full silhouette the suppression leaves empty:
+
+```bash
+DBG_SKIP=401,402,403,404 node render_probe.js --job job.json --cover
+```
+
+Group `04xx` owns 433 of those pixels on the tauren male, 553 on the orc male, 444
+on the dwarf male and 0 on every human, night elf, troll and undead — so those
+three models' arm is a separate shell and the rest carry it in `00xx`. A stem
+missing from the table falls back to `00xx`, which renders exactly as it did
+before this section existed; `testing/avatar_geoset.py --self-test` fails while
+the table does not cover every race `avatar_look.RACES` can serve.
+
+**Where the selection is read from.** Nothing new — three columns already loaded:
+
+| what the renderer needs | column | table |
+|---|---|---|
+| a slot's garment groups | `ComponentSection`, through the gear table above | `ItemDisplayInfoMaterialRes` |
+| a choice's own geometry | `GeosetType` × 100 + `GeosetID` | `ChrCustomizationGeoset` |
+| what the model actually has | `M2SkinSection.skinSectionId` | the `.skin` |
+
+`avatar_armour.close()` adds the joined ranges to the job; `render_bust.js`
+resolves them against the model's own sections (a group this model lacks adds no
+geometry), keeps **one variant per group** — the lowest id the group presents —
+and refuses a job whose chosen set still contradicts the mesh, naming the fault.
+`archive_avatars.py` writes the ids each render drew into its report line, so
+"missing chunk" is a diff between two sets of integers instead of an opinion, and
+`testing/avatar_geoset.py --scan` judges the committed report.
+
+**The variant numbers are alternatives, not layers.** `22**: torso {1: regular,
+2: armored torso}` and `11**: pant doublet {2: skirt, 4: armored}` are one group
+with several silhouettes; drawing two is the doubling above. A range names the
+group, so the renderer picks one — and the garment's appearance comes from the
+page composited into the component rects either way, never from the variant
+number, which no table keys on.
+
+**A garment page composites `over`, never `copy`.** The item page is a 512 atlas
+whose transparent texels are the parts of the body it does not cover. Copying it
+over the body page replaces those texels with nothing: measured on halvor, 19228
+opaque pixels with `copy` and 23417 with `over`, the difference being the chest.
+A `copy` layer is the "armour over a hole" fault with the ids all correct.
 
 ## Rendering rules worth knowing before debugging by eye
 

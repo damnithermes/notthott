@@ -544,6 +544,8 @@ def resolve(client: Client, tables: Tables, member: dict, out: Path, size: int,
         geosets.append(GEOMETRY_HEAD)
 
     page = tables.page(model_id)
+    folder = f"{RACES[race]}/{gender}"
+    stem = f"{RACES[race]}{gender}"
 
     armour_layers, armour_record = [], {}
     armour = look.get("armour") or {}
@@ -561,16 +563,24 @@ def resolve(client: Client, tables: Tables, member: dict, out: Path, size: int,
         # report and removes whatever a previous run left in the cache.
         if armour_missing:
             raise avatar_armour.ArmourError(
-                f"{member.get('id')}: the look names armour this client cannot draw — "
+                f"{member.get('id')}: the look names armour this install has no page for — "
                 + ", ".join(f"{slot} (display {detail['display']})"
-                            for slot, detail in sorted(armour_missing.items())),
+                            for slot, detail in sorted(armour_missing.items()))
+                + "; fetch_pages.py --install <client> --fdid <id> obtains a page "
+                  "the client never downloaded",
                 armour_missing)
         armour_layers = avatar_armour.layers(armour_record, rects, order=avatar_armour.SLOTS)
 
     surfaces = pages_for(client, tables, race, gender, axes, page, armour_layers)
 
-    folder = f"{RACES[race]}/{gender}"
-    stem = f"{RACES[race]}{gender}"
+    # Geometry the look needs but never names: the arm shell under a sleeve and
+    # the feet under a boot. `close` adds the range; the renderer drops a group
+    # this model does not have, so nothing is invented for a race whose body
+    # group already carries the part.
+    ranges, closed_by = avatar_armour.close(
+        geosets,
+        avatar_armour.geosets(armour_record) if armour_record else [],
+        stem)
     m2_fdid = client.fdid(f"{folder}/{stem}_hd.m2")
     m2 = client.extract(m2_fdid, ".m2")
     skin = client.extract(client.sfid(m2), ".skin")
@@ -581,8 +591,11 @@ def resolve(client: Client, tables: Tables, member: dict, out: Path, size: int,
         "hunched": race in HUNCHED,
         "gamma": GAMMA.get(race, 1.0),
         "geosets": sorted(set(geosets)),
-        "geoset_ranges": [list(pair) for pair in avatar_armour.geosets(armour_record)]
-                         if armour_record else [],
+        "geoset_ranges": [list(pair) for pair in ranges],
+        # The model's own answer to "is the arm a separate shell", so the
+        # renderer judges closure with the same table the resolver closed with.
+        "arm_shell": avatar_armour.ARM_SHELL.get(stem, 0),
+        "closed_by": closed_by,
         # A garment fills the lower half of the frame, so the portrait widens to
         # the official avatar's composition: head half the square, cut through
         # the upper chest. Without one, the tighter head-and-shoulders crop.

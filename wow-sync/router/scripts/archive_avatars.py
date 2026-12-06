@@ -301,12 +301,13 @@ def main(argv=None) -> int:
 
     # A refused or failed member must not keep serving a PNG from an earlier
     # run: `avatars.has()` answers true for any file, so leaving one behind is
-    # the same lie with an older timestamp. A member with no line yet is the
-    # one that will render (its line lands in `by_member` below) — it has no
-    # refusal to clean up, so it must not be indexed here.
+    # the same lie with an older timestamp.
     removed = []
     for member_id in selected:
-        if lines.get(member_id, {}).get("state") in ("refused", "skipped", "no-look"):
+        # A member with no line yet has not been refused; it rendered, and its
+        # line is written below. Indexing `lines` here crashed the first bake
+        # that had a page to draw.
+        if (lines.get(member_id) or {}).get("state") in ("refused", "skipped", "no-look"):
             gone = remove(args.renders, member_id, args.sizes)
             if gone:
                 removed.extend(gone)

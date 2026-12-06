@@ -1,0 +1,17 @@
+{
+  "source": "hand-read from testing/fixtures/client-build/read/1.60.1.71140/ItemSparse.csv: the row for id 19019 (Display_lang Thunderfury, Blessed Blade of the Windseeker; SellPrice 255355; BuyPrice 1276777; ItemLevel 80; InventoryType 13; OverallQualityID 5)",
+  "tables_root": "testing/fixtures/client-build/read",
+  "build": "71140",
+  "rows": [
+    {
+      "id": 19019,
+      "name": "Thunderfury, Blessed Blade of the Windseeker",
+      "quality": 5,
+      "item_level": 80,
+      "inventory_type": 13,
+      "sell_price": 255355,
+      "buy_price": 1276777,
+      "resolved": true
+    }
+  ]
+}

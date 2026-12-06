@@ -1,0 +1,23 @@
+{
+ "schema": "torture-ledger/3",
+ "run_at": "2026-12-06T02:00:00+00:00",
+ "run_id": "run-b",
+ "base": "http://127.0.0.1:8080",
+ "corpus": "testing/fixtures/question-corpus/questions.json",
+ "probes": 4,
+ "outcomes": {"refused": 2, "answered": 1, "searched": 1},
+ "results": [
+  {"id": "P01", "probe_key": "P01", "question_hash": "h1", "family": "route",
+   "title": "Where do I go at 30?", "status": 200, "outcome": "refused",
+   "defect_keys": ["ask:unrouted#unreadable"]},
+  {"id": "P02", "probe_key": "P02", "question_hash": "h2", "family": "route",
+   "title": "Where is the bank?", "status": 200, "outcome": "answered",
+   "defect_keys": []},
+  {"id": "P03", "probe_key": "P03", "question_hash": "h3", "family": "economy",
+   "title": "How much is that worth?", "status": 200, "outcome": "searched",
+   "defect_keys": ["ask:economy#vague"]},
+  {"id": "P04", "probe_key": "P04", "question_hash": "h4", "family": "economy",
+   "title": "Which recipe sells best?", "status": 200, "outcome": "refused",
+   "defect_keys": ["ask:unrouted#unreadable"]}
+ ]
+}
