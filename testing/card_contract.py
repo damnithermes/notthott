@@ -35,6 +35,12 @@ traceback instead of a finding. An absolute host path is legal by declaration
 and printed back resolved, so data outside version control is a decision
 someone made rather than a guess the worker repeats.
 
+`Owns:` and `Data:` are read the way `CONTRIBUTING.md` writes them: a trailing
+parenthetical is an annotation, not part of the path, so
+`wow-site/view.py (its canaries)` owns `wow-site/view.py`. Commas inside an
+annotation do not split a value, which is what keeps `(absolute, read-only)`
+from becoming two fake paths.
+
 A card created before `TEMPLATE_CUTOFF` is reported as a warning: the rules
 arrived after those cards did. A card created after it is a failure, because
 nothing else stands between a one-line idea and a worker building a second
@@ -132,25 +138,80 @@ def missing_fields(fields: dict) -> list[str]:
     return [name for name in BASE_FIELDS if name not in fields]
 
 
+# A trailing parenthetical on an `Owns:`/`Data:` entry is prose, not a path.
+# `CONTRIBUTING.md` writes the template that way (`wow-site/view.py (its
+# canaries)`, `(or "-" for read-only lanes)`), and the annotation can itself
+# contain a comma, so a plain `split(",")` turned one documented entry into
+# three fake paths and reported `data-unreachable` on the annotation instead of
+# the path. Strip it once, here, so every reader agrees with the doc.
+ANNOTATION = re.compile(r"\s*\([^()]*\)\s*$")
+
+
+def strip_annotation(part: str) -> str:
+    """One `Owns:`/`Data:` entry, with its prose annotation removed.
+
+    Backticks are spelling, not path, so they come off too; a card may write
+    `` `wow-site/view.py` (its canaries) `` and own the same path as one that
+    writes `wow-site/view.py`.
+    """
+    part = (part or "").strip()
+    for _ in range(4):  # annotation and backticks can nest in either order
+        before = part
+        # Several annotations in a row are still prose: strip to a fixed point.
+        while True:
+            stripped = ANNOTATION.sub("", part).strip()
+            if stripped == part:
+                break
+            part = stripped
+        if len(part) >= 2 and part.startswith("`") and part.endswith("`"):
+            part = part[1:-1].strip()
+        if part == before:
+            break
+    return part
+
+
+def split_value(value: str) -> list[str]:
+    """The comma-separated entries of a template line.
+
+    Commas inside parentheses belong to the annotation, not to the list, so the
+    split is depth-aware: `(absolute, read-only)` stays one entry.
+    """
+    parts: list[str] = []
+    depth = 0
+    buf: list[str] = []
+    for char in value or "":
+        if char == "(":
+            depth += 1
+        elif char == ")" and depth:
+            depth -= 1
+        if char == "," and depth == 0:
+            parts.append("".join(buf))
+            buf = []
+        else:
+            buf.append(char)
+    parts.append("".join(buf))
+    return [part.strip() for part in parts if part.strip()]
+
+
 def normalize_owns(value: str) -> list[str]:
     """`Owns:` as a list of repo-relative path prefixes. "-" means nothing.
 
     A card body is written by hand, so the same path arrives spelled several
-    ways: `./CHANGELOG.md`, `CHANGELOG.md/`, padding spaces. Normalising here,
-    once, is what lets the `SHARED_APPEND_ONLY` lookup match on the path rather
-    than on the spelling; a miss there would re-create the collision this
-    carve-out exists to end.
+    ways: `./CHANGELOG.md`, `CHANGELOG.md/`, padding spaces, a backticked path
+    with a trailing annotation. Normalising here, once, is what lets the
+    `SHARED_APPEND_ONLY` lookup match on the path rather than on the spelling; a
+    miss there would re-create the collision this carve-out exists to end.
     """
     value = (value or "").strip()
     if value in ("", "-"):
         return []
     paths = []
-    for part in value.split(","):
-        part = part.strip()
+    for part in split_value(value):
+        part = strip_annotation(part)
         while part.startswith("./"):
             part = part[2:]
         part = part.rstrip("/")
-        if part:
+        if part and part != "-":
             paths.append(part)
     return paths
 
@@ -182,17 +243,19 @@ def paths_overlap(a: str, b: str) -> bool:
 
 
 def normalize_data(value: str) -> list[str]:
-    """`Data:` as the declared path strings, spelling kept for the report.
+    """`Data:` as the declared path strings, annotation and spelling removed.
 
-    The audit quotes what the card actually wrote, so a refusal names the value
-    the author can grep for. `-` and empty parts are "reads nothing".
+    The audit quotes the path the card wrote, with any trailing annotation and
+    backticks stripped, so a refusal names the value the author can grep for
+    instead of the prose that followed it. `-` and empty parts are "reads
+    nothing".
     """
     value = (value or "").strip()
     if not value or value == "-":
         return []
     paths = []
-    for part in value.split(","):
-        part = part.strip()
+    for part in split_value(value):
+        part = strip_annotation(part)
         if part and part != "-":
             paths.append(part)
     return paths
@@ -300,7 +363,8 @@ def repo_root() -> Path:
         return here.parent.resolve()
 
 
-def audit(cards: list[dict], primary: Path | None = None) -> dict:
+def audit(cards: list[dict], primary: Path | None = None,
+          include_inactive: bool = False) -> dict:
     """Audit card rows. Returns {"fail": [...], "warn": [...], "data": [...]}.
 
     A card row is `{id, title, status, body, workspace_kind, workspace_path}`.
@@ -308,12 +372,20 @@ def audit(cards: list[dict], primary: Path | None = None) -> dict:
     paths; there is no database and no network. `data` lists the declarations
     that resolved, so the report can echo an absolute host path back at the
     worker that has to open it.
+
+    The board audit is about live lanes, so a `done` card is history and is
+    skipped. `--card ID` is a read of one body whatever its status — that is
+    what the flag documents, and a finished card's `Data` line is exactly what a
+    follow-up card is written against — so it passes `include_inactive=True`.
     """
     primary = (primary or repo_root()).resolve()
     fail: list[dict] = []
     warn: list[dict] = []
     accepted: list[dict] = []
-    live = [c for c in cards if (c.get("status") or "") in LIVE_STATUSES]
+    if include_inactive:
+        live = list(cards)
+    else:
+        live = [c for c in cards if (c.get("status") or "") in LIVE_STATUSES]
 
     for card in live:
         cid = card.get("id") or "?"
@@ -679,6 +751,28 @@ def self_test() -> int:
             "data-path-is-owned", audited(with_data("wow-site/view.py")),
             lambda r: any(f["kind"] == "data-path-is-owned" and
                           "wow-site/view.py" in f["detail"] for f in r["fail"])))
+        # The documented style annotates the value on the same line, and the
+        # annotation can carry a comma. Both must read as one path.
+        data_cases.append((
+            "data annotation is stripped (absolute)",
+            audited(with_data(f"{host_file} (absolute, read-only)")),
+            lambda r: r["fail"] == [] and
+            any(item["declared"] == str(host_file) and item["kind"] == "absolute"
+                for item in r["data"])))
+        data_cases.append((
+            "data annotation is stripped (relative, comma inside)",
+            audited(with_data("inside/data.csv (absolute, read-only)")),
+            lambda r: r["fail"] == [] and
+            any(item["declared"] == "inside/data.csv" for item in r["data"])))
+        # And stripping must not turn a miss into a pass: the refusal names the
+        # path, not the prose that followed it.
+        data_cases.append((
+            "annotated miss is still refused by path",
+            audited(with_data("/nonexistent/data.db (absolute, read-only)")),
+            lambda r: len(r["fail"]) == 1 and
+            r["fail"][0]["kind"] == "data-unreachable" and
+            "/nonexistent/data.db" in r["fail"][0]["detail"] and
+            "(absolute" not in r["fail"][0]["detail"]))
 
         for name, result, predicate in data_cases:
             if not predicate(result):
@@ -686,10 +780,49 @@ def self_test() -> int:
                 return 1
             print(f"ok   canary {name}")
 
-    # A done card is history, not a lane: it must not fail the audit.
+    # A done card is history, not a lane: it must not fail the board audit.
     closed = [{"id": "t_done", "status": "done", "body": "no template at all",
                "workspace_kind": "dir", "workspace_path": str(primary)}]
     cases.append(("closed cards are exempt", closed, lambda r: r["fail"] == [] and r["warn"] == []))
+
+    # `--card ID` is a read of one body whatever its status, so the same card
+    # must be audited by that mode. A finished card's `Data` line is exactly
+    # what the follow-up card is written against.
+    finished = {"id": "t_finished", "status": "done",
+                "body": with_data("/nonexistent/finished.db"),
+                "workspace_kind": "scratch", "workspace_path": ""}
+    if audit([finished], primary=primary)["fail"]:
+        print("FAIL canary finished card is exempt from the board audit")
+        return 1
+    card_mode = audit([finished], primary=primary, include_inactive=True)
+    if not any(f["kind"] == "data-unreachable" and "/nonexistent/finished.db" in f["detail"]
+               for f in card_mode["fail"]):
+        print(f"FAIL canary card mode reads a finished card: {json.dumps(card_mode)}")
+        return 1
+    print("ok   canary card mode reads a finished card")
+
+    # The documented `Owns:` style annotates each value on the same line, and
+    # the annotation may contain a path-looking token (`"-"`, slashes). It is
+    # prose: the owned set is the path alone, and two cards that annotate the
+    # same path still collide.
+    documented_owns = ('wow-site/view.py (its canaries), '
+                       'testing/fixtures/    (or "-" for read-only lanes)')
+    if normalize_owns(documented_owns) != ["wow-site/view.py", "testing/fixtures"]:
+        print(f"FAIL canary owns annotation is stripped: "
+              f"{normalize_owns(documented_owns)!r}")
+        return 1
+    print("ok   canary owns annotation is stripped")
+
+    annotated_pair = [
+        {"id": "t_ann1", "status": "running",
+         "body": with_owns(GOOD, "wow-site/view.py (its canaries)"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+        {"id": "t_ann2", "status": "ready",
+         "body": with_owns(GOOD, "wow-site/view.py"),
+         "workspace_kind": "scratch", "workspace_path": ""},
+    ]
+    cases.append(("annotated owns still collides", annotated_pair,
+                  lambda r: any(f["kind"] == "shared-lane" for f in r["fail"])))
 
     # Spelling: the carve-out is looked up after normalisation, so a ledger named
     # with `./` or a trailing slash must still be ignored. Without this,
@@ -770,7 +903,7 @@ def self_test() -> int:
         return 1
     print("ok   canary merge history is not a claim")
 
-    print(f"PASS — {len(cases) + len(data_cases) + 6} canaries")
+    print(f"PASS — {len(cases) + len(data_cases) + 8} canaries")
     return 0
 
 
@@ -785,7 +918,8 @@ def main(argv: list[str]) -> int:
             print("--card needs a task id")
             return 2
         task_id = argv[idx + 1]
-        return report(audit(card_row_by_id(task_id)), f"card {task_id}")
+        return report(audit(card_row_by_id(task_id), include_inactive=True),
+                      f"card {task_id}")
     paths = [a for a in argv[1:] if not a.startswith("-")]
     if not paths:
         print(__doc__)
