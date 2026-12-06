@@ -1,0 +1,21 @@
+{
+ "source": "written for the receipt gate's attack case: two citations a reviewer could plausibly type and neither of which names a line in this tree. The first climbs out of the checkout, the second lands past the end of a file that exists.",
+ "findings": [
+  {
+   "id": "a1-escape",
+   "question": "coherence",
+   "severity": "high",
+   "claim": "a citation that climbs out of the tree must not be receipted",
+   "evidence": "`../AGENTS.md:1` — \"a parent directory is not this tree\"",
+   "falsifier": "the receipt would have to resolve the path and the line"
+  },
+  {
+   "id": "a2-past-eof",
+   "question": "risk",
+   "severity": "medium",
+   "claim": "a line number past the end of a real file must not be receipted",
+   "evidence": "`README.md:99999` — \"invented\"",
+   "falsifier": "the file would have to be that long"
+  }
+ ]
+}

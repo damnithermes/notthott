@@ -1,0 +1,126 @@
+{
+ "source": "docs/review/fixtures/tree: every file here was written for this expectation, not copied from a build. Each sha256/bytes/lines row is `sha256sum` and `wc` over the fixture file; the gate line numbers are the lines the two commands sit on in the fixture's testing/README.md; the board rows are the four cards written below; the changelog split follows the dates in the fixture (now 2026-12-05 minus 60 days = 2026-10-06, so 0.2 is in and 0.1 is out). The second document is RULES.md rather than AGENTS.md because the write guard owns that filename in this workspace.",
+ "now": "2026-12-05T12:00:00+00:00",
+ "days": 60,
+ "tree": "docs/review/fixtures/tree",
+ "document_set": ["README.md", "RULES.md", "docs/roadmap.md"],
+ "board_rows": [
+  {
+   "id": "t_a",
+   "status": "done",
+   "title": "shipped thing",
+   "blocked_reason": ""
+  },
+  {
+   "id": "t_b",
+   "status": "blocked",
+   "title": "stuck thing",
+   "blocked_reason": "needs a decision"
+  },
+  {
+   "id": "t_c",
+   "status": "running",
+   "title": "live thing",
+   "blocked_reason": ""
+  },
+  {
+   "id": "t_d",
+   "status": "archived",
+   "title": "pruned thing",
+   "blocked_reason": ""
+  }
+ ],
+ "expect": {
+  "sections": [
+   "documents-of-record",
+   "decisions-index",
+   "gate-table",
+   "board-export",
+   "torture-ledger",
+   "changelog-window"
+  ],
+  "documents": [
+   {
+    "path": "README.md",
+    "sha256": "312c0ea81532046c6204b780193c82818ce5e99e860b028b70feb193c6e4f7ab",
+    "bytes": 100,
+    "lines": 5
+   },
+   {
+    "path": "RULES.md",
+    "sha256": "dc8386d2d73e2016f36d52f8f22f198b18f6c451a157b0655b8a354b7c8b2a29",
+    "bytes": 84,
+    "lines": 9
+   },
+   {
+    "path": "docs/roadmap.md",
+    "sha256": "ddbc3e8f6350b5d2cc3e49aad16d15984990bed30d280da003c0c30c11095ae8",
+    "bytes": 94,
+    "lines": 10
+   }
+  ],
+  "decisions": [
+   {
+    "path": "docs/decisions/one.md",
+    "sha256": "3de2d9526ef8b23ad902eb8064eac2786c9db760ac5d72f86c7d7ca15a937354",
+    "lines": 3
+   },
+   {
+    "path": "docs/decisions/two.md",
+    "sha256": "00a4601a41f9b7e8245c024775c9708c5118dc57a4c4851e1f825cb812e1a6cb",
+    "lines": 3
+   }
+  ],
+  "gates": [
+   {
+    "script": "testing/planted_gate.py",
+    "command": "python3 testing/planted_gate.py --self-test",
+    "line": 4,
+    "present": true
+   },
+   {
+    "script": "testing/absent_gate.py",
+    "command": "python3 testing/absent_gate.py",
+    "line": 5,
+    "present": false
+   }
+  ],
+  "board": {
+   "counts": {
+    "archived": 1,
+    "blocked": 1,
+    "done": 1,
+    "running": 1
+   },
+   "rows": [
+    {
+     "id": "t_a",
+     "status": "done"
+    },
+    {
+     "id": "t_b",
+     "status": "blocked"
+    },
+    {
+     "id": "t_c",
+     "status": "running"
+    }
+   ]
+  },
+  "ledger": {
+   "path": "docs/qa/torture/ledger.json",
+   "sha256": "ad02ae42f02563ea11008dd4340095197c79ec0429332aaa9c43fd444d8169dc"
+  },
+  "changelog": {
+   "included": [
+    "Unreleased",
+    "0.2"
+   ],
+   "excluded": [
+    "0.1"
+   ],
+   "sections": 3,
+   "window_start": "2026-10-06"
+  }
+ }
+}
