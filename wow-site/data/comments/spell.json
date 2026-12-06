@@ -1,0 +1,24 @@
+{
+  "page_kind": "spell",
+  "note": "A template may only cite facts the spell page already states: the row's name, its subtext as the rank, the level band it prints, its category, dispel type and mechanic, and the first set the page names as granting it. The page records no class for a spell, so no template claims one; `voice` narrows a line to the commenter's class, level band (low <45, mid 45-54, high 55+) or faction instead. No damage figure, duration or cooldown appears in the fiction.",
+  "templates": [
+    {"id": "spell-page", "requires": ["name"], "text": "{name} is a spell with a page, which is more than most spells get."},
+    {"id": "spell-link", "requires": ["name"], "text": "{name} is the spell people link in chat instead of explaining what happened."},
+    {"id": "spell-rank", "requires": ["name", "rank"], "text": "{name}, {rank}, and the raid leader still explains it wrong every pull."},
+    {"id": "spell-level", "requires": ["name", "spell_level"], "text": "You get {name} at level {spell_level} and spend the next ten levels forgetting it exists."},
+    {"id": "spell-category", "requires": ["name", "category"], "text": "The archive files {name} under {category}. The archive has never cast {name}."},
+    {"id": "spell-dispel", "requires": ["name", "dispel"], "text": "{name} is {dispel}, which the group finds out at the worst possible moment."},
+    {"id": "spell-mechanic", "requires": ["name", "mechanic"], "text": "{name} is filed under {mechanic}, and the fight has never read the file."},
+    {"id": "spell-grant", "requires": ["name", "grant_set"], "text": "{name} is a bonus on {grant_set}, so half the raid knows the spell and none of them know the set."},
+    {"id": "spell-grant-argue", "requires": ["grant_set"], "text": "Every guild argues about {grant_set} and nobody argues about the spell the set actually grants."},
+    {"id": "spell-tooltip", "requires": ["name"], "text": "The tooltip for {name} fits on three lines. The argument about it has lasted four years."},
+    {"id": "spell-mage", "requires": ["name"], "voice": {"classes": ["Mage"]}, "text": "Every mage in my guild has an opinion about {name} and no two of them match."},
+    {"id": "spell-warrior", "requires": ["name"], "voice": {"classes": ["Warrior"]}, "text": "I do not have {name}. I have a health bar that would like it."},
+    {"id": "spell-low", "requires": ["name"], "voice": {"bands": ["low"]}, "text": "I am {level} and {name} is a page I am reading instead of levelling."},
+    {"id": "spell-high", "requires": ["name"], "voice": {"bands": ["high"]}, "text": "At {level} the only thing left to do with {name} is argue about it in guild chat."},
+    {"id": "spell-leader", "requires": ["name"], "voice": {"bands": ["high"]}, "text": "The raid leader explains {name} for four minutes every pull. It has still not worked."},
+    {"id": "spell-horde", "requires": ["name"], "voice": {"factions": ["Horde"]}, "text": "Horde side, {name} is a rumour passed between three people who all heard it from each other."},
+    {"id": "spell-alliance", "requires": ["name"], "voice": {"factions": ["Alliance"]}, "text": "Alliance side, {name} is the answer to a question nobody asked in trade chat."},
+    {"id": "spell-mid", "requires": ["name"], "voice": {"bands": ["mid"]}, "text": "{name} is the spell I remember from a character I no longer play."}
+  ]
+}

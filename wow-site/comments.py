@@ -68,7 +68,8 @@ _UNIVERSAL = {"level"}
 # from these when the commenter has one, so a thread always mentions the thing
 # the page is about.
 _SOURCE_FACTS = {"drop_npc", "drop_zone", "vendor_npc", "vendor_zone",
-                 "quest_name", "start_npc", "end_npc", "reward", "objective"}
+                 "quest_name", "start_npc", "end_npc", "reward", "objective",
+                 "drops", "sells", "grant_set", "piece", "piece_other", "bonus"}
 # Fixed age ladder, in minutes. Deterministic jitter is added from the seed so
 # two comments do not share a timestamp on the same page.
 _AGES = (37, 245, 1500, 3000, 9000, 16000, 30000, 60000)
@@ -469,3 +470,133 @@ def for_quest(document):
     core = document.get("quest") or {}
     return block("quest", core.get("id"), quest_facts(document),
                  floor=core.get("required_level"))
+
+
+def _recorded(value):
+    """A stored text column as the page prints it, or "" for the table's zero.
+
+    `db2_spells` stores every number as text and uses `0` or `''` for "the
+    table says nothing"; the page prints both as absent, and so does this.
+    """
+    text = "" if value is None else str(value).strip()
+    return "" if text in ("", "0") else text
+
+
+def _level_band(low, high):
+    """The level text the page prints for a range, with the zero as absent."""
+    low, high = _recorded(low), _recorded(high)
+    if not low:
+        return high
+    if low == high or not high:
+        return low
+    return f"{low}-{high}"
+
+
+def _present(facts):
+    """Only the facts the page actually holds; an absent one is not a key."""
+    return {name: value for name, value in facts.items() if value}
+
+
+def npc_facts(document):
+    """The creature page's own vocabulary, gathered for the templates.
+
+    The page states the name, the zone it stands in, the title the knowledge
+    base records, and the level band it prints; its loot, vendor stock and quest
+    lists are the same rows the page draws, so the first named one of each is a
+    fact a comment may cite. Deliberately absent: drop chances, prices, any
+    count, and the classification — the page derives that with its own rule,
+    and a second derivation here could disagree with the heading it sits under.
+    """
+    npc = document.get("npc") or {}
+    detail = document.get("detail") or {}
+    facts = {
+        "name": npc.get("name") or "",
+        "zone": npc.get("zone") or detail.get("zone") or "",
+        "title": detail.get("title") or "",
+        "npc_level": _level_band(detail.get("min_level"), detail.get("max_level")),
+    }
+    first = next((row for row in document.get("loot") or [] if row.get("name")), None)
+    if first:
+        facts["drops"] = first["name"]
+    first = next((row for row in document.get("vendor") or [] if row.get("name")), None)
+    if first:
+        facts["sells"] = first["name"]
+    first = next((row for row in document.get("quests") or [] if row.get("name")), None)
+    if first:
+        facts["quest_name"] = first["name"]
+    return _present(facts)
+
+
+def for_npc(document):
+    """The comments block for a creature page."""
+    npc = document.get("npc") or {}
+    detail = document.get("detail") or {}
+    return block("npc", npc.get("id"), npc_facts(document),
+                 floor=detail.get("min_level") or None)
+
+
+def spell_facts(document):
+    """The spell page's own vocabulary, gathered for the templates.
+
+    The page states the row's name, its `subtext` as the rank, the level band,
+    the category (or the category id under the page's own wording), the dispel
+    type and the mechanic, and it lists the sets whose thresholds name the
+    spell. No class is recorded for a spell, so none is invented here, and no
+    damage, duration or cooldown figure enters the fiction.
+    """
+    spell = document.get("spell") or {}
+    facts = {
+        "name": spell.get("name") or "",
+        "rank": _recorded(spell.get("subtext")),
+        "spell_level": _level_band(spell.get("base_level"), spell.get("max_level")),
+        "category": _recorded(spell.get("category_name")),
+        "dispel": _recorded(spell.get("dispel")),
+        "mechanic": _recorded(spell.get("mechanic")),
+    }
+    if not facts["category"]:
+        category_id = _recorded(spell.get("category_id"))
+        if category_id:
+            facts["category"] = f"category {category_id}"
+    grant = next((row for row in document.get("grants") or []
+                  if row.get("set_name")), None)
+    if grant:
+        facts["grant_set"] = grant["set_name"]
+    return _present(facts)
+
+
+def for_spell(document):
+    """The comments block for a spell page."""
+    spell = document.get("spell") or {}
+    return block("spell", spell.get("spell_id"), spell_facts(document),
+                 floor=_recorded(spell.get("base_level")) or None)
+
+
+def set_facts(document):
+    """The item-set page's own vocabulary, gathered for the templates.
+
+    The page states the set's name, its pieces in the order the set records
+    them, the profession line when the row carries one, and the bonus spells
+    its thresholds name. The set row records no class and no binding, so no
+    template claims either, and no threshold or piece count enters the fiction.
+    """
+    item_set = document.get("set") or {}
+    pieces = [row for row in document.get("pieces") or [] if row.get("name")]
+    facts = {
+        "name": item_set.get("name") or "",
+        "profession": item_set.get("required_skill_name") or "",
+    }
+    if pieces:
+        facts["piece"] = pieces[0]["name"]
+    if len(pieces) > 1:
+        facts["piece_other"] = pieces[1]["name"]
+    bonus = next((row for row in document.get("bonuses") or []
+                  if row.get("spell_name")), None)
+    if bonus:
+        facts["bonus"] = bonus["spell_name"]
+    return _present(facts)
+
+
+def for_set(document):
+    """The comments block for an item-set page."""
+    item_set = document.get("set") or {}
+    return block("set", item_set.get("set_id"), set_facts(document))
