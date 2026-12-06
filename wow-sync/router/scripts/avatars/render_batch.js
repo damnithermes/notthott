@@ -27,6 +27,7 @@ const jobs = JSON.parse(fs.readFileSync(process.argv[manifestAt + 1], 'utf8'));
 let model = null, modelKey = null;
 let rendered = 0;
 const failures = [];
+const drawn = {};
 
 for (const job of jobs) {
   try {
@@ -37,11 +38,12 @@ for (const job of jobs) {
     }
     const out = draw(job, model);
     fs.writeFileSync(job.out, out.png);
+    drawn[job.out] = out.drawn;
     rendered += 1;
   } catch (err) {
     failures.push({ out: job.out, error: String((err && err.message) || err) });
   }
 }
 
-console.log(JSON.stringify({ rendered, failed: failures }));
+console.log(JSON.stringify({ rendered, failed: failures, drawn }));
 if (failures.length) process.exitCode = 1;
