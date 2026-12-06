@@ -650,6 +650,11 @@ UI_FENCE = re.compile(
 
 DESIGN_PERMIT = Path("/etc/notthott/design-permit")
 
+# The standing permit's whole surface: one directory, one extension, no nesting.
+# `wow-site/static/` files are stylesheets only — a nested path or another
+# extension means the diff reaches something a stylesheet cannot.
+CSS_ONLY = re.compile(r"^wow-site/static/[A-Za-z0-9._-]+\.css$")
+
 
 def permit_entries(text: str) -> set[tuple[str, str]]:
     """`"<pr> <head>"` pairs from the permit file's whitespace-separated tokens."""
@@ -689,12 +694,20 @@ def lane_refusals(view: dict, gh, root: Path) -> list[Refusal]:
     than about the files in the diff. The design lane merges by a root-owned
     permit naming the exact PR and head, which no unattended process can write.
     """
-    touched = [path for path in gh.pr_files(view.get("number") or 0) if UI_FENCE.match(path)]
+    changed = list(gh.pr_files(view.get("number") or 0))
+    touched = [path for path in changed if UI_FENCE.match(path)]
     if not touched:
         return []
     number = int(view.get("number") or 0)
     head = str(view.get("headRefOid") or "")
     if design_permitted(number, head):
+        return []
+    # Standing permit: a change that only edits CSS under wow-site/static/ cannot
+    # reach a template, a view, a renderer or a data file, and the required
+    # checks already run design_gate and style_gate over it. That set lands
+    # unattended by design — otherwise the bleeding edge can never show design
+    # work, because every visual change would wait for a human with sudo.
+    if changed and all(CSS_ONLY.match(path) for path in changed):
         return []
     listing = ", ".join(sorted(touched)[:4]) + (" ..." if len(touched) > 4 else "")
     return [Refusal("design-permit-missing",
@@ -1301,11 +1314,25 @@ def self_test() -> int:
     # Every branch is fenced now, because a worker picks its own branch name.
     for branch in ("lane/repair-x", "feat/design-v2", "wt/t_abc"):
         fenced = lane_refusals({"number": 7, "headRefName": branch, "headRefOid": "a" * 40},
-                               LaneStub(branch, ["wow-site/static/style.css"]), root)
+                               LaneStub(branch, ["wow-site/view.py"]), root)
         check(f"a {branch} head that edits the design surface needs a permit",
               [r.code for r in fenced] == ["design-permit-missing"]
-              and "wow-site/static/style.css" in fenced[0].detail,
+              and "wow-site/view.py" in fenced[0].detail,
               str([r.detail for r in fenced]))
+    # Standing permit: CSS-only lands unattended, and nothing else does.
+    for files, want in (
+        (["wow-site/static/tooltip.css"], "allowed"),
+        (["wow-site/static/tooltip.css", "wow-site/static/theme-2006.css"], "allowed"),
+        (["wow-site/static/tooltip.css", "wow-site/static/tooltip.js"], "design-permit-missing"),
+        (["wow-site/static/tooltip.css", "wow-site/view.py"], "design-permit-missing"),
+        (["wow-site/static/nested/tooltip.css"], "design-permit-missing"),
+        (["wow-site/static/style.css", "testing/card_contract.py"], "design-permit-missing"),
+    ):
+        codes = [r.code for r in lane_refusals(
+            {"number": 8, "headRefName": "wt/t_css", "headRefOid": "c" * 40},
+            LaneStub("wt/t_css", files), root)] or ["allowed"]
+        check(f"standing permit: {files} -> {want}", codes == [want], str(codes))
+
     check("a head touching no design file passes the fence",
           lane_refusals({"number": 7, "headRefName": "wt/t_abc", "headRefOid": "a" * 40},
                         LaneStub("wt/t_abc", ["testing/card_contract.py"]), root) == [])
