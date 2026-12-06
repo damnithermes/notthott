@@ -100,8 +100,10 @@ naive benchmark of this server looks catastrophic — and it is invisible to
 
 `clientdata.facts()` runs `wow-sync/router/scripts/client_items.py` in a
 subprocess per request, because the module rules forbid importing a neighbour.
-That call loads a 19,377-row `ItemSparse` export and returns in ~500 ms: an item
-page could not be served faster than twice a second per core.
+That call loads a 19,377-row `ItemSparse` export and returns in ~500 ms,
+measured by `testing/serve_gate.py` (its client-cache case measured the 535 ms
+cold page and holds the 150 ms ceiling): an item page could not be served
+faster than twice a second per core.
 
 The answer depends only on the item id and the client build, so `clientdata`
 keeps it: `OrderedDict`, 4,096 ids, keyed by `(id, time // CACHE_TTL)` with
