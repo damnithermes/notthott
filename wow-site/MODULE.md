@@ -322,7 +322,8 @@ committed fixture, because the live databases are gitignored:
 python3 testing/site_gates.py                 # all cases, then the fingerprint
 python3 testing/site_gates.py --self-test     # every planted defect must fail
 python3 testing/site_gates.py --live          # additionally searches the live DB
-python3 testing/site_gates.py --write-golden  # deliberate golden change only
+python3 testing/site_gates.py --bless item-golden                       # print the diff, write it, stop
+python3 testing/site_gates.py --bless item-golden --confirm-diff item-golden.diff  # write it, if that diff is the one
 python3 wow-site/ask.py --self-test           # intent table vs manifest, then its canaries
 ```
 

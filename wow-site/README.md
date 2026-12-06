@@ -123,4 +123,7 @@ The golden pages are `testing/fixtures/chat-read-model/golden/item-868.html`,
 `leveling-48-alliance.html` (the leveling page renders the committed
 `testing/fixtures/gps-canary` slice, not the operator's character) and
 `plan-canary.html` (the auction plan page renders the pinned auction snapshot).
-Changing one is a deliberate change: run `--write-golden`, then review the diff.
+Changing one is a deliberate change: run `--bless <case>`, read the printed
+diff, then put that diff in the PR body. The command refuses a changed line the
+case has not declared, and it refuses to write until `--confirm-diff` names the
+diff a person read.
