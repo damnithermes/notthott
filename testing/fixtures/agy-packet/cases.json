@@ -1,0 +1,53 @@
+{
+  "source": "hand-written from the drafting prompt and the four-field contract in docs/qa/PREFLIGHT.md (2026-12-05); every expectation is what the contract requires, not output dumped from this tool",
+  "cases": [
+    {
+      "name": "draft-complete",
+      "claim": "the tool refuses a body whose proof names another script",
+      "changed": ["testing/pr_preflight.py"],
+      "diff": "+ findings.append(finding(\"evidence-mismatched-script\", ...))",
+      "response": "ITEM {id}\nATTACK: feed the tool a body whose Replay: line runs testing/other.py\nATTACK COMMAND: python3 testing/pr_preflight.py --body-file /tmp/bad-body.md\nATTACK OUTPUT: exit 1 and the line \"evidence-mismatched-script\", or exit 0 on a body that names its own script\nFORCED CHANGE: the block's Script: and its Replay: command are compared before anything runs\n",
+      "expect": {
+        "ok": true,
+        "fields": ["attack", "attack command", "attack output", "forced change"],
+        "codes": []
+      }
+    },
+    {
+      "name": "draft-thin-output",
+      "claim": "the tool refuses a truncated block",
+      "changed": ["testing/process_watchdog.py"],
+      "diff": "+ block-truncated",
+      "response": "ITEM {id}\nATTACK: run the tool on a truncated body\nATTACK COMMAND: python3 testing/pr_preflight.py --body-file /tmp/bad-body.md\nATTACK OUTPUT: n/a\nFORCED CHANGE: the reader names the blank line instead of the missing fields\n",
+      "expect": {
+        "ok": false,
+        "fields": ["attack", "attack command", "attack output", "forced change"],
+        "codes": ["adversarial-attack-output-empty"]
+      }
+    },
+    {
+      "name": "draft-for-another-packet",
+      "claim": "one claim",
+      "changed": ["testing/pr_preflight.py"],
+      "diff": "+ x",
+      "response": "ITEM deadbeefcafe\nATTACK: some check\nATTACK COMMAND: python3 testing/pr_preflight.py\nATTACK OUTPUT: exit 1 on a bad body, exit 0 on a good one\nFORCED CHANGE: the claim is compared with the packet's\n",
+      "expect": {"error": "draft-for-another-packet"}
+    },
+    {
+      "name": "draft-incomplete",
+      "claim": "one claim",
+      "changed": ["testing/pr_preflight.py"],
+      "diff": "+ x",
+      "response": "ITEM {id}\nATTACK: run the tool on a truncated body\nATTACK COMMAND: python3 testing/pr_preflight.py --body-file /tmp/bad-body.md\nATTACK OUTPUT: exit 1 and \"block-truncated\"\n",
+      "expect": {"error": "draft-incomplete"}
+    },
+    {
+      "name": "author-silent",
+      "claim": "one claim",
+      "changed": ["testing/pr_preflight.py"],
+      "diff": "+ x",
+      "response": "",
+      "expect": {"error": "empty-response"}
+    }
+  ]
+}

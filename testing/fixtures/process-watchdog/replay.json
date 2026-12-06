@@ -40,6 +40,30 @@
       "expect": {"verdict": "blocked", "codes": ["missing-adversarial-proof"]}
     },
     {
+      "name": "truncated-block-named",
+      "body": "Skill-use: deterministic-answers\nScript: testing/demo.py\n\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n",
+      "changed": ["testing/demo.py"],
+      "replies": {},
+      "expect": {
+        "verdict": "blocked",
+        "codes": ["block-truncated", "deterministic-missing-bindings",
+                  "deterministic-missing-fixture-source", "deterministic-missing-header",
+                  "deterministic-missing-replay", "deterministic-missing-self-test",
+                  "missing-adversarial-proof"]
+      }
+    },
+    {
+      "name": "proof-for-another-script",
+      "body": "Skill-use: deterministic-answers\nScript: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n",
+      "changed": ["testing/other.py"],
+      "replies": {},
+      "expect": {
+        "verdict": "blocked",
+        "codes": ["evidence-mismatched-script", "missing-adversarial-proof",
+                  "missing-deterministic-proof"]
+      }
+    },
+    {
       "name": "session-loaded-never-applied",
       "scope": "session",
       "body": "",

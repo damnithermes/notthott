@@ -72,6 +72,20 @@ jobs:
           python testing/process_watchdog.py --self-test
           python testing/process_watchdog.py --replay testing/fixtures/process-watchdog/replay.json
 
+      # The objection before the push. `pr_preflight.py` calls the watchdog's own
+      # `assess()`, so its findings are the ones the pull-request step below
+      # prints; the self-test substitutes that function and requires the
+      # substitution to be called, which is how a re-implementation turns red.
+      # The nine bodies are the six shape faults that cost a CI cycle on
+      # 2026-12-05, the two shape refusals, and a clean body that must pass.
+      - name: Preflight self-test (a body CI would refuse is refused locally)
+        run: |
+          python testing/agy_packet.py --self-test
+          python testing/agy_packet.py --replay testing/fixtures/agy-packet/cases.json
+          python testing/pr_preflight.py --self-test
+          python testing/pr_preflight.py --replay testing/fixtures/pr-preflight/cases.json
+          python testing/pr_preflight.py --check-bindings
+
       # A pull request nobody is working on looks exactly like one that is
       # wanted: green and ignored, red and forgotten, or conflicted because the
       # fix landed underneath it. The self-test plants every verdict the tool
