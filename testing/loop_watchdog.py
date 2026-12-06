@@ -3,12 +3,14 @@
 
 The hourly torture tick is quiet by design: identical runs print nothing. That
 made four different failures indistinguishable, because all four also print
-nothing:
+nothing. The same silence hides three more jobs on this host — the AH snapshot
+sync, the deploy tick and the census — which the torture receipt cannot see.
 
     dead-scheduler      the gateway stops ticking, so nothing fires at all
     dead-worker         the job fires and writes nothing
     blind-detector      the job completes, reads nothing, and reports a clean run
     dead-alert-channel  the alert is produced and never delivered
+    job-silent          one of the jobs beside the loop has a stopped stamp
 
 and a fifth, subtler one: a run that is *too* healthy. Tonight's baseline is 4
 answered of 63 probes, so a run reporting 63/63 is not good news — it is a
@@ -20,9 +22,9 @@ Two modes and one gate:
                     write a receipt whatever happened, print one line only when a
                     number moved for the worse.
     assess          the out-of-band half (systemd --user timer): read the newest
-                    receipt, the scheduler's heartbeat, the canary result and the
-                    channel-test record, name every failure, and deliver once per
-                    signature per cooldown.
+                    receipt, the scheduler's heartbeat, the job bookkeeping, the
+                    canary result and the channel-test record, name every
+                    failure, and deliver once per signature per cooldown.
     --self-test     plant one silence per failure mode and require each name.
 
 What makes this a watchdog and not a second control plane: it reads. It starts
@@ -67,7 +69,23 @@ DEFAULT_RECEIPTS = Path.home() / ".hermes" / "cron" / "output" / "torture"
 DEFAULT_STATE = Path.home() / ".hermes" / "state" / "notthott-loop-watchdog"
 TICKER = Path.home() / ".hermes" / "cron" / "ticker_heartbeat"
 GATEWAY_HEARTBEAT = Path.home() / ".hermes" / "state" / "gateway.heartbeat"
+JOBS_FILE = Path.home() / ".hermes" / "cron" / "jobs.json"
 BASELINE = ROOT / "docs" / "qa" / "autonomy" / "receipts" / "watchdog" / "baseline.json"
+
+# The three jobs besides the torture tick that this host relies on, and the
+# cadence each one promises. `jobs.json` is the scheduler's own bookkeeping:
+# `last_run_at` advances after a fired run and `last_status` records how it
+# ended. Identity is the job id; `script` is the fallback because a re-created
+# job keeps its script and gets a new id.
+JOB_SPECS = (
+    {"key": "ah-snapshot", "name": "AH snapshot sync",
+     "job_id": "36842666d39d", "script": "wow_ah_sync.py", "cadence_s": 3600},
+    {"key": "deploy", "name": "notthott deploy",
+     "job_id": "d0dc1935c1c3", "script": "notthott-deploy.sh", "cadence_s": 900},
+    {"key": "census", "name": "notthott census",
+     "job_id": "765a64c8705c", "script": "notthott_census.py", "cadence_s": 3600},
+)
+
 
 # Two lines the door cannot answer as questions, one per classifier branch that
 # `refusal_key()` can take. They are not corpus rows: the corpus is real player
@@ -100,10 +118,13 @@ FINDING_ORDER = (
     "dead-alert-channel",
     "canary-retired",
     "suspicious-health",
+    "job-silent",
 )
 
 TICKER_MAX_SECONDS = 300        # the ticker wakes every ~60 s; 5 minutes is dead
 CHANNEL_MAX_SECONDS = 8 * 86400  # weekly test, one missed week of slack
+JOB_GRACE_SECONDS = 600         # the deploy's 15 min + 10 min of slack
+
 ALERT_COOLDOWN_SECONDS = 6 * 3600
 HEALTH_FACTOR = 3.0            # "sharply" = 3x the baseline, with a floor
 HEALTH_FLOOR = 0.10            # ... at least 10 percentage points above it
@@ -147,6 +168,13 @@ def read_json(path: Path) -> dict | None:
     try:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
+        return None
+
+
+def slurp(path: Path) -> str | None:
+    try:
+        return Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
         return None
 
 
@@ -473,12 +501,6 @@ def read_scheduler(now: float, cli_text: str | None,
 
 
 def gather_scheduler(now: float) -> dict:
-    def slurp(path: Path) -> str | None:
-        try:
-            return path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            return None
-
     try:
         done = subprocess.run([hermes_bin(), "cron", "status"],
                               capture_output=True, text=True, timeout=30)
@@ -538,18 +560,138 @@ def read_channel_tests(state_dir: Path) -> list[dict]:
     return rows
 
 
+def read_jobs(now: float, text: str | None,
+              source: str | Path | None = None) -> dict:
+    """The scheduler's job bookkeeping, reduced to the jobs this host must run.
+
+    `jobs.json` holds every job's `enabled`, `last_run_at` and `last_status`, as
+    the ticker writes them. A job that stopped has a stale stamp; one that was
+    paused says so; one that was deleted is absent. None of that is visible in
+    the torture receipt, and a census that stopped is the worst of the three,
+    because the census is what notices a stale site.
+
+    Identity is the job id, and the script is the fallback: a re-created job
+    keeps its script and gets a new id, and a watchdog that went blind on a
+    re-created job would be silent exactly when a person changed something.
+
+    Pure: the caller reads the file, so the self-test can plant it.
+    """
+    state = {"source": str(source or JOBS_FILE), "jobs": [], "problems": []}
+    if text is None:
+        state["problems"].append("jobs.json is missing")
+        return state
+    try:
+        document = json.loads(text)
+    except ValueError:
+        state["problems"].append("jobs.json is not JSON")
+        return state
+    rows = document.get("jobs") if isinstance(document, dict) else document
+    if not isinstance(rows, list):
+        state["problems"].append("the job list is not a list")
+        return state
+    by_id = {str(row.get("id") or ""): row for row in rows
+             if isinstance(row, dict)}
+    by_script = {str(row.get("script") or ""): row for row in rows
+                 if isinstance(row, dict)}
+    for spec in JOB_SPECS:
+        row = by_id.get(spec["job_id"])
+        matched_by = "id"
+        if row is None and spec.get("script"):
+            row = by_script.get(spec["script"])
+            matched_by = "script" if row is not None else ""
+        record = {
+            "key": spec["key"],
+            "name": spec["name"],
+            "job_id": spec["job_id"],
+            "cadence_s": spec["cadence_s"],
+            "present": row is not None,
+            "matched_by": matched_by,
+            "enabled": None,
+            "last_run_at": None,
+            "last_run_age": None,
+            "last_status": None,
+        }
+        if row is not None:
+            record["job_id"] = str(row.get("id") or spec["job_id"])
+            record["enabled"] = row.get("enabled") is not False
+            record["last_run_at"] = row.get("last_run_at")
+            record["last_status"] = row.get("last_status")
+            stamp = epoch_of(str(row.get("last_run_at") or ""))
+            if stamp is not None:
+                record["last_run_age"] = round(now - stamp, 1)
+        state["jobs"].append(record)
+    return state
+
+
+def stale_after(cadence_s: int, duration_s: float = 0.0,
+                grace_s: int = JOB_GRACE_SECONDS) -> float:
+    """The age at which a scheduled run is silence, not lateness.
+
+    The same formula the torture receipt uses: one and a half cadences, or one
+    cadence plus the run's own duration and a grace, whichever is larger.
+    """
+    return max(cadence_s * 1.5, cadence_s + duration_s + grace_s)
+
+
+def job_silences(jobs_state: dict, grace_s: int) -> list[dict]:
+    """One named finding per job whose own stamp says it stopped.
+
+    A job answers for itself: the stamp is the scheduler's, the cadence is the
+    contract's, and age is the only arithmetic. A job that is absent or paused is
+    named rather than skipped — a paused census is a census nobody is running.
+    """
+    found: list[dict] = []
+    for job in jobs_state.get("jobs") or []:
+        name = job.get("name") or job.get("key") or "a job"
+        job_id = job.get("job_id") or "no id"
+        cadence = int(job.get("cadence_s") or 0)
+        limit = stale_after(cadence, 0.0, grace_s) if cadence else None
+        if not job.get("present"):
+            found.append({"name": "job-silent",
+                          "detail": f"{name} is not in the scheduler's job list"})
+            continue
+        last = job.get("last_run_at") or "never"
+        if job.get("enabled") is False:
+            found.append({"name": "job-silent",
+                          "detail": f"{name} ({job_id}) is disabled "
+                                    f"(enabled=false), last run {last}"})
+            continue
+        age = job.get("last_run_age")
+        if age is None:
+            found.append({"name": "job-silent",
+                          "detail": f"{name} ({job_id}) has no readable "
+                                    f"last-run stamp ({last!r})"})
+            continue
+        if limit is not None and age > limit:
+            found.append({"name": "job-silent",
+                          "detail": f"{name} ({job_id}) last ran "
+                                    f"{age / 60:.0f} min ago, status "
+                                    f"{job.get('last_status') or 'unknown'} "
+                                    f"(cadence {cadence // 60} min, "
+                                    f"limit {limit / 60:.0f} min)"})
+    problems = jobs_state.get("problems") or []
+    if problems and not jobs_state.get("jobs"):
+        found.append({"name": "job-silent",
+                      "detail": "the scheduler's job state could not be read: "
+                                + "; ".join(str(item) for item in problems)})
+    return found
+
+
 # --- the decision -----------------------------------------------------------
 
 def assess(*, now: float, receipt: dict | None, scheduler: dict,
            channel_tests: list[dict], baseline: dict, cadence_s: int,
            ticker_max_s: int = TICKER_MAX_SECONDS,
            channel_max_s: int = CHANNEL_MAX_SECONDS,
-           grace_s: int = 600) -> list[dict]:
+           grace_s: int = JOB_GRACE_SECONDS,
+           jobs_state: dict | None = None) -> list[dict]:
     """Every named failure this evidence supports, in a fixed order.
 
     No clock: `now` is an argument. No I/O. The findings are mutually exclusive
     by construction — one unreachable beta is `dead-worker` and nothing else —
     because a findings list that cannot say one thing is a list a person skims.
+    `job-silent` is the one name that may repeat: one entry per job, because each
+    stopped job is a separate cause with its own fix.
 
     A finding killed by a planted scenario in `--self-test` is the proof that it
     fires on a field, not prose.
@@ -590,15 +732,15 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
         began = epoch_of(receipt["run_at"])
         assert began is not None, "receipt_is_complete() parsed run_at"
         duration = max(0.0, (epoch_of(receipt["finished_at"]) or 0.0) - began)
-        stale_after = max(cadence_s * 1.5, cadence_s + duration + grace_s)
-        if now - began > stale_after:
+        limit = stale_after(cadence_s, duration, grace_s)
+        if now - began > limit:
             # A stale receipt is the worker's fault only when the scheduler is
             # alive to have fired it.
             if "dead-scheduler" not in found:
                 found["dead-worker"] = (
                     f"last receipt started {(now - began) / 60:.0f} min ago "
                     f"(cadence {cadence_s // 60} min, "
-                    f"limit {stale_after / 60:.0f} min)")
+                    f"limit {limit / 60:.0f} min)")
         elif declined:
             # A tick the ledger's own cadence declined: the probe read next_due,
             # wrote nothing and exited 0. There is no measurement here, only a
@@ -692,8 +834,14 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
                          "no readable baseline at "
                          f"{baseline.get('_path') or 'the baseline path'}")
 
-    return [{"name": name, "detail": found[name]}
-            for name in FINDING_ORDER if name in found]
+    result = [{"name": name, "detail": found[name]}
+              for name in FINDING_ORDER if name in found]
+    # 6. the jobs that are not the torture tick. One cause, one name: a dead
+    # scheduler has already explained every stale job stamp, so this stays quiet
+    # while `dead-scheduler` is named.
+    if jobs_state is not None and "dead-scheduler" not in found:
+        result += job_silences(jobs_state, grace_s)
+    return result
 
 
 def suspicious_health(receipt: dict, baseline: dict) -> dict[str, str]:
@@ -758,6 +906,22 @@ def alert_message(findings: list[dict], receipt: dict | None) -> str:
     lines = [f"watchdog: {len(findings)} problem(s), last receipt {stamp}"]
     lines += [f"  {item['name']}: {item['detail']}" for item in findings]
     return "\n".join(lines)
+
+
+def job_summary(jobs_state: dict) -> str:
+    """One line, per job, of the stamp the observation quoted."""
+    parts = []
+    for job in jobs_state.get("jobs") or []:
+        name = job.get("name") or job.get("key") or "a job"
+        if not job.get("present"):
+            parts.append(f"{name} absent")
+        elif job.get("enabled") is False:
+            parts.append(f"{name} paused")
+        elif job.get("last_run_age") is None:
+            parts.append(f"{name} no stamp")
+        else:
+            parts.append(f"{name} {job['last_run_age'] / 60:.0f}m")
+    return "jobs: " + ", ".join(parts) if parts else ""
 
 
 def _undelivered(state_dir: Path, message: str, code: int, detail: str,
@@ -918,6 +1082,29 @@ def _channel(now: float = T0, delivered: bool = True) -> list[dict]:
              "detail": "" if delivered else "no bot token", "last_receipt_at": ""}]
 
 
+def _jobs(*, ages: dict | None = None, absent=(), disabled=(),
+          problems=None) -> dict:
+    """The `jobs.json` reduction with every job fresh unless planted."""
+    ages = {"ah-snapshot": 300.0, "deploy": 120.0, "census": 300.0} | (ages or {})
+    records = []
+    for spec in JOB_SPECS:
+        key = spec["key"]
+        present = key not in absent
+        records.append({
+            "key": key, "name": spec["name"], "job_id": spec["job_id"],
+            "cadence_s": spec["cadence_s"], "present": present,
+            "matched_by": "id" if present else "",
+            "enabled": (key not in disabled) if present else None,
+            "last_run_at": (iso(datetime.fromtimestamp(T0 - ages[key],
+                                                       timezone.utc))
+                            if present else None),
+            "last_run_age": ages[key] if present else None,
+            "last_status": "ok" if present else None,
+        })
+    return {"source": str(JOBS_FILE), "jobs": records,
+            "problems": list(problems or [])}
+
+
 BASELINE_DOC = {
     "schema": BASELINE_SCHEMA,
     "probes_expected": 63,
@@ -1012,6 +1199,35 @@ def self_test(quiet: bool = False) -> int:
         ("suspicious-health, corpus moved", dict(
             receipt=_receipt(corpus_sha256="0" * 64), scheduler=_scheduler(),
             channel_tests=_channel()), ["suspicious-health"]),
+        ("healthy, every job stamp fresh", dict(
+            receipt=_receipt(), scheduler=_scheduler(), channel_tests=_channel(),
+            jobs_state=_jobs()), []),
+        ("job-silent, the AH snapshot tick stopped", dict(
+            receipt=_receipt(), scheduler=_scheduler(), channel_tests=_channel(),
+            jobs_state=_jobs(ages={"ah-snapshot": 7200.0})), ["job-silent"]),
+        ("job-silent, the deploy tick stopped", dict(
+            receipt=_receipt(), scheduler=_scheduler(), channel_tests=_channel(),
+            jobs_state=_jobs(ages={"deploy": 3600.0})), ["job-silent"]),
+        ("job-silent, the census stopped", dict(
+            receipt=_receipt(), scheduler=_scheduler(), channel_tests=_channel(),
+            jobs_state=_jobs(ages={"census": 7200.0})), ["job-silent"]),
+        ("job-silent, a job was deleted", dict(
+            receipt=_receipt(), scheduler=_scheduler(), channel_tests=_channel(),
+            jobs_state=_jobs(absent=("census",))), ["job-silent"]),
+        ("job-silent, a job was paused", dict(
+            receipt=_receipt(), scheduler=_scheduler(), channel_tests=_channel(),
+            jobs_state=_jobs(disabled=("deploy",))), ["job-silent"]),
+        ("job-silent, the job state is unreadable", dict(
+            receipt=_receipt(), scheduler=_scheduler(), channel_tests=_channel(),
+            jobs_state={"source": str(JOBS_FILE), "jobs": [],
+                        "problems": ["jobs.json is missing"]}),
+         ["job-silent"]),
+        ("dead-scheduler explains every stale job", dict(
+            receipt=_receipt(), scheduler=_scheduler(heartbeat_age=9000.0),
+            channel_tests=_channel(),
+            jobs_state=_jobs(ages={"ah-snapshot": 7200.0,
+                                   "deploy": 3600.0, "census": 7200.0})),
+         ["dead-scheduler"]),
     ]
     failures = 0
     for name, planted, expected in scenarios:
@@ -1067,6 +1283,41 @@ def self_test(quiet: bool = False) -> int:
             if not ok:
                 got = {key: facts.get(key) for key in expected}
                 print(f"     expected {expected}, got {got}")
+    # The job reader's own precedence, planted: the id decides, the script is the
+    # fallback for a re-created job, and a missing job is an absence rather than
+    # a quiet skip.
+    job_text = json.dumps({"jobs": [
+        {"id": "36842666d39d", "script": "wow_ah_sync.py", "enabled": True,
+         "last_run_at": "2026-12-05T22:47:00+00:00", "last_status": "ok"},
+        {"id": "recensus01", "script": "notthott_census.py", "enabled": True,
+         "last_run_at": "2026-12-05T22:49:00+00:00", "last_status": "ok"},
+    ]})
+    job_cases = [
+        ("the id decides", job_text, {
+            "ah-snapshot": {"present": True, "matched_by": "id",
+                            "last_run_age": 180.0}}),
+        ("a re-created job falls back to its script", job_text, {
+            "census": {"present": True, "matched_by": "script",
+                       "job_id": "recensus01", "last_run_age": 60.0}}),
+        ("an absent job is named, not skipped", job_text, {
+            "deploy": {"present": False, "last_run_age": None}}),
+        ("no file is a problem", None, {}),
+        ("no JSON is a problem", "{not json", {}),
+    ]
+    for name, text, expected in job_cases:
+        state = read_jobs(clock, text)
+        by_key = {row["key"]: row for row in state["jobs"]}
+        ok = all(by_key.get(key, {}).get(field) == value
+                 for key, fields in expected.items()
+                 for field, value in fields.items())
+        if text is None or text == "{not json":
+            ok = (ok and bool(state["problems"])
+                  and not state["jobs"])
+        failures += 0 if ok else 1
+        if not quiet or not ok:
+            print(f"{'PASS' if ok else 'FAIL'} jobs: {name}")
+            if not ok:
+                print(f"     expected {expected}, got {by_key}")
     # The receipt writer's two invariants, on a real file.
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "receipt-20261205T223352Z.json"
@@ -1150,7 +1401,8 @@ def self_test(quiet: bool = False) -> int:
                   f"next_due={receipt.get('next_due')!r} "
                   f"note={receipt.get('note')!r} findings={found}")
 
-    total = (len(scenarios) + len(scheduler_cases) + len(declined_cases) + 2)
+    total = (len(scenarios) + len(scheduler_cases) + len(declined_cases)
+             + len(job_cases) + 2)
     print(f"\n{total - failures}/{total} checks passed")
     return 0 if failures == 0 else 2
 
@@ -1212,6 +1464,8 @@ def build_parser() -> argparse.ArgumentParser:
         ROOT / "testing" / "fixtures" / "question-corpus" / "questions.json"))
     parser.add_argument("--receipts", default=str(DEFAULT_RECEIPTS))
     parser.add_argument("--state", default=str(DEFAULT_STATE))
+    parser.add_argument("--jobs-file", default=str(JOBS_FILE),
+                        help="the scheduler's job bookkeeping (jobs.json)")
     parser.add_argument("--baseline", default=str(BASELINE))
     parser.add_argument("--cadence-seconds", type=int, default=3600)
     parser.add_argument("--ticker-max-seconds", type=int, default=TICKER_MAX_SECONDS)
@@ -1245,6 +1499,7 @@ def main(argv: list[str] | None = None) -> int:
     state_dir = Path(args.state)
     receipt = newest_receipt(receipts_dir)
     scheduler = gather_scheduler(now)
+    jobs_state = read_jobs(now, slurp(Path(args.jobs_file)), args.jobs_file)
     tests = read_channel_tests(state_dir)
     baseline = read_json(Path(args.baseline)) or {}
     if isinstance(baseline, dict):
@@ -1268,7 +1523,8 @@ def main(argv: list[str] | None = None) -> int:
                       channel_tests=tests, baseline=baseline,
                       cadence_s=args.cadence_seconds,
                       ticker_max_s=args.ticker_max_seconds,
-                      channel_max_s=args.channel_max_seconds)
+                      channel_max_s=args.channel_max_seconds,
+                      jobs_state=jobs_state)
 
     delivered = None
     if findings and not args.dry_run:
@@ -1300,6 +1556,7 @@ def main(argv: list[str] | None = None) -> int:
         },
         "receipt": receipt,
         "scheduler": scheduler,
+        "jobs": jobs_state,
         "channel_tests": tests[-3:],
         "findings": findings,
         "delivered": delivered,
@@ -1314,6 +1571,9 @@ def main(argv: list[str] | None = None) -> int:
               f"(heartbeat {scheduler.get('heartbeat_age')}s)")
         for item in findings:
             print(f"  {item['name']}: {item['detail']}")
+        summary = job_summary(jobs_state)
+        if summary:
+            print(f"  {summary}")
         if delivered and delivered["exit_code"] != 0:
             print(f"  delivery failed: {delivered['detail']}")
     if args.strict and findings:
