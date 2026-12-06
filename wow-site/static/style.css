@@ -753,273 +753,40 @@ form.search { position: relative; }
   white-space: nowrap;
 }
 
-/* The loop's record (/pulse).
 
-   Scoped to `.pulse` and `.pulse__*` only, like the timeline block above: the
-   theme's own class names are not touched. The page is an instrument, so the
-   sheet stays quiet — one small type size, hairline rules, tints instead of
-   fills. Colour is redundant by design: every cell also carries a glyph and
-   every row its count, and the two tints below sit far apart in lightness so a
-   reader who cannot separate the hues still sees which rows answered. Nothing
-   here animates, gradients, or leaves the page in three dimensions. */
-
-.pulse {
-  margin: 0 0 28px;
-}
-
-.pulse__stamp,
-.pulse__receipt {
-  margin: 0 0 2px;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.pulse__stamp-key {
-  color: var(--ink);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  font-size: 10px;
-}
-
-.pulse__stamp code {
-  font-size: 11px;
-}
-
-.pulse__receipt {
-  margin-bottom: 14px;
-}
-
-.pulse__title {
-  margin: 18px 0 4px;
-  padding-bottom: 2px;
-  font-size: 13px;
-  color: var(--ink);
-  border-bottom: 1px solid var(--rule);
-}
-
-.pulse__lede {
-  margin: 0 0 8px;
-  max-width: 84ch;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.pulse__legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 0 0 10px;
-  padding: 0;
-  list-style: none;
-  font-size: 11px;
-}
-
-.pulse__legend-run {
-  flex-basis: 100%;
-  color: var(--muted);
-}
-
-.pulse__mark {
-  display: inline-block;
-  width: 1.1em;
+/* The item's own model, beside the card it belongs to. Floated rather than
+   gridded: the card below is a single column, so a float keeps the two side by
+   side without wrapping the page in a layout container. The width and height
+   attributes on the image reserve its box, so nothing on the page moves when
+   the bytes arrive; a phone drops the float and stacks it. */
+.model-render {
+  float: right;
+  width: 256px;
+  margin: 0 0 var(--nt-space-6) var(--nt-space-9);
   text-align: center;
 }
 
-.pulse__mark--answered { color: var(--good); }
-.pulse__mark--refused { color: var(--muted); }
-.pulse__mark--searched { color: var(--gold); }
-.pulse__mark--crashed { color: var(--bad); }
-.pulse__mark--missing { color: var(--hair); }
-
-.pulse__scroll {
-  overflow-x: auto;
-  margin: 0 0 6px;
-}
-
-.pulse__grid {
+.model-render img {
+  display: block;
   width: 100%;
-  border-collapse: collapse;
-  font-size: 11px;
-}
-
-.pulse__grid th,
-.pulse__grid td {
-  padding: 1px 4px;
-  border-bottom: 1px solid var(--hair);
-  vertical-align: middle;
-}
-
-.pulse__grid caption {
-  text-align: left;
-  font-size: 11px;
-  color: var(--muted);
-  padding-bottom: 4px;
-}
-
-.pulse__grid thead th {
-  font-size: 10px;
-  color: var(--muted);
-  font-weight: normal;
-  text-align: left;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--rule);
-}
-
-.pulse__q {
-  min-width: 34ch;
-  max-width: 64ch;
-  text-align: left;
-  font-weight: normal;
-}
-
-.pulse__id {
-  color: var(--muted);
-  font-size: 10px;
-}
-
-.pulse__count {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.pulse__cell {
-  text-align: center;
-  width: 18px;
-}
-
-.pulse__cell--answered { background: rgba(47, 107, 47, 0.14); }
-.pulse__cell--searched { background: rgba(138, 90, 43, 0.10); }
-.pulse__cell--crashed { background: rgba(160, 48, 48, 0.16); }
-.pulse__cell--refused { background: var(--paper); }
-.pulse__cell--missing { background: var(--band); }
-
-.pulse__group th {
-  text-align: left;
-  font-size: 10px;
-  color: var(--ink);
-  background: var(--band);
-  border-bottom: 1px solid var(--rule);
-  padding-top: 5px;
-}
-
-.pulse__row--noanswer .pulse__q {
-  color: var(--muted);
-}
-
-.pulse__grid tfoot th,
-.pulse__grid tfoot td {
-  border-top: 1px solid var(--rule);
-  border-bottom: 0;
-  padding-top: 3px;
-  color: var(--ink);
-  font-weight: normal;
-}
-
-.pulse__honesty,
-.pulse__blind {
-  margin: 6px 0 0;
-  font-size: 12px;
-  color: var(--ink);
-}
-
-.pulse__honesty {
-  border-top: 1px solid var(--rule);
-  padding-top: 5px;
-}
-
-.pulse__blind {
-  font-style: italic;
-}
-
-.pulse__labour {
-  border-collapse: collapse;
-  font-size: 11px;
-  width: 100%;
-}
-
-.pulse__labour caption {
-  text-align: left;
-  font-size: 11px;
-  color: var(--muted);
-  padding-bottom: 4px;
-}
-
-.pulse__labour th,
-.pulse__labour td {
-  padding: 3px 4px;
-  border-bottom: 1px solid var(--hair);
-  vertical-align: middle;
-  text-align: left;
-}
-
-.pulse__labour thead th {
-  font-size: 10px;
-  color: var(--muted);
-  font-weight: normal;
-  border-bottom: 1px solid var(--rule);
-  white-space: nowrap;
-}
-
-.pulse__key {
-  font-weight: normal;
-  overflow-wrap: anywhere;
-}
-
-.pulse__track {
-  white-space: nowrap;
-}
-
-.pulse__tick {
-  display: inline-block;
-  width: 6px;
-  height: 10px;
-  margin-right: 1px;
-  background: var(--hair);
-  vertical-align: middle;
-}
-
-.pulse__tick--on {
-  background: var(--bad);
-}
-
-.pulse__track-text {
-  margin-left: 8px;
-  font-size: 10px;
-  color: var(--muted);
-}
-
-.pulse__segments {
-  white-space: nowrap;
-}
-
-.pulse__seg {
-  display: inline-block;
-  margin-right: 2px;
-  padding: 0 4px;
-  font-size: 10px;
+  height: auto;
+  background: var(--panel);
   border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+
+.model-render figcaption {
+  margin-top: var(--nt-space-3);
+  font-size: var(--nt-type-small);
+  line-height: var(--nt-leading);
   color: var(--muted);
 }
 
-.pulse__seg--filled {
-  background: var(--band);
-  border-color: var(--ink);
-  color: var(--ink);
-}
-
-.pulse__seg--empty {
-  border-style: dashed;
-}
-
-.pulse__state {
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.pulse__note {
-  margin: 4px 0 0;
-  max-width: 84ch;
-  font-size: 11px;
-  color: var(--muted);
+@media (max-width: 560px) {
+  .model-render {
+    float: none;
+    width: auto;
+    max-width: 256px;
+    margin: 0 auto var(--nt-space-6);
+  }
 }

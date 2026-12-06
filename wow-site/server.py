@@ -41,6 +41,7 @@ import icons
 import leveling
 import lua
 import miss
+import model_renders
 import possession
 import quest
 import renders
@@ -121,6 +122,8 @@ STALE_DETAIL = re.compile(
 # One icon per request, named by the client's own file data id. No listing, no
 # archive: the cache is display material, not a distribution channel.
 ICON_PATH = re.compile(r"^(\d{1,10})\.png$")
+# A model render is one display id and the WebP suffix, nothing else.
+MODEL_RENDER_PATH = re.compile(r"^(\d{1,10})\.webp$")
 
 STATIC_TYPES = {
     "style.css": "text/css; charset=utf-8",
@@ -829,6 +832,12 @@ def item_response(item_id, read_db, kb_db):
         document["client"] = clientdata.facts(item_id)
         document["models"] = _same_model_document(kb_conn, item_id,
                                                   document["client"])
+        # The cached model render for the display id the client names, or the
+        # named absence that says which half of the answer is missing. Read from
+        # the cache only; nothing renders at request time.
+        models = document["models"] or {}
+        document["render"] = model_renders.answer(models.get("display_id"),
+                                                  models.get("status") or "")
         return _html(HTTPStatus.OK,
                      _render_page("item-page", document,
                                   comment_block=comments.for_item(document)))
@@ -1241,6 +1250,28 @@ def about_portrait_response():
                       f"no cached armory render for {slug or 'the about page'}\n")
     return Response(HTTPStatus.OK, "image/png", data,
                     {"Cache-Control": "public, max-age=300"})
+
+
+def model_render_response(name):
+    """One cached model render, keyed by display id.
+
+    The route is `/render/<display-id>.webp` and reads the cache only. The page
+    asks `model_renders.answer()` before it points here, so a cold cache draws
+    the named absence and never requests a missing file. The bytes are not
+    immutable the way client art is: a renderer bump re-draws them, so the
+    browser revalidates on the same five-minute rule the avatar cache uses.
+    """
+    match = MODEL_RENDER_PATH.match(name)
+    display_id = int(match.group(1)) if match else 0
+    if display_id <= 0:
+        return _plain(HTTPStatus.NOT_FOUND, "not found\n")
+    data = model_renders.webp(display_id)
+    if data is None:
+        return _plain(HTTPStatus.NOT_FOUND,
+                      f"no cached model render for display {display_id}\n")
+    return Response(HTTPStatus.OK, "image/webp", data,
+                    {"Cache-Control": "public, max-age=300",
+                     "X-Render-Status": "served"})
 
 
 def avatar_response(name):
@@ -1810,6 +1841,11 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         # The client's item art by file data id. One id per request; the page
         # links to it, nothing enumerates the cache.
         return icon_response(path[len("/icon/"):])
+    if path.startswith("/render/"):
+        # The item's own model, drawn from the client by `lab/models/backfill.py`
+        # and cached. Same display-only rule as icons and avatars: gitignored,
+        # never committed, a missing file is a 404 the page never links to.
+        return model_render_response(path[len("/render/"):])
     if path.startswith("/avatar/"):
         # The Archive cast's cached renders. Same display-only rule as icons:
         # Blizzard art lives in a gitignored cache and is never committed.

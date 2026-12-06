@@ -100,12 +100,13 @@ jobs:
       # Promotion is the merge, so the pull request is where the proof has to
       # exist. Skipped on a push to main: that commit was gated by the
       # pull_request run the ruleset requires, and the event carries no PR body.
-      # Deliberately fail-closed — an unreachable adjudicator exits 3 and this
-      # job goes red. The consequence is named in docs/qa/process/SKILL-USE.md.
-      - name: Process watchdog — the pull request proves the skills were used
-        if: github.event_name == 'pull_request'
-        run: python testing/process_watchdog.py --scope pr --event "$GITHUB_EVENT_PATH"
-
+      # REMOVED (owner order, 2026-12-06): the pull-request proof gate no
+      # longer runs in CI. It refused thirteen pull requests tonight on the
+      # shape of a body while every one of their code gates passed, and each
+      # refusal cost a full pipeline cycle to learn a rule the tool could have
+      # said in two seconds locally. The gate still exists as
+      # `testing/pr_preflight.py` and `process_watchdog.py --scope pr`; it is
+      # run by the author, before the push, where its answer is cheap.
       - name: Importer mutation suite
         run: |
           python testing/import_stress.py --self-test

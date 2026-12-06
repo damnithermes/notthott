@@ -4,8 +4,9 @@ Short answer: yes, from the client install this host already has, using the
 rasteriser the avatar pipeline already ships. Two subjects, rendered twice each,
 byte-identical, 1.8 s for the pair.
 
-This is a spike. It renders two things, measures what that cost, and stops. It
-does not build a pipeline, and it does not ship anything.
+This started as a spike. It renders two things, measures what that cost, and
+stops. `lab/models/backfill.py` is the batch that grew out of it: every item
+display id the client can draw, once, with provenance on every row.
 
 ```
 python3 lab/models/spike.py        # exit 0: every subject rendered twice to the same bytes
@@ -29,6 +30,42 @@ the candle on the head is a kobold's.
 
 The two renders side by side are what the acceptance criteria ask for: an item
 page's subject (the repo's own example page) and a common creature.
+
+## Sources
+
+Every id in a render row comes from this chain, in the order a display id travels
+it. `wow-sync/router/recipes/model-geometry.md` § *A non-character model: which
+file, which skin, which texture* is the authority for the layout, the byte
+offsets and the wowdev citations; this table names the hop and the column, and
+nothing here restates the format.
+
+| hop | table.column | carries |
+|---|---|---|
+| item → display | `items.id` → `models.item_id`, `models.display_id` (`client_items.sqlite3`) | the item's display id |
+| display → entry | `ItemDisplayInfo.ID` | the appearance row |
+| display → model resource | `ItemDisplayInfo.ModelResourcesID_0` | the M2 resource, or `0` for armour (a texture swap on the body) |
+| resource → file | `ModelFileData.ModelResourcesID` → `ModelFileData.FileDataID` | the `.m2` file data id, as a candidate set |
+| display → texture | `ItemDisplayInfo.ModelMaterialResourcesID_0` → `TextureFileData.MaterialResourcesID` → `TextureFileData.FileDataID` | the BLP that fills the empty TXID slot |
+| creature display → model | `CreatureDisplayInfo.ID` → `CreatureDisplayInfo.ModelID` → `CreatureModelData.ID` → `CreatureModelData.FileDataID` | the creature `.m2` |
+| creature display → texture | `CreatureDisplayInfo.TextureVariationFileDataID_0` | the creature's TXID-0 texture |
+
+`backfill.py --check-sources` holds this section to the code in both directions.
+A column in `COLUMNS` that the recipe does not name is `sources-undocumented`; a
+slot column in the source (`ModelMaterialResourcesID_1`) that `COLUMNS` does not
+declare is `sources-unlisted`. Adding a hop is a recipe change first.
+
+The chunk names `SFID` and `TXID` are wowdev's, not ours: the recipe's § *The two
+M2 chunks that name other files* gives their byte layout, the reason the scan
+starts from the file's last occurrence (a forward search finds a filename string
+in the MD21 block first), and the rule that a missing `SFID` is a named gap
+rather than a guessed `${basename}0.skin`. A worker changing `sfid_and_txids()`
+edits that section.
+
+Only `client_items.sqlite3` ships with the export: it carries the `items`,
+`models` and `icon` joins and the build stamp. `ItemDisplayInfo`,
+`ModelFileData`, `TextureFileData`, `CreatureDisplayInfo` and
+`CreatureModelData` come from `forge gamedata export --table <name>` into
+`lab/models/cache/tables/`, which is gitignored like every other client byte.
 
 ## Determinism
 
@@ -135,6 +172,49 @@ The engine's reason set is `not_recorded | not_computed | no_data |
 not_applicable`; "the build has no model for this display id" is `not_recorded`
 (a row absent, or the column present and zero), which is what the item cell
 already says for a fact the client does not carry.
+
+## The item backfill, measured
+
+One process, `--jobs 12`, into `wow-site/static/render/`, 2026-12-05. The
+manifest's `minutes` covers the run from its first display id to the manifest
+write; the M2/SKIN/BLP extraction was already warm, so that part is not in it.
+
+| | n |
+|---|---|
+| display ids walked (distinct `models.display_id`) | 8,582 |
+| rendered | 2,772 |
+| absent — `no-model` (`ModelResourcesID_0 = 0`: armour, a texture swap) | 4,836 |
+| absent — `blank` (model resolved, drew nothing at 512 px) | 590 |
+| absent — `no-texture` (material has no BLP this build carries) | 353 |
+| absent — `no-file` (file data id names nothing on disk or on wago) | 30 |
+| absent — `no-row` (display id missing from `ItemDisplayInfo`) | 1 |
+| bytes | 72.0 MB (25.4 KB per render) |
+| distinct M2 file data ids among the renders | 720 |
+| median draw | 290 ms |
+
+So the item half of the site is 2,772 pictures and 5,810 named absences, and the
+absence sentence says which of those two facts it is: `no-model` quotes the
+build's own `ModelResourcesID_0 = 0`, `blank` says the model drew nothing rather
+than pretending the build has no model, `no-texture` and `no-file` name the file
+data id that was missing, and `no-row` says the display id has no row at all.
+
+Two things this run taught:
+
+- **`blank` is not a hole in the data, and it is the class worth a card.** 590
+  display ids resolve to an M2 and textures and rasterise to a fully transparent
+  frame (`2707`, `3550`, `3727` are three). That is 16% of the 3,746 ids that
+  carry a model, so it is the difference between "has a model" and "has a
+  picture". Diagnosing them per model (geosets, scale, material chains) is a
+  card of its own; this one counts them and names them.
+- **Run one backfill at a time.** The raw cache's per-file lock is per process.
+  A predecessor's orphan and this session's run overlapped and each renamed the
+  other's half-written extraction: 2,008 renders / 9.0 min and 1,506 / 12.24 min
+  from those runs, against 2,772 / 3.6 min from a single clean process. Every
+  number above is from the clean run.
+
+**Creatures were not run.** 14,210 display ids over 1,019 models, about 77
+minutes and 770 MB at 256 px by the spike's measurement. That is an owner
+decision with a hosting bill attached, not a default this card takes.
 
 ## What a backfill actually costs
 

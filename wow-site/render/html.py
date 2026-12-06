@@ -176,6 +176,25 @@ def _search(block, out):
     out.append("</form>")
 
 
+def _figure(block, out):
+    """One drawn model beside the facts it belongs to.
+
+    `width`/`height` are the intrinsic size, so the space is reserved before the
+    bytes arrive and the fact table does not jump. The caption is the
+    attribution the `client` origin class requires: the build the art was drawn
+    from and the page that names its terms. A figure with no caption is still
+    drawn — the element is the render, not the credit.
+    """
+    out.append('<figure class="model-render">')
+    out.append(f'<img src="{_esc(block.get("src"))}" alt="{_esc(block.get("alt"))}" '
+               f'width="{int(block.get("width") or 256)}" '
+               f'height="{int(block.get("height") or 256)}" '
+               'loading="lazy" decoding="async">')
+    if block.get("caption"):
+        out.append(f'<figcaption>{_esc(block["caption"])}</figcaption>')
+    out.append("</figure>")
+
+
 def _notice(block, out):
     """A plain line, or a line that is a link to the page that answers it.
 
@@ -1131,6 +1150,7 @@ RENDERERS = {
     "notice": _notice,
     "prose": _prose,
     "steps": _steps,
+    "figure": _figure,
     "section": _section,
     "credits": _credits,
     "guide": _guide,

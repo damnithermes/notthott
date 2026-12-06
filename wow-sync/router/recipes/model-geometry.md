@@ -105,6 +105,76 @@ choices renders a mouth without a mandible. Undead bones and the mandible itself
 belong to group `19xx` per the table above. If an undead renders jawless, look
 there before touching the jaw option.
 
+## A non-character model: which file, which skin, which texture
+
+A character arrives with a `ChrModel` row naming its `.m2`. An item or a
+creature does not: the display entry names a **model resource**, and a second
+table turns that resource into file data ids. Every hop below is a column in
+this build's own tables; `lab/models/backfill.py --check-sources` refuses a
+column this section does not name, so a new hop is a change here first.
+
+```
+item        items.id                -> models.item_id -> models.display_id     (client_items.sqlite3)
+            display_id              -> ItemDisplayInfo.ID
+            ItemDisplayInfo.ModelResourcesID_0
+                                    -> ModelFileData.ModelResourcesID -> ModelFileData.FileDataID   (the .m2)
+            ItemDisplayInfo.ModelMaterialResourcesID_0
+                                    -> TextureFileData.MaterialResourcesID -> TextureFileData.FileDataID
+
+creature    display_id              -> CreatureDisplayInfo.ID
+            CreatureDisplayInfo.ModelID
+                                    -> CreatureModelData.ID -> CreatureModelData.FileDataID         (the .m2)
+            CreatureDisplayInfo.TextureVariationFileDataID_0
+                                    -> that file's own id, fed to the .m2's empty TXID slot
+```
+
+Three things this chain does that the character path does not:
+
+- **`ModelResourcesID_0 = 0` is the armour case, not a bug.** Armour in this era
+  is a texture page composited onto the body model (see *Adding gear* above), so
+  a chest piece has no `.m2` of its own. Of the 8,582 item display ids the `models`
+  table names, 3,745 carry a model; the other 4,837 are that case.
+- **A model resource names a set of files, not one file.** `ModelFileData` holds
+  121,133 rows over 73,742 resources and 2,756 resources own several candidates
+  (up to 39). Take the candidate whose own first four bytes are `MD20`/`MD21`;
+  never the first or the last row, which is how a render silently draws the wrong
+  object.
+- **A material names a set of textures, not one.** `TextureFileData` holds
+  several rows for 2,641 of the item materials (up to four each). Read the whole
+  set in file-data-id order and record every candidate; the empty TXID slot takes
+  the first, and the row's provenance names the rest.
+
+### The two M2 chunks that name other files
+
+The `.m2` is a 4-byte magic (`MD20`, or `MD21` for modern files) followed by
+chunks of `id[4] + size[4] + data[size]`. Two chunks matter here, and both are
+wowdev's names, not ours:
+
+- **`SFID`** — `uint32_t skinFileDataIDs[header.nViews]` plus the LOD skins
+  (wowdev.wiki M2 §SFID). `SFID[0]` is the view-0 skin, and view 0 is what we
+  render, so the scan takes the first `uint32` after the 8-byte header. Before
+  Legion the skin was found by filename (`${basename}${view}.skin`); this build
+  is 1.60.1.71139, so the chunk is present and the filename rule does not apply.
+- **`TXID`** — an array of `{ uint32 fileDataID }`, one per texture slot, that
+  replaces in-file texture filenames (wowdev.wiki M2 §TXID). A slot whose value
+  is `0` is filled at load time by the display entry — that is what
+  `ModelMaterialResourcesID_0` / `TextureVariationFileDataID_0` above are for.
+
+> `?snex`-style tail search warning: these chunks sit at the *end* of the file
+> (after the MD21 sub-chunk block), so a search from the front finds a string in
+> an embedded filename first. Search from the last occurrence, as
+> `sfid_and_txids()` does, and treat a missing `SFID` as a named gap rather than
+> falling back to a guessed filename.
+
+### Reading the tables
+
+`client_items.sqlite3` beside the export carries only the display join
+(`items`, `models`, `icon`) and the meta build; it does **not** carry
+`ItemDisplayInfo` or `ModelFileData`. Those come from
+`forge gamedata export --table <name>` into the same build directory, and a
+worker who needs one more table exports it there rather than reading the CASC at
+render time.
+
 ## How a customization choice becomes geometry and pixels
 
 ```

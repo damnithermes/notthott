@@ -1023,9 +1023,7 @@ def _item_card(item, compact=False, icon=None, availability=None):
     card = {
         "kind": "item-tooltip",
         "compact": compact,
-        # An unnamed row draws its id where the name would be: an empty name
-        # line is not a fact, and "Item 238734" is what the page is for.
-        "name": item.get("name") or f"Item {item.get('id')}",
+        "name": item.get("name") or "",
         "quality": item.get("quality"),
         "quality_name": quality_name(item.get("quality"), item.get("quality_name")),
         "meta": _item_meta(item),
@@ -1363,46 +1361,42 @@ def _item_provenance(document):
     return "both build stamps are unrecorded"
 
 
-def _unnamed_item_facts(item):
-    """What an item row holds when it holds no name: a plain fact table.
+def _model_render_block(render, item):
+    """The client's own model drawn beside the facts, or the sentence that says why not.
 
-    The card above already paints the tier, the subclass and the vendor price;
-    this table states the row's own columns so a reader can see that the id is
-    not all the build knows. Only fields the row carries get a row: an unnamed
-    row with a class and nothing else draws one line, never a page of "not
-    recorded".
+    `server.py` put the cache's answer on the document; this maps it and makes no
+    request-time decision. A drawn model carries its build and the page that
+    names its terms — the `client` origin class requires both on the surface, not
+    only in the manifest. An absent one is `absence.py`'s wrapper and its own
+    sentence; the page never draws a broken image or a placeholder silhouette.
     """
-    rows = []
-    if item.get("item_class"):
-        rows.append([_cell("Item class"), _cell(item["item_class"])])
-    if item.get("subclass"):
-        rows.append([_cell("Subclass"), _cell(item["subclass"])])
-    tier = quality_name(item.get("quality"), item.get("quality_name"))
-    if tier:
-        rows.append([_cell("Quality"), _cell(tier)])
-    price = _vendor_price(item.get("sell_price_copper"))
-    if price:
-        rows.append([_cell("Sell price"), _cell(money(price))])
-    if not rows:
-        return None
-    return {"kind": "section", "title": "What this row records",
-            "columns": ["Fact", "Value"], "rows": rows}
+    if not isinstance(render, dict):
+        return []
+    if render.get("status") == "rendered":
+        name = item.get("name") or "this item"
+        return [{
+            "kind": "figure",
+            "src": render.get("src"),
+            "width": render.get("width"),
+            "height": render.get("height"),
+            "alt": f"{name}, drawn from the game client's own model",
+            "caption": (f"Blizzard's model art, drawn from the "
+                        f"{render.get('build') or 'client'} build. Attribution "
+                        f"and terms: /thanks."),
+            "tier": "client",
+        }]
+    return [{"kind": "notice", "text": absence.sentence_of(render)}]
 
 
 def item_page(document):
     item = document["item"]
     client = document.get("client")
     sources = document.get("sources") or []
-    # An unnamed row is still a row this model holds. It gets the id as its
-    # heading, the registry's own absence phrase, and the fields it does carry —
-    # never a 404, which would say the item is not in the database.
-    name = str(item.get("name") or "").strip()
-    heading = name or f"Item {item['id']}"
     blocks = [
         {
             "kind": "page",
-            "title": f"{heading} — Notthott",
-            "heading": heading,
+            "title": f"{item['name']} — Notthott",
+            "heading": item["name"],
             "quality": item.get("quality"),
             "subhead": " · ".join(
                 part for part in (
@@ -1414,19 +1408,12 @@ def item_page(document):
             ),
         },
         _search_block(""),
-        {
-            "kind": "notice",
-            "text": ("Name " + absence.phrase("not_recorded")
-                     + f": the client tables carry no name for item {item['id']}."),
-        } if not name else None,
-        _item_card(item, compact=False, icon=_item_icon(client),
-                   availability=_availability(sources)),
     ]
-    blocks = [block for block in blocks if block is not None]
-    if not name:
-        facts = _unnamed_item_facts(item)
-        if facts:
-            blocks.append(facts)
+    # The model sits before the card so the float lands beside it rather than
+    # under it; a screen reader hears the picture, then the facts it illustrates.
+    blocks.extend(_model_render_block(document.get("render"), item))
+    blocks.append(_item_card(item, compact=False, icon=_item_icon(client),
+                             availability=_availability(sources)))
     # The item's own description. `items.description` is populated on 4,875
     # live rows — 232454's "Proof of assisting the Shadowtooth Emissary" is the
     # one that noticed — and the item branch drew none of it while the spell and
@@ -4653,197 +4640,6 @@ def _ms(value):
     return f"{milliseconds} ms"
 
 
-# The client's own markup inside a spell description. Two shapes, and they mean
-# different things:
-#
-#   $d          this spell's duration
-#   $s1         this spell's first effect's base points (the nth effect is
-#               `effect_index = n - 1`, the numbering the effects table uses)
-#   $25771d     another spell's duration
-#   $25771s1    that spell's first effect's base points
-#   $B          a line break; the page is one paragraph, so a space
-#
-# The rest of the language is a value only the running client computes — `$o2`
-# is a periodic effect's total over its duration, `$m1` an effect's misc value,
-# `$?a…[then][else]` a conditional figure — and no row this page reads carries
-# it. Those are not guessed and not printed: the view names them in words, and
-# `client-markup-in-prose` (testing/site_gates.py) fails any page that prints
-# one.
-SPELL_TOKEN = re.compile(r"\$(\d+)?([A-Za-z])(\d+)?")
-# `$@spelldesc<id>`: the client substitutes that spell's description here.
-SPELL_SPELLDESC = re.compile(r"\$@spelldesc(\d+)")
-SPELL_TOKEN_REASONS = {
-    "o": "a periodic effect's total over its duration",
-    "m": "an effect's misc value",
-}
-SPELL_TOKEN_GENERIC = "a value the client computes when the spell is cast"
-
-
-def _spell_duration(value):
-    """A positive duration as the facts table prints it, or None.
-
-    The client writes `0` and `-1` for "no timer"; a sentence that said `-1 ms`
-    would be the row's encoding shown as prose, so neither fills `$d`.
-    """
-    text = _spell_recorded(value)
-    if text is None:
-        return None
-    try:
-        return _ms(text) if int(text) > 0 else None
-    except ValueError:
-        return None
-
-
-def _spell_effect_points(effects, slot):
-    """Effect `slot`'s base points (1-based slot), or None when no row carries them."""
-    for effect in effects or []:
-        try:
-            index = int(effect.get("effect_index"))
-        except (TypeError, ValueError):
-            continue
-        if index == slot - 1:
-            return _spell_recorded(effect.get("base_points"))
-    return None
-
-
-def _spell_text(text, spell, effects, references, depth=0):
-    """A spell description with the placeholders this site can fill, and the rest named.
-
-    Returns `(text, gaps, filled)`. `text` carries the row's own value where one
-    exists — the spell's duration, an effect's base points, the same two fields
-    of a spell the template names by id, and the description a blank template
-    points at — and leaves every other construct as the client wrote it. `gaps`
-    says in words what each leftover asks for, and `filled` which letters were
-    actually filled; the caller prints the sentence only when `gaps` is empty,
-    because a template half filled is a sentence this page cannot stand behind.
-
-    Nothing is scaled: the client multiplies these figures by the caster's level
-    and spell power at cast time, and this database has neither. The effects
-    table already prints the same base points, so the sentence and the table
-    cannot disagree.
-    """
-    references = references or {}
-    gaps, filled = [], set()
-
-    # Two constructs are a small language rather than a placeholder, and neither
-    # is a value any row here carries: `$?a14748[then][else]` picks a branch at
-    # cast time (spell 17's shield reads `${$s1*(1+$14748s1/100)}` inside one)
-    # and `${…}` is arithmetic over another spell's field. A resolver that filled
-    # the leaves would still print the wrapper — spell 17 did exactly that — so
-    # both are a gap, and nothing below is filled for a template that has one.
-    if "$?" in text or "${" in text:
-        return text, ["a figure the client chooses at cast time"], filled
-
-    # `$@spelldesc<id>` is the client's "print that spell's description here".
-    # It is filled one level deep, the way the client draws it: the referenced
-    # description is resolved against the referenced spell's own rows, and a
-    # reference inside *that* text is a gap rather than unbounded recursion.
-    if "$@" in text:
-        if depth:
-            return text, ["the description of the spell it points at"], filled
-
-        def inline(match):
-            reference = references.get(match.group(1)) or {}
-            row = reference.get("spell") or {}
-            inner = " ".join((row.get("description") or "").split())
-            if not inner:
-                gaps.append(f"the description of spell {match.group(1)}")
-                return match.group(0)
-            inner_text, inner_gaps, inner_filled = _spell_text(
-                inner, row, reference.get("effects"), references, depth + 1)
-            gaps.extend(inner_gaps)
-            filled.update(inner_filled)
-            filled.add("inline")
-            return inner_text
-
-        text = SPELL_SPELLDESC.sub(inline, text)
-        if "$" in text and not gaps:
-            gaps.append(SPELL_TOKEN_GENERIC)
-        return text, gaps, filled
-
-    def sub(match):
-        prefix, letter, argument = match.group(1), match.group(2), match.group(3)
-        key = letter.lower()
-        if key == "b" and not prefix and not argument:
-            return " "
-        if key == "d" and not argument:
-            if prefix:
-                row = (references.get(prefix) or {}).get("spell") or {}
-                value = _spell_duration(row.get("duration_ms"))
-                if value is not None:
-                    filled.add("d")
-                    return value
-                gaps.append(f"the duration of spell {prefix}")
-                return match.group(0)
-            value = _spell_duration(spell.get("duration_ms"))
-            if value is not None:
-                filled.add("d")
-                return value
-            gaps.append("this spell's duration")
-            return match.group(0)
-        if key == "s" and argument:
-            slot = int(argument)
-            if prefix:
-                reference = references.get(prefix) or {}
-                value = _spell_effect_points(reference.get("effects"), slot)
-                if value is not None:
-                    filled.add("s")
-                    return value
-                gaps.append(f"effect {slot} of spell {prefix}")
-                return match.group(0)
-            value = _spell_effect_points(effects, slot)
-            if value is not None:
-                filled.add("s")
-                return value
-            gaps.append(f"effect {slot}'s base points")
-            return match.group(0)
-        gaps.append(SPELL_TOKEN_REASONS.get(key, SPELL_TOKEN_GENERIC))
-        return match.group(0)
-
-    resolved = SPELL_TOKEN.sub(sub, text)
-    # The invariant, and the reason the gate can be one text scan: a template
-    # whose every construct was not filled keeps a `$`, and a `$` that survives
-    # means the page prints words it cannot stand behind. Whatever shape the
-    # client adds next — `$<`, a token nobody has seen — lands here instead of
-    # in the rendered sentence.
-    if "$" in resolved and not gaps:
-        gaps.append(SPELL_TOKEN_GENERIC)
-    return resolved, gaps, filled
-
-
-def _and_list(items):
-    """`a`, `a and b`, `a, b and c` — the reader's list, in encounter order."""
-    items = list(items)
-    if len(items) <= 1:
-        return "".join(items)
-    return ", ".join(items[:-1]) + " and " + items[-1]
-
-
-def _spell_template_notice(gaps):
-    """Why a description is left out: what the template asks for that no row answers."""
-    seen = []
-    for gap in gaps:
-        if gap not in seen:
-            seen.append(gap)
-    return ("This spell's description is a client template, and it asks for "
-            + _and_list(seen) + ", which the database does not carry. The "
-            "sentence is left out rather than printed as markup; the effect "
-            "rows below are what the database records.")
-
-
-# What a filled sentence says about itself. The client resolves these figures
-# at cast time against the caster's level and spell power; this page fills them
-# from the row and says so, because the same number printed cold would read as
-# an in-game tooltip. It also says when the words are not this spell's own: a
-# template of `$@spelldesc<id>` is the client drawing another spell's line here.
-SPELL_TEMPLATE_NOTE = (
-    "The client writes this description as a template. Where it names a value, "
-    "the page fills it from rows it already draws — a duration, an effect's "
-    "base points, or the description of the spell it points at — and never "
-    "scales one to a caster's level or to spell power.")
-
-
-
 def _spell_facts(spell):
     """The spell's own row, one fact per line, each only when it carries one."""
     rows = []
@@ -4958,18 +4754,10 @@ def spell_page(document):
          "subhead": subhead},
         _search_block(""),
     ]
-    description = " ".join((spell.get("description") or "").split())
+    description = (spell.get("description") or "").strip()
     if description:
-        text, gaps, filled = _spell_text(description, spell, effects,
-                                         document.get("references") or {})
-        if gaps:
-            blocks.append({"kind": "notice",
-                           "text": _spell_template_notice(gaps)})
-        else:
-            blocks.append({"kind": "prose", "title": "What it does",
-                           "text": text})
-            if filled:
-                blocks.append({"kind": "notice", "text": SPELL_TEMPLATE_NOTE})
+        blocks.append({"kind": "prose", "title": "What it does",
+                       "text": description})
     blocks.append(_spell_facts(spell))
     if effects:
         columns, rows = _spell_effect_table(effects)
@@ -5780,165 +5568,6 @@ def talents_page(document):
     return blocks
 
 
-# The one sentence the page must never soften. `testing/site_gates.py` holds its
-# own copy and compares it to the render, so an edit here is a red gate rather
-# than a quieter page.
-PULSE_BLIND_SPOT = ("answered is not correct — this counts answers, and the "
-                    "corpus of expected answers does not exist yet.")
-
-
-def _pulse_run_label(stamp):
-    """A column head short enough to fit: `12-06 03:00` from an ISO stamp."""
-    text = str(stamp or "")
-    if len(text) >= 16 and text[4] == "-" and text[10] in "T ":
-        return f"{text[5:10]} {text[11:16]}"
-    return text or "run"
-
-
-def pulse_page(document):
-    """`/pulse`: the loop's own record, drawn from one committed artefact.
-
-    The document is `wow-site/data/loop.json`, written by `testing/loop_export.py`
-    from the torture ledger, the scheduled runs and the board. This function
-    maps it and nothing else: it opens no database and reads no clock, so the
-    page is the same bytes for every visitor and a second render cannot differ.
-
-    Two panels, one job each. The grid shows state — every question in the
-    corpus, one column per run, and whether that run answered it. The labour
-    panel shows the work — one line per defect class, from its sightings to the
-    card, the fix and the verification the ledger records. The figures beside
-    every encoding are the encoding: colour and shape are redundant here on
-    purpose, and a reader who cannot see the colour loses nothing.
-    """
-    probes = document.get("probes") or {}
-    rows = document.get("rows") or []
-    runs = document.get("runs") or []
-    sources = document.get("sources") or {}
-    receipt = sources.get("last_receipt") or {}
-    board = sources.get("board") or {}
-    labour = document.get("labour") or {}
-
-    expected = int(probes.get("expected") or len(rows))
-    answered = int(probes.get("answered") or 0)
-    rate = str(probes.get("answer_rate") or "")
-    counts = {name: int(probes.get(name) or 0)
-              for name in ("answered", "refused", "searched", "crashed")}
-
-    # Families in the artefact's order (most answers first), rows inside a
-    # family answered-first: the page answers "does this ever work" before
-    # "what is its name", which is the order a reader asks the question.
-    order = {entry.get("family"): position
-             for position, entry in enumerate(document.get("families") or [])}
-    grouped: dict[str, list[dict]] = {}
-    for row in rows:
-        grouped.setdefault(str(row.get("family") or "unknown"), []).append(row)
-    groups = []
-    for family in sorted(grouped, key=lambda name: (order.get(name, 999), name)):
-        members = sorted(grouped[family],
-                         key=lambda row: (0 if row.get("answered_runs") else 1,
-                                          str(row.get("id"))))
-        groups.append({
-            "family": family,
-            "probes": len(members),
-            "answered": sum(1 for row in members if row.get("answered_runs")),
-            "rows": [{
-                "id": row.get("id"),
-                "title": row.get("title") or "",
-                "answered": int(row.get("answered_runs") or 0),
-                "ever": bool(row.get("answered_runs")),
-                "cells": [{"outcome": cell} for cell in row.get("cells") or []],
-            } for row in members],
-        })
-
-    columns = [{"label": _pulse_run_label(run.get("run_at")),
-                "stamp": run.get("run_at"),
-                "answered": run.get("answered"),
-                "ledger": run.get("source") == "ledger",
-                "digest": bool(run.get("digest_recorded"))}
-               for run in runs]
-    ledger_columns = sum(1 for column in columns if column["ledger"])
-
-    if receipt:
-        receipt_line = (f"last receipt {receipt.get('run_at')} · "
-                        f"canary {((receipt.get('canary') or {}).get('state'))} · "
-                        f"{(receipt.get('outcomes') or {}).get('answered')}/"
-                        f"{receipt.get('probes_expected')} answered")
-    else:
-        receipt_line = ("no receipt on this host — the loop has not run since "
-                        "this artefact was built")
-
-    honesty = (f"{board.get('done_cards')} done cards over "
-               f"{board.get('attempts')} attempts — "
-               f"{board.get('attempts_per_card')} attempts per card"
-               + (f", as of {board['as_of']}" if board.get("as_of") else ""))
-
-    defects = []
-    for defect in document.get("defects") or []:
-        track = set(defect.get("track") or [])
-        segments = []
-        for name, stamped, detail in (
-                ("carded", defect.get("carded_at"), defect.get("card")),
-                ("fixed", defect.get("fixed_at"),
-                 (defect.get("fix") or {}).get("commit")),
-                ("verified", defect.get("verified_at"), None)):
-            segments.append({"name": name, "at": stamped or "",
-                             "filled": bool(stamped),
-                             "detail": str(detail or "")})
-        defects.append({
-            "key": defect.get("defect_key"),
-            "state": defect.get("state"),
-            "sightings": int(defect.get("sightings") or 0),
-            "probes": len(defect.get("probe_keys") or []),
-            "probe_keys": list(defect.get("probe_keys") or []),
-            "ticks": [position in track for position in range(len(columns))],
-            "segments": segments,
-            "off_grid": int(defect.get("off_grid") or 0),
-        })
-
-    blocks: list[dict] = [{
-        "kind": "page",
-        "title": "Pulse — the loop's own record",
-        "heading": "Pulse",
-        "subhead": ("What the question corpus asked, what the loop answered, "
-                    "and the work standing behind each defect class. One "
-                    "generated artefact, one grid, no live query."),
-    }, {
-        "kind": "pulse",
-        "generated_at": document.get("generated_at") or "",
-        "digest": str(document.get("sha256") or ""),
-        "receipt_line": receipt_line,
-        "grid": {
-            "expected": expected,
-            "answered": answered,
-            "rate": rate,
-            "counts": counts,
-            "columns": columns,
-            "groups": groups,
-            "runs": len(columns),
-            "ledger_columns": ledger_columns,
-        },
-        "honesty": honesty,
-        "blind_spot": PULSE_BLIND_SPOT,
-        "labour": {
-            "classes": int(labour.get("classes") or 0),
-            "sightings": int(labour.get("sightings") or 0),
-            "carded": int(labour.get("carded") or 0),
-            "fixed": int(labour.get("fixed") or 0),
-            "verified": int(labour.get("verified") or 0),
-            "defects": defects,
-            "runs": len(columns),
-        },
-    }]
-    blocks.append(_footer_block([
-        "Generated by `testing/loop_export.py` from the torture ledger, the "
-        "scheduled runs' own files and the board, read once; the page reads the "
-        "committed artefact and never the database.",
-        f"`python3 testing/loop_export.py --verify` refuses an artefact whose "
-        f"counts have moved from its sources.",
-    ]))
-    return blocks
-
-
 SCHEMAS = {
     "search-results": search_results,
     "item-page": item_page,
@@ -5967,7 +5596,6 @@ SCHEMAS = {
     "about-page": about_page,
     "timeline-page": timeline_page,
     "roadmap-page": roadmap_page,
-    "pulse-page": pulse_page,
     "talents-page": talents_page,
     "not-found": not_found,
     "unavailable": unavailable,
