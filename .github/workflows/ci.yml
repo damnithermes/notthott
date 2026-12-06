@@ -256,24 +256,30 @@ jobs:
           python testing/autonomy_check.py --iterations
 
       # The census is the enforcement half, not a gate: it files one issue per
-      # fingerprint, closes after two consecutive healthy runs, and creates at
-      # most three cards a day. It blocks nothing, so CI runs only its canaries
-      # — a reworded finding that keeps its fingerprint, one clean run that
-      # closes nothing, an outage that breaks the close pair, the card cap, and
-      # a fixture run that cannot close the live site's issues.
-      - name: "Census: deduped issues, two-run close, capped cards"
+      # `(case, class)` with every instance inside it, closes after two
+      # consecutive healthy runs, and creates at most three cards a day. It
+      # blocks nothing, so CI runs only its canaries — a planted class of three
+      # instances that files one issue over two runs and files nothing on the
+      # second, an instance joining an open class, a second class of the same
+      # case, a reworded finding that keeps its fingerprint, one clean run that
+      # closes nothing, an outage that breaks the close pair, the card cap, a
+      # refused card's reason in the report and the issue body, a card carrying
+      # a key the run never computed, a pre-key issue claimed rather than
+      # duplicated, and a fixture run that cannot close the live site's issues.
+      - name: "Census: one issue per class, two-run close, capped cards"
         run: python testing/census.py --self-test
 
-      # One vocabulary for every absence. Eleven phrasings for "this site does
-      # not know" is why each missing-value bug had to be found by hand: no
-      # single place owned the words. `wow-site/absence.py` is that place and
-      # `absence_gate.py` renders the fixture's pages plus documents with one
-      # fact removed, lists every phrase with its reason code, fails on any
-      # other known absence wording (or N/A/None/null), fails a duplicate
-      # phrase, and fails a registry entry no seeded page consumes (counted at
-      # render time, so a code nobody asks for cannot hide). Its self-test
-      # plants each defect in a throwaway copy and requires the red.
-      - name: "Absences: one registry, every phrase consumed by a page"
+      # Six judged absence surfaces, each naming what is missing. A size of
+      # zero on the patch log's source is a file the probe never wrote; a null
+      # digest is a dump never hashed; the client export cell says the build
+      # does not carry the name. `wow-site/absence.py` owns the words and
+      # `absence_gate.py` holds each surface's sentence to the three rules that
+      # matter: it is a fragment, it names its subject (the gate keeps its own
+      # copy of those words), and it reaches a seeded page. Every other known
+      # absence wording (or N/A/None/null) fails, and every fallback phrase a
+      # reason code owns still needs a consumer. Its self-test plants a
+      # placeholder on each surface and requires the red naming that surface.
+      - name: "Absences: six judged surfaces, each naming what is missing"
         run: |
           python testing/absence_gate.py --self-test
           python testing/absence_gate.py
@@ -589,6 +595,20 @@ jobs:
         run: |
           python testing/design_gate.py --self-test
           python testing/design_gate.py
+
+      # No browser. The cascade decides a colour before the page exists, and
+      # `getComputedStyle` reports the unvisited colour on purpose, so a visited
+      # suggestion could be purple on every render audit and every screenshot.
+      # This gate resolves specificity instead: component colours must win in
+      # both states, a :visited rule may not repaint a component, and a colour
+      # literal must be a token value or a counted, declared exemption. Its
+      # self-test reverts the suggest opt-out (which must fail naming
+      # .suggest__row), writes a purple opt-in, plants an undeclared literal, and
+      # moves the base rule into the wrong sheet.
+      - name: "Cascade: visited colour leaks and undeclared literals"
+        run: |
+          python testing/style_gate.py --self-test
+          python testing/style_gate.py
 
       # Demand, not opinion: 62 real player questions, each with its source and
       # the path an answer has to travel. Integrity and path classification are

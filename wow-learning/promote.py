@@ -101,19 +101,34 @@ def _public_host(url):
     return None
 
 
-def fetch(url):
+def fetch(url, allow_status=(), local_origins=()):
     """Fetch one evidence URL and return its cache entry, or `(None, reason)`.
 
     The digest is of the bytes actually read; the quote hashes are computed from
     the normalized body, so a quote the page does not contain cannot be stored.
+    `allow_status` is the one place a non-2xx body is still a capture: the 404
+    producer's evidence *is* the absent page, and its 404 body is what the
+    record cites. Every other producer's 404 stays a fetch failure.
+    `local_origins` names an origin the operator has declared is this host's own
+    site, for a dry run against it. It cannot be combined with `--file`.
     """
-    refusal = _public_host(url)
-    if refusal:
-        return None, refusal
+    parts = urlsplit(url)
+    origin = f"{parts.scheme}://{parts.netloc}"
+    if origin not in local_origins:
+        refusal = _public_host(url)
+        if refusal:
+            return None, refusal
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             raw = response.read(MAX_BYTES + 1)
+    except urllib.error.HTTPError as exc:
+        if exc.code not in allow_status:
+            return None, f"fetch failed: HTTP {exc.code} {exc.reason}"
+        try:
+            raw = exc.read(MAX_BYTES + 1)
+        except OSError as lost:
+            return None, f"fetch failed: {lost}"
     except (urllib.error.URLError, OSError, ValueError) as exc:
         return None, f"fetch failed: {exc}"
     if len(raw) > MAX_BYTES:
@@ -128,7 +143,7 @@ def fetch(url):
     return entry, text
 
 
-def capture(evidence, cache):
+def capture(evidence, cache, allow_status=(), local_origins=()):
     """Fetch every row's URL, keep the cache entries and the quote hashes found.
 
     The promoter stamps the capture with its own clock: a producer that hands in
@@ -153,7 +168,8 @@ def capture(evidence, cache):
                 if wanted not in cache[url]["quote_digest"]:
                     cache[url]["quote_digest"].append(wanted)
             continue
-        entry, payload = fetch(url)
+        entry, payload = fetch(url, allow_status=allow_status,
+                               local_origins=local_origins)
         if entry is None:
             problems.append(f"{url}: {payload}")
             continue
@@ -365,15 +381,44 @@ def self_test():
 
     failures = 0
 
-    def check(name, condition):
+    def check(name, condition, detail=""):
         nonlocal failures
-        print(("PASS " if condition else "FAIL ") + name)
+        print(("PASS " if condition else "FAIL ") + name
+              + (f" ({detail})" if detail and not condition else ""))
         failures += 0 if condition else 1
 
     results = decide(base)
     check("a complete record promotes", results[0]["promote"])
     check("a player report is record-only",
           not results[1]["promote"] and "player" in results[1]["record_only"])
+
+    # A producer hands over `{producer, verdict, evidence, proposed_closure}` and
+    # nothing else: the key, the host count, the stamps and the predicates are
+    # this script's to derive, and a candidate that brings its own is not a vote.
+    candidate = {"producer": "404", "verdict": base[0]["verdict"],
+                 "evidence": [dict(row) for row in base[0]["evidence"]],
+                 "count": base[0]["count"],
+                 "proposed_closure": dict(base[0]["proposed_closure"])}
+    result = decide([candidate])[0]
+    check("a producer-shaped candidate is completed and promotes",
+          result["promote"] and result["record"]["key"] == base[0]["key"],
+          str(result.get("record_only")))
+    smuggled = dict(candidate, key="sha256:" + "0" * 64,
+                    predicates={name: True for name in ledger.PREDICATE_NAMES})
+    smuggled["evidence"] = candidate["evidence"][:1]
+    result = decide([smuggled])[0]
+    check("a candidate that brings its own key and predicates cannot promote",
+          not result["promote"] and result["record"]["key"] == base[0]["key"],
+          str(result))
+    result = decide([{"producer": "404", "verdict": "renderer_bug", "evidence": []}])[0]
+    check("a candidate with no evidence is refused",
+          not result["promote"] and "evidence" in result["record_only"],
+          str(result.get("record_only")))
+    result = decide([{"producer": "404", "verdict": "menu",
+                      "evidence": [dict(row) for row in base[0]["evidence"]]}])[0]
+    check("a candidate with another producer's verdict is refused",
+          not result["promote"] and "invalid record" in result["record_only"],
+          str(result.get("record_only")))
 
     broken = json.loads(json.dumps(base[0]))
     broken["predicates"]["evidenced"] = False
@@ -424,6 +469,14 @@ def main(argv=None):
     parser.add_argument("--repo", help="OWNER/REPO; defaults to origin")
     parser.add_argument("--file", action="store_true",
                         help="create issues (without this the run is a dry run)")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="file nothing (the default); accepted so the documented "
+                             "command works with or without --file")
+    parser.add_argument("--local-evidence", metavar="ORIGIN", action="append",
+                        default=[],
+                        help="an origin this host serves itself, whose loopback "
+                             "address is still evidence for a dry run; refused "
+                             "together with --file")
     parser.add_argument("--offline", action="store_true",
                         help="use the snapshot's evidence cache; fetch nothing")
     parser.add_argument("--reconcile", action="store_true",
@@ -437,6 +490,10 @@ def main(argv=None):
 
     if args.self_test:
         return self_test()
+
+    if args.file and args.local_evidence:
+        parser.error("--local-evidence is a dry-run switch: an origin on this "
+                     "host is not public evidence and cannot file an issue")
 
     now = ledger.parse_stamp(args.now) if args.now else None
     if now is None:
@@ -533,7 +590,12 @@ def main(argv=None):
             cache = {}
             if not args.offline:
                 for candidate in candidates:
-                    problems = capture(candidate.get("evidence") or [], cache)
+                    # Only the 404 producer is evidenced by an absent page; any
+                    # other producer's 404 evidence is still a fetch failure.
+                    allow = (404,) if candidate.get("producer") == "404" else ()
+                    problems = capture(candidate.get("evidence") or [], cache,
+                                       allow_status=allow,
+                                       local_origins=args.local_evidence)
                     for line in problems:
                         print(f"record-only: {line}")
             merged = dict(snapshot.get("evidence") or {})
