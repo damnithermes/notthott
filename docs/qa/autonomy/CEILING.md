@@ -67,6 +67,17 @@ quote it as proof. What is proven is narrower and stated in
 fix hop was invoked by the planter's own session two minutes after the cron
 filed the card — a machine, but not a scheduled one.
 
+## The brake
+
+`autonomy_runner.py revert --class-name <class> --merge-sha <sha>` executes the
+rollback the permit's `revert.command` used to only print: it cuts
+`revert/<class>-<sha7>` from `origin/main`, reverts the merge, sets
+`auto_merge: false` in the permit **in the same commit**, and merges the PR with
+`testing/merge_pr.py`. A `merge_pr` refusal is recorded as
+`refused:<finding-code>` in the cycle's receipts and the run exits 2; it is never
+reported as success and is not retried. The branch name makes the step
+idempotent: a second call finds the branch and creates nothing.
+
 ## The walls
 
 1. **A worker context cannot write the board.** `hermes kanban create` and

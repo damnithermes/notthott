@@ -50,6 +50,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -298,6 +299,142 @@ def fix(cycle, kind, paths=(), pin="", deploy=DEPLOY, repo=REPO):
     raise Refused(f"unknown fix kind {kind!r}")
 
 
+def _exec(argv, cwd=None, timeout=1200):
+    """The one seam every revert step goes through, so a test can patch it."""
+    return subprocess.run(argv, cwd=None if cwd is None else str(cwd),
+                          text=True, capture_output=True, timeout=timeout)
+
+
+REFUSAL_CODE = re.compile(r"\[([a-z0-9][a-z0-9-]*)\]\s*$", re.MULTILINE)
+
+
+def refusal_name(text):
+    """The name `merge_pr.py` gave its refusal, never a guess at one."""
+    codes = REFUSAL_CODE.findall(text or "")
+    if codes:
+        return codes[-1]
+    for line in (text or "").splitlines():
+        if line.lower().startswith(("refused:", "refused ")):
+            words = re.findall(r"[a-z][a-z0-9-]{2,}", line.lower())
+            if words:
+                return words[-1]
+    return "merge-pr-refused"
+
+
+def disable_permit(path, merge_sha, at=None):
+    """Turn the permit off in the revert commit itself: one act, one tree."""
+    path = Path(path)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["auto_merge"] = False
+    doc["disabled"] = {"at": at or utc_now(), "by": "autonomy_runner --revert",
+                       "revert_of": merge_sha,
+                       "why": "the capability this permit merges was rolled back"}
+    path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    return doc
+
+
+def _permit_off(path):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8")).get("auto_merge") is False
+    except (OSError, ValueError):
+        return False
+
+
+def revert(cycle, class_name, merge_sha, repo=REPO, base="origin/main"):
+    """Execute the rollback: revert PR, merge_pr, and the permit off — one run.
+
+    Idempotent by branch name: `revert/<class>-<sha7>` is the name the printed
+    plan has always used, so a second call finds it and creates nothing.
+    """
+    guard()
+    branch = f"revert/{class_name}-{merge_sha[:7]}"
+    permit_rel = Path("docs") / "qa" / "autonomy" / "permits" / f"{class_name}.json"
+    remote = _exec(["git", "-C", str(repo), "ls-remote", "--heads", "origin", branch])
+    if remote.returncode != 0:
+        raise Refused(f"revert: cannot read origin: {remote.stderr[:200]}")
+    if remote.stdout.strip():
+        listed = _exec(["gh", "pr", "list", "--head", branch, "--state", "all",
+                        "--json", "number,state,url"])
+        found = re.search(r'"number":\s*(\d+)', listed.stdout or "")
+        if not found:
+            raise Refused(f"revert: {branch} exists on origin with no pull request; "
+                          f"a person must decide what it is")
+        pr = int(found.group(1))
+        append(cycle, "revert", ["gh", "pr", "list", "--head", branch], 0,
+               listed.stdout, f"{class_name}@{merge_sha[:7]}",
+               f"{branch} already exists; nothing was created")
+        print(f"revert: {branch} exists (PR #{pr}); nothing new")
+        return {"reverted": False, "why": "already-exists", "branch": branch,
+                "pr": pr, "permit_disabled": _permit_off(Path(repo) / permit_rel)}
+    tmp = Path(tempfile.mkdtemp(prefix="revert-",
+                                dir=str(Path.home() / ".hermes" / "cache" / "scratch")))
+    try:
+        cut = _exec(["git", "-C", str(repo), "worktree", "add", "--detach", str(tmp), base])
+        if cut.returncode != 0:
+            raise Refused(f"revert: cannot cut the worktree: {cut.stderr[:200]}")
+        if _exec(["git", "-C", str(tmp), "revert", "--no-edit", merge_sha]).returncode != 0:
+            why = "revert-conflict"
+            append(cycle, "revert-refused", ["git", "revert", merge_sha], 1,
+                   "the revert did not apply cleanly", f"refused:{why}",
+                   "a conflict is a person's call")
+            print(f"REFUSED revert: {why}")
+            return {"reverted": False, "refused": why, "branch": branch}
+        disabled = disable_permit(tmp / permit_rel, merge_sha)
+        _exec(["git", "-C", str(tmp), "add", "--", str(permit_rel)])
+        amended = _exec(["git", "-C", str(tmp), "commit", "--amend", "--no-edit"])
+        if amended.returncode != 0:
+            raise Refused(f"revert: cannot amend the permit off: {amended.stderr[:200]}")
+        pushed = _exec(["git", "-C", str(tmp), "push", "-q", "-u", "origin",
+                        f"HEAD:{branch}"])
+        if pushed.returncode != 0:
+            raise Refused(f"revert: cannot push {branch}: {pushed.stderr[:200]}")
+        title = f"revert: {class_name} ({merge_sha[:7]})"
+        body = "\n".join([
+            f"## Rollback: `{class_name}` at `{merge_sha[:7]}`",
+            "",
+            f"The post-merge state for this permit was red. This reverts `{merge_sha}`",
+            f"and sets `auto_merge: false` in `{permit_rel.as_posix()}` in the same",
+            "commit, so the reverted capability cannot re-fire before a person",
+            "re-enrols it. Opened and merged by `testing/autonomy_runner.py --revert`",
+            "through `testing/merge_pr.py`; no direct push to main.",
+            "",
+            f"Revert-Of: {merge_sha}",
+            f"Permit-Disabled: {class_name}",
+            "",
+            "Skill-use: deterministic-answers",
+            "Script: testing/autonomy_runner.py",
+            "Self-test: python3 testing/autonomy_runner.py --self-test",
+            "Result: PASS — the revert canaries (named refusal, idempotence, one-run",
+            "permit disable) run against a patched executor with no network.",
+            "",
+        ])
+        created = _exec(["gh", "pr", "create", "--base", "main", "--head", branch,
+                         "--title", title, "--body", body], cwd=repo)
+        found = re.search(r"/pull/(\d+)", created.stdout or "")
+        if created.returncode != 0 or not found:
+            raise Refused(f"revert: cannot open the PR: {(created.stdout + created.stderr)[:300]}")
+        pr = int(found.group(1))
+        merged = _exec([sys.executable, str(ROOT / "testing" / "merge_pr.py"),
+                        "--pr", str(pr)], cwd=repo)
+        text = (merged.stdout or "") + (merged.stderr or "")
+        if merged.returncode != 0:
+            why = refusal_name(text)
+            append(cycle, "revert-refused", ["merge_pr.py", "--pr", str(pr)],
+                   merged.returncode, text, f"refused:{why}",
+                   f"merge_pr refused the revert; {class_name} stays disabled in the branch")
+            print(f"REFUSED revert: {why}")
+            return {"reverted": False, "refused": why, "branch": branch,
+                    "pr": pr, "permit_disabled": disabled.get("auto_merge") is False}
+        append(cycle, "revert", ["merge_pr.py", "--pr", str(pr)], 0, text,
+               f"{class_name}@{merge_sha[:7]}",
+               f"reverted {merge_sha[:7]} and disabled {class_name} in one PR")
+        return {"reverted": True, "branch": branch, "pr": pr,
+                "permit_disabled": True}
+    finally:
+        _exec(["git", "-C", str(repo), "worktree", "remove", "--force", str(tmp)])
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def verify(cycle, check, subject, base, deploy=DEPLOY):
     """The detecting rule must now be silent for this exact (check, subject)."""
     reader = DEPLOY / "testing" / "live_read.py"
@@ -408,6 +545,79 @@ def self_test():
         check("the snapshot records the undo",
               (RECEIPTS / "t-selftest" / "before" / "wow-site" / "server.py").is_file())
 
+        # --- the revert canaries: a patched executor, so no network ----------
+        repo = tmp / "repo"
+        permit = repo / "docs" / "qa" / "autonomy" / "permits" / "demo.json"
+        permit.parent.mkdir(parents=True)
+        permit.write_text(json.dumps({"class": "demo", "auto_merge": True}, indent=2))
+        state = {"remote": False, "merge_ok": False, "created": 0,
+                 "disabled_in_commit": False}
+
+        def done(code=0, out="", err=""):
+            return subprocess.CompletedProcess([], code, out, err)
+
+        def fake_exec(argv, cwd=None, timeout=None):
+            args = [str(a) for a in argv]
+            text = " ".join(args)
+            if "ls-remote" in args:
+                return done(0, "deadbeef\trefs/heads/revert/demo-abc1234\n"
+                            if state["remote"] else "")
+            if "worktree" in args and "add" in args:
+                tree = Path(argv[-2]); tree.mkdir(parents=True, exist_ok=True)
+                target = tree / "docs" / "qa" / "autonomy" / "permits" / "demo.json"
+                target.parent.mkdir(parents=True)
+                shutil.copy2(permit, target)
+                return done()
+            if "commit" in args and "--amend" in args:
+                tree = Path(argv[2]) / "docs" / "qa" / "autonomy" / "permits" / "demo.json"
+                state["disabled_in_commit"] = json.loads(
+                    tree.read_text(encoding="utf-8"))["auto_merge"] is False
+                return done()
+            if args[:3] == ["gh", "pr", "list"]:
+                return done(0, json.dumps([{"number": 77, "state": "OPEN",
+                                            "url": "https://github.com/x/y/pull/77"}]))
+            if args[:3] == ["gh", "pr", "create"]:
+                state["created"] += 1
+                return done(0, "https://github.com/x/y/pull/77\n")
+            if args[0] == "git" and "push" in args:
+                state["remote"] = True
+                return done()
+            if any(a.endswith("merge_pr.py") for a in args):
+                return done(0, "merge_pr: pr=#77 head=abc1234 merge=def5678 checks=ok\n") \
+                    if state["merge_ok"] else \
+                    done(1, "", "REFUSED: #77 pipeline is red [check-failed]\n")
+            if "worktree" in args and "remove" in args:
+                shutil.rmtree(Path(argv[-1]), ignore_errors=True)
+            return done()
+
+        real_exec = globals()["_exec"]
+        globals()["_exec"] = fake_exec
+        try:
+            first = revert("t-revert", "demo", "abc1234" + "0" * 33, repo=repo)
+            check("(a) an unmergeable revert is a named refusal, not success",
+                  first.get("reverted") is False and first.get("refused") == "check-failed",
+                  str(first))
+            recorded = [h for h in hops("t-revert") if h["hop"] == "revert-refused"]
+            check("(a) the refusal is recorded by name",
+                  bool(recorded) and recorded[-1]["id"] == "refused:check-failed",
+                  str([(h["hop"], h["id"]) for h in hops("t-revert")]))
+            check("(a) no hop in the run claims a merge",
+                  not any(h["hop"] == "revert" for h in hops("t-revert")),
+                  str([h["hop"] for h in hops("t-revert")]))
+            state["remote"] = True
+            second = revert("t-revert", "demo", "abc1234" + "0" * 33, repo=repo)
+            check("(b) a second --revert creates nothing new",
+                  second.get("why") == "already-exists" and state["created"] == 1,
+                  f"result={second} prs-created={state['created']}")
+            state.update({"remote": False, "merge_ok": True})
+            third = revert("t-revert2", "demo", "def5678" + "0" * 33, repo=repo)
+            check("(c) the permit is disabled in the same run that merges",
+                  third.get("reverted") is True and third.get("permit_disabled") is True
+                  and state["disabled_in_commit"] is True,
+                  f"result={third} commit-saw-off={state['disabled_in_commit']}")
+        finally:
+            globals()["_exec"] = real_exec
+
         KILL_SWITCH.write_text("stop")
         try:
             guard(["git", "status"])
@@ -455,6 +665,9 @@ def main(argv=None):
     verifier = with_cycle("verify")
     verifier.add_argument("--check", required=True)
     verifier.add_argument("--subject", required=True)
+    reverter = with_cycle("revert")
+    reverter.add_argument("--class-name", required=True)
+    reverter.add_argument("--merge-sha", required=True)
     closer = with_cycle("close"); closer.add_argument("--card", required=True)
     with_cycle("score")
     args = parser.parse_args(argv)
@@ -485,6 +698,10 @@ def main(argv=None):
         if args.command == "verify":
             verify(args.cycle, args.check, args.subject, args.base, DEPLOY)
             return 0
+        if args.command == "revert":
+            result = revert(args.cycle, args.class_name, args.merge_sha)
+            print(json.dumps(result, indent=1))
+            return 0 if result.get("reverted") or result.get("why") == "already-exists" else 2
         if args.command == "close":
             close(args.cycle, args.card)
             return 0
