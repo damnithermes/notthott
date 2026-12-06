@@ -174,25 +174,43 @@ python3 testing/census.py --self-test                # the lifecycle, faked
 python3 testing/census.py --live --file-issues --close-fixed --json
 ```
 
-A finding is `(check, subject)`, and its fingerprint is
-`sha256(check + "\x00" + subject)[:16]` — the subject is a route, an item id or
-a dependency name, never the message. Rewording a failure therefore does not
-open a second issue. The issue body carries the fingerprint, the check, the
-subject, the evidence and the run id as HTML comments and text; every
+A finding is `(check, subject)` — the gate's own check id and the instance it is
+about — plus the failure class the producer measured (a link's HTTP status, a
+refusal's kind). Instances are grouped into a class `(case, class)`: the case is
+the gate case that failed and the class is that measured kind, or the gate's own
+name when it measured nothing finer. One class is one issue, so twelve dead
+links under `links-resolve` are twelve lines in one issue, not twelve issues.
+
+The class key is `census:<case>:<class>`, built by `class_key()` and by nothing
+else, and it is the issue's identity *and* the card's idempotency key — a card
+can only carry a key the census computed for the class it is filing. The
+instance fingerprint is still `sha256(check + "\x00" + subject)[:16]`, kept for
+first/last sighting, never for filing: the subject is a route, an item id or a
+dependency name, never the message, so rewording a failure opens nothing. The
+issue body lists every instance with the value its gate measured, and carries
+the key, case, class, source and run id as HTML comments and text; every
 `/home/<user>/` path is rewritten to `<home>/` before it reaches GitHub, because
 the tracker is public and the census reads a private machine.
 
-Closing needs two consecutive healthy runs with the fingerprint absent from
-both. One silent run is a flap. A run whose site is unreachable is unhealthy: it
-files exactly one `live` finding, skips every live check and disables closing,
-so a census that cannot see never claims something was fixed. Issues are matched
-by fingerprint *and* source, so a fixture run cannot close the live site's
-issues.
+A second run over the same class files nothing and rewrites the open issue's
+body, so its instance list is this run's truth. An issue filed before keys is
+claimed by the class of the instance its fingerprint names, and rewritten under
+the key; one whose instance is gone keeps its own key and is retired by the same
+two-run close, so a migration leaves nothing open that the census cannot close.
+
+Closing needs two consecutive healthy runs with the class absent from both. One
+silent run is a flap. A run whose site is unreachable is unhealthy: it files
+exactly one `live` finding, skips every live check and disables closing, so a
+census that cannot see never claims something was fixed. Issues are matched by
+key *and* source, so a fixture run cannot close the live site's issues.
 
 Cards are capped at three per run-day (`card_cap` in `testing/census.toml`),
 counted in `~/.hermes/state/notthott-census.json` across runs, and keyed
-`census:<fingerprint>` so a retry cannot double-file. Over the cap the issue is
-still filed and gets a "card cap reached" comment — never dropped silently.
+`census:<case>:<class>` so a retry cannot double-file. Over the cap the issue is
+still filed and gets a "card cap reached" comment — never dropped silently. A
+card the board refuses is not dropped either: the refusal is printed in the
+report and written into the issue body, because the issue is the durable record
+once the card is gone (#79).
 
 Exit `0` clean or nothing new, `1` findings filed, `2` usage, `3` could not run.
 Cron delivers stdout on success and on failure, so `1` still delivers its

@@ -256,12 +256,17 @@ jobs:
           python testing/autonomy_check.py --iterations
 
       # The census is the enforcement half, not a gate: it files one issue per
-      # fingerprint, closes after two consecutive healthy runs, and creates at
-      # most three cards a day. It blocks nothing, so CI runs only its canaries
-      # — a reworded finding that keeps its fingerprint, one clean run that
-      # closes nothing, an outage that breaks the close pair, the card cap, and
-      # a fixture run that cannot close the live site's issues.
-      - name: "Census: deduped issues, two-run close, capped cards"
+      # `(case, class)` with every instance inside it, closes after two
+      # consecutive healthy runs, and creates at most three cards a day. It
+      # blocks nothing, so CI runs only its canaries — a planted class of three
+      # instances that files one issue over two runs and files nothing on the
+      # second, an instance joining an open class, a second class of the same
+      # case, a reworded finding that keeps its fingerprint, one clean run that
+      # closes nothing, an outage that breaks the close pair, the card cap, a
+      # refused card's reason in the report and the issue body, a card carrying
+      # a key the run never computed, a pre-key issue claimed rather than
+      # duplicated, and a fixture run that cannot close the live site's issues.
+      - name: "Census: one issue per class, two-run close, capped cards"
         run: python testing/census.py --self-test
 
       # Six judged absence surfaces, each naming what is missing. A size of
