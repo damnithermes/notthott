@@ -32,6 +32,7 @@ import argparse
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 # Elements the capture marks as chrome. The capture decides what is chrome —
@@ -141,6 +142,12 @@ def judge_dir(path: Path) -> list[dict]:
     return found
 
 
+def run_gap() -> int:
+    """main() on a directory holding no probes: must be the named gap, not 0."""
+    with tempfile.TemporaryDirectory() as empty:
+        return main(["--probes", empty])
+
+
 def self_test(quiet: bool = False) -> int:
     checks: list[tuple[str, bool, str]] = []
 
@@ -179,6 +186,7 @@ def self_test(quiet: bool = False) -> int:
     hidden = probe(era=False, borderRadius="0px", boxShadow="none",
                    borderTopColor="rgb(0, 0, 0)", overflowX=True,
                    scrollWidth=99, clientWidth=1)
+    check("an empty probe directory is a gap, not a pass", run_gap() == 2, "")
     check("a collapsed focusable element is not overflow", judge(hidden) == [], str(judge(hidden)))
 
     # A modern element is allowed to be modern: the seam is per element, not
@@ -220,6 +228,14 @@ def main(argv: list[str] | None = None) -> int:
     path = Path(args.probes)
     if not path.is_dir():
         print(f"layout_gate: {path} is not a directory", file=sys.stderr)
+        return 2
+    probes = sorted(path.glob("*.probe.json"))
+    if not probes:
+        # A directory with no probes is not a page that passed; it is an
+        # instrument that never ran. Reporting "0 findings" here is how a gate
+        # teaches people to trust silence.
+        print(f"layout_gate: no *.probe.json under {path}; the capture step did "
+              f"not run, so nothing was judged", file=sys.stderr)
         return 2
     found = judge_dir(path)
     if args.json:
