@@ -30,12 +30,13 @@ def _quality_class(quality):
 def _cell(cell):
     absent = cell.get("absent")
     if absent is not None:
-        # A builder's absence wrapper, looked up by its reason. The phrase is
-        # owned by `absence.REASONS`, never by this renderer, and the source
-        # rides in the title so a reviewer can see which index has no record.
+        # A builder's absence wrapper, looked up by the sentence its surface
+        # judged (or the fallback phrase for its reason). The words are owned by
+        # `absence.py`, never by this renderer, and the source rides in the title
+        # so a reviewer can see which index has no record.
         source = absence.source_of(absent)
         attrs = f' title="source: {_esc(source)}"' if source else ""
-        return (f'<span class="absent"{attrs}>{_esc(absence.phrase(absent["reason"]))}'
+        return (f'<span class="absent"{attrs}>{_esc(absence.sentence_of(absent))}'
                 "</span>")
     text = _esc(cell.get("text"))
     quality = cell.get("quality")
@@ -386,7 +387,7 @@ def _comments(block, out):
                 # instead of painting one.
                 out.append(
                     '<span class="comment__avatar comment__avatar--plain" '
-                    'title="class colour ' + _esc(absence.phrase("not_recorded"))
+                    'title="' + _esc(absence.CLASS_COLOUR_UNRECORDED)
                     + '"><b>' + f'{_esc(entry.get("initial"))}' + '</b></span>')
         out.append('<div class="comment__ident">')
         out.append(f'<span class="comment__author">{_esc(entry.get("name"))}</span>')
