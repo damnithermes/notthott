@@ -79,17 +79,22 @@ filed the card — a machine, but not a scheduled one.
    `census:abfe63725f4d1697`) without trouble, and the fixer the board
    dispatched to that card completed it at 23:16:18Z. Creation and closure both
    work outside a delegate child; only a worker's own CLI write is refused.
-2. **One crashing check still ends the census.** With
+2. **One crashing check used to end the census.** With
    `wow-site/data/roadmap.json` removed, `/roadmap` answered 503 as designed and
    the detecting run died in `FileNotFoundError` before filing anything
-   (`a-route-dead`, hop `abort`). `testing/census.py:384-386` re-raises
-   `live_read.Unreadable`, and the live entry point exits 3 — the cron records a
-   failed run and delivers it, but **no issue and no card exist for the crash**.
-   The decision to make this a `gate-crash` finding is taken; it is **not
-   built**, and until it is, a detector can stop reporting without the durable
-   record noticing. `testing/loop_watchdog.py` (main, #140) watches the *torture*
-   loop's receipts for exactly this shape of silence; it does not watch the live
-   census, and a census crash is still a cron failure rather than a finding.
+   (`a-route-dead`, hop `abort`). `testing/census.py` now guards each live
+   collector: a collector that raises is filed as
+   `census:gate-crash:<collector>` with the collector's name and the exception's
+   class and message, the next collector and `apply()` still run, and the run
+   exits 1 when the filing is new instead of 3. Only a census that could not
+   run at all — no server, no gh auth, unreadable config — exits 3. The
+   self-test canaries prove it: a planted `FileNotFoundError` files
+   `census:gate-crash:link_findings` while the other collectors' findings file
+   too; with the guard removed the same crash takes the run down; an empty
+   collector set files `census:gate-crash:collectors` rather than a clean bill;
+   and `KeyboardInterrupt`/`SystemExit` still propagate.
+   `testing/loop_watchdog.py` (main, #140) still watches the *torture* loop's
+   receipts; the live census no longer needs it for this shape of silence.
 3. **A true 404 cannot reach the beta by merge.** `capability_gate`'s
    `shipped-coverage` and `site_gates` refuse a handler removal at CI, so the
    route class is evidenced at 503. This is the reason the class has no 404
@@ -113,7 +118,7 @@ filed the card — a machine, but not a scheduled one.
 |---|---|
 | Detects a page that answers with the wrong words | **yes** — issue #131, one rule, one subject |
 | Detects a deploy that stopped, unattended | **yes** — issue #141 and card `t_00c87766` from the hourly cron |
-| Detects a route that stopped answering | **no** — the census crashed on the same run (`a-route-dead`, abort) |
+| Detects a route that stopped answering | **yes** — the run no longer dies: the crash is filed as `census:gate-crash:<collector>` and the other collectors still file the route (`a-route-dead`, no longer an abort) |
 | Files without a human | **yes** — issue #141 and card `t_00c87766`, no owner input |
 | Cards without a human | **yes, from cron; no, from a worker** — `card-hop-refused` |
 | Fixes it unattended | **no** — the fix is the runner, invoked by an agent; zero human, not zero agent |
@@ -123,9 +128,6 @@ filed the card — a machine, but not a scheduled one.
 
 Headline: the loop is **self-detecting** (one class unattended, one operator-run),
 **self-filing**, and **self-verifying**, and every hop carries an id. It is not
-self-closing from a worker, its census dies on one missing file, and its "fix"
-is a restore or a resume, not a repair. Calling it self-healing end to end would
-still be a lie; the honest sentence is *a scheduled machine detects an hour-late
-deploy and a wrong-word page, files and cards it, and a runner restores and
-verifies the fix with zero owner touches — and cannot yet repair a crash in its
-own detector.*
+self-closing from a worker, and its "fix" is a restore or a resume, not a
+repair. A crashing detector now files what it could not check instead of dying
+without a record; it still cannot repair the fault.
