@@ -115,6 +115,7 @@ Every card body carries these lines once, at the top, before any prose:
 Lane: analysis | premise | implementation | docs | integration
 Base: origin/main @ <sha>
 Owns: wow-site/view.py, testing/fixtures/    (or "-" for read-only lanes)
+Data: wow-sync/databases/                    (read but not owned; or "-" for none)
 Existing capability: <path this extends> | none — grepped <terms>
 Gates: <exact commands the handoff must show green>
 Evidence: the one artefact that proves it: a PR, or the gate output for a
@@ -126,10 +127,14 @@ Evidence: the one artefact that proves it: a PR, or the gate output for a
 read-only, `implementation` writes inside its `Owns` set, `docs` writes documents
 only, `integration` merges. `Base` is the revision the worker must confirm it
 materialised from — the dispatcher cuts a worktree from the repo's current HEAD,
-not from the base the card names. `Existing capability` is the line that stops a
-card from paying for work twice. `Evidence` is what the handoff must contain; a
-card without it closes on a claim, and a branch is proof the work is correct,
-never proof the work is reachable.
+not from the base the card names. `Data` names the paths the card reads but does
+not own: an absolute host path, or a repo-relative path that must exist inside
+the card's own workspace. The audit resolves each one and refuses the card when
+it cannot, because a worker that cannot reach its data should hear it from the
+audit, not from a traceback 0.28 s into the run. `Existing capability` is the
+line that stops a card from paying for work twice. `Evidence` is what the handoff
+must contain; a card without it closes on a claim, and a branch is proof the work
+is correct, never proof the work is reachable.
 
 A user-visible change writes `changelog.d/<card>-<slug>.md`, one file per card,
 and claims that path in `Owns:`. Two branches adding fragments never conflict,
@@ -143,10 +148,13 @@ a Changelog's five.
 template and refuses overlapping lanes and any card pointed at the primary
 checkout. `--self-test` proves the audit still catches planted violations.
 
-A card created since this section landed must carry all six lines or the audit
+A card created since this section landed must carry all seven lines or the audit
 fails; earlier cards are reported as debt. Triage is the deliberate exception: an
 idea arriving mid-flight has nothing but the idea, and specifying it is the act
-that writes the header. `--card <id>` checks one body before that happens.
+that writes the header. `--card <id>` checks one body before that happens. The
+`Data` line arrived after the rest of the template, so cards older than it are
+missing-Data debt rather than failures; every card created after it declares its
+data.
 
 So an idea is never created straight into `todo` or `ready`. It is parked in
 triage, and `Existing capability:` is filled by grepping the tree for the nouns in
