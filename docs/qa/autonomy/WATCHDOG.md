@@ -19,12 +19,12 @@ Four distinct failures produce that one identical silence:
 | the detector went blind (the run completes, reads nothing, reports a clean run) | no output, or a green-looking number |
 | the alert channel died (`hermes send` cannot deliver) | no output |
 
-The same silence covers three jobs that are not the torture tick — the AH snapshot
-sync, the deploy tick and the census — and a receipt for the torture run cannot
-see any of them. A census that stopped is the worst case, because the census is
-what notices a stale site; a deploy tick that stopped is caught only by the
-census's own freshness read, and by nothing at all if the census is the thing
-that died. §4b extends the contract to them.
+The same silence covers the jobs that are not the torture tick — the AH snapshot
+sync, the deploy tick, the census and the merge path — and a receipt for the
+torture run cannot see any of them. A census that stopped is the worst case,
+because the census is what notices a stale site; a deploy tick that stopped is
+caught only by the census's own freshness read, and by nothing at all if the
+census is the thing that died. §4b extends the contract to them.
 
 A fifth, subtler failure is the reason this is not only a liveness check: **a run
 that is too healthy**. The baseline is 4 answered of 63 probes. A run reporting
@@ -138,7 +138,8 @@ formatted text. A pid that is not an integer is not a pid.
 | `dead-alert-channel` | no channel-test record, the newest is older than 8 days, or the newest says delivery failed |
 | `canary-retired` | the canary lines came back answered |
 | `suspicious-health` | a **complete, fully-attempted** run **whose canary is present** and whose answered rate exceeds `3 × baseline + 10 points`, an outcome class other than `answered` moves past `max(3 × baseline, baseline + 5)`, the corpus byte hash differs from the baseline, or the corpus row count changed |
-| `job-silent` | one of the three jobs beside the loop is absent from `jobs.json`, is `enabled: false`, has no readable `last_run_at`, or its stamp is older than `max(1.5 × cadence, cadence + 600 s)` |
+| `job-failed` | a job's `last_status` is not `ok` — regardless of how fresh its stamp is. A job that fails every tick looks exactly like a healthy one to an age-only check, so the status is read on its own; a job with no recorded status is not named by this finding — the silence rule names it `job-silent` when its stamp is missing or old, which is the case where "not seen" matters |
+| `job-silent` | one of the jobs beside the loop is absent from `jobs.json`, is `enabled: false`, has no readable `last_run_at`, or its stamp is older than `max(1.5 × cadence, cadence + 600 s)` |
 
 Zero or too-few probes is `dead-worker` **only**, and a run cut short is the
 worker, not the detector: the tick never passes `--limit`, so fewer probes than
@@ -162,6 +163,7 @@ whether a job ran.
 | AH snapshot sync | `36842666d39d` | 60 min | 90 min |
 | notthott deploy | `d0dc1935c1c3` | 15 min | 25 min |
 | notthott census | `765a64c8705c` | 60 min | 90 min |
+| notthott land | script `testing/land.py` | 15 min | 25 min |
 
 The job id is the identity, and the script is the fallback: a re-created job keeps
 its script and gets a new id, and going blind at that moment would hide exactly
@@ -169,13 +171,30 @@ the change a person made. A job found by neither the id nor the script is named
 absent. A paused job (`enabled: false`) is named too: a census nobody runs is a
 census that is not noticing a stale site, whatever the reason.
 
+The lander is the fourth row. It is identified by its script because the job is
+not in `jobs.json` on the host that runs this watchdog yet; the spec carries the
+cadence (15 min, one landing per tick) so the same rule applies, and the watchdog
+names the merge path `job-silent` — "not in the scheduler's job list" — until it
+is registered. That is the finding working, not a false alarm: an unwatched merge
+path should read as unwatched. Register the job and the row goes green with no
+code change; add its id to the spec then, because a stable id is stronger than
+the script fallback.
+
+Two faults, two names. `job-failed` is for a job that ran and did not end `ok`:
+its stamp is fresh, so an age-only check would call it healthy. It is read on its
+own and does not wait for age — an hourly job that fails every tick must alert
+within the hour, not after a missed tick. `job-silent` is for a job that did not
+run: absent, paused, no readable stamp, or older than the bound. A job that is
+both old and failed gets both, because both are true and each has its own fix.
+Neither suppresses the other; both are suppressed by `dead-scheduler`, which has
+already explained every stale stamp and every run that did not happen.
+
 The bound is the same formula as §2 with no run duration to add —
 `max(1.5 × cadence, cadence + 600 s)` — so the deploy's two missed ticks are 25
 minutes and the hourly jobs' one missed tick plus its grace is 90 minutes. The
-finding is `job-silent`, one per job, with the job name, its id, the age, its last
-status and the limit in the detail. It is suppressed while `dead-scheduler` is
-named, because a dead scheduler has already explained every stale stamp: one
-cause gets one name, the same rule `dead-worker` follows.
+`job-silent` finding is one per job, with the job name, its id, the age, its last
+status and the limit in the detail. `job-failed` has no bound: it fires on the
+status, not the clock.
 
 `--dry-run` prints the per-job ages it read (`jobs: AH snapshot sync 43m, …`), so
 the observation can be quoted rather than described. `--jobs-file` overrides the
@@ -285,9 +304,24 @@ Same host. A dead host, a dead network, a dead Telegram bot account, and a
 one machine changes that. The job check adds one more same-host limit: it trusts
 `jobs.json` to be the ticker's honest bookkeeping, so a scheduler that advances a
 stamp without running the script is a scheduler this watchdog cannot catch — the
-same class of lie as a `hermes send` that reports success. The external check — a
-second machine polling a heartbeat endpoint — is **out of scope** and named here
-instead of pretended covered.
+same class of lie as a `hermes send` that reports success.
+
+The off-host dead-man ping is the external check, and it is in scope for the one
+thing it can prove: on a clean run the assess half sends one GET to
+`WATCHDOG_DEADMAN_URL`, with a two-second bound, and the machine off-host alarms
+when the pings stop. An unset variable means no ping and is never a failure — the
+watchdog is complete without it, and the owner chooses to run without the off-host
+alarm. A run with findings does not ping, because it is already reporting; a
+`--dry-run` does not ping, because a look is not an assessment. The ping is a
+single GET with no redirect followed, it never raises, and a failed ping is a
+journal line, not a finding — a wrong URL must not take down the watchdog that is
+meant to report it.
+
+What it still cannot see: whether the far end accepts and checks the ping (a
+dead-man service that swallows the GET is a false all-clear), whether the
+watchdog's own decisions are right (a silent code bug is still a silent code
+bug), and any of the same-host lies above. The ping reports that this host ran a
+clean assessment; it does not make the assessment true.
 
 ## 7. Decisions agy ruled on
 

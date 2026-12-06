@@ -1,5 +1,6 @@
 {
  "_note": "Four scenarios judged at one instant. The expectation column is written by hand from the contract's table, never dumped from the tool: a dump would bless whatever the tool does today. 'now' is 2026-12-05T22:50:00Z, 16 minutes after the baseline receipt, so the freshness bound is not what any case is about.",
+ "source": "hand-written from the findings table in docs/qa/autonomy/WATCHDOG.md; the expectations are the contract, not a dump of the tool",
  "cases": [
   {
    "name": "healthy, tonight's baseline",
