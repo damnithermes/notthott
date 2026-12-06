@@ -130,6 +130,10 @@
   text-decoration: none;
 }
 
+/* The card imitates the game's own tooltip; a visited link on it would break
+   the imitation, and `a:visited` (0,1,1) out-specifies the rule above. */
+.wow-tooltip__link:visited { color: #d2a025; }
+
 .wow-tooltip__link:hover, .wow-tooltip__link:focus-visible {
   color: #fdf3b0;
   text-decoration: underline;

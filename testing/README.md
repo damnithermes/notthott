@@ -431,3 +431,46 @@ the call shape and remit are `docs/decisions/agy-as-adjudicator.md`.
 `testing/agy_verdict.py` is the adjudication module: one prompt per bundle, plan
 mode, 130 KB wall, cache keyed by `sha256(canonical request)`, and a refusal
 (`unavailable`) for every shape that is not a complete verdict.
+
+# The cascade, checked without a browser
+
+`testing/style_gate.py` reads the four authored sheets and the markup sources
+and resolves CSS specificity. It is the only check here that can see a
+visited-state colour: `a:visited` is `(0,1,1)` and `.suggest__row { color:
+var(--ink) }` is `(0,1,0)`, so the global rule won and an already-visited search
+suggestion rendered purple while every render audit and every screenshot — a
+browser reports the *unvisited* colour on purpose — said it was fine.
+
+```bash
+python3 testing/style_gate.py                 # the tree
+python3 testing/style_gate.py --self-test     # one planted defect per rule
+python3 testing/style_gate.py --probe suggest__row
+python3 testing/style_gate.py --json
+```
+
+Three rules. `colour-literals`: every colour literal is a value a `tokens.css`
+custom property declares; a sheet the design system records as owning its own
+inside (`tooltip.css`) is counted rather than listed, and any other literal must
+be in the gate's `LITERAL_EXEMPTIONS` table with its reason — an entry that
+stops occurring is a finding, so the table cannot become a licence.
+`visited-optout`: an anchor component that paints its own text must keep that
+colour in the visited state, by winning specificity or by restating it in a
+`:visited` rule. `visited-scope`: a `:visited` rule may restate a component's
+colour but never change it, and the base `a:visited` rule lives in `tokens.css`
+and `theme-2006.css` only.
+
+The component set is derived, not listed: anchor classes come from
+`wow-site/render/html.py` and `wow-site/static/suggest.js`, and a class is only
+checked once a sheet gives it a `color`. An anchor with no colour of its own is
+an ordinary link and may take the visited colour.
+
+`--self-test` copies the sheets into a throwaway tree and requires each planted
+defect to go red by name: the suggest opt-out reverted (which must fail naming
+`.suggest__row`), a purple `:visited` opt-in, an undeclared literal, the base
+rule moved into `style.css`, and a tree with no sheets exiting 2 with a named
+gap. Two runs are byte-identical, and `--probe` prints the resting and visited
+winner with their specificities and sheet lines — the before/after a reviewer
+asks for without opening a browser.
+
+`docs/qa/SIGNALS.md` places this check first among the seven signals a "looks
+wrong" report needs, and records why the browser-based ones cannot cover it.
