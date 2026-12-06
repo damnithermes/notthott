@@ -173,6 +173,49 @@ not_applicable`; "the build has no model for this display id" is `not_recorded`
 (a row absent, or the column present and zero), which is what the item cell
 already says for a fact the client does not carry.
 
+## The item backfill, measured
+
+One process, `--jobs 12`, into `wow-site/static/render/`, 2026-12-05. The
+manifest's `minutes` covers the run from its first display id to the manifest
+write; the M2/SKIN/BLP extraction was already warm, so that part is not in it.
+
+| | n |
+|---|---|
+| display ids walked (distinct `models.display_id`) | 8,582 |
+| rendered | 2,772 |
+| absent — `no-model` (`ModelResourcesID_0 = 0`: armour, a texture swap) | 4,836 |
+| absent — `blank` (model resolved, drew nothing at 512 px) | 590 |
+| absent — `no-texture` (material has no BLP this build carries) | 353 |
+| absent — `no-file` (file data id names nothing on disk or on wago) | 30 |
+| absent — `no-row` (display id missing from `ItemDisplayInfo`) | 1 |
+| bytes | 72.0 MB (25.4 KB per render) |
+| distinct M2 file data ids among the renders | 720 |
+| median draw | 290 ms |
+
+So the item half of the site is 2,772 pictures and 5,810 named absences, and the
+absence sentence says which of those two facts it is: `no-model` quotes the
+build's own `ModelResourcesID_0 = 0`, `blank` says the model drew nothing rather
+than pretending the build has no model, `no-texture` and `no-file` name the file
+data id that was missing, and `no-row` says the display id has no row at all.
+
+Two things this run taught:
+
+- **`blank` is not a hole in the data, and it is the class worth a card.** 590
+  display ids resolve to an M2 and textures and rasterise to a fully transparent
+  frame (`2707`, `3550`, `3727` are three). That is 16% of the 3,746 ids that
+  carry a model, so it is the difference between "has a model" and "has a
+  picture". Diagnosing them per model (geosets, scale, material chains) is a
+  card of its own; this one counts them and names them.
+- **Run one backfill at a time.** The raw cache's per-file lock is per process.
+  A predecessor's orphan and this session's run overlapped and each renamed the
+  other's half-written extraction: 2,008 renders / 9.0 min and 1,506 / 12.24 min
+  from those runs, against 2,772 / 3.6 min from a single clean process. Every
+  number above is from the clean run.
+
+**Creatures were not run.** 14,210 display ids over 1,019 models, about 77
+minutes and 770 MB at 256 px by the spike's measurement. That is an owner
+decision with a hosting bill attached, not a default this card takes.
+
 ## What a backfill actually costs
 
 The card's premise was 16,875 renders. Measured against the tables, that number

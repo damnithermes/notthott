@@ -44,8 +44,8 @@ MAX_BYTES = 4_000_000
 # this module's own output: an expectation written from the tool under test would
 # pass through any regression.
 SPIKE_SUBJECTS = {
-    30606: "5cbf2cf5b809b26e8c252ea7eb07a423053e27d29650122485f464585f90c609",
-    127670: "07999c87275f847df35a863f7e82a25c9bcf3da2d54372fbfc9c1fa0ffcb14a8",
+    30606: ("item", "5cbf2cf5b809b26e8c252ea7eb07a423053e27d29650122485f464585f90c609"),
+    127670: ("creature", "07999c87275f847df35a863f7e82a25c9bcf3da2d54372fbfc9c1fa0ffcb14a8"),
 }
 
 _LOADED: dict = {"key": None, "data": None}
@@ -216,7 +216,14 @@ def check(directory: Path) -> int:
             print(f"FAIL sha-mismatch: display {key} is {digest[:12]}, row says "
                   f"{str(found.get('sha256'))[:12]}")
             problems += 1
-    for display_id, want in sorted(SPIKE_SUBJECTS.items()):
+    for display_id, (kind, want) in sorted(SPIKE_SUBJECTS.items()):
+        if kind != str(data.get("kind") or ""):
+            # A one-kind cache cannot hold the other subject. That is the card's
+            # split, not a gap: the creature run is its own decision and its own
+            # 770 MB.
+            print(f"SKIP display {display_id}: this cache is {data.get('kind')!r}, "
+                  f"the subject is {kind!r}")
+            continue
         found = rows.get(str(display_id))
         if not found:
             print(f"FAIL spike-subject-missing: display {display_id} is not in the cache; "

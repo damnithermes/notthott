@@ -673,12 +673,36 @@ def run(kind: str, cache: Path, out: Path, database: Path, jobs: int,
                 if len(failure_detail) < 40:
                     failure_detail.append({"display_id": display_id, "class": code,
                                            "detail": gap["detail"]})
+                # The sentence names what is actually missing. `no-model` is the
+                # build's own answer (ModelResourcesID_0 = 0); every other class
+                # is this run failing to draw a model the build does carry, and
+                # saying "the build does not carry a model" for those would be a
+                # false statement beside a real id.
+                source_table = ("ItemDisplayInfo" if kind == "item"
+                                else "CreatureDisplayInfo")
+                if code == "no-model":
+                    reason = "not_recorded"
+                    text = (f"the build does not carry a model for display "
+                            f"{display_id} ({gap['detail']})")
+                elif code == "no-row":
+                    reason = "not_recorded"
+                    text = (f"the build has no {source_table} row for display "
+                            f"{display_id}")
+                elif code == "blank":
+                    reason = "not_computed"
+                    text = (f"the model for display {display_id} drew nothing at "
+                            f"{SIZE} px, so this site has no picture of it")
+                elif code == "no-texture":
+                    reason = "not_recorded"
+                    text = (f"the build carries no texture page for display "
+                            f"{display_id} ({gap['detail']})")
+                else:
+                    reason = "not_computed"
+                    text = (f"the model for display {display_id} could not be "
+                            f"drawn ({code}: {gap['detail']})")
                 absences[str(display_id)] = {
-                    "value": None, "reason": "not_recorded",
-                    "source": (f"ItemDisplayInfo.{display_id}" if kind == "item"
-                               else f"CreatureDisplayInfo.{display_id}"),
-                    "text": (f"the build does not carry a model for display "
-                             f"{display_id} ({gap['detail']})"),
+                    "value": None, "reason": reason,
+                    "source": f"{source_table}.{display_id}", "text": text,
                 }
                 continue
             assert row is not None
