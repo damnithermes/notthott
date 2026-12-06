@@ -142,6 +142,12 @@ because a gate that cannot be shown to fail guards nothing.
   named as pending, and the surface table agrees with the router.
 - `testing/docs_gate.py` — the site-first intent cannot drift back into a single
   operator's tool.
+- `testing/claims.py` — every assertion in the living docs names its falsifier, by
+  class: a design lineage needs its checked-in reference artefact, a comparative
+  number needs its source, a route claim needs the capability manifest, and a
+  prose rule needs the gate that checks it. The findings the tree already carries
+  are `docs/qa/CLAIMS-DEBT.md`, and the audit refuses an unlisted finding as well
+  as a row deleted while its sentence is unchanged.
 - `testing/import_stress.py` — the importer survives mutated and malformed dumps,
   and refuses them with named codes instead of partial state.
 - `testing/learning_gate.py` — the gap ledger's committed mirror is a valid

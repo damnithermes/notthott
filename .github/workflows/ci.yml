@@ -201,6 +201,20 @@ jobs:
           python testing/roadmap_gate.py --self-test
           python testing/roadmap_gate.py
 
+      # Every sentence that asserts something about this tree must name what
+      # would prove it false: a design lineage needs its artefact, a comparative
+      # number needs its source, a route claim needs the capability manifest, and
+      # a prose rule needs the gate that checks it. The four classes and their
+      # refusals are docs/qa/CLAIMS.md; the findings this tree already has are
+      # docs/qa/CLAIMS-DEBT.md, and the audit fails on an unlisted finding as
+      # well as on a row whose sentence was fixed but not removed. The self-test
+      # plants one defect per class and requires each refusal by name, plus a
+      # dropped debt row, a stale row and an unlisted one.
+      - name: "Claims: every assertion names its falsifier"
+        run: |
+          python testing/claims.py --self-test
+          python testing/claims.py
+
       # A refusing route must be visible. `/professions` refused stale_snapshot
       # for 21 hours while `/roadmap` called it shipped and `/gaps` said nothing,
       # and nothing joined those three facts. The census probes the market routes
