@@ -240,20 +240,30 @@ def _one_canary(base: str, canary: dict, timeout: int) -> dict:
 
 def build_receipt(*, started: datetime, finished: datetime, base: str,
                   corpus: Path, run_document: dict | None, exit_code: int,
-                  canary: dict, note: str = "") -> dict:
+                  canary: dict, note: str = "", declined: bool = False,
+                  next_due: str | None = None) -> dict:
     """One scheduled run, as fields a script can read.
 
     `probes_attempted` counts the probes the door actually answered. A run that
     answers 0 of 63 is not a quiet run, and this field is the only thing that
     tells it apart from one that answered 63 and found nothing wrong.
+
+    A *declined* tick is the fourth case: the ledger's cadence said not yet, so
+    the probe wrote nothing and `run_document` would be the previous run's
+    document. Recording that document would date stale results to this tick, so
+    a decline carries `declined: true`, no outcomes and no run id — only the
+    `next_due` the probe read. It is a heartbeat that proves the worker fired,
+    not a measurement.
     """
-    results = (run_document or {}).get("results") or []
-    attempted = sum(1 for item in results if int(item.get("status") or 0) != 0)
-    outcomes = dict((run_document or {}).get("outcomes") or {})
+    results = [] if declined else (run_document or {}).get("results") or []
+    attempted = 0 if declined else sum(
+        1 for item in results if int(item.get("status") or 0) != 0)
+    outcomes = {} if declined else dict((run_document or {}).get("outcomes") or {})
     receipt = {
         "schema": SCHEMA,
         "run_at": iso(started),
         "finished_at": iso(finished),
+        "declined": bool(declined),
         "probes_attempted": attempted,
         "probes_expected": len(probe_mod.load_corpus(corpus)) if corpus.exists() else 0,
         "outcomes": outcomes,
@@ -261,8 +271,10 @@ def build_receipt(*, started: datetime, finished: datetime, base: str,
         "corpus_sha256": sha256_file(corpus) if corpus.exists() else "",
         "base": base,
         "canary": canary,
-        "run_id": (run_document or {}).get("run_id"),
+        "run_id": None if declined else (run_document or {}).get("run_id"),
     }
+    if declined:
+        receipt["next_due"] = next_due
     if note:
         receipt["note"] = note
     return receipt
@@ -284,11 +296,25 @@ def record(args) -> int:
     rc = 2
     document = None
     note = ""
+    declined = False
+    next_due = None
+    # What the ledger held before the tick, so a decline can be told from a run:
+    # the probe writes nothing when it is not due, so an unchanged file after an
+    # exit 0 is the decline, and a changed one is a measurement.
+    previous_ledger = read_json(out)
+    before_bytes = ledger_fingerprint(out)
     captured = StringIO()
     try:
         with redirect_stdout(captured), redirect_stderr(captured):
             rc = probe_mod.run(args.base, corpus, out, args.timeout, args.limit)
-        document = read_json(out)
+        declined = (run_declined(rc=rc, previous_ledger=previous_ledger,
+                                 before=before_bytes,
+                                 after=ledger_fingerprint(out)))
+        if declined:
+            next_due = (previous_ledger or {}).get("next_due")
+            note = f"skipped not due: next_due {next_due}"
+        else:
+            document = read_json(out)
     except SystemExit as exc:                     # torture_probe's own refusals
         rc = int(exc.code or 2)
         note = str(exc)
@@ -299,8 +325,9 @@ def record(args) -> int:
     canary = canary_probe(args.base, args.timeout)
     receipt = build_receipt(started=started, finished=finished, base=args.base,
                             corpus=corpus, run_document=document, exit_code=rc,
-                            canary=canary, note=note)
-    before = read_json(receipts / "last-receipt.json")
+                            canary=canary, note=note, declined=declined,
+                            next_due=next_due)
+    before = last_measured_receipt(receipts)
     write_json(receipts / f"receipt-{started.strftime('%Y%m%dT%H%M%SZ')}.json",
                receipt)
     write_json(receipts / "last-receipt.json", receipt)
@@ -312,9 +339,30 @@ def record(args) -> int:
     return rc
 
 
+def ledger_fingerprint(path: Path) -> str:
+    """sha256 of the ledger file, or "" when it does not exist."""
+    try:
+        return sha256_file(path)
+    except OSError:
+        return ""
+
+
+def run_declined(*, rc: int, previous_ledger: dict | None,
+                 before: str, after: str) -> bool:
+    """Did this tick decline to run? Exit 0 having written nothing.
+
+    The probe declines before it asks anything: it prints `skipped not due`, exits
+    0 and writes nothing (`docs/qa/torture/LEDGER.md`). A crash also writes
+    nothing but exits non-zero, and a run always rewrites `run_at`/`run_id`, so
+    an unchanged ledger plus exit 0 has exactly one meaning. A missing previous
+    ledger cannot decline — there is no cadence to read.
+    """
+    return rc == 0 and previous_ledger is not None and before == after
+
+
 def delta_lines(before: dict | None, now: dict) -> list[str]:
     """What moved for the worse, in one line each. Nothing moved, nothing said."""
-    if not before:
+    if not before or now.get("declined") or before.get("declined"):
         return []
     lines = []
     old = before.get("outcomes") or {}
@@ -453,6 +501,30 @@ def newest_receipt(directory: Path) -> dict | None:
     return max(candidates, key=lambda d: str(d.get("run_at") or ""))
 
 
+def last_measured_receipt(directory: Path) -> dict | None:
+    """The newest receipt whose tick actually measured something.
+
+    A declined tick is a heartbeat, not a measurement. Its receipt has no
+    outcomes, so comparing it to the previous run would report the loop as
+    having fallen to 0 answered on every tick the ledger is not due. Read the
+    newest non-declined receipt instead; a directory that holds only declines
+    has nothing to compare against yet.
+    """
+    directory = Path(directory)
+    candidates = []
+    for path in directory.glob("receipt-*.json"):
+        document = read_json(path)
+        if isinstance(document, dict) and document.get("run_at") \
+                and not document.get("declined"):
+            candidates.append(document)
+    if candidates:
+        return max(candidates, key=lambda d: str(d.get("run_at") or ""))
+    fallback = read_json(directory / "last-receipt.json")
+    if isinstance(fallback, dict) and fallback.get("declined"):
+        return None
+    return fallback
+
+
 def read_channel_tests(state_dir: Path) -> list[dict]:
     path = Path(state_dir) / "channel-tests.jsonl"
     rows = []
@@ -504,6 +576,7 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
     expected_n = int((receipt or {}).get("probes_expected") or 0)
     canary = (receipt or {}).get("canary") or {}
     complete = bool(receipt) and receipt_is_complete(receipt)
+    declined = bool((receipt or {}).get("declined"))
 
     # 2. the worker / the loop's own silence. Nothing here fires while a dead
     # scheduler already names the cause: one cause gets one name.
@@ -526,6 +599,21 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
                     f"last receipt started {(now - began) / 60:.0f} min ago "
                     f"(cadence {cadence_s // 60} min, "
                     f"limit {stale_after / 60:.0f} min)")
+        elif declined:
+            # A tick the ledger's own cadence declined: the probe read next_due,
+            # wrote nothing and exited 0. There is no measurement here, only a
+            # stamp proving the worker fired, and that is healthy while the
+            # ledger still says the next run is owed. Once the boundary has
+            # passed by the same grace the staleness rule allows, no later
+            # receipt picked the run up and the worker is the one at fault.
+            due = epoch_of(receipt.get("next_due") or "")
+            if due is None:
+                found["dead-worker"] = ("the receipt says the tick declined "
+                                        "but names no next_due")
+            elif due + grace_s <= now:
+                found["dead-worker"] = (
+                    "the tick declined a run that was due "
+                    f"({receipt.get('next_due')}) and no later receipt took it")
         elif expected_n == 0:
             # A detector with no probes has nothing to see with. This is the
             # missing-corpus case, and it must never read as a quiet run.
@@ -879,6 +967,23 @@ def self_test(quiet: bool = False) -> int:
             receipt=_receipt(probes_attempted=0, outcomes={},
                              canary=_canary("unreachable"), exit_code=1),
             scheduler=_scheduler(), channel_tests=_channel()), ["dead-worker"]),
+        # The fourth case: the ledger's cadence declined the tick. It is a
+        # heartbeat, not a measurement, and it is healthy only while the next
+        # run is still owed.
+        ("declined, next run still owed", dict(
+            receipt=_receipt(declined=True, probes_attempted=0, outcomes={},
+                             run_id=None,
+                             next_due="2026-12-06T03:00:00+00:00"),
+            scheduler=_scheduler(), channel_tests=_channel()), []),
+        ("declined, next_due already passed", dict(
+            receipt=_receipt(declined=True, probes_attempted=0, outcomes={},
+                             run_id=None,
+                             next_due="2026-12-05T22:00:00+00:00"),
+            scheduler=_scheduler(), channel_tests=_channel()), ["dead-worker"]),
+        ("declined, no next_due named", dict(
+            receipt=_receipt(declined=True, probes_attempted=0, outcomes={},
+                             run_id=None, next_due=None),
+            scheduler=_scheduler(), channel_tests=_channel()), ["dead-worker"]),
         ("dead-worker, one canary unreachable", dict(
             receipt=_receipt(canary=_canary_mixed(
                 {"canary-slot-missing": "unreachable",
@@ -971,7 +1076,81 @@ def self_test(quiet: bool = False) -> int:
             and newest_receipt(Path(tmp)) == written
         failures += 0 if ok else 1
         print(f"{'PASS' if ok else 'FAIL'} receipt: written, complete, readable back")
-    total = len(scenarios) + len(scheduler_cases) + 1
+
+    # Crash or decline? Only exit 0 having written nothing is a decline.
+    declined_cases = [
+        ("exit 0, ledger untouched", dict(
+            rc=0, previous_ledger={"next_due": "x"}, before="a", after="a"), True),
+        ("exit 0, no ledger to read", dict(
+            rc=0, previous_ledger=None, before="", after=""), False),
+        ("a crash that wrote nothing", dict(
+            rc=1, previous_ledger={"next_due": "x"}, before="a", after="a"), False),
+        ("a run that rewrote the ledger", dict(
+            rc=0, previous_ledger={"next_due": "x"}, before="a", after="b"), False),
+    ]
+    for name, planted, expected in declined_cases:
+        ok = run_declined(**planted) is expected
+        failures += 0 if ok else 1
+        if not quiet or not ok:
+            print(f"{'PASS' if ok else 'FAIL'} declined: {name}")
+
+    # A declined tick, end to end: a real not-due ledger, the probe's own
+    # decline, and the receipt that must say so rather than date the old
+    # document to this run. `canary_probe` is the one network call on this path,
+    # so it is stood in for; the decline itself is torture_probe.run()'s own.
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        corpus = tmp / "questions.json"
+        corpus.write_text(json.dumps([
+            {"id": "A01", "question": "what next"},
+            {"id": "A02", "question": "where is the auction house"},
+        ]), encoding="utf-8")
+        ledger = tmp / "ledger.json"
+        stale = {
+            "schema": probe_mod.SCHEMA,
+            "run_at": "2026-12-05T20:00:00+00:00",
+            "run_id": "stale-run-id",
+            "probes": 63,
+            "outcomes": {"answered": 4, "refused": 59},
+            "next_due": "2999-01-01T00:00:00+00:00",
+        }
+        ledger.write_text(json.dumps(stale, indent=1) + "\n", encoding="utf-8")
+        before = ledger_fingerprint(ledger)
+        receipts = tmp / "receipts"
+        tick = argparse.Namespace(base="http://127.0.0.1:9", corpus=str(corpus),
+                                  out=str(ledger), receipts=str(receipts),
+                                  timeout=1, limit=0)
+        standing = globals()["canary_probe"]
+        globals()["canary_probe"] = lambda base, timeout: _canary()
+        try:
+            with redirect_stdout(StringIO()):
+                rc = record(tick)
+        finally:
+            globals()["canary_probe"] = standing
+        receipt = read_json(receipts / "last-receipt.json") or {}
+        found = [f["name"] for f in assess(
+            now=T0, receipt=receipt, scheduler=_scheduler(),
+            channel_tests=_channel(), baseline=BASELINE_DOC, cadence_s=3600)]
+        ok = (rc == 0 and ledger_fingerprint(ledger) == before
+              and receipt.get("declined") is True
+              and receipt.get("probes_attempted") == 0
+              and receipt.get("outcomes") == {}
+              and receipt.get("run_id") is None
+              and receipt.get("next_due") == stale["next_due"]
+              and receipt.get("note") ==
+              "skipped not due: next_due 2999-01-01T00:00:00+00:00"
+              and found == [])
+        failures += 0 if ok else 1
+        print(f"{'PASS' if ok else 'FAIL'} declined tick: receipt says declined, "
+              "old document untouched, no finding")
+        if not ok:
+            print(f"     rc={rc} declined={receipt.get('declined')} "
+                  f"attempted={receipt.get('probes_attempted')} "
+                  f"run_id={receipt.get('run_id')!r} "
+                  f"next_due={receipt.get('next_due')!r} "
+                  f"note={receipt.get('note')!r} findings={found}")
+
+    total = (len(scenarios) + len(scheduler_cases) + len(declined_cases) + 2)
     print(f"\n{total - failures}/{total} checks passed")
     return 0 if failures == 0 else 2
 
