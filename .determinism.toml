@@ -1,0 +1,311 @@
+# .determinism.toml — frozen capability identities for the determinism
+# ratchet (testing/determinism.py --ratchet). One [[file]] per capability
+# script under testing/: `missing` is the debt the file is allowed to
+# carry, `reason` is the one-line answer for why. The gate refuses when a
+# listed file improves (retire it explicitly:
+# `Determinism-Ratchet: retire <file>` in the commit message), when a new
+# CLI file arrives incomplete (freeze an entry here with a reason), or
+# when a listed file gets worse. Counts are never compared — identity is.
+#
+# To retire an entry, delete it here AND name the file in the commit
+# message with a `Determinism-Ratchet: retire <file>` line.
+
+[[file]]
+path = "absence_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "addon_release.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "agy_packet.py"
+missing = []
+reason = "complete — frozen so a rename cannot pass silently"
+
+[[file]]
+path = "agy_verdict.py"
+missing = []
+reason = "complete — frozen so a rename cannot pass silently"
+
+[[file]]
+path = "ask_eval.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "auction_stress.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "autonomy_check.py"
+missing = ["replay", "bindings", "header"]
+reason = "receipts checked against cron records via cron_run.run_id; replay/bindings pending"
+
+[[file]]
+path = "autonomy_permit.py"
+missing = ["replay", "bindings"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet"
+
+[[file]]
+path = "autonomy_runner.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "avatar_geoset.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "capability_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "card_contract.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "census.py"
+missing = ["replay", "bindings", "header"]
+reason = "live reader (server → findings); no --record mode yet, so no replay expectation is possible; BINDINGS/header pending"
+
+[[file]]
+path = "changelog.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "claims.py"
+missing = ["header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no provenance header in its output yet"
+
+[[file]]
+path = "coverage_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "data_census.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "design_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "design_reference.py"
+missing = []
+reason = "complete — frozen so a rename cannot pass silently"
+
+[[file]]
+path = "determinism.py"
+missing = []
+reason = "this gate; complete — frozen so a rename cannot pass silently"
+
+[[file]]
+path = "docs_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "import_stress.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "issue_links.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "land.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "layout_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "learning_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "link_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "live_read.py"
+missing = []
+reason = "live reader (server → findings); no --record mode yet, so no replay expectation is possible; BINDINGS/header pending"
+
+[[file]]
+path = "loop_export.py"
+missing = ["header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no provenance header in its output yet"
+
+[[file]]
+path = "loop_watchdog.py"
+missing = ["header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no provenance header in its output yet"
+
+[[file]]
+path = "mapping_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "merge_pr.py"
+missing = ["replay", "bindings", "header"]
+reason = "reads API state, no recorded fixture; self-test green; replay/bindings/header pending"
+
+[[file]]
+path = "money_contract.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "no_model_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "numbers_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "page_gallery.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "portability.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "pr_preflight.py"
+missing = []
+reason = "complete — frozen so a rename cannot pass silently"
+
+[[file]]
+path = "pr_triage.py"
+missing = []
+reason = "complete — frozen so a rename cannot pass silently"
+
+[[file]]
+path = "precedence_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "process_watchdog.py"
+missing = []
+reason = "complete — frozen so a rename cannot pass silently"
+
+[[file]]
+path = "project_digest.py"
+missing = []
+reason = "complete — frozen so a rename cannot pass silently"
+
+[[file]]
+path = "promote.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "provenance_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "question_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "refusal_census.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "roadmap_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "roadmap_snapshot.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "search_eval.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "serve.py"
+missing = ["selftest", "replay", "bindings", "header"]
+reason = "serve tool exercised by serve_gate; no --self-test/--replay/--check-bindings/--header of its own yet"
+
+[[file]]
+path = "serve_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "site_gates.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "style_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "torture_loop.py"
+missing = ["selftest", "replay", "bindings", "header"]
+reason = "driven by torture_probe; no --self-test/--replay/--check-bindings/--header of its own yet"
+
+[[file]]
+path = "torture_probe.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "triage.py"
+missing = []
+reason = "complete — frozen so a rename cannot pass silently"
+
+[[file]]
+path = "trust_root.py"
+missing = []
+reason = "complete — frozen so a rename cannot pass silently"
+
+[[file]]
+path = "vendor_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "worker_env_gate.py"
+missing = ["bindings", "header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no BINDINGS declared yet, no provenance header in its output yet"
+
+[[file]]
+path = "worktree_sweep.py"
+missing = ["header"]
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no provenance header in its output yet"
