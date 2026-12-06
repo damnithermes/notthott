@@ -1,0 +1,24 @@
+{
+  "page_kind": "set",
+  "note": "A template may only cite facts the set page already states: the set's name, the first two named pieces in the order the set records them, the profession line when the row carries one, and the first bonus spell the page names. The set row records no class, so no template claims one; `voice` narrows a line to the commenter's class, level band (low <45, mid 45-54, high 55+) or faction instead. No threshold, drop chance or piece count appears in the fiction, and no template names a container because a set row carries no binding for one to hold.",
+  "templates": [
+    {"id": "set-page", "requires": ["name"], "text": "{name} is a set, which means several items with one shared opinion."},
+    {"id": "set-grind", "requires": ["name"], "text": "I have run the same content for {name} long enough that the drops know me by name."},
+    {"id": "set-piece", "requires": ["name", "piece"], "text": "The {piece} is the piece everyone remembers, because it is the one that dropped for somebody else."},
+    {"id": "set-two-pieces", "requires": ["piece", "piece_other"], "text": "The {piece} and the {piece_other} are two pieces of one set and two different kinds of disappointment."},
+    {"id": "set-last", "requires": ["name"], "text": "The last piece of {name} lives in my bank as an idea."},
+    {"id": "set-profession", "requires": ["name", "profession"], "text": "{name} is a {profession} set, which means the grind has a supplier."},
+    {"id": "set-bonus", "requires": ["name", "bonus"], "text": "The {bonus} bonus is the reason for {name}. The rest is armour with a matching colour."},
+    {"id": "set-bonus-argue", "requires": ["bonus"], "text": "Nobody has ever equipped the {bonus} bonus and felt it instantly. They have all described it as noticeable."},
+    {"id": "set-drop-story", "requires": ["piece"], "text": "The {piece} dropped on a run I was not on. I have been told that story four times."},
+    {"id": "set-duplicate", "requires": ["piece"], "text": "I have the {piece} twice and no use for either copy."},
+    {"id": "set-tank", "requires": ["name"], "voice": {"classes": ["Warrior", "Paladin", "Druid"]}, "text": "Tanked in {name} for a season and the set bonus was the only part the raid noticed."},
+    {"id": "set-healer", "requires": ["name"], "voice": {"classes": ["Priest", "Druid", "Shaman", "Paladin"]}, "text": "Healed in {name} and the set kept promising something the fights never needed."},
+    {"id": "set-low", "requires": ["name"], "voice": {"bands": ["low"]}, "text": "I am {level} and {name} is a museum exhibit I keep clicking on."},
+    {"id": "set-high", "requires": ["name"], "voice": {"bands": ["high"]}, "text": "{name} is the set you finish at the cap and then wear while doing nothing."},
+    {"id": "set-horde", "requires": ["name"], "voice": {"factions": ["Horde"]}, "text": "Horde side, {name} is a status symbol among people who will not admit it is a status symbol."},
+    {"id": "set-alliance", "requires": ["name"], "voice": {"factions": ["Alliance"]}, "text": "Alliance side, {name} is worn in Stormwind and discussed nowhere else."},
+    {"id": "set-collection", "requires": ["name"], "text": "Every piece of {name} I own is on a different character."},
+    {"id": "set-mid", "requires": ["name"], "voice": {"bands": ["mid"]}, "text": "{name} is the set I was going to finish before the next one came out."}
+  ]
+}

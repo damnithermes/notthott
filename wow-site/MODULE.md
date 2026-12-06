@@ -111,20 +111,20 @@ menu, as a form with a label and an answer region.
   never lists it to a visitor and never falls back to another item's picture.
 - `dump.py` — a visitor's dump read as data: body cap, form part, character
   plan. It writes nothing and keeps nothing.
-- `comments.py` — the Moonbrook Archive: the fiction block below an item or
-  quest page, seeded on `(page_kind, page_id, comment_index)` with no clock and
-  no `random`. The roster is `data/comments/cast.json`, a hundred people built
-  once by `make_cast.py`; the templates are JSON beside it. A template declares
-  the page facts it needs, so a comment can cite a drop NPC or a zone but cannot
-  invent one, and `voice` narrows it to the commenter's class, level band and
-  faction so the line fits the person. A template that names a container also
-  declares it and the bindings the sentence is true for; `data/world.json` owns
-  the era's containers and what each one accepts, so a soulbound item is never
-  placed in a guild bank tab or on a bank alt. A member under the page's level
-  is not drawn rather than being promoted. The block is appended by the server between
-  the answer and the footer, never by `view.py`, and no tooltip, plan or `/ask`
-  document can read it. `reply` and `report` are labels, not links: the site
-  stores no visitor content.
+- `comments.py` — the Moonbrook Archive: the fiction block below an item,
+  quest, NPC, spell or set page, seeded on `(page_kind, page_id, comment_index)`
+  with no clock and no `random`. The roster is `data/comments/cast.json`, a
+  hundred people built once by `make_cast.py`; the templates are JSON beside it.
+  A template declares the page facts it needs, so a comment can cite a drop NPC
+  or a zone but cannot invent one, and `voice` narrows it to the commenter's
+  class, level band and faction so the line fits the person. A template that
+  names a container also declares it and the bindings the sentence is true for;
+  `data/world.json` owns the era's containers and what each one accepts, so a
+  soulbound item is never placed in a guild bank tab or on a bank alt. A member
+  under the page's level is not drawn rather than being promoted. The block is
+  appended by the server between the answer and the footer, never by `view.py`,
+  and no tooltip, plan or `/ask` document can read it. `reply` and `report` are
+  labels, not links: the site stores no visitor content.
 - `avatars.py` — the cast's cached 3D renders, read from
   `wow-sync/databases/comment-avatars/` (gitignored client-derived art, filled
   by `archive_avatars.py`). `comments.py` asks `has()` before pointing at
