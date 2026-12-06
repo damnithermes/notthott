@@ -8,8 +8,8 @@
   "expect": {
     "tables": {
       "creature": 2,
-      "creature_loot_template": 5,
-      "reference_loot_template": 4,
+      "creature_loot_template": 6,
+      "reference_loot_template": 5,
       "npc_vendor": 2
     },
     "columns": {
@@ -33,18 +33,18 @@
     },
     "loot": {
       "item_rows": 3,
-      "reference_rows": 2,
-      "expanded_rows": 4,
-      "pairs": 7,
-      "items": 7,
+      "reference_rows": 3,
+      "expanded_rows": 5,
+      "pairs": 8,
+      "items": 8,
       "npcs": 2,
-      "reference_entries": 2,
-      "reference_rows_in_tables": 4,
+      "reference_entries": 3,
+      "reference_rows_in_tables": 5,
       "missing_reference_entries": [],
       "reference_chain_entries": [],
       "other_item_type_rows": 0,
-      "quest_required_rows": 1,
-      "quest_required_pairs": 1
+      "quest_required_rows": 2,
+      "quest_required_pairs": 2
     },
     "vendor": {
       "rows": 2,
@@ -61,13 +61,13 @@
         "kb_aggregate_rows": 1,
         "kb_npcs": 2,
         "kb_items": 4,
-        "server_pairs": 7,
+        "server_pairs": 8,
         "agree": 4,
         "kb_only": 0,
-        "server_only": 3,
+        "server_only": 4,
         "kb_npcs_in_server": 2,
         "kb_items_in_server": 4,
-        "server_items_without_kb_row": 3,
+        "server_items_without_kb_row": 4,
         "kb_npcs_not_in_creature": [],
         "chance": {
           "match_row": 3,
@@ -75,15 +75,15 @@
           "derived_group_match": 1,
           "differ": 0
         },
-        "quest_required_rows": 1,
-        "quest_required_pairs": 1,
+        "quest_required_rows": 2,
+        "quest_required_pairs": 2,
         "quest_required_in_kb": 0,
         "count_rows": 2,
         "comments": {
-          "VMaNGOS 1.12": 8,
-          "quest item of the creature query (drop not seen in the sniffs)": 1
+          "VMaNGOS 1.12": 9,
+          "quest item of the creature query (drop not seen in the sniffs)": 2
         },
-        "comment_rows": 9,
+        "comment_rows": 11,
         "examples": [
           {
             "npc": 9001,
@@ -105,6 +105,14 @@
             "npc": 9002,
             "item": 204,
             "label": "Fixture Dust / Fixture Boar",
+            "kb": "no KB row",
+            "server": "pair present (server)",
+            "verdict": "differ"
+          },
+          {
+            "npc": 9002,
+            "item": 205,
+            "label": "item 205 / Fixture Boar",
             "kb": "no KB row",
             "server": "pair present (server)",
             "verdict": "differ"
@@ -140,7 +148,7 @@
         "kb_only_npcs": 0,
         "kb_only_items": 0,
         "server_only_npcs": 2,
-        "server_only_items": 3
+        "server_only_items": 4
       },
       "vendor": {
         "kb_pairs": 2,

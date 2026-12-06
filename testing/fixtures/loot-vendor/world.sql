@@ -57,12 +57,14 @@ INSERT INTO `creature_loot_template` VALUES
 (9001,1,500,100,0,1,0,1,1,'VMaNGOS 1.12'),
 (9001,0,400,100,1,1,0,1,1,'quest item of the creature query (drop not seen in the sniffs)'),
 (9002,0,200,0.02,0,1,0,1,1,'VMaNGOS 1.12'),
-(9002,1,501,100,0,1,0,1,1,'VMaNGOS 1.12');
+(9002,1,501,100,0,1,0,1,1,'VMaNGOS 1.12'),
+(9002,1,502,100,1,1,0,1,1,'quest item of the creature query (drop not seen in the sniffs)');
 INSERT INTO `reference_loot_template` VALUES
 (500,0,201,50,0,1,0,2,4,'VMaNGOS 1.12'),
 (500,0,202,25,0,1,0,1,1,'VMaNGOS 1.12'),
 (501,0,203,0,0,1,1,1,1,'VMaNGOS 1.12'),
-(501,0,204,0,0,1,1,1,1,'VMaNGOS 1.12');
+(501,0,204,0,0,1,1,1,1,'VMaNGOS 1.12'),
+(502,0,205,100,0,1,0,1,1,'VMaNGOS 1.12');
 INSERT INTO `npc_vendor` VALUES
 (9002,0,300,2,3600,0,1,NULL,0,0,0),
 (9002,1,301,0,0,0,1,NULL,0,0,0);

@@ -84,7 +84,9 @@ HERE = Path(__file__).resolve()
 ROOT = Path(os.environ.get("NOTTHOTT_HOME") or HERE.parents[3])
 KB_DEFAULT = ROOT / "wow-sync/databases/recipes/wow-forever-db/wow_forever.db"
 EXPORT_ROOT = ROOT / "wow-sync/databases/server-loot"
-FIXTURE = HERE.parents[3] / "testing/fixtures/loot-vendor"
+# From ROOT, not from this file: a copy of the script elsewhere still finds
+# the tree's fixture, so the self-test can run from a planted copy.
+FIXTURE = ROOT / "testing/fixtures/loot-vendor"
 
 # Every column the answer depends on, per table. A dump that renames one refuses
 # by table and column name rather than reading a zero.
@@ -1070,6 +1072,7 @@ CHECKS = (
     "a grouped chance of zero is derived, not copied",
     "vendor stock columns are carried",
     "the world-drop aggregate rows are not pairs",
+    "a quest-required reference carries its flag to its items",
     "the examples are ordered by NPC then item",
     "the document matches the hand-written expectation",
 )
@@ -1098,6 +1101,9 @@ PLANTS = (
     ("vendor stock dropped",
      'if _int(row["maxcount"]) > 0:\n            stock["maxcount_rows"] += 1',
      'if False:\n            stock["maxcount_rows"] += 1'),
+    ("a quest-only reference stops propagating its flag",
+     'quest_required or _int(child["QuestRequired"]) == 1)',
+     '_int(child["QuestRequired"]) == 1)'),
     ("examples unsorted",
      'for pair in sorted(server_only)[:limit]:',
      'for pair in sorted(server_only, reverse=True)[:limit]:'),
@@ -1124,11 +1130,13 @@ def _plant_caught(name, planted):
     if name == "MinCount/MaxCount dropped":
         return drop["count_rows"] == 0
     if name == "the comment dropped":
-        return drop["comments"].get("None") == 9
+        return drop["comments"].get("None") == 11
     if name == "chance compared exactly":
         return drop["chance"].get("match_row", 0) < 3
     if name == "a grouped chance treated as a copy":
         return drop["chance"].get("derived_group", 0) == 0
+    if name == "a quest-only reference stops propagating its flag":
+        return drop["quest_required_pairs"] < 2
     if name == "vendor stock dropped":
         return planted["diff"]["vendor"]["stock"].get("maxcount_rows", 0) == 0
     if name == "examples unsorted":
@@ -1156,21 +1164,26 @@ def self_test():
     document = build_document(dump, kb)
     drop = document["diff"]["drop"]
     check("the four tables are read",
-          document["tables"] == {"creature": 2, "creature_loot_template": 5,
-                                 "reference_loot_template": 4,
+          document["tables"] == {"creature": 2, "creature_loot_template": 6,
+                                 "reference_loot_template": 5,
                                  "npc_vendor": 2}, document["tables"])
     check("a reference row expands to its items",
-          document["loot"]["pairs"] == 7
-          and document["loot"]["expanded_rows"] == 4,
+          document["loot"]["pairs"] == 8
+          and document["loot"]["expanded_rows"] == 5,
           document["loot"]["pairs"])
     check("QuestRequired is carried",
-          drop["quest_required_rows"] == 1 and drop["quest_required_pairs"] == 1
+          drop["quest_required_rows"] == 2 and drop["quest_required_pairs"] == 2
           and drop["quest_required_in_kb"] == 0, drop["quest_required_rows"])
+    check("a quest-required reference carries its flag to its items",
+          drop["quest_required_pairs"] == 2 and drop["quest_required_rows"] == 2
+          and (9002, 205) in {(row["npc"], row["item"])
+                              for row in drop["examples"]},
+          drop["quest_required_pairs"])
     check("MinCount/MaxCount are carried", drop["count_rows"] == 2,
           drop["count_rows"])
     check("the comment is carried",
-          drop["comments"].get("VMaNGOS 1.12") == 8
-          and drop["comment_rows"] == 9, drop["comments"])
+          drop["comments"].get("VMaNGOS 1.12") == 9
+          and drop["comment_rows"] == 11, drop["comments"])
     check("a copied chance matches within the dump's precision",
           drop["chance"].get("match_row") == 3, drop["chance"])
     check("a grouped chance of zero is derived, not copied",

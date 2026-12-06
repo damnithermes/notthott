@@ -80,9 +80,9 @@ The fixture is `testing/fixtures/loot-vendor/`: a `world.sql` with a few rows pe
 table (a direct item, a reference row pointing at a two-item group, a
 quest-required row, a vendor pair with stock), a `kb.sql` of the same NPCs, and an
 `expected.json` whose rows were derived by reading those two files, never dumped
-from the tool. `--self-test` plants eight defects in a copy of the script -- no
+from the tool. `--self-test` plants nine defects in a copy of the script -- no
 expansion, no `QuestRequired`, no counts, no comment, an exact chance compare, a
-grouped chance taken as a copy, no vendor stock, an unsorted example list -- and
+grouped chance taken as a copy, a quest-only reference that stops propagating its flag, no vendor stock, an unsorted example list -- and
 requires each to turn a check red. `--check-bindings` proves the dump and the KB
 are really read by planting one row in each and requiring the pair counts to move
 by one.
