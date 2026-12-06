@@ -100,10 +100,16 @@ MERGE_STATE_REASONS = {
 
 # The BEHIND recovery. One server-side update, then a bounded wait: the queue
 # lands a sibling every few minutes, so a PR that goes BEHIND mid-queue would
-# otherwise need a human hand-rebase at the busiest moment. The full pipeline
-# is ~25 s; 200 s is room for one update plus a couple of re-runs, and it is a
-# cap, not a promise — exhausting it is a refusal that names the update.
-UPDATE_BUDGET_SECONDS = 200.0
+# otherwise need a human hand-rebase at the busiest moment.
+#
+# The budget is sized from measurement, not from the day it was written. The
+# original 200 s assumed a ~25 s pipeline; on 2026-12-05 the pipeline measured
+# 2 m 32 s, 2 m 37 s and 2 m 44 s on three green runs of the same workflow, so
+# 200 s covered at most one run and refused a healthy PR while it was still
+# working (#154, #160, #166 — #166 merged on the next invocation with no change).
+# 360 s is room for one update plus a full re-run with margin, and it stays a
+# cap, not a promise: exhausting it is still a refusal that names the update.
+UPDATE_BUDGET_SECONDS = 360.0
 UPDATE_POLL_SECONDS = 10.0
 # A poll cap independent of the clock: a caller that injects a clock which does
 # not advance must still terminate.
