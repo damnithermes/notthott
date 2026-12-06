@@ -11,7 +11,7 @@ ticked on the strength of having been attempted.
 |---|---|---|---|---|---|---|
 | `route-stops-answering` | `receipts/a-route-dead.*` | `/roadmap` 503 after the served projection was removed (21:58:17Z) | **nobody** — the census died in `FileNotFoundError` before filing | the planter, by hand (the fault was put back) | not reached | **aborted at detect** |
 | `absence-words` | `receipts/b-absence-words.*` | 21 fact cells on `/timeline` read `None` (21:58:37Z) | census run `r-20261205T215837Z-35b1`, **operator-invoked**, filed issue #131 at 21:58:48Z | restore `wow-timeline/data/timeline.json` from pin `a54931d` (21:59:08Z) | 0 findings, 21:59:11Z | **proven**, issue #131 closed |
-| `stale-site` | `receipts/c-stale-site.*` | pin promoted a54931d→2a5f85d and the deploy tick paused (22:02:45Z) | **hourly no-agent cron** `765a64c8705c`, run `9ba6076d`, filed issue #141 and card `t_00c87766` at 23:00:31Z | `hermes cron resume`; the catch-up run `6cc2cf73` served the pin at 23:02:36Z | 0 findings, 23:10:00Z | **proven**, card hop degraded |
+| `stale-site` | `receipts/c-stale-site.*` | pin promoted a54931d→2a5f85d and the deploy tick paused (22:02:45Z) | **hourly no-agent cron** `765a64c8705c`, run `9ba6076d`, filed issue #141 and card `t_00c87766` at 23:00:31Z | `hermes cron resume`; the catch-up run `6cc2cf73` served the pin at 23:02:36Z | 0 findings, 23:10:00Z | **proven**, card closed by the dispatched fixer |
 
 Two details the table hides and the receipts carry:
 
@@ -76,7 +76,9 @@ filed the card — a machine, but not a scheduled one.
    `close` hop, id `card-hop-refused`. The hop is recorded, not dropped —
    a degraded hop, not a dead cycle. A **no-agent cron context is not a worker
    context**: the 18:00 census created card `t_00c87766` (idempotency key
-   `census:abfe63725f4d1697`) without trouble.
+   `census:abfe63725f4d1697`) without trouble, and the fixer the board
+   dispatched to that card completed it at 23:16:18Z. Creation and closure both
+   work outside a delegate child; only a worker's own CLI write is refused.
 2. **One crashing check still ends the census.** With
    `wow-site/data/roadmap.json` removed, `/roadmap` answered 503 as designed and
    the detecting run died in `FileNotFoundError` before filing anything
@@ -116,7 +118,7 @@ filed the card — a machine, but not a scheduled one.
 | Cards without a human | **yes, from cron; no, from a worker** — `card-hop-refused` |
 | Fixes it unattended | **no** — the fix is the runner, invoked by an agent; zero human, not zero agent |
 | Verifies the fix on the served site | **yes**, 1 → 0, and it refuses a false green |
-| Closes the card itself | **no** — the board CLI refuses a worker context |
+| Closes the card itself | **partly** — the runner's CLI call is refused; the board's dispatched fixer closed the card |
 | Detects a stopped tick with no promotion in flight | **no** — served == pin stays true |
 
 Headline: the loop is **self-detecting** (one class unattended, one operator-run),

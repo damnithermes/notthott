@@ -214,6 +214,11 @@ What this refuses:
                      a 404 that says which spell is absent
   spell-golden       /spell/1022 (the live "Blessing of Protection" row) is
                      byte-identical to the frozen page
+  client-markup-in-prose  no page the fixture serves prints the client's own
+                     template markup: the spell resolver fills `$d`, `$sN` and a
+                     referenced spell's fields from the rows it draws and names
+                     every construct no row answers in words, and the one scan
+                     covers every route rather than the spell page alone
   view-completeness  every schema id maps to blocks; unknown ids and unknown
                      block kinds raise instead of dumping raw JSON
   character-panel    /character/{slug} renders professions, the quest log and
@@ -5711,8 +5716,15 @@ def case_spell_page(ctx):
     not, so the cell prints the id instead; 6671 records no effect rows and
     says so instead of drawing an empty table. An unknown id and a non-numeric
     one are 404s that say which spell is absent, and a KB the server cannot open
-    is the named unavailable page. The description is printed as the row says,
-    with its client markup — nothing is derived from an effect coefficient.
+    is the named unavailable page.
+
+    The description is the client's template and the page fills only what its
+    own rows answer: 1022's `$d` and `$25771d` are the two spells' durations,
+    and its sentence says the figures were filled rather than scaled. 133 asks
+    for a periodic total no row carries, so the page names that gap instead of
+    printing `$o2`; 437739 is `$@spelldesc438170`, which the page draws as that
+    spell's own sentence. `client-markup-in-prose` scans every page for what is
+    left when a resolver forgets one.
     """
     status, content_type, body, _ = ctx.server.respond(
         f"/spell/{GOLDEN_SPELL}", {}, ctx.read_db, ctx.read_db)
@@ -5723,7 +5735,9 @@ def case_spell_page(ctx):
     if content_type != "text/html; charset=utf-8":
         _fail("spell-page", "text/html; charset=utf-8", content_type)
     for needle in ("Blessing of Protection", "Spell 1022 · Rank 1",
-                   "protected from all physical attacks for $d",
+                   "protected from all physical attacks for 6 s",
+                   "Applies Forbearance for 60 s",
+                   "fills it from rows it already draws",
                    "Recorded facts", "<td>Rank</td><td>Rank 1</td>",
                    "<td>Level band</td><td>10</td>",
                    "<td>Duration</td><td>6 s</td>",
@@ -5796,6 +5810,27 @@ def case_spell_page(ctx):
     if status != 503 or b"Unavailable" not in body:
         _fail("spell-page", "503 when the KB cannot be read",
               f"{status} {body[:200]!r}")
+    # A template with a construct no row answers prints the gap, not the markup.
+    status, _, body, _ = ctx.server.respond("/spell/133", {}, ctx.read_db,
+                                            ctx.read_db)
+    fireball = body.decode("utf-8")
+    if status != 200:
+        _fail("spell-page", "200 for the template spell", str(status))
+    if "total over its duration" not in fireball:
+        _fail("spell-page", "Fireball's periodic total is named as a gap",
+              fireball[:800])
+    if "Hurls a fiery ball" in fireball:
+        _fail("spell-page", "no half-filled sentence", "the template was drawn")
+    # `$@spelldesc<id>` is the referenced spell's own sentence, said out loud.
+    status, _, body, _ = ctx.server.respond("/spell/437739", {}, ctx.read_db,
+                                            ctx.read_db)
+    inline = body.decode("utf-8")
+    if status != 200:
+        _fail("spell-page", "200 for the description pointer", str(status))
+    if "Balnazzar plunges the cathedral into darkness" not in inline:
+        _fail("spell-page", "the pointed-at description is drawn", inline[:800])
+    if "the description of the spell it points at" not in inline:
+        _fail("spell-page", "the page says whose words these are", inline[:800])
     # /ask is the second door, not a second rendering: the matched line draws
     # the route's own document and blocks. The bytes differ only by the answer
     # region `/ask` announces above the page, which is the door's own chrome.
@@ -5805,6 +5840,75 @@ def case_spell_page(ctx):
             or asked[2][0]["blocks"] != direct[2][0]["blocks"]):
         _fail("spell-page", "/ask?q=spell 1022 draws the spell page's blocks",
               f"{[entry['schema'] for entry in asked[2]]}")
+
+
+# The client's own template markup, in one pattern for every page. Two shapes:
+# `$s1`/`$d`/`$25771d` (a letter after the `$`, optionally behind a spell id)
+# and `$?`/`${`/`$@` (the conditional, arithmetic and description-pointer
+# wrappers). A money figure (`$5`, `$1,000`) has no letter after the digits and
+# is deliberately not matched. This is the one scan a new client string has to
+# pass: the spell resolver is what fills them today, and
+# `testing/mapping_gate.py` owns the quest half.
+CLIENT_MARKUP = re.compile(r"\$(?:\{|\?|@|<|\d*[A-Za-z])")
+
+# Every page the fixture answers, drawn through the real server. Entity pages
+# that exist only on the live KB are not here — `--live` has its own probe —
+# and a route this list does not name is a page the scan does not see.
+CLIENT_MARKUP_PAGES = (
+    ("/", ()), ("/search?q=thunder", ("q", "thunder")),
+    ("/item/868", ()), ("/item/19019", ()),
+    ("/item/868/tooltip", ()),
+    ("/quest/868", ()), ("/npc/5827", ()), ("/set/1", ()),
+    ("/spell/1022", ()), ("/spell/133", ()),
+    ("/spell/437739", ()), ("/spell/9331", ()),
+    # The card's own reproduce line, and the spell page's second door: `/ask`
+    # re-enters the same route, so a door that re-rendered would leak here.
+    ("/ask?q=spell%20133", ("q", "spell 133")),
+    ("/character/ada-lovelace", ()), ("/timeline", ()),
+    ("/gaps", ()), ("/roadmap", ()), ("/about", ()),
+    ("/thanks", ()), ("/how", ()), ("/plan", ()),
+)
+
+
+def _visible_text(body):
+    """The words a reader sees: tags dropped, entities resolved."""
+    return unescape(re.sub(r"<[^>]+>", " ", body))
+
+
+def case_client_markup(ctx):
+    """No page prints the client's own template markup as prose.
+
+    The spell page's description is a client template (`$s1`, `$o2`, `$d`) and
+    used to be drawn as written; the quest page had a resolver and the spell
+    page did not. This case is the scan that closes the class rather than the
+    instance: every page the fixture serves is drawn through the real server,
+    its text is stripped of tags, and any `$` + letter, `$?`, `${`, `$@` or `$<`
+    left in it fails by page, token and context. A template with a construct no
+    row answers must say so in words, which is why an empty page is not a pass:
+    a page that draws nothing because it 500s is caught here too.
+    """
+    for label, query in CLIENT_MARKUP_PAGES:
+        path = label.split("?", 1)[0]
+        params = {query[0]: [query[1]]} if query else {}
+        if path == "/plan":
+            # `/plan` is the one page that reads the pinned market instead of
+            # either database, and it refuses a request with no visitor.
+            status, _, body, _ = ctx.server.respond(
+                path, plan_fixture.visitor_query(), ctx.read_db, ctx.read_db,
+                auction=ctx.auction)
+        else:
+            status, _, body, _ = ctx.server.respond(
+                path, params, ctx.read_db, ctx.read_db, ctx.character_fixture)
+        if status != 200:
+            _fail("client-markup-in-prose", f"200 for {label}",
+                  f"{status} {body[:200]!r}")
+        text = _visible_text(body.decode("utf-8"))
+        match = CLIENT_MARKUP.search(text)
+        if match:
+            start = max(0, match.start() - 60)
+            _fail("client-markup-in-prose", f"no template markup on {label}",
+                  f"{match.group(0)!r} in …{text[start:match.end() + 60]!r}",
+                  _artifact(body))
 
 
 def case_spell_golden(ctx):
@@ -9276,6 +9380,7 @@ CANARY_LABELS = (
     "absence-damage canary",
     "absence-type canary",
     "absence-effect canary",
+    "client-markup canary",
     "provenance-agreement canary",
     "provenance-stamp canary",
     "provenance-chip canary",
@@ -10490,6 +10595,7 @@ CASES = (
     ("set-golden", case_set_golden),
     ("spell-page", case_spell_page),
     ("spell-golden", case_spell_golden),
+    ("client-markup-in-prose", case_client_markup),
     ("character-panel", case_character_panel),
     ("character-armory", case_character_armory),
     ("character-unknown", case_character_unknown),
@@ -10588,6 +10694,34 @@ def live_probe(ctx):
         sources = ctx.search.item_sources(ctx.search.connect(kb_db), 19019)
         print(f"live: item 19019 -> {item['name'] if item else None}; "
               f"{len(sources)} source row(s)")
+        # The spell description is the client's template. The fixture case
+        # proves three rows; this sweeps the class on the host's own KB through
+        # the same resolver the page uses, and names the count rather than
+        # claiming the three rows generalise.
+        kb = ctx.search.connect(kb_db)
+        try:
+            rows = kb.execute(
+                "SELECT spell_id, name, description, duration_ms FROM db2_spells "
+                "WHERE description IS NOT NULL AND trim(description) <> ''"
+            ).fetchall()
+            prose = gaps = leaks = 0
+            for row in rows:
+                spell = dict(row)
+                text, gap_list, _ = ctx.view._spell_text(
+                    " ".join(spell["description"].split()), spell,
+                    ctx.search.spell_effects(kb, spell["spell_id"]),
+                    ctx.search.spell_references(kb, spell["description"]))
+                if gap_list:
+                    gaps += 1
+                else:
+                    prose += 1
+                    if "$" in text:
+                        leaks += 1
+                        print(f"live: LEAK spell {spell['spell_id']} -> {text[:120]}")
+            print(f"live: spell descriptions -> {len(rows)} row(s), {prose} resolved, "
+                  f"{gaps} named as a gap, {leaks} leak(s)")
+        finally:
+            kb.close()
     finally:
         conn.close()
 
@@ -11972,6 +12106,29 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "absence-contract")
         failures += expect_red("absence-effect canary", code, output,
                                "absence-contract")
+
+        # The defect this gate exists for: a template the resolver cannot fill
+        # printed as prose, `$o2` and all. A half-filled sentence is the same
+        # bug with better manners, so the case must go red naming the page and
+        # the token rather than merely exiting non-zero.
+        module_copy = tmp / "module-rawtemplate"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '        if gaps:\n'
+               '            blocks.append({"kind": "notice",\n'
+               '                           "text": _spell_template_notice(gaps)})',
+               '        if gaps:\n'
+               '            blocks.append({"kind": "prose", "title": "What it does",\n'
+               '                           "text": description})')
+        code, output = _run_child(module_copy, fixture, "client-markup-in-prose")
+        failures += expect_red("client-markup canary", code, output,
+                               "client-markup-in-prose")
+        for needle in ("/spell/133", "$o"):
+            if needle not in output:
+                failures += 1
+                print(f"FAIL client-markup canary: the case did not name "
+                      f"{needle!r}")
+
 
         # A descriptor that reads a different key from the age notice: the
         # professions document carries its freshness at the top level, so the
