@@ -15,14 +15,15 @@ edited, so the undo is resuming the job and re-promoting the old pin.
 | 2026-12-05T23:02:36+00:00 | — | `2a5f85d5c` | the tick's own output: *notthott-deploy: serving 2a5f85d5c (pin) on :8080*; `.served-commit` rewritten 18:02:36 ET |
 | 2026-12-05T23:10:00+00:00 | verify | `5e608bb43f0f2c0e` | `live_read.py` re-read the served site: **0 findings**, `live:stale-site:notthott-live/.served-commit` absent |
 | 2026-12-05T23:10:48+00:00 | close | `card-hop-refused` | `hermes kanban complete t_00c87766` → `kanban: delegate_task child contexts cannot mutate Kanban tasks via the CLI` (degraded hop, recorded not dropped) |
+| 2026-12-05T23:16:18+00:00 | close | `t_00c87766` | the card's **dispatched fixer** re-verified the live read (0 findings), confirmed served == pin, and completed the card — the close hop happened, just not through the runner |
 
 Machine record: `receipts/c-stale-site.jsonl`. `score` reads:
 
 ```json
 {"cycle": "c-stale-site",
- "hops": ["guard","snapshot","plant","plant","detect","fix","verify","close"],
+ "hops": ["guard","snapshot","plant","plant","detect","fix","verify","close","close"],
  "minutes_per_hop": {"snapshot":[0.0],"plant":[0.01,0.02],"detect":[57.73],
-                     "fix":[2.01],"verify":[7.47],"close":[0.81]},
+                     "fix":[2.01],"verify":[7.47],"close":[0.81,5.48]},
  "human_touches": 0}
 ```
 
@@ -45,7 +46,8 @@ Machine record: `receipts/c-stale-site.jsonl`. `score` reads:
 - The fix hop was **agent-invoked**, two minutes after the cron filed: the
   schedule was resumed by the runner, not by a scheduled repair. Zero *human*
   touches, not zero agent (PROTOCOL §1).
-- `close` is a **degraded hop** in this context: the board CLI refuses a delegate
-  child, so the card was left for the board or the census's own worker.
+- `close` is a **degraded hop for the runner**: the board CLI refuses a delegate
+  child. The card itself was completed by the fixer the board dispatched, at
+  23:16:18Z — so the hop happened, one context over.
 - The rule detects *served ≠ pin*. A tick that stops while **no promotion is in
   flight** is invisible to it, because served == pin stays true.
