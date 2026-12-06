@@ -790,3 +790,58 @@ backlog and a plan:
 - **Richer search needs no capture at all**, only an index build for spells. It
   is the cheapest of the four and the one that changes the most pages, because
   every result row already exists as a link.
+
+## 6. The era/modern seam
+
+The line, stated once: **structure and chrome stay era; interaction and
+accessibility go modern.** A 2006 page can be restored rather than imitated, but
+only if the two halves are named. Chrome means what a visitor recognises — the
+cream paper, the Verdana 13px set, `#369` links, the 1px rules, the dense
+`2px 6px` table, the gold banner label, the comment block's banner-and-hairline
+shape, the voice. Interaction means what a body expects in 2026 — a focus ring it
+can see, a dark scheme when the OS asks for one, a target a thumb can hit,
+numerals that line up, and no motion when the reader asked for none. Skinning one
+onto the other by selector is the failure this section exists to prevent; the
+difference belongs in a layer, and the layer is variables first.
+
+The proposal is `lab/design/tokens-modern.css`, loaded after `tokens.css` and
+after the two hand-written sheets, and it does exactly five things:
+
+| the layer adds | mechanism | why it cannot live in the era sheets |
+|---|---|---|
+| radius and a hairline | `--nt-radius` 4px feeding `--bs-border-radius-sm` 3px, `--bs-border-radius` and `--bs-border-radius-lg` 6px; `--bs-border-width` 1px; `--bs-border-color-translucent` a `color-mix` of `--nt-rule` | the era sheet cannot round a Bootstrap component without out-specifying it; the variables are 5.3.3's own |
+| a focus ring in both schemes | `--nt-focus` remapped inside `prefers-color-scheme: dark`, plus `outline` on `:focus-visible` for the components whose ring 5.3.3 hardcodes as a `box-shadow` | `outline` and the focus `box-shadow` are properties, not variables; the dark value has no home in a sheet that has no dark block |
+| native dark mode | `color-scheme: light dark` and one `@media (prefers-color-scheme: dark)` map of the `--nt-` palette | the era sheets deliberately carry no scheme block (§3.3, `theme-2006.css`'s header), and a toggle would be script the site does not have |
+| a 44px target floor | `--nt-hit` on nav links, `button`, `.btn`, `[role="button"]`, `.btn-close` | density is the era look; a target floor is a different axis and must not change type or padding to buy it |
+| tabular numerals, and silence under reduced motion | `font-variant-numeric: tabular-nums` on table cells; `transition: none; animation: none` in `prefers-reduced-motion: reduce` | neither property is a Bootstrap variable, and both are absent from the era sheets by omission rather than by decision |
+
+Three rules hold the layer honest, and each is checkable. It carries **no
+important flag** — it wins by being last and by variable value, so a rule that
+lost is visible instead of buried. It **changes no light-mode colour**: every
+value either reproduces the shipped look or lives inside the dark block. And it
+**migrates nothing**: `style.css` and `theme-2006.css` keep every surface they
+own today, and the cost of the seam is stated in the same terms — 32 literal
+colour declarations in those two sheets (9 and 23) do not reach the dark block
+until they read a token, and the two hardcoded `border-radius: 0` on inputs and
+buttons keep those corners square on the 22 surfaces until they are deleted.
+
+The evidence is a comparison, not a preference. `lab/design/README.md` carries
+three directions of the same item page and the same `/pulse` page —
+`restored` (era chrome, modern manners; recommended), `archive-2026` (era banner
+and headings over a Bootstrap re-layout of the body), and `cosplay` (the control,
+too 2006 on purpose) — each openable from disk with no server and no build step,
+each loading only Bootstrap 5.3.3, `tokens.css` and the layer. In Chromium every
+keyboard stop computes a 2px ring (`#336699` light, `#9cc8ff` dark) with no
+`box-shadow`; the ring clears 3:1 on all five surfaces in both schemes
+(5.31–6.00 light, 8.19–10.25 dark, computed by `lab/design/contrast.py` from the
+token files rather than typed); nav links, buttons and the close control measure
+44px; every table cell computes tabular figures; and all six pages are 390px
+wide without overflow. `archive-2026` is the expensive one: re-laying the body
+re-wraps all 22 surfaces and re-baselines the six byte-compared goldens, so it is
+the direction to refuse with a number rather than an opinion.
+
+Two things this section does not do. It does not migrate a surface — that is a
+later card, and its first commit deletes the literals above. And it does not
+move `/pulse`: that page is `t_d719d13e`'s, the mockups draw it from the receipt
+seam already fixed in `docs/qa/autonomy/WATCHDOG.md` §2 and §5, and the sample
+rows are labelled fixture data because they are.
