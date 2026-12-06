@@ -376,12 +376,18 @@ def npc_response(npc_id, read_db, kb_db):
 # the page it hands back announces its answer and no route function has to know
 # it was reached through `/ask`. A context, not a module global, because the
 # server answers requests on threads.
-_ANNOUNCING = contextvars.ContextVar("notthott_announcing", default=False)
+#
+# The value is the door's own outcome — `{"reason": <closed-set code>,
+# "slot": <facet>}` from `view.answer_reason` — because the region is also where
+# the code rides. `None` means the request did not come through `/ask`, and no
+# region is drawn at all.
+_ANNOUNCING: contextvars.ContextVar = contextvars.ContextVar(
+    "notthott_announcing", default=None)
 
 
 @contextlib.contextmanager
-def _answering():
-    token = _ANNOUNCING.set(True)
+def _answering(reason=None, slot=""):
+    token = _ANNOUNCING.set({"reason": reason or "", "slot": slot or ""})
     try:
         yield
     finally:
@@ -432,8 +438,9 @@ def _render_page(schema_id, document, comment_block=None, fragment=False):
         blocks.append(comment_block)
         if tail is not None:
             blocks.append(tail)
+    announcing = _ANNOUNCING.get()
     return html_render.render(blocks, fragment=fragment,
-                              announce=_ANNOUNCING.get() and not fragment)
+                              announce=announcing if not fragment else None)
 
 
 def _missing(*paths):
@@ -1437,7 +1444,8 @@ def ask_response(query, read_db, kb_db, character_dir=None, auction=None):
     """
     result = ask.resume(_carried_turn(query), _first(query, "q"))
     target = ask_target(result)
-    with _answering():
+    reason, slot = view.answer_reason(result)
+    with _answering(reason, slot):
         if target is not None:
             path, pairs = target
             return _route(path, parse_qs(urlencode(pairs), keep_blank_values=True),
