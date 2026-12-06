@@ -148,10 +148,18 @@ class Api:
             raise merge_pr.GhError(proc.stderr.strip() or f"gh pr view {pr} failed")
         return json.loads(proc.stdout)
 
-    def update_branch(self, pr: int) -> None:
+    def update_branch(self, pr: int, head: str) -> None:
+        """Update the branch only if its head is still the one that was read.
+
+        `expected_head_sha` turns the update into a compare-and-swap: if the
+        head moved between the view and this call, GitHub answers 422 instead
+        of rebasing a head nobody evaluated. A blind retry would be the same
+        hole with an extra round trip, so the caller skips by name instead.
+        """
         proc = self._call([
             "api", "-X", "PUT", f"repos/{merge_pr.Gh(self.cwd).slug()}"
             f"/pulls/{pr}/update-branch",
+            "-f", f"expected_head_sha={head}",
         ])
         if proc.returncode:
             raise merge_pr.GhError(
@@ -267,7 +275,18 @@ def land_one(api, pr: int, gh, git, opts: Options, lane: Lane,
                 lane.skip(pr, f"still BEHIND after {updates} update(s)")
                 return "skipped"
             updates += 1
-            api.update_branch(pr)
+            head = str(view.get("headRefOid") or "")
+            try:
+                api.update_branch(pr, head)
+            except merge_pr.GhError as exc:
+                # The CAS refused: the head is not the one this tick decided
+                # on. That is a skip with a reason, never a retry — a retry
+                # would rebase a head nobody read.
+                lane.skip(
+                    pr, f"update-branch refused the compare-and-swap on head "
+                        f"{head[:9]}: {exc}; nothing was rebased and the head "
+                        f"will be re-read next tick")
+                return "skipped"
             lane.say(
                 f"update #{pr} {str(view.get('headRefName') or '')}: origin/main "
                 f"merged into the head (attempt {updates}); waiting for the checks")
@@ -380,12 +399,14 @@ def tick(root: Path, opts: Options, lane: Lane, api=None, gh=None, git=None,
 
 class FakeApi:
     def __init__(self, pulls: list[dict], views: dict[int, list[dict]],
-                 update_fails: str = ""):
+                 update_fails: str = "", cas_fails: str = ""):
         self.pulls = pulls
         self.views = {number: list(seq) for number, seq in views.items()}
         self.updates: list[int] = []
+        self.update_heads: list[str] = []
         self.reads: list[int] = []
         self.update_fails = update_fails
+        self.cas_fails = cas_fails
 
     def open_pulls(self) -> list[dict]:
         return list(self.pulls)
@@ -395,7 +416,11 @@ class FakeApi:
         seq = self.views[pr]
         return seq.pop(0) if len(seq) > 1 else seq[0]
 
-    def update_branch(self, pr: int) -> None:
+    def update_branch(self, pr: int, head: str) -> None:
+        """Mirrors the real CAS: a moved head is refused, not rebased."""
+        self.update_heads.append(head)
+        if self.cas_fails:
+            raise merge_pr.GhError(self.cas_fails)
         if self.update_fails:
             raise merge_pr.GhError(self.update_fails)
         self.updates.append(pr)
@@ -443,9 +468,11 @@ def self_test() -> int:
     import tempfile
 
     def run(pulls, views, opts: Options | None = None, codes=None,
-            lock: Path | None = None, update_fails: str = ""):
+            lock: Path | None = None, update_fails: str = "",
+            cas_fails: str = ""):
         out, err = io.StringIO(), io.StringIO()
-        api = FakeApi(pulls, views, update_fails=update_fails)
+        api = FakeApi(pulls, views, update_fails=update_fails,
+                      cas_fails=cas_fails)
         merger = FakeMerger(codes)
         with tempfile.TemporaryDirectory(prefix="land-selftest-") as tmp:
             options = opts or Options(wait_seconds=0, poll_seconds=0)
@@ -574,12 +601,34 @@ def self_test() -> int:
         expect("the lock is released, not left stale",
                code == 0 and merger.calls == [7], out)
 
-    # 13. A gh failure on update is a named error, not a stack trace.
-    code, out, _err, _api, _merger = run(
-        _pulls(7), {7: [_view(merge_state="BEHIND")]},
-        update_fails="HTTP 422: merge conflict")
-    expect("an update failure is reported",
-           code == 2 and "merge conflict" in out, out)
+    # 13. The update is a compare-and-swap pinned to the head this tick read.
+    #     When GitHub refuses it — the head moved — that is a named skip, not a
+    #     retry and not a tick abort: one attempt, no merge, and the sha the
+    #     lane decided on is the sha it sent.
+    code, out, _err, api, merger = run(
+        _pulls(7), {7: [_view(head="b" * 40, merge_state="BEHIND")]},
+        cas_fails="HTTP 422: expected_head_sha does not match the current head")
+    expect("a refused compare-and-swap is a named skip, never a retry",
+           code == 0 and merger.calls == [] and api.updates == []
+           and len(api.update_heads) == 1
+           and api.update_heads == ["b" * 40]
+           and "skip #7" in out and "compare-and-swap" in out
+           and "bbbbbbbbb" in out and "HTTP 422" in out, out)
+
+    # 13b. The CAS is in the request, not only in the comment: the sha travels
+    #      to `gh api` as expected_head_sha, or the call is a blind rebase.
+    recorded: dict = {}
+
+    def _record(args):  # the one seam `Api` shells out through
+        recorded["args"] = args
+        return subprocess.CompletedProcess(["gh"], 0, "{}", "")
+
+    probe = Api(Path("."))
+    probe._call = _record  # type: ignore[method-assign] - a fake gh
+    probe.update_branch(7, "d" * 40)
+    expect("the update-branch request carries expected_head_sha",
+           "expected_head_sha=" + "d" * 40 in recorded.get("args", []),
+           repr(recorded.get("args")))
 
     if failures:
         print(f"FAIL - {failures} self-test failure(s)")

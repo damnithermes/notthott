@@ -368,6 +368,8 @@ def looks_like_path(token: str) -> bool:
         return False
     if "/" in token:
         return True
+    if re.fullmatch(r"\.[A-Za-z0-9_][A-Za-z0-9_.-]*", token):
+        return True  # a dotfile: `.gitignore`, `.editorconfig`
     return bool(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:py|md|json|toml|lua|"
                              r"yml|yaml|txt|db|html|css|js|ts|sh|cfg|ini)", token))
 
@@ -403,7 +405,11 @@ def owned_paths(value: str) -> tuple[list[dict], bool]:
         else:
             tokens = re.findall(r"[.~A-Za-z0-9_@][A-Za-z0-9_.@~/*-]*", segment)
         for token in tokens:
-            token = token.strip().strip(".,;:")
+            # A trailing period/comma is prose; a leading dot is not. `.github`
+            # and `.gitignore` are real declared paths, and stripping the dot
+            # reported `.github/workflows/ci.yml` as premise-missing on a card
+            # whose path exists.
+            token = token.rstrip(".,;:")
             while token.startswith(("+", "-")) and len(token) > 1:
                 token = token[1:]
             if not looks_like_path(token):
@@ -1152,6 +1158,24 @@ def self_test() -> int:
              "uses the promote verb instead of specify")):
         check(f"source canary: names {why!r}", forbidden_verbs(planted) == [why],
               f"{planted!r} -> {forbidden_verbs(planted)}")
+
+    # 5b. A declared path starting with a dot is a real path. Stripping the
+    #     leading dot turned `.github/workflows/ci.yml` into
+    #     `github/workflows/ci.yml` and reported the card premise-missing on a
+    #     file that exists.
+    declared, _ = owned_paths("`.github/workflows/ci.yml`")
+    check("paths: the leading dot is kept on a declared path",
+          [item["path"] for item in declared] == [".github/workflows/ci.yml"],
+          str(declared))
+    check("paths: a declared dotfile is a path",
+          [item["path"] for item in owned_paths("- .gitignore")[0]] == [".gitignore"],
+          str(owned_paths("- .gitignore")))
+    check("paths: the declared .github path resolves from this checkout",
+          resolves(".github/workflows/ci.yml", ROOT),
+          str(ROOT / ".github" / "workflows" / "ci.yml"))
+    check("paths: a trailing period is still prose",
+          [item["path"] for item in owned_paths("wow-site/view.py.")[0]]
+          == ["wow-site/view.py"], str(owned_paths("wow-site/view.py.")))
 
     # 6. Same input, same output: the document is a function of its inputs, and
     #    the rows are in a stated order rather than in iteration order.
