@@ -49,6 +49,11 @@ and card ids. A route or a table named in prose is **not**, because a false matc
 there parks a good card, which is the expensive direction to be wrong. That limit
 is stated here rather than discovered by the first person who trusts the check.
 
+An id inside a fenced block is a quotation, not a dependency: a card that shows
+the shape of the rule (`t_deadbeef was refused by premise-missing`) is not asking
+for that card to exist. An inline backticked id still counts — that is how a card
+names a card it waits on.
+
 ## The budget
 
 Promotion is capped by measured drain, not by appetite:

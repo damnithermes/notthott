@@ -20,6 +20,7 @@ It writes no status: the database is opened read-only.
     python3 testing/triage.py --self-test           # planted cards, each named
     python3 testing/triage.py --replay testing/fixtures/triage/cases.json
     python3 testing/triage.py --check-bindings
+    python3 testing/triage.py --attack fenced-example-id   # a recorded attack
     python3 testing/triage.py --deopt               # the plan, or the step that failed
 
 The four refusals, each with a canary in `--self-test`:
@@ -455,8 +456,20 @@ def resolves(value: str, root: Path) -> bool:
     return (root / value).exists()
 
 
+FENCE = re.compile(r"(?ms)^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$")
+
+
 def referenced_ids(body: str) -> list[str]:
-    return sorted(set(re.findall(r"\bt_[0-9a-f]{8}\b", body or "")))
+    """The card ids this body names as a dependency, not as an example.
+
+    A fenced block quotes: it is where a card shows the shape of a rule
+    ("`t_deadbeef` was refused") without asking for that id to exist. Scanning
+    it made a card that documents this tool unpromotable, which is the same
+    false positive the owner-marker check already refuses to make. An inline
+    backticked id still counts: a card that depends on another says so that way.
+    """
+    return sorted(set(re.findall(r"\bt_[0-9a-f]{8}\b",
+                                 FENCE.sub("", body or ""))))
 
 
 def premise(card: dict, ids: set[str], root: Path) -> tuple[str | None, list[str]]:
@@ -1011,6 +1024,13 @@ def self_test() -> int:
         check(f"{case_name}/{card_id}: evidence says {phrase!r}",
               phrase in row["evidence"], row["evidence"])
 
+    # 2a. A quoted id inside a fence is an example, not a dependency: the card
+    #     that documents this rule must pass its own check.
+    spec, row = attack_row("fenced-example-id")
+    check("premise: a fenced example id is not a premise",
+          row["verdict"] != "premise-missing"
+          or spec["quoted"] not in row["evidence"], row["evidence"])
+
     # 2. The budget: a negative rate promotes nothing and prints why; a positive
     #    rate promotes exactly what it allows and no more.
     spec = cases.get("budget-negative")
@@ -1167,6 +1187,65 @@ STEPS = ("usage", "read", "measure", "judge", "budget", "order", "promote",
          "render")
 
 
+ATTACKS = {
+    # A card that quotes an id inside a fence is describing the rule, not
+    # depending on that card. The first version of `referenced_ids` scanned the
+    # whole body and refused it, so the card that documents this tool could not
+    # be promoted by it.
+    "fenced-example-id": {
+        "id": "t_aa000001",
+        "title": "docs: write the triage rule down",
+        "body": """Lane: implementation
+Base: origin/main @ ef0549b
+Data: -
+Owns: `docs/qa/TRIAGE.md`
+Existing capability: `hermes kanban specify`
+Gates: the rule is written down
+
+This card quotes an example so a reader knows the shape:
+
+```text
+t_deadbeef was refused by premise-missing
+```
+
+Evidence: quoted, not referenced.
+""",
+        "quoted": "t_deadbeef",
+    },
+}
+
+
+def attack_row(name: str) -> tuple[dict, dict]:
+    """The planted card's verdict, run through the live functions."""
+    spec = ATTACKS[name]
+    card = {key: spec[key] for key in ("id", "title", "body")}
+    board = {"cards": [dict(card, created_at="2026-12-06T03:00:00Z")],
+             "completions": 30, "specified": 0,
+             "built_at": "2026-12-06T04:00:00Z"}
+    result = run_case(board, ROOT)
+    return spec, next(row for row in result["rows"] if row["id"] == spec["id"])
+
+
+def attack(name: str) -> int:
+    """Run one recorded attack against the rule it was written to break.
+
+    Exit 1 when the attack still gets through, 0 when the rule holds. The
+    command is in the pull request's `Skill-use: adversarial` block, so the
+    claim is re-measured rather than read.
+    """
+    if name not in ATTACKS:
+        print(f"triage: no attack named {name!r}; have {sorted(ATTACKS)}",
+              file=sys.stderr)
+        return 2
+    spec, row = attack_row(name)
+    if row["verdict"] == "premise-missing" and spec["quoted"] in row["evidence"]:
+        print(f"attack {name}: BROKEN — {row['verdict']}: {row['evidence']}")
+        return 1
+    print(f"attack {name}: PASS — the quoted id is not a premise; "
+          f"verdict {row['verdict']}: {row['evidence']}")
+    return 0
+
+
 def plan() -> str:
     return "\n".join(f"  {index + 1}. {name}" for index, name in enumerate(STEPS))
 
@@ -1278,6 +1357,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--replay", nargs="?", const=str(cases_path()),
                         help="replay the fixture cases")
     parser.add_argument("--check-bindings", action="store_true")
+    parser.add_argument("--attack", metavar="NAME",
+                        help=f"run one recorded attack: {', '.join(ATTACKS)}")
     parser.add_argument("--deopt", nargs="?", const="plan",
                         help="print the plan, or one step's bindings and failures")
     return parser.parse_args(argv)
@@ -1303,14 +1384,29 @@ def main(argv: list[str] | None = None) -> int:
         return replay(Path(args.replay))
     if args.check_bindings:
         return audit_bindings(cases_path())
+    if args.attack:
+        return attack(args.attack)
+    if args.header:
+        # The header answers "where would this come from and how old is it",
+        # which a runner with no board still has to be able to ask: the proof
+        # gate runs this command on a checkout, and a checkout has no board.
+        board = (args.board or os.environ.get("HERMES_KANBAN_BOARD")
+                 or "default").strip()
+        now = utc(args.now) if args.now else datetime.now(timezone.utc)
+        try:
+            path = Path(args.board_db) if args.board_db else board_path(board)
+            present = path.is_file()
+        except Gap:
+            path, present = Path(args.board_db or f"board {board}"), False
+        head = header(f"{path}", board, now, args.window_hours,
+                      extra={"board_present": present})
+        print(json.dumps({"header": head}, indent=2, sort_keys=True))
+        return 0
     try:
         document, board, _ = live_document(args)
     except Gap as exc:
         print(f"triage: {exc}", file=sys.stderr)
         return 2
-    if args.header:
-        print(json.dumps({"header": document["header"]}, indent=2, sort_keys=True))
-        return 0
     rows = document["rows"]
     budget = document["header"]["budget"]
     promoted = None
