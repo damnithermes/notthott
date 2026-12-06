@@ -256,11 +256,13 @@ def quests_section(level, faction, slug):
              "open": [{"id": q.get("id"),
                        "title": (q.get("title") if q.get("title") not in (None, "")
                                  else absence.missing("not_recorded",
-                                                      "next_open_quests")),
+                                                      "next_open_quests",
+                                                      text=absence.OPEN_QUESTS_UNRECORDED)),
                        "level": q.get("level"),
                        "startable": (q.get("startable") if q.get("startable") is not None
                                      else absence.missing("not_recorded",
-                                                          "next_open_quests"))}
+                                                          "next_open_quests",
+                                                          text=absence.OPEN_QUESTS_UNRECORDED))}
                       for q in (row.get("open") or []) if isinstance(q, dict)]}
             for row in guides if isinstance(row, dict)
         ],
@@ -336,14 +338,16 @@ def turnins(ids):
         resolved.append({
             "id": row.get("id"),
             "title": (row.get("title") if row.get("title") not in (None, "")
-                      else absence.missing("not_recorded", "quest_endpoints")),
+                      else absence.missing("not_recorded", "quest_endpoints",
+                                           text=absence.QUEST_ENDPOINTS_UNRECORDED)),
             "level": row.get("level"),
             "accept": _endpoint(row.get("accept")),
             "turnin": _endpoint(row.get("turnin")),
             "granted_in": row.get("granted_in"),
             "zone_differs": (row.get("turnin_zone_differs_from_grant")
                              if row.get("turnin_zone_differs_from_grant") is not None
-                             else absence.missing("not_recorded", "quest_endpoints")),
+                             else absence.missing("not_recorded", "quest_endpoints",
+                                                  text=absence.QUEST_ENDPOINTS_UNRECORDED)),
         })
     return {
         "ids": list(ids),
