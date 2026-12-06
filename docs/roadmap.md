@@ -36,12 +36,12 @@ Once you know what moved, the next question is what is here at my level: which
 item, which quest, which creature, what it drops, who sells it, where it is handed
 in. One search reaches everything the database knows and lets you narrow by kind,
 and every result opens the page that answers the follow-up — the stats and the
-sources on an item, a hover card for the item you are reading about, the pieces of
-a set and what wearing two, four or six of them unlocks, a spell's ranks and what
-grants them, a creature's level, faction, stock and the quests it gives, and a
-quest's objectives, rewards, gains, prose and chain. Objectives that ask for an
-item are answered down to the last rung: where that item drops, who sells it, or
-what makes it.
+sources on an item, a hover card for the item you are reading about, the pieces
+of a set and what wearing two, four or six of them unlocks, a spell's ranks and
+what grants them, a creature's level, faction, stock and the quests it gives,
+where that creature stands on the map, and a quest's objectives, rewards, gains,
+prose and chain. Objectives that ask for an item are answered down to the last
+rung: where that item drops, who sells it, or what makes it.
 
 Capabilities:
 - search everything the database knows — items, quests, NPCs, spells, sets — and filter by kind
@@ -50,6 +50,7 @@ Capabilities:
 - an item set — its pieces and what wearing 2/4/6 unlocks
 - a spell — what it does, its ranks, what grants it
 - NPC detail — level, faction, drops, vendor stock, quests
+- where this NPC stands, on the map
 - quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain
 - quest objectives with their sources — where each item an objective asks for drops, who sells it, or what makes it
 

@@ -1,10 +1,10 @@
 {
   "board": {
     "board": "notthott",
-    "fingerprint": "9620fb82bffab8739d8dd60e04f0446c446bd1b49324d1f79462663c961339fc"
+    "fingerprint": "33e23df54f4fd47068aad5c6637c97afa51890e92214b80c0b3b9fc9f9ee9a22"
   },
-  "doc_sha256": "1a653edb69347098fbaa6edf130703845e97706934e6cbde6ceaa15861976eef",
-  "generated_at": "2026-12-05T13:08:50-05:00",
+  "doc_sha256": "cf0e3fc7ded88b7fc4070349111afe69ecbbf381bbd9005b7493229f1aace86c",
+  "generated_at": "2026-12-05T19:47:51-05:00",
   "items": [
     {
       "capability": "what changed between two client builds, and when",
@@ -60,6 +60,13 @@
       "card": null,
       "route": "/npc/{id}",
       "state": "shipped",
+      "theme": "know-where-you-are"
+    },
+    {
+      "capability": "where this NPC stands, on the map",
+      "card": "t_0396ed2d",
+      "route": null,
+      "state": "considering",
       "theme": "know-where-you-are"
     },
     {
@@ -170,10 +177,9 @@
     },
     {
       "capability": "repair cost on an item (what a vendor charges to repair it)",
-      "card": "t_771213be",
-      "note": "waiting on data or a decision",
+      "card": "t_91222e2b",
       "route": null,
-      "state": "next",
+      "state": "considering",
       "theme": "know-what-it-is-worth"
     },
     {
@@ -220,5 +226,5 @@
     }
   ],
   "schema": "notthott-roadmap/1",
-  "source_sha": "2f5851f7ddfea2fcffa20dc75ff8e5a8a4961280"
+  "source_sha": "b8791857d3776e69ace2cb5c59ad92441b82cc89"
 }
