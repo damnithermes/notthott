@@ -122,8 +122,15 @@ def sha256_of(path: Path) -> str:
 
 # ----------------------------------------------------------------- provenance
 
-def parse_provenance(text: str) -> list[dict]:
-    """The rows of the six-column capture table, validated. Raises on a bad shape."""
+def parse_provenance(text: str, *, prefix: str = "captures/",
+                     suffix: str = ".png") -> list[dict]:
+    """The rows of the six-column capture table, validated. Raises on a bad shape.
+
+    The shape is the same everywhere the six fields are recorded, so the other
+    reader of this table — `lab/voice/harvest.py`, whose captures are archived
+    HTML rather than PNGs — passes its own prefix and suffix instead of holding
+    a second copy of the validator. The defaults are this directory's captures.
+    """
     lines = text.splitlines()
     try:
         start = lines.index(PROVENANCE_HEADER[0])
@@ -143,8 +150,8 @@ def parse_provenance(text: str) -> list[dict]:
                 "(file, source URL, captured at, snapshot id, sha256, archivist)")
         file_, source, captured, snapshot, digest, archivist = cells
         file_ = file_.strip("`")
-        if not file_.startswith("captures/") or not file_.endswith(".png"):
-            raise Refusal(f"provenance-file: {file_!r} is not a captures/*.png path")
+        if not file_.startswith(prefix) or not file_.endswith(suffix):
+            raise Refusal(f"provenance-file: {file_!r} is not a {prefix}*{suffix} path")
         if not source.startswith("http"):
             raise Refusal(f"provenance-source: {file_} names no http(s) source URL")
         if not ISO.match(captured):
@@ -167,20 +174,22 @@ def capture_path(root: Path, name: str) -> Path:
     return root / CAPTURE_DIR / Path(name).name
 
 
-def check_provenance(root: Path, rows: list[dict], captures: list[Path]) -> dict:
+def check_provenance(root: Path, rows: list[dict], captures: list[Path],
+                     *, capture_dir: str = CAPTURE_DIR,
+                     prefix: str = "captures/") -> dict:
     """One row per capture, every hash matching, nothing extra."""
     by_file = {}
     for row in rows:
         if row["file"] in by_file:
             raise Refusal(f"provenance-duplicate: {row['file']} has two rows; one capture, one row")
         by_file[row["file"]] = row
-    names = {"captures/" + p.name for p in captures}
+    names = {prefix + p.name for p in captures}
     for name in sorted(names):
         if name not in by_file:
             raise Refusal(
-                f"provenance-less reference: {name} is in captures/ with no row in "
+                f"provenance-less reference: {name} is in {capture_dir}/ with no row in "
                 "PROVENANCE.md — a capture nobody dated is an undated screenshot")
-        actual = sha256_of(capture_path(root, name))
+        actual = sha256_of(root / capture_dir / Path(name).name)
         if actual != by_file[name]["sha256"]:
             raise Refusal(
                 f"sha256 mismatch: {name} hashes to {actual}, PROVENANCE.md records "
