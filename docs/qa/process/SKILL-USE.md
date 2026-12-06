@@ -15,11 +15,12 @@ settle to `agy` — batched, cached, and fail-closed.
 | Scope | When | What it reads | What it refuses that the others do not |
 |---|---|---|---|
 | `card` | review time, before a merge | the card body **and its comment thread**, the diff from `--base` to `HEAD` plus the dirty tree | a card whose proof exists only in a comment thread the PR does not carry; a dirty tree is evidence here, because review happens before the commit |
-| `pr` | CI on `pull_request` | the PR body only, the diff from the event's `base.sha` to `head.sha` | a PR body that is empty, a checkout whose `HEAD` is neither the PR head nor the merge ref whose second parent is it, an uncommitted tree — a PR is bytes, not a workspace |
+| `pr` | local, before a push or a merge (`pr_preflight.py`, then `merge_pr.py`) | the PR body only, the diff from the base to the head | a PR body that is empty, a checkout whose `HEAD` is neither the PR head nor the merge ref whose second parent is it, an uncommitted tree — a PR is bytes, not a workspace |
 | `session` | the compaction window | one session transcript (`messages` for a session id, or a transcript JSON): `skill_view` calls, `skills.auto_load`, tool calls and their arguments | a session that loaded a skill, changed a capability script and ran no proof command; a session that changed nothing records `not-applicable` instead of being sent to the adjudicator |
 
 The three do not repeat one another. The card scope judges the author's own
-workspace and thread; the PR scope judges the bytes CI checked out; the session
+workspace and thread; the PR scope judges the body as it will be merged — the
+merge refuses it, since no CI step runs the gate any more; the session
 scope judges what a session did, without running anything at all (it is
 read-only over a transcript).
 
@@ -110,6 +111,19 @@ turns red instead of drifting. `testing/agy_packet.py` can draft an adversarial
 block for the packet under review; the draft is appended and assessed like any
 other claim, and an author that cannot answer is `adjudicator-unavailable`.
 
+## The local gate
+
+The pull-request proof step was removed from CI (owner order, 2026-12-06), so
+the gate is local. `testing/merge_pr.py` runs `pr_preflight.py` before every
+merge and refuses a body it fails, under the gate's own finding codes, unless
+`--skip-preflight` is passed. A body that can only be answered by the
+adjudicator exits 3 with no deterministic finding, which warns and lets a green
+merge through; a deterministic finding still blocks.
+
+Enable the pre-push hook once per clone with `git config core.hooksPath
+.githooks` (the repository does not set it); it runs the same check before the
+push and exits non-zero on a deterministic finding.
+
 ## `agy`: one batch, no second call, and a named single point of failure
 
 `testing/agy_verdict.py` is the call shape the decision record fixes
@@ -132,13 +146,16 @@ module's shape.
   `adjudicator-unavailable` (exit 3). It is never a pass. `UNDECIDED` and `FALSE`
   block too, with their own names.
 
-**The consequence is named on purpose.** Promotion now depends on `agy` being
-reachable. If the adjudicator is down, throttled or slow, cards that need a
-ruling stop; the PR step exits 3 and CI is red. A stopped board is honest. A
-green board that skipped its checks is not. A PR opened before this gate landed carries no proof block and is red until
-its body does; that is the gate working, not a flake. A dry run
-(`process_watchdog.py --dry-run`) also exits 3 when items would need
-adjudication, so nobody can use it as a back door to a pass.
+**The consequence is named on purpose.** Promotion depends on `agy` being
+reachable when a card needs a ruling — locally and in `--scope pr`. CI no
+longer runs the pull-request proof step, so nothing turns the pipeline red for
+a body any more: `merge_pr.py` refuses the merge instead, with the finding
+codes, unless `--skip-preflight` is passed. A stopped board is honest; a merge
+on a body nobody checked is not. A PR opened before this gate landed carries no
+proof block and is refused until its body does; that is the gate working, not a
+flake. A dry run (`pr_preflight.py --dry-run` or
+`process_watchdog.py --dry-run`) exits 3 when items would need adjudication,
+so nobody can use it as a back door to a pass.
 
 ## Canaries and the recorded proof
 

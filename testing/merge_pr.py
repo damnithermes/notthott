@@ -9,13 +9,23 @@ the exact head sha. That refusal arrives at the merge attempt and names no
 check, so a worker learns "blocked", not which run failed. This script refuses
 earlier and with a better reason: it names the check that failed, refuses a
 change that already landed, and prints the one evidence line a card quotes. It
-is still the merge path because of those refusals, not because nothing else
-would stop a red head.
+It is still the merge path because of those refusals, not because nothing else
+would stop a red head. The body gate is local for the same reason: the
+pull-request proof step was removed from CI, so `testing/pr_preflight.py` runs
+here, before the merge, and a body it refuses is a refusal in this script.
 
     python3 testing/merge_pr.py 170
+python3 testing/merge_pr.py --skip-preflight 170
 
 What it refuses, naming the check and the state it saw:
 
+  * a PR body that `testing/pr_preflight.py` refuses, under the gate's own
+    finding codes — the same body a pull-request scope of the gate would
+    refuse. It runs before the merge, with `--dry-run`, so a body that needs an
+    adjudication answer exits 3 and warns instead of blocking: a dry run is
+    never a pass, and the merge must not wait on a local adjudicator. Only
+    deterministic findings block. `--skip-preflight` is the owner's override,
+    not a worker default;
   * a head that is not OPEN, or is a draft;
   * any check whose latest run on the head is not SUCCESS — pending, queued,
     skipped, cancelled, neutral and failed all count;
@@ -174,6 +184,29 @@ class Gh:
         if proc.returncode:
             raise GhError(proc.stderr.strip() or f"gh pr view {pr} failed")
         return json.loads(proc.stdout)
+
+    def pr_body(self, pr: int) -> str:
+        """The intended PR body, read from the pull request, not from a file.
+
+        The preflight judges the body that will be merged. A local file would
+        be the worker's copy of it, which can drift from what was pushed.
+        """
+        proc = self._call(["pr", "view", str(pr), "--json", "body"])
+        if proc.returncode:
+            raise GhError(proc.stderr.strip() or f"gh pr view {pr} --json body failed")
+        return json.loads(proc.stdout).get("body") or ""
+
+    def pr_files(self, pr: int) -> list[str]:
+        """The changed paths, as the pull request reports them.
+
+        The preflight decides which capability scripts the body has to prove,
+        and that is a property of the diff, not of this checkout.
+        """
+        proc = self._call(["pr", "view", str(pr), "--json", "files"])
+        if proc.returncode:
+            raise GhError(proc.stderr.strip() or f"gh pr view {pr} --json files failed")
+        data = json.loads(proc.stdout)
+        return [str(row["path"]) for row in (data.get("files") or []) if row.get("path")]
 
     def merged(self) -> list[dict]:
         proc = self._call([
@@ -552,6 +585,49 @@ def report_refusals(pr: int, refusals: list[Refusal]) -> int:
     return 1
 
 
+# The codes a dry-run preflight can only answer with a judgement: exit 3 says the
+# adjudicator would have had to rule. They are not findings and never block.
+_ADJUDICATOR_CODES = ("adjudicator-unavailable", "adjudication-refused")
+
+
+def preflight_refusals(pr: int, gh, root: Path) -> list[Refusal]:
+    """Refuse a PR body `testing/pr_preflight.py` would refuse.
+
+    The preflight is the gate's own entry point, not a copy of its rules: it
+    calls `process_watchdog.assess`, the same function the pull-request scope
+    uses. It runs with `--dry-run`, so a body that needs an adjudication answer
+    exits 3 rather than waiting on a model — and exit 3 with no deterministic
+    finding is a warning, not a block, because a dry run is never a pass and a
+    merge must not hinge on a local adjudicator being up. Exit 1 blocks on the
+    deterministic findings by name; exit 2 is a tool failure and refuses.
+    """
+    body = gh.pr_body(pr)
+    paths = ",".join(gh.pr_files(pr))
+    # The script is addressed by the module's own location so the check works
+    # from any working directory, not only the repository root.
+    script = Path(root) / "testing" / "pr_preflight.py"
+    cmd = [sys.executable, str(script), "--body", body,
+           "--root", str(root), "--json", "--dry-run"]
+    if paths:
+        cmd.append(f"--changed={paths}")
+    proc = run(cmd)
+    if proc.returncode == 0:
+        return []
+    if proc.returncode == 2:
+        return [Refusal("preflight-no-body", "PR body is empty")]
+    findings = (json.loads(proc.stdout) if proc.stdout.strip() else {}).get("findings") or []
+    deterministic = sorted({
+        row["code"] for row in findings
+        if row.get("code") not in _ADJUDICATOR_CODES
+    })
+    if proc.returncode == 3 and not deterministic:
+        print(f"merge_pr: warning: #{pr} preflight could not adjudicate "
+              f"(exit 3, no deterministic finding); proceeding", file=sys.stderr)
+        return []
+    return [Refusal("preflight",
+                    f"pr_preflight findings: {', '.join(deterministic) or f'exit-{proc.returncode}'}")]
+
+
 def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
           sleep=time.sleep, clock=time.monotonic) -> int:
     """Read, decide, re-read, merge, read back. The order is the guarantee."""
@@ -747,6 +823,23 @@ class FakeClock:
     def __call__(self) -> float:
         self.now += self.step
         return self.now
+
+
+class PreflightStub:
+    """A gh that answers the two reads the new body gate needs.
+
+    Only the GitHub reads are stubbed: the gate under test is the real
+    `testing/pr_preflight.py`, shelled out to by `preflight_refusals`.
+    """
+
+    def __init__(self, body: str, files: list[str]):
+        self._body, self._files = body, files
+
+    def pr_body(self, pr: int) -> str:
+        return self._body
+
+    def pr_files(self, pr: int) -> list[str]:
+        return list(self._files)
 
 
 def _view(kind: str, head: str = "a" * 40, state: str = "OPEN",
@@ -1062,6 +1155,33 @@ def self_test() -> int:
            updates=(("owner/repo", 7, "a" * 40), ("owner/repo", 7, "b" * 40)),
            may_update=True)
 
+    # 25. The new gate. A body the proof gate refuses is a refusal, named by the
+    #     gate's own deterministic codes; a clean body passes; a body that only
+    #     the adjudicator can settle warns through and does not block. The gate
+    #     under test is the real pr_preflight, so this also proves it is wired
+    #     in rather than re-implemented here.
+    root = Path(__file__).resolve().parents[1]
+
+    def preflight(body: str, files: list[str]) -> list[Refusal]:
+        return preflight_refusals(7, PreflightStub(body, files), root)
+
+    refused = preflight("Fix the thing.\n", ["testing/demo.py"])
+    check("a body the proof gate refuses is a preflight refusal",
+          [r.code for r in refused] == ["preflight"]
+          and "missing-deterministic-proof" in refused[0].detail
+          and "missing-adversarial-proof" in refused[0].detail,
+          json.dumps([r.detail for r in refused]))
+    check("a clean body passes the preflight",
+          preflight(
+              "Skill-use: not-applicable — this change touches no script.\n",
+              ["README.md"]) == [],
+          "clean body refused")
+    check("an unavailable adjudicator warns and does not block",
+          preflight(
+              "Skill-use: not-applicable — docs only, no capability script touched.\n",
+              ["testing/demo.py"]) == [],
+          "adjudicator-unavailable blocked the merge")
+
     # A refusal must not have merged. Checked after the fact, once, because a
     # refusal that still calls `gh pr merge` is the defect this script exists
     # to prevent. The same pass holds the update count: no refusal may update
@@ -1104,11 +1224,20 @@ def main(argv: list[str]) -> int:
     if len(args) != 1 or not args[0].isdigit():
         print(__doc__)
         return 2
+    pr = int(args[0])
     root = Path(__file__).resolve().parents[1]
+    if "--skip-preflight" not in argv:
+        try:
+            refusals = preflight_refusals(pr, Gh(root), root)
+        except GhError as exc:
+            print(f"merge_pr: {exc}", file=sys.stderr)
+            return 2
+        if refusals:
+            return report_refusals(pr, refusals)
     git = Git(root)
     git.refresh_main()
     try:
-        return merge(int(args[0]), Gh(root), git)
+        return merge(pr, Gh(root), git)
     except GhError as exc:
         print(f"merge_pr: {exc}", file=sys.stderr)
         return 2

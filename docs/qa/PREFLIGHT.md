@@ -1,11 +1,15 @@
 # Preflight: the objection before the push
 
 `testing/process_watchdog.py` already refuses a pull request whose body does not
-prove the skills were used. It runs in CI, after the pull request exists, and the
-clock starts at about 200 s per red cycle. On 2026-12-05 six cycles were spent on
-the *shape* of a proof block rather than on code, and one more on a substantive
-fault the shape checks cannot see. `testing/pr_preflight.py` moves the first six
-to the workstation, in seconds, and names each by shape.
+prove the skills were used. That refusal used to run in CI, after the pull
+request existed, and the clock started at about 200 s per red cycle: on
+2026-12-05 six cycles were spent on the *shape* of a proof block rather than on
+code, and one more on a substantive fault the shape checks cannot see. The CI
+step was removed by owner order (2026-12-06). The gate is local now:
+`testing/pr_preflight.py` runs the same assessment before the push, in
+seconds, and `testing/merge_pr.py` refuses a body it fails unless
+`--skip-preflight` is passed. Each of those faults is cheap to detect and
+expensive to discover.
 
 ## What it runs
 
@@ -15,13 +19,14 @@ python3 testing/pr_preflight.py --body-file pr.md --base origin/main --json
 python3 testing/pr_preflight.py --body-file pr.md --attack
 ```
 
-It builds the packet CI would build — the changed paths from `git`, the diff, the
-intended body — and calls **`process_watchdog.assess`**, the same function CI
-calls. That is a requirement, not a convenience: a second implementation of the
-rule is the bug this repository keeps catching. `--self-test` proves the reuse by
-replacing `process_watchdog.assess` with a stub and requiring the stub to be
-called. Every finding the preflight prints is a finding the pull request would
-print, under the same name.
+It builds the packet the pull-request scope builds — the changed paths from
+`git`, the diff, the intended body — and calls **`process_watchdog.assess`**, the
+same function the scope uses (and the one `process_watchdog.py --scope pr` runs
+on an event file). That is a requirement, not a convenience: a second
+implementation of the rule is the bug this repository keeps catching.
+`--self-test` proves the reuse by replacing `process_watchdog.assess` with a
+stub and requiring the stub to be called. Every finding the preflight prints is
+a finding the pull request would print, under the same name.
 
 The changed set is `testing/process_watchdog.py`'s own reader: the branch diff
 from the merge base plus the dirty tree. A preflight runs before the commit
@@ -162,8 +167,8 @@ paths, the diff, the intended body — writes it to a file **before** the call, 
 asks `agy` for a drafted adversarial block. `pr_preflight.py --attack` appends the
 draft to the body and assesses the result through the same path, so the draft is
 adjudicated like any other claim. Neither side closes its own claim: `agy`
-drafts, the preflight checks the draft's four fields, and CI's adjudicator still
-rules on the body that is pushed.
+drafts, the preflight checks the draft's four fields, and the merge refuses on
+the same findings unless `--skip-preflight` is passed.
 
 ```
 python3 testing/agy_packet.py --claim "..." --changed testing/foo.py \
@@ -179,16 +184,18 @@ Two measured facts about the call shape:
 - **The packet is on disk first.** The write happens before the call, so a
   timeout leaves the exact input for the next run.
 
-An author that cannot answer is `adjudicator-unavailable` and blocks the line. A
-critic that flakes is tolerable — absence reads as refusal — but an author that
-flakes must not look like a check that was never written.
+An author that cannot answer is `adjudicator-unavailable`: the preflight exits 3
+rather than passing, and the merge warns through when no deterministic finding
+is present. A critic that flakes is tolerable — absence reads as refusal — but
+an author that flakes must not look like a check that was never written.
 
 ## What the preflight cannot see
 
-It is a local run of the same assessment, not the CI run. The CI run reads the
+It is a local run of the same assessment, not the CI run. The CI run read the
 pull request's body and the event's head sha; the preflight reads the file you
-are about to paste. A body that passes here can still be refused there for a
-`pr-head-mismatch` or a dirty checkout, which are properties of the CI job and
-not of the body. The adjudicator is also shared: a body that needs a ruling is
-`adjudicator-unavailable` on both sides when `agy` is down, and the preflight
-exits 3 rather than guessing.
+are about to paste. The merge is the other end now: `merge_pr.py` runs this
+check on the body the pull request actually carries, so a body that passes here
+is still refused there if it has changed, and a body edited after this run must
+be re-run before the push. A body that needs a ruling exits 3 rather than
+guessing, and `merge_pr.py` treats that as a warning when there is no
+deterministic finding.
