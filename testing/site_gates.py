@@ -5524,6 +5524,10 @@ def case_quest_zone_membership(ctx):
         if fragment not in reward:
             _fail("quest-zone-membership",
                   f"{fragment!r} in the reward sentence", reward[:1200])
+    if "Quest: Rise, Thunderfury! (lvl 60, Legendary, Both;" in reward:
+        _fail("quest-zone-membership",
+              "structured quest sources replace the malformed KB summary",
+              reward[:1200])
 
 
 def case_npc_page(ctx):
