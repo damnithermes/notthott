@@ -72,6 +72,17 @@ jobs:
           python testing/process_watchdog.py --self-test
           python testing/process_watchdog.py --replay testing/fixtures/process-watchdog/replay.json
 
+      # A pull request nobody is working on looks exactly like one that is
+      # wanted: green and ignored, red and forgotten, or conflicted because the
+      # fix landed underneath it. The self-test plants every verdict the tool
+      # can name and the replay fixes them to hand-written cases. The live run
+      # is deliberately not a step: its exit 1 means "findings", not "broken".
+      - name: PR triage self-test (every planted PR state must be named)
+        run: |
+          python testing/pr_triage.py --self-test
+          python testing/pr_triage.py --replay testing/fixtures/pr-triage/cases.json
+          python testing/pr_triage.py --check-bindings
+
       # Promotion is the merge, so the pull request is where the proof has to
       # exist. Skipped on a push to main: that commit was gated by the
       # pull_request run the ruleset requires, and the event carries no PR body.
