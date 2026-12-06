@@ -165,7 +165,10 @@ because a gate that cannot be shown to fail guards nothing.
   request, and a log line that names the visitor rather than the proxy.
 - `testing/vendor_gate.py` — every file under `vendor/` is claimed by a manifest
   entry, hashes to its recorded sha256, and names a version, a licence and an
-  upstream URL.
+  upstream URL. The same gate holds the origin classes: a tracked client-art
+  render, a render cache that stopped being ignored, a `client` row with no build
+  id / file data id / attribution, and an image committed under `wow-site/static/`
+  each fail by name.
 - `testing/addon_release.py` — the addon TOC, its packaging and its attribution.
 
 Gate counts are deliberately not written down here; they move with every canary.

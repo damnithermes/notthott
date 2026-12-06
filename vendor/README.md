@@ -38,6 +38,24 @@ walk would make this gate police experiments.
 What the tree holds and what it hands over are different questions. This gate
 answers the second one, because that is where a licence obligation attaches.
 
+## The other half: art this project shows and never carries
+
+`vendor_gate.py` also answers the origin question the manifest cannot: whose
+bytes are these, and where may they live? The owner's ruling draws four classes
+— `client` (served for display, **never** committed), `vendor` (served only as a
+pinned copy, which is this manifest), `human` (ours, committed) and `generated`
+(never where a visitor would take it for the game's art).
+
+So the same gate refuses, by name: a client file format (`.blp`, `.m2`, `.skin`,
+…) anywhere in the index; an image inside one of the render caches; a cache that
+stopped being covered by `.gitignore`, asked of `git check-ignore` rather than
+read from the file; a `client` provenance row (`lab/models/manifest.json`) with
+no `origin: client`, build id or file data id; a row whose attribution does not
+resolve in a current `wow-site/data/credits.json`; and a tracked file under
+`wow-site/static/` that is not authored text. Each has a planted defect in
+`--self-test`. The images themselves are never inspected: the caches are
+gitignored, and the rule is about what git carries.
+
 ## Bootstrap: the CSS, and none of the JavaScript
 
 `bootstrap/` holds two files from the Bootstrap **5.3.3** release: the minified
