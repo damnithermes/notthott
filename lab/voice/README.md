@@ -47,13 +47,15 @@ Two windows keep the sample honest, and both are named in the code:
   refuses with a named gap instead of harvesting whatever ids the archive
   happens to hold.
 - **The comment must be written inside the page's era.** The site opened in
-  2006-06; 1.x content ended on 2007-01-16. A comment dated outside
-  `2006-06-01..2007-01-16` is not evidence about how people wrote about this
+  2006-06 and the window closes at 2007-12-31, the last year the vanilla pages
+  were the pages people wrote on. A comment dated outside
+  `2006-06-01..2007-12-31` is not evidence about how people wrote about this
   content, so it is dropped. `metrics.py` prints the first and last date it
-  actually measured.
+  actually measured. Ten to twenty a page is the target; a page that cannot
+  reach ten is skipped, not padded — an archived 2006 page often holds four.
 
-Ten to twenty comments per page, forty pages `[SCOPE]`, and the page is kept
-whole: the capture is the archived HTML, so the hash in `PROVENANCE.md` covers
+Ten to twenty comments per page, forty pages across items, quests and NPCs, and
+the page is kept whole: the capture is the archived HTML, so the hash in `PROVENANCE.md` covers
 the bytes the comments were read from.
 
 ## Provenance, reused

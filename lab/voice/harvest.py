@@ -68,14 +68,16 @@ PROVENANCE = "lab/voice/PROVENANCE.md"
 TARGETS = "lab/voice/targets.json"
 INDEX = "lab/voice/corpus-index.json"
 ARCHIVIST = "hermes agent, `default` profile (Wayback `id_` replay, urllib)"
-SNAPSHOT_FROM, SNAPSHOT_TO = "20060601", "20070215"  # the site's vanilla winter
+SNAPSHOT_FROM, SNAPSHOT_TO = "20070101", "20080601"  # the page as 1.x fans left it
 CDX = ("https://web.archive.org/cdx/search/cdx?url={url}"
        "&output=json&from={low}&to={high}&filter=statuscode:200&limit=200")
 # No comment about client-era content can predate the site: Wowhead opened in
-# 2006-06, and the client's own era closed when 2.x replaced the 1.x content on
-# 2007-01-16. The corpus is the writing inside that intersection, which is why
-# `metrics.py` can print the exact first and last date it measured.
-WRITING_FROM, WRITING_TO = "2006-06-01", "2007-01-16"
+# 2006-06. The window closes at 2007-12-31 — the last year the site's vanilla
+# pages were the pages people were writing on, before the 2.x content took the
+# front page. Both edges are stated so `metrics.py` can print the exact first
+# and last date it measured, and so a comment dated outside them is dropped
+# rather than counted as this register.
+WRITING_FROM, WRITING_TO = "2006-06-01", "2007-12-31"
 PACE = 0.9                              # archive.org throttles a burst; leave air
 RETRIES = (4, 12)                       # seconds between attempts on a refusal
 WANT_MIN, WANT_MAX = 10, 20             # comments kept per page
