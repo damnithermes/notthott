@@ -1,0 +1,224 @@
+{
+  "board": {
+    "board": "notthott",
+    "fingerprint": "9620fb82bffab8739d8dd60e04f0446c446bd1b49324d1f79462663c961339fc"
+  },
+  "doc_sha256": "1a653edb69347098fbaa6edf130703845e97706934e6cbde6ceaa15861976eef",
+  "generated_at": "2026-12-05T13:08:50-05:00",
+  "items": [
+    {
+      "capability": "what changed between two client builds, and when",
+      "card": null,
+      "route": "/timeline",
+      "state": "shipped",
+      "theme": "know-what-changed"
+    },
+    {
+      "capability": "the talent trees, and what a talent point buys — all nine classes, at any level",
+      "card": null,
+      "route": "/talents/{class}?level={level}",
+      "state": "shipped",
+      "theme": "know-what-changed"
+    },
+    {
+      "capability": "search everything the database knows — items, quests, NPCs, spells, sets — and filter by kind",
+      "card": null,
+      "route": "/search?q={q}",
+      "state": "shipped",
+      "theme": "know-where-you-are"
+    },
+    {
+      "capability": "item detail — stats, drops, vendors, quests, crafted",
+      "card": null,
+      "route": "/item/{id}",
+      "state": "shipped",
+      "theme": "know-where-you-are"
+    },
+    {
+      "capability": "item hover card",
+      "card": null,
+      "route": "/item/{id}/tooltip",
+      "state": "shipped",
+      "theme": "know-where-you-are"
+    },
+    {
+      "capability": "an item set — its pieces and what wearing 2/4/6 unlocks",
+      "card": null,
+      "route": "/set/{id}",
+      "state": "shipped",
+      "theme": "know-where-you-are"
+    },
+    {
+      "capability": "a spell — what it does, its ranks, what grants it",
+      "card": null,
+      "route": "/spell/{id}",
+      "state": "shipped",
+      "theme": "know-where-you-are"
+    },
+    {
+      "capability": "NPC detail — level, faction, drops, vendor stock, quests",
+      "card": null,
+      "route": "/npc/{id}",
+      "state": "shipped",
+      "theme": "know-where-you-are"
+    },
+    {
+      "capability": "quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
+      "card": null,
+      "route": "/quest/{id}",
+      "state": "shipped",
+      "theme": "know-where-you-are"
+    },
+    {
+      "capability": "quest objectives with their sources — where each item an objective asks for drops, who sells it, or what makes it",
+      "card": null,
+      "route": "—",
+      "state": "shipped",
+      "theme": "know-where-you-are"
+    },
+    {
+      "capability": "leveling chain, \"what next at 43\"",
+      "card": null,
+      "route": "/plan/leveling?level={level}",
+      "state": "shipped",
+      "theme": "know-what-to-do-next"
+    },
+    {
+      "capability": "turn-in locations",
+      "card": null,
+      "route": "/plan/turnins?ids={ids}",
+      "state": "shipped",
+      "theme": "know-what-to-do-next"
+    },
+    {
+      "capability": "route and open quests by level",
+      "card": null,
+      "route": "/plan/leveling?level={level}&character={slug}",
+      "state": "shipped",
+      "theme": "know-what-to-do-next"
+    },
+    {
+      "capability": "a drafted guide from a character's state",
+      "card": null,
+      "route": "/plan/guide/{slug}",
+      "state": "shipped",
+      "theme": "know-what-to-do-next"
+    },
+    {
+      "capability": "install the Notthott.bot Addon",
+      "card": null,
+      "route": "/addon",
+      "state": "shipped",
+      "theme": "know-what-to-do-next"
+    },
+    {
+      "capability": "upload a Notthott.bot Addon dump, see your characters",
+      "card": null,
+      "route": "/upload",
+      "state": "shipped",
+      "theme": "know-what-to-do-next"
+    },
+    {
+      "capability": "professions, reputations, quest log",
+      "card": null,
+      "route": "/character/{slug}",
+      "state": "shipped",
+      "theme": "know-what-to-do-next"
+    },
+    {
+      "capability": "purse plan, \"what should I craft with 500g\"",
+      "card": null,
+      "route": "/plan?character={player}&race={race}&professions={professions}&realm={realm}",
+      "state": "shipped",
+      "theme": "know-what-it-is-worth"
+    },
+    {
+      "capability": "plan verdict, and the snapshot it stands on",
+      "card": null,
+      "route": "/plan?report=1&character={player}&race={race}&professions={professions}&realm={realm}",
+      "state": "shipped",
+      "theme": "know-what-it-is-worth"
+    },
+    {
+      "capability": "per-craft margins",
+      "card": null,
+      "route": "/flips?character={player}&race={race}&professions={professions}&realm={realm}",
+      "state": "shipped",
+      "theme": "know-what-it-is-worth"
+    },
+    {
+      "capability": "which professions pay on this book, and why it is not a tier list",
+      "card": null,
+      "route": "/professions",
+      "state": "shipped",
+      "theme": "know-what-it-is-worth"
+    },
+    {
+      "capability": "flip scan",
+      "card": null,
+      "route": "/flip-scan",
+      "state": "shipped",
+      "theme": "know-what-it-is-worth"
+    },
+    {
+      "capability": "vendor watch",
+      "card": "t_bf7fd299",
+      "note": "waiting on data or a decision",
+      "route": null,
+      "state": "next",
+      "theme": "know-what-it-is-worth"
+    },
+    {
+      "capability": "repair cost on an item (what a vendor charges to repair it)",
+      "card": "t_771213be",
+      "note": "waiting on data or a decision",
+      "route": null,
+      "state": "next",
+      "theme": "know-what-it-is-worth"
+    },
+    {
+      "capability": "ask a question in plain words",
+      "card": null,
+      "route": "/ask?q={q}",
+      "state": "shipped",
+      "theme": "know-what-is-true"
+    },
+    {
+      "capability": "hold a conversation with history",
+      "card": null,
+      "route": "/chat",
+      "state": "shipped",
+      "theme": "know-what-is-true"
+    },
+    {
+      "capability": "how an answer is made",
+      "card": null,
+      "route": "/how",
+      "state": "shipped",
+      "theme": "know-what-is-true"
+    },
+    {
+      "capability": "what this site cannot answer, and why",
+      "card": null,
+      "route": "/gaps",
+      "state": "shipped",
+      "theme": "know-what-is-true"
+    },
+    {
+      "capability": "who runs this, and why",
+      "card": null,
+      "route": "/about",
+      "state": "shipped",
+      "theme": "know-what-is-true"
+    },
+    {
+      "capability": "who made this possible, and how does something get on that list",
+      "card": null,
+      "route": "/thanks",
+      "state": "shipped",
+      "theme": "know-what-is-true"
+    }
+  ],
+  "schema": "notthott-roadmap/1",
+  "source_sha": "2f5851f7ddfea2fcffa20dc75ff8e5a8a4961280"
+}

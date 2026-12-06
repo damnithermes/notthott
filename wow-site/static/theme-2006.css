@@ -159,6 +159,36 @@ form.search .field-label {
   margin: 0;
 }
 
+/* The search box's suggestions: a cream panel on the 1px rule, like every
+   other raised block. No shadow, no rounding, no transition — the list appears
+   where the typing is, which is the house look and not a menu from elsewhere.
+   The `hidden` rule is explicit because a class with its own `display` would
+   otherwise defeat the attribute. */
+.suggest {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+}
+.suggest[hidden] { display: none; }
+.suggest__row { color: var(--ink); }
+/* A suggestion is a menu entry, not a link a visitor has been to, so the
+   visited colour is refused here: `a:visited` is (0,1,1) and out-specifies
+   the rule above, which is how an already-visited suggestion used to turn
+   purple. One class selector plus the pseudo-class makes this (0,2,0). */
+.suggest__row:visited { color: var(--ink); }
+.suggest__row:hover, .suggest__row:focus,
+.suggest__row[aria-selected="true"] {
+  background: var(--band);
+  color: var(--ink);
+  text-decoration: none;
+}
+.suggest__kind {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
 .notice {
   margin: 0 0 10px;
   padding: 5px 8px;

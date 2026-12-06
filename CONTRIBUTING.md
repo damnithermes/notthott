@@ -115,6 +115,7 @@ Every card body carries these lines once, at the top, before any prose:
 Lane: analysis | premise | implementation | docs | integration
 Base: origin/main @ <sha>
 Owns: wow-site/view.py, testing/fixtures/    (or "-" for read-only lanes)
+Data: wow-sync/databases/                    (read but not owned; or "-" for none)
 Existing capability: <path this extends> | none — grepped <terms>
 Gates: <exact commands the handoff must show green>
 Evidence: the one artefact that proves it: a PR, or the gate output for a
@@ -126,10 +127,19 @@ Evidence: the one artefact that proves it: a PR, or the gate output for a
 read-only, `implementation` writes inside its `Owns` set, `docs` writes documents
 only, `integration` merges. `Base` is the revision the worker must confirm it
 materialised from — the dispatcher cuts a worktree from the repo's current HEAD,
-not from the base the card names. `Existing capability` is the line that stops a
-card from paying for work twice. `Evidence` is what the handoff must contain; a
-card without it closes on a claim, and a branch is proof the work is correct,
-never proof the work is reachable.
+not from the base the card names. `Data` names the paths the card reads but does
+not own: an absolute host path, or a repo-relative path that must exist inside
+the card's own workspace. The audit resolves each one and refuses the card when
+it cannot, because a worker that cannot reach its data should hear it from the
+audit, not from a traceback 0.28 s into the run. `Existing capability` is the
+line that stops a card from paying for work twice. `Evidence` is what the handoff
+must contain; a card without it closes on a claim, and a branch is proof the work
+is correct, never proof the work is reachable.
+
+A trailing parenthetical on any `Owns:` or `Data:` entry is an annotation, not
+part of the value — `python3 testing/card_contract.py` strips it (and the
+backticks around a path) before resolving, so `wow-site/view.py (its canaries)`
+owns `wow-site/view.py` and `(absolute, read-only)` never becomes a second path.
 
 A user-visible change writes `changelog.d/<card>-<slug>.md`, one file per card,
 and claims that path in `Owns:`. Two branches adding fragments never conflict,
@@ -143,10 +153,13 @@ a Changelog's five.
 template and refuses overlapping lanes and any card pointed at the primary
 checkout. `--self-test` proves the audit still catches planted violations.
 
-A card created since this section landed must carry all six lines or the audit
+A card created since this section landed must carry all seven lines or the audit
 fails; earlier cards are reported as debt. Triage is the deliberate exception: an
 idea arriving mid-flight has nothing but the idea, and specifying it is the act
-that writes the header. `--card <id>` checks one body before that happens.
+that writes the header. `--card <id>` checks one body before that happens. The
+`Data` line arrived after the rest of the template, so cards older than it are
+missing-Data debt rather than failures; every card created after it declares its
+data.
 
 So an idea is never created straight into `todo` or `ready`. It is parked in
 triage, and `Existing capability:` is filled by grepping the tree for the nouns in
@@ -171,13 +184,16 @@ gates do not run there, so a change that breaks them is not caught.
 | Chat read model | `testing/site_gates.py` | a search that returns NULL names, a view schema with no blocks, or a drifting golden item page |
 | Chat intent corpus | `testing/ask_eval.py --self-test` and `testing/ask_eval.py --strict` | a phrasing that no longer reaches the capability it names, an import that is a dependency rather than a module living beside `ask.py`, or a corpus that stops covering an intent |
 | Docs: intent and db paths | `testing/docs_gate.py --self-test` and `testing/docs_gate.py` | a rule doc that stops naming the visitor or names a file nobody can open, a credit row without a link or terms, or a 0-byte `.db` at a path `db_paths.py` does not resolve |
+| Claims: falsifiers present | `testing/claims.py --self-test` and `testing/claims.py` | a claim with no falsifier — a lineage with no reference artefact, a comparative number with no source, a route the capability manifest does not carry, or a prose rule with no gate — and a debt row dropped while its finding remains |
 | Design system | `testing/design_gate.py --self-test` and `testing/design_gate.py` | a `--bs-` name the pinned release does not have, a colour pair under its AA floor, a component with no implementation, a surface the router draws but the map lacks, or a bare `!important` in the site's CSS |
 | Timeline ledger | `python3 wow-timeline/tests/test_ledger.py` | a ledger that is not the bytes its inputs produce |
 | Issue links | `python3 testing/issue_links.py --self-test` and `python3 testing/issue_links.py` | a merged pull request that names no issue, or an open issue a merge references with nothing recorded on it since |
+| PR triage | `python3 testing/pr_triage.py --self-test` and `--replay testing/fixtures/pr-triage/cases.json` | a planted pull-request state whose verdict the tool names wrongly, a verdict with no fixed action, or a branch-moving command inside the tool itself |
 | No hardcoded scope | `no_hardcode.py --self-test` and `no_hardcode.py` | a literal market/player value baked into a script |
 | Portability | `python3 testing/portability.py` | a literal home path, a CRLF artifact, a cross-module `router/` path |
 | Vendoring | `python3 testing/vendor_gate.py` | a file under `vendor/` with no manifest entry, a wrong hash, or a licence this tree cannot carry |
 | Card contract | `python3 testing/card_contract.py --self-test` | a card audit that stops catching a shared lane, the append-only ledger carve-out, or a card pointed at the primary checkout |
+| Process skills | `python3 testing/process_watchdog.py --self-test` and `--scope pr` | a change that reaches a capability script without a proof the skill was used, or a `not-applicable` claim over one |
 
 A new gate arrives with a canary that fails when the gate is blinded. A gate
 without a canary is decoration.

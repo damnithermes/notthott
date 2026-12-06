@@ -422,6 +422,9 @@ section.credits h2 {
   color: var(--muted);
   white-space: nowrap;
 }
+/* The id is data in the row, not a destination the visitor has read: `a:visited`
+   would otherwise repaint it purple once the row was opened. */
+.timeline__row-id:visited { color: var(--muted); }
 
 .timeline__row--added .timeline__row-change {
   color: var(--good);
@@ -714,4 +717,38 @@ footer.site .receipt {
 
 footer.site .receipt a {
   color: var(--link);
+}
+
+/* ------------------------------------------------- search suggestions */
+
+/* The box's suggestion list is drawn by `static/suggest.js`; the server emits
+   no part of it. The frame is geometry: anchored to the form, one row per
+   line. The look is theme-2006.css's. */
+form.search { position: relative; }
+
+.suggest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 30;
+  margin-top: 2px;
+  padding: 2px 0;
+}
+
+.suggest__row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 6px;
+}
+
+.suggest__kind { flex: none; min-width: 44px; }
+
+.suggest__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

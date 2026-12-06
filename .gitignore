@@ -70,6 +70,15 @@ wow-sync/databases/comment-avatars/
 wow-sync/databases/comment-avatars*/
 wow-sync/databases/polestar/data/sources/client-tables/**/avatars/
 
+# Model renders (`lab/models/`), the same rule as the icons and avatars above:
+# the extracted M2/SKIN/BLP inputs under `cache/` and the WebP under `out/` are
+# Blizzard's artwork, cached per build for display only and never committed.
+# `lab/**/out/` above covers every lab output; the render cache is named here so
+# a checkout carries the recipe and the proof (`lab/models/manifest.json`), not
+# the art. `testing/vendor_gate.py` asks git about both paths, so deleting a
+# line here turns the gate red instead of permitting the next `git add`.
+lab/models/cache/
+
 
 # wow-timeline's inputs are per-build client-table exports fetched from a
 # mirror, and the hotfix sweep's snapshots. Both are caches: the committed

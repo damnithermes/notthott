@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""A stand-in for `node` running `render_batch.js`, for the bake gate.
+
+A hermetic gate cannot draw a real bust: that needs the client's model bytes and
+`@wowserhq/format`, and CI has neither. What the case under this stub proves is
+the *driver's* contract — a member whose look resolves is handed two jobs, both
+files are recorded, and `--verify` re-reads the line green. So this stands in for
+the renderer only: it reads the manifest the driver wrote and writes a placeholder
+PNG to every `out` the manifest names, exactly the files the real batch would.
+
+A job with no `out`, or a manifest with no jobs, is a driver defect and fails
+loudly rather than reporting a green bake that drew nothing.
+"""
+
+import json
+import sys
+
+argv = sys.argv[1:]
+if "--manifest" not in argv:
+    print("node-stub: --manifest is required", file=sys.stderr)
+    raise SystemExit(2)
+
+jobs = json.loads(open(argv[argv.index("--manifest") + 1], encoding="utf-8").read())
+if not jobs:
+    print("node-stub: the manifest names no jobs", file=sys.stderr)
+    raise SystemExit(1)
+
+rendered = 0
+failed = []
+for job in jobs:
+    out = job.get("out")
+    if not out:
+        failed.append({"out": None, "error": "the job names no output"})
+        continue
+    try:
+        with open(out, "wb") as fh:
+            fh.write(b"\x89PNG\r\n\x1a\n" + b"\x00" * 56)
+        rendered += 1
+    except OSError as exc:
+        failed.append({"out": out, "error": str(exc)})
+
+print(json.dumps({"rendered": rendered, "failed": failed}))
+raise SystemExit(1 if failed else 0)

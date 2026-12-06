@@ -71,7 +71,22 @@ DOCS = ("AGENTS.md", "wow-auction/AGENTS.md", "wow-auction/AH-CONTRACT.md")
 # Rule files whose named artifacts are checked. Every doc here is read; only
 # DOCS above is required to exist.
 RULE_DOCS = DOCS + (".hermes.md", "wow-site/AGENTS.md", "RUNNING.md",
-                        "docs/data.md")
+                        "docs/data.md", "docs/qa/autonomy/ITERATIONS.md",
+                        "docs/qa/autonomy/WATCHDOG.md",
+                        # The torture loop's contract and its key grammar. Both
+                        # name repo-relative scripts, so a renamed probe or a
+                        # moved ledger turns path-missing here instead of rotting
+                        # a rule nobody re-reads.
+                        "docs/qa/torture/LEDGER.md",
+                        "docs/qa/torture/IDENTITY.md",
+                        # The PR triage rules name their own scripts and the
+                        # fixture their canaries live in; a rename turns
+                        # path-missing here instead of rotting a rule nobody
+                        # re-reads.
+                        "docs/qa/PR-TRIAGE.md",
+                        # The comment era rule names the code and the two
+                        # template files, so a move has to be caught here.
+                        "docs/comment-timeline.md")
 CONTRACT = "wow-auction/AH-CONTRACT.md"
 SETTINGS = "wow-auction/router/settings/defaults.json"
 ATTRIBUTION = "ATTRIBUTION.md"
@@ -124,6 +139,73 @@ CANONICAL_DB_DEFAULTS = (
     DB_NAMESPACE + "/tsm.db",
 )
 CANONICAL_ATTRS = ("KB_DB", "AH_DB", "VERIFIED_DB", "READ_DB", "TSM_DB")
+
+
+# The owner's real name has two jobs, and they are two rules.
+#
+# `SUCCESSION.md` names him once, under "## Successor", in the handover's own
+# voice: that is flavour, the archive saying who kept it. The gate REQUIRES it
+# there and fails if it is removed or drifts out from under that heading.
+#
+# Every other surface a visitor reads says Douglas (the armory character,
+# Douglas Falcon) or "the owner". A home path or an email address is exempt:
+# a path is not a claim about identity.
+REAL_NAME = re.compile(r"\bIan\b|\bIan's\b")
+# A path or an address is not a claim about identity, and writing either one as a
+# literal would trip `testing/portability.py`'s own "literal home path" rule, so
+# they are matched by shape and removed before the name is looked for.
+HOME_PATH = re.compile(r"/(?:home|Users)/[A-Za-z0-9_.-]+")
+EMAIL_ADDR = re.compile(r"[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+")
+REVEAL_DOC = "SUCCESSION.md"
+REVEAL_LINE = re.compile(r"My name is Ian\b")
+
+PUBLIC_SURFACES = (
+    "README.md", "AGENTS.md", "CONTRIBUTING.md",
+    "wow-site/README.md", "wow-site/AGENTS.md", "wow-site/MODULE.md",
+    "wow-site/view.py", "wow-site/content/about.toml",
+)
+# Every module's front-door doc is public too: a name in `wow-auction/AGENTS.md`
+# ships with the repo exactly like the root one does.
+PUBLIC_SURFACE_GLOBS = ("*/README.md", "*/AGENTS.md", "*/MODULE.md")
+
+
+def check_reveal(violations, root):
+    """`SUCCESSION.md` names him once, under Successor, or the flavour is gone."""
+    text = read(root, REVEAL_DOC)
+    if text is None:
+        violations.append(f"{REVEAL_DOC}: reveal-missing: the handover file is gone")
+        return
+    matches = REVEAL_LINE.findall(text)
+    if len(matches) != 1:
+        violations.append(
+            f"{REVEAL_DOC}: reveal-missing: the Successor section must name the "
+            f"maintainer once, found {len(matches)}")
+        return
+    lines = text.splitlines()
+    at = next(i for i, line in enumerate(lines) if REVEAL_LINE.search(line))
+    heading = next((line for line in reversed(lines[:at]) if line.startswith("## ")), "")
+    if heading.strip() != "## Successor":
+        violations.append(
+            f"{REVEAL_DOC}:{at + 1}: reveal-misplaced: the name sits under "
+            f"{heading.strip() or 'no heading'!r}, not under '## Successor'")
+
+
+def check_public_name(violations, root):
+    rels = list(PUBLIC_SURFACES)
+    for pattern in PUBLIC_SURFACE_GLOBS:
+        rels += [str(path.relative_to(root)) for path in sorted(root.glob(pattern))]
+    docs_dir = root / "docs"
+    if docs_dir.is_dir():
+        rels += [str(path.relative_to(root)) for path in sorted(docs_dir.rglob("*.md"))]
+    for rel in sorted(set(rels), key=str):
+        text = read(root, rel)
+        if text is None:
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if REAL_NAME.search(EMAIL_ADDR.sub("", HOME_PATH.sub("", line))):
+                violations.append(
+                    f"{rel}:{lineno}: public-name: names the owner 'Ian'; the "
+                    f"public name is Douglas (Douglas Falcon)")
 
 
 def sections(text):
@@ -495,6 +577,8 @@ def run_checks(root):
     check_named_files(violations, root, texts)
     check_changelog(violations, root)
     check_zero_byte_databases(violations, root)
+    check_public_name(violations, root)
+    check_reveal(violations, root)
     return violations
 
 
@@ -512,6 +596,15 @@ def report(violations):
 # --- self-test -----------------------------------------------------------------
 
 CLEAN = {
+    "SUCCESSION.md": (
+        "# Succession\n\n## Successor\n\nMy name is Ian. I'm a mage main, Human/US.\n\n"
+        "## Rule for this file\n\nNo secrets, ever.\n"
+    ),
+    "wow-site/content/about.toml": (
+        "character = \"douglas-falcon\"\n"
+        "headline = \"I got tired of a million Wowhead searches.\"\n"
+        "signature = \"— Doug\"\n"
+    ),
     "AGENTS.md": (
         "# Workspace\n\n"
         "The product is the site. A visitor supplies their own character.\n\n"
@@ -560,6 +653,17 @@ CLEAN = {
                       "upstream": "https://github.com/shagu/pfQuest"}]},
         indent=2) + "\n",
     "testing/docs_gate.py": "# stand-in for the real gate in the self-test tree\n",
+    # Rule docs added to RULE_DOCS need a green stand-in: the gate resolves the
+    # paths they backtick against the fixture tree, not the host.
+    "docs/qa/torture/LEDGER.md": (
+        "# The torture ledger — fixture\n\n"
+        "The probe is `testing/docs_gate.py`; its record is beside this file.\n"),
+    "docs/qa/torture/IDENTITY.md": (
+        "# Finding identity — fixture\n\n"
+        "The probe is `testing/docs_gate.py`.\n"),
+    "docs/comment-timeline.md": (
+        "# The comment timeline — fixture\n\n"
+        "The gate is `testing/docs_gate.py`.\n"),
     "CHANGELOG.md": (
         "# Changelog\n\n## [Unreleased]\n\n### Added\n\n"
         "- **A fixture entry.** It is here so the section exists.\n"),
@@ -588,6 +692,21 @@ def self_test():
     failures = 0
     cases = [
         # (name, file, mutation, expected code)
+        ("the handover stops naming its successor", "SUCCESSION.md",
+         lambda t: t.replace("My name is Ian.", "My name is [redacted]."),
+         "reveal-missing"),
+        ("the name drifts out of the Successor section", "SUCCESSION.md",
+         lambda t: t.replace("## Successor\n\n", "## Notes\n\n"),
+         "reveal-misplaced"),
+        ("the real name in the owner's own about copy", "wow-site/content/about.toml",
+         lambda t: t + '\nparagraphs = ["My name is Ian."]\n',
+         "public-name"),
+        ("the owner's real name on a public page", "AGENTS.md",
+         lambda t: t + "\nMy name is Ian. I started this project.\n",
+         "public-name"),
+        ("the real name in a shipping comment", "wow-auction/AGENTS.md",
+         lambda t: t + "\nThe words are Ian's, not this module's.\n",
+         "public-name"),
         ("persona as the player", "AGENTS.md",
          lambda t: t + "\nDouglas's market is the only market this tool serves.\n",
          "persona-no-context"),
@@ -631,6 +750,16 @@ def self_test():
         ("a local-run doc names a runner that is not in the tree", "RUNNING.md",
          lambda t: t.replace("testing/docs_gate.py",
                              "testing/missing_runner.py"),
+         "path-missing"),
+        ("the ledger contract names a probe that is not in the tree",
+         "docs/qa/torture/LEDGER.md",
+         lambda t: t.replace("testing/docs_gate.py",
+                             "testing/missing_probe.py"),
+         "path-missing"),
+        ("the identity doc names a probe that is not in the tree",
+         "docs/qa/torture/IDENTITY.md",
+         lambda t: t.replace("testing/docs_gate.py",
+                             "testing/missing_probe.py"),
          "path-missing"),
         ("credit ledger loses its inspiration section", ATTRIBUTION,
          lambda t: t.replace("## What this project learned from", "## Notes"),

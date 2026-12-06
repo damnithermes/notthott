@@ -16,6 +16,12 @@ its `display` id. This file answers only the two questions a renderer has:
 There is no picker here: no class, level, widening band or item candidate walk.
 The producer owns that choice; a renderer that re-ran it would be a second wheel.
 
+A slot the look names whose pages this install cannot produce is **not** drawn
+as if the look were bare: `resolve` returns it in `missing`, and the caller
+refuses the member. A bust of a plate-wearing warrior in skin is a plausible
+wrong answer, and this repository's pinned client copy cannot decrypt a single
+item texture page (all 614 the cast names), so that is the common case here.
+
 The record carries the item's provenance (item id, name, level, display) so the
 job can say what was drawn, but only `display` decides the pixels.
 """
@@ -34,10 +40,22 @@ GEOSETS = {
     "legs": ((1100, 1200),),
     "feet": ((500, 600), (2000, 2100)),
 }
+# The order a look's slots are resolved in: outermost garment first, so a robe
+# is refused on the same terms as a chest piece.
+SLOTS = ("chest", "robe", "legs", "feet")
 
 
 class ArmourError(RuntimeError):
-    pass
+    """A slot the look names that this install's pages cannot draw.
+
+    `missing` is the structured half: slot -> the display id, the sections that
+    had no page, and the texture pages that failed, each with the client's own
+    words. A caller that refuses the member writes it into the run's report.
+    """
+
+    def __init__(self, message, missing=None):
+        super().__init__(message)
+        self.missing = dict(missing or {})
 
 
 def _read(path):
@@ -79,7 +97,7 @@ def body_suffix(path, gender):
     return 2
 
 
-def _prove(client, paths, fdids, memo, workers=12):
+def _prove(client, paths, fdids, memo, notes=None, workers=12):
     """Extract every page in `fdids` that this install can produce, in parallel.
 
     This is the whole of "proved by extraction": a fileDataID the listfile names
@@ -87,6 +105,12 @@ def _prove(client, paths, fdids, memo, workers=12):
     it as absent. Results land in `memo` (one run's cache) and on disk under the
     raw cache, so the second render of the same page is a `stat`, not a forge
     call.
+
+    `notes` keeps why a page is absent, because "not here" has three causes and
+    the report has to name the one that happened: the listfile does not name it,
+    the forge could not write it (with the client's own message), or the client
+    is not there at all. A fileDataID the listfile names but the local storage
+    cannot decrypt is exactly the case this repository's pinned copy is in.
     """
     todo = sorted({f for f in fdids if str(f) not in memo})
     if not todo:
@@ -96,11 +120,20 @@ def _prove(client, paths, fdids, memo, workers=12):
         path = paths.get(fdid)
         if path is None:  # not even named by the listfile: no page to ask for
             memo[str(fdid)] = None
+            if notes is not None:
+                notes[str(fdid)] = "the listfile names no path for this page"
             return
         try:
             memo[str(fdid)] = str(client.extract(fdid, ".blp"))
-        except Exception:  # LookError, and any forge failure, is "not here"
+        except Exception as exc:  # LookError, and any forge failure, is "not here"
             memo[str(fdid)] = None
+            if notes is not None:
+                detail = " ".join(str(exc).split())
+                # The client prints its build banner before the refusal; the
+                # report wants the sentence that says why the page is absent.
+                if "forge gamedata:" in detail:
+                    detail = "forge gamedata:" + detail.split("forge gamedata:", 1)[1]
+                notes[str(fdid)] = detail[:200]
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(todo))) as pool:
         list(pool.map(one, todo))
@@ -117,31 +150,84 @@ def _section_pages(items, display_id, section, gender, paths, memo):
     return None
 
 
-def resolve(client, items, armour, gender, paths, memo):
-    """The pages each slot of a look's armour paints, keyed by slot."""
-    record = {}
-    for slot in ("chest", "robe", "legs", "feet"):
+def resolve(client, items, armour, gender, paths, memo, rects=None, notes=None):
+    """The pages each slot of a look's armour paints, keyed by slot.
+
+    Returns `(record, missing)`. `record` is what can be drawn; `missing` names
+    every slot the look carries that this install cannot fully draw — the
+    display id, the sections with no page, and the texture pages that failed,
+    each with the reason. A slot is missing when *any* of the sections the
+    display names for this model has no page: a chest shell painted over bare
+    sleeves is as invented as a bare chest, and the caller refuses the whole
+    member rather than write half a garment.
+
+    `rects` is `ChrComponentTextureSections` for this model. A section the
+    display names that this model's page has no rect for is not a refusal —
+    there is nowhere to paint it — but a display whose every section is
+    off-page draws nothing, which is.
+    """
+    record, missing = {}, {}
+    notes = {} if notes is None else notes
+    for slot in SLOTS:
         entry = armour.get(slot)
         if not entry:
             continue
         display = int(entry["display"])
+        named = {section for section, _ in items.material_rows.get(str(display)) or []}
         files = items.section_files(display)
-        _prove(client, paths, {f for fs in files.values() for f in fs}, memo)
+        _prove(client, paths, {f for fs in files.values() for f in fs}, memo, notes)
         sections = {}
         for section in sorted(files):
             page = _section_pages(items, display, section, gender, paths, memo)
             if page:
                 sections[section] = page
-        if not sections:
-            continue
-        record[slot] = {
-            "display": display,
-            "item": entry.get("item"),
-            "name": entry.get("name") or "",
-            "level": entry.get("required_level") or entry.get("level"),
-            "sections": {str(k): v for k, v in sorted(sections.items())},
-        }
-    return record
+        if rects is None:
+            paint = sorted(files)
+        else:
+            paint = sorted(section for section in files if section in rects)
+        gap = [section for section in paint if section not in sections]
+        # A section the display names whose material carries no texture row is
+        # a dependency with nothing to ask the client for.
+        gap += sorted(section for section in named - set(files)
+                      if rects is None or section in rects)
+        if not paint or gap:
+            textures = sorted({fdid for section in files.values() for fdid in section})
+            failed = [fdid for fdid in textures if not memo.get(str(fdid))]
+            missing[slot] = {
+                "display": display,
+                "item": entry.get("item"),
+                "name": entry.get("name") or "",
+                "sections": sorted(set(gap)),
+                "textures": failed,
+                "why": _why(files, gap, failed, notes, paint),
+            }
+        if sections:
+            record[slot] = {
+                "display": display,
+                "item": entry.get("item"),
+                "name": entry.get("name") or "",
+                "level": entry.get("required_level") or entry.get("level"),
+                "sections": {str(k): v for k, v in sorted(sections.items())},
+            }
+    return record, missing
+
+
+def _why(files, gap, failed, notes, paint):
+    """One sentence naming what this install could not draw, in the client's words."""
+    if not paint:
+        return ("the display's sections are not on this model's texture page, so "
+                "nothing would be painted")
+    if not files:
+        return "the display names no material rows, so there is no page to draw"
+    reasons = [notes.get(str(fdid)) for fdid in failed]
+    reasons = [one for one in reasons if one]
+    if reasons:
+        return reasons[0]
+    if failed:
+        return f"{len(failed)} texture page(s) did not resolve"
+    return ("the display names section(s) " + ", ".join(str(s) for s in gap)
+            + " with no texture page")
+
 
 
 def geosets(record):
@@ -151,13 +237,13 @@ def geosets(record):
     chest shell, and a set with no boots must not draw boots.
     """
     out = []
-    for slot in ("chest", "robe", "legs", "feet"):
+    for slot in SLOTS:
         if slot in record:
             out.extend(GEOSETS[slot])
     return out
 
 
-def layers(record, rects, order=("chest", "robe", "legs", "feet")):
+def layers(record, rects, order=SLOTS):
     """The body-page layers a set paints, in slot order then section order."""
     out = []
     for slot in order:

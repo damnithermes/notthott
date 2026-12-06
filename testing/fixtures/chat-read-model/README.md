@@ -33,9 +33,12 @@ one row for each source kind (`drop`, `vendor`, `quest`, `object`, `container`,
 
 ```bash
 python3 testing/fixtures/chat-read-model/build.py
-python3 testing/site_gates.py --write-golden
+python3 testing/site_gates.py --bless item-golden
+python3 testing/site_gates.py --bless item-golden --confirm-diff item-golden.diff
 python3 testing/site_gates.py
 ```
 
 Changing the fixture or the golden is a gate change: it needs a PR, and the
-diff should say why the page changed.
+diff should say why the page changed. A golden is never dumped: `--bless`
+prints the diff, refuses a line the case does not declare, and writes only when
+the confirmed file holds that exact diff.

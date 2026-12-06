@@ -16,7 +16,7 @@ Compared 2026-12-04 against
 | **icon** | yes — but only when the server can see the cache | **was my preview, not the site** | client, already in hand |
 | **repair cost** (65s 62c) | nothing | **blocked — the cost tables ship with the client, the durability does not** | client `DurabilityCosts` × `DurabilityQuality` × per-item max durability; the first two are ours, the third is not in this build |
 | world drop band ("Level 40–46") | shows "191 creatures, lvl 39–47" | partly | KB |
-| **drop table: per NPC, level, zone, kills seen, %, Forever New/Unchanged** | the summary sentence; a synthesized-aggregate notice when the only row is `source_id = 0`, and an **unverified** provenance notice when no row exists | **coverage, not shape** — the fake single-row table is gone | community data — see below |
+| **drop table: per NPC, level, zone, kills seen, %, Forever New/Unchanged** | the summary sentence; a single surviving row stated as a sentence ("Brontus drops it, at level 27, in The Barrens…") and the table only from two rows up; a synthesized-aggregate notice when the only row is `source_id = 0`, and an **unverified** provenance notice when no row exists | **coverage, not shape** — the fake single-row table is gone | community data — see below |
 | **disenchant results** | nothing | missing | server-side in vanilla; community data |
 | **"same models as"** | **yes** — "Same model as (N)", capped at 12 and narrowed to KB-known items | — | client `ItemModifiedAppearance` → `ItemAppearance` → `ItemDisplayInfo` |
 | added in patch (`1.60.1`) | nothing | not provable from one build | KB meta carries one build and no per-item provenance |

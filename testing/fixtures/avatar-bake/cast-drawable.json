@@ -1,0 +1,9 @@
+{"members": [
+  {"id": "drawn", "name": "Drawn", "race": "Human", "gender": "male",
+   "class": "Warrior", "level": 60,
+   "look": {
+     "race": "Human", "gender": "male", "class": "Warrior", "level": 60, "model": 1,
+     "axes": {"skin_color": {"choice": 100, "option": 9, "table": "ChrCustomizationChoice"}},
+     "armour": {"chest": {"appearance": 300, "display": 3278, "item": 200,
+                          "name": "Plate Chest", "required_level": 40,
+                          "subclass": "plate", "table": "ItemModifiedAppearance"}}}}]}

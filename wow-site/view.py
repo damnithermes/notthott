@@ -19,6 +19,7 @@ import tomllib
 from urllib.parse import quote
 
 import absence
+import ask
 import character as character_state
 import credits
 import clientdata
@@ -56,6 +57,23 @@ SEARCH_KIND_LABELS = (
     ("spells", "Spells", "Spell"),
     ("sets", "Sets", "Set"),
 )
+
+# The page each kind's entity is opened on. `SEARCH_KIND_LABELS` is the
+# visitor's word for a kind; this is the route the search box has to follow,
+# and the two are written beside each other so a kind cannot gain one and lose
+# the other without `search-suggest` going red.
+SEARCH_KIND_PATHS = {
+    "items": "item",
+    "quests": "quest",
+    "npcs": "npc",
+    "spells": "spell",
+    "sets": "set",
+}
+
+# What the search box offers while a visitor types: one row per kind, so a term
+# that names an item and a quest shows both rather than eight items. Eight is
+# the cap because that is the list the design system draws; five kinds fit.
+SUGGEST_LIMIT = 8
 
 # The refusal page's closing lines, one set per state: what the page did not do
 # is different in each, and a shared footer would flatten that back together.
@@ -728,6 +746,64 @@ def _search_block(term, kind=""):
     return block
 
 
+def _suggest_tier(term, name):
+    """The search's own tiers as a number: exact name, then prefix, then rest.
+
+    The box only offers rows `/search` would also draw, and this is the first
+    half of that promise: `search` ranks each kind exact, prefix, length, name,
+    id, and the third tier is whatever the full-text index matched — a contains
+    match for a token query. The term is the variant that matched, not the
+    sentence typed, so `where does thunderfury drop` ranks `Thunderfury` first.
+    """
+    folded = str(name or "").casefold()
+    wanted = str(term or "").casefold()
+    if folded == wanted:
+        return 0
+    if folded.startswith(wanted):
+        return 1
+    return 2
+
+
+def suggestions(read_conn, term):
+    """The search box's rows: one per kind, ranked, straight from the read model.
+
+    `search.search` answers this — the same document `/search` renders — rather
+    than a second query, because a suggestion the search page would not draw is
+    a suggestion the box must not make and a second ranking is free to drift
+    from the page it suggests. Each kind contributes the row `search` already
+    picked as its best; across kinds the order is the tier, then the kind's
+    place in `SEARCH_KIND_LABELS`, then the name, so no tie depends on
+    iteration order. One row per kind, at most `SUGGEST_LIMIT`.
+
+    A short term, or one nothing matched, is an empty list: the box then submits
+    the plain `/search` it always did, which is the page's answer to "no match".
+    """
+    document = search.search(read_conn, term, limit=search.SEARCH_LIMIT)
+    matched = document.get("matched") or ""
+    if document.get("short") or not matched:
+        return []
+    ranked = []
+    for position, (kind, _label, one) in enumerate(SEARCH_KIND_LABELS):
+        rows = document.get(kind) or []
+        if not rows:
+            continue
+        best = rows[0]
+        entity_id = int(best["id"])
+        ranked.append((
+            _suggest_tier(matched, best.get("name")), position,
+            str(best.get("name") or "").casefold(),
+            {
+                "kind": kind,
+                "label": one,
+                "id": entity_id,
+                "name": best["name"],
+                "href": f"/{SEARCH_KIND_PATHS[kind]}/{entity_id}",
+            },
+        ))
+    ranked.sort(key=lambda entry: entry[:3])
+    return [entry[3] for entry in ranked[:SUGGEST_LIMIT]]
+
+
 def _dataset_label(entry):
     """The dataset a source row came from, with its version; "" for the KB.
 
@@ -810,6 +886,59 @@ def _source_rows(kind, entries):
             rows.append([_cell(entry.get("name") or "(name unresolved)"),
                          _cell(entry.get("extra"))])
     return rows
+
+
+def _source_sentence(kind, entry):
+    """One source row stated as a sentence, where a one-row table would lie.
+
+    A table earns its header when it compares rows: a heading, five columns
+    and a single body row is one fact dressed as a dataset. The sentence names
+    the fields the row carries and nothing else, except a drop's Type and its
+    Chance, which the table would have named as absent and so the sentence
+    names them the same way. Two or more rows still earn the table.
+    """
+    name = entry.get("name") or "(name unresolved)"
+    bits = []
+    if kind == "drop":
+        bits.append(f"{name} drops it")
+        level = level_range(entry.get("min_level"), entry.get("max_level"))
+        if level:
+            bits.append(f"at level {level}")
+        if entry.get("zone"):
+            bits.append(f"in {entry['zone']}")
+        bits.append(absence.labelled("type", entry.get("extra")))
+        chance = percent(entry.get("chance"))
+        bits.append(f"at up to {chance} of kills" if chance
+                    else "drop chance " + absence.phrase("not_recorded"))
+    elif kind == "vendor":
+        bits.append(f"{name} sells it")
+        if entry.get("zone"):
+            bits.append(f"in {entry['zone']}")
+        if entry.get("extra"):
+            bits.append(str(entry["extra"]))
+    elif kind == "quest":
+        bits.append(f"{name} rewards it")
+        if entry.get("min_level") not in (None, ""):
+            bits.append(f"at level {entry['min_level']}")
+        if entry.get("extra"):
+            bits.append(str(entry["extra"]))
+        if entry.get("place"):
+            bits.append(f"in {entry['place']}")
+        if entry.get("category"):
+            bits.append(str(entry["category"]))
+    elif kind in ("object", "container"):
+        bits.append(f"Found in {name}")
+        if entry.get("extra"):
+            bits.append(str(entry["extra"]))
+    elif kind == "crafted":
+        bits.append(f"{name} crafts it")
+        if entry.get("min_level") not in (None, ""):
+            bits.append(f"at skill {entry['min_level']}")
+        if entry.get("extra"):
+            bits.append(str(entry["extra"]))
+    else:
+        bits.append(name)
+    return ", ".join(bits) + "."
 
 
 def _stat_lines(item):
@@ -933,6 +1062,10 @@ def search_results(document):
                       "Notthott — World of Warcraft: Forever Database"),
             "heading": "",
             "subhead": "",
+            # The box's suggestions are the one thing on this page a browser
+            # draws: the script asks `/suggest` and renders rows the server
+            # already ranked. Without it the form submits as it always did.
+            "scripts": ["/static/suggest.js"],
         },
         _search_block(term, "" if refused else kind),
         # The menu a line that matches nothing lands on is a page a visitor can
@@ -1012,17 +1145,24 @@ def _client_conflicts(item, row):
     return parts
 
 
+# The client export's column -> the noun the cell's reader sees. The sentence
+# says the build does not carry that fact; it never names the export's internal
+# key.
+_CLIENT_FIELD = {"name": "name", "quality": "quality", "item_level": "item level"}
+
+
 def _client_value(row, key, render):
     """One client cell: the fact it holds, or that the export did not carry it.
 
     A key present with a null value is the export saying it carries the column
     and not that row's value — an absence, not the text "None". The wrapper
     carries the reason and the export's name, so the renderer prints the
-    registry's phrase and keeps the source as evidence.
+    surface's sentence and keeps the source as evidence.
     """
     if key not in row or row.get(key) is None:
         return _absent_cell(absence.missing(
-            "not_recorded", "the game client's ItemSparse export"))
+            "not_recorded", "the game client's ItemSparse export",
+            text=absence.client_fact(_CLIENT_FIELD.get(key, key.replace("_", " ")))))
     return _cell(render(row.get(key)))
 
 
@@ -1301,17 +1441,34 @@ def item_page(document):
             # its own column instead of under the word Zone.
             if kind == "quest" and _has_quest_category(group):
                 columns.append("Category")
-            blocks.append({
-                "kind": "section",
-                "title": (f"{heading} ({len(group)})" if not label
-                          else f"{heading} ({len(group)}) · {label}"),
-                "columns": columns,
-                "rows": _source_rows(kind, group),
-                # A pinned-dataset group is its own source; the KB's rows keep
-                # the page default. The label is the section title's own suffix.
-                "tier": "dataset" if label else None,
-                "dataset": label,
-            })
+            if len(group) == 1:
+                # One row is one fact, not a set: the columns compare rows, and
+                # a header over a single row dresses that row as a table of
+                # several. State it instead. Zero rows keep their own notices
+                # below, and two or more still earn the table.
+                blocks.append({
+                    "kind": "prose",
+                    "title": heading if not label else f"{heading} · {label}",
+                    "text": _source_sentence(kind, group[0]),
+                    # Same attribution the table would have carried: a pinned
+                    # dataset row is its own source, the KB's is the page
+                    # default.
+                    "tier": "dataset" if label else None,
+                    "dataset": label,
+                })
+            else:
+                blocks.append({
+                    "kind": "section",
+                    "title": (f"{heading} ({len(group)})" if not label
+                              else f"{heading} ({len(group)}) · {label}"),
+                    "columns": columns,
+                    "rows": _source_rows(kind, group),
+                    # A pinned-dataset group is its own source; the KB's rows
+                    # keep the page default. The label is the section title's
+                    # own suffix.
+                    "tier": "dataset" if label else None,
+                    "dataset": label,
+                })
             rendered = True
             if label:
                 provenance.setdefault(label, group[0])
@@ -1505,11 +1662,12 @@ def _quest_facts(document):
                      _cell("Sharable" if sharable else "Not sharable")])
     elif facts.get("flags") is not None:
         # The client row carries flags but the decode did not produce the bit:
-        # that is a computation this site lacks, not a quest the game refuses
-        # to share. "Not sharable" would be a claim about the game derived
-        # from a missing column.
+        # that is a fact about the unread bit, not a quest the game refuses to
+        # share. "Not sharable" would be a claim about the game derived from a
+        # missing column.
         rows.append([_cell("Sharable"), _absent_cell(absence.missing(
-            "not_computed", "the client quest flag decode"))])
+            "not_computed", "the client quest flag decode",
+            text=absence.QUEST_SHARABLE_UNREAD))])
     bands = facts.get("difficulty") or []
     if bands:
         rows.append([_cell("Difficulty"),
@@ -2076,10 +2234,11 @@ def _dump_rows(document):
         if name:
             name_cell = _cell(name)
         elif key:
-            name_cell = _cell(f"key {key}: " + absence.phrase("not_recorded"))
+            name_cell = _cell(f"key {key}: " + absence.DUMP_NAME_UNRECORDED)
         else:
             name_cell = _absent_cell(absence.missing(
-                "not_recorded", "the addon dump"))
+                "not_recorded", "the addon dump",
+                text=absence.DUMP_NAME_UNRECORDED))
         rows.append([
             name_cell,
             _cell(f"Level {row['level']}" if row.get("level")
@@ -3059,7 +3218,7 @@ ADDON_FOOTER = (
 
 # ------------------------------------------------------------ about
 
-# The page's words are Ian's, not this module's: they live in a TOML file a
+# The page's words are the owner's, not this module's: they live in a TOML file a
 # human edits, and the page shows them verbatim. The nameplate is the one thing
 # derived here — its level, race and class come from the armory snapshot the
 # render is kept in sync with, so the plate cannot disagree with the portrait.
@@ -3138,7 +3297,7 @@ def render_fetched(meta):
 
 
 def about_page(document):
-    """Who runs this and why: the render on the left, Ian's words on the right.
+    """Who runs this and why: the render on the left, the owner's words on the right.
 
     No database, no clock and no request input. The prose is the content file
     verbatim; the only reading is the cached render, so a host whose armory sync
@@ -3194,7 +3353,7 @@ def about_page(document):
 
 # ------------------------------------------------------------ thanks
 
-# The page's prose is Ian's, in a TOML beside the about page's; the names, links
+# The page's prose is the owner's, in a TOML beside the about page's; the names, links
 # and what we owe each one come from the credit ledger's committed projection.
 # Nothing here knows a credit by name — add a row to ATTRIBUTION.md, rebuild the
 # projection, and the page carries it.
@@ -3707,6 +3866,33 @@ def ask_menu(document):
     return blocks
 
 
+def answer_reason(result):
+    """(code, slot facet) the `/ask` answer region states for one turn.
+
+    The code is the door's *outcome*, drawn beside the sentence and never in
+    place of it, so a QA loop can name a defect without reading prose. It is a
+    member of `absence.ASK_REASONS` and goes through `absence.ask_reason`, so an
+    outcome nobody registered raises instead of shipping as an unread attribute.
+
+    A line the door answered is `slot-missing` with the route's default-filled
+    fields as its facet (`character,faction` for "what next at 43"): the answer
+    is real, and what it was built without is the thing worth naming. A route
+    with no such field, and one the line reached through search, carry no facet.
+    """
+    if result.missing:
+        # The matched intent needs a field the line did not carry; the menu
+        # page names it, and the route refuses it rather than guessing.
+        return absence.ask_reason("slot-missing"), ",".join(result.missing)
+    if not result.matched:
+        # Nothing matched, or more than one did: no single intent was read.
+        return absence.ask_reason("unreadable"), ""
+    if result.intent == "search":
+        # The door handed the line to the page that answers no question of its
+        # own — the fall-through a caller can see without scraping a title.
+        return absence.ask_reason("no-route"), ""
+    return absence.ask_reason("slot-missing"), ",".join(ask.facets(result))
+
+
 CHAT_SUBHEAD = "a conversation with the routes that already answer"
 CHAT_EMPTY = ("Nothing asked yet. Every answer is a page this site already "
               "draws — a search, an item, a plan — and the column keeps the "
@@ -3922,7 +4108,8 @@ def _where(endpoint):
     name = endpoint.get("name")
     if name in (None, ""):
         return _absent_cell(absence.missing(
-            "not_recorded", "the quest endpoint index"))
+            "not_recorded", "the quest endpoint index",
+            text=absence.QUEST_ENDPOINTS_UNRECORDED))
     bits = [str(name)]
     zone = endpoint.get("zone")
     point = endpoint.get("point")
@@ -5162,8 +5349,8 @@ def _timeline_server(document):
                  + ("s" if days != 1 else "") + ".")
     source_line = (
         f"{absence.text_of(source.get('dump'))}, "
-        f"{absence.labelled('size', source.get('bytes'), lambda v: f'{int(v):,} bytes')}, "
-        f"{absence.labelled('sha256', source.get('sha256'), lambda v: f'sha256 {v}')}. "
+        f"{absence.labelled('size', source.get('bytes') or None, lambda v: f'{int(v):,} bytes', text=absence.TIMELINE_SIZE_UNWRITTEN)}, "
+        f"{absence.labelled('sha256', source.get('sha256'), lambda v: f'sha256 {v}', text=absence.TIMELINE_DIGEST_UNTAKEN)}. "
         f"{source.get('db_version') or absence.phrase('not_recorded')}, "
         f"core {source.get('core_revision') or absence.phrase('not_recorded')}, "
         f"dumped " + (_timeline_date(source.get("dumped"))

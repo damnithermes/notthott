@@ -1,0 +1,41 @@
+{
+  "class": "torture-unreadable-answer",
+  "status": "B",
+  "finding_key": "ask:unrouted#unreadable",
+  "detector": "python3 testing/torture_probe.py --base http://10.0.1.104:8080  (keys the finding by defect, records a sighting per probe; --verify checks the ledger)",
+  "fixer": "none that is a function of the finding: teaching the matcher a phrase is a vocabulary/product decision, and the register question is open",
+  "gate": "none can be red-before/green-after: the ledger records outcomes, not truth, and every probe is unscored",
+  "proof": {
+    "note": "the finding is real and reproduced: 58 of 63 corpus questions are refused; 54 of them key to ask:unrouted#unreadable, 4 to ask:leveling#slot-missing:level",
+    "evidence": "docs/qa/torture/ledger.json run ad7302b84cf0bea5, outcomes refused=58 answered=4 searched=1, pass_rate 0.063, verdicts unscored=63"
+  },
+  "auto_merge": false,
+  "missing_condition": "a correctness oracle: no gate can say whether a free-text answer is right, and the prose-vs-typed-line decision (t_002bfa93) is a product choice",
+  "rate_limit": {
+    "merges_per_hour": 0,
+    "window": "1h",
+    "counter": "not applicable: the class does not merge unattended"
+  },
+  "blast_radius": {
+    "files": "wow-chat/ask.py vocabulary and the corpus transform, by a human-run card",
+    "max_findings_per_run": 0,
+    "forbidden": "ci.yml, merge_pr.py, the ruleset, AGENTS.md"
+  },
+  "revert": {
+    "command": "not applicable: no unattended merge",
+    "owner_free": false
+  },
+  "owner_gate": "the register decision and the matcher vocabulary are the gate",
+  "enrolled_by": "default (Hermes agent), card t_e687eab6",
+  "enrolled_at": "2026-12-05T21:29:00+00:00",
+  "agy": {
+    "ruling": "not deterministic",
+    "objection": "The proposed fixer (condition 2) is not a pure function of the finding because resolving prose scope (`t_002bfa93`) and authoring matcher vocabulary are human product decisions, and the gate (condition 3) cannot form a valid red-before/green-after check without a correctness oracle for unscored free-text probes.",
+    "rebuttal": "Accepted. The README already says the 58 refusals measure a register gap, not 58 bugs, and the ledger says every probe is unscored. Enrolable after the register decision plus a transformed corpus with a recorded expected intent per row: a failing row then names the intent it should have matched, and the fix is adding that exact phrase to that intent's table — a function of the finding, with the gate being the corpus row.",
+    "submitted_at": "2026-12-05T21:23:00+00:00",
+    "context": "agy -p --mode plan, fresh context, no session history"
+  },
+  "allowed_paths": [],
+  "max_findings": 0,
+  "card": "stays on a card; the register question is t_002bfa93, the objection above is the enrolment condition"
+}

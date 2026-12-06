@@ -573,6 +573,110 @@ nav link's focus ring — the row this card found while implementing the nav. A
 further row from a later card goes in this table in the same commit: the count is
 the cost estimate.
 
+### 3.8 Measured against the reference
+
+The skin imitated a memory. Nothing in this tree was a capture of the site it
+imitates, so the lineage `Thottbot → memory of Thottbot → theme-2006.css →
+tokens.css → mockups` had no artefact at any hop. `lab/design/reference/` puts
+one there: five whole pages captured from the Internet Archive at real size
+(1280px viewport, 1x, full page), each with the six provenance fields — file,
+source URL, capture instant, snapshot id, sha256, archivist — recorded in
+`PROVENANCE.md` and enforced by the measuring tool before it measures anything.
+The captures are reference-only analysis artefacts: not linked from a page, not
+copied into `wow-site/static/`, never served.
+
+The instrument is `testing/design_reference.py`. It reads the captures, the
+computed-style probes written when each page was rendered, this tree's tokens
+and §3.1's type table; it decodes the PNGs with the standard library, so it
+needs no build step and no imaging dependency. A capture with no provenance row
+and a capture whose sha256 disagrees with its row are both refused by name, and
+so is a probe sidecar whose hash no longer matches its row — the type, density
+and link numbers are read from those sidecars, so a hash over the pixels alone
+would let a forged number into the report while every capture still checked out.
+`--self-test` plants all three defects and requires each refusal.
+
+```
+$ python3 testing/design_reference.py
+Thottbot reference vs this skin
+  5 captures, 54,708,800 pixels, 5 provenance rows, every sha256 matches
+  source: lab/design/reference/captures   tokens: wow-site/static/tokens.css   type: docs/design-system.md §3.1
+  visited colour read from thottbot-1-20070619.css
+
+PALETTE   top 8 colours by pixel count, nearest --nt-* token
+  colour     share  token                 token hex      dE
+  #ffffff   74.69%  --nt-fill             #ffffff      0.00
+  #ffff88    9.46%  --nt-hair             #d9d2bf     50.41
+  #cccccc    4.65%  --nt-cell             #d4cdbb      9.86
+  #dddddd    0.97%  --nt-shell            #efebe0      7.66
+  #000055    0.74%  --nt-wordmark         #16215e     21.28
+  #282828    0.66%  --nt-ink              #1f1f1f      4.36
+  #aaaaaa    0.46%  --nt-rule             #b5ad99     11.39
+  #0000ff    0.23%  --nt-q-epic           #8f2bd6     42.15
+  mean dE of the top 8: 18.39
+
+TYPE RAMP   reference median vs docs/design-system.md §3.1
+  role                reference                               ours                                        delta
+  family              arial, garamond, helvetica              Verdana, Tahoma, "DejaVu Sans", sans-s      +0.00 shared families
+  body size           16.00                                   13.00                                       +3.00 px
+  body line box       22.00                                   18.85                                       +3.15 px
+  page title size     16.00                                   20.00                                       -4.00 px
+  table cell size     14.40                                   12.00                                       +2.40 px
+  table head size     14.40                                   10.00                                       +4.40 px
+
+DENSITY   reference median vs the dense table in theme-2006.css
+  property                  reference       ours            delta
+  row height                24.00           22.40           +1.60 px
+  cell padding, vertical    2.00            2.00            +0.00 px
+  cell padding, horizontal  2.00            6.00            -4.00 px
+  cell border width         1.00            1.00            +0.00 px
+  cell border colour        #dddddd         #d4cdbb        +11.33 dE
+  head fill                 #aaaaaa         #e9e4d6        +22.30 dE
+  table edge                2.00            0.00            +2.00 px
+
+LINK / VISITED   reference CSS colour vs the link tokens
+  property          reference   ours        delta
+  link colour       #0000ff     #336699     +109.62 dE
+  visited colour    #000088     #664488      +45.84 dE
+
+SUMMARY   one number per property
+  palette      mean dE of the top 8 colours: 18.39
+  type ramp    largest size delta: 4.4 px
+  density      row-height delta: 1.6 px
+  link         link 109.62 dE, visited 45.84 dE
+```
+
+What the numbers say, including where they contradict the memory:
+
+- **Type is the widest gap, and it is ours, not the archive's.** The reference
+  body is 16px Arial with a 22px line box; ours is 13px Verdana at 18.85px. We
+  are three pixels *denser* than Thottbot and a whole family away — the house
+  scale is a decision this project made, not a thing the archive shows. The
+  table text is closer (14.4 against 12), and the table head is the outlier at
+  four and a half pixels: the reference never shrank its headings, it only
+  upper-cased them.
+- **Row density is nearly right; the difference is sideways.** Row height 24.0
+  against 22.4, the same 1px cell border, the same 2px vertical padding — and
+  6px horizontal padding against the reference's 2px. A row of ours is the same
+  height and a third wider per cell; the skin is roomier across, not taller.
+- **The cream is our invention.** 74.69% of the archived pixels are `#ffffff`;
+  the reference page is white, its panels `#cccccc`, its table heads `#aaaaaa`.
+  Our paper `#f4f1e8` and band `#e9e4d6` are warmer than anything the archive
+  paints: the pastiche's palette is a rendering of the era, not a sample of it.
+- **Links are the one place accessibility wins outright.** The reference links
+  are `#0000ff` and its visited links `#000088` — saturated, identical in
+  lightness, no contrast concession. Ours are `#336699` and `#664488`, 109.62
+  and 45.84 dE away, because 3.6 requires AA on cream. The distance is the
+  accessibility work, priced.
+- **The bevel was real.** `table.report` in the archived sheets paints a 2px
+  grey/white bevel on every table edge; ours paints none. The `cosplay`
+  direction in `lab/design/README.md` was not exaggerating that detail, it was
+  restoring it — which is why that direction has to be rejected on restraint,
+  not on accuracy.
+
+The six-field table, the archived stylesheets read for the visited colour, and
+what the archivist could not recover (52 of the Thunderfury page's 61 images are
+404 in the archive) are in `lab/design/reference/PROVENANCE.md`.
+
 ## 4. The component contract
 
 Eleven candidate components; one is cut, ten are specified. A component is in
@@ -790,3 +894,58 @@ backlog and a plan:
 - **Richer search needs no capture at all**, only an index build for spells. It
   is the cheapest of the four and the one that changes the most pages, because
   every result row already exists as a link.
+
+## 6. The era/modern seam
+
+The line, stated once: **structure and chrome stay era; interaction and
+accessibility go modern.** A 2006 page can be restored rather than imitated, but
+only if the two halves are named. Chrome means what a visitor recognises — the
+cream paper, the Verdana 13px set, `#369` links, the 1px rules, the dense
+`2px 6px` table, the gold banner label, the comment block's banner-and-hairline
+shape, the voice. Interaction means what a body expects in 2026 — a focus ring it
+can see, a dark scheme when the OS asks for one, a target a thumb can hit,
+numerals that line up, and no motion when the reader asked for none. Skinning one
+onto the other by selector is the failure this section exists to prevent; the
+difference belongs in a layer, and the layer is variables first.
+
+The proposal is `lab/design/tokens-modern.css`, loaded after `tokens.css` and
+after the two hand-written sheets, and it does exactly five things:
+
+| the layer adds | mechanism | why it cannot live in the era sheets |
+|---|---|---|
+| radius and a hairline | `--nt-radius` 4px feeding `--bs-border-radius-sm` 3px, `--bs-border-radius` and `--bs-border-radius-lg` 6px; `--bs-border-width` 1px; `--bs-border-color-translucent` a `color-mix` of `--nt-rule` | the era sheet cannot round a Bootstrap component without out-specifying it; the variables are 5.3.3's own |
+| a focus ring in both schemes | `--nt-focus` remapped inside `prefers-color-scheme: dark`, plus `outline` on `:focus-visible` for the components whose ring 5.3.3 hardcodes as a `box-shadow` | `outline` and the focus `box-shadow` are properties, not variables; the dark value has no home in a sheet that has no dark block |
+| native dark mode | `color-scheme: light dark` and one `@media (prefers-color-scheme: dark)` map of the `--nt-` palette | the era sheets deliberately carry no scheme block (§3.3, `theme-2006.css`'s header), and a toggle would be script the site does not have |
+| a 44px target floor | `--nt-hit` on nav links, `button`, `.btn`, `[role="button"]`, `.btn-close` | density is the era look; a target floor is a different axis and must not change type or padding to buy it |
+| tabular numerals, and silence under reduced motion | `font-variant-numeric: tabular-nums` on table cells; `transition: none; animation: none` in `prefers-reduced-motion: reduce` | neither property is a Bootstrap variable, and both are absent from the era sheets by omission rather than by decision |
+
+Three rules hold the layer honest, and each is checkable. It carries **no
+important flag** — it wins by being last and by variable value, so a rule that
+lost is visible instead of buried. It **changes no light-mode colour**: every
+value either reproduces the shipped look or lives inside the dark block. And it
+**migrates nothing**: `style.css` and `theme-2006.css` keep every surface they
+own today, and the cost of the seam is stated in the same terms — 32 literal
+colour declarations in those two sheets (9 and 23) do not reach the dark block
+until they read a token, and the two hardcoded `border-radius: 0` on inputs and
+buttons keep those corners square on the 22 surfaces until they are deleted.
+
+The evidence is a comparison, not a preference. `lab/design/README.md` carries
+three directions of the same item page and the same `/pulse` page —
+`restored` (era chrome, modern manners; recommended), `archive-2026` (era banner
+and headings over a Bootstrap re-layout of the body), and `cosplay` (the control,
+too 2006 on purpose) — each openable from disk with no server and no build step,
+each loading only Bootstrap 5.3.3, `tokens.css` and the layer. In Chromium every
+keyboard stop computes a 2px ring (`#336699` light, `#9cc8ff` dark) with no
+`box-shadow`; the ring clears 3:1 on all five surfaces in both schemes
+(5.31–6.00 light, 8.19–10.25 dark, computed by `lab/design/contrast.py` from the
+token files rather than typed); nav links, buttons and the close control measure
+44px; every table cell computes tabular figures; and all six pages are 390px
+wide without overflow. `archive-2026` is the expensive one: re-laying the body
+re-wraps all 22 surfaces and re-baselines the six byte-compared goldens, so it is
+the direction to refuse with a number rather than an opinion.
+
+Two things this section does not do. It does not migrate a surface — that is a
+later card, and its first commit deletes the literals above. And it does not
+move `/pulse`: that page is `t_d719d13e`'s, the mockups draw it from the receipt
+seam already fixed in `docs/qa/autonomy/WATCHDOG.md` §2 and §5, and the sample
+rows are labelled fixture data because they are.

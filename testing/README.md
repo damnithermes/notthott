@@ -158,13 +158,37 @@ Scheduling it is the owner's call, not a gate's.
 in a temp directory with the auction module's own builder and deletes it, so a
 fresh clone needs neither the AH cache nor a running server.
 
+# What an open pull request still needs
+
+`testing/pr_triage.py` answers *is this PR still wanted?* for every open pull
+request and prints one line per item with a named verdict, its evidence and the
+one action a human should take. `docs/qa/PR-TRIAGE.md` owns the rules; this is
+the invocation and the shape of the answer.
+
+```bash
+python3 testing/pr_triage.py                  # the live board and the open PRs
+python3 testing/pr_triage.py --json
+python3 testing/pr_triage.py --close-superseded   # the only write it performs
+python3 testing/pr_triage.py --self-test      # every planted PR state, named
+python3 testing/pr_triage.py --replay testing/fixtures/pr-triage/cases.json
+python3 testing/pr_triage.py --check-bindings
+```
+
+Exit 0 means nothing to do and exit 1 means the list holds an actionable line;
+that is why the live run is a question you ask and never a CI step. The
+self-test, the replay and the bindings audit are hermetic — they build their
+repositories in a temp directory with fixed identities and dates — and those
+three are what CI runs. The tool never pushes, never resolves a conflict and
+never closes a PR a live card names; `--self-test` carries a canary for each.
+
 # The census
 
 `testing/census.py` is one implementation with two entry points, and it is the
 only place that turns a failing check into a *filed* defect. It imports the
 checks the gates already own (`site_gates`, `numbers_gate`, `issue_links`,
-`link_gate`, `refusal_census`, and `data_census` when the tree carries it); a
-check with no reusable function gets extracted inside its gate, never copied.
+`link_gate`, `refusal_census`, `live_read`, and `data_census` when the tree
+carries it); a check with no reusable function gets extracted inside its gate,
+never copied.
 
 ```bash
 python3 testing/census.py --tree                     # CI's checks, no network
@@ -173,25 +197,43 @@ python3 testing/census.py --self-test                # the lifecycle, faked
 python3 testing/census.py --live --file-issues --close-fixed --json
 ```
 
-A finding is `(check, subject)`, and its fingerprint is
-`sha256(check + "\x00" + subject)[:16]` — the subject is a route, an item id or
-a dependency name, never the message. Rewording a failure therefore does not
-open a second issue. The issue body carries the fingerprint, the check, the
-subject, the evidence and the run id as HTML comments and text; every
+A finding is `(check, subject)` — the gate's own check id and the instance it is
+about — plus the failure class the producer measured (a link's HTTP status, a
+refusal's kind). Instances are grouped into a class `(case, class)`: the case is
+the gate case that failed and the class is that measured kind, or the gate's own
+name when it measured nothing finer. One class is one issue, so twelve dead
+links under `links-resolve` are twelve lines in one issue, not twelve issues.
+
+The class key is `census:<case>:<class>`, built by `class_key()` and by nothing
+else, and it is the issue's identity *and* the card's idempotency key — a card
+can only carry a key the census computed for the class it is filing. The
+instance fingerprint is still `sha256(check + "\x00" + subject)[:16]`, kept for
+first/last sighting, never for filing: the subject is a route, an item id or a
+dependency name, never the message, so rewording a failure opens nothing. The
+issue body lists every instance with the value its gate measured, and carries
+the key, case, class, source and run id as HTML comments and text; every
 `/home/<user>/` path is rewritten to `<home>/` before it reaches GitHub, because
 the tracker is public and the census reads a private machine.
 
-Closing needs two consecutive healthy runs with the fingerprint absent from
-both. One silent run is a flap. A run whose site is unreachable is unhealthy: it
-files exactly one `live` finding, skips every live check and disables closing,
-so a census that cannot see never claims something was fixed. Issues are matched
-by fingerprint *and* source, so a fixture run cannot close the live site's
-issues.
+A second run over the same class files nothing and rewrites the open issue's
+body, so its instance list is this run's truth. An issue filed before keys is
+claimed by the class of the instance its fingerprint names, and rewritten under
+the key; one whose instance is gone keeps its own key and is retired by the same
+two-run close, so a migration leaves nothing open that the census cannot close.
+
+Closing needs two consecutive healthy runs with the class absent from both. One
+silent run is a flap. A run whose site is unreachable is unhealthy: it files
+exactly one `live` finding, skips every live check and disables closing, so a
+census that cannot see never claims something was fixed. Issues are matched by
+key *and* source, so a fixture run cannot close the live site's issues.
 
 Cards are capped at three per run-day (`card_cap` in `testing/census.toml`),
 counted in `~/.hermes/state/notthott-census.json` across runs, and keyed
-`census:<fingerprint>` so a retry cannot double-file. Over the cap the issue is
-still filed and gets a "card cap reached" comment — never dropped silently.
+`census:<case>:<class>` so a retry cannot double-file. Over the cap the issue is
+still filed and gets a "card cap reached" comment — never dropped silently. A
+card the board refuses is not dropped either: the refusal is printed in the
+report and written into the issue body, because the issue is the durable record
+once the card is gone (#79).
 
 Exit `0` clean or nothing new, `1` findings filed, `2` usage, `3` could not run.
 Cron delivers stdout on success and on failure, so `1` still delivers its
@@ -201,6 +243,20 @@ The hourly job runs `~/.hermes/scripts/notthott_census.py` (a cron `--script`
 must be a bare filename), which calls this census with `--file-issues
 --close-fixed` from the deploy checkout. The URL, repo, board and cap live in
 `testing/census.toml`, not in the wrapper.
+
+`testing/live_read.py` is the third live reader, next to the link and refusal
+checks: every placeholder-free route the capability manifest publishes must
+answer (200, a redirect that lands on 200, or the documented `data-refusal`),
+every fact cell must hold a value rather than `None` / `N/A` / `0 bytes`, and
+the served commit must be the pin the deploy names once the tick's grace has
+passed. Registry absence phrases are allowed in a cell; a *false* registry
+phrase needs an oracle this loop does not have, which is why it is named in
+`docs/qa/autonomy/CEILING.md` rather than guessed at.
+
+```bash
+python3 testing/live_read.py --self-test
+python3 testing/live_read.py --base http://127.0.0.1:8080 --root ~/notthott-live
+```
 
 # Stress testing the importer
 
@@ -239,6 +295,80 @@ Pull real characters from the WoW Forever Armory and generate one's expected to 
 Run through everything this stack can provide to the user to make sure its feature complete and ready to assist regardless
 of character level, faction, race, or class. This will be good way to make sure all of our rules and structure is properly
 paramatized.
+
+# Autonomy permits
+
+A defect class may fix and merge itself only when its fix is provably a
+function of its finding. `docs/qa/autonomy/CLOSED-LOOP.md` is the partition and
+the four conditions; `docs/qa/autonomy/permits/<class>.json` is the permit, and
+`testing/autonomy_permit.py` is the executor that makes each condition a
+command rather than a sentence.
+
+```bash
+python3 testing/autonomy_permit.py --check-permits  # schema + four conditions + live check names
+python3 testing/autonomy_permit.py --self-test      # planted defects, refusals, permit checks
+python3 testing/autonomy_permit.py --detect <class> --json
+python3 testing/autonomy_permit.py --fix <class>
+python3 testing/autonomy_permit.py --rate <class>    # 2 merges/hour per class
+python3 testing/autonomy_permit.py --rate-all        # 4 merges/hour overall
+python3 testing/autonomy_permit.py --run --run-dir DIR [--base REF] [--dry-run] [--only <class>]
+```
+
+`--run` is the cycle a scheduled tick calls: for each `auto_merge: true` permit it
+detects, refuses or fixes, cuts `autonomy/<class>-<stamp>`, commits with
+`Permit-Class:` and `Cron-Run:` trailers, opens the PR, merges through
+`testing/merge_pr.py` on green checks, and lands
+`docs/qa/autonomy/receipts/<class>-<merge7>.json` on main so the merge is
+evidence somebody else can read. It is quiet when there is nothing to fix, and a
+step it cannot complete stops the cycle with one line rather than widening it.
+`--base` is the ref a cycle starts from: the tick passes `origin/main`, and a
+proof run points it at a branch that carries a planted instance, so a fault never
+has to reach main to be proved. `--dry-run` applies the detector and the fixer
+and prints them without touching git; that is the form the self-test exercises.
+
+`--check-permits` refuses an `auto_merge: true` permit with any of the four
+conditions missing, an `agy` ruling of `not deterministic`, or an
+`allowed_paths` glob that reaches a judging file (`merge_pr.py`, `ci.yml`,
+`AGENTS.md`, the absence registry). One class is enrolled
+(`stale-ruleset-paragraph`); the rest carry the objection that would make them
+enrolable and stay on a card.
+
+# The autonomy loop: iterations until a cycle closes itself
+
+`testing/autonomy_check.py` is the gate over the loop. A permit says a class
+*may* fix itself; this gate asks whether a scheduled cycle actually did, and
+refuses to let the loop pretend. `docs/qa/autonomy/ITERATIONS.md` is the chain:
+one `iteration` block per card, each carrying `proved:` (a command output), the
+one `blocker:` that stopped the cycle, and the one `change:` the next iteration
+makes. `CONFIRMED.md` is written by this gate and only for a cycle that passes
+all four conditions and an `agy` ruling of `verdict: confirm`.
+
+```bash
+python3 testing/autonomy_check.py --iterations             # the chain parses, proves itself, no repeated pair
+python3 testing/autonomy_check.py --conditions             # the four stopping conditions, each with its evidence
+python3 testing/autonomy_check.py --stage proposal.txt     # stage the next iteration, or refuse and print the block document
+python3 testing/autonomy_check.py --agy-prompt             # the bundle agy adjudicates, once all four pass
+
+# The loop's silence: a receipt every run, two real canaries, and an out-of-band
+# timer that names dead-scheduler / dead-worker / blind-detector /
+# dead-alert-channel instead of letting them all look like a quiet hour.
+python3 testing/loop_watchdog.py --self-test   # one planted silence per failure mode, each named
+python3 testing/loop_watchdog.py --replay docs/qa/autonomy/receipts/watchdog/replay.json
+python3 testing/loop_watchdog.py --assess --dry-run   # judge without sending
+python3 testing/loop_watchdog.py --channel-test       # the weekly proof the channel carries
+python3 testing/autonomy_check.py --confirm --ruling R     # write CONFIRMED.md; refuses anything but a confirmed cycle
+python3 testing/autonomy_check.py --self-test              # one planted defect per rule, each must go red
+```
+
+The frozen four conditions live between markers in `ITERATIONS.md` and are
+compared byte for byte against the script's constant, so a successor card that
+edits them turns the gate red. A repeated `(blocker, change)` pair is refused
+with the chain attached, and a fifth iteration gets the halt document naming the
+furthest point and the repeated blocker — the loop blocks for the owner instead
+of spending another run on the same experiment. The board half reads the kanban
+database (`$HERMES_KANBAN_DB`, or the default board path) and the tick's run
+files (`$TORTURE_OUT`); a condition that cannot be shown is a failure, never a
+pass.
 
 # Landing the queue
 
@@ -315,3 +445,73 @@ a card id erased from a row whose body names one, a pin that moved under the
 page, and a range row dropped from the recorded promotion, and requires each to
 be caught. It hashes every ref before and after, so "never tags, merges or
 pushes" is checked rather than claimed.
+
+
+# Skill use is a measurement
+
+`testing/process_watchdog.py` refuses promotion unless the skills in context
+were *used*. Three scopes read three different surfaces: a card body plus its
+comment thread at review time, the PR body and the event's base..head diff in
+CI, and one session transcript over the compaction window. The deterministic
+proof is executed, not trusted — `--self-test` must print an assertion count or
+a planted-defect line, `--replay` must pass against a fixture whose own `source`
+names the derivation, the script must declare `BINDINGS` and pass
+`--check-bindings`, and the header must name an origin and an age. The
+adversarial block's command and observed output go to `agy` with the rest of the
+card's ambiguous items, in one content-addressed call.
+
+`python3 testing/process_watchdog.py --self-test` plants every failure it names
+(a silent self-test, a dumped replay fixture, an invented verdict, an
+unreachable adjudicator, a session that loaded and never applied) and requires
+each to go red. **The adjudicator is a named single point of failure**: when
+`agy` cannot answer, the gate exits 3 and the PR is red. A stopped board is
+honest; a green board that skipped its checks is not. The proof formats, the
+anti-ritual table and the cache rules are in `docs/qa/process/SKILL-USE.md`;
+the call shape and remit are `docs/decisions/agy-as-adjudicator.md`.
+
+`testing/agy_verdict.py` is the adjudication module: one prompt per bundle, plan
+mode, 130 KB wall, cache keyed by `sha256(canonical request)`, and a refusal
+(`unavailable`) for every shape that is not a complete verdict.
+
+# The cascade, checked without a browser
+
+`testing/style_gate.py` reads the four authored sheets and the markup sources
+and resolves CSS specificity. It is the only check here that can see a
+visited-state colour: `a:visited` is `(0,1,1)` and `.suggest__row { color:
+var(--ink) }` is `(0,1,0)`, so the global rule won and an already-visited search
+suggestion rendered purple while every render audit and every screenshot — a
+browser reports the *unvisited* colour on purpose — said it was fine.
+
+```bash
+python3 testing/style_gate.py                 # the tree
+python3 testing/style_gate.py --self-test     # one planted defect per rule
+python3 testing/style_gate.py --probe suggest__row
+python3 testing/style_gate.py --json
+```
+
+Three rules. `colour-literals`: every colour literal is a value a `tokens.css`
+custom property declares; a sheet the design system records as owning its own
+inside (`tooltip.css`) is counted rather than listed, and any other literal must
+be in the gate's `LITERAL_EXEMPTIONS` table with its reason — an entry that
+stops occurring is a finding, so the table cannot become a licence.
+`visited-optout`: an anchor component that paints its own text must keep that
+colour in the visited state, by winning specificity or by restating it in a
+`:visited` rule. `visited-scope`: a `:visited` rule may restate a component's
+colour but never change it, and the base `a:visited` rule lives in `tokens.css`
+and `theme-2006.css` only.
+
+The component set is derived, not listed: anchor classes come from
+`wow-site/render/html.py` and `wow-site/static/suggest.js`, and a class is only
+checked once a sheet gives it a `color`. An anchor with no colour of its own is
+an ordinary link and may take the visited colour.
+
+`--self-test` copies the sheets into a throwaway tree and requires each planted
+defect to go red by name: the suggest opt-out reverted (which must fail naming
+`.suggest__row`), a purple `:visited` opt-in, an undeclared literal, the base
+rule moved into `style.css`, and a tree with no sheets exiting 2 with a named
+gap. Two runs are byte-identical, and `--probe` prints the resting and visited
+winner with their specificities and sheet lines — the before/after a reviewer
+asks for without opening a browser.
+
+`docs/qa/SIGNALS.md` places this check first among the seven signals a "looks
+wrong" report needs, and records why the browser-based ones cannot cover it.
