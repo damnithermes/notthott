@@ -57,6 +57,7 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import glob
 import os
 import re
 import sqlite3
@@ -308,6 +309,18 @@ def audit_data(card: dict, fields: dict, owns: list[str], primary: Path,
             })
             continue
         if os.path.isabs(value):
+            matches = glob_expansion(value)
+            if matches is not None:
+                if matches:
+                    accepted.append({"id": cid, "declared": value, "kind": "absolute-glob",
+                                     "pattern": value, "matches": len(matches)})
+                else:
+                    fail.append({
+                        "kind": "data-unreachable", "id": cid,
+                        "detail": f"{cid} declares Data: {value!r}, a glob matching nothing "
+                                  f"on this host",
+                    })
+                continue
             if Path(os.path.expanduser(value)).exists():
                 accepted.append({"id": cid, "declared": value, "kind": "absolute"})
             else:
@@ -317,6 +330,18 @@ def audit_data(card: dict, fields: dict, owns: list[str], primary: Path,
                 })
             continue
         inside = workspace / path
+        matches = glob_expansion(str(inside))
+        if matches is not None:
+            if matches:
+                accepted.append({"id": cid, "declared": value, "kind": "workspace-glob",
+                                 "pattern": str(inside), "matches": len(matches)})
+            else:
+                fail.append({
+                    "kind": "data-unreachable", "id": cid,
+                    "detail": f"{cid} declares Data: {value!r}, a glob matching nothing "
+                              f"in its workspace",
+                })
+            continue
         if inside.exists():
             accepted.append({"id": cid, "declared": value, "kind": "workspace",
                              "resolved": str(inside)})
@@ -333,6 +358,23 @@ def audit_data(card: dict, fields: dict, owns: list[str], primary: Path,
             "kind": "data-unreachable", "id": cid,
             "detail": f"{cid} declares Data: {value!r}, which does not exist on this host",
         })
+
+
+GLOB_CHARS = "*?["
+
+
+def glob_expansion(value: str) -> list[str] | None:
+    """Matches when the entry is a glob, else None.
+
+    A `Data:` entry a contributor writes as `data/*.json` means "these files".
+    `Path.exists()` is false for it because the segment holds a metacharacter,
+    which reported a directory full of files as unreachable. A glob is expanded;
+    an expansion with no matches is still `data-unreachable`, and the refusal
+    names the pattern so the reader can see what was tried.
+    """
+    if not any(ch in value for ch in GLOB_CHARS):
+        return None
+    return sorted(glob.glob(os.path.expanduser(value)))
 
 
 def repo_root() -> Path:
@@ -776,6 +818,20 @@ def self_test() -> int:
             "data-unreachable", audited(with_data("/nonexistent/data.db")),
             lambda r: any(f["kind"] == "data-unreachable" and
                           "/nonexistent/data.db" in f["detail"] for f in r["fail"])))
+        # A glob a contributor reads as "these files" is resolved, not refused.
+        # `Path.exists()` is false for it because the segment holds a
+        # metacharacter, which reported a directory full of files as missing.
+        data_cases.append((
+            "a glob over real files resolves",
+            audited(with_data(str(scratch / "inside" / "*.csv"))),
+            lambda r: r["fail"] == [] and
+            any(item["kind"] == "absolute-glob" and item.get("matches", 0) >= 1
+                and item.get("pattern", "").endswith("*.csv") for item in r["data"])))
+        data_cases.append((
+            "a glob matching nothing is unreachable, by pattern",
+            audited(with_data(str(scratch / "inside" / "*.nope"))),
+            lambda r: any(f["kind"] == "data-unreachable" and "*.nope" in f["detail"]
+                          for f in r["fail"])))
         # A relative miss that is nowhere is not the primary checkout's path.
         data_cases.append((
             "relative miss is unreachable, not elsewhere",
