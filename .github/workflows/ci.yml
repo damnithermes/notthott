@@ -436,6 +436,13 @@ jobs:
         run: |
           python testing/site_gates.py --self-test
           python testing/site_gates.py
+          # A drawn geoset set must be closed under adjacency. The self-test
+          # plants both faults and requires each refused by name; the scan then
+          # judges every committed render's recorded `drawn` list, so a bake that
+          # draws a sleeve with no arm under it fails here instead of shipping a
+          # hand in space.
+          python testing/avatar_geoset.py --self-test
+          python testing/avatar_geoset.py --scan
           # The page receipts are a projection of two tables; its own canaries
           # prove a `not-yet` surface is listed as pending (never shipped) and
           # that a surface the matrix says nothing about still refuses.

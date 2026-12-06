@@ -158,6 +158,9 @@ def verify(document: dict, cast: dict, renders: Path) -> list:
                     f"{member_id}: a PNG was written for a member whose armour did not "
                     f"resolve: the look names {named or 'no slots'}, the render drew "
                     f"{painted or 'none'}")
+            if state == "rendered" and "drawn" not in line:
+                problems.append(f"{member_id}: a render was written and its line does "
+                                "not say which geosets it drew")
             for name in line.get("files") or []:
                 target = renders / name
                 if not target.is_file() or target.stat().st_size == 0:
@@ -324,6 +327,11 @@ def main(argv=None) -> int:
     failures = {Path(item["out"]).name: item.get("error") or "the renderer failed"
                 for item in summary.get("failed") or []}
     cached_names = {Path(job["out"]).name for job in cached}
+    # The set each render actually drew, from the renderer's own report. Without
+    # it "the render is missing a chunk" is an opinion; with it, it is a diff
+    # between two sets of integers, and `testing/avatar_geoset.py --scan` can
+    # name the member whose set contradicts the mesh.
+    drawn = {Path(out).name: ids for out, ids in (summary.get("drawn") or {}).items()}
     for member_id, member_jobs in by_member.items():
         names = avatar_look.names_for(member_id, args.sizes)
         if any(name in failures for name in names):
@@ -334,12 +342,15 @@ def main(argv=None) -> int:
                 removed.extend(gone)
                 lines[member_id]["removed"] = gone
             continue
-        lines[member_id] = {
+        line = {
             "id": member_id,
             "state": "cached" if all(name in cached_names for name in names) else "rendered",
             "files": names,
             "armour": member_jobs[0].get("armour") or {},
         }
+        if names[0] in drawn:
+            line["drawn"] = drawn[names[0]]
+        lines[member_id] = line
 
     report = {"cast": _relative(args.cast), "sizes": args.sizes,
               "selected": selected,
