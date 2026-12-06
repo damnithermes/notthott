@@ -1,0 +1,1991 @@
+{
+ "schema": "notthott-pulse/1",
+ "generated_at": "2026-12-06T03:44:34Z",
+ "sources": {
+  "ledger": {
+   "path": "/home/ian/.hermes/cache/scratch/pulse-wt/docs/qa/torture/ledger.json",
+   "sha256": "4a00dc991f3615fc8b209baf951e9322ea6536b28792ad4fce43c09f28e741c2",
+   "run_at": "2026-12-05T21:01:48+00:00",
+   "run_id": "ad7302b84cf0bea5"
+  },
+  "runs": {
+   "count": 13,
+   "files_seen": 13,
+   "refused": [],
+   "digest_recorded": 4
+  },
+  "board": {
+   "done_cards": 150,
+   "attempts": 272,
+   "attempts_per_card": "1.81",
+   "as_of": "2026-12-06T03:40:03Z"
+  },
+  "last_receipt": {
+   "run_at": "2026-12-06T03:00:35+00:00",
+   "finished_at": "2026-12-06T03:00:36+00:00",
+   "probes_attempted": 63,
+   "probes_expected": 63,
+   "outcomes": {
+    "answered": 4,
+    "refused": 58,
+    "searched": 1,
+    "crashed": 0
+   },
+   "canary": {
+    "state": "present"
+   }
+  }
+ },
+ "probes": {
+  "expected": 63,
+  "attempted": 63,
+  "answered": 4,
+  "refused": 58,
+  "searched": 1,
+  "crashed": 0,
+  "answer_rate": "6.3%"
+ },
+ "runs": [
+  {
+   "run_at": "2026-12-05T21:01:48+00:00",
+   "run_id": "ad7302b84cf0bea5",
+   "source": "ledger",
+   "digest_recorded": true,
+   "answered": 4,
+   "refused": 58,
+   "searched": 1,
+   "crashed": 0
+  },
+  {
+   "run_at": "2026-12-05T22:00:35+00:00",
+   "run_id": "24dadc00ca8cfb61",
+   "source": "run-file",
+   "digest_recorded": false,
+   "answered": 4,
+   "refused": 58,
+   "searched": 1,
+   "crashed": 0
+  },
+  {
+   "run_at": "2026-12-05T22:10:20+00:00",
+   "run_id": "df3d1863f7de4909",
+   "source": "run-file",
+   "digest_recorded": false,
+   "answered": 4,
+   "refused": 58,
+   "searched": 1,
+   "crashed": 0
+  },
+  {
+   "run_at": "2026-12-05T22:11:06+00:00",
+   "run_id": "51f8fe453d57f66f",
+   "source": "run-file",
+   "digest_recorded": false,
+   "answered": 4,
+   "refused": 58,
+   "searched": 1,
+   "crashed": 0
+  },
+  {
+   "run_at": "2026-12-05T22:21:32+00:00",
+   "run_id": "9a53c818ab368b91",
+   "source": "run-file",
+   "digest_recorded": false,
+   "answered": 4,
+   "refused": 58,
+   "searched": 1,
+   "crashed": 0
+  },
+  {
+   "run_at": "2026-12-05T22:33:52+00:00",
+   "run_id": "a2b94f9a49e25ad3",
+   "source": "run-file",
+   "digest_recorded": false,
+   "answered": 4,
+   "refused": 58,
+   "searched": 1,
+   "crashed": 0
+  },
+  {
+   "run_at": "2026-12-05T23:00:34+00:00",
+   "run_id": "a91c102e1a194381",
+   "source": "run-file",
+   "digest_recorded": false,
+   "answered": 4,
+   "refused": 58,
+   "searched": 1,
+   "crashed": 0
+  },
+  {
+   "run_at": "2026-12-05T23:05:10+00:00",
+   "run_id": "bad43a75bc278e7a",
+   "source": "run-file",
+   "digest_recorded": false,
+   "answered": 4,
+   "refused": 58,
+   "searched": 1,
+   "crashed": 0
+  },
+  {
+   "run_at": "2026-12-05T23:10:15+00:00",
+   "run_id": "69375a869df72eee",
+   "source": "run-file",
+   "digest_recorded": false,
+   "answered": 4,
+   "refused": 58,
+   "searched": 1,
+   "crashed": 0
+  },
+  {
+   "run_at": "2026-12-06T00:00:35+00:00",
+   "run_id": "47047da311858bbd",
+   "source": "run-file",
+   "digest_recorded": false,
+   "answered": 4,
+   "refused": 58,
+   "searched": 1,
+   "crashed": 0
+  },
+  {
+   "run_at": "2026-12-06T01:00:34+00:00",
+   "run_id": "1d83556c2b99fee3",
+   "source": "run-file",
+   "digest_recorded": true,
+   "answered": 4,
+   "refused": 58,
+   "searched": 1,
+   "crashed": 0
+  },
+  {
+   "run_at": "2026-12-06T02:00:34+00:00",
+   "run_id": "8354f1a32ff823ea",
+   "source": "run-file",
+   "digest_recorded": true,
+   "answered": 4,
+   "refused": 58,
+   "searched": 1,
+   "crashed": 0
+  },
+  {
+   "run_at": "2026-12-06T03:00:35+00:00",
+   "run_id": "a9904a115723655c",
+   "source": "run-file",
+   "digest_recorded": true,
+   "answered": 4,
+   "refused": 58,
+   "searched": 1,
+   "crashed": 0
+  }
+ ],
+ "families": [
+  {
+   "family": "character",
+   "probes": 5,
+   "answered": 1
+  },
+  {
+   "family": "profession",
+   "probes": 7,
+   "answered": 1
+  },
+  {
+   "family": "quest-chain",
+   "probes": 12,
+   "answered": 1
+  },
+  {
+   "family": "route",
+   "probes": 12,
+   "answered": 1
+  },
+  {
+   "family": "economy",
+   "probes": 9,
+   "answered": 0
+  },
+  {
+   "family": "item-source",
+   "probes": 10,
+   "answered": 0
+  },
+  {
+   "family": "state",
+   "probes": 8,
+   "answered": 0
+  }
+ ],
+ "rows": [
+  {
+   "id": "A01",
+   "probe_key": "A01",
+   "family": "route",
+   "title": "Where do I go at 33/34 to quest?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "A02",
+   "probe_key": "A02",
+   "family": "route",
+   "title": "50 to 60 help",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "A03",
+   "probe_key": "A03",
+   "family": "route",
+   "title": "Stuck at 49 no clue where to go",
+   "outcome": "answered",
+   "answered_runs": 13,
+   "cells": [
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered"
+   ],
+   "defect_keys": [
+    "answer:leveling#reason:quest-state-required"
+   ]
+  },
+  {
+   "id": "A04",
+   "probe_key": "A04",
+   "family": "route",
+   "title": "Where do i go after Loch Modan?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:leveling#slot-missing:level"
+   ]
+  },
+  {
+   "id": "A05",
+   "probe_key": "A05",
+   "family": "route",
+   "title": "Where to go",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "A06",
+   "probe_key": "A06",
+   "family": "route",
+   "title": "How to find quests that do not show on map if I do not use Questie",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "A07",
+   "probe_key": "A07",
+   "family": "route",
+   "title": "Genuinely how do you know where to go next?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:leveling#slot-missing:level"
+   ]
+  },
+  {
+   "id": "A08",
+   "probe_key": "A08",
+   "family": "route",
+   "title": "Where should I level?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:leveling#slot-missing:level"
+   ]
+  },
+  {
+   "id": "A09",
+   "probe_key": "A09",
+   "family": "route",
+   "title": "A New(ish) player question: Where to quest next?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:leveling#slot-missing:level"
+   ]
+  },
+  {
+   "id": "A10",
+   "probe_key": "A10",
+   "family": "route",
+   "title": "Blizzard Hello? (level 45 quest-drop complaint)",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "A11",
+   "probe_key": "A11",
+   "family": "route",
+   "title": "WoW Forever Leveling Guide 1-60: Route, Dungeon XP & Time to 60",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "A12",
+   "probe_key": "A12",
+   "family": "route",
+   "title": "WoW Forever Leveling Guide 1-60 (Zones, Dungeons, Tricks & More)",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "B01",
+   "probe_key": "B01",
+   "family": "item-source",
+   "title": "Into the Depths comment",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "B02",
+   "probe_key": "B02",
+   "family": "item-source",
+   "title": "The state of end game crafting",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "B03",
+   "probe_key": "B03",
+   "family": "item-source",
+   "title": "Worth rerunning Ruins of Lordaeron for the rotmender's set?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "B04",
+   "probe_key": "B04",
+   "family": "item-source",
+   "title": "How are y'all making your gold with professions?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "B05",
+   "probe_key": "B05",
+   "family": "item-source",
+   "title": "Has the price dropped that much? or are people trying to scam me?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "B06",
+   "probe_key": "B06",
+   "family": "item-source",
+   "title": "Materials of significance worth doing?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "B07",
+   "probe_key": "B07",
+   "family": "item-source",
+   "title": "Tooga's Quest comment",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "B08",
+   "probe_key": "B08",
+   "family": "item-source",
+   "title": "Quel'Serrar quest page: two versions",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "B09",
+   "probe_key": "B09",
+   "family": "item-source",
+   "title": "DROWNED CITY Full QUEST, BOSS, & LOOT Guide",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "C01",
+   "probe_key": "C01",
+   "family": "quest-chain",
+   "title": "Into the Depths comment (hidden prerequisite)",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "C02",
+   "probe_key": "C02",
+   "family": "quest-chain",
+   "title": "The Manor, Ravenholdt comment",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "C03",
+   "probe_key": "C03",
+   "family": "quest-chain",
+   "title": "The Manor, Ravenholdt reply",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "C04",
+   "probe_key": "C04",
+   "family": "quest-chain",
+   "title": "Library books - what level range are they meant to be collected in?",
+   "outcome": "answered",
+   "answered_runs": 13,
+   "cells": [
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered"
+   ],
+   "defect_keys": [
+    "answer:leveling#reason:quest-state-required"
+   ]
+  },
+  {
+   "id": "C05",
+   "probe_key": "C05",
+   "family": "quest-chain",
+   "title": "Sleeping Bag quest chain broken?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "C06",
+   "probe_key": "C06",
+   "family": "quest-chain",
+   "title": "Sleeping Bag Quest: removed halfway through, fixable?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "C07",
+   "probe_key": "C07",
+   "family": "quest-chain",
+   "title": "Work Well Done quest chain bugged?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "C08",
+   "probe_key": "C08",
+   "family": "quest-chain",
+   "title": "Seed of Life comment",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "C09",
+   "probe_key": "C09",
+   "family": "quest-chain",
+   "title": "Must do quest chains",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "C10",
+   "probe_key": "C10",
+   "family": "quest-chain",
+   "title": "T0.5 Quest Lines",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "C11",
+   "probe_key": "C11",
+   "family": "quest-chain",
+   "title": "How to access Bolder'ok Quest hub?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "C12",
+   "probe_key": "C12",
+   "family": "quest-chain",
+   "title": "\"Rift Away\" quest bugged?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "D01",
+   "probe_key": "D01",
+   "family": "economy",
+   "title": "Will i have enough gold at lvl 40 for the mount",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "D02",
+   "probe_key": "D02",
+   "family": "economy",
+   "title": "How to make your mount gold by level 40 - extremely easy guide",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "D03",
+   "probe_key": "D03",
+   "family": "economy",
+   "title": "Is dual spec it worth it at this point?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "D04",
+   "probe_key": "D04",
+   "family": "economy",
+   "title": "Gold is not an issue. Gold tips & tricks.",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "D05",
+   "probe_key": "D05",
+   "family": "economy",
+   "title": "how much gold do u have? and how did u make it?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "D06",
+   "probe_key": "D06",
+   "family": "economy",
+   "title": "How are you making gold for T0.5?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "D07",
+   "probe_key": "D07",
+   "family": "economy",
+   "title": "Sunken Temple is printing thousands of gold why?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "D08",
+   "probe_key": "D08",
+   "family": "economy",
+   "title": "What is the point of crafting gear for leveling? High mat costs, etc",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "D09",
+   "probe_key": "D09",
+   "family": "economy",
+   "title": "How to make low-middle level crafting worth it",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "E01",
+   "probe_key": "E01",
+   "family": "profession",
+   "title": "Was so excited to craft my new wand at 275 enchanting. SYKE.",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "E02",
+   "probe_key": "E02",
+   "family": "profession",
+   "title": "Lionheart Helm and Master Forge, campfire woes",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "E03",
+   "probe_key": "E03",
+   "family": "profession",
+   "title": "Why Are Campfires Needed For Crafting?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "E04",
+   "probe_key": "E04",
+   "family": "profession",
+   "title": "How do you find players with other professions to craft items for you?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "E05",
+   "probe_key": "E05",
+   "family": "profession",
+   "title": "BoP for Tenets of the Silver Hand?!",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "E06",
+   "probe_key": "E06",
+   "family": "profession",
+   "title": "WoW Forever Professions Guide: All 12 Professions, Levelling Costs and Gold",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "E07",
+   "probe_key": "E07",
+   "family": "profession",
+   "title": "Best Professions in WoW Forever - Tier List for Power and Gold",
+   "outcome": "answered",
+   "answered_runs": 13,
+   "cells": [
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered"
+   ],
+   "defect_keys": []
+  },
+  {
+   "id": "F01",
+   "probe_key": "F01",
+   "family": "state",
+   "title": "Tooga's Quest comment (layering)",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "F02",
+   "probe_key": "F02",
+   "family": "state",
+   "title": "Do respec costs Drop weekly?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "F03",
+   "probe_key": "F03",
+   "family": "state",
+   "title": "Hunter pet levels?",
+   "outcome": "searched",
+   "answered_runs": 0,
+   "cells": [
+    "searched",
+    "searched",
+    "searched",
+    "searched",
+    "searched",
+    "searched",
+    "searched",
+    "searched",
+    "searched",
+    "searched",
+    "searched",
+    "searched",
+    "searched"
+   ],
+   "defect_keys": [
+    "ask:unrouted#no-route"
+   ]
+  },
+  {
+   "id": "F04",
+   "probe_key": "F04",
+   "family": "state",
+   "title": "Crates give no rep?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "F05",
+   "probe_key": "F05",
+   "family": "state",
+   "title": "Quest drop rate is BAD",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "F06",
+   "probe_key": "F06",
+   "family": "state",
+   "title": "Why is spamming dungeons bad?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "F07",
+   "probe_key": "F07",
+   "family": "state",
+   "title": "How do I safely give my friend gold for the mount?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "F08",
+   "probe_key": "F08",
+   "family": "state",
+   "title": "Caster leveling?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "G01",
+   "probe_key": "G01",
+   "family": "character",
+   "title": "Can I get a different layer or w/e?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "G02",
+   "probe_key": "G02",
+   "family": "character",
+   "title": "How are y'all making your gold with professions?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "G03",
+   "probe_key": "G03",
+   "family": "character",
+   "title": "Is pickpocket worth doing in late game?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "G04",
+   "probe_key": "G04",
+   "family": "character",
+   "title": "Levelling is horrible",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  },
+  {
+   "id": "G05",
+   "probe_key": "G05",
+   "family": "character",
+   "title": "Just Hit 60? - Everything You NEED To Know",
+   "outcome": "answered",
+   "answered_runs": 13,
+   "cells": [
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered",
+    "answered"
+   ],
+   "defect_keys": [
+    "answer:leveling#reason:quest-state-required"
+   ]
+  },
+  {
+   "id": "H01",
+   "probe_key": "H01",
+   "family": "item-source",
+   "title": "Magic Dust - where do I pick up Glittering Dust?",
+   "outcome": "refused",
+   "answered_runs": 0,
+   "cells": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "defect_keys": [
+    "ask:unrouted#unreadable"
+   ]
+  }
+ ],
+ "defects": [
+  {
+   "defect_key": "ask:unrouted#unreadable",
+   "state": "new",
+   "sightings": 54,
+   "probe_keys": [
+    "A01",
+    "A02",
+    "A05",
+    "A06",
+    "A10",
+    "A11",
+    "A12",
+    "B01",
+    "B02",
+    "B03",
+    "B04",
+    "B05",
+    "B06",
+    "B07",
+    "B08",
+    "B09",
+    "C01",
+    "C02",
+    "C03",
+    "C05",
+    "C06",
+    "C07",
+    "C08",
+    "C09",
+    "C10",
+    "C11",
+    "C12",
+    "D01",
+    "D02",
+    "D03",
+    "D04",
+    "D05",
+    "D06",
+    "D07",
+    "D08",
+    "D09",
+    "E01",
+    "E02",
+    "E03",
+    "E04",
+    "E05",
+    "E06",
+    "F01",
+    "F02",
+    "F04",
+    "F05",
+    "F06",
+    "F07",
+    "F08",
+    "G01",
+    "G02",
+    "G03",
+    "G04",
+    "H01"
+   ],
+   "card": null,
+   "fix": null,
+   "carded_at": null,
+   "fixed_at": null,
+   "verified_at": null,
+   "track": [
+    0
+   ],
+   "off_grid": 0
+  },
+  {
+   "defect_key": "ask:leveling#slot-missing:level",
+   "state": "new",
+   "sightings": 4,
+   "probe_keys": [
+    "A04",
+    "A07",
+    "A08",
+    "A09"
+   ],
+   "card": null,
+   "fix": null,
+   "carded_at": null,
+   "fixed_at": null,
+   "verified_at": null,
+   "track": [
+    0
+   ],
+   "off_grid": 0
+  },
+  {
+   "defect_key": "answer:leveling#reason:quest-state-required",
+   "state": "new",
+   "sightings": 3,
+   "probe_keys": [
+    "A03",
+    "C04",
+    "G05"
+   ],
+   "card": null,
+   "fix": null,
+   "carded_at": null,
+   "fixed_at": null,
+   "verified_at": null,
+   "track": [
+    0
+   ],
+   "off_grid": 0
+  },
+  {
+   "defect_key": "ask:unrouted#no-route",
+   "state": "new",
+   "sightings": 1,
+   "probe_keys": [
+    "F03"
+   ],
+   "card": null,
+   "fix": null,
+   "carded_at": null,
+   "fixed_at": null,
+   "verified_at": null,
+   "track": [
+    0
+   ],
+   "off_grid": 0
+  }
+ ],
+ "labour": {
+  "classes": 4,
+  "sightings": 62,
+  "carded": 0,
+  "fixed": 0,
+  "verified": 0
+ },
+ "sha256": "5a786160952809ec5a583ec0b6f11fb6ef7cec6f35ee35c71f35dfea23fe93f0"
+}
