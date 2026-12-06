@@ -140,10 +140,14 @@ in the title space — a probe that cannot state which row it drew is `unscored`
 never `right`.
 
 The plan's one markup dependency: `data-entity="<kind>:<id>"` on the answer
-region, beside the `data-reason` and `data-slot` that `t_48eb19ae` adds. Until
-it exists, the truth family runs on the two affordances that do (`data-item-id`
-on an item page, the title on the rest), and every probe it cannot identify is
-`unscored` with a `why`. That is a smaller truth family, not a blind one.
+region, beside the `data-reason` and `data-slot` that `t_48eb19ae` adds. The
+closed reason set (`ASK_REASONS` in `wow-site/absence.py`) is on `main`; the
+attribute on the answer region is not rendered yet, and the beta emits none
+today, so a refusal's reason is still read from its sentence. Until
+`data-entity` exists, the truth family runs on the two affordances that do
+(`data-item-id` on an item page, the title on the rest), and every probe it
+cannot identify is `unscored` with a `why`. That is a smaller truth family, not
+a blind one.
 
 ## Oracle authority, and the rule that refuses to score
 
@@ -199,8 +203,8 @@ handed them a search box, and the watchdog's baseline is computed on the four.
 a defect against a page it never served.
 
 A refusal counts as *with a reason* only when it names one: today the notice's
-own words, after `t_48eb19ae` the `data-reason` code. A refusal that says
-nothing is a defect of its own and, for a probe whose expected outcome is a
+own words, and the `data-reason` code once the page renders it. A refusal that
+says nothing is a defect of its own and, for a probe whose expected outcome is a
 refusal, it means the refusal is no longer verifiable.
 
 Two rates per run, both read from one pass over `results[]`, both printed per
