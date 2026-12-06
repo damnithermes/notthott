@@ -1,0 +1,72 @@
+{
+  "schema": "notthott-persona-personas/1",
+  "source": "Written from the three ways a player arrives, not from the site's strengths. Each persona carries the vocabulary it actually types and the thing it refuses to do, so a task that only an expert could finish is a finding about the task.",
+  "personas": [
+    {
+      "id": "fresh-60",
+      "label": "the fresh 60",
+      "situation": "Hit 60 last week. Knows the names of things they have seen and nothing about where anything is. Has three addons and no memory of 2006.",
+      "vocabulary": [
+        "what should i do now",
+        "where do i get this",
+        "am i attuned for molten core",
+        "what next at 43"
+      ],
+      "knows": [
+        "the level of their own character",
+        "the name of an item they picked up",
+        "that a zone exists because they quested in it"
+      ],
+      "will_not": [
+        "type an item id",
+        "read a table of drop percentages and infer the zone",
+        "notice that a page refused rather than answered, unless it says so in words"
+      ],
+      "patience_steps": 3
+    },
+    {
+      "id": "returning-2006",
+      "label": "the returning 2006 player",
+      "situation": "Played vanilla, stopped in 2007, came back for Forever. Expects a Thottbot-shaped answer: one page, the tooltip, who drops it, the comments underneath. Hazy on names and stops after one word.",
+      "vocabulary": [
+        "thunderfury",
+        "onyxia",
+        "where does thunderfury drop",
+        "who drops the head of onyxia"
+      ],
+      "knows": [
+        "one-word names, sometimes misspelled",
+        "that an item page should show a tooltip and a source line",
+        "that comments are where the real answer usually is"
+      ],
+      "will_not": [
+        "read a search-results page with three identical names",
+        "guess which of two pages with the same title is the real item",
+        "use a natural-language box for something a search box used to do"
+      ],
+      "patience_steps": 2
+    },
+    {
+      "id": "operator",
+      "label": "the operator",
+      "situation": "Auctioneer and min-maxer. Has 40g and a plan. Wants numbers, margins and the age of the data, and treats a rounded number as a missing number.",
+      "vocabulary": [
+        "what does a righteous orb sell for",
+        "which profession makes the most margin",
+        "is it worth farming",
+        "what is the drop rate"
+      ],
+      "knows": [
+        "that a listing average is not a sale price",
+        "that a stale snapshot is stale",
+        "that a refusal with a code is worth more than a guess"
+      ],
+      "will_not": [
+        "accept a price with no age",
+        "trust a page that ranks professions by power",
+        "read a 409 as a page being broken"
+      ],
+      "patience_steps": 3
+    }
+  ]
+}
