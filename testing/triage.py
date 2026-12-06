@@ -296,8 +296,12 @@ def measure(conn: sqlite3.Connection, now: datetime,
         "SELECT count(*) AS n FROM task_events "
         "WHERE kind = 'specified' AND created_at >= ? AND created_at <= ?",
         (since, until)).fetchone()["n"]
+    in_flight = conn.execute(
+        "SELECT count(*) AS n FROM tasks WHERE status IN ('ready', 'running')"
+    ).fetchone()["n"]
     return {"arrivals": int(arrivals), "completions": int(completions),
-            "specified": int(specified), "window_hours": float(window_hours),
+            "specified": int(specified), "in_flight": int(in_flight),
+            "window_hours": float(window_hours),
             "since": iso(now - timedelta(hours=window_hours)), "until": iso(now)}
 
 
@@ -315,6 +319,13 @@ def allowance(use: dict, cap: int | None) -> dict:
     window_budget = use["completions"] - use["arrivals"]
     spent = use["specified"]
     measured = max(0, window_budget - spent)
+    # The bootstrap floor. `drain - fill` is zero on a board that has finished
+    # nothing recently, so a stalled board can never restart itself: nothing is
+    # promoted, so nothing completes, so the next window measures zero again.
+    # One promotion is allowed when the board is empty in flight — one, not a
+    # standing allowance, and it is printed so the arithmetic stays inspectable.
+    bootstrap = 1 if (use["completions"] == 0 and use.get("in_flight", 0) == 0) else 0
+    measured = max(measured, bootstrap)
     allowed = measured if cap is None else min(measured, max(0, cap))
     return {
         # The measurement travels with the answer: a rate without its window
@@ -329,6 +340,8 @@ def allowance(use: dict, cap: int | None) -> dict:
         "budget_per_hour": round(drain - fill, 1),
         "window_budget": window_budget,
         "specified": spent,
+        "bootstrap_floor": bootstrap,
+        "in_flight": use.get("in_flight", 0),
         "measured_allowed": measured,
         "cap": cap,
         "allowed": allowed,
