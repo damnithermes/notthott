@@ -18,6 +18,11 @@ What this refuses:
                      `/search` when nothing matches
   search-nameless    a NULL-named row never reaches a page
   item-golden        /item/868 is byte-identical to the frozen page
+  bless-unrecognised a blessing refuses a diff carrying any line the case has
+                     not declared, so a golden cannot quietly absorb a price,
+                     a commenter or a shell change nobody wrote down
+  bless-in-ci        the blessing path is unusable on a runner: `--bless` under
+                     CI exits 2 by that name and writes nothing
   comments-determinism the Archive is seeded, not sampled: the same page twice
                      is identical bytes, 3-6 comments, the fiction label is in
                      the HTML with no script, a comment cites the page's own
@@ -53,12 +58,19 @@ What this refuses:
                      `KeyError` on that same member, so deleting the guard
                      turns the case red
   comment-vocabulary a template's `requires` names a fact its page kind
-                     publishes: the vocabulary is `item_facts`/`quest_facts`
-                     run over a maximal page, every committed template is read
+                     publishes: the vocabulary is `item_facts`/`quest_facts`/
+                     `npc_facts`/`spell_facts`/`set_facts` run over a maximal
+                     page of each kind, every committed template is read
                      as data and validated against it, the keys the templates
                      rely on must still be produced, and a planted
                      `requires: ["item-nam"]` fails naming the template, the
                      key and the known keys
+  comments-silent    a page with no citable fact carries no fiction: an empty
+                     document produces no fact, selects zero templates and
+                     renders no block for npc, spell or set, so no template may
+                     be satisfied by the commenter alone; a template with
+                     `requires: []` planted in any of the three files turns the
+                     case red naming the kind
   comments-world     a comment's container accepts the item's binding: every
                      template's `institutions` are in `data/world.json`, the
                      phrases a template names match its declaration, a template
@@ -67,6 +79,11 @@ What this refuses:
                      item, and the sweep over every named fixture item (plus one
                      page per binding the fixture lacks) renders zero comments
                      that place an item in a container refusing its binding
+  comment-era        a comment's year is true of its page: a Forever-added row
+                     (94,964) renders 2026, a client-era row (quest 1) renders
+                     only 2004-2006, a row whose origin cannot be pinned renders
+                     no year, a template that spells a year is refused by name
+                     (`era-literal`), and no rendered year escapes its window
   item-sources       every stored source kind is named in SOURCE_SECTIONS,
                      drops/vendors render in the contract's order even though
                      the fixture stores them out of order, and a source table is
@@ -134,14 +151,16 @@ What this refuses:
                      from the read model and the KB, links both directions,
                      names an absent section instead of drawing an empty table,
                      never lends a creature the synthesized `source_id = 0`
-                     world drop, and 404s an unknown or non-numeric id
+                     world drop, carries the Archive block below the answer,
+                     and 404s an unknown or non-numeric id
   set-page           /set/{id} draws the set's name and profession line, its
                      pieces joined from `item_ids_json` with the item page's
                      links and quality classes, and the threshold rows
                      `db2_item_set_spells` carries in threshold order; a piece
                      or a spell the KB cannot name is printed as unknown, a set
                      with no pieces or no bonuses names the absence, an
-                     unreadable piece list is named, and an unknown id is a 404
+                     unreadable piece list is named, the page carries the
+                     Archive block below the answer, and an unknown id is a 404
                      that says which set is absent
   set-golden         /set/1 (the live "The Gladiator" row) is byte-identical to
                      the frozen page
@@ -189,7 +208,8 @@ What this refuses:
                      are in effect-index order with an effect's item linked when
                      `items` names it and printed by id when it does not; the
                      item sets whose bonuses name the spell are listed; a spell
-                     with no effects names the absence, an unreadable KB is a
+                     with no effects names the absence, the page carries the
+                     Archive block below the answer, an unreadable KB is a
                      named unavailable page, and an unknown or non-numeric id is
                      a 404 that says which spell is absent
   spell-golden       /spell/1022 (the live "Blessing of Protection" row) is
@@ -381,14 +401,23 @@ gitignored, so without those slices a clone could only ever test a refusal.
 `--self-test` plants one defect per critical case in a throwaway copy and
 requires the case to fail. A gate that cannot be shown to fail guards nothing.
 
+A golden is regenerated by `--bless <case>`, never by a dump: it draws the page
+the check draws, prints a unified diff and writes it beside the run, and refuses
+(`bless-unrecognised`) any changed line the case has not declared in
+`GOLDEN_CASES`. Only a second run, naming that diff with `--confirm-diff`,
+writes the page — the step where a person looks. Under `CI` the command refuses
+by name (`bless-in-ci`), so a runner can never bless what a reviewer never read.
+
 Run: python3 testing/site_gates.py            (fixture data, what CI runs)
      python3 testing/site_gates.py --live     (also searches the live read model)
-     python3 testing/site_gates.py --write-golden   (deliberate golden change)
+     python3 testing/site_gates.py --bless item-golden
+     python3 testing/site_gates.py --bless item-golden --confirm-diff item-golden.diff
 """
 from __future__ import annotations
 
 import argparse
 import ast
+import difflib
 import hashlib
 import io
 import json
@@ -409,7 +438,7 @@ from contextlib import contextmanager, redirect_stdout
 from html import escape as escape_text, unescape
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import NoReturn
+from typing import Callable, NamedTuple, NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODULE = ROOT / "wow-site"
@@ -717,22 +746,7 @@ def case_search_wire(ctx):
 
 def case_search_golden(ctx):
     """The results document is frozen: a change to its bytes is deliberate."""
-    status, content_type, body, _ = ctx.server.respond(
-        "/search", {"q": ["thunder"]}, ctx.read_db, ctx.read_db)
-    if status != 200:
-        _fail("search-golden", "200 for the golden search",
-              f"{status} {body[:200]!r}")
-    golden_path = ctx.fixture / "golden" / SEARCH_GOLDEN
-    if not golden_path.is_file():
-        _fail("search-golden", f"a frozen page at {golden_path.name}", "missing")
-    expected = golden_path.read_bytes()
-    if body != expected:
-        _fail("search-golden",
-              f"sha256 {sha256(expected)} ({len(expected)} bytes)",
-              f"sha256 {sha256(body)} ({len(body)} bytes)",
-              _artifact(body))
-    if content_type != "text/html; charset=utf-8":
-        _fail("search-golden", "text/html; charset=utf-8", content_type)
+    _check_golden(ctx, "search-golden")
 
 
 # The read-model table each search kind's rows live in. `search-suggest` reads
@@ -890,22 +904,7 @@ def case_search_suggest(ctx):
 # ---------------------------------------------------------------- item page
 
 def case_item_golden(ctx):
-    status, content_type, body, _ = ctx.server.respond(
-        f"/item/{GOLDEN_ITEM}", {}, ctx.read_db, ctx.read_db)
-    if status != 200:
-        _fail("item-golden", "200 for the golden item", f"{status} {body[:200]!r}")
-    golden_path = ctx.fixture / "golden" / f"item-{GOLDEN_ITEM}.html"
-    if not golden_path.is_file():
-        _fail("item-golden", f"a frozen page at {golden_path.name}", "missing")
-    expected = golden_path.read_bytes()
-    if body != expected:
-        artifact = _artifact(body)
-        _fail("item-golden",
-              f"sha256 {sha256(expected)} ({len(expected)} bytes)",
-              f"sha256 {sha256(body)} ({len(body)} bytes)",
-              artifact)
-    if content_type != "text/html; charset=utf-8":
-        _fail("item-golden", "text/html; charset=utf-8", content_type)
+    _check_golden(ctx, "item-golden")
 
 
 def _comments_section(text, case):
@@ -1766,6 +1765,47 @@ _QUEST_ITEM_PAGE = {
     "quest": {"id": 3, "name": "An Item Quest", "zone": "Durotar",
               "start_npc": "the item Sealed Letter", "end_npc": "Grunt Z"},
 }
+# A Forever-added page: the only shape that publishes `era_year`, because only a
+# one-year window (2026) can state a date rather than a span.
+_QUEST_FOREVER_PAGE = {
+    "quest": {"id": 94964, "name": "Bloodmaster's Ring", "zone": "Riverglades",
+              "source_db": "quests.json", "source_table": "quests"},
+}
+_ITEM_FOREVER_PAGE = {
+    "item": {"id": 202251, "name": "Bag of Pet Treats", "quality_name": "Common",
+             "item_class": "Miscellaneous", "subclass": "Junk", "slot": "Bag",
+             "bonding": "", "item_level": 1, "required_level": 1},
+    "sources": [],
+}
+# One maximal page per page kind that has its own template set. Each is shaped
+# exactly like the document its route builds, so the vocabulary is the producer
+# run, not a second list that could drift from it.
+_NPC_PAGE = {
+    "npc": {"id": 5827, "name": "Brontus", "zone": "The Barrens",
+            "faction": "Creature"},
+    "detail": {"title": "Warchief's Herald", "min_level": 27, "max_level": 28,
+               "zone": "The Barrens", "elite": 1},
+    "loot": [{"item_id": 868, "name": "Ardent Custodian", "extra": "rare elite"}],
+    "vendor": [{"item_id": 117, "name": "Tough Jerky"}],
+    "quests": [{"name": "The Ardent Errand", "quest_level": 5, "role": "start"}],
+}
+_SPELL_PAGE = {
+    "spell": {"spell_id": 1022, "name": "Blessing of Protection",
+              "subtext": "Rank 1", "base_level": "10", "max_level": "0",
+              "category_id": "0", "category_name": "Invulnerability (Other)",
+              "dispel": "Magic", "mechanic": "invulnerable"},
+    "grants": [{"set_id": 1, "set_name": "The Gladiator", "threshold": 2}],
+}
+_SET_PAGE = {
+    "set": {"set_id": 1, "name": "The Gladiator", "required_skill": "197",
+            "required_skill_rank": "300", "required_skill_name": "Tailoring"},
+    "pieces": [{"id": 11729, "name": "Savage Gladiator Helm", "item_level": 60,
+                "slot": "Head"},
+               {"id": 11726, "name": "Savage Gladiator Chain", "item_level": 60,
+                "slot": "Chest"}],
+    "bonuses": [{"threshold": 2, "spell_id": 1301126,
+                 "spell_name": "Resist Fear 08"}],
+}
 # The one fact the generator supplies for every comment rather than the page, so
 # a template may require it without the page carrying it.
 COMMENT_UNIVERSAL_FACTS = frozenset({"level"})
@@ -1774,9 +1814,13 @@ COMMENT_UNIVERSAL_FACTS = frozenset({"level"})
 # them — the gate's own blind spot, named.
 _VOCABULARY_SENTINELS = {
     "item": {"name", "drop_npc", "drop_zone", "vendor_zone", "craft_profession",
-             "item_level", "effect", "bonding"},
+             "item_level", "effect", "bonding", "era_phrase", "era_year"},
     "quest": {"name", "reward", "objective", "chain_next", "start_npc",
-              "start_item", "repeatable", "faction"},
+              "start_item", "repeatable", "faction", "era_phrase", "era_year"},
+    "npc": {"name", "zone", "title", "npc_level", "drops", "sells", "quest_name"},
+    "spell": {"name", "rank", "spell_level", "category", "dispel", "mechanic",
+              "grant_set"},
+    "set": {"name", "piece", "piece_other", "profession", "bonus"},
 }
 
 
@@ -1798,9 +1842,10 @@ def case_comment_vocabulary(ctx):
     `comments.block` selects a template with `facts.get(name)`, so a misspelled
     key does not fail: it removes that template from every page and every other
     gate stays green. The vocabulary here is what the page kinds actually
-    publish — `comments.item_facts` and `comments.quest_facts` run over a
-    maximal page of each kind — and every committed template is read as data and
-    validated against it, naming the template, the key and the known keys.
+    publish — `comments.item_facts`, `quest_facts`, `npc_facts`, `spell_facts`
+    and `set_facts` run over a maximal page of each kind — and every committed
+    template is read as data and validated against it, naming the template, the
+    key and the known keys.
 
     The synthetic pages are the gate's blind spot, so the keys the committed
     templates rely on are listed and must still be produced: a page that stops
@@ -1810,9 +1855,14 @@ def case_comment_vocabulary(ctx):
 
     data = ctx.module_dir / "data" / "comments"
     vocabulary = {
-        "item": set(comments.item_facts(_ITEM_PAGE)),
+        "item": set(comments.item_facts(_ITEM_PAGE))
+                | set(comments.item_facts(_ITEM_FOREVER_PAGE)),
         "quest": set(comments.quest_facts(_QUEST_PAGE))
-                 | set(comments.quest_facts(_QUEST_ITEM_PAGE)),
+                 | set(comments.quest_facts(_QUEST_ITEM_PAGE))
+                 | set(comments.quest_facts(_QUEST_FOREVER_PAGE)),
+        "npc": set(comments.npc_facts(_NPC_PAGE)),
+        "spell": set(comments.spell_facts(_SPELL_PAGE)),
+        "set": set(comments.set_facts(_SET_PAGE)),
     }
     for kind, sentinels in sorted(_VOCABULARY_SENTINELS.items()):
         missing = sentinels - vocabulary[kind]
@@ -1848,6 +1898,41 @@ def case_comment_vocabulary(ctx):
     if not kinds:
         _fail("comment-vocabulary", "the template files are committed",
               "no page_kind in any data/comments/*.json")
+
+
+def case_comments_silent(ctx):
+    """A page with no citable fact carries no fiction, for the authored kinds.
+
+    `block` returns None when no template is eligible, and the server appends
+    nothing for a falsy block — so the only way a page with no facts could still
+    carry a comment is a template that needs nothing from the page. An empty
+    document must produce no fact, select no template and render no block for
+    each of npc, spell and set; and every committed template in those files must
+    name at least one page fact in `requires`, so the rule cannot be satisfied
+    by a template that only needs the universal commenter level.
+    """
+    import comments  # noqa: E402  (the module under test, from `module_dir`)
+
+    for kind in ("npc", "spell", "set"):
+        facts = getattr(comments, kind + "_facts")({})
+        if facts:
+            _fail("comments-silent",
+                  f"an empty {kind} document produces no fact",
+                  f"it produced {sorted(facts)}")
+        chosen = comments.eligible(kind, facts)
+        if chosen:
+            _fail("comments-silent",
+                  f"an empty {kind} page selects no template",
+                  f"it selected {sorted(entry['id'] for entry in chosen)}")
+        block = getattr(comments, "for_" + kind)({})
+        if block is not None:
+            _fail("comments-silent", f"the {kind} block is absent, not empty",
+                  f"it drew {block.get('count')} comment(s)")
+        for entry in comments.templates(kind):
+            if not entry["requires"]:
+                _fail("comments-silent",
+                      f"{kind} template {entry['id']!r} requires a page fact",
+                      "its requires list is empty, so it fires on any page")
 
 
 # A binding the committed item fixture does not carry. `Quest item` is a real
@@ -2075,6 +2160,141 @@ def case_comments_world(ctx):
               f"only {rendered} comments across {len(samples)} pages")
     print(f"comments-world: {template_count} templates, {len(samples)} pages, "
           f"{rendered} rendered comments, 0 container conflicts")
+
+
+# The three era outcomes, planted into a temporary read model so the case does
+# not depend on which rows the fixture happens to carry. Each row is shaped like
+# its live counterpart: the ids and the `source_db` values are the live model's,
+# and the pages are the ones the owner reported.
+_ERA_PAGES = (
+    ("forever", {"id": 94964, "name": "Bloodmaster's Ring", "zone": "Riverglades",
+                 "quest_level": 43, "required_level": 36,
+                 "source_db": "quests.json", "source_table": "quests"}, (2026, 2026)),
+    ("client", {"id": 1, "name": 'The "Chow" Quest (123)aa', "quest_level": 4,
+                "required_level": 1, "start_npc": "Simple Parchment",
+                "source_db": "quests.json", "source_table": "quests"},
+     (2004, 2006)),
+    ("unpinnable", {"id": 60860, "name": "Your Reward has Arrived!",
+                    "source_db": "quests.json", "source_table": "quests"}, None),
+)
+
+
+def case_comment_era(ctx):
+    """A comment's year is true of the page it sits on, or it is not said.
+
+    Three outcomes, three behaviours, all read off the rendered page:
+
+    * a Forever-added row (*Bloodmaster's Ring*, 94,964) speaks from 2026;
+    * a row in the client's era (*The "Chow" Quest*, id 1) speaks from inside
+      2004-2006 and from no year outside it;
+    * a row whose origin cannot be pinned (a seasonal quest id between the two
+      ranges) carries no year at all, because a guessed year is the defect the
+      rule exists to end.
+
+    The templates are refused if one spells a year (`era-literal`), so the
+    number can only arrive through `{era_year}`/`{era_phrase}` and the window
+    check. The same rule is swept over every named fixture item, because the
+    same author wrote both template files.
+    """
+    import comments  # noqa: E402  (the module under test, from `module_dir`)
+
+    for kind in ("item", "quest"):
+        try:
+            comments.templates(kind)
+        except ValueError as exc:
+            _fail("comment-era",
+                  f"every {kind} template interpolates its era", str(exc))
+    windows = comments.era_windows()
+    if set(windows) != {"client", "forever"}:
+        _fail("comment-era", "world.json names the client and Forever eras",
+              sorted(windows))
+
+    with tempfile.TemporaryDirectory(prefix="comment-era-") as tmp:
+        read_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, read_db)
+        connection = sqlite3.connect(str(read_db))
+        try:
+            for _, page, _ in _ERA_PAGES:
+                columns = ", ".join(page)
+                marks = ", ".join("?" * len(page))
+                connection.execute(
+                    f"INSERT OR REPLACE INTO r_quests ({columns}) VALUES ({marks})",
+                    list(page.values()))
+            connection.commit()
+        finally:
+            connection.close()
+
+        def section(quest_id):
+            status, _, body, _ = ctx.server.respond(
+                f"/quest/{quest_id}", {}, read_db, read_db)
+            if status != 200:
+                _fail("comment-era", f"200 for the planted quest {quest_id}",
+                      str(status))
+            return _comments_section(body.decode("utf-8"), "comment-era")
+
+        def comments_text(section_text):
+            """The comment bodies only: a roster's `played_since` is the
+            player's own history, not a claim about the page's timeline."""
+            return re.findall(r'<p class="comment__text">(.*?)</p>', section_text,
+                              re.DOTALL)
+
+        seen = {}
+        for name, page, window in _ERA_PAGES:
+            text = section(page["id"])
+            bodies = comments_text(text)
+            if not bodies:
+                _fail("comment-era", f"the {name} page carries comment bodies",
+                      text[:300])
+            years = [int(year) for body in bodies for year in
+                     re.findall(r"(?<!\d)(?:19|20)\d{2}(?!\d)", body)]
+            if window is None:
+                if years:
+                    _fail("comment-era",
+                          "a page whose origin cannot be pinned carries no year",
+                          f"the {name} page rendered {sorted(set(years))}: "
+                          f"{bodies}")
+                continue
+            if not years:
+                _fail("comment-era",
+                      f"the {name} page carries an era-bearing line", str(bodies))
+            outside = sorted({year for year in years
+                              if not window[0] <= year <= window[1]})
+            if outside:
+                _fail("comment-era",
+                      f"every year on the {name} page is inside "
+                      f"{window[0]}-{window[1]}",
+                      f"{outside} in {bodies}")
+            seen[name] = sorted(set(years))
+
+        # The same rule over the generator, on every named fixture item: a line
+        # may not state a year outside the item's own id-space window.
+        connection = ctx.search.connect(ctx.read_db)
+        try:
+            item_ids = [row[0] for row in connection.execute(
+                "SELECT id FROM items WHERE name IS NOT NULL AND trim(name) <> '' "
+                "ORDER BY id")]
+            samples = [{"item": ctx.search.item(connection, item_id),
+                        "sources": ctx.search.item_sources(connection, item_id,
+                                                          connection)}
+                       for item_id in item_ids]
+        finally:
+            connection.close()
+        for document in samples:
+            block = comments.for_item(document)
+            if not block:
+                continue
+            item_id = document["item"]["id"]
+            years = [int(year) for comment in block["items"]
+                     for year in re.findall(r"(?<!\d)(?:19|20)\d{2}(?!\d)",
+                                            comment["body"])]
+            outside = sorted({year for year in years
+                              if not windows["client"]["from"] <= year
+                              <= windows["client"]["to"]})
+            if outside:
+                _fail("comment-era",
+                      f"item {item_id}'s words stay inside its era", str(outside))
+        print(f"comment-era: {seen} on 3 planted quest pages, "
+              f"{len(samples)} fixture item pages")
 
 
 def case_item_sources(ctx):
@@ -4500,18 +4720,7 @@ def case_plan_page(ctx):
 
 
 def case_plan_golden(ctx):
-    status, text = _plan_response(ctx)
-    if status != 200:
-        _fail("plan-golden", "200 for the golden plan", f"{status} {text[:300]}")
-    golden_path = ctx.fixture / "golden" / PLAN_GOLDEN
-    if not golden_path.is_file():
-        _fail("plan-golden", f"a frozen page at {golden_path.name}", "missing")
-    body = text.encode("utf-8")
-    expected = golden_path.read_bytes()
-    if body != expected:
-        _fail("plan-golden",
-              f"sha256 {sha256(expected)} ({len(expected)} bytes)",
-              f"sha256 {sha256(body)} ({len(body)} bytes)", _artifact(body))
+    _check_golden(ctx, "plan-golden")
 
 
 def _plan_refusal_cases():
@@ -5325,6 +5534,7 @@ def case_npc_page(ctx):
     text = body.decode("utf-8")
     if status != 200:
         _fail("npc-page", "200 for the fixture creature", f"{status} {text[:300]}")
+    _comments_section(text, "npc-page")
     for needle in ("Brontus", "Rare Elite", "Drops (3)", "Quests (1)",
                    "The Ardent Errand", "Starts and ends",
                    "No vendor stock is recorded for this NPC."):
@@ -5407,6 +5617,7 @@ def case_set_page(ctx):
     text = body.decode("utf-8")
     if status != 200:
         _fail("set-page", "200 for the fixture set", f"{status} {text[:300]}")
+    _comments_section(text, "set-page")
     for needle in ("The Gladiator", "Item set 1", "Pieces (6)",
                    "Set bonuses (4)", "Savage Gladiator Helm",
                    'data-item-id="11729" class="q-rare item-link"',
@@ -5487,21 +5698,7 @@ def case_set_page(ctx):
 
 def case_set_golden(ctx):
     """The real set's page is frozen: a diff means the page changed."""
-    status, content_type, body, _ = ctx.server.respond(
-        f"/set/{GOLDEN_SET}", {}, ctx.read_db, ctx.read_db)
-    if status != 200:
-        _fail("set-golden", "200 for the golden set", f"{status} {body[:200]!r}")
-    golden_path = ctx.fixture / "golden" / SET_GOLDEN
-    if not golden_path.is_file():
-        _fail("set-golden", f"a frozen page at {golden_path.name}", "missing")
-    expected = golden_path.read_bytes()
-    if body != expected:
-        _fail("set-golden",
-              f"sha256 {sha256(expected)} ({len(expected)} bytes)",
-              f"sha256 {sha256(body)} ({len(body)} bytes)",
-              _artifact(body))
-    if content_type != "text/html; charset=utf-8":
-        _fail("set-golden", "text/html; charset=utf-8", content_type)
+    _check_golden(ctx, "set-golden")
 
 
 def case_spell_page(ctx):
@@ -5522,6 +5719,7 @@ def case_spell_page(ctx):
     text = body.decode("utf-8")
     if status != 200:
         _fail("spell-page", "200 for the fixture spell", f"{status} {text[:300]}")
+    _comments_section(text, "spell-page")
     if content_type != "text/html; charset=utf-8":
         _fail("spell-page", "text/html; charset=utf-8", content_type)
     for needle in ("Blessing of Protection", "Spell 1022 · Rank 1",
@@ -5611,22 +5809,7 @@ def case_spell_page(ctx):
 
 def case_spell_golden(ctx):
     """The real spell's page is frozen: a diff means the page changed."""
-    status, content_type, body, _ = ctx.server.respond(
-        f"/spell/{GOLDEN_SPELL}", {}, ctx.read_db, ctx.read_db)
-    if status != 200:
-        _fail("spell-golden", "200 for the golden spell",
-              f"{status} {body[:200]!r}")
-    golden_path = ctx.fixture / "golden" / SPELL_GOLDEN
-    if not golden_path.is_file():
-        _fail("spell-golden", f"a frozen page at {golden_path.name}", "missing")
-    expected = golden_path.read_bytes()
-    if body != expected:
-        _fail("spell-golden",
-              f"sha256 {sha256(expected)} ({len(expected)} bytes)",
-              f"sha256 {sha256(body)} ({len(body)} bytes)",
-              _artifact(body))
-    if content_type != "text/html; charset=utf-8":
-        _fail("spell-golden", "text/html; charset=utf-8", content_type)
+    _check_golden(ctx, "spell-golden")
 
 
 def case_timeline_page(ctx):
@@ -5727,12 +5910,7 @@ def case_timeline_page(ctx):
     if document.get("prehistory") == [] and "No node before the first export" not in text:
         _fail("timeline-page", "an empty pre-history says so", "silent")
 
-    golden_path = ctx.fixture / "golden" / TIMELINE_GOLDEN
-    if not golden_path.is_file():
-        _fail("timeline-page", f"a frozen page at {golden_path.name}", "missing")
-    if golden_path.read_bytes() != body:
-        _fail("timeline-page", "byte-identical to the frozen timeline page",
-              f"sha256 {sha256(body)} != {sha256(golden_path.read_bytes())}")
+    _compare_golden(ctx, "timeline-page", body)
     again = ctx.server.respond("/timeline", {}, ctx.read_db, ctx.read_db)
     if again[2] != body:
         _fail("timeline-page", "the same document draws the same bytes twice",
@@ -7110,15 +7288,7 @@ def case_thanks_golden(ctx):
     status, body, _missing = _thanks_page_text(ctx)
     if status != 200:
         _fail("thanks-golden", "200 for /thanks", str(status))
-    golden_path = ctx.fixture / "golden" / THANKS_GOLDEN
-    if not golden_path.is_file():
-        _fail("thanks-golden", f"a frozen page at {golden_path.name}", "missing")
-    expected = golden_path.read_bytes()
-    if body != expected:
-        _fail("thanks-golden", "byte-identical to the frozen page",
-              f"{len(body)} bytes, sha256 {sha256(body)}; golden "
-              f"{len(expected)} bytes, sha256 {sha256(expected)}",
-              _artifact(body))
+    _compare_golden(ctx, "thanks-golden", body)
 
 
 def case_http_smoke(ctx):
@@ -7676,21 +7846,7 @@ def case_leveling_drafted(ctx):
 
 def case_leveling_golden(ctx):
     """The frozen leveling page, byte for byte."""
-    status, text = _leveling_page(
-        ctx, {"level": ["48"], "character": ["canary"], "faction": ["Alliance"]},
-        NOTTHOTT_HOME=GPS_CANARY)
-    if status != 200:
-        _fail("leveling-golden", "200 for the golden leveling page",
-              f"{status} {text[:300]}")
-    golden = ctx.fixture / "golden" / GOLDEN_LEVELING
-    if not golden.is_file():
-        _fail("leveling-golden", f"a golden at {golden}", "missing")
-    want = golden.read_bytes()
-    got = text.encode("utf-8")
-    if got != want:
-        _fail("leveling-golden", f"byte-identical to {golden.name}",
-              f"sha256 {sha256(got)} != {sha256(want)}",
-              artifact=_artifact(got))
+    _check_golden(ctx, "leveling-golden")
 
 
 # ---------------------------------------------------------------- intent layer
@@ -8567,16 +8723,7 @@ def case_ask_golden(ctx):
     if status != 200 or [entry["schema"] for entry in drawn] != ["ask-menu"]:
         _fail("ask-golden", "200 and ask-menu for the ambiguous line",
               f"{status} {[entry['schema'] for entry in drawn]}")
-    golden = ctx.fixture / "golden" / ASK_GOLDEN
-    if not golden.is_file():
-        _fail("ask-golden", _display(golden),
-              "missing; --write-golden is the only way to make one")
-    expected = golden.read_bytes()
-    if body != expected:
-        _fail("ask-golden",
-              f"the frozen page ({len(expected)} bytes, sha256 {sha256(expected)})",
-              f"{len(body)} bytes, sha256 {sha256(body)}, first difference at "
-              f"{_first_difference(expected, body)}", _artifact(body))
+    _compare_golden(ctx, "ask-golden", body)
     again = _captured(ctx, "/ask", {"q": [ASK_GOLDEN_LINE]},
                       {"NOTTHOTT_HOME": GPS_CANARY})[1]
     if again != body:
@@ -9041,6 +9188,10 @@ CANARY_LABELS = (
     "shape-build canary",
     "search-join canary",
     "item-golden canary",
+    "bless-unrecognised canary",
+    "bless-in-ci canary",
+    "bless-confirm canary",
+    "bless-writes canary",
     "view-completeness canary",
     "block-renderer canary",
     "source-order canary",
@@ -9086,9 +9237,16 @@ CANARY_LABELS = (
     "cast-bytes looks canary",
     "cast-bytes tracked-tables canary",
     "comment-vocabulary canary",
+    "comments-silent npc canary",
+    "comments-silent spell canary",
+    "comments-silent set canary",
     "comments-world canary",
     "comments-world transfer canary",
     "comments-world reachable canary",
+    "comment-era unpinnable canary",
+    "comment-era forever canary",
+    "comment-era client canary",
+    "comment-era literal canary",
     "chat-page canary",
     "chat-boundary canary",
     "chat-share canary",
@@ -10050,6 +10208,249 @@ def case_absence_literal(ctx):
               "\n  ".join(problems))
 
 
+# ---------------------------------------------------------------- goldens
+#
+# One entry per frozen page: the render `--check` compares, the goldens it
+# compares against, and the only changes a blessing may carry. `--bless` draws
+# from `render`, so it cannot freeze a page the check never runs; `allows` is
+# matched with `fullmatch` against the body of every diff line, so a line that
+# merely contains an allowed phrase is still refused. Adding a legitimate
+# change means adding its line here — a list a reviewer reads in the diff —
+# rather than re-running a command until it stops complaining.
+
+GOLDEN_DIR = "golden"
+# The script `/`'s suggest box already loaded. #187 gives it to every page whose
+# shell draws the search form, and the line is identical wherever it lands.
+SUGGEST_SCRIPT_LINE = '<script src="/static/suggest.js" defer></script>'
+# The item page names the model render it could not draw, for the fixture
+# display id #191 backfills. One sentence, no number of its own.
+MODEL_ABSENCE_LINE = ('<p class="notice">no model render was backfilled for '
+                      'display 19713: the cache holds no row for it</p>')
+
+
+class Golden(NamedTuple):
+    """A frozen page: the case name, the file, its render, its allowed diff.
+
+    A NamedTuple, not a dataclass: `absence_gate.py` loads this file by path
+    without registering it in `sys.modules`, and a dataclass's own type
+    resolution dereferences `sys.modules[__module__]` on import.
+    """
+
+    case: str
+    golden: str
+    render: Callable[["Context"], tuple[str, bytes]]
+    allows: tuple[str, ...] = ()
+    why: str = "no change is declared for this page"
+
+
+def _golden_search(ctx):
+    status, content_type, body, _ = ctx.server.respond(
+        "/search", {"q": ["thunder"]}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("search-golden", "200 for the golden search",
+              f"{status} {body[:200]!r}")
+    return content_type, body
+
+
+def _golden_item(ctx):
+    status, content_type, body, _ = ctx.server.respond(
+        f"/item/{GOLDEN_ITEM}", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("item-golden", "200 for the golden item", f"{status} {body[:200]!r}")
+    return content_type, body
+
+
+def _golden_set(ctx):
+    status, content_type, body, _ = ctx.server.respond(
+        f"/set/{GOLDEN_SET}", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("set-golden", "200 for the golden set", f"{status} {body[:200]!r}")
+    return content_type, body
+
+
+def _golden_spell(ctx):
+    status, content_type, body, _ = ctx.server.respond(
+        f"/spell/{GOLDEN_SPELL}", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("spell-golden", "200 for the golden spell",
+              f"{status} {body[:200]!r}")
+    return content_type, body
+
+
+def _golden_plan(ctx):
+    status, text = _plan_response(ctx)
+    if status != 200:
+        _fail("plan-golden", "200 for the golden plan", f"{status} {text[:300]}")
+    return "text/html; charset=utf-8", text.encode("utf-8")
+
+
+def _golden_leveling(ctx):
+    status, text = _leveling_page(
+        ctx, {"level": ["48"], "character": ["canary"], "faction": ["Alliance"]},
+        NOTTHOTT_HOME=GPS_CANARY)
+    if status != 200:
+        _fail("leveling-golden", "200 for the golden leveling page",
+              f"{status} {text[:300]}")
+    return "text/html; charset=utf-8", text.encode("utf-8")
+
+
+def _golden_ask(ctx):
+    status, body, drawn = _captured(ctx, "/ask", {"q": [ASK_GOLDEN_LINE]},
+                                    {"NOTTHOTT_HOME": GPS_CANARY})
+    if status != 200 or [entry["schema"] for entry in drawn] != ["ask-menu"]:
+        _fail("ask-golden", "200 and ask-menu for the ambiguous line",
+              f"{status} {[entry['schema'] for entry in drawn]}")
+    return "text/html; charset=utf-8", body
+
+
+def _golden_thanks(ctx):
+    status, body, _missing = _thanks_page_text(ctx)
+    if status != 200:
+        _fail("thanks-golden", "200 for /thanks", str(status))
+    return "text/html; charset=utf-8", body
+
+
+def _golden_timeline(ctx):
+    status, content_type, body, _ = ctx.server.respond(
+        "/timeline", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("timeline-page", "200 for /timeline", f"{status} {body[:200]!r}")
+    return content_type, body
+
+
+GOLDEN_CASES = {spec.case: spec for spec in (
+    Golden("search-golden", SEARCH_GOLDEN, _golden_search),
+    Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
+           allows=(SUGGEST_SCRIPT_LINE, MODEL_ABSENCE_LINE),
+           why="#187 adds the suggest script to the shell's search form; "
+               "#191 names the model render the fixture has no row for"),
+    Golden("set-golden", SET_GOLDEN, _golden_set, allows=(SUGGEST_SCRIPT_LINE,),
+           why="#187 adds the suggest script to the shell's search form"),
+    Golden("spell-golden", SPELL_GOLDEN, _golden_spell, allows=(SUGGEST_SCRIPT_LINE,),
+           why="#187 adds the suggest script to the shell's search form"),
+    Golden("plan-golden", PLAN_GOLDEN, _golden_plan, allows=(SUGGEST_SCRIPT_LINE,),
+           why="#187 adds the suggest script to the shell's search form"),
+    Golden("leveling-golden", GOLDEN_LEVELING, _golden_leveling),
+    Golden("ask-golden", ASK_GOLDEN, _golden_ask, allows=(SUGGEST_SCRIPT_LINE,),
+           why="#187 adds the suggest script to the shell's search form"),
+    Golden("thanks-golden", THANKS_GOLDEN, _golden_thanks),
+    Golden("timeline-page", TIMELINE_GOLDEN, _golden_timeline),
+)}
+
+
+def _golden_path(ctx, case):
+    return ctx.fixture / GOLDEN_DIR / GOLDEN_CASES[case].golden
+
+
+def _compare_golden(ctx, case, body):
+    """The object's bytes are the frozen page's, or the case is red."""
+    path = _golden_path(ctx, case)
+    if not path.is_file():
+        _fail(case, f"a frozen page at {path.name}", "missing")
+    expected = path.read_bytes()
+    if body != expected:
+        _fail(case, f"sha256 {sha256(expected)} ({len(expected)} bytes)",
+              f"sha256 {sha256(body)} ({len(body)} bytes)", _artifact(body))
+
+
+def _check_golden(ctx, case):
+    content_type, body = GOLDEN_CASES[case].render(ctx)
+    if content_type and content_type != "text/html; charset=utf-8":
+        _fail(case, "text/html; charset=utf-8", content_type)
+    _compare_golden(ctx, case, body)
+
+
+def _golden_diff(path, before, after):
+    """A unified diff a person reads: both sides, three lines of context."""
+    rel = _display(path)
+    left = before.decode("utf-8").splitlines(keepends=True)
+    right = after.decode("utf-8").splitlines(keepends=True)
+    return "".join(difflib.unified_diff(left, right, fromfile=f"a/{rel}",
+                                        tofile=f"b/{rel}", n=3))
+
+
+def _diff_changes(diff):
+    """The body of every added or removed line, in the diff's own order."""
+    in_hunk = False
+    for line in diff.splitlines():
+        if line.startswith("@@"):
+            in_hunk = True
+            continue
+        if in_hunk and line[:1] in {"+", "-"}:
+            yield line[1:]
+
+
+def _unrecognised(spec, diff):
+    """The change lines this case has not declared, if any."""
+    return [line for line in _diff_changes(diff)
+            if not any(re.fullmatch(pattern, line) for pattern in spec.allows)]
+
+
+def bless_golden(ctx, case, confirm_diff=None):
+    """Regenerate one frozen page, in two steps, with the diff in between.
+
+    Step one draws the page the check draws, prints the diff and writes it to
+    `<case>.diff` (or the path given to `--confirm-diff`), then stops. Step two
+    requires the file to hold exactly the diff this render produces — a person
+    read that file, or they did not — and only then writes the golden. A diff
+    line the case has not declared refuses as `bless-unrecognised` at either
+    step, and nothing is written.
+    """
+    spec = GOLDEN_CASES.get(case)
+    if spec is None:
+        print(f"bless-unknown-case: {case!r} is not a frozen page; known: "
+              + ", ".join(sorted(GOLDEN_CASES)))
+        return 2
+    path = _golden_path(ctx, case)
+    if not path.is_file():
+        print(f"bless-no-golden: {_display(path)} is missing; a blessing "
+              "updates a frozen page, it does not invent one")
+        return 2
+    content_type, body = spec.render(ctx)
+    if content_type and content_type != "text/html; charset=utf-8":
+        print(f"bless-bad-content-type: {content_type}, expected "
+              "text/html; charset=utf-8")
+        return 1
+    before = path.read_bytes()
+    diff = _golden_diff(path, before, body)
+    if not diff:
+        print(f"bless-unchanged: {_display(path)} already matches the render "
+              f"(sha256 {sha256(body)})")
+        return 0
+    print(diff, end="" if diff.endswith("\n") else "\n")
+    unexpected = _unrecognised(spec, diff)
+    if unexpected:
+        print(f"bless-unrecognised: {case} declares {spec.why}; this diff "
+              "carries change(s) no declaration covers:")
+        for line in unexpected:
+            print(f"  {line}")
+        print("  add the line to GOLDEN_CASES if it is legitimate; nothing was written")
+        return 2
+    target = Path(confirm_diff) if confirm_diff else Path.cwd() / f"{case}.diff"
+    if confirm_diff is None:
+        target.write_text(diff, encoding="utf-8")
+        print(f"bless-diff: wrote {target}; read it, then re-run "
+              f"--bless {case} --confirm-diff {target}")
+        print("bless-confirm-required: the golden is written only after a "
+              "person has looked at the diff")
+        return 2
+    try:
+        confirmed = target.read_text(encoding="utf-8")
+    except OSError as error:
+        print(f"bless-confirm-missing: {target}: {error}")
+        return 2
+    if confirmed != diff:
+        print(f"bless-stale-confirm: {target} is not the diff this render "
+              "produces; read the printed diff and write it again")
+        return 2
+    path.write_bytes(body)
+    print(f"blessed {_display(path)}: sha256 {sha256(before)} -> "
+          f"{sha256(body)} ({len(body)} bytes)")
+    _check_golden(ctx, case)
+    print(f"PASS {case}: the frozen page is the page the render draws")
+    return 0
+
+
 CASES = (
     ("search-join", case_search_join),
     ("search-trap", case_search_trap),
@@ -10065,7 +10466,9 @@ CASES = (
     ("avatar-bake-refuses", case_avatar_bake_refuses),
     ("avatar-bake-renders", case_avatar_bake_renders),
     ("comment-vocabulary", case_comment_vocabulary),
+    ("comments-silent", case_comments_silent),
     ("comments-world", case_comments_world),
+    ("comment-era", case_comment_era),
     ("item-sources", case_item_sources),
     ("item-unverified", case_item_unverified),
     ("item-source-attribution", case_item_source_attribution),
@@ -10200,7 +10603,13 @@ def parse_args(argv):
     parser.add_argument("--client-fixture", default=str(CLIENT_FIXTURE),
                         help="the fixture client build the item and looks cases read")
     parser.add_argument("--only", default="", help="comma-separated case names")
-    parser.add_argument("--write-golden", action="store_true")
+    parser.add_argument("--write-golden", action="store_true",
+                        help="retired; an unconditional dump is not a blessing")
+    parser.add_argument("--bless", metavar="CASE", default=None,
+                        help="regenerate one frozen page: prints the diff, then "
+                             "requires --confirm-diff with the file that holds it")
+    parser.add_argument("--confirm-diff", metavar="PATH", default=None,
+                        help="the diff a person read; the only way --bless writes")
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     return parser.parse_args(argv)
@@ -10237,103 +10646,6 @@ def load_context(module_dir, fixture, character_fixture=None, client_fixture=Non
                    dump=dump, lua=lua, auction=auction, quest=quest, ask=ask,
                    credits=credits, client_fixture=client_fixture,
                    receipts=receipts, shape=shape)
-
-
-def write_golden(ctx):
-    golden_dir = ctx.fixture / "golden"
-    golden_dir.mkdir(parents=True, exist_ok=True)
-    status, _, body, _ = ctx.server.respond(f"/item/{GOLDEN_ITEM}", {},
-                                         ctx.read_db, ctx.read_db)
-    if status != 200:
-        print(f"FAIL write-golden: item status {status}")
-        return 1
-    path = golden_dir / f"item-{GOLDEN_ITEM}.html"
-    path.write_bytes(body)
-    print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
-    # The set golden is a real set (`db2_item_sets` id 1) drawn from the
-    # fixture's copy of that row, so its thresholds and piece ids are the
-    # table's, not an invented set.
-    status, _, body, _ = ctx.server.respond(f"/set/{GOLDEN_SET}", {},
-                                            ctx.read_db, ctx.read_db)
-    if status != 200:
-        print(f"FAIL write-golden: set status {status}")
-        return 1
-    path = golden_dir / SET_GOLDEN
-    path.write_bytes(body)
-    print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
-    # The spell golden is a real spell (`db2_spells` id 1022, Blessing of
-    # Protection) drawn from the fixture's copy of that row, so its duration,
-    # cooldown, category, dispel and mechanic are the table's.
-    status, _, body, _ = ctx.server.respond(f"/spell/{GOLDEN_SPELL}", {},
-                                            ctx.read_db, ctx.read_db)
-    if status != 200:
-        print(f"FAIL write-golden: spell status {status}")
-        return 1
-    path = golden_dir / SPELL_GOLDEN
-    path.write_bytes(body)
-    print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
-    # The search golden is the mixed result document for "thunder": every row
-    # a link, the kind filter above it, and the read model's counts below.
-    status, _, body, _ = ctx.server.respond("/search", {"q": ["thunder"]},
-                                            ctx.read_db, ctx.read_db)
-    if status != 200:
-        print(f"FAIL write-golden: search status {status}")
-        return 1
-    path = golden_dir / SEARCH_GOLDEN
-    path.write_bytes(body)
-    print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
-    # The leveling golden renders the committed gps-canary slice, never the
-    # operator's character or the vendored polestar checkout.
-    status, text = _leveling_page(
-        ctx, {"level": ["48"], "character": ["canary"], "faction": ["Alliance"]},
-        NOTTHOTT_HOME=GPS_CANARY)
-    if status != 200:
-        print(f"FAIL write-golden: leveling status {status} {text[:200]}")
-        return 1
-    body = text.encode("utf-8")
-    path = golden_dir / GOLDEN_LEVELING
-    path.write_bytes(body)
-    print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
-    # The auction plan golden renders the pinned auction snapshot, never the
-    # operator's own market.
-    response = ctx.server.respond("/plan", plan_fixture.visitor_query(),
-                                  ctx.read_db, ctx.read_db, auction=ctx.auction)
-    if response.status != 200:
-        print(f"FAIL write-golden: plan status {response.status}")
-        return 1
-    path = golden_dir / PLAN_GOLDEN
-    path.write_bytes(response.body)
-    print(f"wrote {path} ({len(response.body)} bytes, sha256 {sha256(response.body)})")
-    # The /ask golden is the page the door draws itself — the ambiguity between
-    # the item page and the quest page — against the same committed fixture.
-    status, body, _drawn = _captured(ctx, "/ask", {"q": [ASK_GOLDEN_LINE]},
-                                     {"NOTTHOTT_HOME": GPS_CANARY})
-    if status != 200:
-        print(f"FAIL write-golden: ask status {status}")
-        return 1
-    path = golden_dir / ASK_GOLDEN
-    path.write_bytes(body)
-    print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
-    # The thanks golden is the ledger's projection drawn as a page: the ledger is
-    # at the repository root and the projection is committed, so the page is the
-    # same bytes on every host.
-    status, body, _missing = _thanks_page_text(ctx)
-    if status != 200:
-        print(f"FAIL write-golden: thanks status {status}")
-        return 1
-    path = golden_dir / THANKS_GOLDEN
-    path.write_bytes(body)
-    print(f"wrote {path} ({len(body)} bytes, sha256 {sha256(body)})")
-    # The timeline golden is the committed ledger document drawn by the one
-    # renderer: no live database, no query, no script.
-    response = ctx.server.respond("/timeline", {}, ctx.read_db, ctx.read_db)
-    if response.status != 200:
-        print(f"FAIL write-golden: timeline status {response.status}")
-        return 1
-    path = golden_dir / TIMELINE_GOLDEN
-    path.write_bytes(response.body)
-    print(f"wrote {path} ({len(response.body)} bytes, sha256 {sha256(response.body)})")
-    return 0
 
 
 def case_results(ctx, only):
@@ -10422,6 +10734,38 @@ def _run_child(module_dir, fixture, case, character_fixture=None,
     return result.returncode, result.stdout + result.stderr
 
 
+def _run_bless(module_dir, fixture, args, cwd, env=None):
+    """One `--bless` child, with CI cleared unless the canary sets it.
+
+    `cwd` is the temporary directory the default `<case>.diff` lands in, so a
+    self-test never drops a diff into the checkout it is testing.
+    """
+    command = [sys.executable, str(Path(__file__).resolve()),
+               "--module-dir", str(module_dir), "--fixture", str(fixture),
+               "--bless", *args]
+    child_env = dict(os.environ)
+    child_env.pop("CI", None)
+    child_env.update(env or {})
+    result = subprocess.run(command, cwd=str(cwd), capture_output=True,
+                            text=True, env=child_env)
+    return result.returncode, result.stdout + result.stderr
+
+
+def _expect_refusal(label, code, output, token, canaries):
+    """A named refusal: exit 2 and the name, not merely a non-zero exit."""
+    canaries.append(label)
+    if code != 2:
+        print(f"FAIL {label}: exit {code}, expected the named refusal (2)")
+        print(output.strip()[:600])
+        return 1
+    if token not in output:
+        print(f"FAIL {label}: exit 2 but the refusal is not named {token}")
+        print(output.strip()[:600])
+        return 1
+    print(f"PASS {label}: {token}")
+    return 0
+
+
 def _plant(module_copy, filename, old, new):
     path = Path(module_copy) / filename
     text = path.read_text(encoding="utf-8")
@@ -10505,6 +10849,74 @@ def self_test(module_dir, fixture, character_fixture=None):
             conn.close()
         code, output = _run_child(module_dir, fixture_copy, "item-golden")
         failures += expect_red("item-golden canary", code, output, "item-golden")
+
+        # 2a. Bless a page whose diff carries a line the case never declared:
+        #     a renamed item changes a heading the golden froze, and a blessing
+        #     that wrote it would let a golden absorb a fact change. The golden
+        #     must be refused by name and left exactly as it was.
+        fixture_copy = tmp / "fixture-bless-unrecognised"
+        shutil.copytree(fixture, fixture_copy)
+        conn = sqlite3.connect(str(fixture_copy / "read.db"))
+        try:
+            conn.execute("UPDATE items SET name = 'Tampered Custodian' WHERE id = ?",
+                         (GOLDEN_ITEM,))
+            conn.commit()
+        finally:
+            conn.close()
+        golden = fixture_copy / "golden" / f"item-{GOLDEN_ITEM}.html"
+        untouched = golden.read_bytes()
+        bless_cwd = tmp / "bless-unrecognised"
+        bless_cwd.mkdir()
+        code, output = _run_bless(module_dir, fixture_copy, ["item-golden"],
+                                  bless_cwd)
+        failures += _expect_refusal("bless-unrecognised canary", code, output,
+                                    "bless-unrecognised", canaries)
+        if golden.read_bytes() != untouched:
+            print("FAIL bless-unrecognised canary: the golden changed anyway")
+            failures += 1
+
+        # 2b. `--bless` under CI: the runner has no person to read the diff, so
+        #     the developer path is refused by name before anything loads.
+        code, output = _run_bless(module_dir, fixture, ["item-golden"], tmp,
+                                  env={"CI": "true"})
+        failures += _expect_refusal("bless-in-ci canary", code, output,
+                                    "bless-in-ci", canaries)
+
+        # 2c. The sanctioned path itself: two steps, a diff between them, then
+        #     the check that compared the old page passes against the new one.
+        #     The planted line is one the case declares, so this canary dies if
+        #     the allow-list stops admitting the change it exists for.
+        fixture_copy = tmp / "fixture-bless-writes"
+        shutil.copytree(fixture, fixture_copy)
+        golden = fixture_copy / "golden" / f"item-{GOLDEN_ITEM}.html"
+        golden.write_bytes(golden.read_bytes()
+                           + SUGGEST_SCRIPT_LINE.encode("utf-8") + b"\n")
+        bless_cwd = tmp / "bless-writes"
+        bless_cwd.mkdir()
+        code, output = _run_bless(module_dir, fixture_copy, ["item-golden"],
+                                  bless_cwd)
+        failures += _expect_refusal("bless-confirm canary", code, output,
+                                    "bless-confirm-required", canaries)
+        diff_file = bless_cwd / "item-golden.diff"
+        if not diff_file.is_file():
+            print("FAIL bless-confirm canary: no diff was written to read")
+            failures += 1
+        code, output = _run_bless(
+            module_dir, fixture_copy,
+            ["item-golden", "--confirm-diff", str(diff_file)], bless_cwd)
+        canaries.append("bless-writes canary")
+        if code != 0:
+            print(f"FAIL bless-writes canary: exit {code}, the bless did not write")
+            print(output.strip()[:600])
+            failures += 1
+        else:
+            code, output = _run_child(module_dir, fixture_copy, "item-golden")
+            if code != 0:
+                print("FAIL bless-writes canary: item-golden still red after the bless")
+                print(output.strip()[:600])
+                failures += 1
+            else:
+                print("PASS bless-writes canary: the blessed page is the check's page")
 
         # 3. Drop a schema id: view-completeness must go red.
         module_copy = tmp / "module-noschema"
@@ -11085,6 +11497,23 @@ def self_test(module_dir, fixture, character_fixture=None):
         failures += expect_red("comment-vocabulary canary", code, output,
                                "comment-vocabulary")
 
+        # A template that needs nothing from the page would draw a voice on a
+        # document the archive knows nothing about. One plant per authored kind,
+        # so comments-silent must go red on the kind whose file was opened.
+        for kind, anchor, template_id in (
+                ("npc", '    {"id": "npc-poste",', "npc-silent-canary"),
+                ("spell", '    {"id": "spell-page",', "spell-silent-canary"),
+                ("set", '    {"id": "set-page",', "set-silent-canary")):
+            module_copy = tmp / f"module-silent-{kind}"
+            shutil.copytree(module_dir, module_copy)
+            _plant(module_copy, f"data/comments/{kind}.json", anchor,
+                   '{"id": "%s", "requires": [], "text": '
+                   '"A page with no facts still gets a voice."},\n    %s'
+                   % (template_id, anchor.strip()))
+            code, output = _run_child(module_copy, fixture, "comments-silent")
+            failures += expect_red(f"comments-silent {kind} canary", code,
+                                   output, "comments-silent")
+
         # A guild-bank sentence with no world declaration: the container exists
         # in this server, so the binding rule is what must catch it. The old
         # sentence, put back, is the shape.
@@ -11124,6 +11553,61 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "comments-world")
         failures += expect_red("comments-world reachable canary", code, output,
                                "comments-world")
+
+        # A page whose origin cannot be pinned must carry no year. Widen the
+        # Forever rule to every merge row: the seasonal id in the middle band
+        # starts speaking from 2026, and comment-era must go red on the page
+        # that should have said nothing.
+        module_copy = tmp / "module-eraunpinned"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "comments.py",
+               '        if source == "quests.json" and ident >= QUEST_FOREVER_MIN_ID:',
+               '        if source == "quests.json":')
+        code, output = _run_child(module_copy, fixture, "comment-era")
+        failures += expect_red("comment-era unpinnable canary", code, output,
+                               "comment-era")
+
+        # A Forever-added page must speak from 2026. Stop the rule recognising
+        # the custom quest range and the page loses its era line entirely.
+        module_copy = tmp / "module-eraforever"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "comments.py",
+               '        if source == "quests.json" and ident >= QUEST_FOREVER_MIN_ID:\n'
+               '            return "forever"',
+               '        if False:\n'
+               '            return "forever"')
+        code, output = _run_child(module_copy, fixture, "comment-era")
+        failures += expect_red("comment-era forever canary", code, output,
+                               "comment-era")
+
+        # A client-era page must speak from its own window. Make the low-id
+        # branch claim Forever and quest 1 renders 2026.
+        module_copy = tmp / "module-eraclient"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "comments.py",
+               '        if source == "wow_forever.db" or ident < QUEST_CLIENT_MAX_ID:\n'
+               '            return "client"',
+               '        if source == "wow_forever.db" or ident < QUEST_CLIENT_MAX_ID:\n'
+               '            return "forever"')
+        code, output = _run_child(module_copy, fixture, "comment-era")
+        failures += expect_red("comment-era client canary", code, output,
+                               "comment-era")
+
+        # A template that spells a year: the loader must refuse it by name, so
+        # "2007" cannot come back through a copy-paste.
+        module_copy = tmp / "module-eraliteral"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "data/comments/item.json",
+               '"text": "I first saw this {era_phrase}.',
+               '"text": "I first saw this in 2007.')
+        code, output = _run_child(module_copy, fixture, "comment-era")
+        failures += expect_red("comment-era literal canary", code, output,
+                               "comment-era")
+        if "era-literal" not in output:
+            print("FAIL comment-era literal canary: the refusal does not name "
+                  "era-literal")
+            print((output or "").strip()[:600])
+            failures += 1
 
         # Point the composer at the one-shot door: /chat with no script would
         # leave the column instead of answering in it, so chat-page goes red.
@@ -11675,11 +12159,42 @@ def main(argv=None):
     args = parse_args(argv)
     if args.self_test:
         return self_test(args.module_dir, args.fixture, args.character_fixture)
+    if args.bless:
+        # A blessing is a developer step, never a runner's: CI has no person to
+        # read the diff, so the path is refused by name before anything loads.
+        if os.environ.get("CI"):
+            print("bless-in-ci: a golden is blessed by a developer reading the "
+                  "diff, never by a runner; CI runs --self-test and the plain "
+                  "check and never this")
+            return 2
+        if args.write_golden:
+            print("bless-usage: --bless and --write-golden are two different "
+                  "commands; run one")
+            return 2
+        ctx = load_context(args.module_dir, args.fixture, args.character_fixture,
+                           args.client_fixture)
+        return _with_fixture_home(_bless_run, ctx, args.bless, args.confirm_diff)
+    if args.write_golden:
+        print("write-golden-retired: an unconditional dump is the trap a golden "
+              "exists to catch; run --bless <case>, read the diff, then "
+              "--bless <case> --confirm-diff <path>")
+        return 2
     ctx = load_context(args.module_dir, args.fixture, args.character_fixture,
                        args.client_fixture)
-    if args.write_golden:
-        return _with_fixture_home(write_golden, ctx)
     return _with_fixture_home(_gate_run, ctx, args)
+
+
+def _bless_run(ctx, case, confirm_diff):
+    """`bless_golden`, with the render's own refusal printed like a case."""
+    try:
+        return bless_golden(ctx, case, confirm_diff)
+    except CaseFailure as failure:
+        print(f"FAIL {failure.case}")
+        print(f"  expected: {failure.expected}")
+        print(f"  got:      {failure.got}")
+        if failure.artifact:
+            print(f"  artifact: {failure.artifact}")
+        return 1
 
 
 def _with_fixture_home(run, *args):

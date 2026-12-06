@@ -127,7 +127,7 @@ A surface is migrated when all four hold, and the card records the numbers:
 2. **`scrollWidth` equals the viewport at 390px** — 390/390 measured in a
    browser, not eyeballed.
 3. **The surface's golden is re-proved**, or the diff is explained line by line
-   and `--write-golden` is run deliberately in that commit.
+   and `--bless <case>` is run deliberately in that commit.
 4. **The per-surface byte number is recorded** (HTML plus the shared CSS/JS
    constant) beside the previous value.
 

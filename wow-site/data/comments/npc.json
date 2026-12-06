@@ -1,0 +1,24 @@
+{
+  "page_kind": "npc",
+  "note": "A template may only cite facts the creature page already states: its name, its zone, the title the knowledge base records, the level band it prints, and the first drop, vendor item or quest the page lists. Nothing here claims a classification the page derives elsewhere, and no drop chance, price or count ever appears. `voice` narrows a template to the commenter's class, level band (low <45, mid 45-54, high 55+) or faction, so the line is chosen for the person first and the page second.",
+  "templates": [
+    {"id": "npc-poste", "requires": ["name"], "text": "{name} has stood in the same spot for two years and still looks surprised to see me."},
+    {"id": "npc-regular", "requires": ["name"], "text": "{name} is a fixture here the way a rock is a fixture. The rock gets fewer questions."},
+    {"id": "npc-level", "requires": ["name", "npc_level"], "text": "Level {npc_level} and every group still pulls {name} one at a time, then apologises to the healer."},
+    {"id": "npc-zone", "requires": ["name", "zone"], "text": "{name} is in {zone}, on the way to somewhere better. That is the entire encounter."},
+    {"id": "npc-title", "requires": ["name", "title"], "text": "{title} is a job description. {name} has decided it is a personality."},
+    {"id": "npc-drops", "requires": ["name", "drops"], "text": "I killed {name} until the {drops} dropped. The {drops} is fine. {name} and I do not speak."},
+    {"id": "npc-drop-repeat", "requires": ["drops"], "text": "The {drops} is worth one trip. I have made eleven. The first one was the trip."},
+    {"id": "npc-sells", "requires": ["name", "sells"], "text": "{name} sells the {sells} and nothing else worth opening the window for."},
+    {"id": "npc-vendor-window", "requires": ["sells"], "text": "Right-click, buy the {sells}, close the window. Vendors have never needed a ceremony."},
+    {"id": "npc-quest", "requires": ["name", "quest_name"], "text": "{name} hands out {quest_name}, then waits by the door like the walking is the hard part."},
+    {"id": "npc-tank", "requires": ["name"], "voice": {"classes": ["Warrior", "Paladin", "Druid"]}, "text": "Tanked {name} with a group that had not read the page. The page was right about the level."},
+    {"id": "npc-healer", "requires": ["name"], "voice": {"classes": ["Priest", "Druid", "Shaman", "Paladin"]}, "text": "Healed the {name} fight and the tank blamed the healer. I was the healer. I have notes."},
+    {"id": "npc-stealth", "requires": ["name"], "voice": {"classes": ["Rogue", "Druid"]}, "text": "Stealthed past {name} and felt judged the whole way."},
+    {"id": "npc-low", "requires": ["name"], "voice": {"bands": ["low"]}, "text": "I am {level} and {name} could kill me with the quest text alone."},
+    {"id": "npc-high", "requires": ["name"], "voice": {"bands": ["high"]}, "text": "{name} has been on my route since the cap and is still the most reliable thing in it."},
+    {"id": "npc-horde", "requires": ["name"], "voice": {"factions": ["Horde"]}, "text": "The Horde route to {name} is longer, and everyone on our side insists it is shorter."},
+    {"id": "npc-alliance", "requires": ["name"], "voice": {"factions": ["Alliance"]}, "text": "The Alliance flight path drops you one walk from {name}, which is the joke."},
+    {"id": "npc-mid", "requires": ["name"], "voice": {"bands": ["mid"]}, "text": "{name} was worth the walk at {level} and is somehow still worth it now."}
+  ]
+}

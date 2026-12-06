@@ -1,0 +1,64 @@
+{
+  "source": "docs/qa/CLAIMS-DEBT.md: each of the 37 ids was read back against the sentence it names in the file it names, and the six non-rule rows were checked by hand against wow-site/CAPABILITIES.md on 2026-12-05",
+  "expect": {
+    "documents": 40,
+    "stats": {
+      "lineage": {
+        "checked": 19,
+        "refused": 1
+      },
+      "number": {
+        "checked": 1,
+        "refused": 1
+      },
+      "route": {
+        "checked": 53,
+        "refused": 4
+      },
+      "rule": {
+        "checked": 32,
+        "refused": 31
+      }
+    },
+    "findings": [
+      "e9714a1af785",
+      "89887928a531",
+      "04561b87aee7",
+      "ca7f720e57ae",
+      "9edc6ef12ce4",
+      "c25a74d52cb8",
+      "183a2fadfe36",
+      "ce996e22435d",
+      "6392e12424b4",
+      "e4da0151985a",
+      "c07c7a886d78",
+      "9ef12811c5a6",
+      "3be4d0c52f9c",
+      "620d809ad13c",
+      "c82b29e8becb",
+      "b4ef955deb37",
+      "2cb25bdd738e",
+      "743599228a10",
+      "a5473e8310dd",
+      "17c9b99607fb",
+      "4d968120e8a5",
+      "15c0337e1492",
+      "430570ea87c2",
+      "4805952320c7",
+      "f36a7eed6e0a",
+      "b5b7ee1c7214",
+      "7c79a4dfa7e8",
+      "09363c7b22f8",
+      "a946ae02fad7",
+      "fe91623fcb46",
+      "093a7b6df84e",
+      "56eccf4b684d",
+      "88b0e66a6879",
+      "068d3c57d1ff",
+      "e4eae1c01c20",
+      "77ea0f96b40c",
+      "d4cd33fbd313"
+    ],
+    "coverage": []
+  }
+}

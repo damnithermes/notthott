@@ -15,7 +15,8 @@
     {"id": "quality-personality", "requires": ["quality_name"], "text": "It is {quality_name}. That is not a personality, but this archive keeps filing it under one."},
     {"id": "bonding-argument", "requires": ["bonding", "item_level"], "text": "{bonding}, item level {item_level}, and still the most argued-about loot call in the guild."},
     {"id": "class-publicist", "requires": ["subclass", "item_class"], "text": "{subclass} is just {item_class} with a better publicist."},
-    {"id": "level-absurd", "requires": [], "text": "I have been level {level} since 2007. The realm has never had a patch day. Neither have I."},
+    {"id": "level-absurd", "requires": ["era_phrase"], "text": "I hit level {level} {era_phrase} and the realm has never had a patch day since. Neither have I."},
+    {"id": "era-archive", "requires": ["era_phrase"], "text": "I first saw this {era_phrase}. It was wrong for me then and it is wrong for me now."},
 
     {"id": "tank-slot", "requires": ["slot"], "voice": {"classes": ["Warrior", "Paladin", "Druid"]}, "text": "Tanked a whole {slot} slot with worse than this for a year. Nobody in the group could tell, and I never told them."},
     {"id": "tank-raid", "requires": ["drop_npc"], "voice": {"classes": ["Warrior", "Paladin", "Druid"], "bands": ["high"]}, "text": "Two years of {drop_npc} and this is still the thing our raid argues about at the end of the night."},

@@ -8,6 +8,20 @@
     "Quest item": "quest",
     "": "unbound"
   },
+  "eras": {
+    "client": {
+      "from": 2004,
+      "to": 2006,
+      "phrase": "sometime between 2004 and 2006",
+      "note": "content the 2004-2006 game shipped: a window, not a date, because the data pins the era and rarely the patch"
+    },
+    "forever": {
+      "from": 2026,
+      "to": 2026,
+      "phrase": "in 2026",
+      "note": "content Forever added: the server's founding year is the only date this tree can state for it"
+    }
+  },
   "binding_notes": {
     "bop": "soulbound on pickup: never traded, mailed, listed or shared",
     "boe": "transferable until equipped or used",

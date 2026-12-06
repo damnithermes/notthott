@@ -136,6 +136,11 @@ line that stops a card from paying for work twice. `Evidence` is what the handof
 must contain; a card without it closes on a claim, and a branch is proof the work
 is correct, never proof the work is reachable.
 
+A trailing parenthetical on any `Owns:` or `Data:` entry is an annotation, not
+part of the value — `python3 testing/card_contract.py` strips it (and the
+backticks around a path) before resolving, so `wow-site/view.py (its canaries)`
+owns `wow-site/view.py` and `(absolute, read-only)` never becomes a second path.
+
 A user-visible change writes `changelog.d/<card>-<slug>.md`, one file per card,
 and claims that path in `Owns:`. Two branches adding fragments never conflict,
 which is the point: append-only `CHANGELOG.md` guaranteed one conflict per pair of
@@ -179,6 +184,7 @@ gates do not run there, so a change that breaks them is not caught.
 | Chat read model | `testing/site_gates.py` | a search that returns NULL names, a view schema with no blocks, or a drifting golden item page |
 | Chat intent corpus | `testing/ask_eval.py --self-test` and `testing/ask_eval.py --strict` | a phrasing that no longer reaches the capability it names, an import that is a dependency rather than a module living beside `ask.py`, or a corpus that stops covering an intent |
 | Docs: intent and db paths | `testing/docs_gate.py --self-test` and `testing/docs_gate.py` | a rule doc that stops naming the visitor or names a file nobody can open, a credit row without a link or terms, or a 0-byte `.db` at a path `db_paths.py` does not resolve |
+| Claims: falsifiers present | `testing/claims.py --self-test` and `testing/claims.py` | a claim with no falsifier — a lineage with no reference artefact, a comparative number with no source, a route the capability manifest does not carry, or a prose rule with no gate — and a debt row dropped while its finding remains |
 | Design system | `testing/design_gate.py --self-test` and `testing/design_gate.py` | a `--bs-` name the pinned release does not have, a colour pair under its AA floor, a component with no implementation, a surface the router draws but the map lacks, or a bare `!important` in the site's CSS |
 | Timeline ledger | `python3 wow-timeline/tests/test_ledger.py` | a ledger that is not the bytes its inputs produce |
 | Issue links | `python3 testing/issue_links.py --self-test` and `python3 testing/issue_links.py` | a merged pull request that names no issue, or an open issue a merge references with nothing recorded on it since |
