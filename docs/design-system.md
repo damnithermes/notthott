@@ -573,6 +573,110 @@ nav link's focus ring — the row this card found while implementing the nav. A
 further row from a later card goes in this table in the same commit: the count is
 the cost estimate.
 
+### 3.8 Measured against the reference
+
+The skin imitated a memory. Nothing in this tree was a capture of the site it
+imitates, so the lineage `Thottbot → memory of Thottbot → theme-2006.css →
+tokens.css → mockups` had no artefact at any hop. `lab/design/reference/` puts
+one there: five whole pages captured from the Internet Archive at real size
+(1280px viewport, 1x, full page), each with the six provenance fields — file,
+source URL, capture instant, snapshot id, sha256, archivist — recorded in
+`PROVENANCE.md` and enforced by the measuring tool before it measures anything.
+The captures are reference-only analysis artefacts: not linked from a page, not
+copied into `wow-site/static/`, never served.
+
+The instrument is `testing/design_reference.py`. It reads the captures, the
+computed-style probes written when each page was rendered, this tree's tokens
+and §3.1's type table; it decodes the PNGs with the standard library, so it
+needs no build step and no imaging dependency. A capture with no provenance row
+and a capture whose sha256 disagrees with its row are both refused by name, and
+so is a probe sidecar whose hash no longer matches its row — the type, density
+and link numbers are read from those sidecars, so a hash over the pixels alone
+would let a forged number into the report while every capture still checked out.
+`--self-test` plants all three defects and requires each refusal.
+
+```
+$ python3 testing/design_reference.py
+Thottbot reference vs this skin
+  5 captures, 54,708,800 pixels, 5 provenance rows, every sha256 matches
+  source: lab/design/reference/captures   tokens: wow-site/static/tokens.css   type: docs/design-system.md §3.1
+  visited colour read from thottbot-1-20070619.css
+
+PALETTE   top 8 colours by pixel count, nearest --nt-* token
+  colour     share  token                 token hex      dE
+  #ffffff   74.69%  --nt-fill             #ffffff      0.00
+  #ffff88    9.46%  --nt-hair             #d9d2bf     50.41
+  #cccccc    4.65%  --nt-cell             #d4cdbb      9.86
+  #dddddd    0.97%  --nt-shell            #efebe0      7.66
+  #000055    0.74%  --nt-wordmark         #16215e     21.28
+  #282828    0.66%  --nt-ink              #1f1f1f      4.36
+  #aaaaaa    0.46%  --nt-rule             #b5ad99     11.39
+  #0000ff    0.23%  --nt-q-epic           #8f2bd6     42.15
+  mean dE of the top 8: 18.39
+
+TYPE RAMP   reference median vs docs/design-system.md §3.1
+  role                reference                               ours                                        delta
+  family              arial, garamond, helvetica              Verdana, Tahoma, "DejaVu Sans", sans-s      +0.00 shared families
+  body size           16.00                                   13.00                                       +3.00 px
+  body line box       22.00                                   18.85                                       +3.15 px
+  page title size     16.00                                   20.00                                       -4.00 px
+  table cell size     14.40                                   12.00                                       +2.40 px
+  table head size     14.40                                   10.00                                       +4.40 px
+
+DENSITY   reference median vs the dense table in theme-2006.css
+  property                  reference       ours            delta
+  row height                24.00           22.40           +1.60 px
+  cell padding, vertical    2.00            2.00            +0.00 px
+  cell padding, horizontal  2.00            6.00            -4.00 px
+  cell border width         1.00            1.00            +0.00 px
+  cell border colour        #dddddd         #d4cdbb        +11.33 dE
+  head fill                 #aaaaaa         #e9e4d6        +22.30 dE
+  table edge                2.00            0.00            +2.00 px
+
+LINK / VISITED   reference CSS colour vs the link tokens
+  property          reference   ours        delta
+  link colour       #0000ff     #336699     +109.62 dE
+  visited colour    #000088     #664488      +45.84 dE
+
+SUMMARY   one number per property
+  palette      mean dE of the top 8 colours: 18.39
+  type ramp    largest size delta: 4.4 px
+  density      row-height delta: 1.6 px
+  link         link 109.62 dE, visited 45.84 dE
+```
+
+What the numbers say, including where they contradict the memory:
+
+- **Type is the widest gap, and it is ours, not the archive's.** The reference
+  body is 16px Arial with a 22px line box; ours is 13px Verdana at 18.85px. We
+  are three pixels *denser* than Thottbot and a whole family away — the house
+  scale is a decision this project made, not a thing the archive shows. The
+  table text is closer (14.4 against 12), and the table head is the outlier at
+  four and a half pixels: the reference never shrank its headings, it only
+  upper-cased them.
+- **Row density is nearly right; the difference is sideways.** Row height 24.0
+  against 22.4, the same 1px cell border, the same 2px vertical padding — and
+  6px horizontal padding against the reference's 2px. A row of ours is the same
+  height and a third wider per cell; the skin is roomier across, not taller.
+- **The cream is our invention.** 74.69% of the archived pixels are `#ffffff`;
+  the reference page is white, its panels `#cccccc`, its table heads `#aaaaaa`.
+  Our paper `#f4f1e8` and band `#e9e4d6` are warmer than anything the archive
+  paints: the pastiche's palette is a rendering of the era, not a sample of it.
+- **Links are the one place accessibility wins outright.** The reference links
+  are `#0000ff` and its visited links `#000088` — saturated, identical in
+  lightness, no contrast concession. Ours are `#336699` and `#664488`, 109.62
+  and 45.84 dE away, because 3.6 requires AA on cream. The distance is the
+  accessibility work, priced.
+- **The bevel was real.** `table.report` in the archived sheets paints a 2px
+  grey/white bevel on every table edge; ours paints none. The `cosplay`
+  direction in `lab/design/README.md` was not exaggerating that detail, it was
+  restoring it — which is why that direction has to be rejected on restraint,
+  not on accuracy.
+
+The six-field table, the archived stylesheets read for the visited colour, and
+what the archivist could not recover (52 of the Thunderfury page's 61 images are
+404 in the archive) are in `lab/design/reference/PROVENANCE.md`.
+
 ## 4. The component contract
 
 Eleven candidate components; one is cut, ten are specified. A component is in

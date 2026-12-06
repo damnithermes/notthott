@@ -1,7 +1,7 @@
 {
   "schema": "notthott-credits/1",
   "source": "ATTRIBUTION.md",
-  "source_sha256": "724782c40973fbf0fd44db917ac107e6233d3855496d0f844c76f414b3ebe047",
+  "source_sha256": "a7bda5b62d69f03b129ae327c07e41d692501a3a39f46586d2dc2c2ba4ce541c",
   "sections": {
     "data": [
       {
@@ -237,6 +237,7 @@
   },
   "not_shown": [
     "wowhead-mcp",
-    "vendor/"
+    "vendor/",
+    "Thottbot (archived captures)"
   ]
 }
