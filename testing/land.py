@@ -177,6 +177,9 @@ def describe(view: dict) -> str:
     return f"mergeStateStatus={state} checks={checks}"
 
 
+REPAIR_PREFIX = "lane/repair-"
+
+
 def decide(view: dict) -> Decision:
     """The decision, built on `merge_pr`'s own refusals rather than beside them.
 
@@ -184,6 +187,14 @@ def decide(view: dict) -> Decision:
     a superset of the three required checks: a fourth job that goes red is a
     reason not to land, even though GitHub would allow the merge.
     """
+    # The lane fence, first: this lane repairs the project and does not touch the
+    # design surface. A `feat/*` branch is the owner's to land by hand, not this
+    # lane's to merge, and a `lane/repair-*` head is re-checked by merge_pr for
+    # the files it may not touch.
+    branch = str(view.get("headRefName") or "")
+    if not branch.startswith(REPAIR_PREFIX):
+        return Decision("skip", f"{branch or 'the branch'} is not a {REPAIR_PREFIX}* branch")
+
     refusals = merge_pr.check_refusals(view)
     if not refusals:
         return Decision("merge")
@@ -448,7 +459,9 @@ def _view(head: str = "a" * 40, checks: tuple[tuple[str, str], ...] = (
     ]
     return {
         "number": number, "state": state, "isDraft": draft, "headRefOid": head,
-        "headRefName": f"wt/{number}", "mergeStateStatus": merge_state,
+        # The fixtures are repair-lane heads because that is the only lane this
+        # lander is allowed to merge; a `feat/*` head is the design lane's.
+        "headRefName": f"lane/repair-{number}", "mergeStateStatus": merge_state,
         "mergeable": mergeable, "statusCheckRollup": rollup,
     }
 
@@ -463,6 +476,31 @@ def _pulls(*numbers: int) -> list[dict]:
 
 def self_test() -> int:
     failures = 0
+    # The lane fence, both sides. A `feat/*` head is not this lane's to merge,
+    # and the check has to be able to fail: with REPAIR_PREFIX emptied every
+    # branch matches it, so the fixture below would pass while the fence was
+    # gone. This case is the one that goes red when the prefix stops meaning
+    # anything.
+    # A complete, mergeable view: if the fence were gone this head WOULD merge,
+    # so the assertion fails saying "merge", not "unknown state". A canary whose
+    # failure names the wrong cause sends the next reader down the wrong path.
+    fenced = decide({"headRefName": "feat/design-v2", "state": "OPEN", "isDraft": False,
+                     "mergeStateStatus": "CLEAN",
+                     "statusCheckRollup": [{"__typename": "CheckRun", "name": "pipeline",
+                                            "status": "COMPLETED", "conclusion": "SUCCESS",
+                                            "startedAt": "2026-01-01T00:00:00Z"}]})
+    if not (fenced.action == "skip" and "lane/repair-" in fenced.detail):
+        print("SELFTEST FAIL - a feat head is skipped by the repair lane, by name",
+              f"(got {fenced.action}: {fenced.detail!r})")
+        failures += 1
+    allowed = decide({"headRefName": "lane/repair-x",
+                      "statusCheckRollup": [{"__typename": "CheckRun", "name": "pipeline",
+                                             "status": "COMPLETED", "conclusion": "SUCCESS",
+                                             "startedAt": "2026-01-01T00:00:00Z"}],
+                      "mergeStateStatus": "CLEAN", "state": "OPEN", "isDraft": False})
+    if allowed.action != "merge":
+        print(f"SELFTEST FAIL - a clean repair head still merges (got {allowed.action})")
+        failures += 1
     import contextlib
     import io
     import tempfile

@@ -64,6 +64,9 @@ PINNED = (
     "testing/pr_preflight.py",
     "testing/process_watchdog.py",
     "testing/land.py",
+    "testing/triage.py",    # the promotion filter is part of the trust root: a
+                            # lane that can weaken its own filter is a lane
+                            # nobody is actually constraining
     "testing/trust_root.py",
     ".github/workflows/ci.yml",
 )
