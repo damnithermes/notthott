@@ -53,6 +53,7 @@ Capabilities:
 - where this NPC stands, on the map
 - quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain
 - quest objectives with their sources — where each item an objective asks for drops, who sells it, or what makes it
+- a drop heatmap — where things drop, by zone, drawn on our own map
 
 ## Theme: know-what-to-do-next — Know what to do next
 
@@ -95,6 +96,7 @@ Capabilities:
 - flip scan
 - vendor watch
 - repair cost on an item (what a vendor charges to repair it)
+- price and supply on an item — what it has sold for and how much is listed, over the window actually captured and no further
 
 ## Theme: know-what-is-true — Know what is true
 
@@ -112,6 +114,7 @@ Capabilities:
 - what this site cannot answer, and why
 - who runs this, and why
 - who made this possible, and how does something get on that list
+- a stats dashboard over the read model — quality mix, item distribution, class and profession coverage, each number linked to the page that proves it
 
 ## Not doing
 

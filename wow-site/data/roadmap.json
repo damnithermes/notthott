@@ -1,10 +1,10 @@
 {
   "board": {
     "board": "notthott",
-    "fingerprint": "33e23df54f4fd47068aad5c6637c97afa51890e92214b80c0b3b9fc9f9ee9a22"
+    "fingerprint": "d3cf33a9b616050f86fac5d71f116d13db6717065209af956945563aa628822b"
   },
-  "doc_sha256": "cf0e3fc7ded88b7fc4070349111afe69ecbbf381bbd9005b7493229f1aace86c",
-  "generated_at": "2026-12-05T19:47:51-05:00",
+  "doc_sha256": "83945dd122e90fc68b109abf338a20116f17d30f68c511f13d8161be99897f56",
+  "generated_at": "2026-12-05T22:35:34-05:00",
   "items": [
     {
       "capability": "what changed between two client builds, and when",
@@ -81,6 +81,13 @@
       "card": null,
       "route": "—",
       "state": "shipped",
+      "theme": "know-where-you-are"
+    },
+    {
+      "capability": "a drop heatmap — where things drop, by zone, drawn on our own map",
+      "card": "t_9672a1db",
+      "route": null,
+      "state": "considering",
       "theme": "know-where-you-are"
     },
     {
@@ -183,6 +190,13 @@
       "theme": "know-what-it-is-worth"
     },
     {
+      "capability": "price and supply on an item — what it has sold for and how much is listed, over the window actually captured and no further",
+      "card": "t_17e3c92d",
+      "route": null,
+      "state": "considering",
+      "theme": "know-what-it-is-worth"
+    },
+    {
       "capability": "ask a question in plain words",
       "card": null,
       "route": "/ask?q={q}",
@@ -223,8 +237,15 @@
       "route": "/thanks",
       "state": "shipped",
       "theme": "know-what-is-true"
+    },
+    {
+      "capability": "a stats dashboard over the read model — quality mix, item distribution, class and profession coverage, each number linked to the page that proves it",
+      "card": "t_a323f301",
+      "route": null,
+      "state": "considering",
+      "theme": "know-what-is-true"
     }
   ],
   "schema": "notthott-roadmap/1",
-  "source_sha": "b8791857d3776e69ace2cb5c59ad92441b82cc89"
+  "source_sha": "94ef4a33a28d0519ac0677f90baf92749ff644a0"
 }
