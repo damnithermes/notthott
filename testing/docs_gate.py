@@ -79,6 +79,11 @@ RULE_DOCS = DOCS + (".hermes.md", "wow-site/AGENTS.md", "RUNNING.md",
                         # a rule nobody re-reads.
                         "docs/qa/torture/LEDGER.md",
                         "docs/qa/torture/IDENTITY.md",
+                        # The PR triage rules name their own scripts and the
+                        # fixture their canaries live in; a rename turns
+                        # path-missing here instead of rotting a rule nobody
+                        # re-reads.
+                        "docs/qa/PR-TRIAGE.md",
                         # The comment era rule names the code and the two
                         # template files, so a move has to be caught here.
                         "docs/comment-timeline.md")
