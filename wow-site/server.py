@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import contextvars
 import http.cookies
 import json
@@ -15,7 +16,9 @@ import re
 import sqlite3
 import subprocess
 import sys
+import time
 from contextlib import closing
+from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -1879,6 +1882,64 @@ def respond(path, query, read_db, kb_db, character_dir=None, *, method="GET",
         return unavailable_response("database")
 
 
+# --------------------------------------------------------------- access log
+# One JSON line per request, so a gate reads usage instead of parsing a journal.
+# The owner is the only visitor on :8080, which makes his usage the highest-signal
+# corpus the loop has: a route he reached, the status he got, and how long it took
+# are each something a rule can be written against. Fields are limited to what a
+# named gate consumes (docs/qa/TELEMETRY.md), and the served sha rides on every
+# line so a finding can say which build he was looking at.
+ACCESS_LOG = Path(os.environ.get("NOTTHOTT_ACCESS_LOG",
+                                 str(Path.home() / ".hermes" / "state" /
+                                     "notthott" / "access.jsonl")))
+ACCESS_LOG_BYTES = 5_000_000
+
+
+def served_sha(root=None):
+    """The commit this process was extracted from, or "" when it cannot be read."""
+    try:
+        base = Path(root or os.environ.get("NOTTHOTT_HOME") or ".")
+        return (base / ".served-commit").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def query_digest(route):
+    """The question asked, hashed: enough to group repeats, never the raw text."""
+    if "?" not in route:
+        return ""
+    return hashlib.sha256(route.split("?", 1)[1].encode("utf-8")).hexdigest()[:16]
+
+
+def access_line(method, route, status, seconds, size, served, address):
+    """The one shape. `served` is what ran, never what was asked for."""
+    return json.dumps({
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "method": method,
+        "route": route.split("?")[0],
+        "query": query_digest(route),
+        "status": int(status) if str(status).isdigit() else status,
+        "ms": round(seconds * 1000),
+        "bytes": size if isinstance(size, int) else 0,
+        "served": served,
+        "who": address,
+    }, sort_keys=True)
+
+
+def write_access(line, path=None, cap=ACCESS_LOG_BYTES):
+    """Append one line, rotating once past the cap. A log that cannot grow forever
+    is the only kind a gate can reason about."""
+    target = Path(path or ACCESS_LOG)
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.is_file() and target.stat().st_size > cap:
+            target.replace(target.with_suffix(".1.jsonl"))
+        with target.open("a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+    except OSError:
+        pass
+
+
 class NotthottServer(ThreadingHTTPServer):
     """A ThreadingHTTPServer that carries the two database paths."""
 
@@ -1931,6 +1992,27 @@ class Handler(BaseHTTPRequestHandler):
             return peer
         forwarded = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
         return forwarded or peer
+
+    def log_request(self, code="-", size="-"):
+        """One line per request for the gates; the journal keeps the prose.
+
+        Logging never breaks a request: every failure here is swallowed, because
+        a site that refuses to serve because it could not write a log line has
+        made the log more important than the answer.
+        """
+        # The prose line stays: the journal is what a human reads, and the
+        # learning gate reads the site's stderr to know when it is up.
+        try:
+            super().log_request(code, size)
+        except Exception:
+            pass
+        try:
+            started = getattr(self, "_started_at", None)
+            write_access(access_line(self.command or "GET", self.path or "/", code,
+                                     (time.time() - started) if started else 0.0,
+                                     size, served_sha(), self.visitor_address()))
+        except Exception:
+            pass
 
     def log_message(self, format, *args):
         if not self._config().quiet:
