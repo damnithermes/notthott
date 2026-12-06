@@ -422,6 +422,9 @@ section.credits h2 {
   color: var(--muted);
   white-space: nowrap;
 }
+/* The id is data in the row, not a destination the visitor has read: `a:visited`
+   would otherwise repaint it purple once the row was opened. */
+.timeline__row-id:visited { color: var(--muted); }
 
 .timeline__row--added .timeline__row-change {
   color: var(--good);
