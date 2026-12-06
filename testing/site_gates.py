@@ -18,6 +18,10 @@ What this refuses:
                      `/search` when nothing matches
   search-nameless    a NULL-named row never reaches a page
   item-golden        /item/868 is byte-identical to the frozen page
+  item-render        the cached model is drawn with its size reserved, its alt
+                     naming the item and its build credited, the route serves
+                     those bytes, and a cache with no row (or a row whose file
+                     is gone) draws the named absence instead of a broken image
   comments-determinism the Archive is seeded, not sampled: the same page twice
                      is identical bytes, 3-6 comments, the fiction label is in
                      the HTML with no script, a comment cites the page's own
@@ -444,6 +448,12 @@ CLIENT_ICONS = ROOT / "wow-sync" / "router" / "scripts" / "client_icons.py"
 CLIENT_ITEMS = ROOT / "wow-sync" / "router" / "scripts" / "client_items.py"
 CLIENT_TABLES_REL = Path("wow-sync/databases/polestar/data/sources/client-tables")
 GOLDEN_ITEM = 868
+# The display id the client fixture resolves item 868 to, and a real 1×1
+# lossless WebP: `item-render` builds its cache from these, so the warm branch
+# is tested without a client byte entering the tree.
+MODEL_RENDER_DISPLAY = "19713"
+ONE_PIXEL_WEBP = bytes.fromhex(
+    "524946461a000000574542505650384c0e0000002f00000000071011fd0f4444ff03")
 GOLDEN_LEVELING = "leveling-48-alliance.html"
 ORDERING_ITEM = 4242
 # The item whose only sources are quest-only drops: the shape the KB's upstream
@@ -916,6 +926,100 @@ def case_item_golden(ctx):
               artifact)
     if content_type != "text/html; charset=utf-8":
         _fail("item-golden", "text/html; charset=utf-8", content_type)
+
+
+def _model_cache(root, display_id, *, write_file=True, write_row=True):
+    """A cache shaped like `lab/models/backfill.py` leaves one.
+
+    The row carries the provenance fields the page reads; the image is a real
+    1×1 lossless WebP, so the route below serves bytes a browser could decode
+    without any client art entering the tree.
+    """
+    cache = Path(root) / "render"
+    cache.mkdir(parents=True, exist_ok=True)
+    renders = {}
+    if write_row:
+        renders[str(display_id)] = {
+            "display_id": int(display_id), "kind": "item", "origin": "client",
+            "build": CLIENT_FIXTURE_BUILD, "m2_fdid": 16419, "m2_sha256": "0" * 64,
+            "skin_fdid": 16420, "texture_fdids": [1], "renderer": {"name": "fixture",
+                                                                   "version": "1"},
+            "render_px": 512, "out_px": 256, "bytes": len(ONE_PIXEL_WEBP),
+            "sha256": hashlib.sha256(ONE_PIXEL_WEBP).hexdigest(),
+            "file": f"{display_id}.webp",
+        }
+        if write_file:
+            (cache / f"{display_id}.webp").write_bytes(ONE_PIXEL_WEBP)
+    (cache / "manifest.json").write_text(json.dumps({
+        "build": CLIENT_FIXTURE_BUILD, "kind": "item", "renders": renders,
+        "absences": {}}), encoding="utf-8")
+    return cache
+
+
+def case_item_render(ctx):
+    """The item page draws the cached model, or names why it cannot.
+
+    Three branches, one rule: an image the manifest names is drawn with its
+    intrinsic size reserved and an alt that names the item; a manifest with no
+    row, and a row whose file is gone, both draw the absence sentence naming the
+    display id — never a broken image and never a silhouette.
+    """
+    display_id = MODEL_RENDER_DISPLAY
+    with tempfile.TemporaryDirectory(prefix="item-render-") as tmp:
+        cache = _model_cache(tmp, display_id)
+        with _env(NOTTHOTT_MODEL_RENDERS=str(cache)):
+            status, _, body, _ = ctx.server.respond(
+                f"/item/{GOLDEN_ITEM}", {}, ctx.read_db, ctx.read_db)
+            if status != 200:
+                _fail("item-render", "200 with a warm render cache", str(status))
+            text = body.decode("utf-8")
+            figure = re.search(r'<figure class="model-render">(.*?)</figure>', text, re.S)
+            if not figure:
+                _fail("item-render", "a figure beside the fact table", text[:600])
+            inner = figure.group(1)
+            if f'src="/render/{display_id}.webp"' not in inner:
+                _fail("item-render", f"src=/render/{display_id}.webp", inner[:400])
+            if 'width="256"' not in inner or 'height="256"' not in inner:
+                _fail("item-render",
+                      "width and height so the layout does not shift", inner[:400])
+            if 'loading="lazy"' not in inner:
+                _fail("item-render", 'loading="lazy"', inner[:400])
+            if 'alt="Ardent Custodian' not in inner:
+                _fail("item-render", "an alt naming the item", inner[:400])
+            if CLIENT_FIXTURE_BUILD not in inner:
+                _fail("item-render", "a caption naming the build drawn from",
+                      inner[:400])
+            status, kind, image, _ = ctx.server.respond(
+                f"/render/{display_id}.webp", {}, ctx.read_db, ctx.read_db)
+            if status != 200 or kind != "image/webp" or image != ONE_PIXEL_WEBP:
+                _fail("item-render", "the render route serves the cached bytes",
+                      f"{status} {kind} {len(image)}")
+            # A row whose file did not survive the copy is an absence, not a
+            # broken <img>: the page asks the cache before it points at it.
+            (cache / f"{display_id}.webp").unlink()
+            status, _, body, _ = ctx.server.respond(
+                f"/item/{GOLDEN_ITEM}", {}, ctx.read_db, ctx.read_db)
+            text = body.decode("utf-8")
+            if 'class="model-render"' in text:
+                _fail("item-render",
+                      "no <img> for a manifest row whose bytes are missing",
+                      text[:600])
+            if display_id not in text:
+                _fail("item-render",
+                      "the absence sentence names the display id", text[:600])
+        # Cold: no manifest at all. The page still answers, and it says which
+        # half of the answer is missing.
+        with _env(NOTTHOTT_MODEL_RENDERS=str(Path(tmp) / "absent")):
+            status, _, body, _ = ctx.server.respond(
+                f"/item/{GOLDEN_ITEM}", {}, ctx.read_db, ctx.read_db)
+            if status != 200:
+                _fail("item-render", "200 with no render cache", str(status))
+            text = body.decode("utf-8")
+            if 'class="model-render"' in text:
+                _fail("item-render", "no figure without a cache", text[:600])
+            if "no model render was backfilled" not in text:
+                _fail("item-render",
+                      "the named absence for a cache that holds no row", text[:600])
 
 
 def _comments_section(text, case):
@@ -10146,6 +10250,7 @@ CASES = (
     ("search-golden", case_search_golden),
     ("search-suggest", case_search_suggest),
     ("item-golden", case_item_golden),
+    ("item-render", case_item_render),
     ("comments-determinism", case_comments_determinism),
     ("comments-isolation", case_comments_isolation),
     ("commenter-provenance", case_commenter_provenance),
@@ -11802,26 +11907,34 @@ def _with_fixture_home(run, *args):
     PNGs in the default avatar cache (or in whatever NOTTHOTT_AVATARS names),
     and the frozen /item/<golden> page carries the class-coloured disc, not an
     <img>. `comments-isolation` still swaps in its own cache for the warm
-    branch, then restores this empty one.
+    branch, then restores this empty one. The model renders are pinned the same
+    way and for the same reason — a host whose backfill has run holds WebPs in
+    `wow-site/static/render/`, and the golden page must be the same page on that
+    host and on a runner with an empty tree.
     """
     pinned_home = os.environ.get("NOTTHOTT_HOME")
     pinned_avatars = os.environ.get("NOTTHOTT_AVATARS")
+    pinned_renders = os.environ.get("NOTTHOTT_MODEL_RENDERS")
     root = tempfile.mkdtemp(prefix="chat-gates-home-")
     cold = tempfile.mkdtemp(prefix="chat-gates-cold-avatars-")
+    cold_renders = tempfile.mkdtemp(prefix="chat-gates-cold-renders-")
     client_fixture = getattr(args[0], "client_fixture", None) if args else None
     os.environ["NOTTHOTT_HOME"] = str(_fixture_home(Path(root), client_fixture))
     os.environ["NOTTHOTT_AVATARS"] = cold
+    os.environ["NOTTHOTT_MODEL_RENDERS"] = cold_renders
     try:
         return run(*args)
     finally:
         for key, pinned in (("NOTTHOTT_HOME", pinned_home),
-                            ("NOTTHOTT_AVATARS", pinned_avatars)):
+                            ("NOTTHOTT_AVATARS", pinned_avatars),
+                            ("NOTTHOTT_MODEL_RENDERS", pinned_renders)):
             if pinned is None:
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = pinned
         shutil.rmtree(root, ignore_errors=True)
         shutil.rmtree(cold, ignore_errors=True)
+        shutil.rmtree(cold_renders, ignore_errors=True)
 
 
 def _gate_run(ctx, args):

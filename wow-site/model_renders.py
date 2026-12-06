@@ -146,6 +146,17 @@ def answer(display_id, models_status="resolved"):
             "not_computed", "wow-site/static/render/manifest.json",
             text=(f"no model render was backfilled for display {ident}: the "
                   f"cache holds no row for it"))}
+    name = str(found.get("file") or "")
+    path = cache_dir() / name
+    # A row whose bytes are gone is not a render: pointing the page at it draws
+    # a broken image, which reads worse than the sentence that names the hole.
+    # One stat per page view; the route re-checks before it serves anything.
+    if not name.endswith(".webp") or "/" in name or not path.is_file():
+        return {"status": "absent", **absence.missing(
+            "not_computed", str(path),
+            text=(f"the render cache names a render for display {ident} but "
+                  f"{name or 'its file'} is not on disk, so there are no bytes "
+                  f"to draw"))}
     side = int(found.get("out_px") or 256)
     return {
         "status": "rendered",

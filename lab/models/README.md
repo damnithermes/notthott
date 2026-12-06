@@ -4,8 +4,9 @@ Short answer: yes, from the client install this host already has, using the
 rasteriser the avatar pipeline already ships. Two subjects, rendered twice each,
 byte-identical, 1.8 s for the pair.
 
-This is a spike. It renders two things, measures what that cost, and stops. It
-does not build a pipeline, and it does not ship anything.
+This started as a spike. It renders two things, measures what that cost, and
+stops. `lab/models/backfill.py` is the batch that grew out of it: every item
+display id the client can draw, once, with provenance on every row.
 
 ```
 python3 lab/models/spike.py        # exit 0: every subject rendered twice to the same bytes
@@ -29,6 +30,42 @@ the candle on the head is a kobold's.
 
 The two renders side by side are what the acceptance criteria ask for: an item
 page's subject (the repo's own example page) and a common creature.
+
+## Sources
+
+Every id in a render row comes from this chain, in the order a display id travels
+it. `wow-sync/router/recipes/model-geometry.md` § *A non-character model: which
+file, which skin, which texture* is the authority for the layout, the byte
+offsets and the wowdev citations; this table names the hop and the column, and
+nothing here restates the format.
+
+| hop | table.column | carries |
+|---|---|---|
+| item → display | `items.id` → `models.item_id`, `models.display_id` (`client_items.sqlite3`) | the item's display id |
+| display → entry | `ItemDisplayInfo.ID` | the appearance row |
+| display → model resource | `ItemDisplayInfo.ModelResourcesID_0` | the M2 resource, or `0` for armour (a texture swap on the body) |
+| resource → file | `ModelFileData.ModelResourcesID` → `ModelFileData.FileDataID` | the `.m2` file data id, as a candidate set |
+| display → texture | `ItemDisplayInfo.ModelMaterialResourcesID_0` → `TextureFileData.MaterialResourcesID` → `TextureFileData.FileDataID` | the BLP that fills the empty TXID slot |
+| creature display → model | `CreatureDisplayInfo.ID` → `CreatureDisplayInfo.ModelID` → `CreatureModelData.ID` → `CreatureModelData.FileDataID` | the creature `.m2` |
+| creature display → texture | `CreatureDisplayInfo.TextureVariationFileDataID_0` | the creature's TXID-0 texture |
+
+`backfill.py --check-sources` holds this section to the code in both directions.
+A column in `COLUMNS` that the recipe does not name is `sources-undocumented`; a
+slot column in the source (`ModelMaterialResourcesID_1`) that `COLUMNS` does not
+declare is `sources-unlisted`. Adding a hop is a recipe change first.
+
+The chunk names `SFID` and `TXID` are wowdev's, not ours: the recipe's § *The two
+M2 chunks that name other files* gives their byte layout, the reason the scan
+starts from the file's last occurrence (a forward search finds a filename string
+in the MD21 block first), and the rule that a missing `SFID` is a named gap
+rather than a guessed `${basename}0.skin`. A worker changing `sfid_and_txids()`
+edits that section.
+
+Only `client_items.sqlite3` ships with the export: it carries the `items`,
+`models` and `icon` joins and the build stamp. `ItemDisplayInfo`,
+`ModelFileData`, `TextureFileData`, `CreatureDisplayInfo` and
+`CreatureModelData` come from `forge gamedata export --table <name>` into
+`lab/models/cache/tables/`, which is gitignored like every other client byte.
 
 ## Determinism
 
