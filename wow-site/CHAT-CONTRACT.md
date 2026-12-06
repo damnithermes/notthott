@@ -170,7 +170,7 @@ shipped ones; it does not claim to be complete.
 | `GET /` | 200 | `search-results` with no term |
 | `GET /search?q=TERM` | 200 / 400 | `search-results`; a term under 3 chars is a notice, not an error, and an unknown `?kind=` is a 400 naming every kind the site searches |
 | `GET /suggest?q=TERM` | 200 / 503 | JSON `{term, rows}` for the search box: at most 8 rows, one per kind, each `kind`/`label`/`id`/`name`/`href`, ranked exact name then prefix then contains and tied by the kind order in `SEARCH_KIND_LABELS`. Rows come from the same read-model document `/search` renders, so a suggestion is always a page the site answers. A missing read model is a 503 with `refused` and no rows |
-| `GET /ask?q=LINE` | the matched route's status, or 200 | a matched line is re-routed through its row's own route, so `/ask?q=what next at 43` is `/plan/leveling?level=43` under that route's schema id — the same blocks, byte for byte once the `answer` status region the ask door wraps them in is removed (80 bytes: one `<div role="status" aria-live="polite" aria-atomic="true">` around the answer, so a screen reader hears it). `ask-menu` with 200 when the line matches nothing, fits two intents, or omits a slot the matched route takes |
+| `GET /ask?q=LINE` | the matched route's status, or 200 | a matched line is re-routed through its row's own route, so `/ask?q=what next at 43` is `/plan/leveling?level=43` under that route's schema id — the same blocks, byte for byte once the `answer` status region the ask door wraps them in is removed (one `<div class="answer" role="status" data-reason="…">` around the answer, so a screen reader hears it and a probe can name the outcome; the code is below). `ask-menu` with 200 when the line matches nothing, fits two intents, or omits a slot the matched route takes |
 | `GET /item/<id>` | 200 / 404 | `item-page` — the knowledge base's card and sources, then what the game client itself answers (quality, item level, vendor prices, icon file id, build named) or its named absence — or `not-found`. The card draws the client's icon from `Item.csv` even when the client's text table has no row for the id; an id the client records no icon for draws the named placeholder |
 | `GET /item/<id>/tooltip` | 200 / 404 | `item-tooltip` fragment, or a notice fragment. It is drawn from the knowledge base's document, so it carries no icon |
 | `GET /icon/<fdid>.png` | 200 / 404 | the client's icon for one file data id, from the extraction cache: `image/png` with `X-Icon-Status: served`, or a named placeholder tile (`image/svg+xml`, `no-store`, `X-Icon-Status: missing`) when this host has not extracted it. One id per request: `/icon/` and anything that is not one id is a 404, and there is no listing, archive or bulk form |
@@ -198,6 +198,37 @@ shipped ones; it does not claim to be complete.
 | `POST` anywhere else | 405 | a plain text refusal, connection closed |
 | anything else | 404 | `not-found` |
 | database missing or unreadable | 503 | `unavailable` — a refusal page, never a traceback |
+
+### The answer region's outcome code
+
+`/ask` wraps whatever it hands back in one status region, and that region
+carries the door's outcome as a machine code. The code rides *beside* the
+sentence and never replaces it: a copy edit stays a copy edit, and a probe can
+name the outcome without reading the words. `data-reason` is one of the closed
+set in `wow-site/absence.py` (`ASK_REASONS`); `data-slot` names the facet where
+the route has one.
+
+| outcome | the page | `data-reason` | `data-slot` |
+|---|---|---|---|
+| answered by a route | that route's own page | `slot-missing` | the route's fields it filled from its own defaults, where it has any: `character,faction` on `/plan/leveling` |
+| matched, a required field missing | `ask-menu` | `slot-missing` | the missing field(s), in route order (`level`; `character,professions,race,realm`) |
+| nothing matched, or more than one fit | `ask-menu` | `unreadable` | — |
+| handed to the search page | `search-results` | `no-route` | — |
+
+`slot-missing` is one word for one fact: a slot of the matched intent was not in
+the line. On the menu page the route refuses it by name; on an answered page the
+route filled it from its own default, and that is worth naming — the operator's
+default is not the visitor's character. A route with no such field draws the
+code with no `data-slot`.
+
+These codes are a second closed set, not phrases: nothing prints them. An
+unknown code raises (`absence.ask_reason`), so a typo is a build failure rather
+than an attribute no tool can read. A page that did not come through `/ask`
+carries no region and no code — the attribute is the door's outcome, not the
+answer's. `testing/site_gates.py` (`ask-reason`) walks all three surfaces, holds
+every code to the module's set, and requires the answered page's words to be
+exactly what its own route says; the gate's `--self-test` drops the refusal's
+code and requires the case red.
 
 ### `/plan`: who supplies what, and what a refusal is
 

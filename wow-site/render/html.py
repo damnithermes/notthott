@@ -1011,14 +1011,38 @@ def _render_block(block):
     return "\n".join(out)
 
 
-def render(blocks, fragment=False, announce=False):
+def _answer_attrs(announce):
+    """The `data-reason`/`data-slot` pair an answer region states.
+
+    `announce` is the ask door's own outcome — the code and facet
+    `view.answer_reason` chose. The code is held to `absence.ASK_REASONS`, so an
+    outcome nobody registered raises here instead of shipping as an attribute
+    no tool can read. A non-mapping (the pre-code `True`) or an empty reason
+    draws the region with no attributes: the region is the door's, the code is
+    the door's outcome, and a page that did not come through the door states
+    neither.
+    """
+    if not isinstance(announce, dict):
+        return ""
+    reason = announce.get("reason")
+    if not reason:
+        return ""
+    attrs = ' data-reason="' + _esc(absence.ask_reason(reason)) + '"'
+    slot = announce.get("slot")
+    if slot:
+        attrs += ' data-slot="' + _esc(slot) + '"'
+    return attrs
+
+
+def render(blocks, fragment=False, announce: bool | dict | None = False):
     """Render blocks; a fragment is returned without the page shell.
 
     `announce` wraps the answer in a status region: `/ask` is a page a visitor
     typed a question into, so the answer it came back with is what a screen
     reader should hear next. The heading stays outside the region, because the
-    page is named by its heading and the region is the answer. A fragment is
-    never announced — it has no page to sit in.
+    page is named by its heading and the region is the answer. The mapping's
+    `reason`/`slot` ride on the region as `data-reason`/`data-slot`; a fragment
+    is never announced — it has no page to sit in.
     """
     if fragment:
         if announce:
@@ -1041,8 +1065,8 @@ def render(blocks, fragment=False, announce=False):
         rest = rest[:-1]
     body = "\n".join(_render_block(block) for block in rest)
     if announce:
-        body = ('<div class="answer" role="status" aria-live="polite" '
-                'aria-atomic="true">\n' + body + "\n</div>")
+        body = ('<div class="answer" role="status"' + _answer_attrs(announce)
+                + ' aria-live="polite" aria-atomic="true">\n' + body + "\n</div>")
     if aside:
         body += "\n" + aside
     title = _esc(page.get("title") or "Notthott")
