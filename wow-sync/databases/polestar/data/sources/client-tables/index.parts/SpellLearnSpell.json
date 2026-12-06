@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "LearnSpellID",
+    "OverridesSpellID"
+  ],
+  "filedata_id": 1001907,
+  "rows": 60
+}

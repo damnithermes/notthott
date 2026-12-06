@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "RowIndex",
+    "ColIndex",
+    "LayerIndex",
+    "FileDataID",
+    "WorldMapOverlayID"
+  ],
+  "filedata_id": 1957212,
+  "rows": 1739
+}

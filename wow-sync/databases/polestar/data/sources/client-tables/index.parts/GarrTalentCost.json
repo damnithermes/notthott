@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "MoneyQuantity",
+    "ID",
+    "GarrTalentTreeID",
+    "GarrTalentID",
+    "RankIndex",
+    "GarrTalentRankID",
+    "CostType",
+    "CurrencyTypesID",
+    "CurrencyQuantity"
+  ],
+  "filedata_id": 3514438,
+  "rows": 0
+}

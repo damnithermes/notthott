@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "TimeEventID",
+    "Field_12_0_0_63534_002",
+    "Field_12_0_0_63534_003",
+    "HouseXPCap",
+    "NextCycleID"
+  ],
+  "filedata_id": 6880277,
+  "rows": 1
+}

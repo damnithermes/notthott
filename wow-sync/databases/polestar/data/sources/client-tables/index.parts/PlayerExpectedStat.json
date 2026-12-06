@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "Level",
+    "ClassID",
+    "ContentSetID",
+    "BaseMana",
+    "HPPerStamina",
+    "Field_1_60_1_69876_006",
+    "CritPerAgility",
+    "SpellCritPerIntellect"
+  ],
+  "filedata_id": 7667204,
+  "rows": 1107
+}

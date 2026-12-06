@@ -1,0 +1,18 @@
+{
+  "columns": [
+    "TitleText_lang",
+    "ExtraButtonText_lang",
+    "ID",
+    "UiWidgetSetID",
+    "VictoryUiModelSceneID",
+    "DefeatUiModelSceneID",
+    "VictorySoundKitID",
+    "DefeatSoundKitID",
+    "SpellID",
+    "UiTextureKitID",
+    "Flags",
+    "MapID"
+  ],
+  "filedata_id": 1993323,
+  "rows": 0
+}

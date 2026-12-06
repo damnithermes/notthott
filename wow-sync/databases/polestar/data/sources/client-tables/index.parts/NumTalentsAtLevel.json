@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "NumTalents",
+    "NumTalentsDeathKnight",
+    "NumTalentsDemonHunter",
+    "NumberOfTalents"
+  ],
+  "filedata_id": 1953326,
+  "rows": 80
+}

@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "GeoBox_0",
+    "GeoBox_1",
+    "GeoBox_2",
+    "GeoBox_3",
+    "GeoBox_4",
+    "GeoBox_5",
+    "FileDataID",
+    "Flags",
+    "LodCount",
+    "ModelResourcesID"
+  ],
+  "filedata_id": 1337833,
+  "rows": 121133
+}

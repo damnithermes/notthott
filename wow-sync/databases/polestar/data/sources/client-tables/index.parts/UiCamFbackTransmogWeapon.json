@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "ItemClass",
+    "ItemSubclass",
+    "InventoryType",
+    "UiCameraID"
+  ],
+  "filedata_id": 1261407,
+  "rows": 19
+}

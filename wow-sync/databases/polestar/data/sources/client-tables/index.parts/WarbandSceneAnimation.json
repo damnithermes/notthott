@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "SpellVisualKitID",
+    "Event",
+    "AnimKitID",
+    "Field_11_0_0_54210_003",
+    "TimeIsh",
+    "Field_11_0_0_54935_005",
+    "Field_11_0_0_55000_006",
+    "Field_11_1_0_58221_008",
+    "Field_11_0_0_54210_005_0",
+    "Field_11_0_0_54210_005_1"
+  ],
+  "filedata_id": 5754555,
+  "rows": 1
+}

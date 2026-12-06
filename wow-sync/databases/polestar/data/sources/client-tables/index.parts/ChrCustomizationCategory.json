@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "CategoryName_lang",
+    "CustomizeIcon",
+    "CustomizeIconSelected",
+    "OrderIndex",
+    "CameraZoomLevel",
+    "Flags",
+    "SpellShapeshiftFormID",
+    "CameraDistanceOffset"
+  ],
+  "filedata_id": 3526439,
+  "rows": 62
+}

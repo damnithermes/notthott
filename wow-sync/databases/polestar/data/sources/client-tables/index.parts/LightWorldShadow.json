@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "WorldShadowID",
+    "LightDataID",
+    "LightParamID"
+  ],
+  "filedata_id": 4680119,
+  "rows": 7
+}

@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "ModelFileDataID",
+    "Flags",
+    "LifeTime",
+    "EmissionRate",
+    "Spacing",
+    "ModelScale"
+  ],
+  "filedata_id": 897951,
+  "rows": 21
+}

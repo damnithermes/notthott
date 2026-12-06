@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Duration",
+    "DurationPerLevel",
+    "MaxDuration",
+    "DurationPerResource"
+  ],
+  "filedata_id": 1137828,
+  "rows": 135
+}

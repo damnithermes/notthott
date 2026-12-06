@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "GarrFollowerTypeID",
+    "FollowerLevel",
+    "XpToNextLevel",
+    "ShipmentXP"
+  ],
+  "filedata_id": 970979,
+  "rows": 0
+}

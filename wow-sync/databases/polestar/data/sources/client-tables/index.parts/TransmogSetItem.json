@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "TransmogSetID",
+    "ItemModifiedAppearanceID",
+    "Flags"
+  ],
+  "filedata_id": 1376212,
+  "rows": 63
+}

@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "BroadcastTextID",
+    "Field_10_2_0_51239_001",
+    "SpellVisualKitID",
+    "AdditionalDuration",
+    "NextConversationLineID",
+    "AnimKitID",
+    "SpeechType",
+    "StartAnimation",
+    "EndAnimation"
+  ],
+  "filedata_id": 1260801,
+  "rows": 638
+}

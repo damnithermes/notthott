@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "MountTypeID",
+    "MountCapabilityID",
+    "OrderIndex"
+  ],
+  "filedata_id": 1114715,
+  "rows": 31
+}

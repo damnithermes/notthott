@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "CurveID",
+    "Type",
+    "Subtype"
+  ],
+  "filedata_id": 3752002,
+  "rows": 46
+}

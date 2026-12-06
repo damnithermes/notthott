@@ -1,0 +1,18 @@
+{
+  "columns": [
+    "ID",
+    "RaceID",
+    "SexID",
+    "VariationID",
+    "GeosetID",
+    "Showscalp",
+    "VariationType",
+    "GeosetType",
+    "ColorIndex",
+    "CustomGeoFileDataID",
+    "HdCustomGeoFileDataID",
+    "Field_8_3_0_32044_010"
+  ],
+  "filedata_id": 1256914,
+  "rows": 389
+}

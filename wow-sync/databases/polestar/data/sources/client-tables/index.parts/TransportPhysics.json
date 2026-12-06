@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "WaveAmp",
+    "WaveTimeScale",
+    "RollAmp",
+    "RollTimeScale",
+    "PitchAmp",
+    "PitchTimeScale",
+    "MaxBank",
+    "MaxBankTurnSpeed",
+    "SpeedDampThresh",
+    "SpeedDamp"
+  ],
+  "filedata_id": 1121973,
+  "rows": 0
+}

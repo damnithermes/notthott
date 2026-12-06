@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "ContentSetID",
+    "AttackingPetType",
+    "DefendingPetType",
+    "Modifier"
+  ],
+  "filedata_id": 7871289,
+  "rows": 100
+}

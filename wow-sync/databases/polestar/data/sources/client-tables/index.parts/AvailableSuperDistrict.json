@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "DisplayName_lang",
+    "Description_lang",
+    "OverrideBgAtlas",
+    "OverrideBgGlowAtlas",
+    "ID",
+    "SuperDistrictID",
+    "IconFileDataID",
+    "OrderIndex"
+  ],
+  "filedata_id": 8208798,
+  "rows": 6
+}

@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "RuleType",
+    "Flags",
+    "MapID",
+    "AreaTableID",
+    "AchievementID",
+    "AreaGroupID",
+    "ExpansionID",
+    "Field_11_0_5_56749_007",
+    "ContentRestrictionRuleSetID"
+  ],
+  "filedata_id": 4668112,
+  "rows": 0
+}

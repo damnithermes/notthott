@@ -1,0 +1,27 @@
+{
+  "columns": [
+    "FaceCustomizationOffset_0",
+    "FaceCustomizationOffset_1",
+    "FaceCustomizationOffset_2",
+    "CustomizeOffset_0",
+    "CustomizeOffset_1",
+    "CustomizeOffset_2",
+    "ID",
+    "Sex",
+    "DisplayID",
+    "CharComponentTextureLayoutID",
+    "Flags",
+    "SkeletonFileDataID",
+    "ModelFallbackChrModelID",
+    "TextureFallbackChrModelID",
+    "HelmVisFallbackChrModelID",
+    "CustomizeScale",
+    "CustomizeFacing",
+    "CameraDistanceOffset",
+    "BarberShopCameraOffsetScale",
+    "BarberShopCameraRotationFacing",
+    "BarberShopCameraRotationOffset"
+  ],
+  "filedata_id": 3384313,
+  "rows": 127
+}

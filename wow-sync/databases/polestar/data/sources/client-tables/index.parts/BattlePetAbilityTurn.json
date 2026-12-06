@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "BattlePetAbilityID",
+    "OrderIndex",
+    "TurnTypeEnum",
+    "EventTypeEnum",
+    "BattlePetVisualID"
+  ],
+  "filedata_id": 801577,
+  "rows": 0
+}

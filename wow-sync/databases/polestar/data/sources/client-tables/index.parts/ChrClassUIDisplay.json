@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ChrClassesID",
+    "AdvGuidePlayerConditionID",
+    "SplashPlayerConditionID"
+  ],
+  "filedata_id": 1316515,
+  "rows": 0
+}

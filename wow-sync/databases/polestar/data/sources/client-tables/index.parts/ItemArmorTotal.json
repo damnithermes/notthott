@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "ItemLevel",
+    "Cloth",
+    "Leather",
+    "Mail",
+    "Plate"
+  ],
+  "filedata_id": 1283022,
+  "rows": 100
+}

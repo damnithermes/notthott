@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "Requirement_lang",
+    "ID",
+    "TraitCurrencyID",
+    "Amount",
+    "QuestID",
+    "AchievementID",
+    "PlayerLevel",
+    "TraitNodeEntryID",
+    "SuperDistrictSetID",
+    "OrderIndex"
+  ],
+  "filedata_id": 4539393,
+  "rows": 187
+}

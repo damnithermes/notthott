@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "PowerID",
+    "PowerRank",
+    "ItemBonusListID",
+    "PlayerConditionID",
+    "ArtifactID"
+  ],
+  "filedata_id": 1094540,
+  "rows": 0
+}

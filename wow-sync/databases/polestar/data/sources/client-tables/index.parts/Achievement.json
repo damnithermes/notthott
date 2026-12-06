@@ -1,0 +1,25 @@
+{
+  "columns": [
+    "Description_lang",
+    "Title_lang",
+    "Reward_lang",
+    "ID",
+    "Instance_ID",
+    "Faction",
+    "Supercedes",
+    "Category",
+    "Minimum_criteria",
+    "Points",
+    "Flags",
+    "Ui_order",
+    "IconFileID",
+    "RewardItemID",
+    "Criteria_tree",
+    "Shares_criteria",
+    "CovenantID",
+    "HiddenBeforeDisplaySeason",
+    "LegacyAfterTimeEvent"
+  ],
+  "filedata_id": 1260179,
+  "rows": 438
+}

@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "GroupNum",
+    "BlockX",
+    "BlockY",
+    "FileDataID",
+    "WMOID"
+  ],
+  "filedata_id": 1323241,
+  "rows": 97172
+}

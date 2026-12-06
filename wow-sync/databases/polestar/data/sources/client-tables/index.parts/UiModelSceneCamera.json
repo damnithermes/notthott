@@ -1,0 +1,26 @@
+{
+  "columns": [
+    "ScriptTag",
+    "Target_0",
+    "Target_1",
+    "Target_2",
+    "ZoomedTargetOffset_0",
+    "ZoomedTargetOffset_1",
+    "ZoomedTargetOffset_2",
+    "ID",
+    "UiModelSceneID",
+    "Flags",
+    "CameraType",
+    "Yaw",
+    "Pitch",
+    "Roll",
+    "ZoomedYawOffset",
+    "ZoomedPitchOffset",
+    "ZoomedRollOffset",
+    "ZoomDistance",
+    "MinZoomDistance",
+    "MaxZoomDistance"
+  ],
+  "filedata_id": 1548213,
+  "rows": 305
+}

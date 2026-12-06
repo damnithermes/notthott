@@ -1,0 +1,21 @@
+{
+  "columns": [
+    "ID",
+    "OrderIndex",
+    "ManaCost",
+    "ManaCostPerLevel",
+    "ManaPerSecond",
+    "PowerDisplayID",
+    "AltPowerBarID",
+    "PowerCostPct",
+    "PowerCostMaxPct",
+    "OptionalCostPct",
+    "PowerPctPerSecond",
+    "PowerType",
+    "RequiredAuraSpellID",
+    "OptionalCost",
+    "SpellID"
+  ],
+  "filedata_id": 982806,
+  "rows": 3482
+}

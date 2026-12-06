@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Shortcut_lang",
+    "Flags",
+    "FactionGroup",
+    "Ruleset"
+  ],
+  "filedata_id": 1345278,
+  "rows": 20
+}

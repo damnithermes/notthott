@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "SkillLineID",
+    "MinSkill",
+    "Flags"
+  ],
+  "filedata_id": 4548446,
+  "rows": 16
+}

@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "TrophyTypeID",
+    "GameObjectDisplayInfoID",
+    "PlayerConditionID"
+  ],
+  "filedata_id": 975024,
+  "rows": 0
+}

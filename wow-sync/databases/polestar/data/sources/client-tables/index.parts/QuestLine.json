@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Description_lang",
+    "CompletionPlayerConditionID",
+    "Flags",
+    "QuestID",
+    "PlayerConditionID",
+    "Field_10_2_7_54171_005"
+  ],
+  "filedata_id": 973430,
+  "rows": 3
+}

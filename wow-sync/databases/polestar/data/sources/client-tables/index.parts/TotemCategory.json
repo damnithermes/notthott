@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "TotemCategoryType",
+    "TotemCategoryMask"
+  ],
+  "filedata_id": 1134586,
+  "rows": 28
+}

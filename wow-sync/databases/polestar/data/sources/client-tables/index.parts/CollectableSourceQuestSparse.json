@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "QuestID",
+    "QuestGiverCreatureID",
+    "QuestMapID",
+    "QuestPosition_0",
+    "QuestPosition_1",
+    "QuestPosition_2",
+    "CollectableSourceInfoID"
+  ],
+  "filedata_id": 5205600,
+  "rows": 0
+}

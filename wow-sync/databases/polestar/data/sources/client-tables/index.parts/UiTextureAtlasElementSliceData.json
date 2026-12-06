@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "UiTextureAtlasElementID",
+    "Left",
+    "Top",
+    "Right",
+    "Bottom",
+    "SliceMode"
+  ],
+  "filedata_id": 5319042,
+  "rows": 334
+}

@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "SizeClass",
+    "TerrainTypeSoundID",
+    "SoundEntryID",
+    "SoundEntryIDWater"
+  ],
+  "filedata_id": 1279415,
+  "rows": 45
+}

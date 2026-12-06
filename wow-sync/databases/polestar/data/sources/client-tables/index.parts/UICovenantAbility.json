@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "CovenantPreviewID",
+    "SpellID",
+    "AbilityType",
+    "SoulbindDisplayInfoID"
+  ],
+  "filedata_id": 3502042,
+  "rows": 0
+}

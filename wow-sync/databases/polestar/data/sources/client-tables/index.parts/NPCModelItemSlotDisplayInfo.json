@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ItemDisplayInfoID",
+    "ItemSlot",
+    "NpcModelID"
+  ],
+  "filedata_id": 1340661,
+  "rows": 53120
+}

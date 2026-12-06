@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "Description_lang",
+    "ModifiedCraftingCategoryID",
+    "ItemBonusTreeID",
+    "Flags",
+    "Field_9_1_0_38511_004",
+    "ItemContextOffset"
+  ],
+  "filedata_id": 3386487,
+  "rows": 0
+}

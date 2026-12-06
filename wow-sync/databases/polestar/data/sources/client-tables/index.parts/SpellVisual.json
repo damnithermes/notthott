@@ -1,0 +1,28 @@
+{
+  "columns": [
+    "ID",
+    "MissileCastOffset_0",
+    "MissileCastOffset_1",
+    "MissileCastOffset_2",
+    "MissileImpactOffset_0",
+    "MissileImpactOffset_1",
+    "MissileImpactOffset_2",
+    "StateKit",
+    "AnimEventSoundID",
+    "Flags",
+    "MissileAttachment",
+    "MissileDestinationAttachment",
+    "MissileCastPositionerID",
+    "MissileImpactPositionerID",
+    "MissileTargetingKit",
+    "HostileSpellVisualID",
+    "CasterSpellVisualID",
+    "SpellVisualMissileSetID",
+    "DamageNumberDelay",
+    "LowViolenceSpellVisualID",
+    "RaidSpellVisualMissileSetID",
+    "ReducedUnexpectedCameraMovementSpellVisualID"
+  ],
+  "filedata_id": 897952,
+  "rows": 6159
+}

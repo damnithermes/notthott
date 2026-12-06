@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Type",
+    "Action",
+    "SlotID",
+    "ActionBar",
+    "ActionBarGroupID"
+  ],
+  "filedata_id": 4572797,
+  "rows": 0
+}

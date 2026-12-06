@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "X",
+    "Y",
+    "Z",
+    "QuestPOIBlobID"
+  ],
+  "filedata_id": 1251883,
+  "rows": 121
+}

@@ -1,0 +1,26 @@
+{
+  "columns": [
+    "AbilityVerb_lang",
+    "AbilityAllVerb_lang",
+    "ID",
+    "SkillLine",
+    "Spell",
+    "MinSkillLineRank",
+    "ClassMask",
+    "SupercedesSpell",
+    "AcquireMethod",
+    "TrivialSkillLineRankHigh",
+    "TrivialSkillLineRankLow",
+    "Flags",
+    "NumSkillUps",
+    "UniqueBit",
+    "TradeSkillCategoryID",
+    "SkillupSkillLineID",
+    "Field_5_5_4_67090_014_0",
+    "Field_5_5_4_67090_014_1",
+    "RaceMasks_0",
+    "RaceMasks_1"
+  ],
+  "filedata_id": 1266278,
+  "rows": 7846
+}

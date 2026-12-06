@@ -1,0 +1,23 @@
+{
+  "columns": [
+    "ID",
+    "ClassID",
+    "SubclassID",
+    "Material",
+    "InventoryType",
+    "SheatheType",
+    "ItemPetFoodID",
+    "Sound_override_subclassID",
+    "IconFileDataID",
+    "ItemGroupSoundsID",
+    "ContentTuningID",
+    "ModifiedCraftingReagentItemID",
+    "AmmunitionType",
+    "CraftingQualityID",
+    "ItemSquishEraID",
+    "RecraftReagentCountPercentage",
+    "OrderSource"
+  ],
+  "filedata_id": 841626,
+  "rows": 31984
+}

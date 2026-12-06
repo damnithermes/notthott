@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Description_lang",
+    "IconFileDataID",
+    "Category"
+  ],
+  "filedata_id": 967964,
+  "rows": 0
+}

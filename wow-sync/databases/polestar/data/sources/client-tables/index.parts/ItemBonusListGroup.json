@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "SequenceSpellID",
+    "PlayerConditionID",
+    "ItemExtendedCostID",
+    "ItemLogicalCostGroupID",
+    "ItemGroupIlvlScalingID"
+  ],
+  "filedata_id": 3755382,
+  "rows": 4
+}

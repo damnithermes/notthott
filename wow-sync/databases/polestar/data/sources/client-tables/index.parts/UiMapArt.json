@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "HighlightFileDataID",
+    "HighlightAtlasID",
+    "UiMapArtStyleID"
+  ],
+  "filedata_id": 1957202,
+  "rows": 144
+}

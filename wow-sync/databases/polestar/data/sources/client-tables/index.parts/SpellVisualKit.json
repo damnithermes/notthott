@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "ClutterLevel",
+    "FallbackSpellVisualKitID",
+    "DelayMin",
+    "DelayMax",
+    "MinimumSpellVisualDensityFilterType",
+    "MinimumSpellVisualDensityFilterParam",
+    "ReducedSpellVisualDensityFilterType",
+    "ReducedSpellVisualDensityFilterParam",
+    "Flags_0",
+    "Flags_1"
+  ],
+  "filedata_id": 897949,
+  "rows": 8071
+}

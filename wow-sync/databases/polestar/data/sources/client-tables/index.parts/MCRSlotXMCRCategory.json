@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ModifiedCraftingCategoryID",
+    "Order",
+    "ModifiedCraftingReagentSlotID"
+  ],
+  "filedata_id": 3390955,
+  "rows": 0
+}

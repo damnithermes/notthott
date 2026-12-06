@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "TraitNodeID",
+    "RequiredPointsInThisNode",
+    "Flags"
+  ],
+  "filedata_id": 4542084,
+  "rows": 0
+}

@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "PlayerConditionID",
+    "VisibleTrackingQuestID",
+    "QuestFeedbackEffectID",
+    "Flags",
+    "MaxHeight",
+    "MinHeight",
+    "VignetteType",
+    "RewardQuestID",
+    "UiWidgetSetID",
+    "UiMapPinInfoID",
+    "ObjectiveType"
+  ],
+  "filedata_id": 892861,
+  "rows": 2
+}

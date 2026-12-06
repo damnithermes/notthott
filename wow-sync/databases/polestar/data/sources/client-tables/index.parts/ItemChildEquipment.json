@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ParentItemID",
+    "ChildItemID",
+    "ChildItemEquipSlot"
+  ],
+  "filedata_id": 1247926,
+  "rows": 0
+}

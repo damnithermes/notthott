@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "MinRating",
+    "MaxRating",
+    "PrevTier",
+    "NextTier",
+    "BracketID",
+    "Rank",
+    "RankIcon"
+  ],
+  "filedata_id": 2066871,
+  "rows": 0
+}

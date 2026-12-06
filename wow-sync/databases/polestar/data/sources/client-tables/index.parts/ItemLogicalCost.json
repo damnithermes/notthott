@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "InventoryTypeSlotMask",
+    "Flags",
+    "ItemExtendedCostID",
+    "ItemLogicalCostGroupID"
+  ],
+  "filedata_id": 4677533,
+  "rows": 0
+}

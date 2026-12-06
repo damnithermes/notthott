@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "AzeritePowerSetID",
+    "AzeritePowerID",
+    "Class",
+    "Tier",
+    "OrderIndex"
+  ],
+  "filedata_id": 1846040,
+  "rows": 0
+}

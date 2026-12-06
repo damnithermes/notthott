@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "EmoteSlashCommand",
+    "AnimID",
+    "EmoteFlags",
+    "EmoteSpecProc",
+    "EmoteSpecProcParam",
+    "EventSoundID",
+    "SpellVisualKitID",
+    "ClassMask",
+    "RaceMasks_0",
+    "RaceMasks_1"
+  ],
+  "filedata_id": 1343602,
+  "rows": 127
+}

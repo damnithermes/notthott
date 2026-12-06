@@ -1,0 +1,20 @@
+{
+  "columns": [
+    "ID",
+    "IconHighlightSpellClassMask_0",
+    "IconHighlightSpellClassMask_1",
+    "IconHighlightSpellClassMask_2",
+    "IconHighlightSpellClassMask_3",
+    "SpellID",
+    "OverlayFileDataID",
+    "ScreenLocationID",
+    "SoundEntriesID",
+    "Color",
+    "Field_9_1_5_39977_006",
+    "Scale",
+    "TriggerType",
+    "TriggerSpell"
+  ],
+  "filedata_id": 1261603,
+  "rows": 0
+}

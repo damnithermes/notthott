@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "MapID",
+    "ObjectID",
+    "PlayerConditionID",
+    "ValueFalse",
+    "ValueTrue"
+  ],
+  "filedata_id": 5735564,
+  "rows": 4
+}

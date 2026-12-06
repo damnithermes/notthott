@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "TerrainDesc",
+    "FootstepSprayRun",
+    "FootstepSprayWalk",
+    "SoundID",
+    "Flags"
+  ],
+  "filedata_id": 1310249,
+  "rows": 23
+}

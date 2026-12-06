@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "RowIndex",
+    "ColIndex",
+    "LayerIndex",
+    "FileDataID",
+    "UiMapArtID"
+  ],
+  "filedata_id": 1957210,
+  "rows": 1672
+}

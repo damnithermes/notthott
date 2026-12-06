@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "OffsetPos_0",
+    "OffsetPos_1",
+    "OffsetPos_2",
+    "OffsetRot_0",
+    "OffsetRot_1",
+    "OffsetRot_2",
+    "ID",
+    "ExteriorComponentID"
+  ],
+  "filedata_id": 6931306,
+  "rows": 0
+}

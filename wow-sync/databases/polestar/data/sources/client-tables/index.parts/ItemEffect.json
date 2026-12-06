@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "LegacySlotIndex",
+    "TriggerType",
+    "Charges",
+    "CoolDownMSec",
+    "CategoryCoolDownMSec",
+    "SpellCategoryID",
+    "SpellID",
+    "ChrSpecializationID",
+    "PlayerConditionID"
+  ],
+  "filedata_id": 969941,
+  "rows": 12672
+}

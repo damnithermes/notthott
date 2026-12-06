@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "EquippedItemClass",
+    "EquippedItemInvTypes",
+    "EquippedItemSubclass"
+  ],
+  "filedata_id": 1140011,
+  "rows": 1892
+}

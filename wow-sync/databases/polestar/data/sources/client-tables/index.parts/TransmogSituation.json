@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "SituationEnum",
+    "Flags",
+    "TransmogSituationGroupID",
+    "OrderIndex"
+  ],
+  "filedata_id": 7211446,
+  "rows": 30
+}

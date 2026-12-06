@@ -1,0 +1,30 @@
+{
+  "columns": [
+    "ID",
+    "PathID",
+    "LegIndex",
+    "LoadingScreenID",
+    "Locx_0",
+    "Locx_1",
+    "Locx_2",
+    "Locx_3",
+    "Locx_4",
+    "Locx_5",
+    "Locx_6",
+    "Locx_7",
+    "Locx_8",
+    "Locx_9",
+    "Locy_0",
+    "Locy_1",
+    "Locy_2",
+    "Locy_3",
+    "Locy_4",
+    "Locy_5",
+    "Locy_6",
+    "Locy_7",
+    "Locy_8",
+    "Locy_9"
+  ],
+  "filedata_id": 1302239,
+  "rows": 18
+}

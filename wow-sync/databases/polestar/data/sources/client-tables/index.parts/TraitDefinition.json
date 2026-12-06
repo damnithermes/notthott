@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "OverrideName_lang",
+    "OverrideSubtext_lang",
+    "OverrideDescription_lang",
+    "ID",
+    "SpellID",
+    "OverrideIcon",
+    "OverridesSpellID",
+    "VisibleSpellID"
+  ],
+  "filedata_id": 4420327,
+  "rows": 665
+}

@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "NarrowScreenFileDataID",
+    "WideScreenFileDataID",
+    "WideScreen169FileDataID",
+    "LoadingScreenSkinID",
+    "MainImageFileDataID",
+    "LogoFileDataID",
+    "Field_8_1_5_28938_006",
+    "Field_8_1_5_28938_007",
+    "Field_8_1_5_28938_008",
+    "Field_8_1_5_28938_009"
+  ],
+  "filedata_id": 1266541,
+  "rows": 55
+}

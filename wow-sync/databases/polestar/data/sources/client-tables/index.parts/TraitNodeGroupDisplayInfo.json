@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "TraitNodeGroupID",
+    "SkillLineID",
+    "OrderIndex",
+    "TraitTreeID"
+  ],
+  "filedata_id": 7935808,
+  "rows": 27
+}

@@ -1,0 +1,20 @@
+{
+  "columns": [
+    "ID",
+    "Title_lang",
+    "Description_lang",
+    "UiTextureKitID",
+    "RewardQuestID",
+    "Prerequisite",
+    "Stalled",
+    "Completed",
+    "OnlyStallIf",
+    "UiQuestDetailsThemeID",
+    "Flags",
+    "DisplayPriority",
+    "SortAsNormalQuest",
+    "UseMinimalHeader"
+  ],
+  "filedata_id": 2031607,
+  "rows": 0
+}

@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "Flags",
+    "UiTextureKitID",
+    "UiTextureKitElementCount",
+    "LearningCurveID"
+  ],
+  "filedata_id": 1135325,
+  "rows": 16
+}

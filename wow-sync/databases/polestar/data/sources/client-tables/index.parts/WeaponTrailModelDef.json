@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ModelFileDataID",
+    "WeaponTrailID",
+    "AnimEnumID"
+  ],
+  "filedata_id": 1239843,
+  "rows": 0
+}

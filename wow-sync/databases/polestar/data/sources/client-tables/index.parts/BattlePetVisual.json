@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "SceneScriptFunction",
+    "SpellVisualID",
+    "CastMilliSeconds",
+    "ImpactMilliSeconds",
+    "RangeTypeEnum",
+    "Flags",
+    "SceneScriptPackageID"
+  ],
+  "filedata_id": 801584,
+  "rows": 0
+}

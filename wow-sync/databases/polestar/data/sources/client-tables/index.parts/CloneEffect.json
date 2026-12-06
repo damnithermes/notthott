@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "DurationMs",
+    "DelayMs",
+    "FadeInTimeMs",
+    "FadeOutTimeMs",
+    "StateSpellVisualKitID",
+    "StartSpellVisualKitID",
+    "OffsetMatrixID",
+    "Flags"
+  ],
+  "filedata_id": 2175218,
+  "rows": 0
+}

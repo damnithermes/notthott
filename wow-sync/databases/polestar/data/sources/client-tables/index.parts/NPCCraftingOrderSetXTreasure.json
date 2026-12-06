@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "TreasureID",
+    "RollChance",
+    "Field_11_0_0_55000_002",
+    "NPCCraftingOrderSetID"
+  ],
+  "filedata_id": 5912882,
+  "rows": 0
+}

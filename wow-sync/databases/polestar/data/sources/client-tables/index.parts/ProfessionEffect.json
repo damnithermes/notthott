@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ProfessionEffectTypeEnumID",
+    "Amount",
+    "ModifiedCraftingReagentSlotID"
+  ],
+  "filedata_id": 4505297,
+  "rows": 1
+}

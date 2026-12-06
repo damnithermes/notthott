@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "LoreTextID",
+    "CampaignID",
+    "ConditionID",
+    "Flags",
+    "Order",
+    "ParentID"
+  ],
+  "filedata_id": 3479846,
+  "rows": 0
+}

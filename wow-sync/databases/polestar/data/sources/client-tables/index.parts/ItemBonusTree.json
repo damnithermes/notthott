@@ -1,0 +1,9 @@
+{
+  "columns": [
+    "ID",
+    "Flags",
+    "InventoryTypeSlotMask"
+  ],
+  "filedata_id": 3055768,
+  "rows": 115
+}

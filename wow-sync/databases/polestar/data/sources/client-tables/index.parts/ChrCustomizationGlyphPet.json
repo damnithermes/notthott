@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "ChrCustomizationChoiceID",
+    "ChrCustomizationOptionID",
+    "CreatureID",
+    "CreatureID2",
+    "CreatureDisplayInfoID",
+    "CreatureDisplayInfoID2"
+  ],
+  "filedata_id": 5347591,
+  "rows": 0
+}

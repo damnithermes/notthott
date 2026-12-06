@@ -1,0 +1,26 @@
+{
+  "columns": [
+    "ID",
+    "FileDataID",
+    "Roll",
+    "Pitch",
+    "Yaw",
+    "TextureFileDataID_0",
+    "TextureFileDataID_1",
+    "TextureFileDataID_2",
+    "TextureScrollRateU_0",
+    "TextureScrollRateU_1",
+    "TextureScrollRateU_2",
+    "TextureScrollRateV_0",
+    "TextureScrollRateV_1",
+    "TextureScrollRateV_2",
+    "TextureScaleU_0",
+    "TextureScaleU_1",
+    "TextureScaleU_2",
+    "TextureScaleV_0",
+    "TextureScaleV_1",
+    "TextureScaleV_2"
+  ],
+  "filedata_id": 982461,
+  "rows": 2
+}

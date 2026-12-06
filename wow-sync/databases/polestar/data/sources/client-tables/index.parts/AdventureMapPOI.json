@@ -1,0 +1,20 @@
+{
+  "columns": [
+    "ID",
+    "Title_lang",
+    "Description_lang",
+    "WorldPosition_0",
+    "WorldPosition_1",
+    "Type",
+    "PlayerConditionID",
+    "QuestID",
+    "LfgDungeonID",
+    "RewardItemID",
+    "UiTextureAtlasMemberID",
+    "UiTextureKitID",
+    "MapID",
+    "AreaTableID"
+  ],
+  "filedata_id": 1267070,
+  "rows": 0
+}

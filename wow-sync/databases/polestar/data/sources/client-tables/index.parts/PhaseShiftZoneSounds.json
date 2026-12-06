@@ -1,0 +1,20 @@
+{
+  "columns": [
+    "ID",
+    "AreaID",
+    "WMOAreaID",
+    "PhaseID",
+    "PhaseGroupID",
+    "PhaseUseFlags",
+    "ZoneIntroMusicID",
+    "ZoneMusicID",
+    "SoundAmbienceID",
+    "SoundProviderPreferencesID",
+    "UWZoneIntroMusicID",
+    "UWZoneMusicID",
+    "UWSoundAmbienceID",
+    "UWSoundProviderPreferencesID"
+  ],
+  "filedata_id": 1267336,
+  "rows": 0
+}

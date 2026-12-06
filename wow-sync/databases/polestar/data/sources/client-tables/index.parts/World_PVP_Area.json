@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Area_ID",
+    "Next_time_worldstate",
+    "Game_time_worldstate",
+    "Battle_populate_time",
+    "Min_level",
+    "Max_level",
+    "Map_ID"
+  ],
+  "filedata_id": 1310255,
+  "rows": 0
+}

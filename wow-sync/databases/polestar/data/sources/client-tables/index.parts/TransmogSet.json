@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "ClassMask",
+    "TrackingQuestID",
+    "Flags",
+    "TransmogSetGroupID",
+    "ItemNameDescriptionID",
+    "ParentTransmogSetID",
+    "CompleteWorldStateID",
+    "ExpansionID",
+    "PatchIntroduced",
+    "UiOrder",
+    "ConditionID"
+  ],
+  "filedata_id": 1376213,
+  "rows": 7
+}

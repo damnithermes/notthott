@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "ItemID",
+    "Flags",
+    "TextureFileDataID_0",
+    "TextureFileDataID_1"
+  ],
+  "filedata_id": 1140758,
+  "rows": 6
+}

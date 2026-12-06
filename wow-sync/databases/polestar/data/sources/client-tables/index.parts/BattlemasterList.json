@@ -1,0 +1,24 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "GameType_lang",
+    "ShortDescription_lang",
+    "LongDescription_lang",
+    "InstanceType",
+    "PvpType",
+    "MinLevel",
+    "MaxLevel",
+    "RatedPlayers",
+    "MinPlayers",
+    "MaxPlayers",
+    "GroupsAllowed",
+    "MaxGroupSize",
+    "HolidayWorldState",
+    "Flags",
+    "IconFileDataID",
+    "Required_Player_Condition_ID"
+  ],
+  "filedata_id": 1360265,
+  "rows": 9
+}

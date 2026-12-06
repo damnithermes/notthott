@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Name",
+    "BoneDataID",
+    "ParentAnimKitBoneSetID",
+    "AltAnimKitBoneSetID",
+    "AltBoneDataID"
+  ],
+  "filedata_id": 1375433,
+  "rows": 18
+}

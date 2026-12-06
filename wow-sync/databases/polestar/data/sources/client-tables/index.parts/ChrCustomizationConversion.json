@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "ChrRacesID",
+    "Sex",
+    "OptionID",
+    "Data",
+    "ChrCustomizationChoiceID",
+    "DependentOptionID",
+    "DependentData",
+    "Field_3_4_0_45166_007"
+  ],
+  "filedata_id": 3463337,
+  "rows": 2815
+}

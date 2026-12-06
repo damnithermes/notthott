@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "ArtifactTier",
+    "MaxNumTraits",
+    "MaxArtifactKnowledge",
+    "KnowledgePlayerCondition",
+    "MinimumEmpowerKnowledge"
+  ],
+  "filedata_id": 1600114,
+  "rows": 0
+}

@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "BonusTendies",
+    "OrderIndex",
+    "Threshold",
+    "PerksActivityThresholdGroupID"
+  ],
+  "filedata_id": 4519767,
+  "rows": 0
+}

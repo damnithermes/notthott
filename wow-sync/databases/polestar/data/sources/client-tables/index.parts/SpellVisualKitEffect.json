@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "EffectType",
+    "Effect",
+    "ParentSpellVisualKitID"
+  ],
+  "filedata_id": 1140480,
+  "rows": 18474
+}

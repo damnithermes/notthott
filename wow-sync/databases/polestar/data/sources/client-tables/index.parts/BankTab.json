@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "Cost",
+    "BankType",
+    "OrderIndex",
+    "PlayerConditionID",
+    "PurchasePromptTitle",
+    "PurchasePromptBody",
+    "PurchasePromptConfirmation",
+    "TabCleanupConfirmation",
+    "TabNameEditBoxHeader"
+  ],
+  "filedata_id": 5242411,
+  "rows": 24
+}

@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Description_lang",
+    "WorldStateValue",
+    "IconEnumValue",
+    "UiTextureAtlasMemberID",
+    "AreaPoiID"
+  ],
+  "filedata_id": 1000631,
+  "rows": 20
+}

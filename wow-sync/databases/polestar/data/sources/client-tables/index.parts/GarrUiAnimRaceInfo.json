@@ -1,0 +1,20 @@
+{
+  "columns": [
+    "ID",
+    "GarrFollRaceID",
+    "MaleScale",
+    "MaleHeight",
+    "FemaleScale",
+    "FemaleHeight",
+    "MaleSingleModelScale",
+    "MaleSingleModelHeight",
+    "FemaleSingleModelScale",
+    "FemaleSingleModelHeight",
+    "MaleFollowerPageScale",
+    "MaleFollowerPageHeight",
+    "FemaleFollowerPageScale",
+    "FemaleFollowerPageHeight"
+  ],
+  "filedata_id": 976035,
+  "rows": 0
+}

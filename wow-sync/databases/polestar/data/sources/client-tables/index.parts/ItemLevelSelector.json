@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "MinItemLevel",
+    "ItemLevelSelectorQualitySetID",
+    "AzeriteUnlockMappingSetID"
+  ],
+  "filedata_id": 1588911,
+  "rows": 0
+}

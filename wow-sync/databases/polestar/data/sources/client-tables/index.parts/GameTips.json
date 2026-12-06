@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Text_lang",
+    "SortIndex",
+    "Min_level",
+    "Max_level",
+    "ContentTuningID"
+  ],
+  "filedata_id": 1368021,
+  "rows": 72
+}

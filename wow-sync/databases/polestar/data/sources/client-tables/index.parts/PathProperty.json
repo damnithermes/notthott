@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "PathID",
+    "PropertyIndex",
+    "Value"
+  ],
+  "filedata_id": 801735,
+  "rows": 8
+}

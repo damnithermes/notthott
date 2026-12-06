@@ -1,0 +1,18 @@
+{
+  "columns": [
+    "ID",
+    "BattlePetAbilityTurnID",
+    "OrderIndex",
+    "BattlePetEffectPropertiesID",
+    "AuraBattlePetAbilityID",
+    "BattlePetVisualID",
+    "Param_0",
+    "Param_1",
+    "Param_2",
+    "Param_3",
+    "Param_4",
+    "Param_5"
+  ],
+  "filedata_id": 801575,
+  "rows": 0
+}

@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Radius",
+    "RadiusPerLevel",
+    "RadiusMin",
+    "RadiusMax"
+  ],
+  "filedata_id": 1134584,
+  "rows": 54
+}

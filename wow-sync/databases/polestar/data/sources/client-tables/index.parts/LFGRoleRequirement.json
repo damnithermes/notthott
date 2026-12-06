@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "RoleType",
+    "PlayerConditionID",
+    "LfgDungeonsID"
+  ],
+  "filedata_id": 982805,
+  "rows": 0
+}

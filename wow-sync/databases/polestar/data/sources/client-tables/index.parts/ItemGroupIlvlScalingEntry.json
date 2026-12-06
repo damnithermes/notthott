@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "CurrencyTypeID",
+    "ItemID",
+    "CostScaling",
+    "Flags",
+    "PlayerConditionID",
+    "ConditionalCostScaling",
+    "ItemGroupIlvlScalingID"
+  ],
+  "filedata_id": 5015219,
+  "rows": 0
+}

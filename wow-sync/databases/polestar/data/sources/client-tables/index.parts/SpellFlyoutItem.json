@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "Slot",
+    "SpellFlyoutID"
+  ],
+  "filedata_id": 1134085,
+  "rows": 137
+}

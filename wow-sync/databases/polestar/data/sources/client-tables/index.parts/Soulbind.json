@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "CovenantID",
+    "GarrTalentTreeID",
+    "CreatureID",
+    "GarrFollowerID",
+    "PlayerConditionID"
+  ],
+  "filedata_id": 3488583,
+  "rows": 0
+}

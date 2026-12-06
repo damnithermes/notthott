@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ManagedWorldStateID",
+    "QuestID",
+    "ValidInputConditionID"
+  ],
+  "filedata_id": 1587151,
+  "rows": 0
+}

@@ -1,0 +1,24 @@
+{
+  "columns": [
+    "ID",
+    "Rank",
+    "PerkSpellID",
+    "PerkPlayerConditionID",
+    "Points",
+    "ResearchCost",
+    "ResearchCostCurrencyTypesID",
+    "ResearchGoldCost",
+    "ResearchDurationSecs",
+    "RespecCost",
+    "RespecCostCurrencyTypesID",
+    "RespecGoldCost",
+    "RespecDurationSecs",
+    "AlternateResearchCost",
+    "AlternateResearchCostCurrencyTypesID",
+    "AlternateResearchGoldCost",
+    "AlternateResearchDurationSecs",
+    "GarrTalentID"
+  ],
+  "filedata_id": 3069763,
+  "rows": 0
+}

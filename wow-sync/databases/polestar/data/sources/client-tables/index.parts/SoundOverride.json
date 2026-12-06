@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "ZoneIntroMusicID",
+    "ZoneMusicID",
+    "SoundAmbienceID",
+    "SoundProviderPreferencesID",
+    "Flags"
+  ],
+  "filedata_id": 1266542,
+  "rows": 17
+}

@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Pos_0",
+    "Pos_1",
+    "Pos_2",
+    "Yaw",
+    "Pitch",
+    "Roll",
+    "Scale"
+  ],
+  "filedata_id": 1338702,
+  "rows": 99
+}

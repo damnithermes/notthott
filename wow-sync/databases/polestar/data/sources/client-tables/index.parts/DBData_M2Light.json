@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "Position_0",
+    "Position_1",
+    "Position_2",
+    "ID",
+    "FileDataID",
+    "_Index",
+    "Type",
+    "BoneID",
+    "Radius"
+  ],
+  "filedata_id": 7813613,
+  "rows": 2522
+}

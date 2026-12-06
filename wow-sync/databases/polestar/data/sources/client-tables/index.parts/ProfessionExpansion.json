@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "SkillLineID",
+    "RecraftSpellID",
+    "ConcentrationCurrencyID",
+    "ExpansionID",
+    "SpecResetSpellID",
+    "SpecResetCurrencyID",
+    "ProfessionID"
+  ],
+  "filedata_id": 5662322,
+  "rows": 0
+}

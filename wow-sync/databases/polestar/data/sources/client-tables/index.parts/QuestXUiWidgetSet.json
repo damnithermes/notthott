@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "QuestID",
+    "UiWidgetSetID",
+    "GlowAnimType"
+  ],
+  "filedata_id": 3923421,
+  "rows": 0
+}

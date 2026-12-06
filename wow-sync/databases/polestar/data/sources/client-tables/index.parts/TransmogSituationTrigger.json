@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "Name_lang",
+    "Description_lang",
+    "ID",
+    "TriggerEnum",
+    "Flags"
+  ],
+  "filedata_id": 7210468,
+  "rows": 11
+}

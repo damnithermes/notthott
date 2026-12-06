@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "FeatureDescription_lang",
+    "FeatureIcon",
+    "ParentID"
+  ],
+  "filedata_id": 1729546,
+  "rows": 3
+}

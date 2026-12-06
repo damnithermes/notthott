@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "ID",
+    "Icon",
+    "IconSmall",
+    "IconInv",
+    "IconMixedInv",
+    "AppearFlipbook",
+    "DissolveFlipbook",
+    "BarBG",
+    "BarHighlight",
+    "BarBGCap",
+    "BarFillFlipbook",
+    "IconChat",
+    "IconQuestObjective"
+  ],
+  "filedata_id": 7012110,
+  "rows": 0
+}

@@ -1,0 +1,30 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "MapID",
+    "Flags",
+    "Field_12_0_0_63854_004",
+    "ExpansionLevel",
+    "RequiredWorldStateID",
+    "CriteriaCount_0",
+    "CriteriaCount_1",
+    "CriteriaCount_2",
+    "CriteriaCount_3",
+    "CriteriaCount_4",
+    "FirstRewardQuestID_0",
+    "FirstRewardQuestID_1",
+    "FirstRewardQuestID_2",
+    "FirstRewardQuestID_3",
+    "FirstRewardQuestID_4",
+    "FirstRewardQuestID_5",
+    "RewardQuestID_0",
+    "RewardQuestID_1",
+    "RewardQuestID_2",
+    "RewardQuestID_3",
+    "RewardQuestID_4",
+    "RewardQuestID_5"
+  ],
+  "filedata_id": 801709,
+  "rows": 0
+}

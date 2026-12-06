@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "WMOMaterialReference",
+    "MaterialTextureIndex",
+    "HouseThemeID",
+    "TextureAFileDataID",
+    "TextureBFileDataID"
+  ],
+  "filedata_id": 6855863,
+  "rows": 0
+}

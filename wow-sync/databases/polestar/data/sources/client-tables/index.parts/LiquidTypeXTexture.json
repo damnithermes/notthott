@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "FileDataID",
+    "OrderIndex",
+    "Type",
+    "LiquidTypeID"
+  ],
+  "filedata_id": 2261065,
+  "rows": 1139
+}

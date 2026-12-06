@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "SpellVisualKitPickerID",
+    "_Index",
+    "Purpose",
+    "Priority",
+    "MountID"
+  ],
+  "filedata_id": 3989477,
+  "rows": 0
+}

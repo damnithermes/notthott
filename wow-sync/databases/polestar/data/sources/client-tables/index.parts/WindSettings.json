@@ -1,0 +1,23 @@
+{
+  "columns": [
+    "ID",
+    "BaseDir_0",
+    "BaseDir_1",
+    "BaseDir_2",
+    "VarianceDir_0",
+    "VarianceDir_1",
+    "VarianceDir_2",
+    "MaxStepDir_0",
+    "MaxStepDir_1",
+    "MaxStepDir_2",
+    "BaseMag",
+    "VarianceMagOver",
+    "VarianceMagUnder",
+    "MaxStepMag",
+    "Frequency",
+    "Duration",
+    "Flags"
+  ],
+  "filedata_id": 943871,
+  "rows": 24
+}

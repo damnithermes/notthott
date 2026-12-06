@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Name",
+    "PlotType",
+    "HordeConstructObjID",
+    "AllianceConstructObjID",
+    "Flags",
+    "UpgradeRequirement_0",
+    "UpgradeRequirement_1"
+  ],
+  "filedata_id": 937634,
+  "rows": 0
+}

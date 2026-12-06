@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "DeclinedWord",
+    "CaseIndex",
+    "DeclinedWordID"
+  ],
+  "filedata_id": 1279099,
+  "rows": 0
+}

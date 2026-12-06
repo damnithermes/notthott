@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "VirtualAttachmentID",
+    "FileDataID",
+    "PositionerID"
+  ],
+  "filedata_id": 1634480,
+  "rows": 12
+}

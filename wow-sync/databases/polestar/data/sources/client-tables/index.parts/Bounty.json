@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "QuestID",
+    "FactionID",
+    "IconFileDataID",
+    "TurninPlayerConditionID",
+    "BountySetID"
+  ],
+  "filedata_id": 1367866,
+  "rows": 0
+}

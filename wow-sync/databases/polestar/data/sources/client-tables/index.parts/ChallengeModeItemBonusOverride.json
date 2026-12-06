@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "ItemBonusTreeGroupID",
+    "DstItemBonusTreeID",
+    "Value",
+    "RequiredTimeEventPassed",
+    "RequiredTimeEventNotPassed",
+    "SrcItemBonusTreeID"
+  ],
+  "filedata_id": 2965645,
+  "rows": 0
+}

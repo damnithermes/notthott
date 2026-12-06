@@ -1,0 +1,18 @@
+{
+  "columns": [
+    "Description_lang",
+    "SourceText_lang",
+    "ID",
+    "CreatureID",
+    "SummonSpellID",
+    "IconFileDataID",
+    "PetTypeEnum",
+    "Flags",
+    "SourceTypeEnum",
+    "CardUIModelSceneID",
+    "LoadoutUIModelSceneID",
+    "CovenantID"
+  ],
+  "filedata_id": 841622,
+  "rows": 117
+}

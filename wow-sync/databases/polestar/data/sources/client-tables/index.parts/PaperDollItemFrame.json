@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ItemButtonName",
+    "SlotIconFileID",
+    "SlotNumber"
+  ],
+  "filedata_id": 1252503,
+  "rows": 48
+}

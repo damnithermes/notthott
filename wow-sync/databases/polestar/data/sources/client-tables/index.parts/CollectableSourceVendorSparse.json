@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "VendorMapID",
+    "VendorPosition_0",
+    "VendorPosition_1",
+    "VendorPosition_2",
+    "VendorItemID",
+    "CreatureID",
+    "AreaTableID",
+    "WMOGroupID",
+    "CollectableSourceInfoID"
+  ],
+  "filedata_id": 5159897,
+  "rows": 3568
+}

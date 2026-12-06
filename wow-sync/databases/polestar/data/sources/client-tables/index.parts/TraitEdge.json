@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "VisualStyle",
+    "LeftTraitNodeID",
+    "RightTraitNodeID",
+    "Type"
+  ],
+  "filedata_id": 4420308,
+  "rows": 99
+}

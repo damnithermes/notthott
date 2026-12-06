@@ -1,0 +1,18 @@
+{
+  "columns": [
+    "Description_lang",
+    "Title_lang",
+    "ID",
+    "ScenarioID",
+    "CriteriatreeID",
+    "RewardQuestID",
+    "RelatedStep",
+    "Supersedes",
+    "OrderIndex",
+    "Flags",
+    "VisibilityPlayerConditionID",
+    "WidgetSetID"
+  ],
+  "filedata_id": 1132761,
+  "rows": 0
+}

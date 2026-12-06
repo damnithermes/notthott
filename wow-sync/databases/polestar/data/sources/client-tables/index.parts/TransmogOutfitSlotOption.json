@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "OptionEnum",
+    "TransmogOutfitSlotInfoID",
+    "Flags",
+    "OtherSlot",
+    "ItemCostMultiplier",
+    "IllusionCostMultiplier"
+  ],
+  "filedata_id": 7299793,
+  "rows": 42
+}

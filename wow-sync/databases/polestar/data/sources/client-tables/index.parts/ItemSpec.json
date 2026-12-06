@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "MinLevel",
+    "MaxLevel",
+    "ItemType",
+    "PrimaryStat",
+    "SecondaryStat",
+    "SpecializationID"
+  ],
+  "filedata_id": 1135120,
+  "rows": 0
+}

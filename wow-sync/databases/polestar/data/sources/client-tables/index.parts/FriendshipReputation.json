@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "Description_lang",
+    "StandingModified_lang",
+    "StandingChangedText_lang",
+    "ID",
+    "FactionID",
+    "TextureFileID",
+    "Flags"
+  ],
+  "filedata_id": 1237639,
+  "rows": 1
+}

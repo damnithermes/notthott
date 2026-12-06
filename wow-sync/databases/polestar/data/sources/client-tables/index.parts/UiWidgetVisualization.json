@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "Name",
+    "VisType",
+    "TextureKit",
+    "FrameTextureKit",
+    "SizeSetting",
+    "InAnimType",
+    "OutAnimType",
+    "WidgetScale",
+    "ScriptedAnimationEffectID",
+    "ModelSceneLayer"
+  ],
+  "filedata_id": 1983276,
+  "rows": 648
+}

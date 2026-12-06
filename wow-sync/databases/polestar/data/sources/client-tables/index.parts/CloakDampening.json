@@ -1,0 +1,24 @@
+{
+  "columns": [
+    "ID",
+    "TabardAngle",
+    "TabardDampening",
+    "ExpectedWeaponSize",
+    "Angle_0",
+    "Angle_1",
+    "Angle_2",
+    "Angle_3",
+    "Angle_4",
+    "Dampening_0",
+    "Dampening_1",
+    "Dampening_2",
+    "Dampening_3",
+    "Dampening_4",
+    "TailAngle_0",
+    "TailAngle_1",
+    "TailDampening_0",
+    "TailDampening_1"
+  ],
+  "filedata_id": 1465903,
+  "rows": 140
+}

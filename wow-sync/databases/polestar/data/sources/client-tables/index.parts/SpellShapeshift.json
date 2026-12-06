@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "StanceBarOrder",
+    "ShapeshiftExclude_0",
+    "ShapeshiftExclude_1",
+    "ShapeshiftMask_0",
+    "ShapeshiftMask_1"
+  ],
+  "filedata_id": 1139929,
+  "rows": 3461
+}

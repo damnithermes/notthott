@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "TraitDefinitionID",
+    "MaxRanks",
+    "NodeEntryType",
+    "TraitSubTreeID"
+  ],
+  "filedata_id": 4420298,
+  "rows": 666
+}

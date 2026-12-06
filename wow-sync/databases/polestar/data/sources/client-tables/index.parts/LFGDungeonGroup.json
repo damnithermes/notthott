@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "TypeID",
+    "Parent_group_ID",
+    "Order_index"
+  ],
+  "filedata_id": 1135058,
+  "rows": 0
+}

@@ -1,0 +1,9 @@
+{
+  "columns": [
+    "ID",
+    "FileDataID",
+    "ParentWeatherID"
+  ],
+  "filedata_id": 1965591,
+  "rows": 59
+}

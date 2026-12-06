@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "PlayerConditionID",
+    "WhenFalse",
+    "WhenTrue",
+    "VFOG_uID"
+  ],
+  "filedata_id": 3587230,
+  "rows": 6
+}

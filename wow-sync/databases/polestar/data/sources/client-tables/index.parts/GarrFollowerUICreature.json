@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "OrderIndex",
+    "FactionIndex",
+    "CreatureID",
+    "Scale",
+    "Flags",
+    "GarrFollowerID"
+  ],
+  "filedata_id": 1412636,
+  "rows": 0
+}

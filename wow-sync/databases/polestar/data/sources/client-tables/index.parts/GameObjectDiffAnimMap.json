@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "DifficultyID",
+    "Animation",
+    "AttachmentDisplayID",
+    "GameObjectDiffAnimID"
+  ],
+  "filedata_id": 1302847,
+  "rows": 0
+}

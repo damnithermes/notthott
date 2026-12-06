@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "RankIndex",
+    "SpellID",
+    "ItemBonusListID",
+    "AuraPointsOverride",
+    "ArtifactPowerID"
+  ],
+  "filedata_id": 1261405,
+  "rows": 0
+}

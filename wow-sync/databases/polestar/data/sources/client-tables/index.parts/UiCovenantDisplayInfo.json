@@ -1,0 +1,24 @@
+{
+  "columns": [
+    "ID",
+    "CovenantID",
+    "UiTextureKitID",
+    "CelebrationSoundKitID",
+    "AnimaChannelSelectSoundKitID",
+    "AnimaChannelActiveSoundKitID",
+    "AnimaGemsFullSoundKitID",
+    "AnimaNewGemSoundKitID",
+    "AnimaReinforceSelectSoundKitID",
+    "UpgradeTabSelectSoundKitID",
+    "ReservoirFullSoundKitID",
+    "BeginResearchSoundKitID",
+    "RenownFanfareSoundKitID",
+    "UiPriority",
+    "RenownTrackLevelEffectID",
+    "FactionFontColor",
+    "Field_12_0_0_63534_016",
+    "PlayerCompanionID"
+  ],
+  "filedata_id": 3509132,
+  "rows": 2
+}

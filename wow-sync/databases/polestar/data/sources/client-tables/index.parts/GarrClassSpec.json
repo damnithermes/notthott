@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "ClassSpec_lang",
+    "ClassSpec_Male_lang",
+    "ClassSpec_Female_lang",
+    "UiTextureAtlasMemberID",
+    "GarrFollItemSetID",
+    "FollowerClassLimit",
+    "Flags"
+  ],
+  "filedata_id": 981570,
+  "rows": 0
+}

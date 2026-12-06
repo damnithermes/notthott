@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "Name_lang",
+    "IconLocation_0",
+    "IconLocation_1",
+    "ID",
+    "WorldStateID",
+    "UiTextureAtlasMemberID",
+    "ScenarioID",
+    "WorldQuestID",
+    "WorldStateValue",
+    "InvasionEnabledWorldStateID",
+    "AreaTableID"
+  ],
+  "filedata_id": 1336651,
+  "rows": 0
+}

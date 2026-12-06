@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "MapID",
+    "Type",
+    "SplineType",
+    "Red",
+    "Green",
+    "Blue",
+    "Alpha",
+    "Flags"
+  ],
+  "filedata_id": 2066958,
+  "rows": 0
+}

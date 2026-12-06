@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "ID",
+    "Spells_0",
+    "Spells_1",
+    "Spells_2",
+    "Spells_3",
+    "Spells_4",
+    "Spells_5",
+    "Spells_6",
+    "Spells_7",
+    "Spells_8",
+    "Spells_9",
+    "PlayerActionbarFileDataID",
+    "Flags"
+  ],
+  "filedata_id": 1002186,
+  "rows": 1
+}

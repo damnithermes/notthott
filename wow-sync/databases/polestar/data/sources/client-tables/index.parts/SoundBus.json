@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Flags",
+    "DefaultPriority",
+    "DefaultPriorityPenalty",
+    "DefaultVolume",
+    "DefaultPlaybackLimit",
+    "BusEnumID",
+    "Parent"
+  ],
+  "filedata_id": 1310246,
+  "rows": 85
+}

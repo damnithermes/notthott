@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "RaceID",
+    "HideGeosetGroup",
+    "RaceBitSelection",
+    "Field_10_0_0_46047_003",
+    "HelmetGeosetVisDataID"
+  ],
+  "filedata_id": 2821752,
+  "rows": 16909
+}

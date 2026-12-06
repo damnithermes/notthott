@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "ID",
+    "DifficultyID",
+    "SpellVisualID",
+    "Probability",
+    "Flags2",
+    "Priority",
+    "SpellIconFileID",
+    "ActiveIconFileID",
+    "ViewerUnitConditionID",
+    "ViewerPlayerConditionID",
+    "CasterUnitConditionID",
+    "CasterPlayerConditionID",
+    "SpellID"
+  ],
+  "filedata_id": 1101657,
+  "rows": 20527
+}

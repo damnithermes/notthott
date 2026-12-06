@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "FacingCasterFlags",
+    "MinFactionID",
+    "MinReputation",
+    "RequiredAreasID",
+    "RequiredAuraVision",
+    "RequiresSpellFocus"
+  ],
+  "filedata_id": 1002166,
+  "rows": 3279
+}

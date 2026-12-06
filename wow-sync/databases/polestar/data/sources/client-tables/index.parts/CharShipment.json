@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "ContainerID",
+    "DummyItemID",
+    "TreasureID",
+    "SpellID",
+    "OnCompleteSpellID",
+    "Duration",
+    "MaxShipments",
+    "GarrFollowerID",
+    "Flags"
+  ],
+  "filedata_id": 972425,
+  "rows": 0
+}

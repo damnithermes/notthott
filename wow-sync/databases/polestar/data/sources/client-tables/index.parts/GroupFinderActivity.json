@@ -1,0 +1,27 @@
+{
+  "columns": [
+    "FullName_lang",
+    "ShortName_lang",
+    "ID",
+    "GroupFinderCategoryID",
+    "OrderIndex",
+    "GroupFinderActivityGrpID",
+    "Flags",
+    "MinGearLevelSuggestion",
+    "PlayerConditionID",
+    "MapID",
+    "DifficultyID",
+    "AreaID",
+    "ExpansionID",
+    "MaxPlayers",
+    "DisplayType",
+    "Field_11_0_7_57361_013",
+    "Field_11_0_7_57361_014",
+    "MinLevel",
+    "MaxLevelSuggestion",
+    "OverrideContentTuningID",
+    "MapChallengeModeID"
+  ],
+  "filedata_id": 974813,
+  "rows": 109
+}

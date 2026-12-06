@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "PerksVendorCategoryID",
+    "Field_10_0_5_47118_002",
+    "ItemID",
+    "Field_10_0_5_47118_004",
+    "CreatureDisplayInfoID",
+    "Cost",
+    "UiModelSceneID",
+    "UiGroupInfo"
+  ],
+  "filedata_id": 4281311,
+  "rows": 0
+}

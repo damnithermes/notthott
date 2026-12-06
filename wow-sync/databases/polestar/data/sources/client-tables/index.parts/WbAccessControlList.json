@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "URL",
+    "GrantFlags",
+    "RevokeFlags",
+    "WowEditInternal",
+    "RegionID"
+  ],
+  "filedata_id": 879634,
+  "rows": 172
+}

@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "CharComponentTextureLayoutID",
+    "SectionType",
+    "X",
+    "Y",
+    "Width",
+    "Height",
+    "OverlapSectionMask"
+  ],
+  "filedata_id": 1360263,
+  "rows": 796
+}

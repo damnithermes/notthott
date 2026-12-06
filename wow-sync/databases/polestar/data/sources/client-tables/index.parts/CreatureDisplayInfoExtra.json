@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "DisplayRaceID",
+    "DisplaySexID",
+    "DisplayClassID",
+    "Flags",
+    "BakeMaterialResourcesID",
+    "HDBakeMaterialResourcesID"
+  ],
+  "filedata_id": 1264997,
+  "rows": 8994
+}

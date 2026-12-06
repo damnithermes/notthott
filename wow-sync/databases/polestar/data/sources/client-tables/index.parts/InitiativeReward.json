@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "Money",
+    "Title_lang",
+    "Description_lang",
+    "ID",
+    "DecorID",
+    "DecorQuantity",
+    "Field_12_0_0_63534_006",
+    "Favor",
+    "RewardQuestID"
+  ],
+  "filedata_id": 6880280,
+  "rows": 0
+}

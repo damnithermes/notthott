@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "DifficultyID",
+    "CategoryRecoveryTime",
+    "RecoveryTime",
+    "StartRecoveryTime",
+    "AuraSpellID",
+    "SpellID"
+  ],
+  "filedata_id": 1139924,
+  "rows": 4512
+}

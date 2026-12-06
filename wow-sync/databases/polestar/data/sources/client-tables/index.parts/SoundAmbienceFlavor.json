@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "SoundEntriesIDDay",
+    "SoundEntriesIDNight",
+    "SoundAmbienceID"
+  ],
+  "filedata_id": 1267065,
+  "rows": 1970
+}

@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "EntryPosition_0",
+    "EntryPosition_1",
+    "EntryPosition_2",
+    "ID",
+    "MapID",
+    "EntryRotation",
+    "UiTextureKitID",
+    "Flags"
+  ],
+  "filedata_id": 5550624,
+  "rows": 0
+}

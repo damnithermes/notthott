@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "QualityItemBonusListID",
+    "Quality",
+    "ParentILSQualitySetID"
+  ],
+  "filedata_id": 1624937,
+  "rows": 0
+}

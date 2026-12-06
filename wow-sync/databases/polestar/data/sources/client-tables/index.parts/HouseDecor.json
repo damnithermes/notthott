@@ -1,0 +1,25 @@
+{
+  "columns": [
+    "Name_lang",
+    "InitialRotation_0",
+    "InitialRotation_1",
+    "InitialRotation_2",
+    "ID",
+    "GameObjectID",
+    "Flags",
+    "Type",
+    "ModelType",
+    "ModelFileDataID",
+    "ThumbnailFileDataID",
+    "WeightCost",
+    "ItemID",
+    "InitialScale",
+    "FirstTimeAcquisitionXP",
+    "OrderIndex",
+    "Field_12_0_0_63534_015",
+    "StartingQuantity",
+    "UiModelSceneID"
+  ],
+  "filedata_id": 5149691,
+  "rows": 0
+}

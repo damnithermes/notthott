@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "ModelFileID",
+    "Flags",
+    "Animscale",
+    "Pushscale",
+    "Size_variation_min",
+    "Size_variation_max",
+    "Rotation_variation_min",
+    "Rotation_variation_max",
+    "TerrainColorGradingRampID"
+  ],
+  "filedata_id": 1308057,
+  "rows": 436
+}

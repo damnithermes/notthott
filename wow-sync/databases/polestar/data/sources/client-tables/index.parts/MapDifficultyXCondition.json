@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "FailureDescription_lang",
+    "PlayerConditionID",
+    "OrderIndex",
+    "MapDifficultyID"
+  ],
+  "filedata_id": 1375435,
+  "rows": 231
+}

@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Flags",
+    "FoleySoundID",
+    "SheatheSoundID",
+    "UnsheatheSoundID"
+  ],
+  "filedata_id": 1294217,
+  "rows": 8
+}

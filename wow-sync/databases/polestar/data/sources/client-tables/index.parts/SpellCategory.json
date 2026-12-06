@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Flags",
+    "UsesPerWeek",
+    "MaxCharges",
+    "ChargeRecoveryTime",
+    "TypeMask"
+  ],
+  "filedata_id": 1280619,
+  "rows": 269
+}

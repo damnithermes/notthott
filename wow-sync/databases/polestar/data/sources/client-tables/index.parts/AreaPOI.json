@@ -1,0 +1,30 @@
+{
+  "columns": [
+    "Name_lang",
+    "Description_lang",
+    "ID",
+    "Pos_0",
+    "Pos_1",
+    "Pos_2",
+    "PortLocID",
+    "PlayerConditionID",
+    "Field_12_0_5_66529_006",
+    "UiTextureAtlasMemberID",
+    "Flags",
+    "WMOGroupID",
+    "PoiDataType",
+    "PoiData",
+    "Field_9_1_0_38783_011",
+    "ContinentID",
+    "AreaID",
+    "WorldStateID",
+    "Field_10_0_0_45141_012",
+    "UiWidgetSetID",
+    "UiTextureKitID",
+    "Field_9_1_0_38783_017",
+    "Importance",
+    "Icon"
+  ],
+  "filedata_id": 1000630,
+  "rows": 372
+}

@@ -1,0 +1,23 @@
+{
+  "columns": [
+    "Pos_0",
+    "Pos_1",
+    "Pos_2",
+    "ID",
+    "ContinentID",
+    "PhaseUseFlags",
+    "PhaseID",
+    "PhaseGroupID",
+    "Radius",
+    "Box_length",
+    "Box_width",
+    "Box_height",
+    "Box_yaw",
+    "ShapeType",
+    "ShapeID",
+    "AreaTriggerActionSetID",
+    "Flags"
+  ],
+  "filedata_id": 1354401,
+  "rows": 333
+}

@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "RaceID",
+    "ClassID",
+    "OtherFactionRaceID"
+  ],
+  "filedata_id": 1343386,
+  "rows": 56
+}

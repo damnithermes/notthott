@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "ChrRacesID",
+    "ChrModelID",
+    "Sex",
+    "AllowedTransmogSlots"
+  ],
+  "filedata_id": 3490304,
+  "rows": 116
+}

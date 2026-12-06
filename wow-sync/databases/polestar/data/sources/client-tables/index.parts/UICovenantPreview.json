@@ -1,0 +1,22 @@
+{
+  "columns": [
+    "FeatureName_lang",
+    "FeatureDescription_lang",
+    "ID",
+    "CovenantID",
+    "UiMapID",
+    "Crest",
+    "TransmogSetID0",
+    "TextureKit",
+    "MountID",
+    "PlayerChoiceResponseID",
+    "Field_9_0_1_33978_008",
+    "Field_9_0_1_34902_009",
+    "TransmogSetID1",
+    "TransmogSetID2",
+    "TransmogSetID3",
+    "FeatureTextureID"
+  ],
+  "filedata_id": 3502043,
+  "rows": 0
+}

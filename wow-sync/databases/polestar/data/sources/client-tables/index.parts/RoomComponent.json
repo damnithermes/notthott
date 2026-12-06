@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "OffsetPos_0",
+    "OffsetPos_1",
+    "OffsetPos_2",
+    "OffsetRot_0",
+    "OffsetRot_1",
+    "OffsetRot_2",
+    "ID",
+    "RoomWmoDataID",
+    "ModelFileDataID",
+    "Type",
+    "MeshStyleFilterID",
+    "ConnectionType",
+    "Flags"
+  ],
+  "filedata_id": 5503432,
+  "rows": 0
+}

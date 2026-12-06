@@ -1,0 +1,18 @@
+{
+  "columns": [
+    "ID",
+    "GarrAbilityID",
+    "AbilityAction",
+    "AbilityTargetType",
+    "GarrMechanicTypeID",
+    "CombatWeightBase",
+    "CombatWeightMax",
+    "ActionValueFlat",
+    "ActionRace",
+    "ActionHours",
+    "ActionRecordID",
+    "Flags"
+  ],
+  "filedata_id": 966241,
+  "rows": 0
+}

@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "IsWeeklyChestRetiredPlayerConditionID",
+    "WeeklyRewardTextureKitID",
+    "ShouldShowRetirementMessagePlayerConditionID"
+  ],
+  "filedata_id": 4737221,
+  "rows": 0
+}

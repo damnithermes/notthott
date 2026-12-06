@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Value_0",
+    "Value_1",
+    "Value_2",
+    "Value_3",
+    "ParentItemBonusListID",
+    "Type",
+    "OrderIndex"
+  ],
+  "filedata_id": 959070,
+  "rows": 1126
+}

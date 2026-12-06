@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "SoundKitID",
+    "FileDataID",
+    "Frequency",
+    "Volume",
+    "PlayerConditionID"
+  ],
+  "filedata_id": 1237435,
+  "rows": 91287
+}

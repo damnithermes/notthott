@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "WorldStateID",
+    "WorldStateValue",
+    "AreaID",
+    "WMOAreaID",
+    "ZoneIntroMusicID",
+    "ZoneMusicID",
+    "SoundAmbienceID",
+    "SoundProviderPreferencesID",
+    "OrderBy"
+  ],
+  "filedata_id": 1266941,
+  "rows": 72
+}

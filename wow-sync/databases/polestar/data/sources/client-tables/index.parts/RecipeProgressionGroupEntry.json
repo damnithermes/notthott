@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "RecipeProgressionGroupID",
+    "SkillLineAbilityID",
+    "Order",
+    "RequiredRecipeExperience",
+    "EarnedExperienceMask",
+    "Field_9_0_1_35256_005"
+  ],
+  "filedata_id": 3671785,
+  "rows": 0
+}

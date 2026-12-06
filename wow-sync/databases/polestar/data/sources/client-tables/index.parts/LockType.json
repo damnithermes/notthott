@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "ResourceName_lang",
+    "Verb_lang",
+    "CursorName",
+    "EnumID",
+    "TrackingIcon"
+  ],
+  "filedata_id": 1284823,
+  "rows": 23
+}

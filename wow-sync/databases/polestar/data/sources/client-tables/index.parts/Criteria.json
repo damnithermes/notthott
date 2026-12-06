@@ -1,0 +1,18 @@
+{
+  "columns": [
+    "ID",
+    "Type",
+    "Asset",
+    "Modifier_tree_ID",
+    "Start_event",
+    "Start_asset",
+    "Start_timer",
+    "Fail_event",
+    "Fail_asset",
+    "Flags",
+    "Eligibility_world_state_ID",
+    "Eligibility_world_state_value"
+  ],
+  "filedata_id": 1263817,
+  "rows": 3341
+}

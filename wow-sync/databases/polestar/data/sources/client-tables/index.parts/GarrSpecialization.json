@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Tooltip_lang",
+    "BuildingType",
+    "SpecType",
+    "RequiredUpgradeLevel",
+    "IconFileDataID",
+    "Param_0",
+    "Param_1"
+  ],
+  "filedata_id": 937647,
+  "rows": 0
+}

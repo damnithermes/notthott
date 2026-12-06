@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "OrderIndex",
+    "Field_11_1_7_60520_002",
+    "ConditionType",
+    "ConditionValue1",
+    "ConditionValue2",
+    "ConditionValue3",
+    "AssistedCombatStepID"
+  ],
+  "filedata_id": 6698667,
+  "rows": 0
+}

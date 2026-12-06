@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "CurrencyTypesID",
+    "CurrencyCount",
+    "OverrideRecraftCurrencyCount",
+    "OrderSource"
+  ],
+  "filedata_id": 1135239,
+  "rows": 0
+}

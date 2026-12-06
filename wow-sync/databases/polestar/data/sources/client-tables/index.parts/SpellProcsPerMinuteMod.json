@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Type",
+    "Param",
+    "Coeff",
+    "PlayerConditionID",
+    "SpellProcsPerMinuteID"
+  ],
+  "filedata_id": 1133525,
+  "rows": 0
+}

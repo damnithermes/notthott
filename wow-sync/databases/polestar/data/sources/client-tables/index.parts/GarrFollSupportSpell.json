@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "HordeSpellID",
+    "AllianceSpellID",
+    "OrderIndex",
+    "GarrFollowerID"
+  ],
+  "filedata_id": 1345970,
+  "rows": 0
+}

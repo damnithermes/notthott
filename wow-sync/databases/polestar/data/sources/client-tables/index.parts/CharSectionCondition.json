@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "BaseSection",
+    "Sex",
+    "VariationIndex",
+    "ColorIndex",
+    "AchievementID",
+    "RaceID"
+  ],
+  "filedata_id": 2388725,
+  "rows": 0
+}

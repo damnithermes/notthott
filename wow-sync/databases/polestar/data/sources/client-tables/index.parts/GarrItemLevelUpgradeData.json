@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Operation",
+    "MinItemLevel",
+    "MaxItemLevel",
+    "FollowerTypeID"
+  ],
+  "filedata_id": 1572314,
+  "rows": 0
+}

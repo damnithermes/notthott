@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "RequiredLevel",
+    "AzeritePowerID",
+    "AzeriteEssenceType",
+    "IsHeartEssenceUnlock"
+  ],
+  "filedata_id": 1915395,
+  "rows": 0
+}

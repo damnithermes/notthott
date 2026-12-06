@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "Cost",
+    "Name_lang",
+    "ID",
+    "OrderIndex",
+    "Source",
+    "Flags",
+    "SetType",
+    "OverrideCostModifier",
+    "Field_12_0_5_66330_008"
+  ],
+  "filedata_id": 7320164,
+  "rows": 51
+}

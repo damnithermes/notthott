@@ -1,0 +1,18 @@
+{
+  "columns": [
+    "Message_lang",
+    "ID",
+    "DifficultyID",
+    "LockID",
+    "ResetInterval",
+    "MaxPlayers",
+    "ItemContext",
+    "ItemContextPickerID",
+    "Flags",
+    "ContentTuningID",
+    "WorldStateExpressionID",
+    "MapID"
+  ],
+  "filedata_id": 1367868,
+  "rows": 142
+}

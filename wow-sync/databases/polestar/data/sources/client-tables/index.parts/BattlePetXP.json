@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "ContentSetID",
+    "Level",
+    "WinsPerLevel",
+    "XpPerWin"
+  ],
+  "filedata_id": 7877962,
+  "rows": 123
+}

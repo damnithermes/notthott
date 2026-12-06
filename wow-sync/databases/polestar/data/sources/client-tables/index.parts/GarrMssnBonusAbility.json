@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "GarrFollowerTypeID",
+    "GarrMissionTextureID",
+    "GarrAbilityID",
+    "Radius",
+    "DurationSecs"
+  ],
+  "filedata_id": 1138458,
+  "rows": 0
+}

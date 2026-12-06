@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "ScriptTag",
+    "Position_0",
+    "Position_1",
+    "Position_2",
+    "ID",
+    "UiModelSceneID",
+    "Flags",
+    "UiModelSceneActorDisplayID",
+    "OrientationYaw",
+    "OrientationPitch",
+    "OrientationRoll",
+    "NormalizedScale",
+    "Field_1_60_1_70009_010"
+  ],
+  "filedata_id": 1548214,
+  "rows": 1016
+}

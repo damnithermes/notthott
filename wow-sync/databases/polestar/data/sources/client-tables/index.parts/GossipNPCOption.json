@@ -1,0 +1,24 @@
+{
+  "columns": [
+    "ID",
+    "GossipNpcOption",
+    "LFGDungeonsID",
+    "TrainerID",
+    "GarrFollowerTypeID",
+    "CharShipmentID",
+    "GarrTalentTreeID",
+    "UiMapID",
+    "UiItemInteractionID",
+    "Field_10_0_0_45141_008",
+    "Field_10_0_0_45141_009",
+    "CovenantID",
+    "GossipIndex",
+    "TraitTreeID",
+    "ProfessionID",
+    "Field_10_0_2_46144_014",
+    "NeighborhoodMapID",
+    "SkillLineID"
+  ],
+  "filedata_id": 4278503,
+  "rows": 1582
+}

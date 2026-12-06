@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "CreatureHealthMod",
+    "PlayerHealthMod",
+    "CreatureAutoAttackDPSMod",
+    "CreatureArmorMod",
+    "PlayerManaMod",
+    "PlayerPrimaryStatMod",
+    "PlayerSecondaryStatMod",
+    "ArmorConstantMod",
+    "CreatureSpellDamageMod"
+  ],
+  "filedata_id": 1969773,
+  "rows": 6
+}

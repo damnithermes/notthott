@@ -47,6 +47,9 @@ import ledger  # noqa: E402
 
 SNAPSHOT = ROOT / "wow-learning" / "snapshot" / "gaps.json"
 CORPUS = ROOT / "testing" / "fixtures" / "question-corpus" / "questions.json"
+# The committed index of every table the client holds. The client itself is
+# 49 GB and gitignored; the index is the part a checkout can read.
+CLIENT_INDEX = ROOT / "wow-sync" / "databases" / "polestar" / "data" / "sources" / "client-tables" / "index.json"
 REPAIRS = ROOT / "wow-learning" / "repairs.json"
 FIXTURE = ROOT / "testing" / "fixtures" / "gap-ledger" / "ledger-valid.json"
 MAX_BYTES = 5 * 1024 * 1024
@@ -238,6 +241,135 @@ def issue_body(record):
 def issue_title(record):
     space, subject, _ = ledger.subject_of(record["evidence"])
     return f"gap: {record['verdict']} {space} {subject}"
+
+
+# ---------------------------------------------------------------- client data
+
+# The two answers this step can give, in the repository's own vocabulary:
+# `no_data` is the absence code `wow-site/absence.py` owns, and `buildable`
+# means a client table could answer the gap. Nothing else is a verdict.
+CLIENT_DATA_CODES = ("buildable", "no_data")
+
+# Which client tables would answer a gap whose subject is this kind of thing.
+# The keys are the ledger's own id spaces; `source` is an evidence kind, not a
+# subject, and gets no table because it names a page rather than an entity.
+CLIENT_CANDIDATES = {
+    "item": ("ItemSparse", "Item"),
+    "quest": ("QuestV2", "QuestObjective"),
+    "npc": ("Creature", "CreatureDisplayInfo"),
+    "character": (),
+    "route": (),
+    "case": (),
+}
+
+
+def client_index(path=None):
+    """The committed client table index, or `None` when it is not there.
+
+    `None` is "unknown", never "no tables": an index that cannot be read must
+    not turn every gap into `no_data`.
+    """
+    try:
+        document = json.loads(Path(path or CLIENT_INDEX).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    tables = document.get("tables")
+    return tables if isinstance(tables, dict) and tables else None
+
+
+def subject_kind(record):
+    """The evidence kind that names an entity, in the ledger's own order."""
+    for row in record.get("evidence") or []:
+        kind = row.get("kind")
+        if kind in CLIENT_CANDIDATES:
+            return kind
+    return None
+
+
+def client_answer(record, tables):
+    """Ask the index whether this gap is buildable from client data.
+
+    A table that exists and holds rows is buildable; a table that exists and
+    holds none is the client saying the schema is there and the data is not,
+    which is `no_data` with that reason, not a card somebody will build into
+    nothing. A kind with no candidate table is `no_data` naming what was looked
+    for, so the next reader knows the question was asked.
+    """
+    kind = subject_kind(record)
+    if kind is None:
+        kinds = sorted({row.get("kind") for row in record.get("evidence") or []
+                        if row.get("kind")})
+        return {"verdict": "no_data", "kind": None, "table": None,
+                "reason": (f"no client table carries a gap about "
+                           f"{', '.join(kinds) or 'this'} evidence")}
+    candidates = CLIENT_CANDIDATES[kind]
+    if not candidates:
+        return {"verdict": "no_data", "kind": kind, "table": None,
+                "reason": f"the client holds no {kind} table; {kind} is not "
+                          f"client-derived data"}
+    empty = []
+    for name in candidates:
+        table = tables.get(name)
+        if table is None:
+            continue
+        if table.get("rows"):
+            return {"verdict": "buildable", "kind": kind, "table": name,
+                    "rows": table["rows"]}
+        empty.append(name)
+    looked = ", ".join(candidates)
+    if empty:
+        return {"verdict": "no_data", "kind": kind, "table": None,
+                "reason": f"{', '.join(empty)} exists in the client and holds 0 "
+                          f"rows; looked for {looked}"}
+    return {"verdict": "no_data", "kind": kind, "table": None,
+            "reason": f"the client holds none of {looked}"}
+
+
+def client_data_report(gaps_path, index_path, as_json=False):
+    """One verdict per recorded gap. Read-only: it files nothing and writes nothing.
+
+    A `buildable` row prints as the card it would become, naming the table —
+    that line is the deliverable this step adds. Filing stays the promoter's
+    `--detections --file` path for gap issues; the board is not a second queue.
+    """
+    tables = client_index(index_path)
+    if tables is None:
+        print(f"SKIP — no client table index at {index_path}; build it with "
+              f"the wow-sync index builder (`client_table_index.py`)", file=sys.stderr)
+        return 3
+    try:
+        snapshot = json.loads(Path(gaps_path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"SKIP — cannot read {gaps_path}: {exc}", file=sys.stderr)
+        return 3
+    records = snapshot.get("issues") or []
+    if not records:
+        print(f"client-data: no recorded gaps — {gaps_path} holds 0 issues")
+        return 0
+    rows = []
+    for record in records:
+        answer = client_answer(record, tables)
+        row = {"key": record.get("key"), "title": issue_title(record), **answer}
+        if answer["verdict"] == "buildable":
+            row["card"] = (f"{issue_title(record)} — client table "
+                           f"{answer['table']} ({answer['rows']} rows)")
+        rows.append(row)
+    buildable = [row for row in rows if row["verdict"] == "buildable"]
+    if as_json:
+        print(json.dumps({"verdicts": rows,
+                          "summary": {code: sum(1 for row in rows
+                                                if row["verdict"] == code)
+                                      for code in CLIENT_DATA_CODES}},
+                         indent=2, sort_keys=True))
+        return 0
+    for row in rows:
+        if row["verdict"] == "buildable":
+            print(f"would card: {row['card']}")
+        else:
+            print(f"client-data: no_data — {row['title']} — {row['reason']}")
+    print(f"client-data: {len(buildable)} buildable, {len(rows) - len(buildable)} "
+          f"no_data of {len(rows)} recorded gap(s)")
+    return 0
 
 
 # ---------------------------------------------------------------- gh
@@ -457,6 +589,31 @@ def self_test():
     result = decide([player])[0]
     check("a player record cannot promote itself", not result["promote"])
 
+    # The client-data step: a gap whose subject the client carries is buildable
+    # and names the table; one it does not is `no_data` with the reason. The
+    # tables are a fixture, not the host index, so this is the step's own
+    # decision and not the data's.
+    tables = {"ItemSparse": {"rows": 19377, "columns": ["ID"]},
+              "Item": {"rows": 31984, "columns": ["ID"]},
+              "QuestV2": {"rows": 0, "columns": ["ID"]},
+              "Creature": {"rows": 179, "columns": ["ID"]}}
+    answer = client_answer({"producer": "404", "verdict": "renderer_bug",
+                            "evidence": [{"kind": "item", "id": "868"}]}, tables)
+    check("a gap the client carries is buildable and names the table",
+          answer["verdict"] == "buildable" and answer["table"] == "ItemSparse",
+          str(answer))
+    answer = client_answer({"producer": "corpus", "verdict": "corpus_gap",
+                            "evidence": [{"kind": "quest", "id": "3371"}]}, tables)
+    check("a table that exists with 0 rows is no_data, not a card",
+          answer["verdict"] == "no_data" and "0 rows" in answer["reason"],
+          str(answer))
+    answer = client_answer({"producer": "menu", "verdict": "menu",
+                            "evidence": [{"kind": "route", "id": "/plan/leveling"}]},
+                           tables)
+    check("a route gap has no client table and records no_data",
+          answer["verdict"] == "no_data" and answer["kind"] == "route",
+          str(answer))
+
     return 1 if failures else 0
 
 
@@ -484,6 +641,13 @@ def main(argv=None):
     parser.add_argument("--ensure-labels", action="store_true",
                         help="create the gap labels if the repository lacks them")
     parser.add_argument("--record-only-out", help="write non-promoted decisions as JSONL")
+    parser.add_argument("--client-data", action="store_true", dest="client_data",
+                        help="ask the client table index whether each recorded gap "
+                             "is buildable; prints a card line or `no_data`")
+    parser.add_argument("--index", default=str(CLIENT_INDEX),
+                        help="the client table index --client-data reads")
+    parser.add_argument("--json", action="store_true",
+                        help="--client-data: print the verdicts as JSON")
     parser.add_argument("--now", help="pin the clock (YYYY-MM-DDTHH:MM:SSZ)")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
@@ -494,6 +658,12 @@ def main(argv=None):
     if args.file and args.local_evidence:
         parser.error("--local-evidence is a dry-run switch: an origin on this "
                      "host is not public evidence and cannot file an issue")
+
+    # A read-only question about what the client holds. It reads the snapshot
+    # itself and files nothing, so it must not depend on the ledger's shape or
+    # on the clock the promoter needs below.
+    if args.client_data:
+        return client_data_report(args.snapshot, args.index, as_json=args.json)
 
     now = ledger.parse_stamp(args.now) if args.now else None
     if now is None:

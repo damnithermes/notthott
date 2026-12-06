@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Flags",
+    "TextureWidth",
+    "TextureHeight",
+    "OccupiedTexture",
+    "UnoccupiedTexture"
+  ],
+  "filedata_id": 3311405,
+  "rows": 1
+}

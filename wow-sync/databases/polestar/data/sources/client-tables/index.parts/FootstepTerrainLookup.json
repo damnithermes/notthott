@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "CreatureFootstepID",
+    "TerrainSoundID",
+    "SoundID",
+    "SoundIDSplash"
+  ],
+  "filedata_id": 1267647,
+  "rows": 308
+}

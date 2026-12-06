@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Rank",
+    "SpellItemEnchantmentID",
+    "ItemID",
+    "CraftingDataID"
+  ],
+  "filedata_id": 4659601,
+  "rows": 0
+}

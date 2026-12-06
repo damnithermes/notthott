@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Quality",
+    "XpToNextQuality",
+    "GarrFollowerTypeID",
+    "AbilityCount",
+    "TraitCount",
+    "ShipmentXP",
+    "ClassSpecID"
+  ],
+  "filedata_id": 1027793,
+  "rows": 0
+}

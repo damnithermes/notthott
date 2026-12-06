@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "ID",
+    "ExpansionID",
+    "CreatureHealth",
+    "PlayerHealth",
+    "CreatureAutoAttackDps",
+    "CreatureArmor",
+    "PlayerMana",
+    "PlayerPrimaryStat",
+    "PlayerSecondaryStat",
+    "ArmorConstant",
+    "CreatureSpellDamage",
+    "ContentSetID",
+    "Lvl"
+  ],
+  "filedata_id": 1937326,
+  "rows": 133
+}

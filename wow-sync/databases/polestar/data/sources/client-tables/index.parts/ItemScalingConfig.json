@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "ItemOffsetCurveID",
+    "ItemLevel",
+    "RequiredLevel",
+    "ItemSquishEraID",
+    "Flags"
+  ],
+  "filedata_id": 7322705,
+  "rows": 0
+}

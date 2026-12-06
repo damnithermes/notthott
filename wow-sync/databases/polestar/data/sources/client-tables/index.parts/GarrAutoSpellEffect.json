@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "EffectIndex",
+    "Effect",
+    "Points",
+    "TargetType",
+    "Flags",
+    "Period"
+  ],
+  "filedata_id": 3307335,
+  "rows": 0
+}

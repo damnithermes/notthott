@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "OrderIndex",
+    "ItemID",
+    "CurrencyTypesID",
+    "MaxDifficultyAdjustment",
+    "ReagentEffectPct",
+    "Field_12_0_0_64124_006",
+    "ModifiedCraftingCategoryID"
+  ],
+  "filedata_id": 4382197,
+  "rows": 0
+}

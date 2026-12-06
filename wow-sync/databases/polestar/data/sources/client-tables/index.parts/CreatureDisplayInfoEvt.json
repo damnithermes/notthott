@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Fourcc",
+    "SpellVisualKitID",
+    "Flags",
+    "CreatureDisplayInfoID"
+  ],
+  "filedata_id": 1586882,
+  "rows": 0
+}

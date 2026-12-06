@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "FactionID",
+    "DepositRate",
+    "ConsignmentRate"
+  ],
+  "filedata_id": 1237439,
+  "rows": 24
+}

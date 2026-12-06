@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "TraitDefinitionID",
+    "EffectIndex",
+    "OperationType",
+    "CurveID"
+  ],
+  "filedata_id": 4536895,
+  "rows": 664
+}

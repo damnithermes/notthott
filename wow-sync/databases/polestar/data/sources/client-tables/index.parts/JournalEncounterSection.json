@@ -1,0 +1,22 @@
+{
+  "columns": [
+    "ID",
+    "Title_lang",
+    "BodyText_lang",
+    "JournalEncounterID",
+    "OrderIndex",
+    "ParentSectionID",
+    "FirstChildSectionID",
+    "NextSiblingSectionID",
+    "Type",
+    "IconCreatureDisplayInfoID",
+    "UiModelSceneID",
+    "SpellID",
+    "IconFileDataID",
+    "Flags",
+    "IconFlags",
+    "DifficultyMask"
+  ],
+  "filedata_id": 1134413,
+  "rows": 0
+}

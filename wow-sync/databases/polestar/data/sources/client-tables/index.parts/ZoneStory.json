@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "PlayerFactionGroupID",
+    "DisplayAchievementID",
+    "DisplayUIMapID",
+    "PlayerUIMapID"
+  ],
+  "filedata_id": 1797864,
+  "rows": 0
+}

@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "SourceAlliance_lang",
+    "SourceHorde_lang",
+    "AzeriteEssenceID",
+    "Tier",
+    "MajorPowerDescription",
+    "MinorPowerDescription",
+    "MajorPowerActual",
+    "MinorPowerActual"
+  ],
+  "filedata_id": 2829666,
+  "rows": 0
+}

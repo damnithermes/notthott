@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "MapOffset_0",
+    "MapOffset_1",
+    "ID",
+    "GarrBuildingID",
+    "GarrSiteLevelPlotInstID",
+    "UiTextureAtlasMemberID"
+  ],
+  "filedata_id": 983298,
+  "rows": 0
+}

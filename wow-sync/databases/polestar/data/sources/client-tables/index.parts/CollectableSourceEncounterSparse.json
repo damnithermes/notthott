@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "JournalEncounterID",
+    "DifficultyID",
+    "CollectableSourceInfoID"
+  ],
+  "filedata_id": 5152908,
+  "rows": 0
+}

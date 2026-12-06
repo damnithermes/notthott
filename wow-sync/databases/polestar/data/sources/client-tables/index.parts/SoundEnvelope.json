@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "SoundKitID",
+    "EnvelopeType",
+    "Flags",
+    "CurveID",
+    "DecayIndex",
+    "SustainIndex",
+    "ReleaseIndex"
+  ],
+  "filedata_id": 1693131,
+  "rows": 259
+}

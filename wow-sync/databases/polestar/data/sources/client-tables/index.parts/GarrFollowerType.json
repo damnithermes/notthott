@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "GarrTypeID",
+    "MaxFollowers",
+    "MaxFollowerBuildingType",
+    "MaxItemLevel",
+    "LevelRangeBias",
+    "ItemLevelRangeBias",
+    "Flags"
+  ],
+  "filedata_id": 1118784,
+  "rows": 0
+}

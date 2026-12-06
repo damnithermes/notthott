@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "AnimationDataID",
+    "CloakDampeningID",
+    "FileDataID"
+  ],
+  "filedata_id": 1465904,
+  "rows": 235
+}

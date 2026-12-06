@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "BattlePetAbilityID",
+    "RequiredLevel",
+    "SlotEnum",
+    "BattlePetSpeciesID"
+  ],
+  "filedata_id": 801582,
+  "rows": 0
+}

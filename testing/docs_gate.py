@@ -90,7 +90,11 @@ RULE_DOCS = DOCS + (".hermes.md", "wow-site/AGENTS.md", "RUNNING.md",
                         # The worker environment names the two scripts that
                         # enforce a card's `Needs:` line, so a rename turns
                         # path-missing here instead of rotting the contract.
-                        "docs/qa/WORKER-ENV.md")
+                        "docs/qa/WORKER-ENV.md",
+                        # The coverage map names the index builder, the gate that
+                        # reads it and the corpus it maps; a rename has to be
+                        # caught here, not by the next reader.
+                        "docs/data-coverage.md")
 CONTRACT = "wow-auction/AH-CONTRACT.md"
 SETTINGS = "wow-auction/router/settings/defaults.json"
 ATTRIBUTION = "ATTRIBUTION.md"

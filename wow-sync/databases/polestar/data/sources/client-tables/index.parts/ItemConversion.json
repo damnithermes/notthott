@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "Field_9_2_0_42069_001",
+    "ItemBonusTreeID",
+    "ItemLogicalCostGroupID",
+    "AlternateItemLogicalCostGroupID",
+    "PlayerConditionID",
+    "Flags"
+  ],
+  "filedata_id": 4337196,
+  "rows": 0
+}

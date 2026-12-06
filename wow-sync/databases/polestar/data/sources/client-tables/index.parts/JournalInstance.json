@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Description_lang",
+    "MapID",
+    "BackgroundFileDataID",
+    "ButtonFileDataID",
+    "ButtonSmallFileDataID",
+    "LoreFileDataID",
+    "Flags",
+    "AreaID",
+    "CovenantID"
+  ],
+  "filedata_id": 1237438,
+  "rows": 0
+}

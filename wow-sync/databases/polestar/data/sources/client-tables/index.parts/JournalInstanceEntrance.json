@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Position_0",
+    "Position_1",
+    "Position_2",
+    "MapID",
+    "AreaTableID",
+    "Faction",
+    "JournalInstanceID"
+  ],
+  "filedata_id": 5228481,
+  "rows": 0
+}

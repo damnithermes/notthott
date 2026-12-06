@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "ChrCustomizationOptionID",
+    "ChrCustomizationChoiceID",
+    "CreatureDisplayInfoExtraID"
+  ],
+  "filedata_id": 3692043,
+  "rows": 87919
+}

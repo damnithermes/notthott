@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "ChrModelID",
+    "ChrCustomizationReqID",
+    "PlayerConditionID",
+    "Flags",
+    "ChrCustomizationCategoryID"
+  ],
+  "filedata_id": 5211412,
+  "rows": 5
+}

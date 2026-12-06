@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "GossipNpcOption",
+    "IconFileDataID",
+    "Flags"
+  ],
+  "filedata_id": 4335720,
+  "rows": 50
+}

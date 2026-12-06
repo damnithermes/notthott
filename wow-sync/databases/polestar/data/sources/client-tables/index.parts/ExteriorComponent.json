@@ -1,0 +1,22 @@
+{
+  "columns": [
+    "Name_lang",
+    "EntryOffset_0",
+    "EntryOffset_1",
+    "EntryOffset_2",
+    "ID",
+    "Size",
+    "HouseExteriorWmoDataID",
+    "ParentComponentID",
+    "ModelFileDataID",
+    "Flags",
+    "Field_12_0_0_63534_007",
+    "Type",
+    "Field_12_0_0_63534_009",
+    "GameObjectID",
+    "Field_11_2_7_64044_011",
+    "ItemID"
+  ],
+  "filedata_id": 6931305,
+  "rows": 0
+}

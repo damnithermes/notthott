@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "DisplayName_lang",
+    "DisplayNameShort_lang",
+    "Flags",
+    "RangeMin_0",
+    "RangeMin_1",
+    "RangeMax_0",
+    "RangeMax_1"
+  ],
+  "filedata_id": 1146820,
+  "rows": 61
+}

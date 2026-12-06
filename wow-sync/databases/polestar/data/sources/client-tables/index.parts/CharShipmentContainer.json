@@ -1,0 +1,23 @@
+{
+  "columns": [
+    "ID",
+    "Description_lang",
+    "PendingText_lang",
+    "UiTextureKitID",
+    "GarrTypeID",
+    "GarrBuildingType",
+    "BaseCapacity",
+    "SmallDisplayInfoID",
+    "MediumDisplayInfoID",
+    "LargeDisplayInfoID",
+    "WorkingDisplayInfoID",
+    "WorkingSpellVisualID",
+    "CompleteSpellVisualID",
+    "MediumThreshold",
+    "LargeThreshold",
+    "Faction",
+    "CrossFactionID"
+  ],
+  "filedata_id": 972405,
+  "rows": 0
+}

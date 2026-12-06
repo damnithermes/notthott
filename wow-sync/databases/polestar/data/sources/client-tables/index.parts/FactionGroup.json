@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "InternalName",
+    "Name_lang",
+    "MaskID",
+    "HonorCurrencyTextureFileID",
+    "ConquestCurrencyTextureFileID"
+  ],
+  "filedata_id": 1343595,
+  "rows": 4
+}

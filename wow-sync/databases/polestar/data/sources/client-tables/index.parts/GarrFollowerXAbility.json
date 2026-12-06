@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "OrderIndex",
+    "FactionIndex",
+    "GarrAbilityID",
+    "GarrFollowerID"
+  ],
+  "filedata_id": 968468,
+  "rows": 0
+}

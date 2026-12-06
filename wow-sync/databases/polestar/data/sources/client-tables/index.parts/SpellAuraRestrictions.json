@@ -1,0 +1,21 @@
+{
+  "columns": [
+    "ID",
+    "DifficultyID",
+    "CasterAuraState",
+    "TargetAuraState",
+    "ExcludeCasterAuraState",
+    "ExcludeTargetAuraState",
+    "CasterAuraSpell",
+    "TargetAuraSpell",
+    "ExcludeCasterAuraSpell",
+    "ExcludeTargetAuraSpell",
+    "CasterAuraType",
+    "TargetAuraType",
+    "ExcludeCasterAuraType",
+    "ExcludeTargetAuraType",
+    "SpellID"
+  ],
+  "filedata_id": 981566,
+  "rows": 331
+}

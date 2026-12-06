@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "AreaID",
+    "MinFarClip",
+    "MinHorizonStart",
+    "Flags"
+  ],
+  "filedata_id": 1537162,
+  "rows": 0
+}

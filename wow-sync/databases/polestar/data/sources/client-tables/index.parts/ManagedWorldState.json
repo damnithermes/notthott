@@ -1,0 +1,20 @@
+{
+  "columns": [
+    "ID",
+    "CurrentStageWorldStateID",
+    "ProgressWorldStateID",
+    "UpTimeSecs",
+    "DownTimeSecs",
+    "AccumulationStateTargetValue",
+    "DepletionStateTargetValue",
+    "AccumulationAmountPerMinute",
+    "DepletionAmountPerMinute",
+    "Field_8_1_5_29418_009",
+    "OccurrencesWorldStateID_0",
+    "OccurrencesWorldStateID_1",
+    "OccurrencesWorldStateID_2",
+    "OccurrencesWorldStateID_3"
+  ],
+  "filedata_id": 1587159,
+  "rows": 0
+}

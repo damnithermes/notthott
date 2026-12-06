@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "SpecSetID",
+    "InventoryTypeMask",
+    "SpellID",
+    "ItemBonusListID",
+    "PlayerConditionID",
+    "Field_9_0_1_34972_007",
+    "UnlockItemID",
+    "CovenantID",
+    "Field_9_1_0_38549_010"
+  ],
+  "filedata_id": 3500241,
+  "rows": 0
+}

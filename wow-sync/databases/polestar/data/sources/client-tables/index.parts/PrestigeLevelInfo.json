@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "HonorLevel",
+    "BadgeTextureFileDataID",
+    "Flags",
+    "AwardedAchievementID"
+  ],
+  "filedata_id": 1275869,
+  "rows": 0
+}

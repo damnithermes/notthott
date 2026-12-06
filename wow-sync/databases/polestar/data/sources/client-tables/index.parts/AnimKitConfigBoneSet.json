@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "AnimKitBoneSetID",
+    "AnimKitPriorityID",
+    "ParentAnimKitConfigID"
+  ],
+  "filedata_id": 1300873,
+  "rows": 266
+}

@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "Text_lang",
+    "RelationshipFlags",
+    "EmotesTextID"
+  ],
+  "filedata_id": 1283024,
+  "rows": 1350
+}

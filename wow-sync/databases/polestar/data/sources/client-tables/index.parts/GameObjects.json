@@ -1,0 +1,32 @@
+{
+  "columns": [
+    "Name_lang",
+    "Pos_0",
+    "Pos_1",
+    "Pos_2",
+    "Rot_0",
+    "Rot_1",
+    "Rot_2",
+    "Rot_3",
+    "ID",
+    "OwnerID",
+    "DisplayID",
+    "Flags",
+    "Scale",
+    "TypeID",
+    "PhaseUseFlags",
+    "PhaseID",
+    "PhaseGroupID",
+    "Field_11_0_0_54210_011",
+    "PropValue_0",
+    "PropValue_1",
+    "PropValue_2",
+    "PropValue_3",
+    "PropValue_4",
+    "PropValue_5",
+    "PropValue_6",
+    "PropValue_7"
+  ],
+  "filedata_id": 841620,
+  "rows": 1526
+}

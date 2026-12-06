@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "ClassName_lang",
+    "ClassID",
+    "PriceModifier",
+    "Flags"
+  ],
+  "filedata_id": 1140189,
+  "rows": 17
+}

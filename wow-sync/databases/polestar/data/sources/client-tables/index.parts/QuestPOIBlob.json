@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "MapID",
+    "UiMapID",
+    "Flags",
+    "NumPoints",
+    "QuestID",
+    "ObjectiveIndex",
+    "ObjectiveID",
+    "PlayerConditionID",
+    "NavigationPlayerConditionID"
+  ],
+  "filedata_id": 1251882,
+  "rows": 57
+}

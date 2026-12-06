@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "RangeIndex",
+    "MinLevel",
+    "MaxLevel",
+    "MapID"
+  ],
+  "filedata_id": 1339820,
+  "rows": 24
+}

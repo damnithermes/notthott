@@ -1,0 +1,23 @@
+{
+  "columns": [
+    "ID",
+    "CondType",
+    "TraitTreeID",
+    "GrantedRanks",
+    "QuestID",
+    "AchievementID",
+    "SpecSetID",
+    "TraitNodeGroupID",
+    "TraitNodeID",
+    "TraitNodeEntryID",
+    "TraitCurrencyID",
+    "SpentAmountRequired",
+    "Flags",
+    "RequiredLevel",
+    "FreeSharedStringID",
+    "SpendMoreSharedStringID",
+    "TraitCondAccountElementID"
+  ],
+  "filedata_id": 4543085,
+  "rows": 171
+}

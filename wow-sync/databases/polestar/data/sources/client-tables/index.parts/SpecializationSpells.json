@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "Description_lang",
+    "ID",
+    "SpecID",
+    "SpellID",
+    "OverridesSpellID",
+    "DisplayOrder"
+  ],
+  "filedata_id": 1240335,
+  "rows": 0
+}

@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "SpellVisualKitID",
+    "Probability",
+    "SpellVisualKitPickerID"
+  ],
+  "filedata_id": 3989479,
+  "rows": 0
+}

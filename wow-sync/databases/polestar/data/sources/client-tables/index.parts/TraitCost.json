@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "InternalName",
+    "ID",
+    "Amount",
+    "TraitCurrencyID",
+    "CurveID"
+  ],
+  "filedata_id": 4420295,
+  "rows": 11
+}

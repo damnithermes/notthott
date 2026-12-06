@@ -1,0 +1,21 @@
+{
+  "columns": [
+    "ID",
+    "Duration",
+    "FadeIn",
+    "FadeOut",
+    "FresnelCoefficient",
+    "GlowRed",
+    "GlowGreen",
+    "GlowBlue",
+    "GlowAlpha",
+    "GlowMultiplier",
+    "Flags",
+    "InitialDelay",
+    "CurveID",
+    "Priority",
+    "Field_12_1_0_68569_013"
+  ],
+  "filedata_id": 1387381,
+  "rows": 22
+}

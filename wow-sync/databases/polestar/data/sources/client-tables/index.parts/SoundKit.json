@@ -1,0 +1,23 @@
+{
+  "columns": [
+    "ID",
+    "SoundType",
+    "VolumeFloat",
+    "Flags",
+    "MinDistance",
+    "DistanceCutoff",
+    "EAXDef",
+    "SoundKitAdvancedID",
+    "VolumeVariationPlus",
+    "VolumeVariationMinus",
+    "PitchVariationPlus",
+    "PitchVariationMinus",
+    "DialogType",
+    "PitchAdjust",
+    "BusOverwriteID",
+    "MaxInstances",
+    "SoundMixGroupID"
+  ],
+  "filedata_id": 1237434,
+  "rows": 23409
+}

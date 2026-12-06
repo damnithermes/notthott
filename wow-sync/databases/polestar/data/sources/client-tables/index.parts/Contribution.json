@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "Description_lang",
+    "Name_lang",
+    "ManagedWorldStateInputID",
+    "OrderIndex",
+    "ContributionStyleContainer",
+    "UiTextureAtlasMemberID_0",
+    "UiTextureAtlasMemberID_1",
+    "UiTextureAtlasMemberID_2",
+    "UiTextureAtlasMemberID_3"
+  ],
+  "filedata_id": 1587153,
+  "rows": 0
+}

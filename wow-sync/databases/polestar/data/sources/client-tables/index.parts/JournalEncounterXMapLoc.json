@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "Map_0",
+    "Map_1",
+    "JournalEncounterID",
+    "MapDisplayConditionID",
+    "Flags",
+    "UiMapID"
+  ],
+  "filedata_id": 1722928,
+  "rows": 0
+}

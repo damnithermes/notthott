@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "ID",
+    "ReqSource_lang",
+    "ReqType",
+    "ClassMask",
+    "RegionGroupMask",
+    "ReqAchievementID",
+    "ReqQuestID",
+    "OverrideArchive",
+    "ReqItemModifiedAppearanceID",
+    "RaceMasks_0",
+    "RaceMasks_1"
+  ],
+  "filedata_id": 3450453,
+  "rows": 496
+}

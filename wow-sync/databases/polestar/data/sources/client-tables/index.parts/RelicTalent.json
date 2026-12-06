@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Type",
+    "ArtifactPowerID",
+    "ArtifactPowerLabel",
+    "PVal",
+    "Flags"
+  ],
+  "filedata_id": 1671256,
+  "rows": 0
+}

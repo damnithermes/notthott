@@ -1,0 +1,19 @@
+{
+  "columns": [
+    "Name_lang",
+    "SourceText_lang",
+    "Description_lang",
+    "ID",
+    "MountTypeID",
+    "Flags",
+    "SourceTypeEnum",
+    "SourceSpellID",
+    "PlayerConditionID",
+    "MountFlyRideHeight",
+    "UiModelSceneID",
+    "MountSpecialRiderAnimKitID",
+    "MountSpecialSpellVisualKitID"
+  ],
+  "filedata_id": 921760,
+  "rows": 141
+}

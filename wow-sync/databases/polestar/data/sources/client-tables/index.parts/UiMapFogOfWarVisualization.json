@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "BackgroundAtlasID",
+    "MaskAtlasID",
+    "MaskScalar"
+  ],
+  "filedata_id": 2006973,
+  "rows": 0
+}

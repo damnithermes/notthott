@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "SafeLocID",
+    "PlayerConditionID",
+    "Flags",
+    "Type",
+    "Field_8_2_0_30080_006",
+    "WaypointMapVolumeID"
+  ],
+  "filedata_id": 2565265,
+  "rows": 0
+}

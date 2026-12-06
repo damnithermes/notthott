@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "DisplayName_lang",
+    "VerboseName_lang",
+    "ID",
+    "ClassID",
+    "SubClassID",
+    "AuctionHouseSortOrder",
+    "PrerequisiteProficiency",
+    "Flags",
+    "DisplayFlags",
+    "WeaponSwingSize",
+    "PostrequisiteProficiency"
+  ],
+  "filedata_id": 1261604,
+  "rows": 100
+}

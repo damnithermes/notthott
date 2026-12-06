@@ -1,0 +1,21 @@
+{
+  "columns": [
+    "Name_lang",
+    "ID",
+    "ParentUiMapID",
+    "Flags",
+    "System",
+    "Type",
+    "BountySetID",
+    "BountyDisplayLocation",
+    "VisibilityPlayerConditionID",
+    "HelpTextPosition",
+    "BkgAtlasID",
+    "AlternateUiMapGroup",
+    "ContentTuningID",
+    "AdventureMapTextureKitID",
+    "MapArtZoneTextPosition"
+  ],
+  "filedata_id": 1957206,
+  "rows": 60
+}

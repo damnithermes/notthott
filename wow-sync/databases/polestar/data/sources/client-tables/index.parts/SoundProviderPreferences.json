@@ -1,0 +1,30 @@
+{
+  "columns": [
+    "ID",
+    "Description",
+    "EAXEnvironmentSelection",
+    "EAXDecayTime",
+    "EAX2EnvironmentSize",
+    "EAX2EnvironmentDiffusion",
+    "EAX2Room",
+    "EAX2RoomHF",
+    "EAX2DecayHFRatio",
+    "EAX2Reflections",
+    "EAX2ReflectionsDelay",
+    "EAX2Reverb",
+    "EAX2ReverbDelay",
+    "EAX2RoomRolloff",
+    "EAX2AirAbsorption",
+    "EAX3RoomLF",
+    "EAX3DecayLFRatio",
+    "EAX3EchoTime",
+    "EAX3EchoDepth",
+    "EAX3ModulationTime",
+    "EAX3ModulationDepth",
+    "EAX3HFReference",
+    "EAX3LFReference",
+    "Flags"
+  ],
+  "filedata_id": 1279417,
+  "rows": 41
+}

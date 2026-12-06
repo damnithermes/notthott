@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "CreatureModelDataID",
+    "PortraitCreatureDisplayInfoID",
+    "PlayerConditionID",
+    "TextureVariationFileDataID_0",
+    "TextureVariationFileDataID_1",
+    "TextureVariationFileDataID_2",
+    "TextureVariationFileDataID_3"
+  ],
+  "filedata_id": 5525474,
+  "rows": 2
+}

@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "GarrMechanicTypeID",
+    "Factor",
+    "GarrAbilityID"
+  ],
+  "filedata_id": 967963,
+  "rows": 0
+}

@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "Health",
+    "DamageSpellVisualKitID",
+    "HealingSpellVisualKitID",
+    "Flags"
+  ],
+  "filedata_id": 1954391,
+  "rows": 0
+}

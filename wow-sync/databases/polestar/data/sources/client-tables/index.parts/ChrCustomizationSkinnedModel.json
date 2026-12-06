@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "CollectionsFileDataID",
+    "GeosetType",
+    "GeosetID",
+    "Modifier",
+    "Flags"
+  ],
+  "filedata_id": 3460183,
+  "rows": 1027
+}

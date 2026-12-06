@@ -1,0 +1,10 @@
+{
+  "columns": [
+    "ID",
+    "UiMapID",
+    "PlayerConditionID",
+    "UiMapFogOfWarVisID"
+  ],
+  "filedata_id": 2006972,
+  "rows": 0
+}

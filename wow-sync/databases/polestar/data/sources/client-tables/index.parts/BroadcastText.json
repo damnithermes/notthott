@@ -1,0 +1,23 @@
+{
+  "columns": [
+    "Text_lang",
+    "Text1_lang",
+    "ID",
+    "LanguageID",
+    "ConditionID",
+    "EmotesID",
+    "Flags",
+    "ChatBubbleDurationMs",
+    "VoiceOverPriorityID",
+    "SoundKitID_0",
+    "SoundKitID_1",
+    "EmoteID_0",
+    "EmoteID_1",
+    "EmoteID_2",
+    "EmoteDelay_0",
+    "EmoteDelay_1",
+    "EmoteDelay_2"
+  ],
+  "filedata_id": 841604,
+  "rows": 12
+}

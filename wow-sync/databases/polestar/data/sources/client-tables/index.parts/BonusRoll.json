@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "CurrencyTypesID",
+    "CurrencyCost",
+    "JournalEncounterID",
+    "JournalInstanceID",
+    "Field_12_0_5_66330_004"
+  ],
+  "filedata_id": 1983274,
+  "rows": 0
+}

@@ -1,0 +1,16 @@
+{
+  "columns": [
+    "ID",
+    "Flags",
+    "Field_8_3_0_32712_001",
+    "Field_8_3_0_32712_002",
+    "Field_8_3_0_32712_003",
+    "NumberOfJoints",
+    "Field_8_3_0_32712_005",
+    "Stiffness",
+    "Damping",
+    "IntegrateAtJointIndex"
+  ],
+  "filedata_id": 3256786,
+  "rows": 0
+}

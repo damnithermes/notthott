@@ -1,0 +1,12 @@
+{
+  "columns": [
+    "ID",
+    "Signature_lang",
+    "BackgroundTexture",
+    "SealTexture",
+    "PoiIcon",
+    "UiMapPinInfo"
+  ],
+  "filedata_id": 3448518,
+  "rows": 0
+}

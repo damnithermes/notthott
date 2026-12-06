@@ -1,0 +1,26 @@
+{
+  "columns": [
+    "SourceText_lang",
+    "ID",
+    "ItemID",
+    "LegacyUpgradedItemID",
+    "StaticUpgradedItemID",
+    "SourceTypeEnum",
+    "Flags",
+    "LegacyItemID",
+    "UpgradeItemID_0",
+    "UpgradeItemID_1",
+    "UpgradeItemID_2",
+    "UpgradeItemID_3",
+    "UpgradeItemID_4",
+    "UpgradeItemID_5",
+    "UpgradeItemBonusListID_0",
+    "UpgradeItemBonusListID_1",
+    "UpgradeItemBonusListID_2",
+    "UpgradeItemBonusListID_3",
+    "UpgradeItemBonusListID_4",
+    "UpgradeItemBonusListID_5"
+  ],
+  "filedata_id": 1097696,
+  "rows": 0
+}

@@ -1,0 +1,11 @@
+{
+  "columns": [
+    "ID",
+    "ExpectedStatModID",
+    "MinMythicPlusSeasonID",
+    "MaxMythicPlusSeasonID",
+    "ContentTuningID"
+  ],
+  "filedata_id": 2976765,
+  "rows": 31
+}

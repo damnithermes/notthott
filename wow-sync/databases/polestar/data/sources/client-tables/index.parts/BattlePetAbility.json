@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "Description_lang",
+    "IconFileDataID",
+    "PetTypeEnum",
+    "Cooldown",
+    "BattlePetVisualID",
+    "Flags"
+  ],
+  "filedata_id": 841610,
+  "rows": 0
+}

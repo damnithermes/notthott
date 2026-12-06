@@ -1,0 +1,14 @@
+{
+  "columns": [
+    "ID",
+    "Min_0",
+    "Min_1",
+    "Max_0",
+    "Max_1",
+    "LoadingScreenID",
+    "OrderIndex",
+    "MapID"
+  ],
+  "filedata_id": 1719707,
+  "rows": 0
+}

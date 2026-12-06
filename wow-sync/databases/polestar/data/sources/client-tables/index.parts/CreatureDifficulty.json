@@ -1,0 +1,23 @@
+{
+  "columns": [
+    "ID",
+    "MinLevel",
+    "MaxLevel",
+    "Field_9_0_1_35522_003Min",
+    "Field_9_0_1_35522_003Max",
+    "FactionTemplateID",
+    "ContentTuningID",
+    "Flags_0",
+    "Flags_1",
+    "Flags_2",
+    "Flags_3",
+    "Flags_4",
+    "Flags_5",
+    "Flags_6",
+    "Flags_7",
+    "Flags_8",
+    "CreatureID"
+  ],
+  "filedata_id": 879282,
+  "rows": 179
+}

@@ -1,0 +1,28 @@
+{
+  "columns": [
+    "ID",
+    "Faction",
+    "Flags",
+    "FactionGroup",
+    "FriendGroup",
+    "EnemyGroup",
+    "Enemies_0",
+    "Enemies_1",
+    "Enemies_2",
+    "Enemies_3",
+    "Enemies_4",
+    "Enemies_5",
+    "Enemies_6",
+    "Enemies_7",
+    "Friend_0",
+    "Friend_1",
+    "Friend_2",
+    "Friend_3",
+    "Friend_4",
+    "Friend_5",
+    "Friend_6",
+    "Friend_7"
+  ],
+  "filedata_id": 1361579,
+  "rows": 454
+}

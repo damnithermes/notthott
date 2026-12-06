@@ -1,0 +1,24 @@
+{
+  "columns": [
+    "ID",
+    "WorldStateExpressionID",
+    "SelfConditionID",
+    "TargetConditionID",
+    "FriendConditionLogic",
+    "EnemyConditionLogic",
+    "FriendConditionID_0",
+    "FriendConditionID_1",
+    "FriendConditionOp_0",
+    "FriendConditionOp_1",
+    "FriendConditionCount_0",
+    "FriendConditionCount_1",
+    "EnemyConditionID_0",
+    "EnemyConditionID_1",
+    "EnemyConditionOp_0",
+    "EnemyConditionOp_1",
+    "EnemyConditionCount_0",
+    "EnemyConditionCount_1"
+  ],
+  "filedata_id": 1120958,
+  "rows": 492
+}

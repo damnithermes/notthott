@@ -1,0 +1,26 @@
+{
+  "columns": [
+    "Name_lang",
+    "Pos_0",
+    "Pos_1",
+    "Pos_2",
+    "MapOffset_0",
+    "MapOffset_1",
+    "FlightMapOffset_0",
+    "FlightMapOffset_1",
+    "ID",
+    "ContinentID",
+    "ConditionID",
+    "CharacterBitNumber",
+    "Flags",
+    "UiTextureKitID",
+    "MinimapAtlasMemberID",
+    "Facing",
+    "SpecialIconConditionID",
+    "VisibilityConditionID",
+    "MountCreatureID_0",
+    "MountCreatureID_1"
+  ],
+  "filedata_id": 1068100,
+  "rows": 101
+}

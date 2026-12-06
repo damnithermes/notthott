@@ -1,0 +1,18 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "BackgroundFile",
+    "Description_lang",
+    "OrderIndex",
+    "Field_4_4_0_53627_004",
+    "ClassMask",
+    "CategoryEnumID",
+    "SpellIconID",
+    "RoleMask",
+    "MasterySpellID_0",
+    "MasterySpellID_1"
+  ],
+  "filedata_id": 2178102,
+  "rows": 27
+}

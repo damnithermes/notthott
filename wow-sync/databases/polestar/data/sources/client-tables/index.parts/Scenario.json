@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "Name_lang",
+    "AreaTableID",
+    "Type",
+    "Flags",
+    "UiTextureKitID",
+    "UiScenarioDisplayInfoID"
+  ],
+  "filedata_id": 1139062,
+  "rows": 0
+}

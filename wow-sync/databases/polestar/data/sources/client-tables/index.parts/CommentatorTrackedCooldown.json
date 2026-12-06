@@ -1,0 +1,13 @@
+{
+  "columns": [
+    "ID",
+    "SpellID",
+    "Priority",
+    "Flags",
+    "ClassID",
+    "RaceID",
+    "ChrSpecID"
+  ],
+  "filedata_id": 1661584,
+  "rows": 0
+}

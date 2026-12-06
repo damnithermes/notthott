@@ -1,0 +1,15 @@
+{
+  "columns": [
+    "ID",
+    "DifficultyID",
+    "ConeDegrees",
+    "MaxTargets",
+    "MaxTargetLevel",
+    "TargetCreatureType",
+    "Targets",
+    "Width",
+    "SpellID"
+  ],
+  "filedata_id": 1139993,
+  "rows": 4518
+}
