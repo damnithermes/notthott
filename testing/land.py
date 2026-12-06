@@ -177,6 +177,9 @@ def describe(view: dict) -> str:
     return f"mergeStateStatus={state} checks={checks}"
 
 
+REPAIR_PREFIX = "lane/repair-"
+
+
 def decide(view: dict) -> Decision:
     """The decision, built on `merge_pr`'s own refusals rather than beside them.
 
@@ -184,6 +187,14 @@ def decide(view: dict) -> Decision:
     a superset of the three required checks: a fourth job that goes red is a
     reason not to land, even though GitHub would allow the merge.
     """
+    # The lane fence, first: this lane repairs the project and does not touch the
+    # design surface. A `feat/*` branch is the owner's to land by hand, not this
+    # lane's to merge, and a `lane/repair-*` head is re-checked by merge_pr for
+    # the files it may not touch.
+    branch = str(view.get("headRefName") or "")
+    if not branch.startswith(REPAIR_PREFIX):
+        return Decision("skip", f"{branch or 'the branch'} is not a {REPAIR_PREFIX}* branch")
+
     refusals = merge_pr.check_refusals(view)
     if not refusals:
         return Decision("merge")
@@ -448,7 +459,9 @@ def _view(head: str = "a" * 40, checks: tuple[tuple[str, str], ...] = (
     ]
     return {
         "number": number, "state": state, "isDraft": draft, "headRefOid": head,
-        "headRefName": f"wt/{number}", "mergeStateStatus": merge_state,
+        # The fixtures are repair-lane heads because that is the only lane this
+        # lander is allowed to merge; a `feat/*` head is the design lane's.
+        "headRefName": f"lane/repair-{number}", "mergeStateStatus": merge_state,
         "mergeable": mergeable, "statusCheckRollup": rollup,
     }
 

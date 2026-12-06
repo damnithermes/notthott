@@ -628,6 +628,46 @@ def preflight_refusals(pr: int, gh, root: Path) -> list[Refusal]:
                     f"pr_preflight findings: {', '.join(deterministic) or f'exit-{proc.returncode}'}")]
 
 
+
+# The lane fence. The unattended lane may repair the project; it may not touch
+# the surface where taste lives. A repair PR that edits the shell, the renderer,
+# the stylesheet, the design contract or a golden is refused by name, because
+# those files belong to the design lane and a machine merging into them would
+# land a half-finished skin at three in the morning.
+REPAIR_BRANCH = re.compile(r"^lane/repair-")
+UI_FENCE = re.compile(
+    # Deny by default: the whole served surface belongs to the design lane, not
+    # an allow-list of files someone remembered. A path added tomorrow is fenced
+    # without anyone editing this line, which is the difference between a rule
+    # and a list.
+    r"^(wow-site/"
+    r"|docs/design-system\.md$"
+    r"|testing/(design|style|page_gallery)[a-z_]*\.py$"
+    r"|testing/fixtures/[^/]*golden[^/]*/"
+    r"|testing/fixtures/chat-read-model/)"
+)
+
+
+def lane_refusals(view: dict, gh, root: Path) -> list[Refusal]:
+    """Refuse a repair-lane PR that reaches into the design surface.
+
+    The fence is a list, not a mood: the files above are the ones a skin change
+    touches, and the design lane owns them. Anything on `lane/repair-` that edits
+    one is refused here rather than discovered in a conflict at merge time.
+    """
+    branch = str(view.get("headRefName") or "")
+    if not REPAIR_BRANCH.match(branch):
+        return []
+    touched = [path for path in gh.pr_files(view.get("number") or 0) if UI_FENCE.match(path)]
+    if not touched:
+        return []
+    return [Refusal("lane-fence",
+                    f"{branch} touches the design surface: "
+                    f"{', '.join(sorted(touched)[:4])}"
+                    + (" ..." if len(touched) > 4 else "")
+                    + " — that set belongs to the design lane")]
+
+
 def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
           sleep=time.sleep, clock=time.monotonic, skip_preflight: bool = False,
           root: Path | None = None) -> int:
@@ -655,6 +695,10 @@ def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
     git.refresh_main()
 
     first = gh.view(pr)
+    fenced = lane_refusals(first, gh,
+                           Path(root) if root else Path(__file__).resolve().parents[1])
+    if fenced:
+        return report_refusals(pr, fenced)
     refusals = check_refusals(first)
     if refusals:
         if not behind_only(refusals):
@@ -907,6 +951,17 @@ def _view(kind: str, head: str = "a" * 40, state: str = "OPEN",
 
 
 def self_test() -> int:
+
+    class LaneStub:
+        def __init__(self, branch: str, files: list[str]):
+            self.branch, self.files = branch, files
+
+        def view(self, pr: int, fields: str = VIEW_FIELDS) -> dict:
+            return {"headRefName": self.branch, "state": "OPEN"}
+
+        def pr_files(self, pr: int) -> list[str]:
+            return list(self.files)
+
     """Every refusal the card names, plus the merge that must still happen.
 
     Each case drives the real `merge()` through a fake `gh`, so what is tested
@@ -1205,6 +1260,18 @@ def self_test() -> int:
     #     under test is the real pr_preflight, so this also proves it is wired
     #     in rather than re-implemented here.
     root = Path(__file__).resolve().parents[1]
+
+    # 25a. The lane fence, both directions: a repair head that edits the design
+    #      surface is refused by name, and the same files on a `feat/` head are
+    #      not this function's business at all.
+    fenced = lane_refusals({"number": 7, "headRefName": "lane/repair-x"}, LaneStub("lane/repair-x", ["wow-site/static/style.css"]), root)
+    check("a repair head that edits the design surface is refused",
+          [r.code for r in fenced] == ["lane-fence"] and "wow-site/static/style.css" in fenced[0].detail,
+          str([r.detail for r in fenced]))
+    check("the same files on a feat head are not the repair lane's business",
+          lane_refusals({"number": 7, "headRefName": "feat/design-v2"}, LaneStub("feat/design-v2", ["wow-site/static/style.css"]), root) == [])
+    check("a repair head touching no design file passes the fence",
+          lane_refusals({"number": 7, "headRefName": "lane/repair-x"}, LaneStub("lane/repair-x", ["testing/card_contract.py"]), root) == [])
 
     def preflight(body: str, files: list[str]) -> list[Refusal]:
         return preflight_refusals(7, PreflightStub(body, files), root)
