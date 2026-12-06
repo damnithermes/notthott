@@ -1,0 +1,98 @@
+{
+  "agy": {
+    "context": "agy -p --mode plan, fresh context, no session history",
+    "objection": "FIXER is the weakest step because splicing a constant affirmative sentence over a matched span inside free-form comment prose ignores surrounding clauses and continuation lines, which can produce ungrammatical or self-contradictory comments that the detector-only GATE still passes merely because the old phrase is gone.",
+    "rebuttal": "Accepted. The objection is why this class stays on a card and why the enrolled form is stale-ruleset-paragraph: a whole frozen block replaced by a whole frozen block, with the canonical text present asserted after the write. This class remains the broad detector that cards variants the frozen-block class must not touch. Enrolable when a gate parses each comment's claims against the live ci.yml (every check a comment names must exist) and the fixer replaces the whole comment, not a span.",
+    "ruling": "not deterministic",
+    "submitted_at": "2026-12-05T21:18:00+00:00"
+  },
+  "allowed_paths": [
+    "testing/*.py",
+    "!testing/merge_pr.py",
+    "!testing/autonomy_permit.py"
+  ],
+  "auto_merge": false,
+  "blast_radius": {
+    "allowed_paths": [
+      "testing/*.py",
+      "!testing/merge_pr.py",
+      "!testing/autonomy_permit.py"
+    ],
+    "files": [
+      "testing/enrol-probe-clause.py"
+    ],
+    "forbidden": "ci.yml, merge_pr.py, the ruleset, AGENTS.md, wow-site/absence.py",
+    "max_findings_per_run": 5
+  },
+  "card": "enrol: stale-ruleset-clause",
+  "class": "stale-ruleset-clause",
+  "detector": "python3 testing/autonomy_permit.py --detect stale-ruleset-clause --json  (exit 1 with any finding)",
+  "draft_of": {
+    "permit": "docs/qa/autonomy/permits/stale-ruleset-clause.json",
+    "sha256": "7d9ac8694b4fc9b657c0859ac50860ca27b150ba53bd1240e85842f6747bd180"
+  },
+  "drafted_at": "2026-12-06T00:18:02Z",
+  "enrolment": "candidate only: enrolment grants write access to main and stays with agy's ruling and the owner's eyes",
+  "finding_key": "stale-ruleset-clause:<path>:<line>",
+  "findings": {
+    "distinct_keys": [
+      "stale-ruleset-clause:testing/enrol-probe-clause.py:1",
+      "stale-ruleset-clause:testing/enrol-probe-paragraph.py:3"
+    ],
+    "first_seen": "2026-12-05T23:40:00Z",
+    "last_seen": "2026-12-05T23:41:00Z",
+    "observations": 4
+  },
+  "fixer": "none for unattended use; the splice fixer exists in testing/autonomy_permit.py for a human-run card, but agy refused it as a merge class",
+  "gate": "none can prove the fixed sentence is true: the detector only proves the false phrase is gone, and the surrounding prose is free-form",
+  "max_findings": 5,
+  "missing_condition": "a gate that proves the resulting comment is true, not merely that the stale phrase is absent",
+  "owner_gate": "a human reads the rewritten comment; the class stays on a card",
+  "owner_gate_checked": {
+    "checked_paths": [
+      "testing/enrol-probe-clause.py"
+    ],
+    "tokens": []
+  },
+  "proof": {
+    "clone": "git archive HEAD | tar -x (throwaway, no repo metadata)",
+    "findings": [
+      "stale-ruleset-clause:testing/enrol-probe-clause.py:1",
+      "stale-ruleset-clause:testing/enrol-probe-paragraph.py:3"
+    ],
+    "fix": {
+      "command": "python3 testing/autonomy_permit.py --fix stale-ruleset-clause",
+      "exit_code": 0,
+      "stdout": "FIXED testing/enrol-probe-clause.py\n1 file(s) fixed, 0 finding(s) left"
+    },
+    "green_after": {
+      "command": "python3 testing/autonomy_permit.py --detect stale-ruleset-clause --json",
+      "exit_code": 0,
+      "stdout": "{\n \"header\": {\n  \"source\": \"testing/autonomy_permit.py\",\n  \"build\": \"autonomy-permit/1\",\n  \"generated_at\": \"2026-12-06T00:18:04.080208+00:00\",\n  \"content_checked_at\": null,\n  \"mode\": \"detect\",\n  \"class\": \"stale-ruleset-clause\"\n },\n \"exit_code\": 0,\n \"payload\": {\n  \"findings\": []\n }\n}"
+    },
+    "recurrence": {
+      "distinct_keys": [
+        "stale-ruleset-clause:testing/enrol-probe-clause.py:1",
+        "stale-ruleset-clause:testing/enrol-probe-paragraph.py:3"
+      ],
+      "first_seen": "2026-12-05T23:40:00Z",
+      "last_seen": "2026-12-05T23:41:00Z",
+      "observations": 4
+    },
+    "red_before": {
+      "command": "python3 testing/autonomy_permit.py --detect stale-ruleset-clause --json",
+      "exit_code": 1,
+      "stdout": "{\n \"header\": {\n  \"source\": \"testing/autonomy_permit.py\",\n  \"build\": \"autonomy-permit/1\",\n  \"generated_at\": \"2026-12-06T00:18:03.915833+00:00\",\n  \"content_checked_at\": null,\n  \"mode\": \"detect\",\n  \"class\": \"stale-ruleset-clause\"\n },\n \"exit_code\": 1,\n \"payload\": {\n  \"findings\": [\n   {\n    \"class\": \"stale-ruleset-clause\",\n    \"key\": \"stale-ruleset-clause:testing/enrol-probe-clause.py:1\",\n    \"path\": \"testing/enrol-probe-clause.py\",\n    \"line\": 1,\n    \"text\": \"# A plan cannot require checks, so a merge is unproven.\"\n   }\n  ]\n }\n}"
+    }
+  },
+  "rate_limit": {
+    "counter": "not applicable: the class does not merge unattended",
+    "merges_per_hour": 0,
+    "window": "1h"
+  },
+  "revert": {
+    "command": "not applicable: no unattended merge",
+    "owner_free": false
+  },
+  "status": "B"
+}

@@ -530,10 +530,27 @@ def create_card(hermes, board, assignee, priority, finding, issue, source, run_i
         return ""
 
 
-def apply(state, findings, source, healthy, args, cfg):
+def _fill_slots(board, marker, need):
+    """Ask the measured fill budget for slots; a gap is zero slots, named.
+
+    The census is a filer, so it reads `docs/qa/autonomy/BUDGET.json` through
+    `testing/fill_budget.py` like every other filer. A budget that is missing,
+    stale or malformed is not a licence to fill: the issue is still filed, the
+    card is refused, and the reason is carried in the run's actions.
+    """
+    import fill_budget
+    try:
+        return fill_budget.gate(board, marker, need=need)
+    except fill_budget.BudgetGap as exc:
+        return {"allowed": 0, "why": f"gap: {exc}", "gap": str(exc)}
+
+
+def apply(state, findings, source, healthy, args, cfg, fill=None):
     """File, comment, close and create cards; return the actions and exit code."""
     actions = {"filed": [], "already_open": [], "closed": [],
-               "cards_created": [], "card_cap_reached": [], "card_errors": []}
+               "cards_created": [], "card_cap_reached": [], "card_errors": [],
+               "budget_refused": [], "budget": None}
+    fill_slots = fill or _fill_slots
     run = args.run_id
     tracker = None
     if args.file_issues or args.close_fixed:
@@ -545,6 +562,12 @@ def apply(state, findings, source, healthy, args, cfg):
 
     open_issues = tracker.open_issues(source) if tracker else {}
     current = {finding.fingerprint for finding in findings}
+    needed = ([finding for finding in sorted(findings, key=Finding.order)
+               if finding.fingerprint not in open_issues]
+              if args.file_issues else [])
+    budget = fill_slots(cfg.board, "census:", len(needed)) if needed else None
+    actions["budget"] = budget
+    cards_this_run = 0
 
     if args.file_issues:
         if tracker is None:
@@ -560,6 +583,17 @@ def apply(state, findings, source, healthy, args, cfg):
             open_issues[fp] = issue
             created_today = state.document["cards"].setdefault(today(), [])
             if len(created_today) < cfg.card_cap:
+                if budget is not None and cards_this_run >= int(
+                        budget.get("allowed") or 0):
+                    actions["budget_refused"].append(
+                        {"fingerprint": fp, "issue": issue["number"],
+                         "detail": str(budget.get("why", "no slots"))})
+                    tracker.comment(
+                        issue["number"],
+                        f"census: fill budget refused a card in run `{run}` — "
+                        f"{budget.get('why', 'no slots left')}. The issue is "
+                        f"filed and is the durable record.")
+                    continue
                 try:
                     card = create_card(args.hermes, cfg.board, cfg.assignee,
                                        cfg.card_priority, finding, issue, source, run)
@@ -571,6 +605,7 @@ def apply(state, findings, source, healthy, args, cfg):
                          "detail": str(exc)})
                 else:
                     created_today.append(fp)
+                    cards_this_run += 1
                     actions["cards_created"].append(
                         {"fingerprint": fp, "issue": issue["number"], "card": card})
             else:
@@ -654,6 +689,11 @@ def human_report(mode, source, findings, healthy, actions, notes):
             lines.append(f"      {line}")
     for row in actions.get("card_cap_reached", []):
         lines.append(f"  card cap reached: #{row['issue']} ({row['fingerprint']})")
+    for row in actions.get("budget_refused", []):
+        lines.append(f"  fill budget refused a card: #{row['issue']} "
+                     f"({row['fingerprint']}) — {row['detail']}")
+    if actions.get("budget"):
+        lines.append(f"  fill budget: {actions['budget'].get('why', '')}")
     if not healthy:
         lines.append("  the site did not answer: every live check is suppressed "
                      "and nothing may be closed in this run")
@@ -786,13 +826,15 @@ def self_test():
         cfg.board = "selftest"
 
         def run(findings, healthy=True, file_issues=True, close_fixed=True,
-                run="r-test-1", source="fixture://site"):
+                run="r-test-1", source="fixture://site", fill=None):
             state = State(cfg.state)
             args = type("Args", (), {
                 "run_id": run, "file_issues": file_issues,
                 "close_fixed": close_fixed, "gh": str(gh),
                 "hermes": str(hermes), "repo": ""})()
-            actions = apply(state, findings, source, healthy, args, cfg)
+            actions = apply(state, findings, source, healthy, args, cfg,
+                            fill=fill or (lambda board, marker, need:
+                                          {"allowed": need, "why": "test"}))
             state.save()
             return actions
 
@@ -863,6 +905,24 @@ def self_test():
         actions = run([], source="fixture://site", run="r-test-10")
         check("a clean run on another source closes nothing",
               not actions["closed"], str(actions))
+
+        # A measured budget with no slots refuses the card and still files the
+        # issue: fill is bounded by drain, and the issue survives the refusal.
+        Path(cfg.state).write_text(json.dumps({
+            "schema": SCHEMA, "seen": {}, "close_candidates": {},
+            "cards": {}, "last_run": ""}))
+        fifth = Finding("link:timeline-rows", "item 1001",
+                        "row 1001 links /item/1001; /item/1001 answers 404")
+        actions = run([fifth], run="r-test-11", source="fixture://budget",
+                      fill=lambda board, marker, need: {
+                          "allowed": 0, "why": "budget 0 card(s) per 60s"})
+        check("a budget with no slots still files the issue",
+              len(actions["filed"]) == 1, str(actions))
+        check("a budget with no slots refuses the card and names the bound",
+              not actions["cards_created"]
+              and len(actions["budget_refused"]) == 1
+              and "0 card(s)" in actions["budget_refused"][0]["detail"],
+              str(actions))
 
     if failures:
         print(f"self-test FAILED: {failures} of {len(canaries)} checks")

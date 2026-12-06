@@ -1,0 +1,28 @@
+{
+  "source": "hand-computed from the budget arithmetic in testing/fill_budget.py: a 30/h budget over an hour with two cards filed and one in flight leaves min(30-2, 2-1) = 1 slot, and depth binds; not dumped from the tool",
+  "now": "2026-12-05T12:00:00Z",
+  "budget": {
+    "schema": "autonomy-budget/1",
+    "measured_at": "2026-12-05T11:00:00Z",
+    "throughput_cards_per_hour": 40,
+    "budget_cards_per_hour": 30,
+    "max_in_flight": 2,
+    "window_seconds": 3600
+  },
+  "usage": {
+    "marker": "enrol:",
+    "window_seconds": 3600,
+    "filed_in_window": 2,
+    "first_filed_at": null,
+    "in_flight": 1
+  },
+  "expected": {
+    "allowed": 1,
+    "binding": "depth",
+    "rate_remaining": 28,
+    "depth_remaining": 1,
+    "budget_cards_per_hour": 30,
+    "max_in_flight": 2,
+    "age_hours": 1.0
+  }
+}

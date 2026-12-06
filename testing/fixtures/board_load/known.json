@@ -1,0 +1,38 @@
+{
+  "note": "Written by hand from testing/fixtures/board_load/kanban.db: four probes filed at 12:00:00, 12:00:10, 12:00:20 and 12:00:30; the first finished at 12:01:00, the second at 12:03:00, one was blocked and one was still running at the 12:03:00 deadline. Throughput is 2 finished / (180 s / 3600) = 40/h, and the budget is 75% of it = 30/h. Never regenerate this file from the tool's own output.",
+  "header": {
+    "capability": "board-load",
+    "source": "*",
+    "build": "*"
+  },
+  "body": {
+    "finished": 2,
+    "blocked": 1,
+    "unfinished": 1,
+    "span_seconds": 180,
+    "throughput_cards_per_hour": 40.0,
+    "budget_cards_per_hour": 30,
+    "peak_in_flight": 4,
+    "max_in_flight": 3,
+    "tail": {
+      "fastest_seconds": 60,
+      "median_seconds": 115.0,
+      "slowest_seconds": 170,
+      "ratio": 2.83
+    },
+    "stalls": [
+      {
+        "id": "p3",
+        "title": "load-probe 3",
+        "state": "blocked"
+      },
+      {
+        "id": "p4",
+        "title": "load-probe 4",
+        "state": "unfinished-at-deadline",
+        "at": "2026-12-05T12:03:00Z"
+      }
+    ]
+  },
+  "source": "testing/fixtures/board_load/kanban.db: four probes filed 12:00:00-12:00:30Z; rows transcribed by hand, never regenerated from the tool"
+}

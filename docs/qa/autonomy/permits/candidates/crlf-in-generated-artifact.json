@@ -1,0 +1,93 @@
+{
+  "agy": {
+    "context": "agy -p --mode plan, fresh context, no session history",
+    "objection": "The REVERT step breaks condition (4) because reverting <merge-sha> restores the CRLF line endings that make testing/portability.py exit 1, causing the revert PR to fail the canonical gate so testing/merge_pr.py cannot merge it unattended (and git revert --no-edit <merge-sha> also fails without -m 1 if <merge-sha> is a merge commit).",
+    "rebuttal": "Accepted. The objection is exact: a class whose defect is a required check's finding cannot be un-fixed through a ruleset that requires that check green. The fixer is a function and the gate is real, but condition (4) is not met, so this class stays on a card. Enrolable when the revert removes the generated artifact (green) and cards the generator, or when the detector is a loop-owned check rather than a required one; both are owner decisions about what main may lose during a rollback. Squash merges are single-parent, so -m 1 does not apply here, but the red gate does.",
+    "ruling": "not deterministic",
+    "submitted_at": "2026-12-05T21:20:00+00:00"
+  },
+  "allowed_paths": [
+    "*/out/*",
+    "*/tests/golden/*"
+  ],
+  "auto_merge": false,
+  "blast_radius": {
+    "allowed_paths": [
+      "*/out/*",
+      "*/tests/golden/*"
+    ],
+    "files": [
+      "wow-leveling/out/enrol-probe/plan.md"
+    ],
+    "forbidden": "ci.yml, merge_pr.py, the ruleset, AGENTS.md, wow-site/absence.py",
+    "max_findings_per_run": 5
+  },
+  "card": "enrol: crlf-in-generated-artifact",
+  "class": "crlf-in-generated-artifact",
+  "detector": "python3 testing/autonomy_permit.py --detect crlf-in-generated-artifact --json  (wraps testing/portability.py's own CRLF check)",
+  "draft_of": {
+    "permit": "docs/qa/autonomy/permits/crlf-in-generated-artifact.json",
+    "sha256": "86d1ab37fa91155639b44f21d7f3f238ddb68405d974822cda45b7ac96f88a03"
+  },
+  "drafted_at": "2026-12-06T00:18:02Z",
+  "enrolment": "candidate only: enrolment grants write access to main and stays with agy's ruling and the owner's eyes",
+  "finding_key": "crlf-in-generated-artifact:<path>",
+  "findings": {
+    "distinct_keys": [
+      "crlf-in-generated-artifact:wow-leveling/out/enrol-probe/plan.md"
+    ],
+    "first_seen": "2026-12-05T23:40:00Z",
+    "last_seen": "2026-12-05T23:41:00Z",
+    "observations": 2
+  },
+  "fixer": "python3 testing/autonomy_permit.py --fix crlf-in-generated-artifact  (byte rewrite of the named file; exists, but not enrolled for auto-merge)",
+  "gate": "testing/portability.py (a required check) and the detector; red-before and green-after were captured",
+  "max_findings": 5,
+  "missing_condition": "owner-free revert: reverting the fix restores the CRLF, so testing/portability.py goes red and the revert PR cannot pass the three required checks",
+  "owner_gate": "a human decides the rollback: delete the generated artifact and card the generator, or accept the red and bypass with the owner",
+  "owner_gate_checked": {
+    "checked_paths": [
+      "wow-leveling/out/enrol-probe/plan.md"
+    ],
+    "tokens": []
+  },
+  "proof": {
+    "clone": "git archive HEAD | tar -x (throwaway, no repo metadata)",
+    "findings": [
+      "crlf-in-generated-artifact:wow-leveling/out/enrol-probe/plan.md"
+    ],
+    "fix": {
+      "command": "python3 testing/autonomy_permit.py --fix crlf-in-generated-artifact",
+      "exit_code": 0,
+      "stdout": "FIXED wow-leveling/out/enrol-probe/plan.md\n1 file(s) fixed, 0 finding(s) left"
+    },
+    "green_after": {
+      "command": "python3 testing/autonomy_permit.py --detect crlf-in-generated-artifact --json",
+      "exit_code": 0,
+      "stdout": "{\n \"header\": {\n  \"source\": \"testing/autonomy_permit.py\",\n  \"build\": \"autonomy-permit/1\",\n  \"generated_at\": \"2026-12-06T00:18:03.408474+00:00\",\n  \"content_checked_at\": null,\n  \"mode\": \"detect\",\n  \"class\": \"crlf-in-generated-artifact\"\n },\n \"exit_code\": 0,\n \"payload\": {\n  \"findings\": []\n }\n}"
+    },
+    "recurrence": {
+      "distinct_keys": [
+        "crlf-in-generated-artifact:wow-leveling/out/enrol-probe/plan.md"
+      ],
+      "first_seen": "2026-12-05T23:40:00Z",
+      "last_seen": "2026-12-05T23:41:00Z",
+      "observations": 2
+    },
+    "red_before": {
+      "command": "python3 testing/autonomy_permit.py --detect crlf-in-generated-artifact --json",
+      "exit_code": 1,
+      "stdout": "{\n \"header\": {\n  \"source\": \"testing/autonomy_permit.py\",\n  \"build\": \"autonomy-permit/1\",\n  \"generated_at\": \"2026-12-06T00:18:02.943398+00:00\",\n  \"content_checked_at\": null,\n  \"mode\": \"detect\",\n  \"class\": \"crlf-in-generated-artifact\"\n },\n \"exit_code\": 1,\n \"payload\": {\n  \"findings\": [\n   {\n    \"class\": \"crlf-in-generated-artifact\",\n    \"key\": \"crlf-in-generated-artifact:wow-leveling/out/enrol-probe/plan.md\",\n    \"path\": \"wow-leveling/out/enrol-probe/plan.md\",\n    \"line\": null,\n    \"text\": \"wow-leveling/out/enrol-probe/plan.md: CRLF line endings\"\n   }\n  ]\n }\n}"
+    }
+  },
+  "rate_limit": {
+    "counter": "not applicable: the class does not merge unattended",
+    "merges_per_hour": 0,
+    "window": "1h"
+  },
+  "revert": {
+    "command": "not available through the ruleset: git revert restores the CRLF and re-reds portability (static)",
+    "owner_free": false
+  },
+  "status": "B"
+}

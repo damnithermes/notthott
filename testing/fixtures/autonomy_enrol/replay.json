@@ -1,0 +1,20 @@
+{
+  "note": "Written from CLOSED-LOOP.md, not from a run: the fixture ledger holds two sightings of all three captured classes. stale-ruleset-paragraph is Class A (auto_merge true) and is already enrolled, so the generator reports it as already-enrolled and drafts nothing for it. stale-ruleset-clause and crlf-in-generated-artifact are Class B permits, which are the enrolment backlog, so both draft. Sorted: crlf before stale-ruleset-clause.",
+  "header": {
+    "capability": "autonomy-enrol",
+    "schema": "autonomy-enrol/1"
+  },
+  "body": {
+    "drafted": [
+      "crlf-in-generated-artifact",
+      "stale-ruleset-clause"
+    ],
+    "refused": [
+      [
+        "stale-ruleset-paragraph",
+        "already-enrolled"
+      ]
+    ]
+  },
+  "source": "CLOSED-LOOP.md class partition: two Class B permits draft, the Class A stale-ruleset-paragraph permit is already enrolled"
+}

@@ -1,0 +1,25 @@
+{
+  "board": "loadtest",
+  "budget_cards_per_hour": 229,
+  "budget_cards_per_window": 3,
+  "budget_fraction": 0.75,
+  "build": "44d04d7",
+  "max_age_hours": 168,
+  "max_in_flight": 6,
+  "measured_at": "2026-12-06T00:15:36Z",
+  "measurement_span_seconds": 94,
+  "note": "probes were trivial cards on a throwaway board; the budget is 75% of what that board drained, enforced per one-minute window, and re-measurement is required when max_age_hours passes",
+  "peak_in_flight": 8,
+  "probes": 8,
+  "schema": "autonomy-budget/1",
+  "source": "kanban board task rows: id, title, status, created_at, completed_at (loadtest)",
+  "stalls": [],
+  "tail": {
+    "fastest_seconds": 22,
+    "median_seconds": 47.0,
+    "ratio": 3.86,
+    "slowest_seconds": 85
+  },
+  "throughput_cards_per_hour": 306.4,
+  "window_seconds": 60
+}
