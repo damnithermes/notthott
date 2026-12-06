@@ -22,6 +22,15 @@ may say "dropped on my second Brontus kill" only because the page already names
 Brontus. No template may print a drop chance, a price or any other figure that
 would read as data.
 
+The year a comment speaks from is the page's own, and it is a window rather
+than a date. A row placed in the 2004-2006 game publishes ``era_phrase``
+("sometime between 2004 and 2006"); a Forever addition publishes 2026; a row
+whose origin cannot be pinned publishes neither, so no era-bearing line is
+selected for it. A template that spells a year is refused at load
+(``era-literal``), and a rendered year outside the page's window is refused at
+render (``era-window``), because a wrong year here is the failure this rule was
+written for.
+
 A template that names a container (a guild bank, a mailbox, a bank alt) also
 declares the bindings it is true for: ``binds`` lists the binding classes the
 item may have, and ``institutions`` names the containers the sentence mentions.
@@ -69,6 +78,22 @@ _UNIVERSAL = {"level"}
 # the page is about.
 _SOURCE_FACTS = {"drop_npc", "drop_zone", "vendor_npc", "vendor_zone",
                  "quest_name", "start_npc", "end_npc", "reward", "objective"}
+# The era facts a page publishes when its own row can be placed on the timeline.
+# A template that uses either token is selected only on a page that carries it,
+# so a page whose origin cannot be pinned never speaks from a guessed year.
+ERA_FACTS = ("era_phrase", "era_year")
+# A four-digit year in a template is the defect this file exists to stop: the
+# year belongs to the page, so the text interpolates and never spells it. The
+# same expression bounds a rendered year to the page's own window.
+_YEAR = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
+# The id boundaries the era rule reads. They are the evidence themselves: a
+# high id is a Forever addition, a low id places a row in the id space of an
+# era, and the bands between are stated as unknown rather than rounded. Counts
+# and the reasoning are in `_era_name`.
+QUEST_CLIENT_MAX_ID = 10_000
+QUEST_FOREVER_MIN_ID = 90_000
+ITEM_CLIENT_MAX_ID = 30_000
+ITEM_FOREVER_MIN_ID = 200_000
 # Fixed age ladder, in minutes. Deterministic jitter is added from the seed so
 # two comments do not share a timestamp on the same page.
 _AGES = (37, 245, 1500, 3000, 9000, 16000, 30000, 60000)
@@ -89,6 +114,118 @@ def _load(name):
 def world():
     """The era's bindings and the containers it has, from `data/world.json`."""
     return json.loads(WORLD_PATH.read_text(encoding="utf-8"))
+
+
+def era_windows(model=None):
+    """The years a comment may speak from, from `data/world.json`.
+
+    A window is `{from, to, phrase}`. `from`/`to` bound every year the page is
+    allowed to render, and `phrase` is the wording a template interpolates when
+    the data pins the era but not the day a row shipped. A malformed window is
+    refused by name rather than rendered, because a wrong year here is the exact
+    defect the era fact exists to end.
+    """
+    model = model or world()
+    eras = model.get("eras")
+    if not isinstance(eras, dict) or not eras:
+        raise ValueError("world model names no eras (era-world)")
+    for name, spec in sorted(eras.items()):
+        start = (spec or {}).get("from")
+        end = (spec or {}).get("to")
+        phrase = (spec or {}).get("phrase")
+        if (not isinstance(start, int) or not isinstance(end, int)
+                or start > end or not isinstance(phrase, str) or not phrase):
+            raise ValueError(
+                f"era {name!r} needs integer from/to (from <= to) and a phrase "
+                f"(era-world)")
+        for year in _YEAR.findall(phrase):
+            if not start <= int(year) <= end:
+                raise ValueError(
+                    f"era {name!r}'s phrase names {year} outside its window "
+                    f"{start}-{end} (era-world)")
+    return eras
+
+
+def _era_name(page_kind, row):
+    """Which era a page's own row belongs to, or None when it cannot be pinned.
+
+    The rule is provenance first, then id space, and there is one rule for both
+    page kinds. It is written down here with the counts it was measured on (the
+    live read model, 2026-12-05) because the boundary is uneven: a high id is
+    evidence of a Forever addition, a low id only places a row in the id space
+    of an era, and the bands between belong to neither.
+
+    Quests — `r_quests`, 6,142 rows:
+
+    * `source_db` is `wow_forever.db`: the row is in the client's own DB2
+      export. 4,244 rows, every id under 10,000. Client era.
+    * `source_db` is `quests.json` (the pfQuest / Questie merge) and the id is
+      under 10,000: the vanilla quest-id space, 78 rows with ids 1-9,556. A low
+      id does not date the row; it places it in the era, which is why the fact
+      is a window and not a year.
+    * `source_db` is `quests.json` and the id is 90,000 or more: the merge's
+      custom range, 1,492 rows all in 90,000-100,000, none of them in the
+      client export, zones the 2004 game never had (*Bloodmaster's Ring*,
+      94,964, Riverglades). Forever.
+    * anything else: the merge's 328 rows between 10,000 and 90,000 — seasonal
+      ids such as Winter Veil's *A Special Gift* (60,870) and Love is in the
+      Air's *Hearts of the Lovers* (65,593), which belong to neither the
+      shipped client nor a Forever addition. No era.
+
+    Items — `r_items`, 32,011 rows:
+
+    * id under 30,000: the vanilla item-id space, 17,837 rows (Thunderfury is
+      19,019). The KB's `wowhead` column is a Forever link on all 32,011 rows,
+      so it cannot discriminate here and is not consulted. Client era.
+    * id 200,000 or more: 14,089 rows Forever added. Forever era.
+    * between: 85 rows (Sinister Squashling, 33,154; the WotLK winter clothes),
+      neither era. No era.
+
+    A quest row whose `source_db` is missing is still placed by its id space:
+    the page's own row is the evidence, and refusing it entirely would turn a
+    nameable era into an absence.
+    """
+    value = (row or {}).get("id")
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        return None
+    try:
+        ident = int(value)
+    except (TypeError, ValueError):
+        return None
+    if page_kind == "quest":
+        source = str((row or {}).get("source_db") or "")
+        if source == "wow_forever.db" or ident < QUEST_CLIENT_MAX_ID:
+            return "client"
+        if source == "quests.json" and ident >= QUEST_FOREVER_MIN_ID:
+            return "forever"
+        return None
+    if page_kind == "item":
+        if ident < ITEM_CLIENT_MAX_ID:
+            return "client"
+        if ident >= ITEM_FOREVER_MIN_ID:
+            return "forever"
+        return None
+    return None
+
+
+def era_facts(page_kind, row):
+    """The era facts a page publishes, or {} when its origin cannot be pinned.
+
+    `era_year` exists only when the window is a single year, which is the case
+    only for Forever (2026). A client-era page carries `era_phrase` and the
+    window and never a year: the data pins the era, not the patch, and a
+    plausible year is the invention this rule exists to stop.
+    """
+    name = _era_name(page_kind, row)
+    if name is None:
+        return {}
+    spec = era_windows()[name]
+    start, end = int(spec["from"]), int(spec["to"])
+    facts = {"era_window": {"from": start, "to": end},
+             "era_phrase": spec["phrase"]}
+    if start == end:
+        facts["era_year"] = str(start)
+    return facts
 
 
 def binding_token(bonding, model=None):
@@ -114,6 +251,7 @@ def templates(page_kind):
     """The templates for one page kind, validated against their own requires."""
     data = _load(page_kind + ".json")
     model = world()
+    era_windows(model)
     institution_ids = set(model.get("institutions") or {})
     binding_tokens = set((model.get("bindings") or {}).values())
     for entry in data["templates"]:
@@ -154,6 +292,12 @@ def templates(page_kind):
             raise ValueError(
                 f"comment template {entry['id']!r} assumes a transferable item "
                 f"without a `binds` list that excludes bop")
+        year = _YEAR.search(entry["text"])
+        if year:
+            raise ValueError(
+                f"comment template {entry['id']!r} hard-codes the year "
+                f"{year.group(0)} (era-literal); the year belongs to the page, "
+                f"so write {{era_year}} or {{era_phrase}} instead")
     return data["templates"]
 
 
@@ -260,7 +404,27 @@ def _ink(colour):
     return "#101010" if (red * 299 + green * 587 + blue * 114) / 1000 > 150 else "#ffffff"
 
 
-def _body(kind, page_id, index, facts, eligible, used, prefer=False):
+def _rendered(entry, facts):
+    """The template's text with the page's facts, or a refusal if a year escapes.
+
+    A template asks for `{era_year}`/`{era_phrase}`; the page supplies them from
+    its own era window. Every four-digit year the rendered text carries is then
+    checked against that window, so the interpolation is a rule and not a hope:
+    a phrase or a fact that drifts outside `from <= year <= to` cannot ship.
+    """
+    text = entry["text"].format(**facts)
+    window = facts.get("era_window") or {}
+    low = window.get("from")
+    high = window.get("to")
+    for year in _YEAR.findall(text):
+        if low is None or high is None or not low <= int(year) <= high:
+            raise ValueError(
+                f"comment template {entry['id']!r} renders the year {year} "
+                f"outside its era window {window} (era-window)")
+    return text
+
+
+def _body(kind, page_id, index, facts, eligible, used, prefer=False, era=False):
     """One comment's text, chosen for the person and the page.
 
     ``eligible`` is already filtered to the commenter's class, level band and
@@ -273,6 +437,11 @@ def _body(kind, page_id, index, facts, eligible, used, prefer=False):
     first comment earns it: a thread that never mentions the thing the page is
     about reads like filler, and the block's whole promise is that it is
     referential.
+
+    ``era`` asks for a template anchored to the page's own era, and the last
+    comment earns it. A page that pins an era always carries one line from that
+    era; a page that cannot pin one has no eligible era template, so it carries
+    none rather than a guessed year.
     """
     candidates = eligible
     if prefer:
@@ -280,6 +449,11 @@ def _body(kind, page_id, index, facts, eligible, used, prefer=False):
                  if set(_PLACEHOLDER.findall(entry["text"]))
                  & _SOURCE_FACTS]
         candidates = named or eligible
+    elif era:
+        anchored = [entry for entry in eligible
+                    if set(_PLACEHOLDER.findall(entry["text"]))
+                    & set(ERA_FACTS)]
+        candidates = anchored or eligible
     order = sorted(
         range(len(candidates)),
         key=lambda position: _number(kind, page_id, "template", position))
@@ -288,11 +462,22 @@ def _body(kind, page_id, index, facts, eligible, used, prefer=False):
         entry = candidates[order[(start + step) % len(order)]]
         if entry["id"] not in used:
             used.add(entry["id"])
-            return entry["text"].format(**facts)
+            return _rendered(entry, facts)
+    # The preferred candidates are exhausted (the era slot can be the only
+    # source-citing or era-bearing line the page has). Spend an unused template
+    # from the whole page before repeating one: a thread that says the same
+    # sentence twice reads as a bug, not as an archive.
+    if candidates is not eligible:
+        rest = [entry for entry in eligible if entry["id"] not in used]
+        if rest:
+            entry = rest[_number(kind, page_id, "template-fallback", index)
+                         % len(rest)]
+            used.add(entry["id"])
+            return _rendered(entry, facts)
     # Every eligible template has been used on this page; repeat one rather than
     # fail. Six comments and eight-plus eligible templates make this rare.
     entry = candidates[order[start]]
-    return entry["text"].format(**facts)
+    return _rendered(entry, facts)
 
 
 def _count(kind, page_id):
@@ -329,6 +514,12 @@ def block(page_kind, page_id, facts, floor=None):
                 for entry in own)),
         None,
     )
+    # The last commenter speaks from the page's era when the page has one. The
+    # era templates are in `eligible` only when the page pinned a window, so
+    # this index exists exactly when the page can honestly carry a year.
+    era_pinned = any(set(_PLACEHOLDER.findall(entry["text"])) & set(ERA_FACTS)
+                     for own in own_by_member for entry in own)
+    era_index = count - 1 if era_pinned else None
     items = []
     for index in range(count):
         member = order[index]
@@ -354,7 +545,8 @@ def block(page_kind, page_id, facts, floor=None):
             "score": _score(page_kind, page_id, index),
             "age": _age_label(minutes),
             "body": _body(page_kind, page_id, index, local, own_by_member[index],
-                          used, prefer=index == prefer_index),
+                          used, prefer=index == prefer_index,
+                          era=index == era_index),
         })
     return {
         "kind": "comments",
@@ -413,6 +605,7 @@ def item_facts(document):
                     if entry.get("kind") == "crafted" and entry.get("name")), None)
     if crafted:
         facts["craft_profession"] = crafted.get("extra") or crafted["name"]
+    facts.update(era_facts("item", item))
     return facts
 
 
@@ -461,6 +654,7 @@ def quest_facts(document):
         facts["chain_pre"] = previous[0]["name"]
     if detail.get("repeatable"):
         facts["repeatable"] = "yes"
+    facts.update(era_facts("quest", core))
     return facts
 
 

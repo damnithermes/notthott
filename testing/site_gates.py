@@ -67,6 +67,11 @@ What this refuses:
                      item, and the sweep over every named fixture item (plus one
                      page per binding the fixture lacks) renders zero comments
                      that place an item in a container refusing its binding
+  comment-era        a comment's year is true of its page: a Forever-added row
+                     (94,964) renders 2026, a client-era row (quest 1) renders
+                     only 2004-2006, a row whose origin cannot be pinned renders
+                     no year, a template that spells a year is refused by name
+                     (`era-literal`), and no rendered year escapes its window
   item-sources       every stored source kind is named in SOURCE_SECTIONS,
                      drops/vendors render in the contract's order even though
                      the fixture stores them out of order, and a source table is
@@ -1766,6 +1771,18 @@ _QUEST_ITEM_PAGE = {
     "quest": {"id": 3, "name": "An Item Quest", "zone": "Durotar",
               "start_npc": "the item Sealed Letter", "end_npc": "Grunt Z"},
 }
+# A Forever-added page: the only shape that publishes `era_year`, because only a
+# one-year window (2026) can state a date rather than a span.
+_QUEST_FOREVER_PAGE = {
+    "quest": {"id": 94964, "name": "Bloodmaster's Ring", "zone": "Riverglades",
+              "source_db": "quests.json", "source_table": "quests"},
+}
+_ITEM_FOREVER_PAGE = {
+    "item": {"id": 202251, "name": "Bag of Pet Treats", "quality_name": "Common",
+             "item_class": "Miscellaneous", "subclass": "Junk", "slot": "Bag",
+             "bonding": "", "item_level": 1, "required_level": 1},
+    "sources": [],
+}
 # The one fact the generator supplies for every comment rather than the page, so
 # a template may require it without the page carrying it.
 COMMENT_UNIVERSAL_FACTS = frozenset({"level"})
@@ -1774,9 +1791,9 @@ COMMENT_UNIVERSAL_FACTS = frozenset({"level"})
 # them — the gate's own blind spot, named.
 _VOCABULARY_SENTINELS = {
     "item": {"name", "drop_npc", "drop_zone", "vendor_zone", "craft_profession",
-             "item_level", "effect", "bonding"},
+             "item_level", "effect", "bonding", "era_phrase", "era_year"},
     "quest": {"name", "reward", "objective", "chain_next", "start_npc",
-              "start_item", "repeatable", "faction"},
+              "start_item", "repeatable", "faction", "era_phrase", "era_year"},
 }
 
 
@@ -1810,9 +1827,11 @@ def case_comment_vocabulary(ctx):
 
     data = ctx.module_dir / "data" / "comments"
     vocabulary = {
-        "item": set(comments.item_facts(_ITEM_PAGE)),
+        "item": set(comments.item_facts(_ITEM_PAGE))
+                | set(comments.item_facts(_ITEM_FOREVER_PAGE)),
         "quest": set(comments.quest_facts(_QUEST_PAGE))
-                 | set(comments.quest_facts(_QUEST_ITEM_PAGE)),
+                 | set(comments.quest_facts(_QUEST_ITEM_PAGE))
+                 | set(comments.quest_facts(_QUEST_FOREVER_PAGE)),
     }
     for kind, sentinels in sorted(_VOCABULARY_SENTINELS.items()):
         missing = sentinels - vocabulary[kind]
@@ -2075,6 +2094,141 @@ def case_comments_world(ctx):
               f"only {rendered} comments across {len(samples)} pages")
     print(f"comments-world: {template_count} templates, {len(samples)} pages, "
           f"{rendered} rendered comments, 0 container conflicts")
+
+
+# The three era outcomes, planted into a temporary read model so the case does
+# not depend on which rows the fixture happens to carry. Each row is shaped like
+# its live counterpart: the ids and the `source_db` values are the live model's,
+# and the pages are the ones the owner reported.
+_ERA_PAGES = (
+    ("forever", {"id": 94964, "name": "Bloodmaster's Ring", "zone": "Riverglades",
+                 "quest_level": 43, "required_level": 36,
+                 "source_db": "quests.json", "source_table": "quests"}, (2026, 2026)),
+    ("client", {"id": 1, "name": 'The "Chow" Quest (123)aa', "quest_level": 4,
+                "required_level": 1, "start_npc": "Simple Parchment",
+                "source_db": "quests.json", "source_table": "quests"},
+     (2004, 2006)),
+    ("unpinnable", {"id": 60860, "name": "Your Reward has Arrived!",
+                    "source_db": "quests.json", "source_table": "quests"}, None),
+)
+
+
+def case_comment_era(ctx):
+    """A comment's year is true of the page it sits on, or it is not said.
+
+    Three outcomes, three behaviours, all read off the rendered page:
+
+    * a Forever-added row (*Bloodmaster's Ring*, 94,964) speaks from 2026;
+    * a row in the client's era (*The "Chow" Quest*, id 1) speaks from inside
+      2004-2006 and from no year outside it;
+    * a row whose origin cannot be pinned (a seasonal quest id between the two
+      ranges) carries no year at all, because a guessed year is the defect the
+      rule exists to end.
+
+    The templates are refused if one spells a year (`era-literal`), so the
+    number can only arrive through `{era_year}`/`{era_phrase}` and the window
+    check. The same rule is swept over every named fixture item, because the
+    same author wrote both template files.
+    """
+    import comments  # noqa: E402  (the module under test, from `module_dir`)
+
+    for kind in ("item", "quest"):
+        try:
+            comments.templates(kind)
+        except ValueError as exc:
+            _fail("comment-era",
+                  f"every {kind} template interpolates its era", str(exc))
+    windows = comments.era_windows()
+    if set(windows) != {"client", "forever"}:
+        _fail("comment-era", "world.json names the client and Forever eras",
+              sorted(windows))
+
+    with tempfile.TemporaryDirectory(prefix="comment-era-") as tmp:
+        read_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, read_db)
+        connection = sqlite3.connect(str(read_db))
+        try:
+            for _, page, _ in _ERA_PAGES:
+                columns = ", ".join(page)
+                marks = ", ".join("?" * len(page))
+                connection.execute(
+                    f"INSERT OR REPLACE INTO r_quests ({columns}) VALUES ({marks})",
+                    list(page.values()))
+            connection.commit()
+        finally:
+            connection.close()
+
+        def section(quest_id):
+            status, _, body, _ = ctx.server.respond(
+                f"/quest/{quest_id}", {}, read_db, read_db)
+            if status != 200:
+                _fail("comment-era", f"200 for the planted quest {quest_id}",
+                      str(status))
+            return _comments_section(body.decode("utf-8"), "comment-era")
+
+        def comments_text(section_text):
+            """The comment bodies only: a roster's `played_since` is the
+            player's own history, not a claim about the page's timeline."""
+            return re.findall(r'<p class="comment__text">(.*?)</p>', section_text,
+                              re.DOTALL)
+
+        seen = {}
+        for name, page, window in _ERA_PAGES:
+            text = section(page["id"])
+            bodies = comments_text(text)
+            if not bodies:
+                _fail("comment-era", f"the {name} page carries comment bodies",
+                      text[:300])
+            years = [int(year) for body in bodies for year in
+                     re.findall(r"(?<!\d)(?:19|20)\d{2}(?!\d)", body)]
+            if window is None:
+                if years:
+                    _fail("comment-era",
+                          "a page whose origin cannot be pinned carries no year",
+                          f"the {name} page rendered {sorted(set(years))}: "
+                          f"{bodies}")
+                continue
+            if not years:
+                _fail("comment-era",
+                      f"the {name} page carries an era-bearing line", str(bodies))
+            outside = sorted({year for year in years
+                              if not window[0] <= year <= window[1]})
+            if outside:
+                _fail("comment-era",
+                      f"every year on the {name} page is inside "
+                      f"{window[0]}-{window[1]}",
+                      f"{outside} in {bodies}")
+            seen[name] = sorted(set(years))
+
+        # The same rule over the generator, on every named fixture item: a line
+        # may not state a year outside the item's own id-space window.
+        connection = ctx.search.connect(ctx.read_db)
+        try:
+            item_ids = [row[0] for row in connection.execute(
+                "SELECT id FROM items WHERE name IS NOT NULL AND trim(name) <> '' "
+                "ORDER BY id")]
+            samples = [{"item": ctx.search.item(connection, item_id),
+                        "sources": ctx.search.item_sources(connection, item_id,
+                                                          connection)}
+                       for item_id in item_ids]
+        finally:
+            connection.close()
+        for document in samples:
+            block = comments.for_item(document)
+            if not block:
+                continue
+            item_id = document["item"]["id"]
+            years = [int(year) for comment in block["items"]
+                     for year in re.findall(r"(?<!\d)(?:19|20)\d{2}(?!\d)",
+                                            comment["body"])]
+            outside = sorted({year for year in years
+                              if not windows["client"]["from"] <= year
+                              <= windows["client"]["to"]})
+            if outside:
+                _fail("comment-era",
+                      f"item {item_id}'s words stay inside its era", str(outside))
+        print(f"comment-era: {seen} on 3 planted quest pages, "
+              f"{len(samples)} fixture item pages")
 
 
 def case_item_sources(ctx):
@@ -9089,6 +9243,10 @@ CANARY_LABELS = (
     "comments-world canary",
     "comments-world transfer canary",
     "comments-world reachable canary",
+    "comment-era unpinnable canary",
+    "comment-era forever canary",
+    "comment-era client canary",
+    "comment-era literal canary",
     "chat-page canary",
     "chat-boundary canary",
     "chat-share canary",
@@ -10066,6 +10224,7 @@ CASES = (
     ("avatar-bake-renders", case_avatar_bake_renders),
     ("comment-vocabulary", case_comment_vocabulary),
     ("comments-world", case_comments_world),
+    ("comment-era", case_comment_era),
     ("item-sources", case_item_sources),
     ("item-unverified", case_item_unverified),
     ("item-source-attribution", case_item_source_attribution),
@@ -11124,6 +11283,61 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "comments-world")
         failures += expect_red("comments-world reachable canary", code, output,
                                "comments-world")
+
+        # A page whose origin cannot be pinned must carry no year. Widen the
+        # Forever rule to every merge row: the seasonal id in the middle band
+        # starts speaking from 2026, and comment-era must go red on the page
+        # that should have said nothing.
+        module_copy = tmp / "module-eraunpinned"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "comments.py",
+               '        if source == "quests.json" and ident >= QUEST_FOREVER_MIN_ID:',
+               '        if source == "quests.json":')
+        code, output = _run_child(module_copy, fixture, "comment-era")
+        failures += expect_red("comment-era unpinnable canary", code, output,
+                               "comment-era")
+
+        # A Forever-added page must speak from 2026. Stop the rule recognising
+        # the custom quest range and the page loses its era line entirely.
+        module_copy = tmp / "module-eraforever"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "comments.py",
+               '        if source == "quests.json" and ident >= QUEST_FOREVER_MIN_ID:\n'
+               '            return "forever"',
+               '        if False:\n'
+               '            return "forever"')
+        code, output = _run_child(module_copy, fixture, "comment-era")
+        failures += expect_red("comment-era forever canary", code, output,
+                               "comment-era")
+
+        # A client-era page must speak from its own window. Make the low-id
+        # branch claim Forever and quest 1 renders 2026.
+        module_copy = tmp / "module-eraclient"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "comments.py",
+               '        if source == "wow_forever.db" or ident < QUEST_CLIENT_MAX_ID:\n'
+               '            return "client"',
+               '        if source == "wow_forever.db" or ident < QUEST_CLIENT_MAX_ID:\n'
+               '            return "forever"')
+        code, output = _run_child(module_copy, fixture, "comment-era")
+        failures += expect_red("comment-era client canary", code, output,
+                               "comment-era")
+
+        # A template that spells a year: the loader must refuse it by name, so
+        # "2007" cannot come back through a copy-paste.
+        module_copy = tmp / "module-eraliteral"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "data/comments/item.json",
+               '"text": "I first saw this {era_phrase}.',
+               '"text": "I first saw this in 2007.')
+        code, output = _run_child(module_copy, fixture, "comment-era")
+        failures += expect_red("comment-era literal canary", code, output,
+                               "comment-era")
+        if "era-literal" not in output:
+            print("FAIL comment-era literal canary: the refusal does not name "
+                  "era-literal")
+            print((output or "").strip()[:600])
+            failures += 1
 
         # Point the composer at the one-shot door: /chat with no script would
         # leave the column instead of answering in it, so chat-page goes red.

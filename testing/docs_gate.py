@@ -78,7 +78,10 @@ RULE_DOCS = DOCS + (".hermes.md", "wow-site/AGENTS.md", "RUNNING.md",
                         # moved ledger turns path-missing here instead of rotting
                         # a rule nobody re-reads.
                         "docs/qa/torture/LEDGER.md",
-                        "docs/qa/torture/IDENTITY.md")
+                        "docs/qa/torture/IDENTITY.md",
+                        # The comment era rule names the code and the two
+                        # template files, so a move has to be caught here.
+                        "docs/comment-timeline.md")
 CONTRACT = "wow-auction/AH-CONTRACT.md"
 SETTINGS = "wow-auction/router/settings/defaults.json"
 ATTRIBUTION = "ATTRIBUTION.md"
@@ -653,6 +656,9 @@ CLEAN = {
     "docs/qa/torture/IDENTITY.md": (
         "# Finding identity — fixture\n\n"
         "The probe is `testing/docs_gate.py`.\n"),
+    "docs/comment-timeline.md": (
+        "# The comment timeline — fixture\n\n"
+        "The gate is `testing/docs_gate.py`.\n"),
     "CHANGELOG.md": (
         "# Changelog\n\n## [Unreleased]\n\n### Added\n\n"
         "- **A fixture entry.** It is here so the section exists.\n"),
