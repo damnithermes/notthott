@@ -52,7 +52,8 @@ from slots import (PROFESSIONS, RANGE_WORDS, fill as fill_slot_values,
 __all__ = ("INTENTS", "RULES", "Result", "parse", "menu", "audit_manifest",
            "route_slots", "example_problems", "rule_problems", "slot_problems",
            "self_test", "SURFACE_ROUTE", "SLOT_FORMS", "slot_label", "say_form",
-           "to_document", "resume", "SLOT_CASES", "OPTIONAL_SLOTS", "PROFESSIONS")
+           "to_document", "resume", "SLOT_CASES", "OPTIONAL_SLOTS", "PROFESSIONS",
+           "ROUTE_FACETS", "facets")
 
 MENU = "menu"
 
@@ -86,6 +87,21 @@ _CLASS = "(?:" + "|".join(TALENT_CLASSES) + ")"
 # route string carries neither, so they are optional slots: captured when the
 # visitor says them, never counted as missing.
 OPTIONAL_SLOTS = ("budget_g", "faction")
+
+
+# The fields a route fills from its own defaults when the line does not say
+# them. These are the facets a *successful* answer was built without — the
+# difference between "answered" and "answered for something you did not name".
+# The list is the contract's, not this table's invention: `CHAT-CONTRACT.md`
+# takes `/plan/leveling?level=N[&faction=F][&character=SLUG]`, and names
+# `budget_g` and `faction` as optional on the auction routes. A route with no
+# entry has no facet — nothing about its answer came from a default.
+ROUTE_FACETS = {
+    "leveling": ("character", "faction"),
+    "auction_plan": ("budget_g", "faction"),
+    "auction_report": ("budget_g", "faction"),
+    "recipe_flips": ("budget_g", "faction"),
+}
 
 
 # ---------------------------------------------------------------- the table
@@ -590,6 +606,20 @@ class Result:
 def menu():
     """The visitor-facing intents, in manifest order, for the refusal menu."""
     return tuple(intent for intent in INTENTS if intent.name != MENU)
+
+
+def facets(result):
+    """The route's optional fields an answer was built without, sorted.
+
+    The door's answer is complete when this is empty. A non-empty tuple is a
+    facet the visitor did not name and the route filled from its own default —
+    `("character", "faction")` for `what next at 43` — which is the difference
+    between "answered" and "answered for something you did not say".
+    """
+    if not result.matched or result.intent is None:
+        return ()
+    names = ROUTE_FACETS.get(result.intent, ())
+    return tuple(sorted(name for name in names if name not in result.slots))
 
 
 # ---------------------------------------------------------------- parsing
