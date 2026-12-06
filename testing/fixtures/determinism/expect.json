@@ -1,16 +1,15 @@
 {
-  "source": "testing/fixtures/determinism (three files, properties read by hand)",
+  "source": "testing/fixtures/determinism — six files, each property read by hand from the source before the tool was run (evade.py is not a capability and has no row)",
   "rows": [
     {
       "file": "clocked.py",
       "capability": true,
       "selftest": true,
       "replay": true,
-      "bindings": false,
+      "bindings": true,
       "header": [],
-      "clock": [
-        3
-      ]
+      "clock": [4],
+      "missing": ["header"]
     },
     {
       "file": "complete.py",
@@ -24,7 +23,33 @@
         "generated_at",
         "content_checked_at"
       ],
-      "clock": []
+      "clock": [],
+      "missing": []
+    },
+    {
+      "file": "injected.py",
+      "capability": true,
+      "selftest": true,
+      "replay": true,
+      "bindings": true,
+      "header": [
+        "source",
+        "build",
+        "generated_at",
+        "content_checked_at"
+      ],
+      "clock": [],
+      "missing": []
+    },
+    {
+      "file": "jsonish.py",
+      "capability": true,
+      "selftest": false,
+      "replay": false,
+      "bindings": false,
+      "header": [],
+      "clock": [],
+      "missing": ["selftest", "replay", "bindings", "header"]
     },
     {
       "file": "partial.py",
@@ -33,7 +58,8 @@
       "replay": false,
       "bindings": false,
       "header": [],
-      "clock": []
+      "clock": [],
+      "missing": ["replay", "bindings", "header"]
     }
   ]
 }
