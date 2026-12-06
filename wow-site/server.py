@@ -196,11 +196,21 @@ def _search_document(read_conn, term, kind=None):
 
 
 def _item_document(read_conn, kb_conn, item_id):
+    # The read model holds a row for every item the build knows, and 7,500 of
+    # them the client tables never named: those rows get a page too — the id, an
+    # absence line and the fields they carry — because a 404 would say the item
+    # does not exist, which is false. A named KB row the read model lacks still
+    # draws, so a read model built before an item was added keeps answering.
+    held = search.read_item(read_conn, item_id)
     item = search.item(kb_conn, item_id)
-    if item is None or not item.get("name"):
-        # 7,500 rows in the live model have no name; they are not items a
-        # visitor can ask for, and the page would have no title.
+    if item is None and held is None:
         return None
+    if item is None:
+        item = held
+    elif not item.get("name") and held and held.get("name"):
+        # A row is unnamed only when neither table this site owns names it. The
+        # KB row is the fuller one, but it can lose a name the read model kept.
+        item = dict(item, name=held["name"])
     return {
         "item": item,
         "sources": search.item_sources(kb_conn, item_id, read_conn),
@@ -1000,13 +1010,15 @@ def gaps_response(auction=None):
                  _render("gaps-page", {"freshness": freshness(auction)}))
 
 
-def _timeline_item_pages(kb_db, document):
+def _timeline_item_pages(read_db, kb_db, document):
     """The ledger's item ids this server answers a page for.
 
     `view.TIMELINE_TABLES` is the one place that says which tables have a route,
-    so the join asks it rather than keeping a second list. A database that
-    cannot be read answers no ids: the page then links nothing and says why the
-    link is absent, which is the page's own rule for a missing row.
+    so the join asks it rather than keeping a second list. The page's own
+    existence test (`search.item_pages`) is the answer, so an unnamed row the
+    model holds is linked and an id it does not hold is not. A database that
+    cannot be read answers no ids from it: the page then links nothing and says
+    why the link is absent, which is the page's own rule for a missing row.
     """
     ids = set()
     for build in document.get("builds") or []:
@@ -1018,13 +1030,14 @@ def _timeline_item_pages(kb_db, document):
     if not ids:
         return frozenset()
     try:
-        with closing(search.connect(kb_db)) as kb_conn:
-            return search.item_pages(kb_conn, ids)
+        with closing(search.connect(read_db)) as read_conn, \
+                closing(search.connect(kb_db)) as kb_conn:
+            return search.item_pages(read_conn, kb_conn, ids)
     except (OSError, sqlite3.Error):
         return frozenset()
 
 
-def timeline_response(kb_db):
+def timeline_response(read_db, kb_db):
     """`/timeline`: the committed patch ledger, drawn by the one renderer.
 
     The document belongs to `wow-timeline`; this route reads it and asks the
@@ -1050,7 +1063,7 @@ def timeline_response(kb_db):
                       "there is no ledger to draw.",
             "counts": {}, "built_at": ""}))
     shape.check("timeline:ledger", document, shape.TIMELINE)
-    document["_item_pages"] = sorted(_timeline_item_pages(kb_db, document))
+    document["_item_pages"] = sorted(_timeline_item_pages(read_db, kb_db, document))
     return _html(HTTPStatus.OK, _render("timeline-page", document))
 
 
@@ -1766,7 +1779,7 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
     if path == "/timeline":
         # What changed, when: wow-timeline's committed ledger, read-only; the
         # item links are only the pages this database answers.
-        return timeline_response(kb_db)
+        return timeline_response(read_db, kb_db)
     if path == "/roadmap":
         # Where this is going, and what each item's state is: the roadmap doc and
         # this module's committed projection of the matrix and the board.

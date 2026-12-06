@@ -1023,7 +1023,9 @@ def _item_card(item, compact=False, icon=None, availability=None):
     card = {
         "kind": "item-tooltip",
         "compact": compact,
-        "name": item.get("name") or "",
+        # An unnamed row draws its id where the name would be: an empty name
+        # line is not a fact, and "Item 238734" is what the page is for.
+        "name": item.get("name") or f"Item {item.get('id')}",
         "quality": item.get("quality"),
         "quality_name": quality_name(item.get("quality"), item.get("quality_name")),
         "meta": _item_meta(item),
@@ -1361,15 +1363,46 @@ def _item_provenance(document):
     return "both build stamps are unrecorded"
 
 
+def _unnamed_item_facts(item):
+    """What an item row holds when it holds no name: a plain fact table.
+
+    The card above already paints the tier, the subclass and the vendor price;
+    this table states the row's own columns so a reader can see that the id is
+    not all the build knows. Only fields the row carries get a row: an unnamed
+    row with a class and nothing else draws one line, never a page of "not
+    recorded".
+    """
+    rows = []
+    if item.get("item_class"):
+        rows.append([_cell("Item class"), _cell(item["item_class"])])
+    if item.get("subclass"):
+        rows.append([_cell("Subclass"), _cell(item["subclass"])])
+    tier = quality_name(item.get("quality"), item.get("quality_name"))
+    if tier:
+        rows.append([_cell("Quality"), _cell(tier)])
+    price = _vendor_price(item.get("sell_price_copper"))
+    if price:
+        rows.append([_cell("Sell price"), _cell(money(price))])
+    if not rows:
+        return None
+    return {"kind": "section", "title": "What this row records",
+            "columns": ["Fact", "Value"], "rows": rows}
+
+
 def item_page(document):
     item = document["item"]
     client = document.get("client")
     sources = document.get("sources") or []
+    # An unnamed row is still a row this model holds. It gets the id as its
+    # heading, the registry's own absence phrase, and the fields it does carry —
+    # never a 404, which would say the item is not in the database.
+    name = str(item.get("name") or "").strip()
+    heading = name or f"Item {item['id']}"
     blocks = [
         {
             "kind": "page",
-            "title": f"{item['name']} — Notthott",
-            "heading": item["name"],
+            "title": f"{heading} — Notthott",
+            "heading": heading,
             "quality": item.get("quality"),
             "subhead": " · ".join(
                 part for part in (
@@ -1381,9 +1414,19 @@ def item_page(document):
             ),
         },
         _search_block(""),
+        {
+            "kind": "notice",
+            "text": ("Name " + absence.phrase("not_recorded")
+                     + f": the client tables carry no name for item {item['id']}."),
+        } if not name else None,
         _item_card(item, compact=False, icon=_item_icon(client),
                    availability=_availability(sources)),
     ]
+    blocks = [block for block in blocks if block is not None]
+    if not name:
+        facts = _unnamed_item_facts(item)
+        if facts:
+            blocks.append(facts)
     # The item's own description. `items.description` is populated on 4,875
     # live rows — 232454's "Proof of assisting the Shadowtooth Emissary" is the
     # one that noticed — and the item branch drew none of it while the spell and
