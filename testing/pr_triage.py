@@ -262,12 +262,35 @@ BLOCKED_BEFORE = re.compile(
 BLOCKED_AFTER = re.compile(
     r"(?i)#(\d{1,6})\b\s*(?:is\s+|was\s+|still\s+)?\(?\s*(?:blocked|parked)\b")
 
+# A denial in front of the blocked word cancels the claim: "not blocked on
+# #165", "no longer blocked on #165", "nothing is blocked on #165". The window
+# is short so a negation in an earlier clause cannot cancel a later claim.
+DENIAL_BEFORE = re.compile(
+    r"(?i)(?:\bnot|\bnever|\bno(?:\s+longer)?|\bnothing(?:\s+(?:is|was|has\s+been))?"
+    r"|\bn't|\bun)$")
+DENIAL_WINDOW = 32
+
 
 def blocked_claim(line: str) -> set[int]:
-    """The PR numbers a line calls blocked, in either sentence shape."""
-    claims = {int(match.group(1)) for match in BLOCKED_BEFORE.finditer(line)}
-    claims |= {int(match.group(1)) for match in BLOCKED_AFTER.finditer(line)}
+    """The PR numbers a line calls blocked, in either sentence shape.
+
+    A denial is not a claim. The first adversarial pass wrote "this is not
+    blocked on #165" and the tool parked #165, which hides a PR nobody is
+    holding and refuses the one close the tool may make. A negation immediately
+    before the blocked word (`not`, `never`, `no longer`, `nothing is`, `n't`,
+    `un-`) cancels the sentence.
+    """
+    claims = set()
+    for pattern in (BLOCKED_BEFORE, BLOCKED_AFTER):
+        for match in pattern.finditer(line):
+            if not _denied(line, match.start()):
+                claims.add(int(match.group(1)))
     return claims
+
+
+def _denied(line: str, start: int) -> bool:
+    prefix = line[max(0, start - DENIAL_WINDOW):start].rstrip()
+    return bool(DENIAL_BEFORE.search(prefix))
 
 
 def attribute(cards: list[dict], numbers: set[int],
@@ -1140,6 +1163,20 @@ def self_test() -> int:
     check("canary: the scan names the pushed branch and the chosen side",
           "pushes a branch" in " ".join(found)
           and "picks a side of a conflict" in " ".join(found), str(found))
+
+    # A denial is not a claim. This is the attack the adversarial pass ran: a
+    # card wrote "this is not blocked on #165" and the tool parked #165, which
+    # hides a PR nobody is holding and refuses the close the tool may make.
+    denial = [
+        ("a denial before the word is not a claim", "This is not blocked on #165.", set()),
+        ("a resolved block is not a claim", "It is no longer blocked on #165.", set()),
+        ("an empty block is not a claim", "Nothing is blocked on #165.", set()),
+        ("a denial after the number is not a claim", "#165 is not blocked.", set()),
+        ("a plain block is still a claim", "blocked on #165", {165}),
+    ]
+    for name, line, want in denial:
+        got = blocked_claim(line)
+        check(f"denial: {name}", got == want, f"{line!r} -> {sorted(got)}")
 
     # Every row is exactly the declared write set, and every verdict has one
     # fixed action.
