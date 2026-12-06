@@ -648,25 +648,59 @@ UI_FENCE = re.compile(
 )
 
 
-def lane_refusals(view: dict, gh, root: Path) -> list[Refusal]:
-    """Refuse a repair-lane PR that reaches into the design surface.
+DESIGN_PERMIT = Path("/etc/notthott/design-permit")
 
-    The fence is a list, not a mood: the files above are the ones a skin change
-    touches, and the design lane owns them. Anything on `lane/repair-` that edits
-    one is refused here rather than discovered in a conflict at merge time.
+
+def permit_entries(text: str) -> set[tuple[str, str]]:
+    """`"<pr> <head>"` pairs from the permit file's whitespace-separated tokens."""
+    tokens = text.split()
+    return {(tokens[i], tokens[i + 1]) for i in range(len(tokens) - 1)}
+
+
+def design_permitted(pr: int, head: str, path: Path | None = None,
+                     require_root: bool = True) -> bool:
+    """True only when a root-owned permit names this PR at this exact head.
+
+    This is the one boundary a worker cannot cross. A branch name, a label or a
+    flag would all be reachable by the process the fence exists to stop; a file
+    under /etc written by hand under sudo is not. A permit for an older head does
+    not carry over, because a rebase is a new head and maybe new content.
     """
-    branch = str(view.get("headRefName") or "")
-    if not REPAIR_BRANCH.match(branch):
-        return []
+    permit = Path(path) if path else DESIGN_PERMIT
+    try:
+        stat = permit.stat()
+    except OSError:
+        return False
+    if require_root and (stat.st_uid != 0 or (stat.st_mode & 0o222)):
+        return False
+    try:
+        entries = permit_entries(permit.read_text(encoding="utf-8"))
+    except OSError:
+        return False
+    return any(number == str(pr) and sha.startswith(head[:12])
+               for number, sha in entries)
+
+
+def lane_refusals(view: dict, gh, root: Path) -> list[Refusal]:
+    """Refuse any PR, on any branch, that reaches into the design surface.
+
+    Every branch is fenced. A worker opens its PR on whatever branch its card
+    implies, so a branch-name rule was a rule about the author's etiquette rather
+    than about the files in the diff. The design lane merges by a root-owned
+    permit naming the exact PR and head, which no unattended process can write.
+    """
     touched = [path for path in gh.pr_files(view.get("number") or 0) if UI_FENCE.match(path)]
     if not touched:
         return []
-    return [Refusal("lane-fence",
-                    f"{branch} touches the design surface: "
-                    f"{', '.join(sorted(touched)[:4])}"
-                    + (" ..." if len(touched) > 4 else "")
-                    + " — that set belongs to the design lane")]
-
+    number = int(view.get("number") or 0)
+    head = str(view.get("headRefOid") or "")
+    if design_permitted(number, head):
+        return []
+    listing = ", ".join(sorted(touched)[:4]) + (" ..." if len(touched) > 4 else "")
+    return [Refusal("design-permit-missing",
+                    f"#{number} at {head[:9]} touches the design surface ({listing}); "
+                    f"an unattended merge needs a permit naming this exact head: "
+                    f"sudo python3 testing/trust_root.py --permit-design {number} {head}")]
 
 def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
           sleep=time.sleep, clock=time.monotonic, skip_preflight: bool = False,
@@ -1264,14 +1298,34 @@ def self_test() -> int:
     # 25a. The lane fence, both directions: a repair head that edits the design
     #      surface is refused by name, and the same files on a `feat/` head are
     #      not this function's business at all.
-    fenced = lane_refusals({"number": 7, "headRefName": "lane/repair-x"}, LaneStub("lane/repair-x", ["wow-site/static/style.css"]), root)
-    check("a repair head that edits the design surface is refused",
-          [r.code for r in fenced] == ["lane-fence"] and "wow-site/static/style.css" in fenced[0].detail,
-          str([r.detail for r in fenced]))
-    check("the same files on a feat head are not the repair lane's business",
-          lane_refusals({"number": 7, "headRefName": "feat/design-v2"}, LaneStub("feat/design-v2", ["wow-site/static/style.css"]), root) == [])
-    check("a repair head touching no design file passes the fence",
-          lane_refusals({"number": 7, "headRefName": "lane/repair-x"}, LaneStub("lane/repair-x", ["testing/card_contract.py"]), root) == [])
+    # Every branch is fenced now, because a worker picks its own branch name.
+    for branch in ("lane/repair-x", "feat/design-v2", "wt/t_abc"):
+        fenced = lane_refusals({"number": 7, "headRefName": branch, "headRefOid": "a" * 40},
+                               LaneStub(branch, ["wow-site/static/style.css"]), root)
+        check(f"a {branch} head that edits the design surface needs a permit",
+              [r.code for r in fenced] == ["design-permit-missing"]
+              and "wow-site/static/style.css" in fenced[0].detail,
+              str([r.detail for r in fenced]))
+    check("a head touching no design file passes the fence",
+          lane_refusals({"number": 7, "headRefName": "wt/t_abc", "headRefOid": "a" * 40},
+                        LaneStub("wt/t_abc", ["testing/card_contract.py"]), root) == [])
+
+    # The permit only counts when root owns it and it names this exact head.
+    import tempfile as _tempfile
+    with _tempfile.TemporaryDirectory() as _tmp:
+        permit = Path(_tmp) / "design-permit"
+        permit.write_text("7 " + "a" * 40 + "\n", encoding="utf-8")
+        permit.chmod(0o444)
+        check("a permit owned by a non-root user is refused",
+              design_permitted(7, "a" * 40, permit) is False)
+        check("a permit naming this head passes when the owner check is relaxed",
+              design_permitted(7, "a" * 40, permit, require_root=False) is True)
+        check("a permit for another head does not carry over",
+              design_permitted(7, "b" * 40, permit, require_root=False) is False)
+        permit.chmod(0o644)
+        check("a group- or world-writable permit is refused even when it matches",
+              design_permitted(7, "a" * 40, permit) is False)
+        permit.chmod(0o444)
 
     def preflight(body: str, files: list[str]) -> list[Refusal]:
         return preflight_refusals(7, PreflightStub(body, files), root)

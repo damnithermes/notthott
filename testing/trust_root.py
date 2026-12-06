@@ -337,6 +337,40 @@ def _gh_json(*payloads):
     return runner
 
 
+DESIGN_PERMIT = Path("/etc/notthott/design-permit")
+
+
+def write_design_permit(pr: str, head: str) -> int:
+    """Record one PR at one head as permitted to touch the design surface.
+
+    Root only, deliberately: this is the single act an unattended process cannot
+    perform, which is what makes the fence mean something. An entry for an older
+    head stays in the file and does not carry over to a new one.
+    """
+    if os.geteuid() != 0:
+        print("trust_root: --permit-design needs root; a permit a worker can write "
+              "is not a boundary", file=sys.stderr)
+        return 2
+    try:
+        int(pr)
+        if len(head) < 7:
+            raise ValueError
+    except ValueError:
+        print(f"trust_root: --permit-design needs a PR number and a head sha, "
+              f"got {pr!r} {head!r}", file=sys.stderr)
+        return 2
+    DESIGN_PERMIT.parent.mkdir(parents=True, exist_ok=True)
+    existing = DESIGN_PERMIT.read_text(encoding="utf-8") if DESIGN_PERMIT.exists() else ""
+    if f"{pr} {head}" in existing:
+        print(f"trust_root: permit for #{pr} at {head[:9]} already recorded")
+        return 0
+    with DESIGN_PERMIT.open("a", encoding="utf-8") as handle:
+        handle.write(f"{pr} {head}\n")
+    os.chmod(DESIGN_PERMIT, 0o444)
+    print(f"trust_root: permitted #{pr} at {head[:9]} to touch the design surface")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -352,6 +386,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--check-bindings", action="store_true",
                         help="prove the manifest path reaches the comparison")
     parser.add_argument("--header", action="store_true", help="print provenance as JSON")
+    parser.add_argument("--permit-design", nargs=2, metavar=("PR", "HEAD_SHA"),
+                        help="(root) permit one pull request at one head to merge "
+                             "design-surface files")
     return parser
 
 
@@ -382,6 +419,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"trust_root: no manifest at {manifest_path} — the canary is "
               f"not armed; nothing verified", file=sys.stderr)
         return 2
+
+    if args.permit_design:
+        return write_design_permit(args.permit_design[0], args.permit_design[1])
 
     if args.check_bindings:
         return check_bindings(manifest_path)
