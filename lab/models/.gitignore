@@ -1,0 +1,5 @@
+# Client art and client tables never enter the tree. `lab/**/out/` is already
+# ignored at the root; `cache/` holds the extracted M2/SKIN/BLP files themselves
+# (13 MB of tables, 2 MB of model data on this host), which is the same rule the
+# icon cache lives under: display only, reproducible from the install.
+cache/
