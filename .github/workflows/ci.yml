@@ -354,6 +354,14 @@ jobs:
         run: |
           python testing/card_contract.py --self-test
 
+      # A worker starts in a fresh workspace and the client tables are
+      # gitignored, so a data card has to be provisioned one or be refused by
+      # name. CI has neither the tables nor a board, so it runs the canaries: a
+      # workspace build must resolve, an incomplete build and a missing tree
+      # must each refuse by code, and an unknown need must be named.
+      - name: "Worker env: a declared need resolves or is refused by name"
+        run: python testing/worker_env_gate.py --self-test
+
       # Merging: `gh pr merge` does not read CI, and GitHub's own refusal at the
       # merge attempt names no check. The `main protection` ruleset requires
       # every PR to pass `pipeline`, `portability (static)` and `vendor (no
