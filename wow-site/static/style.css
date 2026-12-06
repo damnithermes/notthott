@@ -814,6 +814,11 @@ form.search { position: relative; }
   font-size: 11px;
 }
 
+.pulse__legend-run {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+
 .pulse__mark {
   display: inline-block;
   width: 1.1em;
@@ -832,6 +837,7 @@ form.search { position: relative; }
 }
 
 .pulse__grid {
+  width: 100%;
   border-collapse: collapse;
   font-size: 11px;
 }
@@ -860,7 +866,8 @@ form.search { position: relative; }
 }
 
 .pulse__q {
-  max-width: 36ch;
+  min-width: 34ch;
+  max-width: 64ch;
   text-align: left;
   font-weight: normal;
 }
@@ -868,12 +875,6 @@ form.search { position: relative; }
 .pulse__id {
   color: var(--muted);
   font-size: 10px;
-}
-
-.pulse__fam {
-  color: var(--muted);
-  font-size: 10px;
-  white-space: nowrap;
 }
 
 .pulse__count {

@@ -990,7 +990,7 @@ def _pulse(block, out):
     words = {"answered": "answered", "refused": "refused",
              "searched": "searched", "crashed": "crashed",
              "missing": "not reported"}
-    span = len(columns) + 3
+    span = len(columns) + 2
 
     out.append('<section class="pulse" data-pulse>')
     out.append('<p class="pulse__stamp">'
@@ -1005,20 +1005,21 @@ def _pulse(block, out):
 
     out.append('<h2 class="pulse__title" id="pulse-grid">'
                'The corpus, one row per question</h2>')
-    out.append('<p class="pulse__lede">Each column is one scheduled run. '
-               f'{_esc(grid.get("expected"))} probes: '
-               f'{_esc(counts.get("answered"))} answered '
-               f'({_esc(grid.get("rate"))}), '
-               f'{_esc(counts.get("refused"))} refused, '
-               f'{_esc(counts.get("searched"))} searched, '
-               f'{_esc(counts.get("crashed"))} crashed. A cell carries its '
-               'outcome as a word and a shape; the colour repeats it and is '
-               'never the only signal.</p>')
+    out.append('<p class="pulse__lede">Each column is one scheduled run; each '
+               'cell is what that run did with that question. A cell carries '
+               'its outcome as a word and a shape, and the colour repeats it, '
+               'so the hue is never the only signal. The counts below are the '
+               'ledger\'s own last run, not a sum over the columns.</p>')
     out.append('<ul class="pulse__legend">')
+    out.append(f'<li class="pulse__legend-run">'
+               f'the ledger\'s last run: {_esc(grid.get("expected"))} probes, '
+               f'{_esc(counts.get("answered"))} answered '
+               f'({_esc(grid.get("rate"))})</li>')
     for name in ("answered", "refused", "searched", "crashed"):
         out.append(f'<li><span class="pulse__mark pulse__mark--{name}" '
                    f'aria-hidden="true">{marks[name]}</span> '
-                   f'{_esc(words[name])} — {_esc(counts.get(name))}</li>')
+                   f'{_esc(words[name])} — {_esc(counts.get(name))} of '
+                   f'{_esc(grid.get("expected"))}</li>')
     out.append('<li><span class="pulse__mark pulse__mark--missing" '
                'aria-hidden="true">·</span> not reported — a run that did not '
                'carry the probe, never an answer</li>')
@@ -1029,7 +1030,7 @@ def _pulse(block, out):
     out.append('<caption>One row per corpus question, one column per run; '
                'the row\'s count says how many runs answered it.</caption>')
     out.append('<thead><tr><th scope="col">question</th>'
-               '<th scope="col">family</th><th scope="col">answered</th>')
+               '<th scope="col">answered</th>')
     for column in columns:
         marker = "*" if column.get("ledger") else ""
         out.append(f'<th scope="col" class="pulse__col" '
@@ -1048,7 +1049,6 @@ def _pulse(block, out):
             out.append(f'<th scope="row" class="pulse__q">'
                        f'<span class="pulse__id">{_esc(row.get("id"))}</span> '
                        f'{_esc(row.get("title"))}</th>')
-            out.append(f'<td class="pulse__fam">{_esc(group.get("family"))}</td>')
             out.append(f'<td class="pulse__count">{_esc(row.get("answered"))}'
                        f'/{_esc(len(columns))}</td>')
             for cell in row.get("cells") or []:
@@ -1061,7 +1061,7 @@ def _pulse(block, out):
                     '</span></td>')
             out.append('</tr>')
         out.append('</tbody>')
-    out.append('<tfoot><tr><th colspan="3" scope="row">per run</th>')
+    out.append('<tfoot><tr><th colspan="2" scope="row">per run</th>')
     for column in columns:
         out.append(f'<td class="pulse__count">{_esc(column.get("answered"))}'
                    f'/{_esc(grid.get("expected"))}</td>')

@@ -1,9 +1,9 @@
 {
  "schema": "notthott-pulse/1",
- "generated_at": "2026-12-06T03:44:34Z",
+ "generated_at": "2026-12-06T03:46:58Z",
  "sources": {
   "ledger": {
-   "path": "/home/ian/.hermes/cache/scratch/pulse-wt/docs/qa/torture/ledger.json",
+   "path": "docs/qa/torture/ledger.json",
    "sha256": "4a00dc991f3615fc8b209baf951e9322ea6536b28792ad4fce43c09f28e741c2",
    "run_at": "2026-12-05T21:01:48+00:00",
    "run_id": "ad7302b84cf0bea5"
@@ -15,10 +15,10 @@
    "digest_recorded": 4
   },
   "board": {
-   "done_cards": 150,
-   "attempts": 272,
-   "attempts_per_card": "1.81",
-   "as_of": "2026-12-06T03:40:03Z"
+   "done_cards": 151,
+   "attempts": 275,
+   "attempts_per_card": "1.82",
+   "as_of": "2026-12-06T03:46:23Z"
   },
   "last_receipt": {
    "run_at": "2026-12-06T03:00:35+00:00",
@@ -1987,5 +1987,5 @@
   "fixed": 0,
   "verified": 0
  },
- "sha256": "5a786160952809ec5a583ec0b6f11fb6ef7cec6f35ee35c71f35dfea23fe93f0"
+ "sha256": "615e470297078e6cc40ed2d7d635616f936d8763c939c9aaaf7fe4a7a849a530"
 }

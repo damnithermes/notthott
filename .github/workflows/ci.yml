@@ -402,6 +402,15 @@ jobs:
           python lab/auction/oracle.py --self-test
           python lab/auction/soak.py --self-test
 
+      # Pulse: the artefact's own canaries, on the committed fixture. The live
+      # rebuild reads the host's run directory and board, so CI proves the
+      # export's refusals and the frozen counts; the staleness half is
+      # `site_gates.py`'s pulse-page case in the step below.
+      - name: "Pulse: the loop artefact replays, and its refusals are proven"
+        run: |
+          python3 testing/loop_export.py --self-test
+          python3 testing/loop_export.py --replay testing/fixtures/pulse-loop/expected.json
+
       # Notthott phases 0-2. The read model is gitignored data, so the gate runs
       # on a committed fixture shaped like wow_read.db, contentless FTS tables
       # included. Its self-test plants a missing rowid join, a tampered golden

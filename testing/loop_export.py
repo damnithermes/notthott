@@ -126,6 +126,19 @@ def _file_sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def _repo_path(path):
+    """Name a source the way a reader of the checkout names it.
+
+    An absolute path is a fact about one machine: committed, it would describe
+    a worktree that is gone by the time anyone reads the artefact.
+    """
+    path = Path(path).resolve()
+    try:
+        return path.relative_to(ROOT).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
 def _percent(part, whole):
     if not whole:
         return "0.0%"
@@ -418,7 +431,7 @@ def build(ledger, runs, receipt, board, generated_at, *, refused=(),
         "schema": SCHEMA,
         "generated_at": generated_at,
         "sources": {
-            "ledger": {"path": str(ledger_path or "docs/qa/torture/ledger.json"),
+            "ledger": {"path": _repo_path(ledger_path or LEDGER),
                        "sha256": _file_sha256(ledger_path or LEDGER),
                        "run_at": str(ledger.get("run_at") or ""),
                        "run_id": str(ledger.get("run_id") or "")},
@@ -693,7 +706,15 @@ def check_bindings(*, ledger_path=None, runs_dir=None, board_db=None):
 # ---------------------------------------------------------------- replay
 
 def replay(expectation, *, ledger_path=None, runs_dir=None, board_db=None):
-    """Build from a fixture and compare to a hand-checked expectation."""
+    """Build from the committed fixture and compare to a hand-checked expectation.
+
+    The fixture is the default, not a courtesy: a replay that silently read the
+    host's live sources would compare tonight's loop to a frozen expectation and
+    fail for the wrong reason — the one thing a replay must never do.
+    """
+    ledger_path = Path(ledger_path or FIXTURE / "ledger.json")
+    runs_dir = Path(runs_dir or FIXTURE / "runs")
+    board_db = Path(board_db or FIXTURE / "board.db")
     expected = json.loads(Path(expectation).read_text(encoding="utf-8"))
     document = collect(ledger_path, runs_dir, board_db,
                        generated_at=expected.get("generated_at"))
