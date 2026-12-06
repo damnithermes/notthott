@@ -349,6 +349,10 @@ OUT_OF_SCOPE = {
     "/talents": "renders the client's talent document (wow-talents/data); its "
                 "numbers are that document's rows and its own producer pins "
                 "them, so a read-model query would be a second, weaker source",
+    "/pulse": "renders the committed loop artefact (wow-site/data/loop.json); "
+              "its counts are the torture ledger, the run files and the board, "
+              "and testing/loop_export.py --verify recomputes every one of "
+              "them against those sources",
 }
 
 # Numbers on an in-scope page that are data a reader can trace to a row, stated

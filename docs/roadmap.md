@@ -115,6 +115,7 @@ Capabilities:
 - who runs this, and why
 - who made this possible, and how does something get on that list
 - a stats dashboard over the read model — quality mix, item distribution, class and profession coverage, each number linked to the page that proves it
+- the loop's own record — what it answered, what it refused, and the work behind each defect
 
 ## Not doing
 

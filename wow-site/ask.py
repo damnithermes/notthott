@@ -240,6 +240,12 @@ INTENTS = (
            route="/roadmap", slots=(), kind="query",
            examples=("what are you building next", "what is on the roadmap",
                      "what is being built next")),
+    Intent(name="pulse",
+           capability="the loop's own record — what it answered, what it "
+                      "refused, and the work behind each defect",
+           route="/pulse", slots=(), kind="query",
+           examples=("the pulse", "how is the loop doing",
+                     "what has the loop answered")),
     Intent(name="dump_upload", capability="upload a Notthott.bot Addon dump, see your characters",
            route="/upload", slots=(), kind="action",
            examples=("upload my dump", "import my addon dump")),
@@ -414,6 +420,15 @@ RULES = (
     _rule("roadmap", r"\bwhat\s+are\s+you\s+building(?:\s+next)?\b", 90),
     _rule("roadmap", r"\bwhat\s+is\s+being\s+built(?:\s+next)?\b", 90),
     _rule("roadmap", r"\bwhat(?:'s|\s+is)\s+(?:still\s+)?coming\s+next\b", 88),
+    # The loop's record is the site's record about itself: `/pulse`. A bare
+    # "pulse" is the page's own name, and a question about the loop's health
+    # names the loop, never the game, so nothing here reads an entity.
+    _rule("pulse", r"\bpulse\s+page\b", 92),
+    _rule("pulse", r"\bthe\s+pulse\b", 92),
+    _rule("pulse", r"^pulse$", 90),
+    _rule("pulse", r"\bhow\s+is\s+the\s+loop\s+(?:doing|going|behaving)\b", 90),
+    _rule("pulse", r"\bwhat\s+has\s+the\s+loop\s+"
+                   r"(?:answered|refused|crashed|done)\b", 90),
     # Installing the addon is support for our own tool, not a fact about the
     # game, so it is the one ask that has a page instead of the menu. The cue
     # has to be the addon itself: "import my addon dump" is still the upload,

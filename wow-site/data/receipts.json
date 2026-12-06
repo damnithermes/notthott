@@ -1,8 +1,8 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "f7a4a4fcdeaa7290411f3e68c4a1212f8cf0c3e55bfcd56ab0bb9c2c48a329fd",
-    "docs/design-system.md": "b4d7935ce238347c145631a406eb4173c991d235adc170b8b1c2133a9f078cdc"
+    "wow-site/CAPABILITIES.md": "a64fcff42986645c834799d2ddf550c7d41631c0cc4be772818fc5da468b9ae4",
+    "docs/design-system.md": "4db65aa283b8961c7c7099db843368425a8cd6b291dcaa2dcacf3a84db96d9e7"
   },
   "pages": {
     "about-page": {
@@ -265,6 +265,27 @@
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
+    },
+    "pulse-page": {
+      "schema": "pulse-page",
+      "capabilities": [
+        "the loop's own record — what it answered, what it refused, and the work behind each defect"
+      ],
+      "routes": [
+        "/pulse"
+      ],
+      "entry_points": [
+        "testing/loop_export.py",
+        "wow-site/server.py",
+        "wow-site/view.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 1
     },
     "quest-endpoints": {
       "schema": "quest-endpoints",
