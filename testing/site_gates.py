@@ -11931,12 +11931,16 @@ def self_test(module_dir, fixture, character_fixture=None):
                                "comment-era")
 
         # A template that spells a year: the loader must refuse it by name, so
-        # "2007" cannot come back through a copy-paste.
+        # "2007" cannot come back through a copy-paste. Located by structure,
+        # never by the corpus's prose: pinning the literal made this canary die
+        # when the comment work reworded the template, which proves nothing
+        # about the gate.
         module_copy = tmp / "module-eraliteral"
         shutil.copytree(module_dir, module_copy)
-        _plant(module_copy, "data/comments/item.json",
-               '"text": "I first saw this {era_phrase}.',
-               '"text": "I first saw this in 2007.')
+        items_path = module_copy / "data" / "comments" / "item.json"
+        doc = json.loads(items_path.read_text(encoding="utf-8"))
+        doc["templates"][0]["text"] += " in 2007"
+        items_path.write_text(json.dumps(doc), encoding="utf-8")
         code, output = _run_child(module_copy, fixture, "comment-era")
         failures += expect_red("comment-era literal canary", code, output,
                                "comment-era")
