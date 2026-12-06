@@ -483,9 +483,10 @@ gate, so every consumer gets them.
 # Preflight: the body before the pull request
 
 `testing/pr_preflight.py` runs the gate's own assessment on an intended
-pull-request body, so a body that would be refused in CI is refused at the
-workstation in seconds. It calls `process_watchdog.assess` rather than
-re-implementing it, and prints the same finding names.
+pull-request body, so a body the proof gate refuses is refused at the
+workstation in seconds, and `testing/merge_pr.py` refuses it again at the merge
+unless `--skip-preflight` is passed. It calls `process_watchdog.assess` rather
+than re-implementing it, and prints the same finding names.
 
 ```bash
 python3 testing/pr_preflight.py --body-file pr.md
@@ -497,9 +498,10 @@ python3 testing/pr_preflight.py --check-bindings
 
 `--attack` asks `testing/agy_packet.py` for a drafted adversarial block (a packet
 written to disk before a bounded call) and appends it to the body before
-assessing. `agy` drafts and the preflight checks the draft; CI's adjudicator
-still rules on the body that is pushed. The four valid block shapes, the six
-recorded faults and the two shape refusals are `docs/qa/PREFLIGHT.md`.
+assessing. `agy` drafts and the preflight checks the draft; the merge refuses on
+the same findings unless `--skip-preflight` is passed. The four valid block
+shapes, the six recorded faults and the two shape refusals are
+`docs/qa/PREFLIGHT.md`.
 
 
 # The cascade, checked without a browser

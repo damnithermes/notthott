@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# The local proof gate, before the push.
+#
+# A body the pull-request scope of testing/pr_preflight.py refuses is refused
+# here, under the gate's own finding codes, so the mistake costs a refusal
+# instead of a red pipeline. CI no longer runs this gate (that step was
+# removed); testing/merge_pr.py refuses the same body when the PR is merged.
+#
+# Enable it once per clone (the repo does not set this):  git config core.hooksPath .githooks
+# Point it at the body you are about to open the PR with:  PR_BODY_FILE=/path/to/body.md
+# or write it to .git/PR_BODY. With no body file it runs the self-test only.
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+echo "pre-push: pr_preflight self-test"
+python3 testing/pr_preflight.py --self-test
+
+body="${PR_BODY_FILE:-}"
+if [ -z "$body" ] && [ -f "$root/.git/PR_BODY" ]; then
+    body="$root/.git/PR_BODY"
+fi
+if [ -z "$body" ] || [ ! -f "$body" ]; then
+    echo "pre-push: no PR body file (set PR_BODY_FILE or write .git/PR_BODY); self-test only" >&2
+    exit 0
+fi
+
+echo "pre-push: checking the PR body at $body"
+set +e
+json="$(python3 testing/pr_preflight.py --body-file "$body" --json --dry-run 2>&1)"
+code=$?
+set -e
+
+case "$code" in
+    0) exit 0 ;;
+    2)
+        printf '%s\n' "$json" >&2
+        echo "pre-push: refusing the push: pr_preflight failed to run (exit 2)" >&2
+        exit 1
+        ;;
+esac
+
+# Exit 3 is the adjudicator answering that it cannot answer. That is not a
+# deterministic finding, and a dry run is never a pass, so 3 alone must not
+# become one — the same rule merge_pr.py uses. A 3 that also carries a
+# deterministic finding does block, because the findings below are still
+# findings.
+verdict_codes="$(printf '%s' "$json" | python3 -c '
+import json, sys
+try:
+    doc = json.loads(sys.stdin.read())
+except ValueError:
+    sys.exit(2)
+codes = {row.get("code") for row in doc.get("findings") or []}
+blocking = sorted(codes - {"adjudicator-unavailable", "adjudication-refused"})
+print(" ".join(blocking))
+')" || parse_status=$?
+if [ "${parse_status:-0}" -ne 0 ]; then
+    printf '%s\n' "$json" >&2
+    echo "pre-push: refusing the push: pr_preflight produced no readable JSON" >&2
+    exit 1
+fi
+if [ -n "$verdict_codes" ]; then
+    printf '%s\n' "$json" >&2
+    echo "pre-push: refusing the push: $verdict_codes" >&2
+    exit 1
+fi
+if [ "$code" -eq 3 ]; then
+    echo "pre-push: warning: the body needs an adjudication answer (exit 3); not blocking on it" >&2
+    exit 0
+fi
+printf '%s\n' "$json" >&2
+echo "pre-push: refusing the push: pr_preflight failed (exit $code)" >&2
+exit 1
