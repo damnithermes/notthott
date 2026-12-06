@@ -1994,11 +1994,25 @@ class Handler(BaseHTTPRequestHandler):
         return forwarded or peer
 
     def log_request(self, code="-", size="-"):
-        """One line per request for the gates; the journal keeps the prose."""
-        started = getattr(self, "_started_at", None)
-        write_access(access_line(self.command or "GET", self.path or "/", code,
-                                 (time.time() - started) if started else 0.0,
-                                 size, served_sha(), self.visitor_address()))
+        """One line per request for the gates; the journal keeps the prose.
+
+        Logging never breaks a request: every failure here is swallowed, because
+        a site that refuses to serve because it could not write a log line has
+        made the log more important than the answer.
+        """
+        # The prose line stays: the journal is what a human reads, and the
+        # learning gate reads the site's stderr to know when it is up.
+        try:
+            super().log_request(code, size)
+        except Exception:
+            pass
+        try:
+            started = getattr(self, "_started_at", None)
+            write_access(access_line(self.command or "GET", self.path or "/", code,
+                                     (time.time() - started) if started else 0.0,
+                                     size, served_sha(), self.visitor_address()))
+        except Exception:
+            pass
 
     def log_message(self, format, *args):
         if not self._config().quiet:
