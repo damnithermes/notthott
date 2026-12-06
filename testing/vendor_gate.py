@@ -68,6 +68,11 @@ GAME_DATA = (
     ("wow-sync/databases/polestar/data/sources/client-tables", ".csv"),
     ("wow-sync/databases/polestar/data/forever", ".json"),
 )
+# The origin registry: which art classes the site may serve, and what each one
+# must carry. `client` bytes are Blizzard's, displayed and never tracked;
+# `generated` is a build artefact and may not sit where the site serves from.
+ORIGINS = "wow-site/data/asset-origins.json"
+ORIGIN_CLASSES = ("client", "generated")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 # The addon's TOC is its manifest; `## Version: 0.25.0` is the shipped version.
 VERSION_LINE = re.compile(r"^##\s*Version:\s*(\S+)\s*$", re.M)
@@ -114,6 +119,114 @@ def _git_paths(root: Path, *args: str) -> set[str] | None:
         return None
     return {raw.decode("utf-8", "surrogateescape")
             for raw in done.stdout.split(b"\0") if raw}
+
+
+def _git_ignored(root: Path, relative: str) -> bool | None:
+    """Whether the tree's rules would ignore `relative`. None when git cannot say."""
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(root), "check-ignore", "-q", "--no-index", relative],
+            capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode == 0:
+        return True
+    if done.returncode == 1:
+        return False
+    return None
+
+
+def check_origins(root: Path, carried: set[str] | None,
+                  problems: list[str], notes: list[str]) -> None:
+    """The `client` and `generated` classes, checked where they are declared.
+
+    Four refusals, each named: client art tracked in the index, a client cache
+    the tree's `.gitignore` stopped covering, a client row missing its build id
+    or its attribution, and a `generated` artefact sitting under a served root.
+    The registry is the only place an asset says which class it is; a gate that
+    sniffed file types would decide that for the tree, and would be wrong the
+    first time somebody served a PNG they authored.
+    """
+    path = root / ORIGINS
+    if not path.is_file():
+        problems.append(
+            f"origins-recorded: no {ORIGINS}; the client and generated asset "
+            f"classes have no registry to check")
+        return
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        problems.append(f"origins-recorded: {exc}")
+        return
+    if not isinstance(data, dict):
+        problems.append(f"origins-recorded: {ORIGINS} is not an object")
+        return
+    served = [str(item).strip().strip("/") + "/"
+              for item in data.get("served_roots") or [] if str(item).strip()]
+    if not served:
+        problems.append("origins-recorded: the registry names no served root, so a "
+                        "generated artefact has nowhere to be refused")
+    rows = data.get("rows")
+    if not isinstance(rows, list) or not rows:
+        problems.append("origins-recorded: the registry holds no rows")
+        return
+
+    for index, row in enumerate(rows):
+        row = row if isinstance(row, dict) else {}
+        label = str(row.get("name") or f"row {index}").strip()
+        origin = str(row.get("origin") or "").strip()
+        if origin not in ORIGIN_CLASSES:
+            problems.append(
+                f"origin-invalid: {label} origin is {origin!r}; the registry "
+                f"classes here are {', '.join(ORIGIN_CLASSES)}")
+            continue
+        if origin == "generated":
+            target = str(row.get("path") or row.get("root") or "").strip().strip("/")
+            if not target:
+                problems.append(f"generated-unpath: {label} names no path")
+                continue
+            hits = [root_rel for root_rel in served
+                    if target.startswith(root_rel) or f"{target}/" == root_rel]
+            if hits:
+                problems.append(
+                    f"generated-in-served-path: {target} is origin=generated and "
+                    f"sits under a served root ({hits[0]}); a build artefact may "
+                    f"not be served")
+            else:
+                notes.append(f"{label}: generated artefact at {target}, outside "
+                             f"every served root")
+            continue
+
+        for field, code, why in (
+            ("attribution", "client-unattributed", "the sentence naming its terms"),
+            ("build", "client-unpinned", "the build id the art was drawn from"),
+            ("producer", "client-unproduced", "the command that draws it"),
+            ("served", "client-unserved", "the route prefix it is served on"),
+        ):
+            if not str(row.get(field) or "").strip():
+                problems.append(f"{code}: {label} has no {field} — {why}")
+        relative = str(row.get("root") or "").strip().strip("/")
+        if not relative:
+            problems.append(f"client-unrooted: {label} names no cache root")
+            continue
+        tracked = sorted(item for item in (carried or set())
+                         if item.startswith(relative + "/"))
+        if tracked:
+            problems.append(
+                f"client-art-tracked: {len(tracked)} client art file(s) under "
+                f"{relative}/ are in the index ({tracked[0]}); Blizzard's bytes "
+                f"are displayed, never committed")
+        ignored = _git_ignored(root, relative + "/probe.webp")
+        if ignored is True:
+            notes.append(f"{label}: {relative}/ is gitignored and carries "
+                         f"{len(tracked)} tracked file(s)")
+        elif ignored is False:
+            problems.append(
+                f"client-uncovered: {relative}/ is not matched by .gitignore; a "
+                f"client byte under it could become tracked")
+        else:
+            notes.append(f"{label}: git could not answer whether {relative}/ is "
+                         f"ignored; a checkout is where that means anything")
 
 
 def _read_version(root: Path, rel: str) -> str | None:
@@ -163,6 +276,10 @@ def check(root: Path) -> tuple[list[str], list[str]]:
                     f"not-redistributed: {len(hits)} tracked game-data file(s) under "
                     f"{relative}/ ({hits[0]}); the repository does not redistribute "
                     f"game data; see ATTRIBUTION.md")
+
+    # The asset classes: client art displayed from a gitignored cache, and build
+    # artefacts kept out of every served path. Same rule, its own registry.
+    check_origins(root, carried, problems, notes)
 
     scope = manifest.get("scope")
     if not isinstance(scope, list) or not [s for s in scope if str(s).strip()]:
@@ -411,6 +528,20 @@ def self_test() -> int:
         _write(root, "shipped/addon/Export.lua", "-- added by the fork\n")
         _write(root, "shipped/addon/addon.toc", "## Title: addon\n## Version: 0.25.0\n")
         _write(root, "vendor/MANIFEST.json", json.dumps(manifest(root), indent=2))
+        # The origin registry the asset-class check reads. A served root exists
+        # in the planted tree so a generated artefact has somewhere to sit.
+        _write(root, "wow-site/static/.keep", "")
+        _write(root, ".gitignore", "served/cache/\n")
+        _write(root, "wow-site/data/asset-origins.json", json.dumps({
+            "about": "self-test registry",
+            "served_roots": ["wow-site/static/"],
+            "rows": [{
+                "name": "planted-renders", "origin": "client",
+                "root": "served/cache", "served": "/render/",
+                "build": "1.0.0", "producer": "bin/draw.py",
+                "attribution": "example.invalid terms",
+            }],
+        }, indent=2))
         # The gate asks git which files are carried, so the planted tree is a
         # checkout too: an index is what makes tracked-vs-ignored meaningful.
         _git(root, "init", "-q")
@@ -474,7 +605,7 @@ def self_test() -> int:
     def ignored_artefact(root: Path) -> None:
         # Build output under a scope root, excluded by the tree's .gitignore:
         # not carried, so not third-party bytes. Named skip, exit 0.
-        _write(root, ".gitignore", "shipped/addon/dist/\n")
+        _write(root, ".gitignore", "served/cache/\nshipped/addon/dist/\n")
         _git(root, "add", ".gitignore")
         _write(root, "shipped/addon/dist/Planted-0.25.0.zip", "PK\x03\x04\n")
 
@@ -539,12 +670,50 @@ def self_test() -> int:
     def ignored_game_data(root: Path) -> None:
         # The normal case: a local install on disk, ignored by the rules. Green.
         _write(root, ".gitignore",
+               "served/cache/\n"
                "wow-sync/databases/polestar/data/sources/client-tables/*/*.csv\n"
                "wow-sync/databases/polestar/data/forever/*.json\n")
         _git(root, "add", ".gitignore")
         _write(root, "wow-sync/databases/polestar/data/sources/client-tables/"
                      "1.60.1.71139/ItemSparse.csv", "ID,Display_lang\n1,Copper Cog\n")
         _write(root, "wow-sync/databases/polestar/data/forever/quests.json", "{}\n")
+
+    # --- the client origin class -------------------------------------------------
+
+    def rewrite_origins(root: Path, mutate) -> None:
+        path = root / "wow-site/data/asset-origins.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        mutate(data)
+        _write(root, "wow-site/data/asset-origins.json", json.dumps(data, indent=2))
+
+    def client_art_tracked(root: Path) -> None:
+        # Blizzard's bytes in the index: the defect this class exists for.
+        _write(root, "served/cache/30606.webp", "RIFF\x00\x00\x00\x00WEBP")
+        _git(root, "add", "-f", "served/cache/30606.webp")
+
+    def client_art_on_disk(root: Path) -> None:
+        # The normal case: a rendered cache on an operator's disk, ignored. Green.
+        _write(root, "served/cache/30606.webp", "RIFF\x00\x00\x00\x00WEBP")
+
+    def client_cache_uncovered(root: Path) -> None:
+        # The .gitignore lost the rule, so the next `git add -A` would carry art.
+        _write(root, ".gitignore", "# nothing under served/\n")
+        _git(root, "add", ".gitignore")
+
+    def client_row_unattributed(root: Path) -> None:
+        rewrite_origins(root, lambda data: data["rows"][0].pop("attribution"))
+
+    def generated_in_served_path(root: Path) -> None:
+        def mutate(data):
+            data["rows"].append({"name": "planted-chart", "origin": "generated",
+                                 "path": "wow-site/static/chart.png"})
+        rewrite_origins(root, mutate)
+
+    def generated_outside_served(root: Path) -> None:
+        def mutate(data):
+            data["rows"].append({"name": "planted-report", "origin": "generated",
+                                 "path": "lab/out/chart.png"})
+        rewrite_origins(root, mutate)
 
     root = fresh()
     try:
@@ -584,6 +753,14 @@ def self_test() -> int:
     plant("game-data-tracked", tracked_game_data, "not-redistributed")
     plant("forever-dump-tracked", tracked_forever_dump, "not-redistributed")
     plant("game-data-on-disk-is-ignored", ignored_game_data, None)
+    plant("client-art-tracked", client_art_tracked, "client-art-tracked")
+    plant("client-art-on-disk-is-ignored", client_art_on_disk, None,
+          "planted-renders: served/cache/ is gitignored and carries 0 tracked file(s)")
+    plant("client-cache-uncovered", client_cache_uncovered, "client-uncovered")
+    plant("client-row-unattributed", client_row_unattributed, "client-unattributed")
+    plant("generated-in-served-path", generated_in_served_path, "generated-in-served-path")
+    plant("generated-outside-served", generated_outside_served, None,
+          "planted-report: generated artefact at lab/out/chart.png")
     print(f"PASS self-test: every planted defect turned the gate red "
           f"({len(reddened)}), every legit drop-in stayed green ({len(greened)})")
     return 0

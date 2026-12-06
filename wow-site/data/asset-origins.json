@@ -1,0 +1,18 @@
+{
+  "about": "Every asset class the site serves and what it must carry. `client` is Blizzard's art, drawn from the game the site documents and served for display only: it is never tracked, it sits under a gitignored root, and the surface that draws it names the build and the page with its terms. `generated` is a build artefact and may never sit in a served path. `vendor` and `human` are not checked here — `vendor/MANIFEST.json` and ATTRIBUTION.md own them.",
+  "served_roots": [
+    "wow-site/static/"
+  ],
+  "rows": [
+    {
+      "name": "model-renders",
+      "origin": "client",
+      "root": "wow-site/static/render/",
+      "served": "/render/",
+      "build": "1.60.1.71139",
+      "producer": "lab/models/backfill.py",
+      "manifest": "wow-site/static/render/manifest.json",
+      "attribution": "Blizzard's model art, drawn from the 1.60.1.71139 client; display only. Terms in ATTRIBUTION.md ('WoW: Forever client files') and credits on /thanks."
+    }
+  ]
+}
