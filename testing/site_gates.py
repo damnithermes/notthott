@@ -435,11 +435,10 @@ import traceback
 import urllib.error
 import urllib.request
 from contextlib import contextmanager, redirect_stdout
-from dataclasses import dataclass
 from html import escape as escape_text, unescape
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Callable, NoReturn
+from typing import Callable, NamedTuple, NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODULE = ROOT / "wow-site"
@@ -10229,9 +10228,13 @@ MODEL_ABSENCE_LINE = ('<p class="notice">no model render was backfilled for '
                       'display 19713: the cache holds no row for it</p>')
 
 
-@dataclass(frozen=True)
-class Golden:
-    """A frozen page: the case name, the file, its render, its allowed diff."""
+class Golden(NamedTuple):
+    """A frozen page: the case name, the file, its render, its allowed diff.
+
+    A NamedTuple, not a dataclass: `absence_gate.py` loads this file by path
+    without registering it in `sys.modules`, and a dataclass's own type
+    resolution dereferences `sys.modules[__module__]` on import.
+    """
 
     case: str
     golden: str
