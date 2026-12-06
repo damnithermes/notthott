@@ -9,6 +9,13 @@ __pycache__/
 # The lab is tracked: harness, fixtures and design. Only its output is not.
 lab/**/out/
 
+# The voice corpus: harvested Wowhead comments, kept for measurement only and
+# never served. What the tree carries is `lab/voice/corpus-index.json` (counts
+# and hashes), `lab/voice/register.json` (the measured table) and the six-field
+# rows in `lab/voice/PROVENANCE.md`. `lab/voice/echo.py` refuses a template that
+# reuses five words of any comment here, so the cache can never become a source.
+lab/voice/corpus/
+
 # The game client: 49 GB, its own install, never here.
 wow-client/
 
