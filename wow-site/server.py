@@ -340,6 +340,11 @@ def spell_response(spell_id, read_db, kb_db):
             document = {
                 "spell": spell,
                 "effects": search.spell_effects(kb_conn, spell_id),
+                # A description's template can name another spell (`$25771d`);
+                # those rows are read here so the view can fill the reference
+                # from the same two tables instead of printing the token.
+                "references": search.spell_references(
+                    kb_conn, spell.get("description")),
                 "grants": search.spell_grants(kb_conn, spell_id),
                 "counts": counts,
                 "built_at": built_at,

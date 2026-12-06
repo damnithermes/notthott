@@ -466,6 +466,12 @@ SKILL_LINES = [
 # 3759's effect names item 4242, which the fixture can link; 2657's names item
 # 2840, which it cannot; 6671 records no effect rows at all (the empty state).
 # 999999 is deliberately absent.
+#
+# The description templates are the live rows too, one per state the spell page
+# can reach: 1022 fills `$d` and a cross-spell `$25771d` from the rows below,
+# 133 asks for a periodic total (`$o2`) that no row carries so the page names
+# the gap instead of printing it, and 437739 is the client's
+# `$@spelldesc<id>`, which the page fills with that spell's own description.
 SPELLS = [
     {"spell_id": "9331", "name": "Attack Power 20", "subtext": "",
      "description": "+$s1 Attack Power.", "duration_ms": "-1",
@@ -487,6 +493,26 @@ SPELLS = [
      "max_level": "0", "category_id": "20",
      "category_name": "Invulnerability (Other)", "dispel": "Magic",
      "mechanic": "invulnerable"},
+    {"spell_id": "25771", "name": "Forbearance", "subtext": "",
+     "description": "", "duration_ms": "60000", "cooldown_ms": "0",
+     "base_level": "0", "max_level": "0", "category_id": "0",
+     "category_name": "", "dispel": "", "mechanic": ""},
+    {"spell_id": "133", "name": "Fireball", "subtext": "Rank 1",
+     "description": ("Hurls a fiery ball that causes $s1 Fire damage and an "
+                     "additional $o2 Fire damage over $d."),
+     "duration_ms": "4000", "cooldown_ms": "0", "base_level": "1",
+     "max_level": "5", "category_id": "0", "category_name": "",
+     "dispel": "", "mechanic": ""},
+    {"spell_id": "437739", "name": "Suppressing Darkness", "subtext": "",
+     "description": "$@spelldesc438170", "duration_ms": "0",
+     "cooldown_ms": "0", "base_level": "0", "max_level": "0",
+     "category_id": "0", "category_name": "", "dispel": "", "mechanic": ""},
+    {"spell_id": "438170", "name": "Suppressing Darkness (aura)", "subtext": "",
+     "description": ("Balnazzar plunges the cathedral into darkness, silencing "
+                     "all players."),
+     "duration_ms": "0", "cooldown_ms": "0", "base_level": "0",
+     "max_level": "0", "category_id": "0", "category_name": "",
+     "dispel": "", "mechanic": ""},
     {"spell_id": "3759", "name": "Embossed Leather Pants", "subtext": "",
      "description": "", "duration_ms": "0", "cooldown_ms": "0",
      "base_level": "0", "max_level": "0", "category_id": "0",
@@ -506,6 +532,15 @@ SPELLS = [
 # The effects table's rows, out of effect-index order on purpose: a page that
 # forgets ORDER BY would print index 1 first and `spell-page` catches it.
 SPELL_EFFECTS = [
+    # Fireball's own two rows: a school-damage effect whose base points fill
+    # `$s1`, and the periodic aura `$o2` would total if the row carried a tick
+    # interval. The page prints both rows and names the total it cannot derive.
+    {"spell_id": "133", "effect_index": "1", "effect_type": "6",
+     "effect_item_id": "0", "base_points": "1", "misc_value_0": "0",
+     "misc_value_1": "0"},
+    {"spell_id": "133", "effect_index": "0", "effect_type": "2",
+     "effect_item_id": "0", "base_points": "18", "misc_value_0": "0",
+     "misc_value_1": "0"},
     {"spell_id": "1022", "effect_index": "1", "effect_type": "6",
      "effect_item_id": "0", "base_points": "0", "misc_value_0": "0",
      "misc_value_1": "0"},

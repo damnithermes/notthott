@@ -163,6 +163,7 @@ FIELD_OF = {
     "dispel": ("spell.dispel",),
     "mechanic": ("spell.mechanic",),
     "grants": ("spell.grants",),
+    "references": ("spell.references",),
     "set_name": ("set.name",),
     "pieces": ("set.pieces",),
     "profession": ("set.profession",),
