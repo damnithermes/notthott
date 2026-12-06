@@ -35,12 +35,20 @@ created today, and the close candidates. An unreachable server is one finding
 of its own, suppresses every live check (no "everything is broken" storm) and
 disables closing: a census that cannot see must not claim anything is fixed.
 
+A collector that raises is not a reason to stop the run. The guard files it as
+`census:gate-crash:<collector>` carrying the collector's name and the
+exception's class and message, then runs the next collector and `apply()`, so
+the rest of the night's defects still file. An empty collector set files the
+same way, because "nothing ran" is not "checked and clean". Only `Exception`
+is caught: `KeyboardInterrupt` and `SystemExit` reach the process.
+
 Exit codes: 0 clean, 1 findings filed (or found, for --tree), 2 usage, 3 could
-not run (no server, no gh auth, an unreadable config or a gate whose shape
-drifted). A report-only `--live` run exits 0: nothing was filed, so there is
-nothing for the scheduler to deliver. Cron treats a non-zero exit as a failure
-to notify, so every non-zero path prints its report on stdout first: exit 1 is
-a delivered report, not a silent failure.
+not run (no server, no gh auth, an unreadable config). A collector that raises
+is filed like any other finding and the run continues; only a census that
+could not run at all is exit 3. A report-only `--live` run exits 0: nothing
+was filed, so there is nothing for the scheduler to deliver. Cron treats a
+non-zero exit as a failure to notify, so every non-zero path prints its report
+on stdout first: exit 1 is a delivered report, not a silent failure.
 
 Run:  python3 testing/census.py --tree --json
       python3 testing/census.py --live http://127.0.0.1:8080
@@ -78,6 +86,7 @@ DEFAULT_ASSIGNEE = "default"
 DEFAULT_BOARD = "notthott"
 DEFAULT_CARD_CAP = 3
 DEFAULT_CARD_PRIORITY = 2
+GATE_CRASH = "census:gate-crash"
 FINGERPRINT_RE = re.compile(r"<!-- census-fingerprint: ([0-9a-f]{16}) -->")
 KEY_RE = re.compile(r"<!-- census-key: (census:.*?) -->")
 SOURCE_RE = re.compile(r"<!-- census-source: (.*?) -->")
@@ -543,14 +552,84 @@ def merge_duplicates(findings):
     return [merged[key] for key in order]
 
 
+def _gate_crash(collector, exc):
+    """The finding for a collector that could not run.
+
+    The key is `census:gate-crash:<collector>`: one issue per collector that
+    failed, so a broken gate is visible as itself and not as a site defect.
+    The evidence carries the exception's class and message, which is the only
+    thing that says why the collector stopped.
+    """
+    detail = f"{type(exc).__name__}: {exc}".rstrip()
+    return Finding(GATE_CRASH, collector,
+                  f"{detail}\nthis collector did not run, so nothing it would "
+                  f"have checked was checked", klass=collector)
+
+
+def _guarded(collector, fn, args, kwargs):
+    """Run one collector; a crash becomes a finding and the run continues.
+
+    Only `Exception` is caught. KeyboardInterrupt and SystemExit are the
+    interpreter's to raise and must not be hidden behind a finding.
+    """
+    try:
+        return list(fn(*args, **kwargs)), False
+    except Exception as exc:  # noqa: BLE001 - a crashed collector is a finding
+        return [_gate_crash(collector, exc)], True
+
+
+def _live_collectors(base, root, timeout):
+    """The live checks this run owes, each one under its own guard."""
+    return (
+        ("link_findings", link_findings, (base, root), {}),
+        ("refusal_findings", refusal_findings, (base,), {}),
+        ("read_findings", read_findings, (base, root, timeout), {}),
+    )
+
+
 def live_findings(base, root, timeout):
+    """Every live check, with a crash in one of them filed rather than fatal.
+
+    Returns `(findings, healthy, crashed)`. `healthy` is false when the site
+    did not answer *or* a collector did not run: either way the run is not a
+    clean run, and nothing may be closed on its word. `crashed` is false only
+    when the site answered and every collector ran, so the caller can tell
+    "could not see the site" (exit 3) from "checked, and here is what broke"
+    (a finding, filed like any other).
+    """
     ok, why = reachable(base, timeout)
     if not ok:
         # One finding, not one per route. See the docstring: a census that
         # cannot see suppresses every live check and disables closing.
-        return [Finding("live", base, f"no site answered at {base}: {why}")], False
-    return merge_duplicates(link_findings(base, root) + refusal_findings(base)
-                            + read_findings(base, root, timeout)), True
+        return ([Finding("live", base, f"no site answered at {base}: {why}")],
+                False, False)
+    collectors = _live_collectors(base, root, timeout)
+    if not collectors:
+        # An empty registry is not "checked and clean": nothing ran, so the
+        # bill of health would be a lie. It files exactly what a crash files.
+        return ([_gate_crash("collectors", RuntimeError(
+            "the census has no live collectors; nothing was checked"))],
+            False, True)
+    findings = []
+    crashed = False
+    for name, fn, args, kwargs in collectors:
+        collected, here = _guarded(name, fn, args, kwargs)
+        findings.extend(collected)
+        crashed = crashed or here
+    return merge_duplicates(findings), not crashed, crashed
+
+
+def _unguarded_live_findings(base, root, timeout):
+    """The live collectors composed with no guard.
+
+    Kept only for the self-test: it proves a planted crash is fatal here and
+    the guard is what stops it. With the guard gone the exception reaches the
+    caller and `apply()` never runs.
+    """
+    findings = []
+    for _name, fn, args, kwargs in _live_collectors(base, root, timeout):
+        findings.extend(fn(*args, **kwargs))
+    return findings
 
 
 # ------------------------------------------------------------------- tree side
@@ -821,7 +900,7 @@ def _days_old(stamp):
 
 # --------------------------------------------------------------------- report
 
-def human_report(mode, source, findings, healthy, actions, notes):
+def human_report(mode, source, findings, healthy, actions, notes, crashed=False):
     lines = []
     groups = group_findings(findings)
     head = (f"census {mode} {source}: {len(findings)} finding(s) in "
@@ -846,8 +925,13 @@ def human_report(mode, source, findings, healthy, actions, notes):
         lines.append(f"  card refused: #{row['issue']} ({row['key']}) — "
                      f"{row['detail']}")
     if not healthy:
-        lines.append("  the site did not answer: every live check is suppressed "
-                     "and nothing may be closed in this run")
+        if crashed:
+            lines.append("  a collector crashed; its census:gate-crash finding "
+                         "names what did not run, and nothing may be closed "
+                         "in this run")
+        else:
+            lines.append("  the site did not answer: every live check is "
+                         "suppressed and nothing may be closed in this run")
     for name, note in sorted(notes.items()):
         lines.append(f"  note {name}: {note}")
     return "\n".join(lines)
@@ -961,6 +1045,17 @@ sys.exit(f"fake hermes: unhandled {args}")
 def _write_executable(path, text):
     path.write_text(text, encoding="utf-8")
     path.chmod(0o755)
+
+
+@contextlib.contextmanager
+def patched(**replacements):
+    """Temporarily replace module globals for a self-test canary."""
+    saved = {name: globals()[name] for name in replacements}
+    globals().update(replacements)
+    try:
+        yield
+    finally:
+        globals().update(saved)
 
 
 def self_test():
@@ -1243,6 +1338,133 @@ def self_test():
         check("a clean run on another source closes nothing",
               not actions["closed"], str(actions))
 
+        # ------------------------------------- a collector that crashes
+        reset()
+        Path(os.environ["CENSUS_FAKE_GH_STORE"]).write_text(
+            json.dumps({"next": 1000, "issues": []}))
+        crash_text = ("No such file or directory: "
+                      "'wow-site/data/roadmap.json'")
+
+        def boom(base, root):
+            raise FileNotFoundError(2, crash_text)
+
+        def refusal_one(base):
+            return [Finding("refusal:route-answers", "/roadmap",
+                            "/roadmap answered 503", klass="503")]
+
+        def read_none(base, root, timeout):
+            return []
+
+        def reachable_ok(base, timeout):
+            return True, ""
+
+        def none(base, *args):
+            return []
+
+        with patched(reachable=reachable_ok, link_findings=boom,
+                     refusal_findings=refusal_one, read_findings=read_none):
+            findings, healthy, crashed = live_findings(
+                "http://fixture.invalid", tmp, 1)
+            keys = [finding.key for finding in findings]
+            crash = [finding for finding in findings if finding.check == GATE_CRASH]
+            check("a crashing collector is filed, not fatal",
+                  crashed and not healthy and len(crash) == 1, findings)
+            check("the crash names the collector",
+                  [finding.key for finding in crash]
+                  == ["census:gate-crash:link_findings"], keys)
+            check("the crash carries the exception class and message",
+                  bool(crash) and "FileNotFoundError" in crash[0].evidence
+                  and crash_text in crash[0].evidence,
+                  crash[0].evidence if crash else findings)
+            check("the other collectors still ran",
+                  "census:route-answers:503" in keys, str(keys))
+
+            actions = run(findings, healthy=healthy, run="r-crash-1",
+                          source="fixture://crash")
+            store = issues()
+
+            def body_key(row):
+                match = KEY_RE.search(row["body"])
+                return match.group(1) if match else ""
+
+            filed = [body_key(row) for row in store]
+            check("apply() ran after the crash and filed everything else",
+                  len(actions["filed"]) == 2 and len(store) == 2, str(actions))
+            check("apply filed the crash under census:gate-crash:<collector>",
+                  "census:gate-crash:link_findings" in filed, str(filed))
+            check("apply filed the other collector's finding too",
+                  "census:route-answers:503" in filed, str(filed))
+            check("nothing from the crashed run is closed",
+                  all(row["state"] == "open" for row in store), str(store))
+
+        # The same crash through the real entry point must file, not exit 3.
+        Path(os.environ["CENSUS_FAKE_GH_STORE"]).write_text(
+            json.dumps({"next": 2000, "issues": []}))
+        cli_stdout = io.StringIO()
+        with patched(reachable=reachable_ok, link_findings=boom,
+                     refusal_findings=refusal_one, read_findings=read_none):
+            with contextlib.redirect_stdout(cli_stdout):
+                cli_rc = main(["--live", "http://fixture.invalid",
+                               "--file-issues", "--close-fixed",
+                               "--state", str(tmp / "cli-state.json"),
+                               "--gh", str(gh), "--hermes", str(hermes),
+                               "--root", str(tmp)])
+        cli_report = cli_stdout.getvalue()
+        cli_store = issues()
+        check("the real entry point files a crash instead of exiting 3",
+              cli_rc == 1, str(cli_rc))
+        check("the real entry point's report names the crash",
+              "census:gate-crash:link_findings" in cli_report, cli_report[:400])
+        check("the real entry point filed the crash",
+              any("census:gate-crash:link_findings" in row["body"]
+                  for row in cli_store), str(cli_store))
+
+        with patched(reachable=reachable_ok, link_findings=boom,
+                     refusal_findings=none, read_findings=none):
+            guarded, healthy, crashed = live_findings(
+                "http://fixture.invalid", tmp, 1)
+            check("the same crash is contained by the guard",
+                  crashed and not healthy
+                  and [f.key for f in guarded]
+                  == ["census:gate-crash:link_findings"], str(guarded))
+            try:
+                _unguarded_live_findings("http://fixture.invalid", tmp, 1)
+            except FileNotFoundError as exc:
+                unguarded = str(exc)
+            else:
+                unguarded = ""
+        check("with the guard removed the same crash takes the run down",
+              crash_text in unguarded, unguarded)
+
+        with patched(reachable=reachable_ok,
+                     _live_collectors=lambda base, root, timeout: ()):
+            empty_findings, empty_healthy, empty_crashed = live_findings(
+                "http://fixture.invalid", tmp, 1)
+        check("an empty collector set is not a clean bill of health",
+              bool(empty_findings) and not empty_healthy and empty_crashed,
+              str((empty_findings, empty_healthy, empty_crashed)))
+        check("the empty collector set names that nothing ran",
+              [f.key for f in empty_findings]
+              == ["census:gate-crash:collectors"], str(empty_findings))
+
+        def interrupt(base, root):
+            raise KeyboardInterrupt("stop")
+
+        def terminate(base, root):
+            raise SystemExit(3)
+
+        for label, collector in (("KeyboardInterrupt", interrupt),
+                                 ("SystemExit", terminate)):
+            with patched(reachable=reachable_ok, link_findings=collector,
+                         refusal_findings=none, read_findings=none):
+                try:
+                    live_findings("http://fixture.invalid", tmp, 1)
+                except BaseException as caught:
+                    passed = type(caught).__name__ == label
+                else:
+                    passed = False
+            check(f"{label} is not swallowed by the guard", passed)
+
         # The machine form carries the class, not one row per instance.
         reset()
         document_ = document("live", "fixture://site", "r-json-1", list(planted),
@@ -1301,10 +1523,11 @@ def main(argv=None):
             cfg.state = Path(args.state).expanduser()
         args.run_id = args.run_id or run_id()
         notes = {}
+        crashed = False
         if args.live is not None:
             source = args.live or cfg.url
-            findings, healthy = live_findings(source, Path(args.root),
-                                              cfg.timeout)
+            findings, healthy, crashed = live_findings(source, Path(args.root),
+                                                      cfg.timeout)
             mode = "live"
         else:
             source = "tree"
@@ -1327,8 +1550,9 @@ def main(argv=None):
                                       healthy, actions, skipped, {}),
                              indent=2, sort_keys=True))
         elif findings or actions.get("closed"):
-            print(human_report(mode, source, findings, healthy, actions, skipped))
-        if mode == "live" and not healthy:
+            print(human_report(mode, source, findings, healthy, actions,
+                               skipped, crashed))
+        if mode == "live" and not healthy and not crashed:
             return 3
         if mode == "tree":
             # The gate entry point: a finding is a red gate.
