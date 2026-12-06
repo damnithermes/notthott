@@ -17,6 +17,8 @@
       "npc_id": null,
       "display_id": 30606,
       "build": "1.60.1.71139",
+      "origin": "client",
+      "attribution": "WoW: Forever client files (DB2 tables, DBCache, WDB caches)",
       "resolved": {
         "model_fdid": 148234,
         "model_candidates": [
@@ -109,6 +111,8 @@
       "npc_id": null,
       "display_id": 127670,
       "build": "1.60.1.71139",
+      "origin": "client",
+      "attribution": "WoW: Forever client files (DB2 tables, DBCache, WDB caches)",
       "resolved": {
         "model_fdid": 124691,
         "model_candidates": [
