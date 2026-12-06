@@ -10,14 +10,24 @@ each rule: every check below is imported from the gate that owns it
 it is never copied here.
 
 The census is not an audit. It cannot judge whether a fallback is honest, and
-it does not try. It files an issue per finding, closes an issue once the
-finding has been absent from two consecutive healthy runs, and creates at most
-three cards a day. It never dispatches, promotes, blocks or completes a card.
+it does not try. It files one issue per *class* of failure — every instance of
+`(case, class)` in one issue — closes that issue once the class has been absent
+from two consecutive healthy runs, and creates at most three cards a day. It
+never dispatches, promotes, blocks or completes a card.
 
-Fingerprint: sha256(check_id + "\\x00" + subject)[:16]. `subject` is the stable
-identity of the finding — a route, an item id, a dependency name. It is never
-derived from the message text, so rewording a failure cannot file a second
-issue.
+A class is `(case, class)`: the gate case that failed (`links-resolve`,
+`gaps-matrix-agreement`, `age-arithmetic`) and the failure class the producer
+measured — the HTTP status a link answered, the refusal kind a route reported,
+or the gate's own name when it measured nothing finer. Its key is
+`census:<case>:<class>`, built by `class_key()` and by nothing else, and that
+key is the issue's identity *and* the card's idempotency key. The issue body
+lists every instance with the value the gate measured, so one root cause is one
+issue with sixteen lines, not sixteen issues.
+
+Instance identity is still `sha256(check + "\x00" + subject)[:16]`: the subject
+is a route, an item id or a dependency name, never the message, so rewording a
+failure cannot open a second issue. The fingerprint is book-keeping (first and
+last sighting); it is not the filing key.
 
 State lives in ~/.hermes/state/notthott-census.json, written atomically: the
 last run id, every seen fingerprint with its first/last sighting, the cards
@@ -69,6 +79,7 @@ DEFAULT_BOARD = "notthott"
 DEFAULT_CARD_CAP = 3
 DEFAULT_CARD_PRIORITY = 2
 FINGERPRINT_RE = re.compile(r"<!-- census-fingerprint: ([0-9a-f]{16}) -->")
+KEY_RE = re.compile(r"<!-- census-key: (census:.*?) -->")
 SOURCE_RE = re.compile(r"<!-- census-source: (.*?) -->")
 HOME_PATH = re.compile(r"/(?:home/[^\s/]+|root)/")
 
@@ -77,11 +88,31 @@ HOME_PATH = re.compile(r"/(?:home/[^\s/]+|root)/")
 
 @dataclass(frozen=True)
 class Finding:
-    """One thing the census can see, named by what it is about."""
+    """One thing the census can see, named by what it is about.
+
+    `check` is the gate's own check id, `<gate>:<case>`. `klass` is the failure
+    class the producer measured — a link's HTTP status, a refusal's kind — and
+    is empty when the producer measured nothing finer than the gate itself.
+    """
 
     check: str
     subject: str
     evidence: str
+    klass: str = ""
+
+    @property
+    def case(self) -> str:
+        gate, _, case = self.check.partition(":")
+        return case or gate
+
+    @property
+    def failure_class(self) -> str:
+        gate, _, _case = self.check.partition(":")
+        return self.klass or gate
+
+    @property
+    def key(self) -> str:
+        return class_key(self.case, self.failure_class)
 
     @property
     def fingerprint(self) -> str:
@@ -92,6 +123,47 @@ class Finding:
         return (self.check, self.subject)
 
 
+def class_key(case, failure_class) -> str:
+    """The one place an issue's identity is built (#97).
+
+    A card carries this key, the issue carries it in `<!-- census-key: … -->`,
+    and the self-test holds the two in lockstep: a key the census would never
+    compute fails the run instead of looking like a card nobody filed.
+    """
+    case = " ".join(str(case).split())
+    failure_class = " ".join(str(failure_class).split())
+    return f"census:{case}:{failure_class}"
+
+
+@dataclass(frozen=True)
+class ClassIssue:
+    """Every instance of one `(case, class)`, filed as one issue."""
+
+    case: str
+    failure_class: str
+    instances: tuple[Finding, ...]
+
+    @property
+    def key(self) -> str:
+        return class_key(self.case, self.failure_class)
+
+    def order(self):
+        return (self.case, self.failure_class)
+
+
+def group_findings(findings) -> list[ClassIssue]:
+    """One issue per `(case, class)`, instances sorted by their own identity."""
+    grouped: dict[tuple[str, str], list[Finding]] = {}
+    for finding in findings:
+        grouped.setdefault((finding.case, finding.failure_class), []).append(finding)
+    groups = []
+    for (case, failure_class) in sorted(grouped):
+        instances = sorted(grouped[(case, failure_class)],
+                           key=lambda finding: (finding.subject, finding.check))
+        groups.append(ClassIssue(case, failure_class, tuple(instances)))
+    return groups
+
+
 def sanitize(text: str) -> str:
     """A path under this machine's home becomes `<home>/`, before GitHub sees it."""
     return HOME_PATH.sub("<home>/", str(text))
@@ -99,7 +171,14 @@ def sanitize(text: str) -> str:
 
 def finding_row(finding: Finding) -> dict:
     return {"check": finding.check, "subject": finding.subject,
-            "fingerprint": finding.fingerprint, "evidence": finding.evidence}
+            "class": finding.failure_class, "case": finding.case,
+            "key": finding.key, "fingerprint": finding.fingerprint,
+            "evidence": finding.evidence}
+
+
+def class_row(group: ClassIssue) -> dict:
+    return {"key": group.key, "case": group.case, "class": group.failure_class,
+            "instances": [finding_row(finding) for finding in group.instances]}
 
 
 # --------------------------------------------------------------------- config
@@ -210,13 +289,19 @@ class Tracker:
                         "--color", "fbca04"] + (["--repo", self.repo] if self.repo else []),
                        capture_output=True, text=True)
 
-    def open_issues(self, source):
-        """Open issues this census filed for this source, keyed by fingerprint.
+    def open_issues(self, source, findings=()):
+        """Open issues this census filed for this source, keyed by class key.
 
         The source is part of the issue's identity. Two sites (the live one and
         a fixture on another port) produce different findings from the same
-        fingerprints, and a clean fixture run must never close an issue the
-        live site opened.
+        keys, and a clean fixture run must never close an issue the live site
+        opened.
+
+        An issue filed before keys (`<!-- census-fingerprint: … -->`) is
+        claimed by the class of the instance it names, so the run that starts
+        filing per class rewrites one legacy issue instead of filing a new one
+        beside it. A legacy issue whose instance is gone from this run cannot
+        be placed in a class and is left alone.
         """
         raw = self._gh("issue", "list", "--state", "open", "--label", "census",
                        "--json", "number,url,body", "--limit", "500")
@@ -224,22 +309,46 @@ class Tracker:
             rows = json.loads(raw or "[]")
         except ValueError as exc:
             raise Unreadable(f"gh issue list is not JSON: {exc}") from exc
+        legacy = {finding.fingerprint: finding.key for finding in findings}
         issues = {}
         for row in rows:
             body = row.get("body") or ""
-            match = FINGERPRINT_RE.search(body)
             origin = SOURCE_RE.search(body)
-            if match and origin and origin.group(1) == sanitize(source):
-                issues[match.group(1)] = {"number": row["number"],
-                                          "url": row.get("url", "")}
+            if not origin or origin.group(1) != sanitize(source):
+                continue
+            key = KEY_RE.search(body)
+            fingerprint = FINGERPRINT_RE.search(body)
+            if key:
+                issues[key.group(1)] = {"number": row["number"],
+                                        "url": row.get("url", ""), "legacy": False}
+                continue
+            if not fingerprint:
+                continue
+            fp = fingerprint.group(1)
+            claimed = legacy.get(fp, "")
+            if claimed and claimed not in issues:
+                issues[claimed] = {"number": row["number"],
+                                   "url": row.get("url", ""), "legacy": True}
+                continue
+            # An issue whose instance has disappeared (or a wider set of legacy
+            # instances of one class than one class issue can hold) keeps its
+            # own key, so the two-run close can retire it instead of leaving it
+            # open forever.
+            issues[f"legacy:{fp}"] = {"number": row["number"],
+                                      "url": row.get("url", ""), "legacy": True}
         return issues
 
-    def file(self, finding, source):
-        body = issue_body(finding, source, self.run_id)
-        url = self._gh("issue", "create", "--title", issue_title(finding),
-                       "--body-file", "-", "--label", "census", stdin=body).strip()
+    def file(self, group, source):
+        url = self._gh("issue", "create", "--title", issue_title(group),
+                       "--body-file", "-", "--label", "census",
+                       stdin=issue_body(group, source, self.run_id)).strip()
         number = url.rstrip("/").rsplit("/", 1)[-1]
         return {"number": int(number) if number.isdigit() else number, "url": url}
+
+    def update(self, number, group, source, refused=""):
+        self._gh("issue", "edit", str(number), "--title", issue_title(group),
+                 "--body-file", "-",
+                 stdin=issue_body(group, source, self.run_id, refused=refused))
 
     def comment(self, number, body):
         self._gh("issue", "comment", str(number), "--body-file", "-", stdin=body)
@@ -248,37 +357,62 @@ class Tracker:
         self._gh("issue", "close", str(number), "--comment", body)
 
 
-def issue_title(finding):
-    title = f"census: {finding.check}: {finding.subject}"
+def issue_title(group):
+    count = len(group.instances)
+    title = (f"census: {group.case}: {group.failure_class} — "
+             f"{count} instance{'s' if count != 1 else ''}")
     return title if len(title) <= 240 else title[:237] + "..."
 
 
-def issue_body(finding, source, run_id):
-    return (
-        f"<!-- census-fingerprint: {finding.fingerprint} -->\n"
-        f"<!-- census-check: {sanitize(finding.check)} -->\n"
-        f"<!-- census-subject: {sanitize(finding.subject)} -->\n"
+def _instance_line(finding):
+    measured = str(finding.evidence).splitlines()[0] if finding.evidence else ""
+    return f"- `{sanitize(finding.subject)}` — {sanitize(measured)}"
+
+
+def refusal_note(why):
+    return (f"\n### Card refused\n\nThe board refused this class's card, so the "
+            f"issue is the only record of the work:\n\n```\n{sanitize(why)}\n```\n")
+
+
+def issue_body(group, source, run_id, refused=""):
+    instances = "\n".join(_instance_line(finding) for finding in group.instances)
+    evidence = "\n\n".join(f"{sanitize(finding.subject)}:\n{sanitize(finding.evidence)}"
+                           for finding in group.instances)
+    body = (
+        f"<!-- census-key: {sanitize(group.key)} -->\n"
+        f"<!-- census-case: {sanitize(group.case)} -->\n"
+        f"<!-- census-class: {sanitize(group.failure_class)} -->\n"
         f"<!-- census-source: {sanitize(source)} -->\n\n"
-        f"The census saw this on `{sanitize(source)}` (run `{run_id}`).\n\n"
-        f"**Check:** `{sanitize(finding.check)}`\n\n"
-        f"**Subject:** `{sanitize(finding.subject)}`\n\n"
-        f"### Evidence\n\n```\n{sanitize(finding.evidence)}\n```\n"
+        f"The census saw {len(group.instances)} instance(s) of this class on "
+        f"`{sanitize(source)}` (run `{run_id}`).\n\n"
+        f"**Case:** `{sanitize(group.case)}`\n\n"
+        f"**Class:** `{sanitize(group.failure_class)}`\n\n"
+        f"### Instances\n\n{instances}\n\n"
+        f"### Evidence\n\n```\n{evidence}\n```\n"
     )
+    return body + (refusal_note(refused) if refused else "")
 
 
-def card_title(finding):
-    title = f"census: {finding.check} — {finding.subject}"
+def card_title(group):
+    count = len(group.instances)
+    title = (f"census: {group.case}: {group.failure_class} — "
+             f"{count} instance{'s' if count != 1 else ''}")
     return title if len(title) <= 240 else title[:237] + "..."
 
 
-def card_body(finding, issue, source, run_id):
+def card_body(group, issue, source, run_id):
+    instances = "\n".join(_instance_line(finding) for finding in group.instances)
+    evidence = "\n\n".join(f"{sanitize(finding.subject)}:\n{sanitize(finding.evidence)}"
+                           for finding in group.instances)
     return (
         f"Filed by `testing/census.py` run `{run_id}` from {sanitize(source)}.\n\n"
-        f"Issue: #{issue['number']} {issue['url']}\n\n"
-        f"- check: `{sanitize(finding.check)}`\n"
-        f"- subject: `{sanitize(finding.subject)}`\n"
-        f"- fingerprint: `{finding.fingerprint}`\n\n"
-        f"```\n{sanitize(finding.evidence)}\n```\n"
+        f"Refs #{issue['number']}\n\n"
+        f"- class key: `{sanitize(group.key)}`\n"
+        f"- case: `{sanitize(group.case)}`\n"
+        f"- class: `{sanitize(group.failure_class)}`\n"
+        f"- instances: {len(group.instances)}\n\n"
+        f"### Instances\n\n{instances}\n\n"
+        f"### Evidence\n\n```\n{evidence}\n```\n"
     )
 
 
@@ -339,7 +473,8 @@ def link_findings(base, root):
                     "census fingerprints the subject, never the message, and "
                     "will not guess it from prose")
             findings.append(Finding(f"link:{name}", str(policy(problem)),
-                                    str(problem)))
+                                    str(problem),
+                                    klass=str(getattr(problem, "klass", "") or "")))
     return findings
 
 
@@ -354,13 +489,15 @@ def refusal_findings(base):
         page = pages.get(route.path)
         if page is None:
             findings.append(Finding("refusal:route-answers", route.path,
-                                    f"{route.path} was not probed"))
+                                    f"{route.path} was not probed",
+                                    klass="not-probed"))
             continue
         status, body = page
         record = rc.read_page(route, status, body, moment, tolerance=1)
         report.records.append(record)
         for check, detail in rc.check_record(route, record, 1):
-            findings.append(Finding(f"refusal:{check}", route.path, detail))
+            findings.append(Finding(f"refusal:{check}", route.path, detail,
+                                    klass=record.klass))
     for check, detail in rc.check_documented_bounds():
         findings.append(Finding(f"refusal:{check}", "docs/AH-CONTRACT.md", detail))
     try:
@@ -401,7 +538,8 @@ def merge_duplicates(findings):
         for line in (first.evidence + "\n" + finding.evidence).splitlines():
             if line not in lines:
                 lines.append(line)
-        merged[key] = Finding(first.check, first.subject, "\n".join(lines))
+        merged[key] = Finding(first.check, first.subject, "\n".join(lines),
+                              first.klass or finding.klass)
     return [merged[key] for key in order]
 
 
@@ -514,12 +652,21 @@ def today():
     return datetime.now().astimezone().date().isoformat()
 
 
-def create_card(hermes, board, assignee, priority, finding, issue, source, run_id_value):
+def create_card(hermes, board, assignee, priority, group, issue, source,
+                run_id_value, key):
+    """Create this class's card under the key the census computed for it.
+
+    `key` is passed in, never rebuilt here: the card's idempotency key and the
+    issue's identity are the same string, so a card can only carry a key the
+    census computed for a class it is filing (#97).
+    """
+    if key != group.key:
+        raise Unreadable(f"card key {key!r} is not the class key {group.key!r}")
     command = [hermes, "kanban", "--board", board, "create",
                "--assignee", assignee, "--priority", str(priority),
-               "--idempotency-key", f"census:{finding.fingerprint}",
-               "--body-file", "-", "--json", card_title(finding)]
-    done = subprocess.run(command, input=card_body(finding, issue, source, run_id_value),
+               "--idempotency-key", key,
+               "--body-file", "-", "--json", card_title(group)]
+    done = subprocess.run(command, input=card_body(group, issue, source, run_id_value),
                           capture_output=True, text=True)
     if done.returncode != 0:
         raise Unreadable(f"hermes kanban create failed: "
@@ -530,11 +677,27 @@ def create_card(hermes, board, assignee, priority, finding, issue, source, run_i
         return ""
 
 
+def verify_card_keys(created, groups):
+    """Every created card carries a key this run computed, or the run fails.
+
+    A card carrying a key the census never produces would look, on the next
+    run, like a card nobody filed — the dedupe misses silently and the board
+    duplicates the work (#97).
+    """
+    expected = {group.key for group in groups}
+    for row in created:
+        if row.get("key") not in expected:
+            raise Unreadable(
+                f"a card was created with key {row.get('key')!r}, which this run "
+                f"did not compute; computed: {sorted(expected)}")
+
+
 def apply(state, findings, source, healthy, args, cfg):
     """File, comment, close and create cards; return the actions and exit code."""
-    actions = {"filed": [], "already_open": [], "closed": [],
+    actions = {"filed": [], "already_open": [], "updated": [], "closed": [],
                "cards_created": [], "card_cap_reached": [], "card_errors": []}
     run = args.run_id
+    groups = group_findings(findings)
     tracker = None
     if args.file_issues or args.close_fixed:
         if not args.gh:
@@ -543,43 +706,61 @@ def apply(state, findings, source, healthy, args, cfg):
         if not tracker.auth_ok():
             raise Unreadable("gh is not authenticated (gh auth status is red)")
 
-    open_issues = tracker.open_issues(source) if tracker else {}
-    current = {finding.fingerprint for finding in findings}
+    open_issues = tracker.open_issues(source, findings) if tracker else {}
+    current = {group.key for group in groups}
 
     if args.file_issues:
         if tracker is None:
             raise Unreadable("--file-issues needs a tracker")
         tracker.ensure_label()
-        for finding in sorted(findings, key=Finding.order):
-            fp = finding.fingerprint
-            if fp in open_issues:
-                actions["already_open"].append({"fingerprint": fp, **open_issues[fp]})
+        for group in sorted(groups, key=ClassIssue.order):
+            key = group.key
+            if key in open_issues:
+                issue = open_issues[key]
+                # The class is open; this run's instances are the truth, so the
+                # body is rewritten rather than a second issue filed.
+                tracker.update(issue["number"], group, source)
+                actions["already_open"].append(
+                    {"key": key, "number": issue["number"], "url": issue["url"],
+                     "instances": len(group.instances),
+                     "legacy": issue.get("legacy", False)})
+                actions["updated"].append(
+                    {"key": key, "number": issue["number"],
+                     "instances": len(group.instances)})
                 continue
-            issue = tracker.file(finding, source)
-            actions["filed"].append({"fingerprint": fp, **issue})
-            open_issues[fp] = issue
+            issue = tracker.file(group, source)
+            actions["filed"].append({"key": key, **issue})
+            open_issues[key] = issue
             created_today = state.document["cards"].setdefault(today(), [])
             if len(created_today) < cfg.card_cap:
                 try:
                     card = create_card(args.hermes, cfg.board, cfg.assignee,
-                                       cfg.card_priority, finding, issue, source, run)
+                                       cfg.card_priority, group, issue, source,
+                                       run, key)
                 except Unreadable as exc:
                     # The issue is filed and is the durable record; a board that
-                    # refuses the card must not erase that.
+                    # refuses the card must not erase that, and the refusal is
+                    # part of the record a reader needs (#79).
+                    detail = str(exc)
                     actions.setdefault("card_errors", []).append(
-                        {"fingerprint": fp, "issue": issue["number"],
-                         "detail": str(exc)})
+                        {"key": key, "issue": issue["number"], "detail": detail})
+                    tracker.comment(
+                        issue["number"],
+                        f"census: the card for this class was refused in run "
+                        f"`{run}` — {detail}")
+                    tracker.update(issue["number"], group, source, refused=detail)
                 else:
-                    created_today.append(fp)
+                    created_today.append(key)
                     actions["cards_created"].append(
-                        {"fingerprint": fp, "issue": issue["number"], "card": card})
+                        {"key": key, "issue": issue["number"], "card": card})
             else:
                 actions["card_cap_reached"].append(
-                    {"fingerprint": fp, "issue": issue["number"]})
+                    {"key": key, "issue": issue["number"]})
                 tracker.comment(
                     issue["number"],
                     f"census: card cap reached ({cfg.card_cap}/day). The issue is "
                     f"filed; no card was created for it in run `{run}`.")
+        verify_card_keys(actions["cards_created"], groups)
 
     # Closing needs two consecutive healthy runs, and only healthy runs count.
     previous = state.document.get("previous_healthy_run") or ""
@@ -591,22 +772,23 @@ def apply(state, findings, source, healthy, args, cfg):
         previous = ""
     elif args.close_fixed and tracker:
         candidates = state.document["close_candidates"]
-        for fp, issue in sorted(open_issues.items()):
-            if fp in current:
-                candidates.pop(fp, None)
+        for key, issue in sorted(open_issues.items()):
+            if key in current:
+                candidates.pop(key, None)
                 continue
-            if candidates.get(fp) and candidates[fp] == previous:
+            if candidates.get(key) and candidates[key] == previous:
                 tracker.close(
                     issue["number"],
-                    f"census: closed by run `{run}` — fingerprint `{fp}` was absent "
-                    f"from two consecutive healthy runs (`{previous}`, `{run}`).")
-                actions["closed"].append({"fingerprint": fp, **issue})
-                candidates.pop(fp, None)
+                    f"census: closed by run `{run}` — class `{key}` had no "
+                    f"instance in two consecutive healthy runs (`{previous}`, "
+                    f"`{run}`).")
+                actions["closed"].append({"key": key, **issue})
+                candidates.pop(key, None)
             else:
-                candidates[fp] = run
-        for fp in list(candidates):
-            if fp not in open_issues:
-                candidates.pop(fp, None)
+                candidates[key] = run
+        for key in list(candidates):
+            if key not in open_issues:
+                candidates.pop(key, None)
     if healthy:
         state.document["previous_healthy_run"] = run
 
@@ -641,19 +823,28 @@ def _days_old(stamp):
 
 def human_report(mode, source, findings, healthy, actions, notes):
     lines = []
-    head = f"census {mode} {source}: {len(findings)} finding(s)"
+    groups = group_findings(findings)
+    head = (f"census {mode} {source}: {len(findings)} finding(s) in "
+            f"{len(groups)} class(es)")
     if actions:
         head += (f"; {len(actions['filed'])} filed, "
                  f"{len(actions['already_open'])} already open, "
                  f"{len(actions['closed'])} closed, "
                  f"{len(actions['cards_created'])} card(s) created")
     lines.append(head)
-    for finding in sorted(findings, key=Finding.order):
-        lines.append(f"  {finding.fingerprint}  {finding.check}  {finding.subject}")
-        for line in str(finding.evidence).splitlines()[:4]:
-            lines.append(f"      {line}")
+    for group in groups:
+        lines.append(f"  {group.key}  {len(group.instances)} instance(s)")
+        for finding in group.instances:
+            lines.append(f"      {finding.subject}")
+            for line in str(finding.evidence).splitlines()[:4]:
+                lines.append(f"        {line}")
     for row in actions.get("card_cap_reached", []):
-        lines.append(f"  card cap reached: #{row['issue']} ({row['fingerprint']})")
+        lines.append(f"  card cap reached: #{row['issue']} ({row['key']})")
+    # A refused card is a finding the census already knows about (#79): the
+    # report is what cron delivers, so the reason has to travel in it.
+    for row in actions.get("card_errors", []):
+        lines.append(f"  card refused: #{row['issue']} ({row['key']}) — "
+                     f"{row['detail']}")
     if not healthy:
         lines.append("  the site did not answer: every live check is suppressed "
                      "and nothing may be closed in this run")
@@ -676,6 +867,7 @@ def document(mode, source, run, findings, healthy, actions, notes, skipped):
         },
         "findings": [finding_row(finding) for finding in
                      sorted(findings, key=Finding.order)],
+        "classes": [class_row(group) for group in group_findings(findings)],
         "actions": actions,
         "notes": notes,
         "skipped": skipped,
@@ -717,6 +909,15 @@ if args[:2] == ["issue", "create"]:
            "title": flag(args, "--title"), "body": body_from(args), "state": "open"}
     data["issues"].append(row); save()
     print(row["url"]); sys.exit(0)
+if args[:2] == ["issue", "edit"]:
+    for row in data["issues"]:
+        if str(row["number"]) == args[2]:
+            if "--title" in args:
+                row["title"] = flag(args, "--title")
+            if "--body-file" in args:
+                row["body"] = body_from(args)
+            row["edits"] = row.get("edits", 0) + 1
+    save(); sys.exit(0)
 if args[:2] == ["issue", "comment"]:
     for row in data["issues"]:
         if str(row["number"]) == args[2]:
@@ -741,6 +942,9 @@ args = sys.argv[1:]
 def flag(name, default=""):
     return args[args.index(name) + 1] if name in args else default
 if "create" in args:
+    refusal = os.environ.get("CENSUS_FAKE_HERMES_REFUSE", "")
+    if refusal:
+        sys.exit(refusal)
     key = flag("--idempotency-key")
     for card in data["cards"]:
         if card["idempotency_key"] == key:
@@ -761,6 +965,8 @@ def _write_executable(path, text):
 
 def self_test():
     """The lifecycle, with a fake tracker: no network and no board pollution."""
+    import issue_links
+
     failures = 0
     canaries = []
 
@@ -781,9 +987,23 @@ def self_test():
         _write_executable(hermes, FAKE_HERMES)
         os.environ["CENSUS_FAKE_GH_STORE"] = str(tmp / "issues.json")
         os.environ["CENSUS_FAKE_HERMES_STORE"] = str(tmp / "cards.json")
+        os.environ.pop("CENSUS_FAKE_HERMES_REFUSE", None)
 
         cfg = Config(state=tmp / "state.json", repo="", card_cap=3)
         cfg.board = "selftest"
+
+        def issues():
+            path = Path(os.environ["CENSUS_FAKE_GH_STORE"])
+            return json.loads(path.read_text())["issues"] if path.is_file() else []
+
+        def cards():
+            path = Path(os.environ["CENSUS_FAKE_HERMES_STORE"])
+            return json.loads(path.read_text())["cards"] if path.is_file() else []
+
+        def reset(document=None):
+            Path(cfg.state).write_text(json.dumps(document or {
+                "schema": SCHEMA, "seen": {}, "cards": {},
+                "close_candidates": {}, "last_run": ""}))
 
         def run(findings, healthy=True, file_issues=True, close_fixed=True,
                 run="r-test-1", source="fixture://site"):
@@ -796,73 +1016,242 @@ def self_test():
             state.save()
             return actions
 
+        # ---------------------------------------------------------- identity
         first = Finding("link:links-resolve", "/credits",
-                        "/credits answers 404 (linked from /)")
+                        "/credits answers 404 (linked from /)", klass="404")
         same_after_reword = Finding("link:links-resolve", "/credits",
-                                    "/credits did not answer: HTTP 404")
+                                    "/credits did not answer: HTTP 404", klass="404")
         check("fingerprint ignores the message",
               first.fingerprint == same_after_reword.fingerprint,
               f"{first.fingerprint} != {same_after_reword.fingerprint}")
+        check("a class key is `<case>:<class>`, not a hash (#97)",
+              first.key == "census:links-resolve:404", first.key)
+        check("the same class is one key whatever the instance",
+              same_after_reword.key == first.key, same_after_reword.key)
+        check("a finding that measured no class falls back to its gate",
+              Finding("link:roadmap-routes", "/roadmap", "x").key
+              == "census:roadmap-routes:link",
+              Finding("link:roadmap-routes", "/roadmap", "x").key)
         check("sanitization", sanitize(
             "read /home/ian/notthott/wow-site/view.py") ==
             "read <home>/notthott/wow-site/view.py", sanitize("x"))
-        body = issue_body(first, "fixture://site", "r-test-1")
-        check("issue body carries the fingerprint and the check",
-              first.fingerprint in body and "link:links-resolve" in body, body[:200])
 
-        actions = run([first])
-        check("first run files once", len(actions["filed"]) == 1, actions)
-        store = json.loads(Path(os.environ["CENSUS_FAKE_GH_STORE"]).read_text())
-        check("the fixture tracker holds one issue", len(store["issues"]) == 1, store)
-        actions = run([same_after_reword], run="r-test-2")
-        check("a reworded finding is already open",
+        # The planted class: three instances of one failure, one issue.
+        planted = (
+            first,
+            Finding("link:links-resolve", "/item/999",
+                    "/item/999 answers 404 (linked from /timeline)", klass="404"),
+            Finding("link:links-resolve", "/timeline",
+                    "/timeline answers 404", klass="404"),
+        )
+        group = group_findings(planted)[0]
+        check("three instances of one class are one group",
+              len(group_findings(planted)) == 1 and len(group.instances) == 3,
+              group_findings(planted))
+        check("the title names the class",
+              group.case in issue_title(group)
+              and group.failure_class in issue_title(group),
+              issue_title(group))
+        planted_body = issue_body(group, "fixture://site", "r-test-1")
+        check("the issue body lists every instance with its measured value",
+              all(f"- `{finding.subject}` — {finding.evidence}" in planted_body
+                  for finding in group.instances), planted_body)
+        check("the issue body carries the class key",
+              f"<!-- census-key: {group.key} -->" in planted_body, planted_body[:200])
+        check("the card body references its issue the way issue_links reads",
+              issue_links.references(card_body(group, {"number": 101, "url": ""},
+                                               "fixture://site", "r-test-1")) == [101],
+              card_body(group, {"number": 101, "url": ""}, "fixture://site", "r-test-1"))
+
+        # ------------------------------------------------- the filing canary
+        filed_keys = set()
+        actions = run(planted, run="r-class-1", source="fixture://site")
+        filed_keys |= {row["key"] for row in actions["filed"]}
+        check("a class files exactly one issue",
+              len(actions["filed"]) == 1, actions)
+        store = issues()
+        check("the tracker holds one issue for three instances",
+              len(store) == 1, store)
+        check("the filed issue carries the one class key",
+              f"<!-- census-key: {group.key} -->" in store[0]["body"],
+              store[0]["body"][:200])
+        check("the filed issue lists all three instances",
+              all(f"`{finding.subject}`" in store[0]["body"]
+                  for finding in group.instances), store[0]["body"])
+        check("the filed issue's title names the class",
+              store[0]["title"] == issue_title(group), store[0]["title"])
+        check("the card carries the class key, not a fingerprint",
+              [card["idempotency_key"] for card in cards()] == [group.key], cards())
+        first_key = store[0]["body"].split("census-key: ", 1)[1].split(" -->", 1)[0]
+
+        actions = run(planted, run="r-class-2", source="fixture://site")
+        check("a second run over the same instances files nothing",
               not actions["filed"] and len(actions["already_open"]) == 1, actions)
-        store = json.loads(Path(os.environ["CENSUS_FAKE_GH_STORE"]).read_text())
-        check("two runs still hold one issue", len(store["issues"]) == 1, store)
+        check("the second run updates the existing issue instead",
+              len(actions["updated"]) == 1, actions)
+        store = issues()
+        check("two runs still hold one issue", len(store) == 1, store)
+        second_key = store[0]["body"].split("census-key: ", 1)[1].split(" -->", 1)[0]
+        check("both runs carry the identical key", first_key == second_key == group.key,
+              (first_key, second_key))
+        check("a second run creates no second card",
+              len(cards()) == 1, cards())
 
-        actions = run([], run="r-test-3")
+        # A fourth instance of the same class joins the same issue.
+        actions = run(planted + (Finding("link:links-resolve", "/item/1001",
+                                         "/item/1001 answers 404", klass="404"),),
+                      run="r-class-3", source="fixture://site")
+        store = issues()
+        check("a new instance of an open class files nothing",
+              not actions["filed"] and len(store) == 1, actions)
+        check("the open issue's body now lists four instances",
+              all(subject in store[0]["body"]
+                  for subject in ("/credits", "/item/999", "/timeline", "/item/1001")),
+              store[0]["body"])
+
+        # A different measured class under the same case is its own issue.
+        actions = run(planted + (Finding("link:links-resolve", "/vendor-watch",
+                                         "/vendor-watch answers 409", klass="409"),),
+                      run="r-class-4", source="fixture://site")
+        filed_keys |= {row["key"] for row in actions["filed"]}
+        store = issues()
+        check("a different class of the same case is a second issue",
+              len(actions["filed"]) == 1 and len(store) == 2
+              and actions["filed"][0]["key"] == "census:links-resolve:409", actions)
+        check("every card carries a key this census computed (#97)",
+              {card["idempotency_key"] for card in cards()} == filed_keys,
+              (cards(), filed_keys))
+
+        # ------------------------------------------------- #79: a refusal
+        reset()
+        refusing = Finding("site-gates:gaps-matrix-agreement", "/gaps",
+                           "expected: one row\ngot: none")
+        os.environ["CENSUS_FAKE_HERMES_REFUSE"] = (
+            "kanban: delegate_task child contexts cannot mutate Kanban tasks "
+            "via the CLI")
+        actions = run([refusing], run="r-refuse-1", source="fixture://refuse")
+        os.environ.pop("CENSUS_FAKE_HERMES_REFUSE", None)
+        check("a refused card is recorded with its reason",
+              len(actions["card_errors"]) == 1
+              and "cannot mutate Kanban tasks" in actions["card_errors"][0]["detail"],
+              actions)
+        report = human_report("live", "fixture://refuse", [refusing], True,
+                              actions, {})
+        check("the rendered report carries the refused card's reason",
+              "card refused" in report
+              and "cannot mutate Kanban tasks" in report, report)
+        store = issues()
+        refused_issue = [row for row in store if "census-key: census:gaps-matrix-agreement"
+                         in row["body"]][0]
+        check("the filed issue body states what the card was refused for",
+              "cannot mutate Kanban tasks" in refused_issue["body"]
+              and "### Card refused" in refused_issue["body"], refused_issue["body"])
+
+        # ---------------------------------------- #97: key/filing lockstep
+        check("a refused card creates no card under any key",
+              len(cards()) == len(filed_keys), cards())
+        caught = ""
+        try:
+            verify_card_keys([{"key": "census:gaps-matrix-agreement:never"}],
+                             group_findings([refusing]))
+        except Unreadable as exc:
+            caught = str(exc)
+        check("a card carrying a key the census never computes is caught (#97)",
+              "did not compute" in caught, caught or "no refusal raised")
+        bad_body = issue_body(group, "fixture://site", "r-test-1")
+        check("the key in a body round-trips through the tracker's reader",
+              KEY_RE.search(bad_body).group(1) == group.key, bad_body[:120])
+
+        # ------------------------------- a legacy issue is claimed, not doubled
+        reset()
+        legacy_fp = first.fingerprint
+        Path(os.environ["CENSUS_FAKE_GH_STORE"]).write_text(json.dumps({
+            "next": 200, "issues": [{
+                "number": 150, "url": "https://example.invalid/issues/150",
+                "title": "census: link:links-resolve: /credits",
+                "state": "open",
+                "body": (f"<!-- census-fingerprint: {legacy_fp} -->\n"
+                         f"<!-- census-source: fixture://legacy -->\n\nold body\n")}]}))
+        actions = run(planted, run="r-legacy-1", source="fixture://legacy")
+        store = issues()
+        check("a pre-key issue is claimed by its instance's class, not duplicated",
+              not actions["filed"] and len(store) == 1
+              and actions["already_open"][0]["legacy"] is True, actions)
+        check("the claimed issue is rewritten under the class key",
+              f"<!-- census-key: {group.key} -->" in store[0]["body"],
+              store[0]["body"][:200])
+
+        # An orphaned pre-key issue (its instance is gone) is retired by the
+        # same two-run close instead of staying open forever.
+        reset()
+        Path(os.environ["CENSUS_FAKE_GH_STORE"]).write_text(json.dumps({
+            "next": 300, "issues": [{
+                "number": 160, "url": "https://example.invalid/issues/160",
+                "title": "census: link:links-resolve: /gone",
+                "state": "open",
+                "body": ("<!-- census-fingerprint: 0000000000000000 -->\n"
+                         "<!-- census-source: fixture://orphan -->\n\nold body\n")}]}))
+        run(planted, run="r-orphan-1", source="fixture://orphan")
+        run([], run="r-orphan-2", source="fixture://orphan")
+        run([], run="r-orphan-3", source="fixture://orphan")
+        orphan = [row for row in issues() if row["number"] == 160][0]
+        check("a pre-key issue whose instance is gone is retired, not orphaned",
+              orphan["state"] == "closed", orphan)
+
+        # ------------------------------------------------ closing, by class
+        reset()
+        actions = run(planted, run="r-close-1", source="fixture://close")
+        check("the first close run files the class",
+              len(actions["filed"]) == 1, actions)
+        actions = run([], run="r-close-2", source="fixture://close")
         check("one clean run does not close", not actions["closed"], actions)
-        actions = run([], run="r-test-4")
-        check("two consecutive clean runs close",
-              len(actions["closed"]) == 1, actions)
-        store = json.loads(Path(os.environ["CENSUS_FAKE_GH_STORE"]).read_text())
-        check("the close comment carries the run id",
-              "r-test-4" in " ".join(store["issues"][0].get("comments") or []),
-              store["issues"][0])
+        actions = run([], run="r-close-3", source="fixture://close")
+        check("two consecutive clean runs close the class issue",
+              len(actions["closed"]) == 1
+              and actions["closed"][0]["key"] == group.key, actions)
 
-        # A fourth finding on a full day is filed, refused, and commented.
-        Path(cfg.state).write_text(json.dumps({
-            "schema": SCHEMA, "seen": {}, "close_candidates": {},
-            "cards": {today(): ["a", "b", "c"]}, "last_run": ""}))
-        fourth = Finding("link:timeline-rows", "item 999",
+        # ------------------------------------- the card cap, and the refusal
+        reset({"schema": SCHEMA, "seen": {}, "close_candidates": {},
+               "cards": {today(): ["a", "b", "c"]}, "last_run": ""})
+        fourth = Finding("link:timeline-rows", "/timeline",
                          "row 999 links /item/999; /item/999 answers 404")
-        actions = run([fourth], run="r-test-5")
+        actions = run([fourth], run="r-cap-1", source="fixture://cap")
         check("the cap files the issue", len(actions["filed"]) == 1, actions)
         check("the cap refuses the fourth card",
               not actions["cards_created"] and len(actions["card_cap_reached"]) == 1,
               actions)
 
         # An unhealthy run neither closes nor lets a candidate survive it.
-        Path(cfg.state).write_text(json.dumps({
-            "schema": SCHEMA, "seen": {}, "cards": {},
-            "close_candidates": {fourth.fingerprint: "r-test-5"},
-            "previous_healthy_run": "r-test-5", "last_run": "r-test-5"}))
-        actions = run([], healthy=False, run="r-test-6")
+        reset({"schema": SCHEMA, "seen": {}, "cards": {},
+               "close_candidates": {fourth.key: "r-cap-1"},
+               "previous_healthy_run": "r-cap-1", "last_run": "r-cap-1"})
+        actions = run([], healthy=False, run="r-outage-1", source="fixture://cap")
         check("an outage closes nothing", not actions["closed"], actions)
-        actions = run([], run="r-test-7")
+        actions = run([], run="r-outage-2", source="fixture://cap")
         check("the outage broke the pair", not actions["closed"], actions)
-        actions = run([], run="r-test-8")
+        actions = run([], run="r-outage-3", source="fixture://cap")
         check("the pair starts again after the outage",
               len(actions["closed"]) == 1, actions)
 
         # Two sites do not share a ledger: a clean fixture run must not close an
-        # issue the live site opened, even when the fingerprints are unrelated.
-        other = Finding("link:links-resolve", "/other-site",
-                        "/other-site answers 404")
-        run([other], source="fixture://other", run="r-test-9")
-        actions = run([], source="fixture://site", run="r-test-10")
+        # issue the live site opened, even when the keys are unrelated.
+        reset()
+        other = Finding("link:links-resolve", "/other-site", "/other-site answers 404",
+                        klass="404")
+        run([other], source="fixture://other", run="r-other-1")
+        actions = run([], source="fixture://site", run="r-other-2")
         check("a clean run on another source closes nothing",
               not actions["closed"], str(actions))
+
+        # The machine form carries the class, not one row per instance.
+        reset()
+        document_ = document("live", "fixture://site", "r-json-1", list(planted),
+                             True, {}, {}, {})
+        check("--json carries one class row with every instance",
+              len(document_["classes"]) == 1
+              and len(document_["classes"][0]["instances"]) == 3
+              and document_["classes"][0]["key"] == group.key,
+              document_["classes"])
 
     if failures:
         print(f"self-test FAILED: {failures} of {len(canaries)} checks")
