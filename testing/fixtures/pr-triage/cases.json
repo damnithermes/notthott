@@ -1,0 +1,302 @@
+{
+  "source": "hand-written from the incident record in docs/qa/PR-TRIAGE.md (PR #184 superseded by #183, PR #193 DIRTY under #190, #187 green with red goldens, the fill-budget PR parked on opening the live board, t_1d3a3bd4 and t_08dab252 unpushed) and from the live run of 2026-12-06T03:45Z. Every row under `expect` is the verdict read off the case by hand; it is not a dump of the tool's output, and the evidence prose is deliberately not frozen.",
+  "bindings_case": "bindings-base",
+  "cases": [
+    {
+      "name": "clean",
+      "now": "2026-12-06T04:00:00Z",
+      "prs": [
+        {
+          "number": 180,
+          "title": "docs: one small correction",
+          "headRefName": "docs/small",
+          "mergeStateStatus": "CLEAN",
+          "statusCheckRollup": [
+            {"name": "pipeline", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-06T03:50:00Z"},
+            {"name": "portability (static)", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-06T03:50:00Z"}
+          ],
+          "updatedAt": "2026-12-06T03:52:00Z"
+        }
+      ],
+      "expect": {
+        "exit": 0,
+        "rows": [
+          {"kind": "pr", "number": 180, "verdict": "young", "action": "wait"}
+        ]
+      }
+    },
+    {
+      "name": "merged-base-redundant",
+      "now": "2026-12-06T04:00:00Z",
+      "repo": {
+        "commits": [
+          {"branch": "main", "message": "base: the page reads its row (#180)", "files": {"site/a.py": "one\n", "README.md": "# tree\n"}},
+          {"branch": "pr/redundant", "from": "main", "message": "fix: name the row", "files": {"site/a.py": "one\ntwo\n"}},
+          {"branch": "main", "message": "fix: name the row (#184)", "files": {"site/a.py": "one\ntwo\n"}}
+        ]
+      },
+      "prs": [
+        {
+          "number": 184,
+          "title": "fix: name the row",
+          "headRefName": "pr/redundant",
+          "mergeStateStatus": "BEHIND",
+          "files": ["site/a.py"],
+          "statusCheckRollup": [
+            {"name": "pipeline", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-05T00:05:00Z"}
+          ]
+        }
+      ],
+      "expect": {
+        "exit": 1,
+        "rows": [
+          {"kind": "pr", "number": 184, "verdict": "superseded", "action": "close-superseded"}
+        ]
+      }
+    },
+    {
+      "name": "merged-head-ancestor",
+      "now": "2026-12-06T04:00:00Z",
+      "repo": {
+        "commits": [
+          {"branch": "main", "message": "base: the era window is a constant (#180)", "files": {"site/era.py": "WINDOW = 3\n"}},
+          {"branch": "main", "message": "fix: clamp the era window (#190)", "files": {"site/era.py": "WINDOW = 2\n"}}
+        ],
+        "branches": {"pr/landed": "main~1"}
+      },
+      "prs": [
+        {
+          "number": 189,
+          "title": "fix(site): clamp the era window",
+          "headRefName": "pr/landed",
+          "mergeStateStatus": "BEHIND",
+          "files": ["site/era.py"],
+          "statusCheckRollup": [
+            {"name": "pipeline", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-05T00:05:00Z"}
+          ]
+        }
+      ],
+      "expect": {
+        "exit": 1,
+        "rows": [
+          {"kind": "pr", "number": 189, "verdict": "superseded", "action": "close-superseded"}
+        ]
+      }
+    },
+    {
+      "name": "red-and-abandoned",
+      "now": "2026-12-06T04:00:00Z",
+      "prs": [
+        {
+          "number": 165,
+          "title": "feat(testing): a fill budget measured from drain",
+          "headRefName": "autonomy/t_fcfe07a9-fill-budget",
+          "mergeStateStatus": "BEHIND",
+          "statusCheckRollup": [
+            {"name": "pipeline", "status": "COMPLETED", "conclusion": "FAILURE", "startedAt": "2026-12-05T23:25:00Z"},
+            {"name": "portability (static)", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-05T23:25:00Z"}
+          ],
+          "updatedAt": "2026-12-05T23:30:00Z"
+        }
+      ],
+      "expect": {
+        "exit": 1,
+        "rows": [
+          {"kind": "pr", "number": 165, "verdict": "red-and-abandoned", "action": "inspect-red"}
+        ]
+      }
+    },
+    {
+      "name": "conflicted-and-superseded",
+      "now": "2026-12-06T04:00:00Z",
+      "repo": {
+        "commits": [
+          {"branch": "main", "message": "base: the era window is a constant (#180)", "files": {"site/era.py": "WINDOW = 3\n"}},
+          {"branch": "pr/era", "from": "main", "message": "fix: clamp the era window", "files": {"site/era.py": "WINDOW = 2\n"}},
+          {"branch": "main", "message": "fix: clamp the era window (#190)", "files": {"site/era.py": "WINDOW = 2\n"}}
+        ]
+      },
+      "prs": [
+        {
+          "number": 193,
+          "title": "fix(site): clamp the era window",
+          "headRefName": "pr/era",
+          "mergeStateStatus": "DIRTY",
+          "files": ["site/era.py"],
+          "statusCheckRollup": [
+            {"name": "pipeline", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-05T00:05:00Z"}
+          ]
+        }
+      ],
+      "expect": {
+        "exit": 1,
+        "rows": [
+          {"kind": "pr", "number": 193, "verdict": "superseded", "action": "close-superseded"}
+        ]
+      }
+    },
+    {
+      "name": "conflicted",
+      "now": "2026-12-06T04:00:00Z",
+      "repo": {
+        "commits": [
+          {"branch": "main", "message": "base: one row per item (#180)", "files": {"site/a.py": "one\n"}},
+          {"branch": "pr/conflict", "from": "main", "message": "fix: the row names the item", "files": {"site/a.py": "one\nbranch\n"}},
+          {"branch": "main", "message": "fix: the row names the model (#190)", "files": {"site/a.py": "one\nmain\n"}}
+        ]
+      },
+      "prs": [
+        {
+          "number": 157,
+          "title": "fix(site): an item the model holds but cannot name",
+          "headRefName": "pr/conflict",
+          "mergeStateStatus": "DIRTY",
+          "files": ["site/a.py"],
+          "statusCheckRollup": [
+            {"name": "pipeline", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-05T00:05:00Z"}
+          ]
+        }
+      ],
+      "expect": {
+        "exit": 1,
+        "rows": [
+          {"kind": "pr", "number": 157, "verdict": "conflicted", "action": "resolve-conflict"}
+        ]
+      }
+    },
+    {
+      "name": "green-and-behind",
+      "now": "2026-12-06T04:00:00Z",
+      "prs": [
+        {
+          "number": 187,
+          "title": "fix(shell): the search box suggests on every page",
+          "headRefName": "fix/suggest-js-shell",
+          "mergeStateStatus": "BEHIND",
+          "statusCheckRollup": [
+            {"name": "pipeline", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-06T00:50:00Z"},
+            {"name": "portability (static)", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-06T00:50:00Z"},
+            {"name": "vendor (no client art in version control)", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-06T00:50:00Z"}
+          ],
+          "updatedAt": "2026-12-06T01:00:00Z"
+        }
+      ],
+      "expect": {
+        "exit": 1,
+        "rows": [
+          {"kind": "pr", "number": 187, "verdict": "green-and-ignored", "action": "merge"}
+        ]
+      }
+    },
+    {
+      "name": "parked",
+      "now": "2026-12-06T04:00:00Z",
+      "prs": [
+        {
+          "number": 201,
+          "title": "feat(site): the fill budget page",
+          "headRefName": "site/fill-budget",
+          "mergeStateStatus": "CLEAN",
+          "statusCheckRollup": [
+            {"name": "pipeline", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-05T22:50:00Z"}
+          ],
+          "updatedAt": "2026-12-05T23:00:00Z"
+        }
+      ],
+      "cards": [
+        {"id": "t_1a2b3c4d", "status": "blocked", "title": "site: the fill budget page",
+         "body": "The page is written. PR #201 is blocked on opening the live board, which needs the owner's host."}
+      ],
+      "expect": {
+        "exit": 0,
+        "rows": [
+          {"kind": "pr", "number": 201, "verdict": "parked", "action": "leave"}
+        ]
+      }
+    },
+    {
+      "name": "in-flight",
+      "now": "2026-12-06T04:00:00Z",
+      "repo": {
+        "commits": [
+          {"branch": "main", "message": "base: the render cache is gitignored (#180)", "files": {"render/cache.py": "CACHE = None\n"}},
+          {"branch": "pr/redundant", "from": "main", "message": "feat: backfill the render cache", "files": {"render/cache.py": "CACHE = 'renders'\n"}},
+          {"branch": "main", "message": "feat: backfill the render cache (#190)", "files": {"render/cache.py": "CACHE = 'renders'\n"}}
+        ]
+      },
+      "prs": [
+        {
+          "number": 202,
+          "title": "feat(render): backfill the render cache",
+          "headRefName": "pr/redundant",
+          "mergeStateStatus": "BEHIND",
+          "files": ["render/cache.py"],
+          "statusCheckRollup": [
+            {"name": "pipeline", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-05T00:05:00Z"}
+          ]
+        }
+      ],
+      "cards": [
+        {"id": "t_0badf00d", "status": "running", "title": "render: backfill the render cache",
+         "body": "PR #202 (branch pr/redundant) opened; the golden diff is still being read."}
+      ],
+      "expect": {
+        "exit": 0,
+        "rows": [
+          {"kind": "pr", "number": 202, "verdict": "in-flight", "action": "leave"}
+        ]
+      }
+    },
+    {
+      "name": "unpushed-work",
+      "now": "2026-12-06T04:00:00Z",
+      "worktrees": [
+        {"path": "/home/ian/.hermes/kanban/boards/notthott/workspaces/t_1d3a3bd4/repo",
+         "branch": "render/backfill", "card": "t_1d3a3bd4", "status": "blocked",
+         "dirty": true, "ahead": 2},
+        {"path": "/home/ian/.hermes/kanban/boards/notthott/workspaces/t_08dab252/repo",
+         "branch": "comments/templates", "card": "t_08dab252", "status": "done",
+         "dirty": false, "ahead": 0}
+      ],
+      "expect": {
+        "exit": 1,
+        "rows": [
+          {"kind": "work", "number": null, "verdict": "unpushed-work", "action": "rescue-worktree"}
+        ]
+      }
+    },
+    {
+      "name": "bindings-base",
+      "now": "2026-12-06T04:00:00Z",
+      "prs": [
+        {
+          "number": 301,
+          "title": "docs: a young green change",
+          "headRefName": "docs/young",
+          "mergeStateStatus": "CLEAN",
+          "statusCheckRollup": [
+            {"name": "pipeline", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-06T03:58:00Z"}
+          ],
+          "updatedAt": "2026-12-06T03:59:00Z"
+        },
+        {
+          "number": 302,
+          "title": "docs: an older green change",
+          "headRefName": "docs/old",
+          "mergeStateStatus": "BEHIND",
+          "statusCheckRollup": [
+            {"name": "pipeline", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-05T19:55:00Z"}
+          ],
+          "updatedAt": "2026-12-05T20:00:00Z"
+        }
+      ],
+      "expect": {
+        "exit": 1,
+        "rows": [
+          {"kind": "pr", "number": 302, "verdict": "green-and-ignored", "action": "merge"},
+          {"kind": "pr", "number": 301, "verdict": "young", "action": "wait"}
+        ]
+      }
+    }
+  ]
+}

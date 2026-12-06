@@ -158,6 +158,29 @@ Scheduling it is the owner's call, not a gate's.
 in a temp directory with the auction module's own builder and deletes it, so a
 fresh clone needs neither the AH cache nor a running server.
 
+# What an open pull request still needs
+
+`testing/pr_triage.py` answers *is this PR still wanted?* for every open pull
+request and prints one line per item with a named verdict, its evidence and the
+one action a human should take. `docs/qa/PR-TRIAGE.md` owns the rules; this is
+the invocation and the shape of the answer.
+
+```bash
+python3 testing/pr_triage.py                  # the live board and the open PRs
+python3 testing/pr_triage.py --json
+python3 testing/pr_triage.py --close-superseded   # the only write it performs
+python3 testing/pr_triage.py --self-test      # every planted PR state, named
+python3 testing/pr_triage.py --replay testing/fixtures/pr-triage/cases.json
+python3 testing/pr_triage.py --check-bindings
+```
+
+Exit 0 means nothing to do and exit 1 means the list holds an actionable line;
+that is why the live run is a question you ask and never a CI step. The
+self-test, the replay and the bindings audit are hermetic — they build their
+repositories in a temp directory with fixed identities and dates — and those
+three are what CI runs. The tool never pushes, never resolves a conflict and
+never closes a PR a live card names; `--self-test` carries a canary for each.
+
 # The census
 
 `testing/census.py` is one implementation with two entry points, and it is the
