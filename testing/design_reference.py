@@ -751,7 +751,7 @@ def header_document(root: Path) -> dict:
 
 def check_bindings(root: Path) -> int:
     """A varying read must move the answer: mutate it, and require the delta to move."""
-    import os
+    import shutil
     import tempfile
 
     first = measure(root)
@@ -771,10 +771,10 @@ def check_bindings(root: Path) -> int:
             (tree / rel).write_bytes((root / rel).read_bytes())
         (tree / CAPTURE_DIR / "probes").mkdir(parents=True)
         for capture in (root / CAPTURE_DIR).glob("*.png"):
-            os.link(capture, tree / CAPTURE_DIR / capture.name)
+            shutil.copyfile(capture, tree / CAPTURE_DIR / capture.name)
         for side in (root / CAPTURE_DIR / "probes").iterdir():
             if side.is_file():
-                os.link(side, tree / CAPTURE_DIR / "probes" / side.name)
+                shutil.copyfile(side, tree / CAPTURE_DIR / "probes" / side.name)
 
         (tree / TOKENS).parent.mkdir(parents=True, exist_ok=True)
         (tree / TOKENS).write_text(tokens_text.replace(token_anchor, "--nt-cell-pad: 2px 2px;"), encoding="utf-8")
