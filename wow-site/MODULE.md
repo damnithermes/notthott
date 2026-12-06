@@ -23,6 +23,12 @@ menu, as a form with a label and an answer region.
 - `search.py` — read-model access. Owns the contentless-FTS rule: `items_fts`,
   `quests_fts` and `npcs_fts` are `content=''`, so every hit must join back on
   `rowid` to `r_items` / `r_quests` / `r_npcs`.
+- `miss.py` — the named 404's classification. `classify()` asks the store the
+  page did not read (KB-only means the read model is behind; nothing anywhere
+  means a recorded source gap; a character slug is dead), and `emit()` writes
+  one line to the server's log, `notthott-miss: <space> <id> <verdict>`. It
+  writes no file at request time; `wow-learning/notice.py` reads that line out
+  of band and turns it into a gap candidate.
 - `quest.py` — one quest from `wow_read.db`: the stub and its rewards from the
   client export, objectives, required items, reputation and the chain from the
   campaign merge. It also runs as a CLI (`--quest`, `--json`), so the same
@@ -105,20 +111,20 @@ menu, as a form with a label and an answer region.
   never lists it to a visitor and never falls back to another item's picture.
 - `dump.py` — a visitor's dump read as data: body cap, form part, character
   plan. It writes nothing and keeps nothing.
-- `comments.py` — the Moonbrook Archive: the fiction block below an item or
-  quest page, seeded on `(page_kind, page_id, comment_index)` with no clock and
-  no `random`. The roster is `data/comments/cast.json`, a hundred people built
-  once by `make_cast.py`; the templates are JSON beside it. A template declares
-  the page facts it needs, so a comment can cite a drop NPC or a zone but cannot
-  invent one, and `voice` narrows it to the commenter's class, level band and
-  faction so the line fits the person. A template that names a container also
-  declares it and the bindings the sentence is true for; `data/world.json` owns
-  the era's containers and what each one accepts, so a soulbound item is never
-  placed in a guild bank tab or on a bank alt. A member under the page's level
-  is not drawn rather than being promoted. The block is appended by the server between
-  the answer and the footer, never by `view.py`, and no tooltip, plan or `/ask`
-  document can read it. `reply` and `report` are labels, not links: the site
-  stores no visitor content.
+- `comments.py` — the Moonbrook Archive: the fiction block below an item,
+  quest, NPC, spell or set page, seeded on `(page_kind, page_id, comment_index)`
+  with no clock and no `random`. The roster is `data/comments/cast.json`, a
+  hundred people built once by `make_cast.py`; the templates are JSON beside it.
+  A template declares the page facts it needs, so a comment can cite a drop NPC
+  or a zone but cannot invent one, and `voice` narrows it to the commenter's
+  class, level band and faction so the line fits the person. A template that
+  names a container also declares it and the bindings the sentence is true for;
+  `data/world.json` owns the era's containers and what each one accepts, so a
+  soulbound item is never placed in a guild bank tab or on a bank alt. A member
+  under the page's level is not drawn rather than being promoted. The block is
+  appended by the server between the answer and the footer, never by `view.py`,
+  and no tooltip, plan or `/ask` document can read it. `reply` and `report` are
+  labels, not links: the site stores no visitor content.
 - `avatars.py` — the cast's cached 3D renders, read from
   `wow-sync/databases/comment-avatars/` (gitignored client-derived art, filled
   by `archive_avatars.py`). `comments.py` asks `has()` before pointing at
@@ -316,7 +322,8 @@ committed fixture, because the live databases are gitignored:
 python3 testing/site_gates.py                 # all cases, then the fingerprint
 python3 testing/site_gates.py --self-test     # every planted defect must fail
 python3 testing/site_gates.py --live          # additionally searches the live DB
-python3 testing/site_gates.py --write-golden  # deliberate golden change only
+python3 testing/site_gates.py --bless item-golden                       # print the diff, write it, stop
+python3 testing/site_gates.py --bless item-golden --confirm-diff item-golden.diff  # write it, if that diff is the one
 python3 wow-site/ask.py --self-test           # intent table vs manifest, then its canaries
 ```
 

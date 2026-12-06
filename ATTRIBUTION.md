@@ -53,6 +53,7 @@ beside a file that is now there fails the gate.
 | cascette-rs | https://github.com/wowemulation-dev/cascette-rs | the CASC layout read as a second implementation: 18-byte idx entries keyed by the truncated encoding key, the 30-byte local archive header, and BLTE framing — its format notes checked against ours | this row; no vendored copy, and nothing of its code ships | tools |
 | Scrollama | https://github.com/russellsamora/scrollama | sticky-step mechanics | footer of the patch timeline page | tools |
 | The Pudding | https://pudding.cool | the standard the scroll work is held to | footer of the patch timeline page | design |
+| Thottbot (archived captures) | https://web.archive.org/web/20070615023130/http://www.thottbot.com/i19019 | the 2006 page furniture the skin imitates, measured rather than remembered: five whole-page captures of item, search, spell and tooltip surfaces, with computed type, density and colour read from the rendered archive. Thottbot's (later ZAM's) pages, archived by the Internet Archive; kept as reference-only analysis artefacts under `lab/design/reference/captures/`, never served, never copied into `wow-site/static/` | `lab/design/reference/PROVENANCE.md` carries the six-field table and the containment note; `docs/design-system.md` §3.8 carries the measured delta | ledger |
 
 ## How a credit appears
 

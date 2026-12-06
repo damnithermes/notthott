@@ -1,0 +1,9 @@
+{
+  "source": "computed-style probes recorded when each page rendered (captures/probes/*.json), the archived stylesheets (captures/probes/*.css) for the visited colour, and an independent Pillow colour histogram over the PNGs",
+  "captures": 5,
+  "density": 1.6,
+  "link": 109.62,
+  "palette": 18.39,
+  "type": 4.4,
+  "visited": 45.84
+}

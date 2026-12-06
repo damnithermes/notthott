@@ -30,12 +30,13 @@ def _quality_class(quality):
 def _cell(cell):
     absent = cell.get("absent")
     if absent is not None:
-        # A builder's absence wrapper, looked up by its reason. The phrase is
-        # owned by `absence.REASONS`, never by this renderer, and the source
-        # rides in the title so a reviewer can see which index has no record.
+        # A builder's absence wrapper, looked up by the sentence its surface
+        # judged (or the fallback phrase for its reason). The words are owned by
+        # `absence.py`, never by this renderer, and the source rides in the title
+        # so a reviewer can see which index has no record.
         source = absence.source_of(absent)
         attrs = f' title="source: {_esc(source)}"' if source else ""
-        return (f'<span class="absent"{attrs}>{_esc(absence.phrase(absent["reason"]))}'
+        return (f'<span class="absent"{attrs}>{_esc(absence.sentence_of(absent))}'
                 "</span>")
     text = _esc(cell.get("text"))
     quality = cell.get("quality")
@@ -386,7 +387,7 @@ def _comments(block, out):
                 # instead of painting one.
                 out.append(
                     '<span class="comment__avatar comment__avatar--plain" '
-                    'title="class colour ' + _esc(absence.phrase("not_recorded"))
+                    'title="' + _esc(absence.CLASS_COLOUR_UNRECORDED)
                     + '"><b>' + f'{_esc(entry.get("initial"))}' + '</b></span>')
         out.append('<div class="comment__ident">')
         out.append(f'<span class="comment__author">{_esc(entry.get("name"))}</span>')
@@ -1011,14 +1012,38 @@ def _render_block(block):
     return "\n".join(out)
 
 
-def render(blocks, fragment=False, announce=False):
+def _answer_attrs(announce):
+    """The `data-reason`/`data-slot` pair an answer region states.
+
+    `announce` is the ask door's own outcome — the code and facet
+    `view.answer_reason` chose. The code is held to `absence.ASK_REASONS`, so an
+    outcome nobody registered raises here instead of shipping as an attribute
+    no tool can read. A non-mapping (the pre-code `True`) or an empty reason
+    draws the region with no attributes: the region is the door's, the code is
+    the door's outcome, and a page that did not come through the door states
+    neither.
+    """
+    if not isinstance(announce, dict):
+        return ""
+    reason = announce.get("reason")
+    if not reason:
+        return ""
+    attrs = ' data-reason="' + _esc(absence.ask_reason(reason)) + '"'
+    slot = announce.get("slot")
+    if slot:
+        attrs += ' data-slot="' + _esc(slot) + '"'
+    return attrs
+
+
+def render(blocks, fragment=False, announce: bool | dict | None = False):
     """Render blocks; a fragment is returned without the page shell.
 
     `announce` wraps the answer in a status region: `/ask` is a page a visitor
     typed a question into, so the answer it came back with is what a screen
     reader should hear next. The heading stays outside the region, because the
-    page is named by its heading and the region is the answer. A fragment is
-    never announced — it has no page to sit in.
+    page is named by its heading and the region is the answer. The mapping's
+    `reason`/`slot` ride on the region as `data-reason`/`data-slot`; a fragment
+    is never announced — it has no page to sit in.
     """
     if fragment:
         if announce:
@@ -1041,13 +1066,25 @@ def render(blocks, fragment=False, announce=False):
         rest = rest[:-1]
     body = "\n".join(_render_block(block) for block in rest)
     if announce:
-        body = ('<div class="answer" role="status" aria-live="polite" '
-                'aria-atomic="true">\n' + body + "\n</div>")
+        body = ('<div class="answer" role="status"' + _answer_attrs(announce)
+                + ' aria-live="polite" aria-atomic="true">\n' + body + "\n</div>")
     if aside:
         body += "\n" + aside
     title = _esc(page.get("title") or "Notthott")
+    # The box and the script that fills it are one feature. Every page whose
+    # shell draws the search form needs `/static/suggest.js`, or the input sits
+    # there offering nothing until the visitor submits it — which is what
+    # /item, /quest and /npc did: the script was attached to the search page's
+    # own block and to no other, so the dropdown worked on `/` and was dead
+    # everywhere a visitor actually landed from a search result.
+    wanted = list(page.get("scripts") or ())
+    if any(isinstance(block, dict) and block.get("kind") == "search"
+           for block in rest):
+        if "/static/suggest.js" not in wanted:
+            wanted.append("/static/suggest.js")
     scripts = "".join(f'<script src="{_esc(src)}" defer></script>\n'
-                      for src in page.get("scripts") or ())
+                      for src in wanted)
+
     # The shell. Load order is the skin's rule: the vendored release first, the
     # token layer second, the two sheets that still own the other 22 surfaces
     # last — a later sheet wins a tie, which is why a migrated surface reads the

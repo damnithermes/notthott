@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import contextvars
 import http.cookies
 import json
@@ -15,7 +16,9 @@ import re
 import sqlite3
 import subprocess
 import sys
+import time
 from contextlib import closing
+from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -37,6 +40,7 @@ import dump
 import icons
 import leveling
 import lua
+import miss
 import possession
 import quest
 import renders
@@ -311,7 +315,9 @@ def set_response(set_id, read_db, kb_db):
             _render("not-found", {"what": "item set", "id": set_id,
                                   "counts": counts, "built_at": built_at}),
         )
-    return _html(HTTPStatus.OK, _render("set-page", document))
+    return _html(HTTPStatus.OK,
+                 _render_page("set-page", document,
+                              comment_block=comments.for_set(document)))
 
 
 def spell_response(spell_id, read_db, kb_db):
@@ -344,7 +350,9 @@ def spell_response(spell_id, read_db, kb_db):
             _render("not-found", {"what": "spell", "id": spell_id,
                                   "counts": counts, "built_at": built_at}),
         )
-    return _html(HTTPStatus.OK, _render("spell-page", document))
+    return _html(HTTPStatus.OK,
+                 _render_page("spell-page", document,
+                              comment_block=comments.for_spell(document)))
 
 
 def npc_response(npc_id, read_db, kb_db):
@@ -362,12 +370,15 @@ def npc_response(npc_id, read_db, kb_db):
         counts = search.counts(read_conn)
         built_at = search.built_at(read_conn)
     if document is None:
+        miss.note("npc", npc_id, read_db, kb_db)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "NPC", "id": npc_id,
                                   "counts": counts, "built_at": built_at}),
         )
-    return _html(HTTPStatus.OK, _render("npc-page", document))
+    return _html(HTTPStatus.OK,
+                 _render_page("npc-page", document,
+                              comment_block=comments.for_npc(document)))
 
 
 # The answer region is a property of the request, not of a document: `/ask?q=what
@@ -376,12 +387,18 @@ def npc_response(npc_id, read_db, kb_db):
 # the page it hands back announces its answer and no route function has to know
 # it was reached through `/ask`. A context, not a module global, because the
 # server answers requests on threads.
-_ANNOUNCING = contextvars.ContextVar("notthott_announcing", default=False)
+#
+# The value is the door's own outcome — `{"reason": <closed-set code>,
+# "slot": <facet>}` from `view.answer_reason` — because the region is also where
+# the code rides. `None` means the request did not come through `/ask`, and no
+# region is drawn at all.
+_ANNOUNCING: contextvars.ContextVar = contextvars.ContextVar(
+    "notthott_announcing", default=None)
 
 
 @contextlib.contextmanager
-def _answering():
-    token = _ANNOUNCING.set(True)
+def _answering(reason=None, slot=""):
+    token = _ANNOUNCING.set({"reason": reason or "", "slot": slot or ""})
     try:
         yield
     finally:
@@ -432,8 +449,9 @@ def _render_page(schema_id, document, comment_block=None, fragment=False):
         blocks.append(comment_block)
         if tail is not None:
             blocks.append(tail)
+    announcing = _ANNOUNCING.get()
     return html_render.render(blocks, fragment=fragment,
-                              announce=_ANNOUNCING.get() and not fragment)
+                              announce=announcing if not fragment else None)
 
 
 def _missing(*paths):
@@ -775,6 +793,10 @@ def item_response(item_id, read_db, kb_db):
         counts = search.counts(read_conn)
         built_at = search.built_at(read_conn)
         if document is None:
+            # A named 404 is a classification and one log line; the site writes
+            # no file at request time, and `wow-learning/notice.py` reads the
+            # line out of band. See `miss.py` for the ladder.
+            miss.note("item", item_id, read_db, kb_db)
             return _html(
                 HTTPStatus.NOT_FOUND,
                 _render("not-found", {"what": "item", "id": item_id,
@@ -815,6 +837,7 @@ def character_response(slug, character_dir=None, claim=None):
     """
     document = character.load(slug, character_dir, claim)
     if document is None:
+        miss.note("character", slug, None, None)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "character", "id": slug,
@@ -1181,17 +1204,19 @@ def avatar_response(name):
                     {"Cache-Control": "public, max-age=300"})
 
 
-def quest_response(quest_id, read_db):
+def quest_response(quest_id, read_db, kb_db=None):
     """One quest from the read model. `quest.answer()` owns the join.
 
     The page needs no second database: objectives, rewards, requirements and
     the chain all live in `wow_read.db`, so the document carries one build and
-    one content date.
+    one content date. `kb_db` is used only by the miss ladder, which asks
+    whether the knowledge base already holds the row the read model cannot.
     """
     if _missing(read_db):
         return unavailable_response("read model")
     document = quest.answer(read_db, quest_id)
     if document is None:
+        miss.note("quest", quest_id, read_db, kb_db or read_db)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "quest", "id": quest_id,
@@ -1437,7 +1462,8 @@ def ask_response(query, read_db, kb_db, character_dir=None, auction=None):
     """
     result = ask.resume(_carried_turn(query), _first(query, "q"))
     target = ask_target(result)
-    with _answering():
+    reason, slot = view.answer_reason(result)
+    with _answering(reason, slot):
         if target is not None:
             path, pairs = target
             return _route(path, parse_qs(urlencode(pairs), keep_blank_values=True),
@@ -1776,7 +1802,7 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         if len(parts) == 2:
             quest_id = _parse_id(parts[1])
             if quest_id is not None:
-                return quest_response(quest_id, read_db)
+                return quest_response(quest_id, read_db, kb_db)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "page", "id": None,
@@ -1862,6 +1888,64 @@ def respond(path, query, read_db, kb_db, character_dir=None, *, method="GET",
         return unavailable_response("database")
 
 
+# --------------------------------------------------------------- access log
+# One JSON line per request, so a gate reads usage instead of parsing a journal.
+# The owner is the only visitor on :8080, which makes his usage the highest-signal
+# corpus the loop has: a route he reached, the status he got, and how long it took
+# are each something a rule can be written against. Fields are limited to what a
+# named gate consumes (docs/qa/TELEMETRY.md), and the served sha rides on every
+# line so a finding can say which build he was looking at.
+ACCESS_LOG = Path(os.environ.get("NOTTHOTT_ACCESS_LOG",
+                                 str(Path.home() / ".hermes" / "state" /
+                                     "notthott" / "access.jsonl")))
+ACCESS_LOG_BYTES = 5_000_000
+
+
+def served_sha(root=None):
+    """The commit this process was extracted from, or "" when it cannot be read."""
+    try:
+        base = Path(root or os.environ.get("NOTTHOTT_HOME") or ".")
+        return (base / ".served-commit").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def query_digest(route):
+    """The question asked, hashed: enough to group repeats, never the raw text."""
+    if "?" not in route:
+        return ""
+    return hashlib.sha256(route.split("?", 1)[1].encode("utf-8")).hexdigest()[:16]
+
+
+def access_line(method, route, status, seconds, size, served, address):
+    """The one shape. `served` is what ran, never what was asked for."""
+    return json.dumps({
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "method": method,
+        "route": route.split("?")[0],
+        "query": query_digest(route),
+        "status": int(status) if str(status).isdigit() else status,
+        "ms": round(seconds * 1000),
+        "bytes": size if isinstance(size, int) else 0,
+        "served": served,
+        "who": address,
+    }, sort_keys=True)
+
+
+def write_access(line, path=None, cap=ACCESS_LOG_BYTES):
+    """Append one line, rotating once past the cap. A log that cannot grow forever
+    is the only kind a gate can reason about."""
+    target = Path(path or ACCESS_LOG)
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.is_file() and target.stat().st_size > cap:
+            target.replace(target.with_suffix(".1.jsonl"))
+        with target.open("a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+    except OSError:
+        pass
+
+
 class NotthottServer(ThreadingHTTPServer):
     """A ThreadingHTTPServer that carries the two database paths."""
 
@@ -1914,6 +1998,27 @@ class Handler(BaseHTTPRequestHandler):
             return peer
         forwarded = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
         return forwarded or peer
+
+    def log_request(self, code="-", size="-"):
+        """One line per request for the gates; the journal keeps the prose.
+
+        Logging never breaks a request: every failure here is swallowed, because
+        a site that refuses to serve because it could not write a log line has
+        made the log more important than the answer.
+        """
+        # The prose line stays: the journal is what a human reads, and the
+        # learning gate reads the site's stderr to know when it is up.
+        try:
+            super().log_request(code, size)
+        except Exception:
+            pass
+        try:
+            started = getattr(self, "_started_at", None)
+            write_access(access_line(self.command or "GET", self.path or "/", code,
+                                     (time.time() - started) if started else 0.0,
+                                     size, served_sha(), self.visitor_address()))
+        except Exception:
+            pass
 
     def log_message(self, format, *args):
         if not self._config().quiet:

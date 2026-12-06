@@ -158,6 +158,29 @@ Scheduling it is the owner's call, not a gate's.
 in a temp directory with the auction module's own builder and deletes it, so a
 fresh clone needs neither the AH cache nor a running server.
 
+# What an open pull request still needs
+
+`testing/pr_triage.py` answers *is this PR still wanted?* for every open pull
+request and prints one line per item with a named verdict, its evidence and the
+one action a human should take. `docs/qa/PR-TRIAGE.md` owns the rules; this is
+the invocation and the shape of the answer.
+
+```bash
+python3 testing/pr_triage.py                  # the live board and the open PRs
+python3 testing/pr_triage.py --json
+python3 testing/pr_triage.py --close-superseded   # the only write it performs
+python3 testing/pr_triage.py --self-test      # every planted PR state, named
+python3 testing/pr_triage.py --replay testing/fixtures/pr-triage/cases.json
+python3 testing/pr_triage.py --check-bindings
+```
+
+Exit 0 means nothing to do and exit 1 means the list holds an actionable line;
+that is why the live run is a question you ask and never a CI step. The
+self-test, the replay and the bindings audit are hermetic — they build their
+repositories in a temp directory with fixed identities and dates — and those
+three are what CI runs. The tool never pushes, never resolves a conflict and
+never closes a PR a live card names; `--self-test` carries a canary for each.
+
 # The census
 
 `testing/census.py` is one implementation with two entry points, and it is the
@@ -174,25 +197,43 @@ python3 testing/census.py --self-test                # the lifecycle, faked
 python3 testing/census.py --live --file-issues --close-fixed --json
 ```
 
-A finding is `(check, subject)`, and its fingerprint is
-`sha256(check + "\x00" + subject)[:16]` — the subject is a route, an item id or
-a dependency name, never the message. Rewording a failure therefore does not
-open a second issue. The issue body carries the fingerprint, the check, the
-subject, the evidence and the run id as HTML comments and text; every
+A finding is `(check, subject)` — the gate's own check id and the instance it is
+about — plus the failure class the producer measured (a link's HTTP status, a
+refusal's kind). Instances are grouped into a class `(case, class)`: the case is
+the gate case that failed and the class is that measured kind, or the gate's own
+name when it measured nothing finer. One class is one issue, so twelve dead
+links under `links-resolve` are twelve lines in one issue, not twelve issues.
+
+The class key is `census:<case>:<class>`, built by `class_key()` and by nothing
+else, and it is the issue's identity *and* the card's idempotency key — a card
+can only carry a key the census computed for the class it is filing. The
+instance fingerprint is still `sha256(check + "\x00" + subject)[:16]`, kept for
+first/last sighting, never for filing: the subject is a route, an item id or a
+dependency name, never the message, so rewording a failure opens nothing. The
+issue body lists every instance with the value its gate measured, and carries
+the key, case, class, source and run id as HTML comments and text; every
 `/home/<user>/` path is rewritten to `<home>/` before it reaches GitHub, because
 the tracker is public and the census reads a private machine.
 
-Closing needs two consecutive healthy runs with the fingerprint absent from
-both. One silent run is a flap. A run whose site is unreachable is unhealthy: it
-files exactly one `live` finding, skips every live check and disables closing,
-so a census that cannot see never claims something was fixed. Issues are matched
-by fingerprint *and* source, so a fixture run cannot close the live site's
-issues.
+A second run over the same class files nothing and rewrites the open issue's
+body, so its instance list is this run's truth. An issue filed before keys is
+claimed by the class of the instance its fingerprint names, and rewritten under
+the key; one whose instance is gone keeps its own key and is retired by the same
+two-run close, so a migration leaves nothing open that the census cannot close.
+
+Closing needs two consecutive healthy runs with the class absent from both. One
+silent run is a flap. A run whose site is unreachable is unhealthy: it files
+exactly one `live` finding, skips every live check and disables closing, so a
+census that cannot see never claims something was fixed. Issues are matched by
+key *and* source, so a fixture run cannot close the live site's issues.
 
 Cards are capped at three per run-day (`card_cap` in `testing/census.toml`),
 counted in `~/.hermes/state/notthott-census.json` across runs, and keyed
-`census:<fingerprint>` so a retry cannot double-file. Over the cap the issue is
-still filed and gets a "card cap reached" comment — never dropped silently.
+`census:<case>:<class>` so a retry cannot double-file. Over the cap the issue is
+still filed and gets a "card cap reached" comment — never dropped silently. A
+card the board refuses is not dropped either: the refusal is printed in the
+report and written into the issue body, because the issue is the durable record
+once the card is gone (#79).
 
 Exit `0` clean or nothing new, `1` findings filed, `2` usage, `3` could not run.
 Cron delivers stdout on success and on failure, so `1` still delivers its
@@ -404,3 +445,73 @@ a card id erased from a row whose body names one, a pin that moved under the
 page, and a range row dropped from the recorded promotion, and requires each to
 be caught. It hashes every ref before and after, so "never tags, merges or
 pushes" is checked rather than claimed.
+
+
+# Skill use is a measurement
+
+`testing/process_watchdog.py` refuses promotion unless the skills in context
+were *used*. Three scopes read three different surfaces: a card body plus its
+comment thread at review time, the PR body and the event's base..head diff in
+CI, and one session transcript over the compaction window. The deterministic
+proof is executed, not trusted — `--self-test` must print an assertion count or
+a planted-defect line, `--replay` must pass against a fixture whose own `source`
+names the derivation, the script must declare `BINDINGS` and pass
+`--check-bindings`, and the header must name an origin and an age. The
+adversarial block's command and observed output go to `agy` with the rest of the
+card's ambiguous items, in one content-addressed call.
+
+`python3 testing/process_watchdog.py --self-test` plants every failure it names
+(a silent self-test, a dumped replay fixture, an invented verdict, an
+unreachable adjudicator, a session that loaded and never applied) and requires
+each to go red. **The adjudicator is a named single point of failure**: when
+`agy` cannot answer, the gate exits 3 and the PR is red. A stopped board is
+honest; a green board that skipped its checks is not. The proof formats, the
+anti-ritual table and the cache rules are in `docs/qa/process/SKILL-USE.md`;
+the call shape and remit are `docs/decisions/agy-as-adjudicator.md`.
+
+`testing/agy_verdict.py` is the adjudication module: one prompt per bundle, plan
+mode, 130 KB wall, cache keyed by `sha256(canonical request)`, and a refusal
+(`unavailable`) for every shape that is not a complete verdict.
+
+# The cascade, checked without a browser
+
+`testing/style_gate.py` reads the four authored sheets and the markup sources
+and resolves CSS specificity. It is the only check here that can see a
+visited-state colour: `a:visited` is `(0,1,1)` and `.suggest__row { color:
+var(--ink) }` is `(0,1,0)`, so the global rule won and an already-visited search
+suggestion rendered purple while every render audit and every screenshot — a
+browser reports the *unvisited* colour on purpose — said it was fine.
+
+```bash
+python3 testing/style_gate.py                 # the tree
+python3 testing/style_gate.py --self-test     # one planted defect per rule
+python3 testing/style_gate.py --probe suggest__row
+python3 testing/style_gate.py --json
+```
+
+Three rules. `colour-literals`: every colour literal is a value a `tokens.css`
+custom property declares; a sheet the design system records as owning its own
+inside (`tooltip.css`) is counted rather than listed, and any other literal must
+be in the gate's `LITERAL_EXEMPTIONS` table with its reason — an entry that
+stops occurring is a finding, so the table cannot become a licence.
+`visited-optout`: an anchor component that paints its own text must keep that
+colour in the visited state, by winning specificity or by restating it in a
+`:visited` rule. `visited-scope`: a `:visited` rule may restate a component's
+colour but never change it, and the base `a:visited` rule lives in `tokens.css`
+and `theme-2006.css` only.
+
+The component set is derived, not listed: anchor classes come from
+`wow-site/render/html.py` and `wow-site/static/suggest.js`, and a class is only
+checked once a sheet gives it a `color`. An anchor with no colour of its own is
+an ordinary link and may take the visited colour.
+
+`--self-test` copies the sheets into a throwaway tree and requires each planted
+defect to go red by name: the suggest opt-out reverted (which must fail naming
+`.suggest__row`), a purple `:visited` opt-in, an undeclared literal, the base
+rule moved into `style.css`, and a tree with no sheets exiting 2 with a named
+gap. Two runs are byte-identical, and `--probe` prints the resting and visited
+winner with their specificities and sheet lines — the before/after a reviewer
+asks for without opening a browser.
+
+`docs/qa/SIGNALS.md` places this check first among the seven signals a "looks
+wrong" report needs, and records why the browser-based ones cannot cover it.

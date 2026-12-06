@@ -1,0 +1,1110 @@
+{
+ "board": "notthott",
+ "captured_at": "2026-12-05T19:15:09-05:00",
+ "counts": {
+  "archived": 17,
+  "blocked": 7,
+  "done": 130,
+  "running": 7,
+  "scheduled": 1,
+  "triage": 37
+ },
+ "fingerprint": "7ca791c6e21be7faa7eeaf729eec69be7d9bd39a010466c26f774bfbff408054",
+ "redactions": 1,
+ "rows": [
+  {
+   "blocked_reason": "",
+   "id": "t_002bfa93",
+   "status": "done",
+   "title": "Plan a scheduled adversarial dogfood loop with real Forever player questions"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_008e1ec1",
+   "status": "done",
+   "title": "merge_pr.py: the docstring still says this repository cannot require checks"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_00c87766",
+   "status": "done",
+   "title": "census: live:stale-site \u2014 notthott-live/.served-commit"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_02c74770",
+   "status": "done",
+   "title": "research: calibrate agy as an adjudicator against known decisions"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_0ab81c74",
+   "status": "done",
+   "title": "site: the front page's own example question is dead on the beta, and its refusal leaks a repo path and doubled segments"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_0cf88b8d",
+   "status": "done",
+   "title": "Re-cut #88's renderer onto the #116 look record"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_0e9d99b0",
+   "status": "done",
+   "title": "site: \"no known source\" is a falsehood on 11,690 pages \u2014 say the index is empty, and gate it"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_11a08f0e",
+   "status": "done",
+   "title": "avatars: the bake shipped 200 undressed renders and nothing said so \u2014 refuse per member, name the missing texture, and gate the bake"
+  },
+  {
+   "blocked_reason": "Script, card-contract check, pipeline step, README row and CHANGELOG are merged (#170, #172) and main is green. The remaining item is the AGENTS.md rule: writes to that file hit the protected-agent-instruction approval guard, which timed ou",
+   "id": "t_144cc9fe",
+   "status": "done",
+   "title": "Merging must prove a green head: a merge script, because branch protection is not available on this plan"
+  },
+  {
+   "blocked_reason": "Everything is committed and green at 5a812f6, except the one AGENTS.md line: the protected-file guard refused the write (approval prompt timed out) and forbids retrying. Owner must apply the four-line quote under \"Questions are capabilities",
+   "id": "t_14dce64d",
+   "status": "done",
+   "title": "Read-model honesty: a status script that resolves db_paths, and a gate that kills the 0-byte stub databases"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_18830e9e",
+   "status": "done",
+   "title": "deploy: the live beta serves whatever branch a worker last checked out \u2014 split the deploy checkout from the workspace"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_19c26532",
+   "status": "done",
+   "title": "vendor_gate is red on a gitignored build artefact: take the file list from git, and skip ignored files by name"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_1a2c6248",
+   "status": "done",
+   "title": "addon: NPC spawn pins through the client's own map API"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_25516336",
+   "status": "done",
+   "title": "site: PR #41 carries a second absence vocabulary \u2014 merge it into `wow-site/absence.py` on main and land it"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_26837b49",
+   "status": "done",
+   "title": "docs: the repo split \u2014 public working repo, private archive, merge rule GitHub enforces"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_2947d127",
+   "status": "done",
+   "title": "site: draw item drop table only when row count earns it"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_2d851283",
+   "status": "done",
+   "title": "Decide PR #88 against #116: close the duplicate cast producer or name what survives"
+  },
+  {
+   "blocked_reason": "Rename landed on `site/rename-wow-site` (PR #9, draft, Closes #8) as two commits: `fb02349` pure move (44 renames at R100) and `c396b8b` every path/gate/doc. PR #9 cannot merge because `pipeline` is red on exactly one line \u2014 `wow-site/AGENT",
+   "id": "t_2ea7173f",
+   "status": "done",
+   "title": "site: rename wow-chat to wow-site \u2014 the folder is the site, not the chat phase"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_30605a47",
+   "status": "done",
+   "title": "census: one implementation, two entry points \u2014 hourly no-agent live checks that file deduped issues and cap at 3 cards/day"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_30a4b206",
+   "status": "done",
+   "title": "landing: eight PRs, seven DIRTY, a finished worker burned 100 iterations on rebases \u2014 fragments plus a serialised lander"
+  },
+  {
+   "blocked_reason": "The pinned client copy holds no item texture components for this cast: 43,432 of 43,433 pages answer \"EKey key not found\", 0 of 129 pages for 13 sampled commenters are present, and ~5% of item textures exist at all (helm models 14/14 but he",
+   "id": "t_32824aa2",
+   "status": "done",
+   "title": "avatars: 100 commenters render bare-chested \u2014 armour never reaches the render, and helm/shoulder aren't in the plan"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_3334fefe",
+   "status": "done",
+   "title": "Spells: /spell/{id} draws what it does, its ranks and what grants it"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_3631d867",
+   "status": "done",
+   "title": "ci: wire wow-timeline's ledger test into the pipeline and the gate table"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_3637b112",
+   "status": "done",
+   "title": "roadmap snapshot: generator, committed roadmap.json, and the gate that refuses it"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_36480c97",
+   "status": "done",
+   "title": "Spec the ship bar, the 2006-on-Bootstrap design system, and the 1.0 surface set"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_36a46539",
+   "status": "done",
+   "title": "ship v0.9 \u2014 the changelog cut, the tag, the release page, and a URL that survives a reboot"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_3907d086",
+   "status": "done",
+   "title": "ci: every PR runs the pipeline twice and the comment claims it doesn't \u2014 limit push to main, fix the comment"
+  },
+  {
+   "blocked_reason": "Owner decision on the map frame asset: the tree holds no redistributable map image. Spawn coordinates are no longer the blocker \u2014 the pinned Forever dump carries them (79,422 rows, 72.4% of npcs).",
+   "id": "t_3adddec7",
+   "status": "done",
+   "title": "NPC maps: spawns come from the pinned dump; the open decision is the map frame"
+  },
+  {
+   "blocked_reason": "Review verdict: the artifact passes, one owner action is left. PLAN.md (PR #121, head b42a1f2, MERGEABLE, one file/189 lines) is accurate \u2014 I verified every status claim against the tree (predicates and ledger.py:79/429-541, gap:stale + CAP",
+   "id": "t_4073cb08",
+   "status": "done",
+   "title": "wow-learning: write PLAN.md \u2014 the self-improvement loop, its intent and its real status"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_48a7d7d0",
+   "status": "done",
+   "title": "docs: \u00a75 and the precedence policy still say the spawn table is not in this tree"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_48eb19ae",
+   "status": "done",
+   "title": "Emit closed-set data-reason codes on every /ask outcome"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_49648f9f",
+   "status": "done",
+   "title": "comments: a soulbound item cannot be in a guild bank \u2014 the generated comment claims Thunderfury is"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_4a22fadd",
+   "status": "done",
+   "title": "ask_eval's dependency canary is red on main, and no gate list runs it"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_4b698d6d",
+   "status": "done",
+   "title": "card_contract: give append-only ledgers a carve-out, so two live cards can both write CHANGELOG.md"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_4cee17b9",
+   "status": "done",
+   "title": "Spec the torture-test findings ledger: home, schema, states, verification loop"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_4f1ba72e",
+   "status": "done",
+   "title": "roadmap page: /roadmap \u2014 schema, route, nav, design-system row, matrix row"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_506a0d97",
+   "status": "done",
+   "title": "Rebase PR #98 (404 miss ladder) onto main and prove it with local gates"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_52273ce1",
+   "status": "done",
+   "title": "roadmap: a derived roadmap doc and a /roadmap page, not a second list"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_551cd9d1",
+   "status": "done",
+   "title": "census: link:links-resolve: /credits"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_57b8af23",
+   "status": "done",
+   "title": "wow-learning: add the 404 producer that emits promote.py candidates"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_57fe7cbc",
+   "status": "done",
+   "title": "data rot: the AH refresh script points at a deleted tree \u2014 repair it, refresh every dependency, and carry it in v0.9"
+  },
+  {
+   "blocked_reason": "Stopped at step 2. Step 1 (mirror checkpoint at /home/ian/backups/notthott-mirror-20261205-0102.git, fsck clean, holds the 24 client-table and 7 Forever blobs) and step 3 (single-commit clean snapshot 612ed6d from 5386c03, 579 files, 0 hits",
+   "id": "t_5a542680",
+   "status": "done",
+   "title": "Publish: a new public repo from a clean snapshot, the old one becomes the private archive"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_5d4bcac3",
+   "status": "done",
+   "title": "The hotfix sweep is documented as hourly but nothing runs it: give it a timer and make the first run real"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_5da631b9",
+   "status": "done",
+   "title": "site: the method pages \u2014 /how and the known gaps"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_5e9630f6",
+   "status": "done",
+   "title": "Autonomy loop, iteration 2: run the enrolled permit from the hourly tick"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_617b15a6",
+   "status": "done",
+   "title": "NPC page: read the quest-only drop overlay so an item page's dropper doesn't render empty"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_64e21e58",
+   "status": "done",
+   "title": "ci: run testing/issue_links.py in the pipeline, and give it a gate-table row"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_65c0b05a",
+   "status": "done",
+   "title": "Re-cut #119 #125 #126 #127 off main \u2014 each is CHANGELOG-conflicting and nothing else"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_706cbb4d",
+   "status": "done",
+   "title": "Precedence: the spell and set pages render fields the matrix and the scanner never cover"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_71883692",
+   "status": "done",
+   "title": "Triage the fourteen open PRs below #123: superseded, re-cut, or the only copy of real work"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_71932af0",
+   "status": "done",
+   "title": "Public tree: the client tables and the Forever dumps leave git, and the gates run on fixtures"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_7243fe9c",
+   "status": "done",
+   "title": "gate: every published number recomputes from the pinned build, and an unattributed number fails"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_72722e77",
+   "status": "done",
+   "title": "data: make cast.json, character_looks.json and the comment templates prove their own bytes"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_72c720d9",
+   "status": "done",
+   "title": "Richer search: one query across items, quests, NPCs, spells and sets"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_72dec335",
+   "status": "done",
+   "title": "avatars: the bake dies on the first member it can draw \u2014 the removal loop indexes a report line that does not exist yet"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_750c74cc",
+   "status": "done",
+   "title": "site: /gaps must carry the stale-dependency line (gate: refusal_census)"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_771213be",
+   "status": "done",
+   "title": "item page: repair cost, same-model items, patch line \u2014 and stop faking a one-row drop table"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_785beff5",
+   "status": "done",
+   "title": "qa: a reading pass over the live beta \u2014 the four bugs a visitor found that CI called green"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_787d422d",
+   "status": "done",
+   "title": "Build process watchdog proving skills were used, not just loaded"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_79814d39",
+   "status": "done",
+   "title": "Mine agent-wow for the agent action surface and for game mechanics that transfer to Forever"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_7ac6fd2f",
+   "status": "done",
+   "title": "Delete the six provably redundant branches and prune the worktrees they held"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_7b7f61c2",
+   "status": "done",
+   "title": "Integrate the verified PR queue onto main, in order, and stop on the first thing that needs a human"
+  },
+  {
+   "blocked_reason": "Three decisions before the remaining cycles can be honest: (a) accept a route that stops answering (503) as the route class, or authorise a unit reload to plant a true 404; (b) whether the census should card through the kanban tools, since ",
+   "id": "t_7dfa15bc",
+   "status": "done",
+   "title": "autonomy proof: run the c-stale-site cycle and close the ceiling on evidence"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_7e03987b",
+   "status": "done",
+   "title": "site: /timeline overflows 390px \u2014 the server-log note's sha256 does not break"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_7e902e0e",
+   "status": "done",
+   "title": "Run it locally: one command to serve, one page that shows every surface"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_7f54e645",
+   "status": "done",
+   "title": "issues: a gate that catches fixed-but-unmarked and unlinked merges, and the rule that says so once"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_800117f8",
+   "status": "done",
+   "title": "Audit: every visitor-facing surface has a script, a recipe and a gate \u2014 or is declared hand-written"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_812057ea",
+   "status": "done",
+   "title": "promote: the pin exists in the doc and not in the deploy \u2014 build the command, honour it, and pin the beta to v0.9.1"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_866c098e",
+   "status": "done",
+   "title": "testing: a gate that proves no model and no outbound network at request time"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_873b5aca",
+   "status": "done",
+   "title": "verify: the board-watchdog research \u2014 eight claims, falsified or confirmed with commands"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_8823139a",
+   "status": "done",
+   "title": "wow-auction: \"0 recipes\", \"learn needed\", \"0%\" are absences wearing numbers \u2014 give the document nulls with reasons"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_8b3d569c",
+   "status": "done",
+   "title": "addon: write the fork's scope \u2014 capture plus small conveniences, own the internals"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_8cef074a",
+   "status": "done",
+   "title": "timeline: automatic patch notes \u2014 a player-facing summary per build"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_90eff478",
+   "status": "done",
+   "title": "Build the autonomy validation loop: restage until a scheduled cycle self-closes"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_910fa943",
+   "status": "done",
+   "title": "Item sets: /set/{id} draws the pieces and what wearing 2/4/6 unlocks"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_916b9ccc",
+   "status": "done",
+   "title": "ask_eval self-test: the 'ask.py imports slots' canary no longer bites"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_92e6adbe",
+   "status": "done",
+   "title": "v0.9 \u2014 the beta with receipts: acceptance and the queue"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_93a0b7d6",
+   "status": "done",
+   "title": "testing: import_stress sandboxes in one fixed host path, so two runner jobs clobber each other"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_945caa7d",
+   "status": "done",
+   "title": "gate: a refusing route must be visible \u2014 /professions has been stale_snapshot for 21h while /roadmap calls it shipped"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_95d5d363",
+   "status": "done",
+   "title": "gate: PR #33 adds a second `testing/link_gate.py` \u2014 port its behaviour onto main's incumbent gate and land it"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_9d0062f4",
+   "status": "done",
+   "title": "decide: two WoW Tokens print the item class where the subclass is missing \u2014 absence, labelled class, or leave"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_9d21313d",
+   "status": "done",
+   "title": "site: every item page says the client's item table \"could not be read\" and prints an absolute host path to the visitor"
+  },
+  {
+   "blocked_reason": "Only the root AGENTS.md edit is missing: writing it needs the interactive approval a dispatched worker cannot answer. Everything else is committed at 2fef312 and every gate is green. Unblock = answer the approval prompt and run `git apply /",
+   "id": "t_9dbbef85",
+   "status": "done",
+   "title": "Make the source ladder explicit: client build first, server data second, KB third \u2014 with a field matrix and a gate"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_a1f970aa",
+   "status": "done",
+   "title": "Vendor Bootstrap 5.3.3 pinned, add tokens.css, and build the missing shell: nav landmark + native dialog"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_a24dd080",
+   "status": "done",
+   "title": "site: an unrecorded quality paints as \"common\" \u2014 absence must have no tier, and gate it"
+  },
+  {
+   "blocked_reason": "Stopped mid-flight: agy's review found the identity scheme was wrong in six places (probe keyed by question hash, one key per probe, verified earned by absence). Re-scoping before the worker builds the flawed version.",
+   "id": "t_a4eb9cd3",
+   "status": "done",
+   "title": "torture: give findings stable defect/probe keys so repeats are sightings"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_a555de4e",
+   "status": "done",
+   "title": "audit: every place a missing value becomes a plausible one \u2014 inventory, classify, and pick the five gates worth building"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_aaa1f984",
+   "status": "done",
+   "title": "avatars: fetch the item-texture pages this install never downloaded \u2014 the mapping is right, the bytes are absent"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_adcf334f",
+   "status": "done",
+   "title": "gate: one build id across meta, tables, icons and pages \u2014 a mixed build must fail, and \"unverified\" must not read as green"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_af7a97c5",
+   "status": "done",
+   "title": "landing: migrate the eight DIRTY PRs off CHANGELOG.md and land them"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_b24bd066",
+   "status": "done",
+   "title": "site: /professions states the snapshot age and denies it three times on the same page"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_b56aec81",
+   "status": "done",
+   "title": "Quest objectives with their sources: one join that answers \"where do I get this, and who do I hand it to\""
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_bbb63254",
+   "status": "done",
+   "title": "roadmap docs: docs/roadmap.md \u2014 five themes, outcomes, order, Not doing"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_bcbc8fbd",
+   "status": "done",
+   "title": "Why does item_sources have 28,651 drops and no row for Glittering Dust (20028)? Audit the quest-objective coverage"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_bf1905ef",
+   "status": "done",
+   "title": "v0.9 \u2014 a working beta of v1, proven locally before it faces a visitor"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_bfd369dc",
+   "status": "done",
+   "title": "Update two stale testing gate comments on required checks"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_c25d54d4",
+   "status": "done",
+   "title": "site: fact cells that render blank or \"0 - 1 Damage\" \u2014 name the absence, keep optional blanks blank"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_c5167052",
+   "status": "done",
+   "title": "wow-timeline: the frozen timeline page is stale by one header line \u2014 regenerate it and prove nothing else drifted"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_c723d3b0",
+   "status": "done",
+   "title": "research: do we need beta and dev branches, or a pinned sha plus a generated \"what's fixed\" list?"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_cc7a2d8a",
+   "status": "done",
+   "title": "ci: run the pipeline on the self-hosted runner that is already online, and say what that does and does not buy"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_cd3b0093",
+   "status": "done",
+   "title": "Vendor-or-build inventory across all nine modules, against an empty vendor manifest"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_d23e9198",
+   "status": "done",
+   "title": "site: a quest's Zone column shows its category word \u2014 \"Legendary\" \u2014 while the row's real place is dropped"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_d297bc22",
+   "status": "done",
+   "title": "site: six renderers print a missing value as data \u2014 \"None\", \"sha256 None\", \"0 bytes\", \"Not sharable\""
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_d512ddfe",
+   "status": "done",
+   "title": "Wire the precedence gate into CI"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_d68e88d9",
+   "status": "done",
+   "title": "Merge the repair table and the issue-links wiring \u2014 the two PRs the triage called ready, nothing else"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_d776d2cf",
+   "status": "done",
+   "title": "gate: one registry owns every absence phrase \u2014 eleven phrasings is why each bug had to be found by hand"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_d786b382",
+   "status": "done",
+   "title": "Sweep 135 stale worktrees: merge, prune, and curb accumulation"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_d8df4087",
+   "status": "done",
+   "title": "site: /gaps says no surface reads the talent trees \u2014 /talents serves them and the matrix says shipped"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_d9e0e278",
+   "status": "done",
+   "title": "Add /suggest autocomplete to the /search box"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_db1cc728",
+   "status": "done",
+   "title": "Resolve two done cards whose work sits on open PRs #98 and #105"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_db53fdd2",
+   "status": "done",
+   "title": "site: /vendor-watch is dead on the host while /roadmap calls it shipped"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_df53d378",
+   "status": "done",
+   "title": "site: an item's description is never drawn \u2014 232454's redemption text is dropped"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_e2eed76a",
+   "status": "done",
+   "title": "lander: update BEHIND PRs and retry instead of refusing"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_e2f2eb63",
+   "status": "done",
+   "title": "Fix the six small-text AA contrast failures the design system found in the shipped CSS"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_e3d5162b",
+   "status": "done",
+   "title": "site: the provenance layer \u2014 source chips, availability badge, receipt line"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_e446760f",
+   "status": "done",
+   "title": "Hand-merge PR #105's repair table into the watcher-owned wow_kb_refresh.py"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_e4c5d883",
+   "status": "done",
+   "title": "Item page: print unverified instead of claiming an item has no source"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_e61fcbbe",
+   "status": "done",
+   "title": "Fill the quest-only drop gap from the pinned polestar asset (1,035 items, 3,179 rows)"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_e687eab6",
+   "status": "done",
+   "title": "Close the loop: enrol deterministic fix classes for auto-fix and auto-merge"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_e9d8920e",
+   "status": "done",
+   "title": "avatars: the cast framed at five cameras \u2014 anchor the portrait on the head shell, not the model silhouette"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_eb4e1b44",
+   "status": "done",
+   "title": "Build loop watchdog with canary to distinguish healthy silence from blindness"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_ecefd484",
+   "status": "done",
+   "title": "CAPABILITIES says every capability is one menu link on /ask; slotted intents render no href"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_ee843fd9",
+   "status": "done",
+   "title": "site: an unknown client token renders as \"punk;\" \u2014 sweep every map against the build, exempt only what is proved"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_efd2d237",
+   "status": "done",
+   "title": "Make third-party code visible: pin the two clone revisions, record the addon fork, and align the registry's scope with its gate"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_f5a0901c",
+   "status": "done",
+   "title": "site: /professions states the snapshot's age and denies it three times on the same page"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_f81b5b32",
+   "status": "done",
+   "title": "about: the portrait's real age, and the schedule/ directory AGENTS.md names but the tree lacks"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_f964acc7",
+   "status": "done",
+   "title": "Survey vendorable WoW model renderers against the pipeline we actually have (composed pages, our geosets)"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_fa2605c5",
+   "status": "done",
+   "title": "site: the voice pass \u2014 refusals, upload privacy, addon anti-ban, thin-book note"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_fca78319",
+   "status": "done",
+   "title": "quality colours: legendary is painted epic purple \u2014 the token is an alias and the tooltip merges both classes"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_ff0f5317",
+   "status": "done",
+   "title": "Client tables: one local cache per build, so a cold item page is not 500 ms"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_12ad55a2",
+   "status": "blocked",
+   "title": "gate: internal links and advertised routes must resolve \u2014 /credits, ten /timeline rows and \"shipped /professions\" all fail today"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_3141a5c8",
+   "status": "blocked",
+   "title": "Render NULL-name item rows instead of 404, and stop linking absent ids"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_3ea0a491",
+   "status": "blocked",
+   "title": "site: /spell/133 prints the client's own markup \u2014 $s1, $o2, $d \u2014 as spell prose"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_595f8205",
+   "status": "blocked",
+   "title": "site: a malformed document reports \"read model unavailable\" \u2014 name the document, and separate shape from host"
+  },
+  {
+   "blocked_reason": "initial_status",
+   "id": "t_bf7fd299",
+   "status": "blocked",
+   "title": "vendor-watch: restore the HUD skill scripts so /vendor-watch answers again"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_c51aa34e",
+   "status": "blocked",
+   "title": "comments: the Thunderfury page reads like a writer, not a player \u2014 vendor mod-ollama-chat's voice layer and gate the vernacular"
+  },
+  {
+   "blocked_reason": "Owner constraint: the /about page keeps a block only the owner writes, forever. Workers must not touch wow-site/content/about/ian.toml; drafts go to about/draft.toml. Re-scoping before a worker writes his prose.",
+   "id": "t_ec5a385a",
+   "status": "blocked",
+   "title": "about: the owner writes the /about words before v1"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_0b3cda9b",
+   "status": "running",
+   "title": "testing: census files one issue per class, carries refusal reason, computes keys"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_233c5cd6",
+   "status": "running",
+   "title": "Replace four generic absence phrases with six judged per-surface sentences"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_43231efe",
+   "status": "running",
+   "title": "testing: torture ledger schema 3 \u2014 cadence, per-family yields, append-only proof, verifying-run gate"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_4c9cbe41",
+   "status": "running",
+   "title": "Add weekly worktree-sweep backstop cron and document the missing teardown"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_95b94f43",
+   "status": "running",
+   "title": "Add agy whole-project review, measured by precision not vibes"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_997d26e2",
+   "status": "running",
+   "title": "signals: add static cascade audit for :visited leaks + fix purple suggest rows"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_fcfe07a9",
+   "status": "running",
+   "title": "Measure drain, then draft permits gated by measured fill budget"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_7f2b8758",
+   "status": "scheduled",
+   "title": "Mine CMaNGOS 1.12 for the mechanics Forever's era enforced, and say which the site could state"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_02a18a3d",
+   "status": "triage",
+   "title": "client index: make all 1,161 tables searchable, and map every intent to the columns that answer it"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_0396ed2d",
+   "status": "triage",
+   "title": "site: our own map renderer \u2014 zone pages, pins, and the stitched world map"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_0ec1b81d",
+   "status": "triage",
+   "title": "site: the item page's source line prints the quest's QuestSort word under Zone (#106)"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_17e3c92d",
+   "status": "triage",
+   "title": "site: price index \u2014 volume and spread, not just a median"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_18980593",
+   "status": "triage",
+   "title": "Docs: README's gate index and CONTRIBUTING's table still say vendor_gate walks vendor/ only"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_1e0db095",
+   "status": "triage",
+   "title": "Extract Forever server drops and vendor stock, then diff before any flip"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_2c12fbc6",
+   "status": "triage",
+   "title": "autonomy: have agy try to refute the self-healing claim, and name what would falsify it"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_2efd0ddf",
+   "status": "triage",
+   "title": "site: no known source \u2014 the dead-end list"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_2f3e74e9",
+   "status": "triage",
+   "title": "site: zone pages \u2014 what is here at my level"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_32c2fa07",
+   "status": "triage",
+   "title": "site: gear-up finder \u2014 better items you can actually reach"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_462bb284",
+   "status": "triage",
+   "title": "site: profession leveling \u2014 the cheapest path at today's prices"
+  },
+  {
+   "blocked_reason": "PR #175 is green on addon_release (68 entries, 0.26.0), its self-test/build, vendor_gate, portability, docs_gate and card_contract, plus a 101-check offline Lua harness. The only unmet acceptance item is the three real-client screenshots: t",
+   "id": "t_4bbeb3c0",
+   "status": "triage",
+   "title": "addon: glow up the panel, options and minimap in native chrome"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_6a02bef8",
+   "status": "triage",
+   "title": "site: corrections log \u2014 what was wrong, for how long, and what changed"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_7097707a",
+   "status": "triage",
+   "title": "site: instance pages \u2014 entrance, loot, and the quests inside"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_8cc64656",
+   "status": "triage",
+   "title": "models: the tier map is mispriced \u2014 fix coder and fast, add cache, reviewer, batch"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_8ea7f522",
+   "status": "triage",
+   "title": "Flight-point preview: pick two flight points, draw the line, show the time"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_91222e2b",
+   "status": "triage",
+   "title": "item page: repair cost, same-model items, and the patch line \u2014 three computable facts"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_9d1bf459",
+   "status": "triage",
+   "title": "site: comments beyond quests \u2014 items, NPCs, spells"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_a09d1d57",
+   "status": "triage",
+   "title": "dogfooding: make the owner's field notes an input the loop can close \u2014 the trinity's third leg"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_b5c01f18",
+   "status": "triage",
+   "title": "Prune the stale t_47d68fe7 worktree holding chat/miss-classify at b025ed5"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_bd5a7679",
+   "status": "triage",
+   "title": "site: vendor-vs-AH margin, and what an item disenchants to"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_c0fd428f",
+   "status": "triage",
+   "title": "site: a dump becomes a quest plan \u2014 open quests, chain order, turn-ins"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_c59941e3",
+   "status": "triage",
+   "title": "capability register: turn the 35-name exclusion regex into stated claims, then hold all of them strict"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_ca217fdc",
+   "status": "triage",
+   "title": "design: mockup the era/modern seam \u2014 2006 bones, 2026 manners, on Bootstrap 5.3.3"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_cdee3810",
+   "status": "triage",
+   "title": "site: respawn timers \u2014 how long a camp actually takes"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_ceaf6678",
+   "status": "triage",
+   "title": "issues: fold the census instances into their class card, and close the two that are already green"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_d143b172",
+   "status": "triage",
+   "title": "eval: tinsel-alpha against the current main on one real card"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_d719d13e",
+   "status": "triage",
+   "title": "site: /pulse \u2014 the loop's own record, one honest grid instead of a dashboard"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_e34409b7",
+   "status": "triage",
+   "title": "workers: client tables are untracked, so data cards burn their budget and give up with nothing"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_e836798a",
+   "status": "triage",
+   "title": "site: spawn maps \u2014 farming spots from the 79k spawn rows"
+  },
+  {
+   "blocked_reason": "Module implemented and committed at 60351ab with every gate green (build --check, module contract test, capability, design, question, portability, docs, chat). Two owner-only items remain: paste the `wow-talents` row into root `AGENTS.md` (",
+   "id": "t_f0b566be",
+   "status": "triage",
+   "title": "wow-talents: stand up the module \u2014 client trees, scored verdicts, tiered evidence"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_f1a5037e",
+   "status": "triage",
+   "title": "autonomy: five Class B fix classes stay on cards until their objection is answered"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_f22c3981",
+   "status": "triage",
+   "title": "determinism: the skill is loaded, not enforced \u2014 make the contract a gate agy adjudicates"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_f7b1cc55",
+   "status": "triage",
+   "title": "models: is there a better main at or below today's price? the field and the test"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_f993e470",
+   "status": "triage",
+   "title": "site: attunement and key tracker \u2014 per character, per chain"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_fe3bf398",
+   "status": "triage",
+   "title": "site: page history \u2014 what changed, from which source, with a diff"
+  },
+  {
+   "blocked_reason": "",
+   "id": "t_fefa5cd0",
+   "status": "triage",
+   "title": "agent: a way to see the game \u2014 screenshot relay and a ui probe block"
+  }
+ ],
+ "schema": "review-board-export/1",
+ "source": "kanban.db"
+}

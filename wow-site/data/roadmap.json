@@ -1,10 +1,10 @@
 {
   "board": {
     "board": "notthott",
-    "fingerprint": "9620fb82bffab8739d8dd60e04f0446c446bd1b49324d1f79462663c961339fc"
+    "fingerprint": "d3cf33a9b616050f86fac5d71f116d13db6717065209af956945563aa628822b"
   },
-  "doc_sha256": "1a653edb69347098fbaa6edf130703845e97706934e6cbde6ceaa15861976eef",
-  "generated_at": "2026-12-05T13:08:50-05:00",
+  "doc_sha256": "83945dd122e90fc68b109abf338a20116f17d30f68c511f13d8161be99897f56",
+  "generated_at": "2026-12-05T22:35:34-05:00",
   "items": [
     {
       "capability": "what changed between two client builds, and when",
@@ -63,6 +63,13 @@
       "theme": "know-where-you-are"
     },
     {
+      "capability": "where this NPC stands, on the map",
+      "card": "t_0396ed2d",
+      "route": null,
+      "state": "considering",
+      "theme": "know-where-you-are"
+    },
+    {
       "capability": "quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
       "card": null,
       "route": "/quest/{id}",
@@ -74,6 +81,13 @@
       "card": null,
       "route": "—",
       "state": "shipped",
+      "theme": "know-where-you-are"
+    },
+    {
+      "capability": "a drop heatmap — where things drop, by zone, drawn on our own map",
+      "card": "t_9672a1db",
+      "route": null,
+      "state": "considering",
       "theme": "know-where-you-are"
     },
     {
@@ -170,10 +184,16 @@
     },
     {
       "capability": "repair cost on an item (what a vendor charges to repair it)",
-      "card": "t_771213be",
-      "note": "waiting on data or a decision",
+      "card": "t_91222e2b",
       "route": null,
-      "state": "next",
+      "state": "considering",
+      "theme": "know-what-it-is-worth"
+    },
+    {
+      "capability": "price and supply on an item — what it has sold for and how much is listed, over the window actually captured and no further",
+      "card": "t_17e3c92d",
+      "route": null,
+      "state": "considering",
       "theme": "know-what-it-is-worth"
     },
     {
@@ -217,8 +237,15 @@
       "route": "/thanks",
       "state": "shipped",
       "theme": "know-what-is-true"
+    },
+    {
+      "capability": "a stats dashboard over the read model — quality mix, item distribution, class and profession coverage, each number linked to the page that proves it",
+      "card": "t_a323f301",
+      "route": null,
+      "state": "considering",
+      "theme": "know-what-is-true"
     }
   ],
   "schema": "notthott-roadmap/1",
-  "source_sha": "2f5851f7ddfea2fcffa20dc75ff8e5a8a4961280"
+  "source_sha": "94ef4a33a28d0519ac0677f90baf92749ff644a0"
 }

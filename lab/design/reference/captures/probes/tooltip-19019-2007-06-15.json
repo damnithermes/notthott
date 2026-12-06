@@ -1,0 +1,228 @@
+{
+  "body": {
+    "background_color": "rgb(255, 255, 255)",
+    "border_color": "rgb(0, 0, 0)",
+    "border_style": [
+      "none",
+      "none",
+      "none",
+      "none"
+    ],
+    "border_width": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "color": "rgb(0, 0, 0)",
+    "font_family": "Arial, Garamond, Helvetica",
+    "font_size": 16,
+    "font_weight": "400",
+    "line_height": "normal",
+    "padding": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "text_decoration": "none"
+  },
+  "captured_selector": "table.ttb",
+  "element_rect": {
+    "h": 540,
+    "w": 300,
+    "x": 477.5,
+    "y": 200
+  },
+  "h1": null,
+  "h2": null,
+  "images": {
+    "broken": 52,
+    "total": 61
+  },
+  "link": {
+    "background_color": "rgba(0, 0, 0, 0)",
+    "border_color": "rgb(0, 0, 255)",
+    "border_style": [
+      "none",
+      "none",
+      "none",
+      "none"
+    ],
+    "border_width": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "color": "rgb(0, 0, 255)",
+    "font_family": "Arial, Garamond, Helvetica",
+    "font_size": 10,
+    "font_weight": "400",
+    "line_height": "normal",
+    "padding": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "text_decoration": "underline"
+  },
+  "link_href": "/test/i19019",
+  "main_table": {
+    "border": {
+      "background_color": "rgba(0, 0, 0, 0)",
+      "border_color": "rgb(0, 0, 0)",
+      "border_style": [
+        "none",
+        "none",
+        "none",
+        "none"
+      ],
+      "border_width": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "color": "rgb(0, 0, 0)",
+      "font_family": "Arial, Garamond, Helvetica",
+      "font_size": 16,
+      "font_weight": "400",
+      "line_height": "normal",
+      "padding": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "text_decoration": "none"
+    },
+    "cls": "foundation",
+    "row_height_median": 34,
+    "row_heights": [
+      34,
+      28695,
+      16,
+      1669,
+      21,
+      542,
+      64,
+      40,
+      21,
+      21,
+      21,
+      21
+    ],
+    "rows": 30,
+    "tag": "TABLE"
+  },
+  "replay_url": "https://web.archive.org/web/20070615023130if_/http://www.thottbot.com/i19019",
+  "small": {
+    "background_color": "rgba(0, 0, 0, 0)",
+    "border_color": "rgb(0, 0, 0)",
+    "border_style": [
+      "none",
+      "none",
+      "none",
+      "none"
+    ],
+    "border_width": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "color": "rgb(0, 0, 0)",
+    "font_family": "Arial, Garamond, Helvetica",
+    "font_size": 9.33333,
+    "font_weight": "400",
+    "line_height": "normal",
+    "padding": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "text_decoration": "none"
+  },
+  "stylesheets": [
+    "https://web-static.archive.org/_static/css/banner-styles.css?v=1utQkbB3",
+    "https://web-static.archive.org/_static/css/iconochive.css?v=3PDvdIFv",
+    "http://i.thottbot.com/css/1.css"
+  ],
+  "td": {
+    "background_color": "rgba(0, 0, 0, 0)",
+    "border_color": "rgb(0, 0, 0)",
+    "border_style": [
+      "none",
+      "none",
+      "none",
+      "none"
+    ],
+    "border_width": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "color": "rgb(0, 0, 0)",
+    "font_family": "Arial, Garamond, Helvetica",
+    "font_size": 16,
+    "font_weight": "400",
+    "line_height": "normal",
+    "padding": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "text_decoration": "none"
+  },
+  "th": {
+    "background_color": "rgba(0, 0, 0, 0)",
+    "border_color": "rgb(0, 0, 0)",
+    "border_style": [
+      "none",
+      "none",
+      "none",
+      "none"
+    ],
+    "border_width": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "color": "rgb(0, 0, 0)",
+    "font_family": "Arial, Garamond, Helvetica",
+    "font_size": 16,
+    "font_weight": "700",
+    "line_height": "normal",
+    "padding": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "text_decoration": "none"
+  },
+  "title": "\ud83d\udc34 Thottbot World of Warcraft: Thunderfury, Blessed Blade of the Windseeker",
+  "tooltip_table": {
+    "cls": "ttb",
+    "height": 540,
+    "rect": {
+      "h": 540,
+      "w": 300,
+      "x": 477.5,
+      "y": 200
+    },
+    "width": 300
+  },
+  "viewport": {
+    "h": 900,
+    "sh": 28747,
+    "sw": 1265,
+    "w": 1280
+  }
+}

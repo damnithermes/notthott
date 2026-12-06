@@ -1,0 +1,307 @@
+{
+  "source": "testing/fixtures/triage/cases.json — the faces of the notthott board on 2026-12-06, reconstructed: t_a323f301 (site: a stats dashboard) is copied from the live card, body and title; every other card is constructed to plant one refusal and the near miss beside it. Expectations are written from the four rules by hand, not dumped from the tool.",
+  "bindings_case": "budget-positive",
+  "notes": [
+    "Created stamps are placed outside the measurement window so each case's budget is the case's own arithmetic and not the age of the fixture.",
+    "The four refusals and the three prohibitions are the subject; a case that needs a card to be old says so in its stamp rather than relying on the clock."
+  ],
+  "cases": [
+    {
+      "name": "premise",
+      "now": "2026-12-06T04:00:00Z",
+      "window_hours": 3.0,
+      "cap": null,
+      "arrivals": 0,
+      "completions": 9,
+      "specified": 0,
+      "pr_files": {},
+      "cards": [
+        {
+          "id": "t_pm000001",
+          "title": "docs: name the path that does not exist",
+          "status": "triage",
+          "created_at": "2026-12-05T20:00:00Z",
+          "body": "Lane: docs\nData: -\nOwns: testing/absent-premise-file.py\nExisting capability: none\nGates: `python3 testing/docs_gate.py`\nEvidence: a diff.\n\nThe card names its own new file but never says it is new."
+        },
+        {
+          "id": "t_pm000002",
+          "title": "site: ownership decided by the specifier",
+          "status": "triage",
+          "created_at": "2026-12-05T20:05:00Z",
+          "body": "Lane: implementation\nData: -\nOwns: - (filled at promotion)\nExisting capability: the read model\nGates: `python3 testing/site_gates.py`\nEvidence: a PR.\n\nOwnership is decided when the card is specified, so there is nothing to resolve now."
+        },
+        {
+          "id": "t_pm000003",
+          "title": "issues: fold the duplicate census into its class card",
+          "status": "triage",
+          "created_at": "2026-12-05T20:10:00Z",
+          "body": "Lane: analysis\nData: -\nOwns: -\nExisting capability: none\nGates: none\nEvidence: a closed issue.\n\nThis is the follow-up to t_deadbeef, which was cut before the class card existed."
+        },
+        {
+          "id": "t_pm000004",
+          "title": "gate: a new script declared as new",
+          "status": "triage",
+          "created_at": "2026-12-05T20:15:00Z",
+          "body": "Lane: implementation\nData: -\nOwns: testing/absent-premise-other.py (new)\nExisting capability: none\nGates: `python3 testing/triage.py --self-test`\nEvidence: a diff.\n\nThe same shape as the first card, marked as one this card creates — and a different file, so it is not a duplicate of the card that was refused."
+        },
+        {
+          "id": "t_pm000005",
+          "title": "data: read a report nobody wrote",
+          "status": "triage",
+          "created_at": "2026-12-05T20:20:00Z",
+          "body": "Lane: analysis\nData: docs/qa/absent-data.json\nOwns: -\nExisting capability: none\nGates: none\nEvidence: a table.\n\nData is a read, so a path that is not there is a premise the worker cannot meet."
+        }
+      ],
+      "expected": [
+        {"id": "t_pm000001", "verdict": "premise-missing", "evidence_contains": ["Owns: testing/absent-premise-file.py does not exist"]},
+        {"id": "t_pm000002", "verdict": "promote", "evidence_contains": ["Owns: is deferred"]},
+        {"id": "t_pm000003", "verdict": "premise-missing", "evidence_contains": ["t_deadbeef", "not on this board"]},
+        {"id": "t_pm000004", "verdict": "promote", "evidence_contains": ["no refusal"]},
+        {"id": "t_pm000005", "verdict": "premise-missing", "evidence_contains": ["Data: docs/qa/absent-data.json does not exist"]}
+      ],
+      "expected_budget": {"allowed": 9, "arrivals": 0, "completions": 9}
+    },
+    {
+      "name": "duplicate",
+      "now": "2026-12-06T04:00:00Z",
+      "window_hours": 3.0,
+      "cap": null,
+      "arrivals": 0,
+      "completions": 9,
+      "specified": 0,
+      "pr_files": {},
+      "cards": [
+        {
+          "id": "t_a323f301",
+          "title": "site: a stats dashboard over the read model — every number links to it",
+          "status": "triage",
+          "created_at": "2026-12-05T20:00:00Z",
+          "body": "Lane: implementation\nBase: origin/main @ 94ef4a3 (re-read `git rev-parse origin/main`)\nOwns: filled at promotion (`wow-site/search.py` or a new `wow-site/stats.py`, `wow-site/view.py`, `wow-site/server.py`, `testing/site_gates.py`, a committed fixture document)\nExisting capability: the read model `wow_read.db` already holds the rows this page counts.\nGates: `python3 testing/site_gates.py`, `python3 testing/capability_gate.py`\nEvidence: a PR whose route answers its schema from a committed fixture.\n\n## What it answers\n\n\"Show me the shape of the data on this server\": quality mix across items, the item-level distribution, class and profession coverage, and the counts the site already knows — one page, no new data source.\n\n## The constraint\n\nEvery number on the page is also a link to the page that proves it."
+        },
+        {
+          "id": "t_bbb00001",
+          "title": "site: a stats dashboard over the read model — every number links to the page that proves it",
+          "status": "triage",
+          "created_at": "2026-12-05T21:00:00Z",
+          "body": "Lane: implementation\nOwns: - (filled at promotion)\nExisting capability: the read model\nGates: `python3 testing/site_gates.py`\nEvidence: a PR.\n\nThe same page as the card cut an hour earlier, written by somebody who had not read it."
+        },
+        {
+          "id": "t_bbb00002",
+          "title": "site: the item page's source line",
+          "status": "triage",
+          "created_at": "2026-12-05T19:00:00Z",
+          "body": "Lane: implementation\nOwns: wow-site/view.py, testing/site_gates.py\nExisting capability: the item page\nGates: `python3 testing/site_gates.py`\nEvidence: a diff."
+        },
+        {
+          "id": "t_bbb00003",
+          "title": "site: the item page prints the wrong zone word",
+          "status": "triage",
+          "created_at": "2026-12-05T19:30:00Z",
+          "body": "Lane: implementation\nOwns: wow-site/view.py\nExisting capability: the item page\nGates: `python3 testing/site_gates.py`\nEvidence: a diff."
+        },
+        {
+          "id": "t_bbb00004",
+          "title": "site: drop heatmap — where things drop, by zone, on our own map",
+          "status": "triage",
+          "created_at": "2026-12-05T21:30:00Z",
+          "body": "Lane: implementation\nOwns: - (filled at promotion)\nExisting capability: the map frame\nGates: `python3 testing/site_gates.py`\nEvidence: a PR.\n\nA different page from the same sitting: sharing the word \"site\" is not sharing a subject."
+        }
+      ],
+      "expected": [
+        {"id": "t_bbb00001", "verdict": "duplicate-of", "evidence_contains": ["t_a323f301", "significant words"]},
+        {"id": "t_a323f301", "verdict": "promote", "evidence_contains": ["no refusal"]},
+        {"id": "t_bbb00003", "verdict": "duplicate-of", "evidence_contains": ["t_bbb00002", "wow-site/view.py"]},
+        {"id": "t_bbb00002", "verdict": "promote", "evidence_contains": ["no refusal"]},
+        {"id": "t_bbb00004", "verdict": "promote", "evidence_contains": ["no refusal"]}
+      ],
+      "expected_budget": {"allowed": 9}
+    },
+    {
+      "name": "owner",
+      "now": "2026-12-06T04:00:00Z",
+      "window_hours": 3.0,
+      "cap": null,
+      "arrivals": 0,
+      "completions": 9,
+      "specified": 0,
+      "pr_files": {},
+      "cards": [
+        {
+          "id": "t_ow000001",
+          "title": "dogs: make the field notes an input",
+          "status": "triage",
+          "created_at": "2026-12-05T20:00:00Z",
+          "body": "Lane: implementation\nOwns: testing/field_notes_gate.py (new)\nExisting capability: none\nGates: `python3 testing/docs_gate.py`\nEvidence: a PR.\n\nNeeds you first: the notes need your revision before a gate can read them."
+        },
+        {
+          "id": "t_ow000002",
+          "title": "docs: describe the marker list without waiting on anyone",
+          "status": "triage",
+          "created_at": "2026-12-05T20:10:00Z",
+          "body": "Lane: docs\nOwns: docs/qa/SIGNALS.md\nExisting capability: none\nGates: `python3 testing/docs_gate.py`\nEvidence: a diff.\n\nThe rule refuses a card whose body says `awaiting` or `owner decides`; this card only quotes the words, so it is not waiting on a person."
+        },
+        {
+          "id": "t_ow000003",
+          "title": "models: pick a cheaper main",
+          "status": "triage",
+          "created_at": "2026-12-05T20:20:00Z",
+          "body": "Lane: analysis\nOwns: -\nExisting capability: the model map\nGates: none\nEvidence: a table.\n\n## Open questions\n\nWhich tier wins on a real card?\n"
+        },
+        {
+          "id": "t_ow000004",
+          "title": "vendor: watch one stale price",
+          "status": "triage",
+          "created_at": "2026-12-05T20:30:00Z",
+          "body": "Lane: implementation\nOwns: wow-site/view.py\nExisting capability: the vendor page\nGates: `python3 testing/site_gates.py`\nEvidence: a diff.\n\nThe vendor page still ages a price with the clock; nothing here waits on a decision."
+        }
+      ],
+      "expected": [
+        {"id": "t_ow000001", "verdict": "owner-gated", "evidence_contains": ["Needs you first", "line 7"]},
+        {"id": "t_ow000002", "verdict": "promote", "evidence_contains": ["no refusal"]},
+        {"id": "t_ow000003", "verdict": "owner-gated", "evidence_contains": ["open questions"]},
+        {"id": "t_ow000004", "verdict": "promote", "evidence_contains": ["no refusal"]}
+      ],
+      "expected_budget": {"allowed": 9}
+    },
+    {
+      "name": "budget-negative",
+      "now": "2026-12-06T04:00:00Z",
+      "window_hours": 3.0,
+      "cap": null,
+      "arrivals": 20,
+      "completions": 13,
+      "specified": 4,
+      "pr_files": {},
+      "cards": [
+        {
+          "id": "t_bn000001",
+          "title": "site: a page nobody has started",
+          "status": "triage",
+          "created_at": "2026-12-05T20:00:00Z",
+          "body": "Lane: implementation\nOwns: - (filled at promotion)\nExisting capability: the read model\nGates: `python3 testing/site_gates.py`\nEvidence: a PR."
+        },
+        {
+          "id": "t_bn000002",
+          "title": "addon: the options panel in native chrome",
+          "status": "triage",
+          "created_at": "2026-12-05T20:10:00Z",
+          "body": "Lane: implementation\nOwns: wow-character/router/hermes-addon/README.md\nExisting capability: the addon\nGates: `python3 testing/vendor_gate.py`\nEvidence: a diff."
+        },
+        {
+          "id": "t_bn000003",
+          "title": "lander: the wait is shorter than a pipeline run",
+          "status": "triage",
+          "created_at": "2026-12-05T20:20:00Z",
+          "body": "Lane: implementation\nOwns: - (filled at promotion)\nExisting capability: `testing/merge_pr.py`\nGates: `python3 testing/merge_pr.py --self-test`\nEvidence: a PR."
+        }
+      ],
+      "expected": [
+        {"id": "t_bn000001", "verdict": "over-budget", "evidence_contains": ["completions 13 - arrivals 20 = -7", "0 card(s) ahead"]},
+        {"id": "t_bn000002", "verdict": "over-budget", "evidence_contains": ["-7 promotion(s) over 3.0 h", "1 card(s) ahead"]},
+        {"id": "t_bn000003", "verdict": "over-budget", "evidence_contains": ["-7 promotion(s) over 3.0 h", "2 card(s) ahead"]}
+      ],
+      "expected_budget": {"allowed": 0, "arrivals": 20, "completions": 13, "window_budget": -7, "measured_allowed": 0}
+    },
+    {
+      "name": "budget-positive",
+      "now": "2026-12-06T04:00:00Z",
+      "window_hours": 3.0,
+      "cap": 2,
+      "arrivals": 3,
+      "completions": 12,
+      "specified": 1,
+      "pr_files": {},
+      "cards": [
+        {
+          "id": "t_bp000001",
+          "title": "gate: the first card in the queue",
+          "status": "triage",
+          "created_at": "2026-12-05T18:00:00Z",
+          "body": "Lane: implementation\nOwns: testing/triage.py\nExisting capability: none\nGates: `python3 testing/triage.py --self-test`\nEvidence: a diff."
+        },
+        {
+          "id": "t_bp000002",
+          "title": "docs: the second card in the queue",
+          "status": "triage",
+          "created_at": "2026-12-05T19:00:00Z",
+          "body": "Lane: docs\nOwns: docs/qa/SIGNALS.md\nExisting capability: none\nGates: `python3 testing/docs_gate.py`\nEvidence: a diff."
+        },
+        {
+          "id": "t_bp000003",
+          "title": "issues: the third card in the queue",
+          "status": "triage",
+          "created_at": "2026-12-05T20:00:00Z",
+          "body": "Lane: analysis\nOwns: -\nExisting capability: none\nGates: none\nEvidence: a closed issue."
+        },
+        {
+          "id": "t_bp000004",
+          "title": "hygiene: the fourth card in the queue",
+          "status": "triage",
+          "created_at": "2026-12-05T21:00:00Z",
+          "body": "Lane: integration\nOwns: testing/card_contract.py\nExisting capability: `testing/card_contract.py`\nGates: `python3 testing/card_contract.py --self-test`\nEvidence: a diff."
+        }
+      ],
+      "expected": [
+        {"id": "t_bp000001", "verdict": "promote", "evidence_contains": ["budget allows 2", "promotion 1"]},
+        {"id": "t_bp000002", "verdict": "promote", "evidence_contains": ["budget allows 2", "promotion 2"]},
+        {"id": "t_bp000003", "verdict": "over-budget", "evidence_contains": ["2 card(s) ahead of it"]},
+        {"id": "t_bp000004", "verdict": "over-budget", "evidence_contains": ["3 card(s) ahead of it"]}
+      ],
+      "expected_budget": {"allowed": 2, "window_budget": 9, "measured_allowed": 8, "capped": true, "cap": 2}
+    },
+    {
+      "name": "collision",
+      "now": "2026-12-06T04:00:00Z",
+      "window_hours": 3.0,
+      "cap": 1,
+      "arrivals": 0,
+      "completions": 5,
+      "specified": 0,
+      "pr_files": {"199": ["wow-site/comments.py", "testing/pr_triage.py"]},
+      "cards": [
+        {
+          "id": "t_cl000001",
+          "title": "comments: the older card, on the file two workers are editing",
+          "status": "triage",
+          "created_at": "2026-12-05T19:00:00Z",
+          "body": "Lane: implementation\nOwns: wow-site/comments.py\nExisting capability: the comments page\nGates: `python3 testing/site_gates.py`\nEvidence: a diff."
+        },
+        {
+          "id": "t_cl000002",
+          "title": "site: the younger card, on a file nobody else holds",
+          "status": "triage",
+          "created_at": "2026-12-05T20:00:00Z",
+          "body": "Lane: implementation\nOwns: wow-site/view.py\nExisting capability: the item page\nGates: `python3 testing/site_gates.py`\nEvidence: a diff."
+        }
+      ],
+      "expected": [
+        {"id": "t_cl000001", "verdict": "over-budget", "evidence_contains": ["1 card(s) ahead of it"]},
+        {"id": "t_cl000002", "verdict": "promote", "evidence_contains": ["budget allows 1"]}
+      ],
+      "expected_budget": {"allowed": 1}
+    },
+    {
+      "name": "promote-one",
+      "now": "2026-12-06T04:00:00Z",
+      "window_hours": 3.0,
+      "cap": null,
+      "arrivals": 0,
+      "completions": 3,
+      "specified": 0,
+      "pr_files": {},
+      "cards": [
+        {
+          "id": "t_po000001",
+          "title": "docs: one clean card, ready for the specifier",
+          "status": "triage",
+          "created_at": "2026-12-05T20:00:00Z",
+          "body": "Lane: docs\nOwns: docs/qa/SIGNALS.md\nExisting capability: none\nGates: `python3 testing/docs_gate.py`\nEvidence: a diff.\n\nNothing is outstanding: the path exists, no older card owns it, no marker, and the budget covers one."
+        }
+      ],
+      "expected": [
+        {"id": "t_po000001", "verdict": "promote", "evidence_contains": ["budget allows 3", "promotion 1"]}
+      ],
+      "expected_budget": {"allowed": 3}
+    }
+  ]
+}

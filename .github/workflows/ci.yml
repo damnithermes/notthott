@@ -42,7 +42,12 @@ jobs:
     # No GitHub ceiling applies here, and a hung job would hold the only worker.
     timeout-minutes: 30
     steps:
+      # Full history: the process-watchdog PR step diffs the event's base..head
+      # and has to see the pull request's second parent. A depth-1 checkout
+      # holds only the merge commit, which would read as a head mismatch.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # No setup-python here: that action has no 3.12 build for Ubuntu 26.10 and
       # refuses before it checks anything else. The runner is the development
@@ -55,6 +60,37 @@ jobs:
 
       - name: Loop watchdog self-test (every planted silence must be named)
         run: python testing/loop_watchdog.py --self-test
+
+      # A skill that is loaded and never applied looks exactly like one whose
+      # work landed, in prose. The self-test plants every failure this gate can
+      # name; the replay fixes the expectations to hand-written cases, never to
+      # this tool's own output (the fixture says where its cases came from).
+      - name: Process watchdog self-test (planted skill-use failures must be named)
+        run: |
+          python testing/agy_verdict.py --self-test
+          python testing/agy_verdict.py --replay testing/fixtures/process-watchdog/verdict-replay.json
+          python testing/process_watchdog.py --self-test
+          python testing/process_watchdog.py --replay testing/fixtures/process-watchdog/replay.json
+
+      # A pull request nobody is working on looks exactly like one that is
+      # wanted: green and ignored, red and forgotten, or conflicted because the
+      # fix landed underneath it. The self-test plants every verdict the tool
+      # can name and the replay fixes them to hand-written cases. The live run
+      # is deliberately not a step: its exit 1 means "findings", not "broken".
+      - name: PR triage self-test (every planted PR state must be named)
+        run: |
+          python testing/pr_triage.py --self-test
+          python testing/pr_triage.py --replay testing/fixtures/pr-triage/cases.json
+          python testing/pr_triage.py --check-bindings
+
+      # Promotion is the merge, so the pull request is where the proof has to
+      # exist. Skipped on a push to main: that commit was gated by the
+      # pull_request run the ruleset requires, and the event carries no PR body.
+      # Deliberately fail-closed — an unreachable adjudicator exits 3 and this
+      # job goes red. The consequence is named in docs/qa/process/SKILL-USE.md.
+      - name: Process watchdog — the pull request proves the skills were used
+        if: github.event_name == 'pull_request'
+        run: python testing/process_watchdog.py --scope pr --event "$GITHUB_EVENT_PATH"
 
       - name: Importer mutation suite
         run: |
@@ -176,6 +212,20 @@ jobs:
           python testing/roadmap_gate.py --self-test
           python testing/roadmap_gate.py
 
+      # Every sentence that asserts something about this tree must name what
+      # would prove it false: a design lineage needs its artefact, a comparative
+      # number needs its source, a route claim needs the capability manifest, and
+      # a prose rule needs the gate that checks it. The four classes and their
+      # refusals are docs/qa/CLAIMS.md; the findings this tree already has are
+      # docs/qa/CLAIMS-DEBT.md, and the audit fails on an unlisted finding as
+      # well as on a row whose sentence was fixed but not removed. The self-test
+      # plants one defect per class and requires each refusal by name, plus a
+      # dropped debt row, a stale row and an unlisted one.
+      - name: "Claims: every assertion names its falsifier"
+        run: |
+          python testing/claims.py --self-test
+          python testing/claims.py
+
       # A refusing route must be visible. `/professions` refused stale_snapshot
       # for 21 hours while `/roadmap` called it shipped and `/gaps` said nothing,
       # and nothing joined those three facts. The census probes the market routes
@@ -231,24 +281,30 @@ jobs:
           python testing/autonomy_check.py --iterations
 
       # The census is the enforcement half, not a gate: it files one issue per
-      # fingerprint, closes after two consecutive healthy runs, and creates at
-      # most three cards a day. It blocks nothing, so CI runs only its canaries
-      # — a reworded finding that keeps its fingerprint, one clean run that
-      # closes nothing, an outage that breaks the close pair, the card cap, and
-      # a fixture run that cannot close the live site's issues.
-      - name: "Census: deduped issues, two-run close, capped cards"
+      # `(case, class)` with every instance inside it, closes after two
+      # consecutive healthy runs, and creates at most three cards a day. It
+      # blocks nothing, so CI runs only its canaries — a planted class of three
+      # instances that files one issue over two runs and files nothing on the
+      # second, an instance joining an open class, a second class of the same
+      # case, a reworded finding that keeps its fingerprint, one clean run that
+      # closes nothing, an outage that breaks the close pair, the card cap, a
+      # refused card's reason in the report and the issue body, a card carrying
+      # a key the run never computed, a pre-key issue claimed rather than
+      # duplicated, and a fixture run that cannot close the live site's issues.
+      - name: "Census: one issue per class, two-run close, capped cards"
         run: python testing/census.py --self-test
 
-      # One vocabulary for every absence. Eleven phrasings for "this site does
-      # not know" is why each missing-value bug had to be found by hand: no
-      # single place owned the words. `wow-site/absence.py` is that place and
-      # `absence_gate.py` renders the fixture's pages plus documents with one
-      # fact removed, lists every phrase with its reason code, fails on any
-      # other known absence wording (or N/A/None/null), fails a duplicate
-      # phrase, and fails a registry entry no seeded page consumes (counted at
-      # render time, so a code nobody asks for cannot hide). Its self-test
-      # plants each defect in a throwaway copy and requires the red.
-      - name: "Absences: one registry, every phrase consumed by a page"
+      # Six judged absence surfaces, each naming what is missing. A size of
+      # zero on the patch log's source is a file the probe never wrote; a null
+      # digest is a dump never hashed; the client export cell says the build
+      # does not carry the name. `wow-site/absence.py` owns the words and
+      # `absence_gate.py` holds each surface's sentence to the three rules that
+      # matter: it is a fragment, it names its subject (the gate keeps its own
+      # copy of those words), and it reaches a seeded page. Every other known
+      # absence wording (or N/A/None/null) fails, and every fallback phrase a
+      # reason code owns still needs a consumer. Its self-test plants a
+      # placeholder on each surface and requires the red naming that surface.
+      - name: "Absences: six judged surfaces, each naming what is missing"
         run: |
           python testing/absence_gate.py --self-test
           python testing/absence_gate.py
@@ -564,6 +620,20 @@ jobs:
         run: |
           python testing/design_gate.py --self-test
           python testing/design_gate.py
+
+      # No browser. The cascade decides a colour before the page exists, and
+      # `getComputedStyle` reports the unvisited colour on purpose, so a visited
+      # suggestion could be purple on every render audit and every screenshot.
+      # This gate resolves specificity instead: component colours must win in
+      # both states, a :visited rule may not repaint a component, and a colour
+      # literal must be a token value or a counted, declared exemption. Its
+      # self-test reverts the suggest opt-out (which must fail naming
+      # .suggest__row), writes a purple opt-in, plants an undeclared literal, and
+      # moves the base rule into the wrong sheet.
+      - name: "Cascade: visited colour leaks and undeclared literals"
+        run: |
+          python testing/style_gate.py --self-test
+          python testing/style_gate.py
 
       # Demand, not opinion: 62 real player questions, each with its source and
       # the path an answer has to travel. Integrity and path classification are

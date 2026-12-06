@@ -1,0 +1,24 @@
+{
+ "schema": "torture-ledger/2",
+ "probes": 2,
+ "pass_rate": 0.5,
+ "outcomes": {
+  "refused": 2
+ },
+ "verdicts": {
+  "unscored": 2
+ },
+ "results": [
+  {
+   "defect_keys": [
+    "ask:a#b"
+   ]
+  },
+  {
+   "defect_keys": [
+    "ask:a#b",
+    "ask:c#d"
+   ]
+  }
+ ]
+}

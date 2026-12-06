@@ -22,7 +22,10 @@ What it refuses, naming the check and the state it saw:
   * no checks at all: silence is not proof;
   * `mergeStateStatus` other than CLEAN. UNSTABLE means GitHub is still
     evaluating something, BLOCKED means a required review or check is unmet,
-    BEHIND means the base moved, DIRTY means it conflicts;
+    BEHIND means the base moved, DIRTY means it conflicts. BEHIND is the one
+    state this script can clear itself, and only when it is the sole refusal:
+    the branch is updated server-side once and the head is re-polled on a
+    bounded budget (see below);
   * a change that already landed: the head is an ancestor of `origin/main`, a
     merged PR carries that exact head, or a merged PR has the same file set and
     the same patch (the duplicate-work case, which costs a run and a closed PR);
@@ -33,10 +36,32 @@ The latest run per check name is the one GitHub evaluates, so an older red run
 of the same name that a re-run turned green does not brick the merge; a red run
 that is still the latest does.
 
-It never waits for a check to finish. A worker that merges is done working, and
-a pending run is a refusal, not a reason to sleep. There is no bypass flag: a
-merge on a red head is an owner decision made in the open, not a flag a worker
-flips.
+It never waits for a check to finish on the first read. A worker that merges is
+done working, and a pending run is a refusal, not a reason to sleep. The one
+wait is the BEHIND recovery: when BEHIND is the only refusal, the branch is
+updated server-side through `PUT pulls/<n>/update-branch` with
+`expected_head_sha` pinned to the head just read — the compare-and-swap means a
+concurrent push is refused by GitHub instead of being silently rebased — and
+the head is re-polled until it is CLEAN or the budget runs out.
+
+The budget is measured, not assumed: `max(200 s, 2 × the last completed
+`pipeline` job)`, read from the run API. An update restarts the whole pipeline,
+so a budget shorter than one run refuses a healthy head — on 2026-12-05 the job
+measured 2 m 32-44 s on three green runs, #154/#160/#166 were refused mid-run at
+the old fixed 200 s, and #166 merged on the next invocation untouched.
+
+Two update attempts per invocation is the cap. When the first re-poll spends its
+budget with the head still BEHIND — the base moved again while the update ran —
+one more update is issued, pinned to the head just read. A base that moves a
+third time ends in a refusal, never in a rebase loop.
+
+That refusal says which of the two it was: `base-moved` when the re-poll ended
+with the head still BEHIND, `in-progress` when a check was still running when
+the budget expired. They are different problems and only one belongs to the
+pull request. No other refusal is cleared by the wait: a red, draft, dirty or
+already-landed pull request refuses exactly as before. There is no bypass flag:
+a merge on a red head is an owner decision made in the open, not a flag a
+worker flips.
 
 The merge is a squash pinned to the sha that was checked. The branch is deleted
 afterwards through the API, and a deletion failure is a warning, never a failed
@@ -56,7 +81,9 @@ import json
 import re
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 # `gh pr view` needs every field the decision reads. `files` is what the
@@ -84,6 +111,34 @@ MERGE_STATE_REASONS = {
     "DRAFT": "the pull request is a draft",
     "UNKNOWN": "GitHub has not finished computing the merge state",
     "HAS_HOOKS": "a pre-receive hook on the base branch must run",
+}
+
+# The BEHIND recovery. One server-side update, then a measured wait: the queue
+# lands a sibling every few minutes, so a PR that goes BEHIND mid-queue would
+# otherwise need a human hand-rebase at the busiest moment.
+#
+# The budget is sized by measurement, not by the day it was written. An
+# update-branch restarts the whole pipeline, so the wait must outlast one run:
+# on 2026-12-05 the `pipeline` job measured 2 m 32 s, 2 m 37 s and 2 m 44 s on
+# three green runs, and the old fixed 200 s refused healthy heads mid-run
+# (#154, #160, #166 — #166 merged on the next invocation untouched).
+# `pipeline_seconds()` reads the last completed run and `behind_budget()`
+# doubles it with a floor, so the wait tracks a pipeline that gets slower
+# without anyone editing a constant.
+BEHIND_FLOOR_SECONDS = 200.0
+BEHIND_PIPELINE_FACTOR = 2.0
+# Two updates, because a base that moves twice inside one run is a fault to
+# report, not a third rebase. Every update is pinned to the head it read.
+BEHIND_UPDATE_ATTEMPTS = 2
+UPDATE_POLL_SECONDS = 10.0
+# A poll cap independent of the clock: a caller that injects a clock which does
+# not advance must still terminate.
+UPDATE_MAX_POLLS = 64
+# A check in one of these is still running, so the wait continues. Every other
+# non-SUCCESS state is terminal and refuses immediately.
+PENDING_STATES = {
+    "QUEUED", "IN_PROGRESS", "WAITING", "PENDING", "REQUESTED", "EXPECTED",
+    "NO_STATUS",
 }
 
 
@@ -142,6 +197,59 @@ class Gh:
         return self._call([
             "pr", "merge", str(pr), "--squash", "--match-head-commit", head,
         ])
+
+    def update_branch(self, slug: str, pr: int, head: str) -> subprocess.CompletedProcess:
+        # `expected_head_sha` is the API's compare-and-swap: a head that moved
+        # after it was read makes GitHub answer 422 instead of rebasing a sha
+        # the checks never described. `gh pr update-branch` is not used because
+        # this CLI version prints its usage instead of running.
+        return self._call([
+            "api", "-X", "PUT", f"repos/{slug}/pulls/{pr}/update-branch",
+            "-f", f"expected_head_sha={head}",
+        ])
+
+    def _api_json(self, path: str) -> dict:
+        proc = self._call(["api", path])
+        if proc.returncode:
+            raise GhError(proc.stderr.strip() or f"gh api {path} failed")
+        try:
+            return json.loads(proc.stdout)
+        except json.JSONDecodeError as exc:
+            raise GhError(f"gh api {path} printed no JSON: {exc}") from exc
+
+    def pipeline_seconds(self) -> float | None:
+        """The last completed `pipeline` job's duration, or None.
+
+        The BEHIND budget is a multiple of this, so a pipeline that got slower
+        moves the budget with it instead of being refused mid-run. The runs
+        endpoint lists newest first; the first completed run carrying a
+        `pipeline` job answers. Every failure is a missing measurement, never a
+        failed merge: the caller floors it and the refusal says so.
+        """
+        try:
+            slug = self.slug()
+            runs = self._api_json(
+                f"repos/{slug}/actions/workflows/ci.yml/runs"
+                "?per_page=10&status=completed"
+            )
+        except GhError:
+            return None
+        for run in runs.get("workflow_runs") or []:
+            if str(run.get("conclusion") or "") not in ("success", "failure"):
+                continue
+            try:
+                jobs = self._api_json(
+                    f"repos/{slug}/actions/runs/{run.get('id')}/jobs?per_page=50"
+                )
+            except GhError:
+                continue
+            for job in jobs.get("jobs") or []:
+                if str(job.get("name") or "") != "pipeline":
+                    continue
+                seconds = _seconds_between(job.get("started_at"), job.get("completed_at"))
+                if seconds is not None and seconds > 0:
+                    return seconds
+        return None
 
     def delete_branch(self, slug: str, branch: str) -> subprocess.CompletedProcess:
         return self._call([
@@ -252,6 +360,145 @@ def check_refusals(view: dict) -> list[Refusal]:
     return refusals
 
 
+def behind_only(refusals: list[Refusal]) -> bool:
+    """BEHIND is recoverable only when nothing else refuses the head."""
+    return (
+        len(refusals) == 1
+        and refusals[0].code == "merge-state"
+        and refusals[0].detail.startswith("mergeStateStatus is BEHIND: ")
+    )
+
+
+def _seconds_between(start: str | None, end: str | None) -> float | None:
+    """Wall seconds between two GitHub timestamps, or None if either is absent."""
+    if not start or not end:
+        return None
+    try:
+        first = datetime.fromisoformat(str(start).replace("Z", "+00:00"))
+        last = datetime.fromisoformat(str(end).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (last - first).total_seconds()
+
+
+def behind_budget(measured: float | None) -> float:
+    """One update's re-poll budget: twice the observed pipeline, floored.
+
+    `measured` is `Gh.pipeline_seconds()`. None means the run API could not
+    answer, and the floor is the old constant rather than a guess about the new
+    one. The doubling is one full re-run plus room for the self-hosted queue.
+    """
+    if measured is None or measured <= 0:
+        return BEHIND_FLOOR_SECONDS
+    return max(BEHIND_FLOOR_SECONDS, BEHIND_PIPELINE_FACTOR * measured)
+
+
+def recover_behind(pr: int, view: dict, gh: Gh, *, budget: float | None = None,
+                   attempts: int = BEHIND_UPDATE_ATTEMPTS,
+                   sleep=time.sleep, clock=time.monotonic) -> tuple[dict | None, list[Refusal]]:
+    """Update the branch, wait a measured budget, retry once on a moved base.
+
+    Returns `(clean_view, [])` when the head comes back green and clean, else
+    `(None, refusals)`. Every update is pinned to the head just read, so a
+    concurrent push is a loud 422 rather than a silent rebase. At most
+    `attempts` updates run per invocation: a base that moves again inside the
+    budget gets one more attempt, and a third move is a refusal rather than a
+    rebase loop.
+
+    The refusal names the failure. `base-moved` is the re-poll ending with the
+    head still BEHIND; `in-progress` is a check still running when the budget
+    expired. They are different problems, and only one is the PR's fault.
+    """
+    if budget is None:
+        budget = behind_budget(gh.pipeline_seconds())
+    last: dict = view
+    heads: list[str] = []
+    for attempt in range(1, attempts + 1):
+        head = str(last.get("headRefOid") or "")
+        heads.append(head)
+        attempted = f"an update-branch of {head[:SHORT]} was attempted"
+        proc = gh.update_branch(gh.slug(), pr, head)
+        if proc.returncode:
+            lines = (proc.stderr or proc.stdout).strip().splitlines()
+            detail = lines[0] if lines else "gh printed nothing"
+            return None, [Refusal(
+                "update-failed",
+                f"mergeStateStatus is BEHIND: {MERGE_STATE_REASONS['BEHIND']}. "
+                f"{attempted} and GitHub refused it: {detail}",
+            )]
+
+        deadline = clock() + budget
+        for _ in range(UPDATE_MAX_POLLS):
+            last = gh.view(pr)
+            state = str(last.get("state") or "").upper()
+            if state != "OPEN":
+                return None, [Refusal(
+                    "state",
+                    f"the pull request is {state}, not OPEN after {attempted}",
+                )]
+            conclusions = latest_conclusions(last.get("statusCheckRollup") or [])
+            terminal = [
+                name for name in sorted(conclusions)
+                if conclusions[name] != "SUCCESS" and conclusions[name] not in PENDING_STATES
+            ]
+            if terminal:
+                return None, [
+                    Refusal("check", f"check {name!r} is {conclusions[name]}, "
+                                     f"not SUCCESS after {attempted}")
+                    for name in terminal
+                ]
+            merge_state = str(last.get("mergeStateStatus") or "UNKNOWN").upper()
+            if merge_state == "CLEAN" and conclusions:
+                return last, []
+            if merge_state in ("DIRTY", "DRAFT") or last.get("isDraft"):
+                return None, [Refusal(
+                    "merge-state",
+                    f"mergeStateStatus is {merge_state}: "
+                    f"{MERGE_STATE_REASONS.get(merge_state, 'it is not CLEAN')}; "
+                    f"{attempted} and the state is not waiting",
+                )]
+            remaining = deadline - clock()
+            if remaining <= 0:
+                break
+            sleep(min(UPDATE_POLL_SECONDS, remaining))
+
+        # The budget is spent. BEHIND here means the base moved again while the
+        # update's run was going, so a fresh head exists to pin a second update
+        # to. Anything else — a check still running — is not helped by another
+        # update, which would restart the run it is waiting on.
+        if str(last.get("mergeStateStatus") or "").upper() == "BEHIND" and attempt < attempts:
+            continue
+        break
+
+    conclusions = latest_conclusions(last.get("statusCheckRollup") or [])
+    merge_state = str(last.get("mergeStateStatus") or "UNKNOWN").upper()
+    pending = sorted(
+        (name, conclusions[name]) for name in conclusions
+        if conclusions[name] in PENDING_STATES
+    )
+    tried = " then ".join(head[:SHORT] for head in heads)
+    note = (f"update-branch was attempted {len(heads)} time(s), pinned to {tried}, "
+            f"and the head did not come back CLEAN within {budget:.0f}s per attempt")
+    if merge_state == "BEHIND":
+        return None, [Refusal(
+            "base-moved",
+            f"mergeStateStatus is BEHIND: {MERGE_STATE_REASONS['BEHIND']}. {note}; "
+            f"the base moved again after the last update, so the head is behind "
+            f"the base it would land on",
+        )]
+    if pending:
+        names = ", ".join(f"{name!r} is {state}" for name, state in pending)
+        return None, [Refusal(
+            "in-progress",
+            f"mergeStateStatus is {merge_state} and check {names}. {note}; "
+            f"in-progress: the run had not finished when the budget expired",
+        )]
+    refusals = check_refusals(last)
+    if not refusals:
+        refusals = [Refusal("merge-state", f"mergeStateStatus is {merge_state}")]
+    return None, [Refusal(r.code, f"{note}: {r.detail}") for r in refusals]
+
+
 def duplicate_refusals(view: dict, gh: Gh, git: Git) -> list[Refusal]:
     """A change that already landed is not a merge, it is a repeat."""
     head = str(view.get("headRefOid") or "")
@@ -305,12 +552,31 @@ def report_refusals(pr: int, refusals: list[Refusal]) -> int:
     return 1
 
 
-def merge(pr: int, gh: Gh, git: Git) -> int:
+def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
+          sleep=time.sleep, clock=time.monotonic) -> int:
     """Read, decide, re-read, merge, read back. The order is the guarantee."""
     first = gh.view(pr)
     refusals = check_refusals(first)
     if refusals:
-        return report_refusals(pr, refusals)
+        if not behind_only(refusals):
+            return report_refusals(pr, refusals)
+        # BEHIND is the one state we can clear ourselves, and only if nothing
+        # else refuses the head: a landed duplicate, a draft or a red check
+        # must not be rebased to buy a green line.
+        landed = duplicate_refusals(first, gh, git)
+        if landed:
+            return report_refusals(pr, refusals + landed)
+        recovered, failed = recover_behind(
+            pr, first, gh, budget=budget, sleep=sleep, clock=clock,
+        )
+        if failed:
+            return report_refusals(pr, failed)
+        assert recovered is not None  # a refusal is the only None return
+        first = recovered
+        refusals = check_refusals(first)
+        if refusals:
+            return report_refusals(pr, refusals)
+
     refusals = duplicate_refusals(first, gh, git)
     if refusals:
         return report_refusals(pr, refusals)
@@ -389,13 +655,18 @@ class FakeGh:
 
     def __init__(self, views: list[dict], merged: list[dict] | None = None,
                  diffs: dict[int, str] | None = None, merge_fails: str = "",
-                 delete_fails: str = ""):
+                 delete_fails: str = "", update_fails: str = "",
+                 pipeline_seconds: float | None = None):
         self.views = list(views)
         self.merged_list = merged or []
         self.diffs = diffs or {}
         self.merge_fails = merge_fails
         self.delete_fails = delete_fails
+        self.update_fails = update_fails
+        self.pipeline_measurement = pipeline_seconds
+        self.measured = 0
         self.merges: list[tuple[int, str]] = []
+        self.updates: list[tuple[str, int, str]] = []
 
     def _next(self, kind: str) -> dict:
         for index, view in enumerate(self.views):
@@ -412,6 +683,10 @@ class FakeGh:
             kind = "again"
         return self._next(kind)
 
+    def pipeline_seconds(self) -> float | None:
+        self.measured += 1
+        return self.pipeline_measurement
+
     def merged(self) -> list[dict]:
         return self.merged_list
 
@@ -423,6 +698,14 @@ class FakeGh:
         if self.merge_fails:
             return subprocess.CompletedProcess(["gh"], 1, "", self.merge_fails)
         return subprocess.CompletedProcess(["gh"], 0, "", "")
+
+    def update_branch(self, slug: str, pr: int, head: str) -> subprocess.CompletedProcess:
+        self.updates.append((slug, pr, head))
+        if self.update_fails:
+            return subprocess.CompletedProcess(["gh"], 1, "", self.update_fails)
+        return subprocess.CompletedProcess(
+            ["gh"], 0, '{"message":"Updating pull request branch."}', "",
+        )
 
     def delete_branch(self, slug: str, branch: str) -> subprocess.CompletedProcess:
         if self.delete_fails:
@@ -447,6 +730,23 @@ class FakeGit:
 
     def refresh_main(self) -> None:
         return None
+
+
+class FakeClock:
+    """Monotonic and advancing on every read, so a bounded budget is testable.
+
+    `budget` counts real seconds in production; here each read moves the clock
+    by `step`, which makes "the head never came back CLEAN" a three-poll case
+    instead of a three-minute one.
+    """
+
+    def __init__(self, step: float = 10.0):
+        self.now = 0.0
+        self.step = step
+
+    def __call__(self) -> float:
+        self.now += self.step
+        return self.now
 
 
 def _view(kind: str, head: str = "a" * 40, state: str = "OPEN",
@@ -480,7 +780,7 @@ def self_test() -> int:
     import contextlib
     import io
 
-    cases: list[tuple[str, dict, callable]] = []
+    cases: list[tuple[str, dict, bool, bool]] = []
 
     def green() -> dict:
         return dict(
@@ -492,23 +792,59 @@ def self_test() -> int:
         gh = case.get("gh") or FakeGh(case["views"], merged=case.get("merged"),
                                       diffs=case.get("diffs"),
                                       merge_fails=case.get("merge_fails", ""),
-                                      delete_fails=case.get("delete_fails", ""))
+                                      delete_fails=case.get("delete_fails", ""),
+                                      update_fails=case.get("update_fails", ""),
+                                      pipeline_seconds=case.get("pipeline_seconds"))
+        case["_gh"] = gh
         git = FakeGit(ancestor=case.get("ancestor", False))
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = merge(7, gh, git)
+            code = merge(7, gh, git, budget=case.get("budget"),
+                         sleep=lambda seconds: None,
+                         clock=case.get("clock") or FakeClock())
         return code, out.getvalue(), err.getvalue()
 
+    def check(name: str, condition: bool, detail: str = "") -> None:
+        if not condition:
+            print(f"FAIL check {name}: {detail or 'condition is false'}")
+            raise SystemExit(1)
+        print(f"ok   check {name}")
+
     def expect(name: str, case: dict, code: int, needles: tuple[str, ...],
-               may_merge: bool = False) -> None:
-        got, out, err = run(case)
+               may_merge: bool = False, may_update: bool = False,
+               updates: tuple[tuple[str, int, str], ...] | None = None) -> None:
+        try:
+            got, out, err = run(case)
+        except Exception as exc:  # a decision that outruns its scripted views
+            print(f"FAIL canary {name}: raised {type(exc).__name__}: {exc}")
+            raise SystemExit(1)
         blob = out + err
         missing = [needle for needle in needles if needle not in blob]
         if got != code or missing:
             print(f"FAIL canary {name}: exit {got} (wanted {code}), "
                   f"missing {missing}\n--- out\n{out}--- err\n{err}")
             raise SystemExit(1)
+        gh = case["_gh"]
+        if len(gh.updates) > BEHIND_UPDATE_ATTEMPTS:
+            print(f"FAIL canary {name}: {len(gh.updates)} update-branch calls; "
+                  f"at most {BEHIND_UPDATE_ATTEMPTS} are allowed per invocation")
+            raise SystemExit(1)
+        if updates is not None and tuple(gh.updates) != tuple(updates):
+            print(f"FAIL canary {name}: update-branch calls {gh.updates}, "
+                  f"wanted {list(updates)}")
+            raise SystemExit(1)
         print(f"ok   canary {name}")
-        cases.append((name, case, may_merge))
+        cases.append((name, case, may_merge, may_update))
+
+    # 0. The BEHIND budget is the measurement, not a constant: twice the last
+    #    observed `pipeline`, and the old floor when the run API cannot answer.
+    check("the budget is twice the measured pipeline",
+          behind_budget(160.0) == 320.0, f"behind_budget(160.0) = {behind_budget(160.0)}")
+    check("the budget floors at 200s",
+          behind_budget(90.0) == BEHIND_FLOOR_SECONDS,
+          f"behind_budget(90.0) = {behind_budget(90.0)}")
+    check("a missing measurement floors at 200s",
+          behind_budget(None) == BEHIND_FLOOR_SECONDS,
+          f"behind_budget(None) = {behind_budget(None)}")
 
     # 1. A fully green head merges, and the evidence line names the checks.
     expect("green head merges", green(), 0,
@@ -607,19 +943,154 @@ def self_test() -> int:
            {"views": [_view("first"), _view("again"), no_sha]},
            2, ("no merge sha",), may_merge=True)
 
+    # 16. BEHIND as the only refusal is recoverable: exactly one update pinned
+    #     to the head that was read, a re-poll through a pending check, then
+    #     the merge on the new head.
+    behind = {
+        "views": [
+            _view("first", merge_state="BEHIND"),
+            _view("first", head="b" * 40, merge_state="UNSTABLE",
+                  checks=(("pipeline", "IN_PROGRESS"),)),
+            _view("first", head="b" * 40),
+            _view("again", head="b" * 40),
+            _view("after", head="b" * 40, merge_sha="c" * 40),
+        ],
+    }
+    expect("BEHIND-only head updates once and merges", behind, 0,
+           ("merge_pr: pr=#7 head=bbbbbbbbb merge=ccccccccc "
+            "checks=pipeline:SUCCESS,portability (static):SUCCESS",),
+           updates=(("owner/repo", 7, "a" * 40),))
+
+    # 17. A red check beside BEHIND is not recoverable, and nothing is updated.
+    expect("a red check beside BEHIND refuses without updating",
+           {"views": [_view("first", merge_state="BEHIND", checks=(
+               ("pipeline", "FAILURE"), ("portability (static)", "SUCCESS")))]},
+           1, ("pipeline", "FAILURE"), updates=())
+
+    # 18. A landed duplicate beside BEHIND must not be rebased and re-merged.
+    expect("a landed duplicate beside BEHIND refuses without updating",
+           {"views": [_view("first", merge_state="BEHIND")],
+            "merged": [{"number": 6, "headRefOid": "a" * 40, "files": []}]},
+           1, ("already merged as #6", "mergeStateStatus is BEHIND"), updates=())
+
+    # 19. The update itself failing is a refusal that says it was attempted, so
+    #     the next reader does not think nothing happened. A moved head is this
+    #     path: GitHub answers 422 to the pinned sha instead of rebasing it.
+    expect("a refused update says it was attempted",
+           {"views": [_view("first", merge_state="BEHIND")],
+            "update_fails": "HTTP 422: expected_head_sha aaaaaaaaa did not match"},
+           1, ("mergeStateStatus is BEHIND", "update-branch of aaaaaaaaa was attempted",
+               "HTTP 422"),
+           updates=(("owner/repo", 7, "a" * 40),), may_update=True)
+
+    # 20. A check that fails after the update refuses; the update does not buy
+    #     a merge on a red head.
+    expect("a check that fails after the update refuses",
+           {"views": [_view("first", merge_state="BEHIND"),
+                      _view("first", head="b" * 40,
+                            checks=(("pipeline", "FAILURE"),))]},
+           1, ("pipeline", "FAILURE", "was attempted"),
+           updates=(("owner/repo", 7, "a" * 40),), may_update=True)
+
+    # 21. The budget is bounded: a head that stays UNSTABLE is refused as
+    #     `in-progress` — a check was still running, which is a different
+    #     diagnosis from a base that moved — and never with a second update.
+    expect("a head that never comes back CLEAN is refused after one update",
+           {"views": [_view("first", merge_state="BEHIND"),
+                      _view("first", head="b" * 40, merge_state="UNSTABLE",
+                            checks=(("pipeline", "IN_PROGRESS"),)),
+                      _view("first", head="b" * 40, merge_state="UNSTABLE",
+                            checks=(("pipeline", "IN_PROGRESS"),)),
+                      _view("first", head="b" * 40, merge_state="UNSTABLE",
+                            checks=(("pipeline", "IN_PROGRESS"),))],
+            "budget": 25.0, "clock": FakeClock(10.0)},
+           1, ("was attempted", "did not come back CLEAN", "IN_PROGRESS",
+               "UNSTABLE", "in-progress"),
+           updates=(("owner/repo", 7, "a" * 40),), may_update=True)
+
+    # 22. The budget is the measurement doubled, not the floor. A run that stays
+    #     UNSTABLE for 26 polls (260 s, past the 200 s floor) then comes back
+    #     CLEAN merges only because 160 s measured buys 320 s.
+    measured_run = [_view("first", merge_state="BEHIND")]
+    measured_run += [
+        _view("first", head="b" * 40, merge_state="UNSTABLE",
+              checks=(("pipeline", "IN_PROGRESS"),))
+        for _ in range(26)
+    ]
+    measured_run += [
+        _view("first", head="b" * 40),
+        _view("again", head="b" * 40),
+        _view("after", head="b" * 40, merge_sha="c" * 40),
+    ]
+    expect("a 160s pipeline widens the budget past the floor",
+           {"views": measured_run, "pipeline_seconds": 160.0},
+           0, ("merge_pr: pr=#7 head=bbbbbbbbb",),
+           updates=(("owner/repo", 7, "a" * 40),))
+
+    # 23. The base moved again during the first update's run: the re-poll ends
+    #     BEHIND with every check green, and the *second* attempt — pinned to
+    #     the head just read — comes back CLEAN and merges.
+    moved_again = [_view("first", merge_state="BEHIND")]
+    moved_again += [
+        _view("first", head="b" * 40, merge_state="BEHIND")
+        for _ in range(3)
+    ]
+    moved_again += [
+        _view("first", head="b" * 40),
+        _view("again", head="b" * 40),
+        _view("after", head="b" * 40, merge_sha="c" * 40),
+    ]
+    expect("a base that moved again is retried once and merges",
+           {"views": moved_again, "budget": 25.0},
+           0, ("merge_pr: pr=#7 head=bbbbbbbbb merge=ccccccccc",),
+           updates=(("owner/repo", 7, "a" * 40), ("owner/repo", 7, "b" * 40)))
+
+    # 24. A permanently BEHIND head terminates: the second attempt is the cap,
+    #     and the refusal says the base moved, not that a check is running.
+    always_behind = [_view("first", merge_state="BEHIND")]
+    always_behind += [
+        _view("first", head="b" * 40, merge_state="BEHIND")
+        for _ in range(3)
+    ]
+    always_behind += [
+        _view("first", head="c" * 40, merge_state="BEHIND")
+        for _ in range(3)
+    ]
+    expect("a permanently BEHIND head refuses after two attempts",
+           {"views": always_behind, "budget": 25.0},
+           1, ("base-moved", "BEHIND", "2 time(s)", "did not come back CLEAN"),
+           updates=(("owner/repo", 7, "a" * 40), ("owner/repo", 7, "b" * 40)),
+           may_update=True)
+
     # A refusal must not have merged. Checked after the fact, once, because a
     # refusal that still calls `gh pr merge` is the defect this script exists
-    # to prevent.
-    for name, case, may_merge in cases:
+    # to prevent. The same pass holds the update count: no refusal may update
+    # the branch unless its case says the update was the thing being refused.
+    for name, case, may_merge, may_update in cases:
         gh = FakeGh(list(case["views"]), merged=case.get("merged"),
                     diffs=case.get("diffs"), merge_fails=case.get("merge_fails", ""),
-                    delete_fails=case.get("delete_fails", ""))
+                    delete_fails=case.get("delete_fails", ""),
+                    update_fails=case.get("update_fails", ""),
+                    pipeline_seconds=case.get("pipeline_seconds"))
         git = FakeGit(ancestor=case.get("ancestor", False))
         with contextlib.redirect_stdout(io.StringIO()), \
                 contextlib.redirect_stderr(io.StringIO()):
-            code = merge(7, gh, git)
+            try:
+                code = merge(7, gh, git, budget=case.get("budget"),
+                             sleep=lambda seconds: None,
+                             clock=case.get("clock") or FakeClock())
+            except Exception as exc:
+                print(f"FAIL canary {name}: raised {type(exc).__name__}: {exc}")
+                return 1
         if code != 0 and gh.merges and not may_merge:
             print(f"FAIL canary {name}: refused but still called gh pr merge")
+            return 1
+        if code != 0 and gh.updates and not may_update:
+            print(f"FAIL canary {name}: refused but still updated the branch "
+                  f"({gh.updates})")
+            return 1
+        if len(gh.updates) > BEHIND_UPDATE_ATTEMPTS:
+            print(f"FAIL canary {name}: {len(gh.updates)} update-branch calls")
             return 1
 
     print(f"PASS — {len(cases)} canaries, every refusal named")

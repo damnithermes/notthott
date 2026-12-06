@@ -1,0 +1,474 @@
+{
+  "body": {
+    "background_color": "rgb(255, 255, 255)",
+    "border_color": "rgb(0, 0, 0)",
+    "border_style": [
+      "none",
+      "none",
+      "none",
+      "none"
+    ],
+    "border_width": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "color": "rgb(0, 0, 0)",
+    "font_family": "Arial, Garamond, Helvetica",
+    "font_size": 16,
+    "font_weight": "400",
+    "line_height": "normal",
+    "padding": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "text_decoration": "none"
+  },
+  "captured_selector": null,
+  "density": {
+    "row_height_median": 24,
+    "row_heights": [
+      0,
+      22.5,
+      24,
+      24,
+      24,
+      24,
+      24,
+      24,
+      24,
+      24.5
+    ],
+    "table_class": "report",
+    "table_rows": 10,
+    "table_style": {
+      "background_color": "rgba(0, 0, 0, 0)",
+      "border_color": "rgb(153, 153, 153)",
+      "border_style": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "border_width": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "color": "rgb(0, 0, 0)",
+      "font_family": "Arial, Garamond, Helvetica",
+      "font_size": 14.4,
+      "font_weight": "400",
+      "line_height": "normal",
+      "padding": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "text_decoration": "none"
+    },
+    "td": {
+      "background_color": "rgba(0, 0, 0, 0)",
+      "border_color": "rgb(221, 221, 221)",
+      "border_style": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "border_width": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "color": "rgb(0, 0, 0)",
+      "font_family": "Arial, Garamond, Helvetica",
+      "font_size": 14.4,
+      "font_weight": "400",
+      "line_height": "normal",
+      "padding": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "text_decoration": "none"
+    },
+    "th": {
+      "background_color": "rgb(170, 170, 170)",
+      "border_color": "rgb(136, 136, 136)",
+      "border_style": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "border_width": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "color": "rgb(0, 0, 0)",
+      "font_family": "Arial, Garamond, Helvetica",
+      "font_size": 14.4,
+      "font_weight": "700",
+      "line_height": "normal",
+      "padding": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "text_decoration": "none"
+    }
+  },
+  "h1": null,
+  "h2": null,
+  "images": {
+    "broken": 1,
+    "total": 13
+  },
+  "line_box": {
+    "body": {
+      "factor": 1.375,
+      "font_size_px": 16,
+      "line_box_px": 22,
+      "line_height_declared": "normal"
+    },
+    "cell": {
+      "factor": 1.319,
+      "font_size_px": 14.4,
+      "line_box_px": 19,
+      "line_height_declared": "normal"
+    },
+    "method": "one-line div, computed font and line-height inherited from the element, off-screen, removed after measuring; height/round 2dp"
+  },
+  "link": {
+    "background_color": "rgba(0, 0, 0, 0)",
+    "border_color": "rgb(0, 0, 255)",
+    "border_style": [
+      "none",
+      "none",
+      "none",
+      "none"
+    ],
+    "border_width": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "color": "rgb(0, 0, 255)",
+    "font_family": "Arial, Garamond, Helvetica",
+    "font_size": 10,
+    "font_weight": "400",
+    "line_height": "normal",
+    "padding": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "text_decoration": "underline"
+  },
+  "link_href": "/beta?s=thunderfury",
+  "main_table": {
+    "border": {
+      "background_color": "rgba(0, 0, 0, 0)",
+      "border_color": "rgb(0, 0, 0)",
+      "border_style": [
+        "none",
+        "none",
+        "none",
+        "none"
+      ],
+      "border_width": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "color": "rgb(0, 0, 0)",
+      "font_family": "Arial, Garamond, Helvetica",
+      "font_size": 16,
+      "font_weight": "400",
+      "line_height": "normal",
+      "padding": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "text_decoration": "none"
+    },
+    "cls": "foundation",
+    "row_height_median": 34,
+    "row_heights": [
+      34,
+      1369.19,
+      16,
+      1142,
+      0,
+      22.5,
+      41.5,
+      36,
+      0,
+      22.5,
+      38.5,
+      0
+    ],
+    "rows": 43,
+    "tag": "TABLE"
+  },
+  "ramp": {
+    "body": {
+      "background_color": "rgb(255, 255, 255)",
+      "border_color": "rgb(0, 0, 0)",
+      "border_style": [
+        "none",
+        "none",
+        "none",
+        "none"
+      ],
+      "border_width": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "color": "rgb(0, 0, 0)",
+      "font_family": "Arial, Garamond, Helvetica",
+      "font_size": 16,
+      "font_weight": "400",
+      "line_height": "normal",
+      "padding": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "text_decoration": "none"
+    },
+    "h1": null,
+    "h2": null,
+    "h3": null,
+    "small": {
+      "background_color": "rgba(0, 0, 0, 0)",
+      "border_color": "rgb(0, 0, 0)",
+      "border_style": [
+        "none",
+        "none",
+        "none",
+        "none"
+      ],
+      "border_width": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "color": "rgb(0, 0, 0)",
+      "font_family": "Arial, Garamond, Helvetica",
+      "font_size": 13.3333,
+      "font_weight": "400",
+      "line_height": "normal",
+      "padding": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "text_decoration": "none"
+    },
+    "td": {
+      "background_color": "rgba(0, 0, 0, 0)",
+      "border_color": "rgb(221, 221, 221)",
+      "border_style": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "border_width": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "color": "rgb(0, 0, 0)",
+      "font_family": "Arial, Garamond, Helvetica",
+      "font_size": 14.4,
+      "font_weight": "400",
+      "line_height": "normal",
+      "padding": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "text_decoration": "none"
+    },
+    "th": {
+      "background_color": "rgb(170, 170, 170)",
+      "border_color": "rgb(136, 136, 136)",
+      "border_style": [
+        "solid",
+        "solid",
+        "solid",
+        "solid"
+      ],
+      "border_width": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "color": "rgb(0, 0, 0)",
+      "font_family": "Arial, Garamond, Helvetica",
+      "font_size": 14.4,
+      "font_weight": "700",
+      "line_height": "normal",
+      "padding": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "text_decoration": "none"
+    }
+  },
+  "replay_url": "https://web.archive.org/web/20070116040112if_/http://www.thottbot.com/?s=thunderfury",
+  "small": {
+    "background_color": "rgba(0, 0, 0, 0)",
+    "border_color": "rgb(0, 0, 0)",
+    "border_style": [
+      "none",
+      "none",
+      "none",
+      "none"
+    ],
+    "border_width": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "color": "rgb(0, 0, 0)",
+    "font_family": "Arial, Garamond, Helvetica",
+    "font_size": 13.3333,
+    "font_weight": "400",
+    "line_height": "normal",
+    "padding": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "text_decoration": "none"
+  },
+  "stylesheets": [
+    "https://web-static.archive.org/_static/css/banner-styles.css?v=1utQkbB3",
+    "https://web-static.archive.org/_static/css/iconochive.css?v=3PDvdIFv",
+    "http://i.thottbot.com/thott.css"
+  ],
+  "td": {
+    "background_color": "rgba(0, 0, 0, 0)",
+    "border_color": "rgb(0, 0, 0)",
+    "border_style": [
+      "none",
+      "none",
+      "none",
+      "none"
+    ],
+    "border_width": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "color": "rgb(0, 0, 0)",
+    "font_family": "Arial, Garamond, Helvetica",
+    "font_size": 16,
+    "font_weight": "400",
+    "line_height": "normal",
+    "padding": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "text_decoration": "none"
+  },
+  "th": {
+    "background_color": "rgba(0, 0, 0, 0)",
+    "border_color": "rgb(0, 0, 0)",
+    "border_style": [
+      "none",
+      "none",
+      "none",
+      "none"
+    ],
+    "border_width": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "color": "rgb(0, 0, 0)",
+    "font_family": "Arial, Garamond, Helvetica",
+    "font_size": 16,
+    "font_weight": "700",
+    "line_height": "normal",
+    "padding": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "text_decoration": "none"
+  },
+  "title": "\ud83d\udc34 Thottbot World of Warcraft: thunderfury",
+  "title_block": {
+    "background_color": "rgb(0, 0, 85)",
+    "border_color": "rgb(204, 204, 204)",
+    "border_style": [
+      "solid",
+      "none",
+      "solid",
+      "none"
+    ],
+    "border_width": [
+      2,
+      0,
+      2,
+      0
+    ],
+    "color": "rgb(255, 221, 0)",
+    "font_family": "Arial, Garamond, Helvetica",
+    "font_size": 16,
+    "font_weight": "700",
+    "line_height": "normal",
+    "padding": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "text_decoration": "none"
+  },
+  "tooltip": null,
+  "tooltip_table": null,
+  "viewport": {
+    "h": 900,
+    "sh": 1422,
+    "sw": 1265,
+    "w": 1280
+  }
+}

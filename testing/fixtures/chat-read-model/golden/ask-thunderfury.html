@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/static/theme-2006.css">
 <link rel="stylesheet" href="/static/tooltip.css">
 <script src="/static/tooltip.js" defer></script>
+<script src="/static/suggest.js" defer></script>
 </head>
 <body>
 <header class="site">
@@ -24,7 +25,7 @@
 <main class="page" id="main" tabindex="-1">
 <h1 class="page-title">Ask</h1>
 <p class="page-subhead">a question in plain words, answered by a route that already exists</p>
-<div class="answer" role="status" aria-live="polite" aria-atomic="true">
+<div class="answer" role="status" data-reason="unreadable" aria-live="polite" aria-atomic="true">
 <form class="search" action="/ask" method="get" role="search">
 <label class="field-label" for="ask-q">Ask a question</label>
 <input type="search" name="q" value="thunderfury" placeholder="what next at 43" id="ask-q" minlength="3" autocomplete="off">

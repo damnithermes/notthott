@@ -170,6 +170,11 @@ form.search .field-label {
 }
 .suggest[hidden] { display: none; }
 .suggest__row { color: var(--ink); }
+/* A suggestion is a menu entry, not a link a visitor has been to, so the
+   visited colour is refused here: `a:visited` is (0,1,1) and out-specifies
+   the rule above, which is how an already-visited suggestion used to turn
+   purple. One class selector plus the pseudo-class makes this (0,2,0). */
+.suggest__row:visited { color: var(--ink); }
 .suggest__row:hover, .suggest__row:focus,
 .suggest__row[aria-selected="true"] {
   background: var(--band);

@@ -1,0 +1,111 @@
+{
+ "schema": "review-findings/1",
+ "review": {
+  "reviewer": "agy 1.5.25, gemini-4-neon-high, --mode plan",
+  "digest": "docs/review/DIGEST-2026-12-05.md",
+  "digest_sha256": "0195d4bf68ccc8f25969d04fafbb15420edfb437070cc3b2a32186c5805d151c",
+  "digest_bytes": 189589,
+  "base": "origin/main @ 05897ed",
+  "duration_seconds": 283.8,
+  "usage": {
+   "input_tokens": 212279,
+   "output_tokens": 33737,
+   "thinking_tokens": 28124,
+   "total_tokens": 246016
+  },
+  "questions": [
+   "coherence",
+   "direction",
+   "risk",
+   "contradiction"
+  ],
+  "opened_by_reviewer": [
+   "docs/review/DIGEST-2026-12-05.md",
+   "wow-site/CAPABILITIES.md",
+   "wow-site/data/roadmap.json",
+   "docs/qa/torture/LEDGER.md",
+   ".github/workflows/ci.yml",
+   "docs/design-system.md",
+   "docs/data.md",
+   "SUCCESSION.md",
+   "wow-sync/schedule/README.md",
+   "README.md",
+   "AGENTS.md",
+   "docs/qa/torture/ledger.json",
+   "testing/loop_watchdog.py",
+   "testing/capability_gate.py",
+   "testing/roadmap_gate.py",
+   "CONTRIBUTING.md",
+   "testing/question_gate.py",
+   "wow-site/content/about.toml",
+   "vendor/MANIFEST.json"
+  ],
+  "regenerated": "redacted the owner's real name on line 754 after the review; rebuilt from the digest's pinned board export, so only that token and the export's hash line moved (line numbers unchanged)"
+ },
+ "findings": [
+  {
+   "id": "r1-1",
+   "question": "coherence",
+   "severity": "high",
+   "claim": "README.md tells visitors that leveling plans, auction purse plans, per-craft margins and flip scans are not pages yet, contradicting wow-site/CAPABILITIES.md, which marks all four routes shipped.",
+   "evidence": "`README.md:22-23` \u2014 \"**Not yet.** Leveling plans, auction purse plans, per-craft margins and flip scans run as scripts but are not pages.\" and `README.md:94` \u2014 \"The modules that are not pages yet still run as scripts.\" vs `wow-site/CAPABILITIES.md:44` \u2014 \"`/plan/leveling?level={level}` | shipped\", `wow-site/CAPABILITIES.md:48` \u2014 \"`/plan?character=...` | shipped\", `wow-site/CAPABILITIES.md:50` \u2014 \"`/flips?...` | shipped\", `wow-site/CAPABILITIES.md:52` \u2014 \"`/flip-scan` | shipped\", and `README.md:152-153` \u2014 \"a bare `/plan` or `/flips` must refuse `settings_incomplete`\"",
+   "falsifier": "Updating README.md:12-27 and README.md:92-100 to match the shipped routes in wow-site/CAPABILITIES.md, or removing those routes from shipped in wow-site/CAPABILITIES.md."
+  },
+  {
+   "id": "r1-2",
+   "question": "coherence",
+   "severity": "medium",
+   "claim": "AGENTS.md instructs maintainers to run tools in out-of-repo directories that no longer exist and warns not to disturb a six-hourly wow-kb-refresh job that is not installed.",
+   "evidence": "`AGENTS.md:110-111` \u2014 \"Skill scripts: `/home/ian/.hermes/skills/wow-forever/hud/scripts/` ...\" / \"Recipe & AH tools: `/home/ian/src/wow-tools/recipe-db/`\" and `AGENTS.md:166` \u2014 \"The `wow-kb-refresh` job rewrites vendor DB indices every six hours ET\" vs `wow-sync/schedule/README.md:11` \u2014 \"`hermes cron list` \u2014 **not installed on this host**\" and `wow-site/CAPABILITIES.md:53` \u2014 \"the HUD skill scripts the screen imports (`tsm_query`) are not installed\"",
+   "falsifier": "Restoring the wow-tools and HUD script directories and the wow-kb-refresh job on the host, or rewriting AGENTS.md:107-140,166 to name only in-repo scripts and installed schedules."
+  },
+  {
+   "id": "r1-3",
+   "question": "direction",
+   "severity": "medium",
+   "claim": "Cards build and expand simulated comments, 3D avatar renders and a vendored voice layer while none of those surfaces appears in docs/roadmap.md or wow-site/CAPABILITIES.md.",
+   "evidence": "`docs/design-system.md:83` \u2014 \"**A card that cannot be placed on this map is not work.**\" vs `docs/review/DIGEST-2026-12-05.md:623,625,634,638` \u2014 \"`t_c51aa34e` | blocked | comments: the Thunderfury page reads like a writer, not a player \u2014 vendor mod-ollama-chat's voice layer\" and \"`t_9d1bf459` | triage | site: comments beyond quests\"",
+   "falsifier": "Adding the comment, avatar and voice surfaces to docs/roadmap.md and wow-site/CAPABILITIES.md as explicit v1 capabilities, or closing those cards as out of scope."
+  },
+  {
+   "id": "r1-4",
+   "question": "direction",
+   "severity": "medium",
+   "claim": "NPC maps are named as one of the four 1.0 growth surfaces in docs/design-system.md, with the spawn data already held, yet they have no row in docs/roadmap.md or wow-site/CAPABILITIES.md and sit unscheduled in triage.",
+   "evidence": "`docs/design-system.md:10-11` \u2014 \"the 1.0 scope is the shipped routes plus item sets, spells, NPC maps and richer search.\" and `docs/design-system.md:774` \u2014 \"route `/npc/{id}/map` \u2014 not built (`t_0396ed2d`, `t_1a2c6248`)\" vs `docs/review/DIGEST-2026-12-05.md:764` \u2014 \"`t_0396ed2d` | triage | site: our own map renderer\"",
+   "falsifier": "Promoting t_0396ed2d or a dedicated /npc/{id}/map card to ready and adding it to wow-site/CAPABILITIES.md and docs/roadmap.md, or removing NPC maps from the 1.0 scope in docs/design-system.md."
+  },
+  {
+   "id": "r1-5",
+   "question": "risk",
+   "severity": "high",
+   "claim": "CI still runs pull_request jobs on the unsandboxed self-hosted runner belonging to the maintainer's development machine, while CONTRIBUTING.md says that is acceptable only because the repository is private and the repository is now public.",
+   "evidence": "`AGENTS.md:82` \u2014 \"The repository is public now\" and `CONTRIBUTING.md:194-197` \u2014 \"That is acceptable only because the repository is private and the people who can push are the owner and the agent. It would not be acceptable on a public repository\" vs `.github/workflows/ci.yml:15,41` \u2014 \"`pull_request:`\" / \"`runs-on: [self-hosted, linux, x64, notthott]`\"",
+   "falsifier": "Moving the jobs to GitHub-hosted runners, making the repository private again, or running the runner in an ephemeral sandbox with no host files or credentials and mandatory approval for external pull requests."
+  },
+  {
+   "id": "r1-6",
+   "question": "risk",
+   "severity": "medium",
+   "claim": "testing/loop_watchdog.py covers only the hourly torture tick, so the AH snapshot sync and the census jobs have no watchdog that would report their silence.",
+   "evidence": "`testing/loop_watchdog.py:4` \u2014 \"The hourly torture tick is quiet by design\" and `docs/data.md:61` \u2014 \"**The schedule is job `36842666d39d`**: `0 * * * *`\" vs `docs/qa/autonomy/WATCHDOG.md:1` \u2014 \"The loop watchdog: a contract for four silences\"",
+   "falsifier": "A watchdog that alerts when the AH snapshot sync, the census or the deploy tick stops writing, proven by a fired alarm on a stopped job."
+  },
+  {
+   "id": "r1-7",
+   "question": "contradiction",
+   "severity": "high",
+   "claim": "wow-site/CAPABILITIES.md advertises 'ask a question in plain words' as shipped while the committed torture ledger records 58 refusals out of 63 real player questions and a pass_rate of 0.063.",
+   "evidence": "`wow-site/CAPABILITIES.md:33` \u2014 \"ask a question in plain words | ... | `/ask?q={q}` | shipped\" vs `docs/qa/torture/ledger.json:7-16` \u2014 \"\\\"probes\\\": 63, \\\"outcomes\\\": {\\\"refused\\\": 58, \\\"answered\\\": 4 ...}, \\\"pass_rate\\\": 0.063\"",
+   "falsifier": "A complete live torture run meeting a scored pass_rate floor, or re-scoping the matrix to advertise structured command phrasings rather than plain-word questions."
+  },
+  {
+   "id": "r1-8",
+   "question": "contradiction",
+   "severity": "high",
+   "claim": "wow-site/CAPABILITIES.md and wow-site/data/roadmap.json still list repair cost as not-yet / next under card t_771213be, while the board shows that card done \u2014 the exact state testing/roadmap_gate.py --check-board refuses, a half CI never runs.",
+   "evidence": "`wow-site/CAPABILITIES.md:40` \u2014 \"repair cost on an item ... | not-yet t_771213be\" and `wow-site/data/roadmap.json:172-177` \u2014 \"\\\"card\\\": \\\"t_771213be\\\", ... \\\"state\\\": \\\"next\\\"\" vs `docs/review/DIGEST-2026-12-05.md:674` \u2014 \"`t_771213be` | done | item page: repair cost\" and `.github/workflows/ci.yml:202` \u2014 \"python testing/roadmap_gate.py\"",
+   "falsifier": "python3 testing/roadmap_gate.py --check-board exiting 0 against the live board after the matrix names a live card or the capability ships, with the snapshot regenerated."
+  }
+ ]
+}
