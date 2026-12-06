@@ -117,9 +117,10 @@ names.
 
 ## The record
 
-Schema `torture-ledger/3`. Today's committed ledger is schema 2; every field here
-that schema 2 does not carry is implemented by `t_43231efe`, and the gate table
-near the end says which assertion is current and which is not yet.
+Schema `torture-ledger/3`. The committed ledger walks from schema 2 to 3 in
+`t_43231efe`, which also implements every assertion in the gate table near the
+end; `--migrate` is the only path that changes a schema-2 file, and it does so
+without asking the site anything.
 
 ```json
 {
@@ -409,15 +410,26 @@ What it asserts:
 
 | # | Assertion | State |
 |---|---|---|
-| 1 | the ledger parses, and `schema` is the string this document names | asserted today |
-| 2 | every `verified` row names a `run_id` present in `yields` with `complete: true`, and no row sits in `fixed` past a complete run that did not verify or regress it | verifying transitions are checked today; the stale-fix rule is `t_43231efe` |
-| 3 | no row is silently dropped: every key in `defects` or `retired` appears in `carried_in` or in exactly one `yields[].new_keys`, no key appears twice, every `new_keys` key has a row, and a retired key is absent from `defects` with a `why` and a `superseded_by` or `card` | `t_43231efe` |
+| 1 | the ledger parses, `schema` is the string this document names, `corpus` is `{path, sha256}` and the hash matches the corpus in the checkout | asserted today |
+| 2 | every `verified` transition names a `run_id` present in `yields` with `complete: true` and `tier: corpus`, and no row sits in `fixed` past a complete run's `run_at` that did not verify or regress it (the stale-fix rule) | asserted today |
+| 3 | no row is silently dropped: every key in `defects` or `retired` appears in `carried_in` or in exactly one `yields[].new_keys`, no key is born twice, every `carried_in` and `new_keys` key has a row, and a retired key is absent from `defects` with a `why`, `by: "operator"` and a `superseded_by` or `card` | asserted today |
 | 4 | identity: each key parses its grammar, no key names a corpus id or question text, keys are unique, sightings are unique on `(run_id, probe_key)`, and every `defect_keys` entry names a row | asserted today |
-| 5 | arithmetic: `probes == len(results)`, the outcome counts sum to it, the verdict counts sum to `answered`, `answer_rate` and `pass_rate` follow from them, and the run header equals `yields[-1]` | outcome counts today; the verdict sum and header agreement are `t_43231efe` |
-| 6 | states: every state is known, `carded` or later names a card, `regressed` has a reopening transition on the same card it was carded with, `accepted` carries a `why` | the reopening transition is checked today; the same-card rule and the `accepted` `why` are `t_43231efe` |
-| 7 | owners: `verified`, `regressed` and `orphaned` carry `by: "run"`; `fixed` carries `by: "fix"` and a `fix.commit`; `carded` and `accepted` carry `by: "operator"` | `t_43231efe` |
-| 8 | cadence: `next_due` parses and equals the last complete run plus the interval, or is `null` | `t_43231efe` |
-| 9 | the human view: the numbers in `README.md` between `<!-- ledger:view -->` markers agree with `yields[-1]` | `t_43231efe` |
+| 5 | arithmetic: `probes == len(results)`, the outcome counts sum to it, the verdict counts sum to `answered`, `answer_rate` and `pass_rate` follow from them, each family row sums to its run's probes, and the run header equals `yields[-1]` on `run_at`, `run_id`, `complete`, `tier`, `probes`, `outcomes`, `verdicts`, `answer_rate` and `pass_rate` | asserted today |
+| 6 | states: every state and tier is known, `carded` or later names a card, `fixed` carries a `fix.commit`, `regressed` has a reopening transition on the same card it was carded with, `accepted` carries a `why`, and the row carries `since` | asserted today |
+| 7 | owners: `verified`, `regressed` and `orphaned` carry `by: "run"`; `fixed` carries `by: "fix"` and a `fix.commit`; `carded` and `accepted` carry `by: "operator"` | asserted today |
+| 8 | cadence: `next_due` parses and equals the last complete corpus run's `run_at` plus the interval for `cadence`, or is `null` before the first complete run | asserted today |
+| 9 | the human view: `README.md` between the two `<!-- ledger:view -->` markers is exactly what `--report` generates from `yields[-1]` and the open rows | asserted today |
+
+The modes a person reaches for, all on the same file:
+
+| Mode | What it answers | Exit |
+|---|---|---|
+| `--explain <defect_key>` | the key, state, `since`, card, each live probe with question, intent, expected, oracle source and what came back, plus the close and reopen commands | 0, 2 on an unknown key |
+| `--card <defect_key>` | a ready-to-paste card body built from `--explain`; it files nothing | 0, 2 on an unknown key |
+| `--state <defect_key>=<state>` | writes a transition with its owner: `carded` (`--card-id`), `fixed` (`--commit`), `accepted` (`--why`), `new` (withdraw). `verified` also needs `--run <run_id>` naming a complete corpus run, because the run earns it | 0, 2 on a refusal |
+| `--report` | rewrites the generated half of `README.md`; byte-stable, so a second run writes nothing | 0 |
+| `--due` | prints whether a run is due and how far away the boundary is; the run itself decides | 0, 2 when the ledger cannot be read |
+| `--migrate` | schema 2 to 3 from recorded data: legacy `yields` rows, `carried_in`, verdict normalisation; no network | 0, 2 on a refused migration |
 
 Exit 0 passes, 1 names every failed assertion, 2 is a ledger it cannot read (a
 missing file, invalid JSON, an unreadable corpus): a gate that cannot see must
@@ -429,9 +441,10 @@ evidencing it), or that the corpus covers the domain (that is the probe work).
 
 ## What this binds
 
-- **`t_43231efe`** implements schema 3 and every assertion whose State column
-  names it. Until it lands, the committed ledger is schema 2, and those rows are
-  the specification rather than the current behaviour.
+- **`t_43231efe`** implements schema 3, migrates the committed ledger and asserts
+  every row in the gate table. The `--migrate` rule is the only thing that may
+  change an old row's verdict: `null` on a probe that did not answer, from that
+  row's own `outcome`.
 - **`t_002bfa93`** writes `PLAN.md` against this record: it owns the families,
   the oracles, the `expected` values, the two-tier corpus/probe split and the cost
   estimate. It adds a probe-tier run with `tier: "probe"`, which may sight and
