@@ -39,7 +39,7 @@ refused before it is hashed.
 
 ## The loop as it exists today
 
-Four files, four jobs. The field-level detail — the record schema, the key, the
+Five jobs, six files. The field-level detail — the record schema, the key, the
 label state machine, the caps, what the gate refuses — is in `README.md` and is
 not repeated here.
 
@@ -49,6 +49,7 @@ not repeated here.
 | promoter | `wow-learning/promote.py` | the only writer of gap issues and of the mirror. Fetches each evidence URL itself, decides, files only on all five predicates |
 | mirror | `wow-learning/snapshot/gaps.json` | the committed view of the open gap issues plus the captures behind them — the database a tokenless CI run can read |
 | reconciler | `testing/learning_gate.py` | fails when the mirror and the open issues disagree; `--live` is the half that needs `gh` |
+| producer (404) | `wow-site/miss.py` + `wow-learning/notice.py` | the classification at the page that answered the miss, and the reader that turns the site's log line into a candidate |
 
 The five predicates stand between a record and a card, and they are all-or-nothing:
 
@@ -89,58 +90,99 @@ python3 wow-learning/promote.py --self-test
 python3 testing/learning_gate.py --self-test && python3 testing/learning_gate.py
 ```
 
-### Not built: the notice side
+### Built and merged: the repair table
 
-**Nothing in the tree emits a gap candidate.** There is no code in `wow-site/`
-that hands a 404, a menu dead end or a refusal to `promote.py`, and nothing
-outside the module produces a `--detections` file. `promote.py` is a door with
-no knocker.
+`wow-learning/repairs.json`, `heal.py` and `verify.py` are on main, so the
+`closable` predicate's `repair` arm resolves a real signal instead of treating
+every recorded repair as "unknown". It landed as #137 in the private archive, a
+re-cut of #105; #105 itself is closed unmerged because its base (`0085b29`)
+failed `chat_gates` case `timeline-page` on its own, and the public snapshot
+carries the landed table, not the branch.
 
-The mirror says the same thing in its own words:
+```bash
+ls wow-learning/repairs.json                    # the signal -> script table
+python3 wow-learning/heal.py --check-table      # every action and verify names a script that exists
+python3 testing/learning_gate.py                # PASS repairs
+```
+
+### Built: the notice side, starting with the 404
+
+The site's named 404 is the first producer, and the choice the card left open is
+settled here: **a small reader inside the module's own allowed surface**, not a
+queue file appended by the site. The site writes no file at request time
+(`wow-site/AGENTS.md`, and the `upload-no-writes` case hashes the tree around a
+batch of requests); its whole output is one line on the stderr an operator
+already redirects:
+
+```
+notthott-miss: <space> <id> <verdict>
+```
+
+`wow-site/miss.py` classifies the miss at the page that answered it, because
+that page is the only place that holds both stores. `wow-learning/notice.py`
+reads that line out of band, dedupes on the id space plus the id, refuses a line
+whose id is not shaped like its space, and writes `snapshot/misses.json` — the
+queue. `promote.py --detections` consumes the queue and derives the key, the
+host count, the stamps and all five predicates itself.
+
+The verdict comes from the closed set in `ledger.PRODUCERS["404"]`, and **this
+card owned the classification**: the miss ladder PR #98 (`chat/miss-classify`,
+private archive) is **closed, not merged**, because its base predates
+`wow-chat` → `wow-site` and shares no commit with this tree — so nothing
+upstream had decided it. The ladder is two rungs plus a character case, and it
+is short on purpose — each rung names a different repair:
+
+| the miss | verdict | the closure it proposes |
+|---|---|---|
+| an item the KB cannot name | `recorded_source_gap` | refuse `SOURCE_NOT_RECORDED` |
+| an NPC or quest the KB holds and the read model cannot serve | `stale_read_model` | repair `read_model_missing_id` |
+| a character slug with no state folder | `dead` | refuse `CHARACTER_STATE_ABSENT` |
+
+Two verdicts are unreachable, and that is stated rather than faked: `bad_shape`
+(the router drops an id it cannot parse, and the ledger refuses an empty
+subject, so no candidate exists to mis-classify) and `renderer_bug` (every 404
+branch re-reads the store the page read, so a drawing fault answers 500 or draws
+the wrong page, never this one).
+
+Re-check it:
+
+```bash
+python3 wow-site/miss.py --self-test
+python3 wow-learning/notice.py --self-test
+python3 testing/learning_gate.py --self-test && python3 testing/learning_gate.py
+```
+
+The gate owns the end-to-end claim: it starts the real site against the fixture,
+asks it for a 404 in each of the four id spaces, and requires the four candidates
+to pass the promoter's own capture (a 404 body is evidence for this producer and
+only this one) and its decision. A single 404 is **record-only by design** —
+`reproducible` needs two hosts or a corpus case — so the first real miss reaches
+the ledger's decision and stops at that predicate, naming it.
+
+The mirror is still empty, and that is the contract, not a gap:
 
 ```bash
 python3 -c "import json; print(json.load(open('wow-learning/snapshot/gaps.json'))['issues'])"
 # []
-grep -rn "detections" --include=*.py . | grep -v '^./wow-learning/'
-# (no output: no producer anywhere in the tree)
+ls wow-learning/snapshot/misses.json   # the queue; written by the reader, never by the site
 ```
 
-So the loop's intake exists and nothing feeds it. Everything downstream of the
-detection — keying, predicates, caps, filing, mirror, reconciliation — is built
-and green against fixtures; the first half, the noticing, is the half that is
-not wired. Read the module as a machine waiting on its sensor, not as a working
-loop.
-
-### Also not in the tree: the repair table
-
-The `closable` predicate's `repair` arm resolves a signal against
-`wow-learning/repairs.json`, and that file is not in this checkout. `promote.py`
-loads it as "unknown" when it is absent, so a record whose closure is a repair
-stays record-only rather than failing loudly. The heal half of "self healing"
-therefore records and does not promote until the table lands.
-
-```bash
-ls wow-learning/repairs.json        # No such file
-```
+`gaps.json` gains its first row only when a human runs `promote.py --file` over a
+queue. The producer writes the queue and nothing else, and the gate fails if the
+mirror changes under a run.
 
 ### What is missing, in order
 
-1. **The first producer.** A 404 is the cheapest honest signal there is: the
-   request knows the id it was asked for, and the page already names what was
-   missing instead of drawing an empty shell. What the site does not do is turn
-   that miss into a record and hand it to the promoter. The classification
-   ladder that says *why* the page did not draw it is not on main; if it lands
-   first the producer reads its verdict, and if it does not, the producer owns
-   the classification too. Either way the emitting code lives in `wow-site/` and
-   ends at `promote.py`, and until it exists nothing else in this list matters.
-2. **The other two producers.** `menu` (a search that lands on a choice no page
+1. **The other two producers.** `menu` (a search that lands on a choice no page
    answers) and `refusal` (a recorded reason code that a visitor actually hit).
-   Both are smaller than the first and reuse its shape.
-3. **The repair table on main,** so a recorded repair can be promoted instead of
-   parked as unknown.
-4. **The corpus producer last.** `corpus` is the only producer whose signal is a
-   file rather than a visitor, and it belongs after the loop has been seen
-   working on the live one.
+   Both are smaller than the 404 and reuse its shape: classify where the data is,
+   one line to the log, a reader in this module, a queue.
+2. **The corpus producer last.** `corpus` is the only producer whose signal is a
+   file rather than a visitor, and it belongs after the live loop has been seen
+   closing one gap end to end.
+3. **A second host, or a corpus case, for a real 404.** Promotion needs
+   `reproducible`; today one site produces one context, so the first producer's
+   real output is record-only until a second capture or a case names the gap.
 
 ## Non-goals
 

@@ -176,12 +176,13 @@ What this refuses:
                      digest or size, quest with no sharable bit, route with no
                      startable flag, turn-in with no name or zone-differs flag,
                      dump row with no name, roster member with no colour) render
-                     through the live view and renderer, and no page carries
-                     `None`, `nan`, `sha256 None`, a `0 bytes` for an absent
-                     size, a `?` placeholder or the grey fallback disc; the two
-                     sanctioned phrase tables (`absence.py`'s registry and
-                     `view.ABSENT_TEXT` for the auction documents) are the only
-                     ones in wow-site, so a third cannot grow beside them
+                     through the live view and renderer, each surface says its
+                     own judged sentence, and no page carries `None`, `nan`,
+                     `sha256 None`, a `0 bytes` for an absent size, a `?`
+                     placeholder or the grey fallback disc; the two sanctioned
+                     phrase tables (`absence.py` and `view.ABSENT_TEXT` for the
+                     auction documents) are the only ones in wow-site, so a
+                     third cannot grow beside them
   spell-page         /spell/{id} draws the row's own name, subtext, description,
                      duration, cooldown, level band, category, dispel and
                      mechanic, each only when the row carries it; the effect rows
@@ -261,6 +262,11 @@ What this refuses:
   ask-menu           a line that matches nothing draws the menu, and the menu
                      is exactly the manifest's routed capabilities less /ask
                      itself — every row's phrasing parses back to its intent
+  ask-reason         every /ask outcome carries a closed-set `data-reason` on
+                     the answer region — answered, refused (missing field or
+                     unreadable line) and the search fall-through — with the
+                     route's filled facets in `data-slot`, and the prose is
+                     byte-identical to the same route's own page
   ask-choice         a line that fits two intents offers both as a choice,
                      dispatches nothing, and turns a name into an id by search
   ask-missing        a matched line with a field missing names the field, shows
@@ -520,7 +526,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots", "absence",
                  "clientdata", "icons", "renders", "comments", "avatars",
-                 "possession", "credits", "receipts", "shape"}
+                 "possession", "credits", "receipts", "miss", "shape"}
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
 
@@ -8578,6 +8584,98 @@ def case_ask_golden(ctx):
               "two renders in one process differ")
 
 
+# The door's outcome codes live in `wow-site/absence.py`; the gate holds every
+# emitted attribute to that set rather than to its own copy of the words.
+def _answer_region(body):
+    """The opening tag of the one answer region, or "" when none was drawn."""
+    match = re.search(r'<div class="answer"([^>]*)>', body)
+    return match.group(1) if match else ""
+
+
+def _answer_reason(body):
+    """(reason, slot) the answer region states; ("", "") when it states none."""
+    attrs = _answer_region(body)
+    reason = re.search(r'data-reason="([^"]*)"', attrs)
+    slot = re.search(r'data-slot="([^"]*)"', attrs)
+    return ((reason.group(1) if reason else ""),
+            (slot.group(1) if slot else ""))
+
+
+def case_ask_reason(ctx):
+    """Every `/ask` outcome states a closed-set code on its answer region.
+
+    Three outcomes, one attribute on the region the door wraps: an answered
+    line carries the facets the route filled from its own defaults, a refusal
+    names the field it needs (or says the line was not readable), and the
+    search fall-through says the door had no route of its own. The codes are
+    read back through `absence.ask_reason`, so the set is the module's and not
+    the gate's copy, and the prose is the same sentence the answer was read
+    from — the code rides beside it and never replaces a word.
+    """
+    import absence
+
+    cases = (
+        # line, reason, slot, a sentence the surface still says
+        ("what next at 43", "slot-missing", "character,faction",
+         "Leveling plan"),
+        ("what next", "slot-missing", "level", "but it needs Level"),
+        ("zxcvbnm", "unreadable", "", "Nothing here reads"),
+        ("thunderfury", "unreadable", "", "fits more than one answer"),
+        ("search for thunderfury", "no-route", "", "Search: thunderfury"),
+    )
+    for line, reason, slot, prose in cases:
+        status, _content_type, body, _response = ctx.server.respond(
+            "/ask", {"q": [line]}, ctx.read_db, ctx.read_db,
+            ctx.character_fixture)
+        text = body.decode("utf-8")
+        if status != 200:
+            _fail("ask-reason", f"200 for {line!r}", str(status))
+        got_reason, got_slot = _answer_reason(text)
+        if got_reason != reason:
+            _fail("ask-reason", f"{line!r} states data-reason={reason!r}",
+                  f"{got_reason!r} on {_answer_region(text)!r}")
+        if got_slot != slot:
+            _fail("ask-reason", f"{line!r} states data-slot={slot!r}",
+                  f"{got_slot!r} on {_answer_region(text)!r}")
+        if got_reason not in absence.ASK_REASONS:
+            _fail("ask-reason", f"{line!r} names a closed-set reason",
+                  f"{got_reason!r} not in {absence.ASK_REASONS}")
+        try:
+            absence.ask_reason(got_reason)
+        except ValueError:
+            _fail("ask-reason", f"{line!r} passes the closed-set check",
+                  f"ask_reason refused its own code {got_reason!r}")
+        if prose not in text:
+            _fail("ask-reason", f"{line!r} still says {prose!r}", text[:800])
+
+    # The set is closed: an outcome nobody registered raises rather than
+    # shipping as an attribute no tool can name.
+    try:
+        absence.ask_reason("answered")
+    except ValueError:
+        pass
+    else:
+        _fail("ask-reason", "an unregistered outcome raises",
+              "absence.ask_reason('answered') returned a code")
+
+    # The attribute is the door's chrome, not the answer's: the same line
+    # answered directly is the same words, and that page draws no region at all.
+    _s, _ct, asked, _r = ctx.server.respond(
+        "/ask", {"q": ["what next at 43"]}, ctx.read_db, ctx.read_db,
+        ctx.character_fixture)
+    _s, _ct, direct, _r = ctx.server.respond(
+        "/plan/leveling", {"level": ["43"]}, ctx.read_db, ctx.read_db,
+        ctx.character_fixture)
+    spoken = lambda body: " ".join(re.sub(r"<[^>]+>", " ", body.decode("utf-8")).split())
+    if spoken(asked) != spoken(direct):
+        _fail("ask-reason",
+              "the answered page says exactly what its route's own page says",
+              "the prose moved with the code")
+    if _answer_region(direct.decode("utf-8")):
+        _fail("ask-reason", "the direct route draws no answer region",
+              "a page that did not come through the door announced one")
+
+
 # ---------------------------------------------------------------- conversation
 
 # A turn is the question as typed plus the document the existing renderer
@@ -8968,6 +9066,7 @@ CANARY_LABELS = (
     "ask-intent canary",
     "ask-guess canary",
     "ask-render canary",
+    "ask-reason canary",
     "ask-addon canary",
     "voice-copy canary",
     "client-refusal canary",
@@ -9778,9 +9877,17 @@ def case_absence_literal(ctx):
     quest whose flags are recorded and whose sharable bit is not; a route row
     with no startable flag; a turn-in row with no endpoint name and no
     zone-differs flag; a dump row with no display name; and a roster member with
-    no name or no class colour. The page must say the absence in the phrase its
-    reason owns, and must not contain "None", "nan", "sha256 None", a "0 bytes"
-    for an absent size, a "?" placeholder or the grey disc.
+    no name or no class colour. Each surface says its own judged sentence (the
+    client row "does not carry the name", the patch log's source "wrote no
+    file", the sharable bit "was never read"), and the page must not contain
+    "None", "nan", "sha256 None", a "0 bytes" for an absent size, a "?"
+    placeholder or the grey disc.
+
+    The route-row and turn-in probes pass a bare null and a reason-only wrapper
+    straight to the view, so they prove the renderer's safety net: an unnamed
+    absence still reads as a named phrase, never as "yes" or "no". The
+    `absence_gate.py` document probes exercise the builders that emit the judged
+    sentences.
 
     Each site is checked separately and all failures are reported together, so a
     parent commit that leaks three of the six names all three rather than the
@@ -9818,7 +9925,9 @@ def case_absence_literal(ctx):
     client = {"status": "resolved", "build": "probe", "icon": {},
               "item": {"name": None, "quality": None, "item_level": None}}
     scan("client", _absence_html(ctx, ctx.view._client_blocks(item, client)),
-         must=("not recorded in this build",))
+         must=("the build does not carry the name",
+               "the build does not carry the quality",
+               "the build does not carry the item level"))
 
     # 2. The server patch log with no digest and no byte count.
     document = {"builds": [], "hotfixes": {}, "prehistory": [],
@@ -9831,14 +9940,14 @@ def case_absence_literal(ctx):
                 if block.get("kind") == "timeline"]
     scan("timeline", _absence_html(ctx, timeline),
          extra=(("0 bytes", "a size the source never recorded"),),
-         must=("sha256 not recorded in this build",))
+         must=("the probe wrote no file", "sha256 was never taken"))
 
     # 3. Flags recorded, the sharable bit not decoded.
     scan("quest-facts",
          _absence_html(ctx, ctx.view._quest_facts(
              {"facts": {"flags": 8, "sharable": None}})),
          extra=(("Not sharable", "a claim about the game from a missing column"),),
-         must=("not computed by this site",))
+         must=("the sharable bit was never read",))
 
     # 4. An open-quest row with no startable flag. A bare null and the builder's
     #    wrapper are both probed: the renderer must not turn either into "no".
@@ -9876,7 +9985,7 @@ def case_absence_literal(ctx):
                                       "columns": ["Name", "Level", "Race/class",
                                                   "Realm", "Quests", "Captured"],
                                       "rows": rows}]),
-         must=("key probe-key:", "not recorded in this build"))
+         must=("key probe-key:", "the dump recorded no display name"))
 
     # 7. A roster member the data lost a name or a class colour for. The
     #    nameless one is not a person and is not drawn; the colourless one gets
@@ -9899,7 +10008,7 @@ def case_absence_literal(ctx):
     finally:
         ctx.server.comments.cast = original
     text = _absence_html(ctx, [block] if block else [])
-    scan("comments", text, must=('class colour not recorded',))
+    scan("comments", text, must=('the roster recorded no class colour',))
     if "probe-b" in text or text.count('class="comment__author"') != 2:
         problems.append("comments: a nameless roster member was drawn")
     if "#7a7a7a" in text:
@@ -10048,6 +10157,7 @@ CASES = (
     ("voice-copy", case_voice_copy),
     *ASK_CASES,
     ("ask-golden", case_ask_golden),
+    ("ask-reason", case_ask_reason),
     ("chat-page", case_chat_page),
     ("chat-turns", case_chat_turns),
     ("chat-share", case_chat_share),
@@ -10685,6 +10795,18 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "ask-intent:item")
         failures += expect_red("ask-render canary", code, output,
                                "ask-intent:item")
+
+        # 24b. Drop the code from one surface: the refusal page would then state
+        #      no outcome at all, and ask-reason must go red on that surface —
+        #      a code that only ever appears on the answered page proves
+        #      nothing about the page a defect is actually reported from.
+        module_copy = tmp / "module-asknoreason"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '        return absence.ask_reason("unreadable"), ""',
+               '        return "", ""')
+        code, output = _run_child(module_copy, fixture, "ask-reason")
+        failures += expect_red("ask-reason canary", code, output, "ask-reason")
 
         # 25. Age the install page's copy of the addon's path: ask-addon must go
         #     red, because the page would then be telling a visitor to put the
@@ -11464,13 +11586,8 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-clientnone"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
-               '    if key not in row or row.get(key) is None:\n'
-               '        return _absent_cell(absence.missing(\n'
-               '            "not_recorded", "the game client\'s ItemSparse export"))\n'
-               '    return _cell(render(row.get(key)))',
-               '    if key not in row:\n'
-               '        return _cell(absence.phrase("not_recorded"))\n'
-               '    return _cell(render(row.get(key)))')
+               '    if key not in row or row.get(key) is None:\n',
+               '    if key not in row:\n')
         code, output = _run_child(module_copy, fixture, "absence-literal")
         failures += expect_red("client-none canary", code, output, "absence-literal")
 

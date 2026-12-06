@@ -23,6 +23,12 @@ menu, as a form with a label and an answer region.
 - `search.py` — read-model access. Owns the contentless-FTS rule: `items_fts`,
   `quests_fts` and `npcs_fts` are `content=''`, so every hit must join back on
   `rowid` to `r_items` / `r_quests` / `r_npcs`.
+- `miss.py` — the named 404's classification. `classify()` asks the store the
+  page did not read (KB-only means the read model is behind; nothing anywhere
+  means a recorded source gap; a character slug is dead), and `emit()` writes
+  one line to the server's log, `notthott-miss: <space> <id> <verdict>`. It
+  writes no file at request time; `wow-learning/notice.py` reads that line out
+  of band and turns it into a gap candidate.
 - `quest.py` — one quest from `wow_read.db`: the stub and its rewards from the
   client export, objectives, required items, reputation and the chain from the
   campaign merge. It also runs as a CLI (`--quest`, `--json`), so the same

@@ -42,7 +42,9 @@ import http.client
 import json
 import os
 import re
+import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -219,15 +221,128 @@ def fetch(base, path, timeout=10):
     return status, location, body
 
 
+
+BINDINGS = {
+    "reads": [
+        # The server: every route the manifest publishes is fetched from it.
+        {"name": "base", "kind": "source", "varies": True},
+        # The tree: the manifest decides which routes exist at all.
+        {"name": "root", "kind": "source", "varies": True},
+    ],
+    "writes": ["schema", "mode", "base", "grace", "exit_code",
+               "probed", "answered", "routes", "findings"],
+}
+
+CONTENT_CHECKED_AT = "2026-12-05T23:40:00+00:00"
+
+
+def header(base, root):
+    """Provenance: what was read, from where, and when the rules were last checked."""
+    build = "unknown"
+    proc = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
+                          capture_output=True, text=True)
+    if proc.returncode == 0 and proc.stdout.strip():
+        build = proc.stdout.strip()
+    return {"source": f"{base} + {root}/wow-site/CAPABILITIES.md",
+            "build": build,
+            "bindings": BINDINGS,
+            "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "content_checked_at": CONTENT_CHECKED_AT}
+
+
+def check_bindings(root=ROOT):
+    """Both declared reads must reach the output, or the declaration is a rumour.
+
+    `root` varies: two trees with different manifests must yield different route
+    sets. `base` varies: the document must carry the base it was handed.
+    """
+    import tempfile
+    failures = 0
+    routes_here = manifest_routes(root)
+    with tempfile.TemporaryDirectory(prefix="live-read-bindings-") as tmp:
+        variant = Path(tmp)
+        (variant / "wow-site").mkdir(parents=True)
+        source = (Path(root) / "wow-site" / "CAPABILITIES.md").read_text(encoding="utf-8")
+        trimmed = "\n".join(line for line in source.splitlines()
+                             if "/timeline" not in line)
+        (variant / "wow-site" / "CAPABILITIES.md").write_text(trimmed, encoding="utf-8")
+        try:
+            routes_there = manifest_routes(variant)
+        except Unreadable:
+            routes_there = []
+        if routes_here == routes_there:
+            print("FAIL check-bindings: two different manifests produced the same "
+                  "route set; root is not reaching the query")
+            failures += 1
+    doc = document("read", "http://192.0.2.1:9", [], 0)
+    if doc["base"] != "http://192.0.2.1:9":
+        print("FAIL check-bindings: the document did not carry the base it was handed")
+        failures += 1
+    if failures:
+        return 1
+    print(f"PASS check-bindings: root varies ({len(routes_here)} routes here, "
+          f"{len(routes_there)} from a trimmed manifest); base reaches the document")
+    return 0
+
+
+def replay(path):
+    """Re-run the analysis over recorded pages and compare to a written expectation.
+
+    The expectation in the fixture was written from the page, not dumped from a
+    run: a `None` cell must produce an `absence-words` finding on that route.
+    """
+    fixture = json.loads(Path(path).read_text())
+    pages = {route: tuple(row) for route, row in fixture.get("pages", {}).items()}
+    default = tuple(fixture.get("default", [200, "", "<html><body>ok</body></html>"]))
+
+    def fetcher(_base, route, _timeout=10):
+        return pages.get(route, default)
+
+    got, _probed = probe(fixture.get("base", "http://replay.invalid"),
+                         fixture.get("root", str(ROOT)), fetcher=fetcher)
+    want = [tuple(row) for row in fixture.get("expect", [])]
+    pairs = [((check, subject), (c, s)) for check, subject, _e in got for c, s in [want[0]]] if False else None
+    failures = 0
+    if len(got) != len(want):
+        print(f"REPLAY FAIL: {len(got)} finding(s), expected {len(want)}")
+        failures += 1
+    for index, ((check, subject, evidence), expected) in enumerate(zip(got, want), start=1):
+        if (check, subject) != tuple(expected):
+            print(f"REPLAY FAIL row {index}: got ({check}, {subject}), want {tuple(expected)}")
+            failures += 1
+    if failures:
+        print(f"FAIL replay: {failures} difference(s) from {path}")
+        return 1
+    print(f"PASS replay: {len(want)} case(s) from {Path(path).name}, "
+          f"expectation written from the recorded page by hand")
+    return 0
+
+
 # ----------------------------------------------------------------- findings
 
 def findings(base, root=ROOT, timeout=10, grace=DEFAULT_GRACE, now=None):
-    """[(check, subject, evidence)] — pure over the fetched pages and two files."""
+    """[(check, subject, evidence)] — pure over the fetched pages and two files.
+
+    Kept as the old shape for census.py, which unpacks three-tuples. Callers that
+    need to know *what was read* use `probe()`; a green that cannot say how many
+    routes it visited is unfalsifiable from its own output.
+    """
+    return probe(base, root, timeout, grace, now)[0]
+
+
+def probe(base, root=ROOT, timeout=10, grace=DEFAULT_GRACE, now=None, fetcher=None):
+    """(findings, probed) — the second half names every route and its status.
+
+    `fetcher` exists so a recorded page can be replayed through the same
+    analysis: a replay that re-derives its fixture from the server is a second
+    live run wearing a different name.
+    """
     if not re.match(r"^https?://", base or ""):
         raise Unreadable(f"--base is not an http(s) URL: {base!r}")
+    fetch_page = fetcher or fetch
     root = Path(root)
     routes = manifest_routes(root)
-    out = []
+    out, probed = [], []
     for route, declared in routes:
         path = render_route(route)
         if path is None:
@@ -235,11 +350,14 @@ def findings(base, root=ROOT, timeout=10, grace=DEFAULT_GRACE, now=None):
                         "a manifest placeholder has no probe value; the gate "
                         "cannot fetch it, and guessing would probe a page "
                         "nobody asked for"))
+            probed.append({"route": route, "path": None, "status": None,
+                           "findings": 1, "note": "no probe value"})
             continue
         try:
-            status, location, body = fetch(base, path, timeout)
+            status, location, body = fetch_page(base, path, timeout)
         except OSError as exc:
             raise Unreadable(f"{path} could not be fetched: {exc}") from exc
+        before = len(out)
         # A route with a placeholder is probed with the manifest's own sample
         # object, and a sample nobody has is a 404 by design: the object pages
         # are covered by the words rule below and by `capability_gate`'s
@@ -251,6 +369,8 @@ def findings(base, root=ROOT, timeout=10, grace=DEFAULT_GRACE, now=None):
         for literal, text in placeholder_cells(body):
             out.append(("absence-words", route,
                         f"{path}: a fact cell says {text!r} (literal {literal!r})"))
+        probed.append({"route": route, "path": path, "status": status,
+                       "findings": len(out) - before})
 
     served = (root / ".served-commit").read_text().strip() if (root / ".served-commit").is_file() else ""
     pin_file = root / ".pinned-commit"
@@ -262,7 +382,7 @@ def findings(base, root=ROOT, timeout=10, grace=DEFAULT_GRACE, now=None):
         problem = stale_problem(served, pin, age, grace)
         if problem:
             out.append(("stale-site", f"{root.name or 'deploy'}/.served-commit", problem))
-    return out
+    return out, probed
 
 
 # ------------------------------------------------------------------- self-test
@@ -323,11 +443,18 @@ def self_test():
 
 # ----------------------------------------------------------------------- main
 
-def document(mode, base, result, code):
-    return {"schema": SCHEMA, "mode": mode, "base": base,
-            "grace": DEFAULT_GRACE, "exit_code": code,
-            "findings": [{"check": c, "subject": s, "evidence": e}
-                         for c, s, e in result]}
+def document(mode, base, result, code, probed=None, header=None):
+    """The answer and its basis: a green has to say how much was read."""
+    doc = {"schema": SCHEMA, "mode": mode, "base": base,
+           "grace": DEFAULT_GRACE, "exit_code": code,
+           "probed": len(probed or []),
+           "answered": sum(1 for row in (probed or []) if row.get("status") == 200),
+           "routes": probed or [],
+           "findings": [{"check": c, "subject": s, "evidence": e}
+                        for c, s, e in result]}
+    if header:
+        doc["header"] = header
+    return doc
 
 
 def main(argv=None):
@@ -340,22 +467,34 @@ def main(argv=None):
     parser.add_argument("--now", type=float, default=None)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--header", action="store_true")
+    parser.add_argument("--check-bindings", action="store_true")
+    parser.add_argument("--replay", metavar="FILE")
     args = parser.parse_args(argv)
 
     if args.self_test:
         return self_test()
+    if args.header:
+        print(json.dumps(header(args.base, args.root), indent=1, sort_keys=True))
+        return 0
+    if args.check_bindings:
+        return check_bindings(args.root)
+    if args.replay:
+        return replay(args.replay)
     try:
-        result = findings(args.base, args.root, args.timeout, args.grace, args.now)
+        result, probed = probe(args.base, args.root, args.timeout, args.grace, args.now)
     except Unreadable as gap:
         print(f"GAP live_read: {gap}")
         return 2
     code = 1 if result else 0
     if args.json:
-        print(json.dumps(document("read", args.base, result, code), indent=1))
+        print(json.dumps(document("read", args.base, result, code, probed,
+                                  header(args.base, args.root)), indent=1))
     else:
         for check, subject, evidence in result:
             print(f"FAIL live:{check}:{subject}: {evidence}")
-        print(f"{len(result)} finding(s) on {args.base}")
+        print(f"{len(result)} finding(s) on {args.base} "
+              f"({len(probed)} route(s) probed)")
     return code
 
 
