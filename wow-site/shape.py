@@ -34,7 +34,10 @@ from typing import Any, Callable, NamedTuple
 
 # The four states a roadmap item may name. Part of the document's shape, not a
 # display choice: `testing/roadmap_snapshot.py` writes one of these and no page
-# invents a fifth.
+# invents a fifth. Board statuses `done` and `archived` deliberately have no
+# state here: the snapshot and the roadmap gate refuse them by name (an
+# unedited matrix, or a card the board no longer holds as live work) rather
+# than mapping them to a guessed state.
 ROADMAP_STATES = ("shipped", "building", "next", "considering")
 
 

@@ -69,10 +69,11 @@ BOARD_SLUG = "notthott"
 NO_ROUTE = "\u2014"
 BLOCKED_NOTE = "waiting on data or a decision"
 STATES = ("shipped", "building", "next", "considering")
-# The only board-status mapping. `done` and `archived` are deliberately absent:
-# a `done` card under a `not-yet` row is an unedited matrix, and an `archived`
-# card is a capability the doc still names but the board no longer holds. Both
-# are refused by name rather than guessed at.
+# The only board-status mapping for live work. `done` and `archived` are
+# deliberately absent and refused by name in `build()` below: a `done` card
+# under a `not-yet` row is an unedited matrix, and an `archived` card is a
+# capability the doc still names but the board no longer holds as live work.
+# Neither is guessed at with a state.
 STATUS_STATE = {
     "running": "building",
     "review": "building",
@@ -313,6 +314,11 @@ def build(doc_text, matrix_text, board_rows, *, generated_at, source_sha,
                 raise RoadmapError(
                     f"{matrix_source}: {capability!r} is not-yet on card {card}, "
                     "but that card is done and the matrix was not updated")
+            if status == "archived":
+                raise RoadmapError(
+                    f"{matrix_source}: {capability!r} is not-yet on card {card}, "
+                    "but that card is archived and the board no longer holds it "
+                    "as live work; flip the row or point the matrix at a live card")
             state = STATUS_STATE.get(status)
             if state is None:
                 raise RoadmapError(
@@ -513,7 +519,7 @@ CANARY_LABELS = (
     "deterministic-canary", "check-clean-canary", "fingerprint-canary", "stale-doc-canary",
     "matrix-drift-canary", "bad-theme-canary", "foreign-bullet-canary",
     "no-board-canary", "missing-card-canary", "done-card-canary",
-    "empty-doc-canary",
+    "archived-card-canary", "empty-doc-canary",
 )
 
 SELF_DOC = """# The roadmap
@@ -705,6 +711,15 @@ def self_test():
         expect("done-card-canary", done,
                ["--write", "--now", FIXED_NOW, "--board-db", str(done / "board.db")],
                2, "but that card is done")
+
+        archived = _plant_tree(tmp / "archived", board=(
+            ("t_11112222", "archived", "repair cost, shelved"),
+            ("t_33334444", "triage", "talent trees, parked"),
+        ))
+        expect("archived-card-canary", archived,
+               ["--write", "--now", FIXED_NOW, "--board-db",
+                str(archived / "board.db")],
+               2, "but that card is archived")
 
         empty = _plant_tree(tmp / "empty", doc="# Empty\n\nNo themes here.\n")
         expect("empty-doc-canary", empty, ["--check"], 2, "names no '## Theme:' section")

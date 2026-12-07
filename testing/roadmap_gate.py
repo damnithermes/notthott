@@ -397,6 +397,17 @@ def check_board_cards(items, rows):
                             f"{card}, which is missing from the board")
             continue
         status = row["status"]
+        if status == "done":
+            failures.append(f"item {number} ({item.get('capability')!r}) card {card} "
+                            f"is 'done' under a not-yet row; the matrix was not "
+                            f"updated (a done card has no roadmap state)")
+            continue
+        if status == "archived":
+            failures.append(f"item {number} ({item.get('capability')!r}) card {card} "
+                            f"is 'archived', a status the mapping does not reach: "
+                            f"the board no longer holds it as live work; flip the "
+                            f"row or point the matrix at a live card")
+            continue
         state = STATUS_STATE.get(status)
         if state is None:
             failures.append(f"item {number} ({item.get('capability')!r}) card {card} "

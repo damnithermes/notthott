@@ -1,7 +1,7 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "be9d7c871114a2c02ce3976d54ab9e30e75d6168c4a724cc84c8994ec29d79f9",
+    "wow-site/CAPABILITIES.md": "ef1b3dab3de73b97fb497ca673399cbe3449d6f0f5d1ae4cff8f93a70941a336",
     "docs/design-system.md": "ee339f14751b502b70dd5b2eccac61d4e39d0fcad12b013d6193c32324ee2958"
   },
   "pages": {
@@ -596,9 +596,7 @@
         "testing/capability_gate.py"
       ],
       "entry_points_truncated": 0
-    }
-  },
-  "pending": {
+    },
     "wow-auction-vendor-watch/1": {
       "schema": "wow-auction-vendor-watch/1",
       "capabilities": [
@@ -607,14 +605,18 @@
       "routes": [
         "/vendor-watch"
       ],
-      "state": "not-yet",
-      "card": "t_bf7fd299",
+      "entry_points": [
+        "wow-auction/router/scripts/tsm_vendor.py",
+        "wow-site/server.py"
+      ],
       "module": "wow-auction",
       "gates": [
         "testing/money_contract.py",
         "testing/auction_stress.py",
         "testing/capability_gate.py"
-      ]
+      ],
+      "entry_points_truncated": 0
     }
-  }
+  },
+  "pending": {}
 }
