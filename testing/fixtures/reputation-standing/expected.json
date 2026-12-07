@@ -1,0 +1,155 @@
+{
+ "source": "Hand-read 2026-12-07 from the five committed wow-character/<slug>/<given>-reputations.json captures (douglas-falcon, elan-sleazebagano, internal-cooldown, money-bananastand, say-vandelay). Derived fields are computed from ceiling/value/floor in the raw rows; the union is every faction name any capture records. Independent of the reader.",
+ "expected_counts": {
+  "captures": 5,
+  "faction_union": 24,
+  "rows": 120,
+  "observed": 37,
+  "unobserved": 83,
+  "negative_value": 2,
+  "at_tier_ceiling": 0
+ },
+ "expected_faction_union": [
+  "Argent Dawn",
+  "Azeroth Commerce Authority",
+  "Bloodsail Buccaneers",
+  "Booty Bay",
+  "Brotherhood of the Horse",
+  "Cenarion Circle",
+  "Darkmoon Faire",
+  "Darkspear Trolls",
+  "Darnassus",
+  "Everlook",
+  "Gadgetzan",
+  "Gnomeregan Exiles",
+  "High Order",
+  "Ironforge",
+  "Kirin Tor",
+  "Nightclaw Druids",
+  "Orgrimmar",
+  "Powderfuse",
+  "Ratchet",
+  "Stormwind",
+  "Thorium Brotherhood",
+  "Thunder Bluff",
+  "Timbermaw Hold",
+  "Undercity"
+ ],
+ "expected_standings_observed": [
+  "Friendly",
+  "Hated",
+  "Honored",
+  "Neutral",
+  "Unfriendly"
+ ],
+ "expected_by_standing": {
+  "Friendly": 19,
+  "Hated": 1,
+  "Honored": 2,
+  "Neutral": 14,
+  "Unfriendly": 1
+ },
+ "expected_derivations": {
+  "to_next": "ceiling - value (points until the next standing tier)",
+  "into_tier": "value - floor (points into the current tier)",
+  "tier_span": "ceiling - floor (the tier's width)"
+ },
+ "expected_spot_rows": [
+  {
+   "dataset": "douglas-falcon",
+   "faction": "Argent Dawn",
+   "standing": "Neutral",
+   "value": 1385,
+   "ceiling": 3000,
+   "floor": 0,
+   "to_next": 1615,
+   "into_tier": 1385,
+   "tier_span": 3000,
+   "observed": true
+  },
+  {
+   "dataset": "douglas-falcon",
+   "faction": "Bloodsail Buccaneers",
+   "standing": "Hated",
+   "value": -7250,
+   "ceiling": -6000,
+   "floor": -42000,
+   "to_next": 1250,
+   "into_tier": 34750,
+   "tier_span": 36000,
+   "observed": true
+  },
+  {
+   "dataset": "douglas-falcon",
+   "faction": "Stormwind",
+   "standing": "Honored",
+   "value": 18441,
+   "ceiling": 21000,
+   "floor": 9000,
+   "to_next": 2559,
+   "into_tier": 9441,
+   "tier_span": 12000,
+   "observed": true
+  },
+  {
+   "dataset": "douglas-falcon",
+   "faction": "Timbermaw Hold",
+   "standing": "Unfriendly",
+   "value": -2670,
+   "ceiling": 0,
+   "floor": -3000,
+   "to_next": 2670,
+   "into_tier": 330,
+   "tier_span": 3000,
+   "observed": true
+  },
+  {
+   "dataset": "douglas-falcon",
+   "faction": "Darkspear Trolls",
+   "standing": "not observed on this dump",
+   "value": null,
+   "ceiling": null,
+   "floor": null,
+   "to_next": null,
+   "into_tier": null,
+   "tier_span": null,
+   "observed": false
+  },
+  {
+   "dataset": "money-bananastand",
+   "faction": "Nightclaw Druids",
+   "standing": "Neutral",
+   "value": 0,
+   "ceiling": 3000,
+   "floor": 0,
+   "to_next": 3000,
+   "into_tier": 0,
+   "tier_span": 3000,
+   "observed": true
+  },
+  {
+   "dataset": "internal-cooldown",
+   "faction": "Stormwind",
+   "standing": "Friendly",
+   "value": 3225,
+   "ceiling": 9000,
+   "floor": 3000,
+   "to_next": 5775,
+   "into_tier": 225,
+   "tier_span": 6000,
+   "observed": true
+  },
+  {
+   "dataset": "say-vandelay",
+   "faction": "Undercity",
+   "standing": "Neutral",
+   "value": 500,
+   "ceiling": 3000,
+   "floor": 0,
+   "to_next": 2500,
+   "into_tier": 500,
+   "tier_span": 3000,
+   "observed": true
+  }
+ ]
+}
