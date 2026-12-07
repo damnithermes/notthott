@@ -280,7 +280,7 @@ section.credits h2 {
 .timeline__node--on > .timeline__mark {
   background: var(--gold);
   border-color: var(--gold);
-  box-shadow: 0 0 0 3px rgba(138, 90, 43, 0.16);
+  box-shadow: var(--nt-timeline-mark-shadow);
 }
 
 .timeline__when {

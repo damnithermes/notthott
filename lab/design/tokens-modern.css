@@ -117,6 +117,14 @@
     --nt-q-legendary: #e8933f;
     --nt-q-artifact: #d9a100;
     --nt-q-heirloom: #45b6dd;
+
+    /* values lifted from the two hand-written sheets. Same hues, lifted for
+       the warm near-black ground; the mask stays black because it is a fade,
+       not a surface. */
+    --nt-btn-face: #2c2f35;
+    --nt-btn-hover: #383c44;
+    --nt-btn-active: #444951;
+    --nt-timeline-mark-shadow: 0 0 0 3px rgba(214, 164, 105, .16);
   }
 }
 

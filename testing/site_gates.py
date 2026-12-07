@@ -6387,16 +6387,19 @@ def _css_colour(value, variables, seen=()):
     return value if HEX_COLOUR.fullmatch(value) else None
 
 
-def _sheet_quality_colours(path):
+def _sheet_quality_colours(path, shared_variables=None):
     """{quality: [colour, ...]} from one sheet, in file order.
 
     Both spellings of the palette are read: a `.q-<quality>` rule (the page
     theme and the tooltip alike) and an `--nt-q-<quality>` token (the skin's
     mirror of the same values). A sheet that names a tier through either one is
-    making the same claim about it.
+    making the same claim about it. Tokens declared in another sheet arrive in
+    `shared_variables`, so a lifted `color: var(--nt-q-poor)` resolves to the
+    same answer the literal used to carry; the sheet's own definitions win.
     """
     rules = _css_rules(path.read_text(encoding="utf-8"))
-    variables = _css_custom_properties(rules)
+    variables = dict(shared_variables or {})
+    variables.update(_css_custom_properties(rules))
     colours = {}
     for selector, declarations in rules:
         tiers = {name for name in QUALITY_RULE.findall(selector)
@@ -6419,7 +6422,12 @@ def _sheet_quality_colours(path):
 def _quality_colour_problems(static):
     """Every way the shipped sheets break the tier rule, as named strings."""
     problems = []
-    sheets = {name: _sheet_quality_colours(static / name)
+    # A tier may name its colour through a token the sheet did not declare.
+    # tokens.css owns the --nt-* palette, so give every sheet that map too;
+    # otherwise a migrated `.q-*` rule reads as "no colour" for its tier.
+    shared = _css_custom_properties(
+        _css_rules((static / "tokens.css").read_text(encoding="utf-8")))
+    sheets = {name: _sheet_quality_colours(static / name, shared)
               for name in ("theme-2006.css", "tokens.css", "tooltip.css")}
     # 1. A tier with no colour, or two tiers sharing one.
     for sheet, colours in sheets.items():
@@ -7111,7 +7119,12 @@ def case_about_page(ctx):
         ("@media (max-width: 900px)", "the stack under 900px"),
     ):
         if needle not in css:
-            _fail("about-page", why, "missing from static/style.css")
+            _fail("about-page", why,
+                  "missing from static/style.css or static/tokens.css")
+    # A token only helps if the portrait still applies a mask at all.
+    if "mask-image:" not in css:
+        _fail("about-page", "the portrait carries a mask",
+              "no mask-image in static/style.css")
 
 
 # ---------------------------------------------------------------- method pages

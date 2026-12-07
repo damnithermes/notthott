@@ -84,6 +84,15 @@
   --nt-q-artifact: #966000;
   --nt-q-heirloom: #0070a0;
 
+
+  /* lifted from the two hand-written sheets: values that had no --nt-* token.
+     Each light value is the exact literal it replaced, so light mode is
+     unchanged; the dark readings live in lab/design/tokens-modern.css. */
+  --nt-btn-face: #e9e9e9;
+  --nt-btn-hover: #dedede;
+  --nt-btn-active: #d2d2d2;
+  --nt-timeline-mark-shadow: 0 0 0 3px rgba(138, 90, 43, 0.16);
+
   /* borders, focus, density (§3.4) */
   --nt-border: 1px;
   --nt-accent: 3px;
