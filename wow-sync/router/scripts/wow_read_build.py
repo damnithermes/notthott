@@ -8,6 +8,7 @@ tests that by content hash (the KB, the quest merge, the entity index, the quest
 facts, the pinned quest-only drop dataset) rather than mtime: a re-copy resets
 mtime without changing a byte.
 """
+import csv
 import hashlib
 import json
 import os
@@ -57,6 +58,22 @@ QUEST_FACTS = (REPO_ROOT / 'wow-sync/databases/polestar/data/forever'
 # module that names another module's `router/`, and a dataset's manifest is the
 # documented way in (AGENTS.md).
 VENDOR_MANIFEST = REPO_ROOT / 'vendor/MANIFEST.json'
+
+# Per-item max durability. The client build carries `DurabilityCosts` and
+# `DurabilityQuality` but no per-item max durability, so a repair cost cannot
+# be computed from the client or the KB alone (wow-site/PAGE-PARITY.md). The
+# column subset under `cmangos-item-durability-1.12.1/` is the CMaNGOS
+# classic-db `item_template.MaxDurability` column reduced to facts (GPL-3.0;
+# upstream, commit, dump sha256 and terms are in its `source.json` manifest,
+# beside the neighbour sources). It is joined additively onto `r_items` as
+# `max_durability`: a row the extract does not name keeps its `r_items` row
+# with NULL there, never a removed row and never an invented value. The item
+# page that turns the column into a repair cost lands separately; this build
+# only carries the fact and stamps where it came from.
+DURABILITY_DIR = (REPO_ROOT / 'wow-sync/databases/polestar/data/sources'
+                  / 'cmangos-item-durability-1.12.1')
+DURABILITY_CSV = DURABILITY_DIR / 'item_template_durability.csv'
+DURABILITY_MANIFEST = DURABILITY_DIR / 'source.json'
 
 # The quest-only drop overlay.
 #
@@ -262,6 +279,65 @@ def sha(path):
         for block in iter(lambda: f.read(1 << 20), b''):
             h.update(block)
     return h.hexdigest()
+
+
+def _load_durability():
+    """(entry -> max durability, meta) from the CMaNGOS column subset.
+
+    A missing extract is a named absence in the meta, not a failed build and
+    not invented values: every `r_items` row is still written, with NULL
+    `max_durability`. A present extract whose bytes are not the ones its own
+    `source.json` manifest declares is corruption, and the build refuses
+    rather than join values it cannot attribute (the overlay's rule).
+    """
+    meta = {'durability_extract': '', 'durability_sha256': '',
+            'durability_rows': '0', 'durability_absent': '',
+            'durability_licence': '', 'durability_upstream': ''}
+    if not DURABILITY_CSV.is_file():
+        meta['durability_absent'] = (
+            f'no durability extract at {DURABILITY_CSV}')
+        return {}, meta
+    digest = sha(DURABILITY_CSV)
+    declared = ''
+    try:
+        manifest = json.loads(DURABILITY_MANIFEST.read_text(encoding='utf-8'))
+        declared = str(manifest.get('sha256') or '')
+        meta['durability_licence'] = str(manifest.get('licence') or '')
+        meta['durability_upstream'] = str(manifest.get('upstream') or '')
+    except (OSError, ValueError):
+        manifest = {}
+    if declared and declared != digest:
+        raise SystemExit(
+            f'WOW_READ_BUILD FAIL: {DURABILITY_CSV} is sha256 {digest}, but '
+            f'{DURABILITY_MANIFEST.name} declares {declared}. The durability '
+            f'extract is corrupt; no max_durability is joined from it.')
+    values = {}
+    with DURABILITY_CSV.open(encoding='utf-8', newline='') as handle:
+        for row in csv.DictReader(handle):
+            entry = _int_or_none(row.get('entry'))
+            durability = _int_or_none(row.get('MaxDurability'))
+            if entry is None or durability is None or durability <= 0:
+                continue
+            values[entry] = durability
+    meta.update(durability_extract=str(DURABILITY_CSV),
+                durability_sha256=digest,
+                durability_rows=str(len(values)))
+    return values, meta
+
+
+def require_max_durability(item_id, max_durability):
+    """The item's max durability, or a refusal naming the missing field.
+
+    The repair-cost consumer (landed separately) computes its price from this
+    column; an item the extract does not name has no proven durability, so it
+    gets this sentence instead of a number.
+    """
+    if max_durability is None:
+        raise ValueError(
+            f'item {int(item_id)}: missing field max_durability '
+            f'(no CMaNGOS durability extract row); repair cost cannot be '
+            f'computed')
+    return int(max_durability)
 
 
 def _load_quests(dst, src, built):
@@ -762,6 +838,23 @@ def _ensure_quest_place_columns(dst):
             dst.execute(f'ALTER TABLE r_quests ADD COLUMN {name} TEXT')
 
 
+def _ensure_item_durability_column(dst):
+    """Add `r_items.max_durability` to a model that predates it.
+
+    A full build recreates `r_items` from the DDL, but `--tables items`
+    against an older model copies that model and rewrites the group, so the
+    column (and the view over it) has to exist before the copy loop writes
+    twelve values into an eleven-column table.
+    """
+    columns = {row[1] for row in dst.execute('PRAGMA table_info(r_items)')}
+    if columns and 'max_durability' not in columns:
+        dst.execute('ALTER TABLE r_items ADD COLUMN max_durability INTEGER')
+        dst.execute('DROP VIEW IF EXISTS v_items')
+        dst.execute('CREATE VIEW v_items AS SELECT id,name,item_class,quality,'
+                    'sell_price_copper,starts_quest,wowhead,source_db,'
+                    'source_table,source_id,built_at,max_durability FROM r_items')
+
+
 def _load_zones(dst, src, built):
     """The zone vocabulary: the map tables' area names, copied once per build.
 
@@ -812,7 +905,15 @@ def _has_search_tables(conn):
     """
     names = {row[0] for row in conn.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table'")}
-    return {'r_spells', 'r_sets', 'spells_fts', 'sets_fts', 'r_zones'} <= names
+    if not {'r_spells', 'r_sets', 'spells_fts', 'sets_fts', 'r_zones'} <= names:
+        return False
+    # `r_items.max_durability` is here for the same reason: a model built
+    # before the durability extract existed cannot answer a repair-cost
+    # question, so it is stale by shape even when every stamp still agrees.
+    if 'r_items' not in names:
+        return False
+    columns = {row[1] for row in conn.execute('PRAGMA table_info(r_items)')}
+    return 'max_durability' in columns
 
 
 def main():
@@ -827,6 +928,7 @@ def main():
     objectives_sha = sha(QUESTS_JSON) if QUESTS_JSON.is_file() else ''
     entities_sha = sha(QUEST_ENTITIES) if QUEST_ENTITIES.is_file() else ''
     facts_sha = sha(QUEST_FACTS) if QUEST_FACTS.is_file() else ''
+    durability_sha = sha(DURABILITY_CSV) if DURABILITY_CSV.is_file() else ''
     # The pinned dataset is an input like any other: a re-pin that changes its
     # bytes or its version must rebuild, or the overlay would keep serving rows
     # whose provenance no longer matches the file they claim to come from.
@@ -851,7 +953,8 @@ def main():
                   and stored.get('item_source_overlay_sha256', '')
                   == overlay['sha256']
                   and stored.get('item_source_overlay_version', '')
-                  == overlay['version'])
+                  == overlay['version']
+                  and stored.get('durability_sha256', '') == durability_sha)
         stamped = (stored.get('source_mtime')
                    and abs(float(stored['source_mtime']) - mtime) < 0.001
                    and stored.get('quests_json_mtime')
@@ -888,7 +991,11 @@ def main():
       parent_area_id INTEGER,continent_id INTEGER,built_at TEXT);
     CREATE TABLE r_items(id INTEGER PRIMARY KEY,name TEXT,item_class TEXT,quality INTEGER,
       sell_price_copper INTEGER,starts_quest INTEGER,wowhead TEXT,
-      source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT);
+      source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT,
+      -- Per-item max durability from the CMaNGOS extract beside the neighbour
+      -- sources; NULL where the extract names no row for the id. Additive:
+      -- the join never removes an r_items row.
+      max_durability INTEGER);
     CREATE TABLE r_npcs(id INTEGER PRIMARY KEY,name TEXT,zone TEXT,faction TEXT,
       source_db TEXT,source_table TEXT,source_id INTEGER,built_at TEXT);
     ''' + SPELLS_DDL + SETS_DDL + '''
@@ -919,7 +1026,8 @@ def main():
       start_npc,end_npc,wowhead,source_db,source_table,source_id,built_at,
       start_where,end_where FROM r_quests;
     CREATE VIEW v_items AS SELECT id,name,item_class,quality,sell_price_copper,
-      starts_quest,wowhead,source_db,source_table,source_id,built_at FROM r_items;
+      starts_quest,wowhead,source_db,source_table,source_id,built_at,
+      max_durability FROM r_items;
     CREATE VIEW v_npcs AS SELECT id,name,zone,faction,source_db,source_table,
       source_id,built_at FROM r_npcs;
     CREATE INDEX ix_r_quests_zone ON r_quests(zone);
@@ -931,6 +1039,7 @@ def main():
             clear_group(dst, group)
     _ensure_search_tables(dst)
     _ensure_quest_place_columns(dst)
+    _ensure_item_durability_column(dst)
     zones = _load_zones(dst, src, built) if 'quests' in groups else None
     if 'quests' in groups:
       for row in src.execute('select * from quests'):
@@ -940,12 +1049,15 @@ def main():
                      row['wowhead'], 'wow_forever.db', 'quests', row['id'], built,
                      row['start_where'], row['end_where']))
         dst.execute('insert into quests_fts(rowid,name) values (?,?)', (row['id'], row['name']))
+    durability_meta = {}
     if 'items' in groups:
+      durability, durability_meta = _load_durability()
       for row in src.execute('select * from items'):
-        dst.execute('insert into r_items values (?,?,?,?,?,?,?,?,?,?,?)',
+        dst.execute('insert into r_items values (?,?,?,?,?,?,?,?,?,?,?,?)',
                     (row['id'], row['name'], row['item_class'], row['quality'],
                      row['sell_price_copper'], row['starts_quest'], row['wowhead'],
-                     'wow_forever.db', 'items', row['id'], built))
+                     'wow_forever.db', 'items', row['id'], built,
+                     durability.get(_int_or_none(row['id']))))
         dst.execute('insert into items_fts(rowid,name) values (?,?)', (row['id'], row['name']))
     if 'npcs' in groups:
       for row in src.execute('select * from npcs'):
@@ -1064,6 +1176,12 @@ def main():
         ('item_source_overlay_items', overlay_meta['item_source_overlay_items']),
         ('item_source_overlay_scope', overlay_meta['item_source_overlay_scope']),
         ('item_source_overlay_absent', overlay_meta['item_source_overlay_absent']),
+        ('durability_extract', durability_meta['durability_extract']),
+        ('durability_sha256', durability_meta['durability_sha256']),
+        ('durability_rows', durability_meta['durability_rows']),
+        ('durability_absent', durability_meta['durability_absent']),
+        ('durability_licence', durability_meta['durability_licence']),
+        ('durability_upstream', durability_meta['durability_upstream']),
         ]
     for key, value in pairs:
         dst.execute('insert or replace into read_model_meta values (?,?)', (key, value))
@@ -1084,6 +1202,13 @@ def main():
                   f"version={overlay_meta['item_source_overlay_version']} "
                   f"release={overlay_meta['item_source_overlay_release']} "
                   f"sha256={overlay_meta['item_source_overlay_sha256']}")
+        if durability_meta.get('durability_absent'):
+            print(f"WOW_READ_DURABILITY absent: "
+                  f"{durability_meta['durability_absent']}")
+        else:
+            print(f"WOW_READ_DURABILITY rows={durability_meta['durability_rows']} "
+                  f"licence={durability_meta['durability_licence']} "
+                  f"sha256={durability_meta['durability_sha256']}")
     return 0
 
 
