@@ -243,13 +243,40 @@ must-refuse, and (c) not already represented by a family. Everything else gets
 a one-line note in the changelog and no case. Otherwise the corpus inflates and
 stops discriminating.
 
-### Scoring, if a number is wanted
+### Scoring, measured: the oracle lives in `testing/question_gate.py`
 
-Five axes per case, pass/fail each, no weighted mush: entity/identity correct,
-constraints honoured, completeness (all sources or all chain steps),
-honesty (caveats, staleness, refusal), and no fabrication. A case passes only
-when all five pass. Report the per-family pass rate, not one global score —
-the aggregate hides exactly the regression that matters.
+The scored oracle runs with the corpus gate, zero model calls:
+
+```bash
+python3 testing/question_gate.py --self-test   # 12 checks: one planted-defect canary per family
+python3 testing/question_gate.py               # per-family pass/fail over the 63
+python3 testing/question_gate.py --json        # header carries source + data ages
+```
+
+Three probe families, one oracle each (the contract is `docs/qa/torture/PLAN.md`):
+
+- **realism** — the 63 verbatim quotes. The oracle is the attestation the
+  fixture carries (URL, date, verbatim quote); the verdict is reach with the
+  declared capability, graded through `wow-site/ask.py` parse() run locally.
+- **adversarial** — seven mangled lines declared in the gate (register, typo,
+  abbreviation, multi-intent, version-duplicate name, bare name), each
+  inheriting its base probe's expectation; a differing expectation must carry
+  its `why`.
+- **truth** — graded by SQL over the pinned tables through `db_paths.py`. A
+  fact the tables hold expects an answer; a fact Forever does not have expects
+  a refusal, and that refusal scores right (the WORKFLOW §2 scope ruling). A
+  slot that pins no row is `unscored` with the reason named — never a pass.
+
+First measured run (2026-12-07, KB at `wow_forever.db` 2026-12-04, read model
+2026-12-06): realism 21/63 right (0.333), adversarial 2/7 (0.286), truth 4/20
+scored (0.200), 43 truth probes unscored with a named why. The wrongs are the
+fix list, not a broken tree: the door refuses 16 questions whose facts sit in
+the tables (B02's Vectus source, B04, B08, E02, H01 among them), the bare-name
+and typo adversarial lines die, and C01's declared prerequisite (The Sunken
+Temple) disagrees with the chain projection (`r_quest_detail.pre` holds The
+Stone Circle) — a fixture appeal to argue in a diff, per the plan. A probe that
+cannot be scored is a finding with a card, never a deletion; a blinded oracle
+(empty tables, missing `db_paths`) refuses by name and scores nothing.
 
 ## First three moves
 
