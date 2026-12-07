@@ -3,23 +3,26 @@
 
 TELEMETRY.md's rule: a field ships only when a named gate consumes it and a
 finding is written from it. `ah_history.py --json` prints the price series and
-own-sale outcomes; this gate runs that document and asserts the fields a player
-would read, so an unconsumed field cannot ship. CI runs it from
+own-sale outcomes; this gate runs that document and asserts EVERY field a
+player reads, so an unconsumed field cannot ship. CI runs it from
 `testing/capability_gate.py` (its CONSUMING_GATES list), not from a `ci.yml`
 step: `ci.yml` is pinned by `testing/trust_root.py`, and a pull request cannot
 re-pin the root manifest a gate is measured against.
 
 The finding it produces: `price-history:<assertion>` — e.g. the observed series
-for item 4601 drifting from the hand-checked capture, or an own-sale outcome
-losing its `sold` flag. `--self-test` plants a corrupted capture in a scratch
-state root and requires the live assertions to go red, so a blinded gate cannot
-pass. The check is hermetic: it re-runs the reader by subprocess, never imports
-a neighbour's `router/`.
+for item 4601 drifting from the hand-checked capture, an own-sale outcome
+losing its `sold` flag, or a row dropping `listings`, `quantity`, `source` or a
+timestamp. `--self-test` plants two defects (a corrupted price and a dropped
+field) and requires the live assertions to go red, so a blinded gate cannot
+pass. `--attack dropped-field` re-measures the second one against the live
+capture. The check is hermetic: it re-runs the reader by subprocess, never
+imports a neighbour's `router/`.
 
     python3 testing/price_history_gate.py
     python3 testing/price_history_gate.py --self-test
+    python3 testing/price_history_gate.py --attack dropped-field
 
-Exit 0 clean (or a self-test that passed), 1 a finding, 2 usage/harness error.
+Exit 0 clean (or a self-test/attack that passed), 1 a finding, 2 usage/harness error.
 """
 from __future__ import annotations
 
@@ -73,6 +76,22 @@ def evaluate(doc: dict, pinned: bool) -> list[str]:
         if "minBuyout_copper" not in r or "seen" not in r:
             findings.append("price-history:unlabelled: a price row dropped minBuyout_copper/seen")
             break
+    # Every field the reader prints must be consumed (TELEMETRY.md). A row that
+    # loses listings/quantity/source or a timestamp is a finding, not a number
+    # the site happens to draw.
+    PRICE_FIELDS = ("listings", "quantity", "source", "observed_at",
+                    "first_seen_at", "last_seen_at")
+    for r in prices:
+        missing = [f for f in PRICE_FIELDS if f not in r]
+        if missing:
+            findings.append(f"price-history:unlabelled: item {r.get('item_id')} dropped {','.join(missing)}")
+            break
+    OUTCOME_FIELDS = ("count", "timeLeftSeconds")
+    for r in outcomes:
+        missing = [f for f in OUTCOME_FIELDS if f not in r]
+        if missing:
+            findings.append(f"price-history:unlabelled: own-sale {r.get('item_id')} dropped {','.join(missing)}")
+            break
     if pinned:
         counts = header.get("counts") or {}
         want = {"price_items": 400, "owned_rows": 11, "sold": 6, "multi_seen": 16}
@@ -109,8 +128,35 @@ def self_test() -> int:
         assert any("item-4601" in f for f in plated), \
             f"planted defect went red for the wrong reason: {plated}"
         checks += 1
+    # Second planted defect: a row loses a consumed field. The field-presence
+    # assertion must go red by name, not silently pass a blinded row.
+    dropped = read_document(None)
+    for r in dropped.get("price_rows") or []:
+        r.pop("listings", None)
+    blind = evaluate(dropped, pinned=False)
+    assert any("listings" in f for f in blind), \
+        f"a dropped listings field passed the gate (blinded gate): {blind}"
+    checks += 1
     print(f"price_history_gate --self-test: {checks} checks passed; "
-          f"1 planted defect died (corrupted item 4601 named)")
+          f"2 planted defects died (corrupted item 4601, dropped listings named)")
+    return 0
+
+
+def attack(kind: str) -> int:
+    """Plant a defect in the live document and report what the gate consumes."""
+    if kind != "dropped-field":
+        print(f"unknown attack: {kind}", file=sys.stderr)
+        return 2
+    doc = read_document(None)
+    for r in doc.get("price_rows") or []:
+        r.pop("listings", None)
+    findings = evaluate(doc, pinned=False)
+    for f in findings:
+        print(f)
+    if not findings:
+        print("attack: BLIND - the gate produced no finding for the dropped field")
+        return 1
+    print(f"attack: refused - {len(findings)} finding(s) named")
     return 0
 
 
@@ -118,9 +164,12 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else "gate")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--state-root", help="override the capture root (used by --self-test)")
+    ap.add_argument("--attack", help="plant a defect and show the finding (dropped-field)")
     args = ap.parse_args()
     if args.self_test:
         return self_test()
+    if args.attack:
+        return attack(args.attack)
     try:
         doc = read_document(Path(args.state_root) if args.state_root else None)
     except (RuntimeError, ValueError, OSError) as exc:
