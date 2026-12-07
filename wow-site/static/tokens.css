@@ -84,6 +84,24 @@
   --nt-q-artifact: #966000;
   --nt-q-heirloom: #0070a0;
 
+
+  /* lifted from the two hand-written sheets: values that had no --nt-* token.
+     Each light value is the exact literal it replaced, so light mode is
+     unchanged; the dark readings live in lab/design/tokens-modern.css. */
+  --nt-btn-face: #e9e9e9;
+  --nt-btn-hover: #dedede;
+  --nt-btn-active: #d2d2d2;
+  --nt-avatar-bg: #ddd6c4;
+  --nt-avatar-border: #b9b2a0;
+  --nt-avatar-disc-border: rgba(0, 0, 0, .45);
+  --nt-rate-border: #b9c9b9;
+  --nt-rate-bg: #eef4ea;
+  --nt-about-ink: #1f1c18;
+  --nt-about-prose: #2b2721;
+  --nt-about-sig: #6b6154;
+  --nt-about-mask: linear-gradient(to bottom, #000 42%, rgba(0, 0, 0, 0.55) 60%, rgba(0, 0, 0, 0.2) 72%, transparent 82%);
+  --nt-timeline-mark-shadow: 0 0 0 3px rgba(138, 90, 43, 0.16);
+
   /* borders, focus, density (§3.4) */
   --nt-border: 1px;
   --nt-accent: 3px;

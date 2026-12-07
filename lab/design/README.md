@@ -32,9 +32,9 @@ of one body, not between three different pages.
 
 | direction | what changes | at which token | what stays era | what it costs on the 22 hand-written surfaces | screenshot |
 |---|---|---|---|---|---|
-| **`restored`** *(recommended)* | Geometry, focus, dark, targets, numerals. No colour, type, density or markup change in light mode. | `--nt-radius` 0→4px; `--bs-border-radius-sm/lg` 3/6px; `--bs-border-width` 1px; `--bs-border-color-translucent` a `color-mix` of `--nt-rule`; `--nt-focus` and the whole `--nt-` palette gain a `prefers-color-scheme: dark` reading; `--nt-hit` 44px. | Everything the eye reads as 2006: cream paper, Verdana 13px, `#369` links, 1px rules, the dense `2px 6px` table, the gold banner label, the square wordmark, the comment block's banner-and-hairline shape. | Nothing structural. The two sheets must stop hardcoding what the layer replaces: 32 literal colour declarations (9 in `style.css`, 23 in `theme-2006.css`) stay cream in dark until they read a token, and the two hardcoded `border-radius: 0` on inputs and buttons keep square corners on the 22 surfaces until deleted. No golden changes; no markup changes. | ![restored, item page](screenshots/restored-item.png) |
+| **`restored`** *(recommended)* | Geometry, focus, dark, targets, numerals. No colour, type, density or markup change in light mode. | `--nt-radius` 0→4px; `--bs-border-radius-sm/lg` 3/6px; `--bs-border-width` 1px; `--bs-border-color-translucent` a `color-mix` of `--nt-rule`; `--nt-focus` and the whole `--nt-` palette gain a `prefers-color-scheme: dark` reading; `--nt-hit` 44px. | Everything the eye reads as 2006: cream paper, Verdana 13px, `#369` links, 1px rules, the dense `2px 6px` table, the gold banner label, the square wordmark, the comment block's banner-and-hairline shape. | Nothing structural. The two sheets' 32 literal colour declarations (9 in `style.css`, 23 in `theme-2006.css`) now read `--nt-*` tokens, and the two hardcoded `border-radius: 0` on inputs and buttons are deleted. No golden changes; no markup changes; light mode unchanged. | ![restored, item page](screenshots/restored-item.png) |
 | **`archive-2026`** | The body is re-laid: Bootstrap's container and 12-column grid, 16px/1.5 body, 8px table padding, 15px table text. | `--nt-type-base` 13→16px, `--nt-leading` 1.45→1.5, `--nt-type-table` 12→15px, `--nt-cell-pad` `2px 6px`→`8px`; the body gains `container-fluid`/`row`/`col-xl-8` wrappers. | The banner, wordmark, tagline and every heading keep the era face, size and rule; the palette is untouched; the tooltip card is untouched. | Every one of the 22 surfaces has its markup re-wrapped and its density changed, and the six byte-compared goldens (`ask-thunderfury`, `item-868`, `set-1`, `spell-1022`, `leveling-48-alliance`, `plan-canary`) are re-baselined. It is a re-layout of the whole site wearing era colours, not a layer. | ![archive-2026, item page](screenshots/archive-2026-item.png) |
-| **`cosplay`** | Everything that makes it look 2006 is pushed one further: a navy gradient banner, gold uppercase links, 2px `outset` bevels on every table and control, `Courier New` at 12px, square corners declared element by element. | `--nt-font-sans` to Courier New; `--nt-type-base` 12px; explicit `border-radius: 0` on every block it draws. The layer still loads, so focus and targets still work — the look is the only thing rejected. | Nothing is "kept"; this direction keeps the *joke* and drops the restraint. | Both hand-written sheets rewritten rather than migrated, and the 32 literals become 32 more literals — the dark block reaches none of them. Rejected on sight: it is the pastiche the brief forbids, not the archive it imitates. | ![cosplay, item page](screenshots/cosplay-item.png) |
+| **`cosplay`** | Everything that makes it look 2006 is pushed one further: a navy gradient banner, gold uppercase links, 2px `outset` bevels on every table and control, `Courier New` at 12px, square corners declared element by element. | `--nt-font-sans` to Courier New; `--nt-type-base` 12px; explicit `border-radius: 0` on every block it draws. The layer still loads, so focus and targets still work — the look is the only thing rejected. | Nothing is "kept"; this direction keeps the *joke* and drops the restraint. | Both hand-written sheets rewritten rather than migrated, and every lifted token becomes a literal again — the dark block reaches none of them. Rejected on sight: it is the pastiche the brief forbids, not the archive it imitates. | ![cosplay, item page](screenshots/cosplay-item.png) |
 
 The same two surfaces in the other direction: [restored `/pulse`](screenshots/restored-pulse.png),
 [archive-2026 `/pulse`](screenshots/archive-2026-pulse.png),
@@ -92,7 +92,8 @@ migration has to delete, and the comparison sheet prices it rather than hiding i
 
 ## Proof
 
-Every number below came from a command in this directory, on 2026-12-05.
+Every number below came from a command in this directory, on 2026-12-05;
+the literal count was re-measured on 2026-12-06 after the lift.
 
 ```
 $ python3 lab/design/check_mockups.py
@@ -116,8 +117,8 @@ $ python3 lab/design/contrast.py | tail -1
 PASS — 30 pairs, both schemes, every one over its floor
 
 $ python3 lab/design/literals.py | tail -1
-total: 59   (32 of them in the two sheets the card names; the other 27 are
-             tooltip.css, which is already dark by design)
+total: 27   (all in tooltip.css, which is already dark by design; the two
+             hand-written sheets now read --nt-* tokens)
 ```
 
 Measured in Chromium against the built pages, both schemes:

@@ -928,10 +928,13 @@ important flag** — it wins by being last and by variable value, so a rule that
 lost is visible instead of buried. It **changes no light-mode colour**: every
 value either reproduces the shipped look or lives inside the dark block. And it
 **migrates nothing**: `style.css` and `theme-2006.css` keep every surface they
-own today, and the cost of the seam is stated in the same terms — 32 literal
-colour declarations in those two sheets (9 and 23) do not reach the dark block
-until they read a token, and the two hardcoded `border-radius: 0` on inputs and
-buttons keep those corners square on the 22 surfaces until they are deleted.
+own today. Their 32 literal colour declarations (9 and 23) now read `--nt-*`
+tokens, so the dark block can reach them, and the two hardcoded
+`border-radius: 0` on inputs and buttons are deleted. `lab/design/literals.py`
+counts 27 literals left, all in `tooltip.css` (dark by design). Light mode did
+not move: `testing/site_gates.py`'s `quality-colours` and `about-page` cases
+resolve those tokens, and a 31-declaration Chromium computed-style probe
+compares every changed declaration against the shipped sheets byte for byte.
 
 The evidence is a comparison, not a preference. `lab/design/README.md` carries
 three directions of the same item page and the same `/pulse` page —
