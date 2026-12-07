@@ -334,3 +334,8 @@ reason = "consumer gate, not a data-answering capability (t_be147934): it runs t
 path = "quest_log_coverage_gate.py"
 missing = ["replay", "bindings", "header"]
 reason = "consumer gate, not a data-answering capability (t_c9af0937): it runs the reader by subprocess and asserts every printed field, with its own --self-test planting a dropped unresolved row, a dropped field, a wrong build and an invented age; the reader owns --replay, BINDINGS and the --json header"
+
+[[file]]
+path = "reputation_standing_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "consumer gate, not a data-answering capability (t_d0a6b61d): it runs the reader by subprocess and asserts every printed field and every derived value against its basis, with its own --self-test planting a dropped field, a fabricated standing, a wrong derivation, a tier escape and an invented age; the reader owns --replay, BINDINGS and the --json header"
