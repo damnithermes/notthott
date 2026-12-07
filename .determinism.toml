@@ -339,3 +339,8 @@ reason = "consumer gate, not a data-answering capability (t_c9af0937): it runs t
 path = "reputation_standing_gate.py"
 missing = ["replay", "bindings", "header"]
 reason = "consumer gate, not a data-answering capability (t_d0a6b61d): it runs the reader by subprocess and asserts every printed field and every derived value against its basis, with its own --self-test planting a dropped field, a fabricated standing, a wrong derivation, a tier escape and an invented age; the reader owns --replay, BINDINGS and the --json header"
+
+[[file]]
+path = "highway.py"
+missing = ["replay", "bindings"]
+reason = "frozen baseline 2026-12-07: the toll's proof is --prove (executor self-test, cache/source-change, seal, 52/56 lane self-tests); no --replay expectation or BINDINGS yet; the module docstring is its header"

@@ -1,3 +1,29 @@
+# The highway
+
+One verdict for every gate, not a list of scripts to remember. The registry is
+`testing/gates.py` — the 56 pipeline steps frozen at `48a59ca` — and
+`python3 testing/highway.py --full` runs every lane in parallel and prints one
+fail-closed verdict: a lane that cannot run is a red, a seal lane is never
+cached, skipped or excluded, and `--fast` is the edit loop with the slow lanes
+named out. Each CI step calls `--lane <id>`, so CI and the toll run the same
+registry; `testing/gates_parity.py` refuses the merge if the pipeline drifts
+from it.
+
+- `--full` / `--fast` / `--lane ID` / `--self-test` / `--prove`; exit 0 green,
+  1 red (fail closed), 2 usage.
+- The cache keys on the lane's own source, its declared inputs, the interpreter
+  and an env pin; the seal lane never caches; the determinism lane reads
+  `.determinism.toml` through a declared extra input, so a rule change re-runs
+  it.
+- `--prove` is the toll's own proof: the executor's planted defects (nonzero,
+  rc 2/3, hang, missing binary, named skip, seal cannot skip), the
+  cache/source-change proof (a repaired gate re-runs and moves the verdict),
+  the seal-never-cached check, per-lane invariant coverage (52/56 lanes carry
+  their own planted-defect self-test; 3 recorded gaps, named), and the
+  pipeline/registry bijection.
+- The toll's own identity is frozen in `.determinism.toml` with its two missing
+  proofs named, so the ratchet stays green while the gap stays visible.
+
 # The roadmap projection
 
 `wow-site/data/roadmap.json` is generated, never hand-written. It joins

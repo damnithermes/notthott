@@ -29,7 +29,8 @@ whole product, not a PR. v0.9.1 ("Planet Alpha") is a beta and not yet a real
 ship.
 
 P2. Version map.
- - v1.0 = Wowhead parity. Bar: every `not-yet` row in wow-site/CAPABILITIES.md
+ - v1.0 = Wowhead parity. Scope: "Only World of Warcraft: Forever"
+   Bar: every `not-yet` row in wow-site/CAPABILITIES.md
    either shipped or explicitly out of scope with a card id; the 62-question
    corpus answered by a tool for every class, never by prose; deterministic
    (replay, bindings, provenance header, self-test, empty-case refusal);
