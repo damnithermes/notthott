@@ -83,6 +83,7 @@ an argument, so the self-test and the replay are deterministic.
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -142,6 +143,20 @@ CAPABILITY_EXCLUDE = re.compile(
     r"census|issue_links|addon_release|autonomy_check|autonomy_permit|"
     r"autonomy_runner|live_read|ci_steps|gates|gates_parity|highway)\.py$")
 CAPABILITY_PATH = re.compile(r"(?i)^(?:testing/[^/]+\.py|wow-[a-z]+/router/scripts/.+\.py)$")
+# Frozen-identity registry for wow-site capability scripts (Cubert verdict C,
+# t_60f733ed): a `wow-site/*.py` earns capability classification only by being
+# named here, never by merely declaring `BINDINGS`. The census in
+# `wow_site_census_drifts()` — wired into `testing/site_gates.py`, which runs
+# on wow-site PRs — keeps this set equal to the wow-site files declaring a
+# top-level `BINDINGS`, so drift in either direction is a named gate failure
+# rather than a silent proof gap. `CAPABILITY_EXCLUDE` still wins over both.
+WOW_SITE_CAPABILITIES = frozenset({'wow-site/drop_heatmap.py'})
+# The true classification rule, stated for the adjudicator in `_na_item`: a
+# path qualifies when it matches an existing zone above OR is registered
+# here, and is always minus `CAPABILITY_EXCLUDE`.
+CAPABILITY_DEFINITION = (
+    f"{CAPABILITY_PATH.pattern} or a path in WOW_SITE_CAPABILITIES "
+    f"{sorted(WOW_SITE_CAPABILITIES)}, always minus CAPABILITY_EXCLUDE")
 
 SKILL_DET = re.compile(r"^\s*skill-use:\s*deterministic-answers\s*$", re.I)
 SKILL_ADV = re.compile(r"^\s*skill-use:\s*adversarial(?:-skill-validation)?\s*$", re.I)
@@ -162,7 +177,15 @@ ASSERTION = re.compile(
     r"\b(?:planted|checks?|assertions?|defects?)\D{0,12}[1-9]\d*\b")
 PLACEHOLDER = re.compile(r"(?i)^(?:n/?a|none|tbd|todo|\.\.\.|<[^>]*>)$")
 DET_APPLY = re.compile(r"--(?:self-test|replay|check-bindings)\b")
-SCRIPT_PATH = re.compile(r"(?i)(?:testing|wow-[a-z]+/router/scripts)/[A-Za-z0-9_./-]+\.py")
+# Session capture only: a wow-site/*.py path in a transcript is *seen* here so
+# a session that changed the registered script can be judged, but
+# `capability_paths()` stays registry-gated — seeing `wow-site/view.py` in a
+# transcript does not make it a capability. The branch excludes whitespace
+# (the `[^/]` in the verdict, narrowed) so a match cannot swallow the rest of
+# a transcript line.
+SCRIPT_PATH = re.compile(
+    r"(?i)(?:(?:testing|wow-[a-z]+/router/scripts)/[A-Za-z0-9_./-]+\.py"
+    r"|wow-site/[^/\s]+\.py)")
 # An interpreter token: `python`, `python3`, `python3.12`, or a path to one.
 PYTHON = re.compile(r"(?i)^(?:.*/)?python(?:3(?:\.\d+)?)?$")
 
@@ -359,13 +382,89 @@ def _read_block(lines: list[str], index: int) -> tuple[dict, int]:
 
 
 def capability_paths(changed: list[str]) -> list[str]:
-    """Executable answer surfaces, not gates, tests, fixtures or process tools."""
+    """Executable answer surfaces, not gates, tests, fixtures or process tools.
+
+    A path qualifies when it matches an existing zone (`testing/*.py` or
+    `wow-*/router/scripts/**.py`) OR is registered in
+    `WOW_SITE_CAPABILITIES`, and always minus `CAPABILITY_EXCLUDE`. The
+    wow-site side is registry-gated on purpose: an unregistered
+    `wow-site/*.py` is never a capability merely for existing (or for
+    declaring `BINDINGS` — that drift is the census's to name, in
+    `wow_site_census_drifts()`), and a registered script stripped of its
+    `BINDINGS` is still a capability (and then fails
+    `deterministic-no-bindings` if a proof block is offered for it).
+    """
     found = []
     for path in changed:
         path = path.replace("\\", "/").lstrip("./")
-        if CAPABILITY_PATH.match(path) and not CAPABILITY_EXCLUDE.search(path):
+        if ((CAPABILITY_PATH.match(path) or path in WOW_SITE_CAPABILITIES)
+                and not CAPABILITY_EXCLUDE.search(path)):
             found.append(path)
     return sorted(dict.fromkeys(found))
+
+
+def wow_site_bindings_paths(site_dir: Path) -> set[str]:
+    """`wow-site/*.py` files declaring a top-level `BINDINGS`, by AST.
+
+    A text search would count a `BINDINGS` mention in a comment, a docstring
+    or a nested scope; only a module-level assignment to the name `BINDINGS`
+    is the declaration the frozen registry mirrors. An unparseable file
+    declares nothing here — if it was registered, the census names it under
+    the registered-but-gone/BINDINGS-less drift.
+    """
+    found: set[str] = set()
+    site_dir = Path(site_dir)
+    if not site_dir.is_dir():
+        return found
+    for path in sorted(site_dir.glob("*.py")):
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"),
+                             filename=str(path))
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for node in tree.body:
+            if isinstance(node, ast.Assign):
+                targets: list[ast.expr] = list(node.targets)
+            elif isinstance(node, ast.AnnAssign):
+                targets = [node.target]
+            else:
+                continue
+            if any(isinstance(target, ast.Name) and target.id == "BINDINGS"
+                   for target in targets):
+                found.add(f"wow-site/{path.name}")
+                break
+    return found
+
+
+def wow_site_census_drifts(root: Path | None = None,
+                           site_dir: Path | None = None,
+                           registry=WOW_SITE_CAPABILITIES) -> list[str]:
+    """Named drifts between the wow-site `BINDINGS` set and the registry.
+
+    `testing/site_gates.py` runs this on every wow-site PR
+    (`wow-site-capability-census`), so a new capability script cannot gain
+    `BINDINGS` — or shed them — without either joining
+    `WOW_SITE_CAPABILITIES` or going red by name. Both drifts are named:
+    an `unregistered-BINDINGS` file, and a `registered-but-gone/BINDINGS-less`
+    registered path (missing from the tree, or present with no top-level
+    `BINDINGS`).
+    """
+    site = (Path(site_dir) if site_dir is not None
+            else (Path(root) if root is not None else ROOT) / "wow-site")
+    declared = wow_site_bindings_paths(site)
+    registered = set(registry)
+    drifts = []
+    for path in sorted(declared - registered):
+        drifts.append(
+            f"unregistered-BINDINGS {path}: declares a top-level BINDINGS "
+            f"but is not in WOW_SITE_CAPABILITIES; register it there or "
+            f"remove its BINDINGS")
+    for path in sorted(registered - declared):
+        drifts.append(
+            f"registered-but-gone/BINDINGS-less {path}: is in "
+            f"WOW_SITE_CAPABILITIES but is missing or declares no top-level "
+            f"BINDINGS; restore its BINDINGS or unregister it")
+    return drifts
 
 
 # --- running a proof --------------------------------------------------------
@@ -610,7 +709,7 @@ def _na_item(reason: str, changed: list[str], root: Path) -> dict:
         "question": "Are these changed paths free of capability scripts, so that "
                     "the not-applicable claim is true?",
         "claim": reason,
-        "evidence": {"definition": CAPABILITY_PATH.pattern,
+        "evidence": {"definition": CAPABILITY_DEFINITION,
                      "changed_paths": changed, "file_heads": heads,
                      "reason": reason},
     }
@@ -1208,6 +1307,118 @@ def self_test(quiet: bool = False) -> int:
         check("the toll scripts beside the canary demand no proof",
               all(row.get("path") not in toll for row in missing),
               json.dumps(missing))
+
+        # t_60f733ed (Cubert verdict C): the frozen wow-site registry. A
+        # registered script is demanded its proof exactly like a testing/*
+        # capability; unregistered wow-site modules are not capabilities and
+        # record not-applicable; stripping BINDINGS from a registered script
+        # cannot evade classification (the registry, not the declaration,
+        # qualifies it) and is refused deterministic-no-bindings; a session
+        # naming the registered script without a proof command is adjudicated
+        # (SCRIPT_PATH capture is not the registry gate).
+        registered = "wow-site/drop_heatmap.py"
+        check("the registered wow-site script is a capability path",
+              capability_paths([registered]) == [registered],
+              json.dumps(capability_paths([registered])))
+        doc = _assess_fixture(neither, [registered], tree["root"],
+                              FakeAdjudicator())
+        missing = [row for row in doc["findings"]
+                   if row["code"] == "missing-deterministic-proof"]
+        check("a registered wow-site script touched without proof demands its proof",
+              doc["capability_paths"] == [registered] and bool(missing)
+              and missing[0].get("path") == registered,
+              json.dumps(doc["findings"]))
+        fake = FakeAdjudicator({"*": "TRUE"})
+        doc = _assess_fixture(
+            "Skill-use: not-applicable — wow-site module, no capability "
+            "script touched here\n", [registered], tree["root"], fake)
+        check("a not-applicable claim over the registered script states the "
+              "true rule to the adjudicator",
+              bool(fake.requests) and bool(fake.requests[0]["items"])
+              and "WOW_SITE_CAPABILITIES" in str(
+                  fake.requests[0]["items"][0]["evidence"].get("definition"))
+              and registered in str(
+                  fake.requests[0]["items"][0]["evidence"].get("definition")),
+              json.dumps(fake.requests[0]["items"][0]["evidence"]
+                         if fake.requests and fake.requests[0]["items"]
+                         else doc["findings"]))
+        non_caps = ["wow-site/view.py", "wow-site/search.py",
+                    "wow-site/server.py", "wow-site/comments.py"]
+        check("unregistered wow-site modules are not capability paths",
+              capability_paths(non_caps) == [],
+              json.dumps(capability_paths(non_caps)))
+        wow_na = ("Skill-use: not-applicable — wow-site page modules: "
+                  "view/search/server/comments, no capability script\n")
+        doc = _assess_fixture(wow_na, non_caps, tree["root"], FakeAdjudicator())
+        check("view/search/server/comments record not-applicable with caps []",
+              doc["capability_paths"] == [] and doc["verdict"] == "not-applicable",
+              json.dumps({"caps": doc["capability_paths"],
+                          "codes": codes(doc["findings"])}))
+        check("the wow-site census passes on this tree (BINDINGS set == registry)",
+              wow_site_census_drifts(ROOT) == [],
+              json.dumps(wow_site_census_drifts(ROOT)))
+        census_root = Path(tempfile.mkdtemp(prefix="watchdog-census-"))
+        census_site = census_root / "wow-site"
+        census_site.mkdir(parents=True)
+        (census_site / "drop_heatmap.py").write_text("BINDINGS = {}\n",
+                                                     encoding="utf-8")
+        (census_site / "view.py").write_text("BINDINGS = {}\n",
+                                             encoding="utf-8")
+        drifts = wow_site_census_drifts(census_root)
+        check("the census names an unregistered-BINDINGS wow-site file",
+              any(d.startswith("unregistered-BINDINGS wow-site/view.py")
+                  for d in drifts),
+              json.dumps(drifts))
+        (census_site / "view.py").write_text("X = 1\n", encoding="utf-8")
+        (census_site / "drop_heatmap.py").write_text("X = 1\n",
+                                                     encoding="utf-8")
+        drifts = wow_site_census_drifts(census_root)
+        check("the census names a registered-but-gone/BINDINGS-less script",
+              any(d.startswith(
+                  "registered-but-gone/BINDINGS-less wow-site/drop_heatmap.py")
+                  for d in drifts),
+              json.dumps(drifts))
+        shutil.rmtree(census_root, ignore_errors=True)
+        nobindings = demo_tree(
+            Path(tempfile.mkdtemp(prefix="watchdog-wow-site-nobindings-")),
+            bindings=False)
+        no_bindings_root = nobindings["root"]
+        (no_bindings_root / "wow-site" / "fixtures").mkdir(parents=True,
+                                                            exist_ok=True)
+        shutil.copyfile(no_bindings_root / "testing" / "fixtures" / "demo.json",
+                        no_bindings_root / "wow-site" / "fixtures" / "demo.json")
+        shutil.copyfile(no_bindings_root / "testing" / "demo.py",
+                        no_bindings_root / "wow-site" / "drop_heatmap.py")
+        doc = _assess_fixture(
+            deterministic_block(registered) + "\n" + ADVERSARIAL_BLOCK,
+            [registered], no_bindings_root, FakeAdjudicator())
+        check("a registered script stripped of BINDINGS is still a capability "
+              "and is refused deterministic-no-bindings",
+              doc["capability_paths"] == [registered]
+              and "deterministic-no-bindings" in codes(doc["findings"]),
+              json.dumps(codes(doc["findings"])))
+        shutil.rmtree(no_bindings_root, ignore_errors=True)
+        wow_session = [
+            {"role": "assistant", "tool_name": "",
+             "calls": '{"name": "skill_view", "arguments": '
+                      '{"name": "deterministic-answers"}}'},
+            {"role": "assistant", "tool_name": "write_file",
+             "text": '{"path": "wow-site/drop_heatmap.py", "content": "..."}'},
+            {"role": "assistant", "tool_name": "terminal",
+             "text": '{"command": "python3 wow-site/drop_heatmap.py --json"}'},
+        ]
+        fake = FakeAdjudicator({"*": "TRUE"})
+        doc = _assess_fixture("", [], tree["root"], fake, scope="session",
+                              transcript=wow_session,
+                              in_context=["deterministic-answers"])
+        check("a session naming the registered wow-site script without a "
+              "proof command is adjudicated",
+              doc["adjudication"]["items"] >= 1 and bool(fake.requests)
+              and any(item["id"] == "session:deterministic-answers"
+                      and item["evidence"].get("capability_paths")
+                      == [registered]
+                      for item in fake.requests[0]["items"]),
+              json.dumps(doc["adjudication"]))
 
         def mutant(name, expect, **options):
             folder = Path(tempfile.mkdtemp(prefix=f"watchdog-{name}-"))
