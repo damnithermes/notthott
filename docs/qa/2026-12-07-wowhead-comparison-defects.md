@@ -89,8 +89,9 @@ fixture. Gate evidence is quoted in the PR body.
 | D4 | FIXED (template withheld in the description field) | `view.py` `spell_page`: an unresolvable description template renders in the "What it does" field headed `Template withheld.` with the gap named; a base-points cell the table marks `0`/empty prints `not recorded in this build` instead of a bare code row; set bonus rows link to the spell page instead of letting the spell's name stand for its effect. |
 | D5 | FIXED (explicit teaches/location unknowns) | `view.py` `npc_page`/`_npc_facts`: a trainer (name or title says so) gets a "What this NPC teaches" field — the document's list where one is carried, otherwise an explicit unknown that keeps the recorded level/faction/title; every NPC page now carries a Location row (zone, or an explicit spawn-location unknown) and a Map link to `/npc/<id>/map`. |
 | D7 | FIXED (machine-readable non-data marker) | The Moonbrook block carries `is_data: false` / `data_status: "non-data"` in its block document (`wow-site/comments.py`) and `data-non-data="fictional-simulation"` on its rendered `<section>` (`wow-site/render/html.py`), so any extraction path — block or HTML — sees the marker without reading the banner (the banner is server-rendered and still printed). |
-| D8 | PRINTED-UNVERIFIED (divergence register below) | The pinned client dump cannot adjudicate: its `items` table carries no damage columns, so the page's client section now states `Damage — the build does not carry the damage` beside the KB range instead of letting the range read as client-proven. |
+| D8 | PRINTED-UNVERIFIED (divergence register below) | The pinned client dump cannot adjudicate: its `items` table carries no damage columns, so the page's client section now states `Damage — the build does not carry the damage` beside the KB range instead of letting the range read as client-proven. That unverified row renders only in the RESOLVED client branch; otherwise the client-unavailable notice shows instead. |
 | D9 | ADJUDICATED to the pinned client (sample) + divergence registered | Vendor prices are adjudicated against the pinned dump's `buy_price`: Battle Axe agrees (9784c both sides, below). The NPC page labels prices as the KB's `buy_price_copper` with its build stamps, prints `Can repair: unknown` (no repair flag in this build's NPC row — not claimed), and links the spawn chart that already exists at `/npc/<id>/map`. |
+| W1 | OUT-WOWHEAD-SIDE (recorded; no our-code action) | Wowhead's own Hand of Justice card contradicts itself. Evidence: Dwight's fresh extract reproduces the proc half (`1% chance … (Proc chance: 3%, 2s cooldown)`), while the `(0.00% @ L60)` figure cannot be reproduced fresh; that figure's provenance is the 2026-12-07 ledger. |
 
 ### Divergence register (Cubert A3: both values, sources and ages; never a silent pick)
 
@@ -162,6 +163,12 @@ fixture. Gate evidence is quoted in the PR body.
 - `/item/19019` — before: KB range beside client numbers with no damage
   caveat; after: client section carries `Damage — the build does not carry
   the damage`.
+- W1 (Wowhead side, `/item/11815` comparison) — before: Wowhead card shows
+  `+12 Attack Power. (0.00% @ L60)` beside `1% chance … (Proc chance: 3%,
+  2s cooldown)`; after: recorded unchanged on the Wowhead side with no
+  our-code action — a fresh extract reproduces the proc half, while the
+  `0.00% @ L60` figure cannot be reproduced fresh (2026-12-07 ledger
+  provenance).
 - Every page carrying the Moonbrook block: `<section class="comments"
   data-non-data="fictional-simulation" …>`.
 
