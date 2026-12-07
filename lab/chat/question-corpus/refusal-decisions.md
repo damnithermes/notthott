@@ -104,7 +104,7 @@ answered with a link that would 404.
 |---|---|---|
 | A question is not a name: scaffolding lines get the menu, not an item/quest ambiguity | wow-site | `ask.py` `_bare_candidates()` treats any 1-6 token line as name-shaped; `META_WORDS` covers interface words only. This one rule is why all four cases miss. |
 | Profession economics: rank professions by net margin on one house, market-wide | wow-auction | Aggregates `all_recipe_flips` rows by `profession` with no player snapshot; adds the `/professions` row and its intent template. |
-| Addon install page: `/addon` tells a visitor how to install Notthott.bot Addon | wow-site | The install text exists in the addon's README; the site has no route and no link. |
+| Addon install page: `/addon` tells a visitor how to install Notthott.bot Addon | wow-site | The install text exists in the addon's README; the site ships it as manifest row `addon-install`, served at `/addon` by `wow-site/server.py` with `wow-site/view.py` `addon_install()`. |
 
 Sequencing matters: the parser rule lands first and puts three of the four on
 the menu, the install page flips `state-menu-addon-install` from `menu` to
