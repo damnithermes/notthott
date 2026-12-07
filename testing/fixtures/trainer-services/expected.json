@@ -1,0 +1,57 @@
+{
+ "schema": "trainer-services-expected/1",
+ "source": "HermesAddon-23.lua (Douglas-6796) trainer windows; service rows hand-checked against the raw Lua, counts summed from the source windows",
+ "fixture_source": "wow-character/douglas-falcon/douglas-trainers.json, extracted from HermesAddon-23.lua (5 trainer windows); cases hand-checked against the raw Lua services, counts summed from the source windows",
+ "header": {
+  "build": "trainer-services/1",
+  "age_basis": "capturedAt (each window's own stamp); no clock read",
+  "npc_count": 5,
+  "service_count": 222
+ },
+ "status": "ok",
+ "resolution": "observed",
+ "cases": [
+  {
+   "npc": "Dink",
+   "name": "Dampen Magic",
+   "levelRequired": 12,
+   "costCopper": 600,
+   "rank": "Rank 1",
+   "category": "available",
+   "npc_id": 7312,
+   "resolved": true
+  },
+  {
+   "npc": "Dink",
+   "name": "Flamestrike",
+   "levelRequired": 16,
+   "costCopper": 1700,
+   "rank": "Rank 1"
+  },
+  {
+   "npc": "Dink",
+   "name": "Amplify Magic",
+   "levelRequired": 18,
+   "costCopper": 1800
+  },
+  {
+   "npc": "Juli Stormkettle",
+   "name": "Dampen Magic",
+   "levelRequired": 12,
+   "costCopper": 600,
+   "resolved": false,
+   "npc_id": null
+  },
+  {
+   "npc": "Vosur Brakthel",
+   "name": "Elixir of Minor Strength",
+   "costCopper": 50
+  }
+ ],
+ "unresolved_npcs": [
+  "Juli Stormkettle",
+  "Master Mycologist Shurome",
+  "Tally Berryfizz",
+  "Vosur Brakthel"
+ ]
+}
