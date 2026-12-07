@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""The bijection: the registry is exactly what the pipeline ran, and the pipeline
+now routes every step through it. Refuses the merge if any step was dropped,
+renamed, re-parameterised, or if a required job name moved."""
+import os
+import re
+import sys
+
+import ci_steps
+import gates
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OLD_CI = os.path.join(HERE, "fixtures", "ci.yml.before")
+PERMIT = os.path.join(HERE, "..", "testing", "autonomy_permit.py")
+REQUIRED = ("pipeline", "portability (static)", "vendor (no client art in version control)")
+
+
+def check_permit_names():
+    text = open(PERMIT).read()
+    key = text.find("REQUIRED_CHECKS")
+    if key < 0:
+        return ["REQUIRED_CHECKS not found in autonomy_permit.py"]
+    i = text.find("(", key)
+    depth = 0
+    for j in range(i, len(text)):
+        if text[j] == "(":
+            depth += 1
+        elif text[j] == ")":
+            depth -= 1
+            if depth == 0:
+                break
+    try:
+        names = [n for n in __import__("ast").literal_eval(text[i:j + 1]) if isinstance(n, str)]
+    except Exception:
+        return ["REQUIRED_CHECKS is not a literal tuple"]
+    return [f"required job name missing from the permit: {n}" for n in REQUIRED if n not in names]
+
+
+def main():
+    problems = []
+    old = ci_steps.old_steps()
+    lanes = {l["id"]: l for l in gates.ALL}
+    if len(old) != len(gates.ALL):
+        problems.append(f"old steps {len(old)} != lanes {len(gates.ALL)}")
+
+    by_name = {l["name"]: l for l in gates.ALL}
+    if len(by_name) != len(gates.ALL):
+        problems.append("duplicate lane names")
+    if len(lanes) != len(gates.ALL):
+        problems.append("duplicate lane ids")
+    for s in old:
+        l = by_name.get(s["name"])
+        if not l:
+            problems.append(f"step dropped from the registry: {s['name'][:60]}")
+            continue
+        if l["cmd"] != s["run"]:
+            problems.append(f"lane command drifted from its CI step: {l['id']}")
+        want_cwd = s["cwd"] or "."
+        if l["cwd"] != want_cwd:
+            problems.append(f"lane cwd drifted: {l['id']}")
+        if l["env"] != s["env"]:
+            problems.append(f"lane env drifted: {l['id']}")
+        want_id = ci_steps.unique_ids(old)[old.index(s)]
+        if l["id"] != want_id:
+            problems.append(f"lane id renamed (orphans census/permit keys): {l['id']} != {want_id}")
+    for l in gates.ALL:
+        if l["name"] not in {s["name"] for s in old}:
+            problems.append(f"lane has no CI step: {l['id']}")
+
+    # the new workflow routes every step through the registry, same name/env
+    new = ci_steps.parse_pipeline()
+    if len(new) != len(old):
+        problems.append(f"new pipeline has {len(new)} steps, old had {len(old)}")
+    for s, o in zip(new, old):
+        if s["name"] != o["name"]:
+            problems.append(f"pipeline step order/name changed: {s['name'][:50]} vs {o['name'][:50]}")
+            continue
+        want = f"python3 testing/highway.py --lane {by_name[o['name']]['id']}"
+        if s["run"] != want:
+            problems.append(f"step not routed through the registry: {s['name'][:50]}")
+        if s["env"] != o["env"]:
+            problems.append(f"step env changed: {s['name'][:50]}")
+
+    # everything outside the pipeline job is untouched
+    old_lines = open(OLD_CI).read().splitlines()
+    new_lines = open(ci_steps.CI).read().splitlines()
+    def outside(lines):
+        start = next(i for i, l in enumerate(lines) if l.startswith("  pipeline:"))
+        end = next(i for i, l in enumerate(lines) if l.startswith("  portability:"))
+        return lines[:start] + lines[end:]
+    if outside(old_lines) != outside(new_lines):
+        problems.append("non-pipeline workflow content changed")
+
+    # the three required job names survive, and the permit still names them
+    text = open(ci_steps.CI).read()
+    for n in REQUIRED:
+        if f"name: {n}" not in text:
+            problems.append(f"required job renamed or gone: {n}")
+    problems += check_permit_names()
+
+    if problems:
+        print("PARITY: RED")
+        for p in problems:
+            print(f"  - {p}")
+        return 1
+    print(f"PARITY: GREEN — {len(old)} steps = {len(gates.ALL)} lanes, every step routed, "
+          f"names/commands/env/cwd preserved, non-pipeline content untouched, permit names intact")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

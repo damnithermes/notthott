@@ -54,24 +54,16 @@ jobs:
       # host, so the interpreter the gates were written against is the one on
       # PATH; a missing one is a loud failure, not a silent downgrade.
       - name: Python is on the runner
-        run: |
-          command -v python3 >/dev/null || { echo "python3 missing on this runner"; exit 1; }
-          python3 -V
-
+        run: python3 testing/highway.py --lane python-is-on-the-runner
       - name: Loop watchdog self-test (every planted silence must be named)
-        run: python testing/loop_watchdog.py --self-test
+        run: python3 testing/highway.py --lane loop-watchdog-self-test-every-planted-silence-must-be-named
 
       # A skill that is loaded and never applied looks exactly like one whose
       # work landed, in prose. The self-test plants every failure this gate can
       # name; the replay fixes the expectations to hand-written cases, never to
       # this tool's own output (the fixture says where its cases came from).
       - name: Process watchdog self-test (planted skill-use failures must be named)
-        run: |
-          python testing/agy_verdict.py --self-test
-          python testing/agy_verdict.py --replay testing/fixtures/process-watchdog/verdict-replay.json
-          python testing/process_watchdog.py --self-test
-          python testing/process_watchdog.py --replay testing/fixtures/process-watchdog/replay.json
-
+        run: python3 testing/highway.py --lane process-watchdog-self-test-planted-skill-use-failures-must-be-na
       # The determinism contract, enforced. Classification is AST, so a
       # docstring cannot make a helper into a capability and a real CLI
       # printing json.dumps cannot hide from one. Identities are frozen in
@@ -82,12 +74,7 @@ jobs:
       # evasions plus every ratchet refusal — regress, arrive-new, improve
       # without retirement, go stale.
       - name: Determinism ratchet (AST capability audit, frozen identities)
-        run: |
-          python3 testing/determinism.py --self-test
-          python3 testing/determinism.py --replay testing/fixtures/determinism/expect.json
-          python3 testing/determinism.py --check-bindings
-          python3 testing/determinism.py --ratchet
-
+        run: python3 testing/highway.py --lane determinism-ratchet-ast-capability-audit-frozen-identities
       # The objection before the push. `pr_preflight.py` calls the watchdog's own
       # `assess()`, so its findings are the ones the pull-request step below
       # prints; the self-test substitutes that function and requires the
@@ -95,24 +82,14 @@ jobs:
       # The nine bodies are the six shape faults that cost a CI cycle on
       # 2026-12-05, the two shape refusals, and a clean body that must pass.
       - name: Preflight self-test (a body CI would refuse is refused locally)
-        run: |
-          python testing/agy_packet.py --self-test
-          python testing/agy_packet.py --replay testing/fixtures/agy-packet/cases.json
-          python testing/pr_preflight.py --self-test
-          python testing/pr_preflight.py --replay testing/fixtures/pr-preflight/cases.json
-          python testing/pr_preflight.py --check-bindings
-
+        run: python3 testing/highway.py --lane preflight-self-test-a-body-ci-would-refuse-is-refused-locally
       # A pull request nobody is working on looks exactly like one that is
       # wanted: green and ignored, red and forgotten, or conflicted because the
       # fix landed underneath it. The self-test plants every verdict the tool
       # can name and the replay fixes them to hand-written cases. The live run
       # is deliberately not a step: its exit 1 means "findings", not "broken".
       - name: PR triage self-test (every planted PR state must be named)
-        run: |
-          python testing/pr_triage.py --self-test
-          python testing/pr_triage.py --replay testing/fixtures/pr-triage/cases.json
-          python testing/pr_triage.py --check-bindings
-
+        run: python3 testing/highway.py --lane pr-triage-self-test-every-planted-pr-state-must-be-named
       # Promotion is the merge, so the pull request is where the proof has to
       # exist. Skipped on a push to main: that commit was gated by the
       # pull_request run the ruleset requires, and the event carries no PR body.
@@ -124,36 +101,25 @@ jobs:
       # `testing/pr_preflight.py` and `process_watchdog.py --scope pr`; it is
       # run by the author, before the push, where its answer is cheap.
       - name: Importer mutation suite
-        run: |
-          python testing/import_stress.py --self-test
-          python testing/import_stress.py
-
+        run: python3 testing/highway.py --lane importer-mutation-suite
       # The addon ships to players, so its manifest is a gate, not a convention.
       # The TOC decides what loads; a file that exists but is not listed is dead
       # code, and a listed file that does not exist breaks the addon at login.
       # Attribution is checked here too: dropping Piekasz's copyright would make
       # the release a licence violation, which is a build failure.
       - name: Addon release gate (TOC, attribution, Lua parse)
-        run: |
-          # lua5.1 is installed on the runner host. An apt-get here would block
-          # on a dpkg lock or prompt for a password instead of failing; a check
-          # either finds the binary or says so.
-          command -v lua5.1 >/dev/null || { echo "lua5.1 missing on this runner"; exit 1; }
-          python testing/addon_release.py --self-test
-          python testing/addon_release.py
-          python testing/addon_release.py --contract
-
+        run: python3 testing/highway.py --lane addon-release-gate-toc-attribution-lua-parse
       - name: Checker self-test (must fail on planted defects)
-        run: python wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/tests/golden/douglas-falcon --self-test
+        run: python3 testing/highway.py --lane checker-self-test-must-fail-on-planted-defects
 
       - name: Golden draft passes the checker
-        run: python wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/tests/golden/douglas-falcon
+        run: python3 testing/highway.py --lane golden-draft-passes-the-checker
 
       - name: Turn-in zones resolve (regression for trusting quest.zone)
-        run: python wow-leveling/router/scripts/quest_endpoints.py --self-test
+        run: python3 testing/highway.py --lane turn-in-zones-resolve-regression-for-trusting-quest-zone
 
       - name: Zone exclusions keep the chain linked
-        run: python wow-leveling/router/scripts/char_guide.py --self-test
+        run: python3 testing/highway.py --lane zone-exclusions-keep-the-chain-linked
 
       # The vendored polestar checkout is not in version control, so this runs
       # against the committed canary pack (route model, one guide, one state
@@ -163,12 +129,7 @@ jobs:
       - name: gps route scripts plan from route data
         env:
           NOTTHOTT_HOME: ${{ github.workspace }}/testing/fixtures/gps-canary
-        run: |
-          python wow-leveling/router/scripts/gps/forge_plan.py --level 48 --json
-          python wow-leveling/router/scripts/gps/next_open_quests.py --level 48
-          python wow-leveling/router/scripts/gps/forge_plan.py --self-test
-          python wow-leveling/router/scripts/gps/next_open_quests.py --self-test
-
+        run: python3 testing/highway.py --lane gps-route-scripts-plan-from-route-data
       # The auction scope is data, not source. The canary settings file names a
       # market and player that share nothing with the committed defaults, so a
       # resolver that still reads a built-in identity fails here; the gate's
@@ -179,23 +140,7 @@ jobs:
       # read TSM prices. The planner's self-test spends that fixture across two
       # professions and proves a shared reagent stack is never double-spent.
       - name: Auction scope, prices, planner, no hardcoded identity
-        run: |
-          python wow-auction/router/scripts/ah_settings.py --self-test
-          python wow-auction/router/scripts/absent.py --self-test
-          python wow-auction/router/scripts/ah_money.py --self-test
-          python testing/money_contract.py --self-test
-          python testing/money_contract.py
-          python wow-auction/router/scripts/wow_ah_sync.py --self-test
-          python wow-auction/router/scripts/ah_contract.py --self-test
-          python wow-auction/router/scripts/all_recipe_flips.py --self-test
-          python wow-auction/router/scripts/auction_plan.py --self-test
-          python wow-auction/router/scripts/wow_blizzard_flip_scan.py --self-test
-          python wow-auction/router/scripts/wow_api_refresh.py --self-test
-          python wow-auction/router/scripts/ah_players.py --self-test
-          python wow-auction/router/scripts/no_hardcode.py --self-test
-          python wow-auction/router/scripts/no_hardcode.py
-          python wow-auction/router/scripts/ah_settings.py --scope --settings testing/fixtures/auction-settings/settings-canary.json
-
+        run: python3 testing/highway.py --lane auction-scope-prices-planner-no-hardcoded-identity
       # The intent gate. The product is a site for any Forever player, and the
       # committed character/market are one operator's defaults. A doc that reads
       # as "the player is Douglas" is what makes a later session hardcode him,
@@ -203,10 +148,7 @@ jobs:
       # caveat and the labelled `_comment` in defaults.json. Its self-test plants
       # one violation per check (including a persona line) and requires the catch.
       - name: "Docs: site-first, any-player intent"
-        run: |
-          python testing/docs_gate.py --self-test
-          python testing/docs_gate.py
-
+        run: python3 testing/highway.py --lane docs-site-first-any-player-intent
       # The pin. docs/branching.md decided the beta is a promoted commit, and the
       # command that moves it refuses a sha main does not carry: the pin must be
       # an ancestor of origin/main, and a tag must peel to one. The self-test
@@ -214,7 +156,7 @@ jobs:
       # range, the drift the notes page can carry, and that no ref moved — the
       # live half writes host state, so CI runs only the canary.
       - name: "Promote: a pin on main, and a page that matches it"
-        run: python testing/promote.py --self-test
+        run: python3 testing/highway.py --lane promote-a-pin-on-main-and-a-page-that-matches-it
 
       # The data census. docs/data.md is the operator loop: every dependency the
       # site reads, its refresh command and its bound. The gate resolves each row
@@ -224,10 +166,7 @@ jobs:
       # The data trees are gitignored, so live rows report a skip here and the
       # manifest/doc agreement is what this step actually proves.
       - name: "Data: the census matches the doc"
-        run: |
-          python testing/data_census.py --self-test
-          python testing/data_census.py --check-doc
-
+        run: python3 testing/highway.py --lane data-the-census-matches-the-doc
       # The roadmap projection. docs/roadmap.md names capabilities and says what
       # is not being done; the matrix says which of those shipped and which card
       # builds the rest; wow-site/data/roadmap.json joins them. The gate refuses a
@@ -237,12 +176,7 @@ jobs:
       # database, so CI runs only the doc-and-matrix half; the generator's own
       # --check reads neither board nor network.
       - name: "Roadmap: projection matches the doc and the matrix"
-        run: |
-          python testing/roadmap_snapshot.py --self-test
-          python testing/roadmap_snapshot.py --check
-          python testing/roadmap_gate.py --self-test
-          python testing/roadmap_gate.py
-
+        run: python3 testing/highway.py --lane roadmap-projection-matches-the-doc-and-the-matrix
       # Every sentence that asserts something about this tree must name what
       # would prove it false: a design lineage needs its artefact, a comparative
       # number needs its source, a route claim needs the capability manifest, and
@@ -253,10 +187,7 @@ jobs:
       # plants one defect per class and requires each refusal by name, plus a
       # dropped debt row, a stale row and an unlisted one.
       - name: "Claims: every assertion names its falsifier"
-        run: |
-          python testing/claims.py --self-test
-          python testing/claims.py
-
+        run: python3 testing/highway.py --lane claims-every-assertion-names-its-falsifier
       # A refusing route must be visible. `/professions` refused stale_snapshot
       # for 21 hours while `/roadmap` called it shipped and `/gaps` said nothing,
       # and nothing joined those three facts. The census probes the market routes
@@ -271,10 +202,7 @@ jobs:
       # The live half is the monitor; scheduling it is the owner's call, so CI
       # runs the canary.
       - name: "Refusals: classified, aged from their own timestamp, and visible"
-        run: |
-          python testing/refusal_census.py --self-test
-          python testing/refusal_census.py
-
+        run: python3 testing/highway.py --lane refusals-classified-aged-from-their-own-timestamp-and-visible
       # The torture ledger's identity machine. A repeat failure is a sighting on
       # the same defect, never a new row; `verified` is earned by a complete run,
       # and a sighting on a verified defect is `regressed` with its card named
@@ -283,21 +211,14 @@ jobs:
       # that reappears) plus faceted keys and the timeout-is-not-a-defect rule.
       # `--verify` reads the committed ledger and asks no network.
       - name: "Torture: stable defect keys, sightings, and a verified ledger"
-        run: |
-          python testing/torture_probe.py --self-test
-          python testing/torture_probe.py --verify
-
+        run: python3 testing/highway.py --lane torture-stable-defect-keys-sightings-and-a-verified-ledger
       # The autonomy permit set. A permit may auto-merge only when its fix is a
       # function of its finding; the self-test plants the red/fix/green cycle,
       # an over-cap fix, a judge-file allowlist and a not-deterministic permit,
       # and requires each refusal. `--check-permits` then validates every
       # committed permit, including the live three-check names.
       - name: "Autonomy: permits prove the four conditions"
-        run: |
-          python testing/autonomy_permit.py --self-test
-          python testing/autonomy_permit.py --check-permits
-          python testing/autonomy_permit.py --check-live
-
+        run: python3 testing/highway.py --lane autonomy-permits-prove-the-four-conditions
       # The loop over the permits. A permit says a class may fix itself; this
       # gate asks whether a cron-initiated cycle actually did, and refuses to
       # let the chain say so on trust: an iteration whose `proved:` is a claim,
@@ -307,10 +228,7 @@ jobs:
       # board, the ledger and the tick's run files are host state the self-test
       # plants in temp trees.
       - name: "Autonomy loop: iterations prove themselves, no repeated pair"
-        run: |
-          python testing/autonomy_check.py --self-test
-          python testing/autonomy_check.py --iterations
-
+        run: python3 testing/highway.py --lane autonomy-loop-iterations-prove-themselves-no-repeated-pair
       # The census is the enforcement half, not a gate: it files one issue per
       # `(case, class)` with every instance inside it, closes after two
       # consecutive healthy runs, and creates at most three cards a day. It
@@ -323,7 +241,7 @@ jobs:
       # a key the run never computed, a pre-key issue claimed rather than
       # duplicated, and a fixture run that cannot close the live site's issues.
       - name: "Census: one issue per class, two-run close, capped cards"
-        run: python testing/census.py --self-test
+        run: python3 testing/highway.py --lane census-one-issue-per-class-two-run-close-capped-cards
 
       # Six judged absence surfaces, each naming what is missing. A size of
       # zero on the patch log's source is a file the probe never wrote; a null
@@ -336,28 +254,19 @@ jobs:
       # reason code owns still needs a consumer. Its self-test plants a
       # placeholder on each surface and requires the red naming that surface.
       - name: "Absences: six judged surfaces, each naming what is missing"
-        run: |
-          python testing/absence_gate.py --self-test
-          python testing/absence_gate.py
-
+        run: python3 testing/highway.py --lane absences-six-judged-surfaces-each-naming-what-is-missing
       # Precedence: docs/data-precedence.md is the authority on which tier
       # answers which field. The self-test plants one defect per rule; the live
       # run fails on a renderer key with no tier, or a tier order that drifts.
       - name: "Precedence: every field has a tier, and the order holds"
-        run: |
-          python testing/precedence_gate.py --self-test
-          python testing/precedence_gate.py
-
+        run: python3 testing/highway.py --lane precedence-every-field-has-a-tier-and-the-order-holds
       # Vendoring: a third-party copy is allowed in the tree, but only pinned.
       # Every file under vendor/ must be claimed by MANIFEST.json with a
       # matching sha256, a version, a licence and an upstream URL; the self-test
       # plants a tampered byte, an unlisted file, a missing field and a licence
       # the tree cannot carry, and requires each to go red.
       - name: "Vendoring: pinned, licensed, counted"
-        run: |
-          python testing/vendor_gate.py --self-test
-          python testing/vendor_gate.py
-
+        run: python3 testing/highway.py --lane vendoring-pinned-licensed-counted
       # Provenance: the build id is quoted in four places that are written
       # independently, and a mixed build looks exactly like a correct one. The
       # live run needs the gitignored client cache and export, so CI runs the
@@ -365,33 +274,28 @@ jobs:
       # second build directory and an absent export must each change the verdict
       # (fail, fail, fail, unverified-exit-3).
       - name: "Provenance: one build id, or a named refusal"
-        run: python testing/provenance_gate.py --self-test
+        run: python3 testing/highway.py --lane provenance-one-build-id-or-a-named-refusal
 
       # Serving: the process behind the reverse proxy keeps its own promises.
       # TCP_NODELAY (a 40 ms per-response stall without it), a listen backlog
       # above five, an item page that does not start an interpreter per request,
       # and a log line that names the visitor and not the proxy.
       - name: "Serving: keep-alive, backlog, item cache, visitor address"
-        run: |
-          python testing/serve_gate.py --self-test
-          python testing/serve_gate.py
-
+        run: python3 testing/highway.py --lane serving-keep-alive-backlog-item-cache-visitor-address
       # Worker lanes: a card declares its lane, base and owned paths, and no two
       # live cards may own the same one. CI cannot see a kanban board, so it runs
       # the canaries: each planted violation (a card pointed at the primary
       # checkout, two cards sharing a path, a read-only lane that owns files)
       # must be caught, or the audit has stopped protecting a tree.
       - name: "Card contract: one lane per path"
-        run: |
-          python testing/card_contract.py --self-test
-
+        run: python3 testing/highway.py --lane card-contract-one-lane-per-path
       # A worker starts in a fresh workspace and the client tables are
       # gitignored, so a data card has to be provisioned one or be refused by
       # name. CI has neither the tables nor a board, so it runs the canaries: a
       # workspace build must resolve, an incomplete build and a missing tree
       # must each refuse by code, and an unknown need must be named.
       - name: "Worker env: a declared need resolves or is refused by name"
-        run: python testing/worker_env_gate.py --self-test
+        run: python3 testing/highway.py --lane worker-env-a-declared-need-resolves-or-is-refused-by-name
 
       # Merging: `gh pr merge` does not read CI, and GitHub's own refusal at the
       # merge attempt names no check. The `main protection` ruleset requires
@@ -406,7 +310,7 @@ jobs:
       # green head must merge and print the evidence line the card contract asks
       # for.
       - name: "Merging: prove a green head, then merge"
-        run: python testing/merge_pr.py --self-test
+        run: python3 testing/highway.py --lane merging-prove-a-green-head-then-merge
 
       # The changelog is assembled, not contended. A fragment is the entry a
       # card writes, so this step proves the parser accepts the fragments in the
@@ -414,10 +318,7 @@ jobs:
       # self-test plants an unknown category and a missing section first, so a
       # gate that has stopped reading cannot pass by finding nothing.
       - name: "Changelog: fragments parse, the assembled file keeps Unreleased"
-        run: |
-          python testing/changelog.py --self-test
-          python testing/changelog.py --check
-
+        run: python3 testing/highway.py --lane changelog-fragments-parse-the-assembled-file-keeps-unreleased
       # The lander is the serialised integrator. Its canaries drive the real
       # tick through fake `gh` views: oldest first, a red or conflicting head
       # skipped and named, BEHIND updated then merged, the update cap, a held
@@ -425,7 +326,7 @@ jobs:
       # traceback. A second merge path would make these cases prove nothing, so
       # the merge call is `merge_pr.merge` itself.
       - name: "Landing: one lane, oldest first, every skip named"
-        run: python testing/land.py --self-test
+        run: python3 testing/highway.py --lane landing-one-lane-oldest-first-every-skip-named
 
       # The stress suite replays a pinned snapshot and a pinned recipe index
       # through the real report CLI: two runs must be byte-identical, every
@@ -436,7 +337,7 @@ jobs:
       # (recipe_reagents.name) and remove the report's invariant gate; both must
       # be caught or the step fails.
       - name: "Auction report stress: pinned replay, refusals, no hardcode"
-        run: python testing/auction_stress.py
+        run: python3 testing/highway.py --lane auction-report-stress-pinned-replay-refusals-no-hardcode
 
       # The lab forges adversarial snapshots (empty books, penny walls, zero-qty
       # rows, 4,000-listing books, a character who knows nothing) into throwaway
@@ -445,43 +346,20 @@ jobs:
       # sweep: a book of zero-unit listings produced a None market price that
       # liquidity() pushed through int().
       - name: "Auction lab: forged scenarios, plan invariants, mutation kill rate"
-        run: |
-          python lab/auction/forge.py --all --out "$RUNNER_TEMP/auction-lab"
-          python lab/auction/invariants.py --self-test
-          python lab/auction/mutants.py --self-test
-          python lab/auction/oracle.py --self-test
-          python lab/auction/soak.py --self-test
-
+        run: python3 testing/highway.py --lane auction-lab-forged-scenarios-plan-invariants-mutation-kill-rate
       # Pulse: the artefact's own canaries, on the committed fixture. The live
       # rebuild reads the host's run directory and board, so CI proves the
       # export's refusals and the frozen counts; the staleness half is
       # `site_gates.py`'s pulse-page case in the step below.
       - name: "Pulse: the loop artefact replays, and its refusals are proven"
-        run: |
-          python3 testing/loop_export.py --self-test
-          python3 testing/loop_export.py --replay testing/fixtures/pulse-loop/expected.json
-
+        run: python3 testing/highway.py --lane pulse-the-loop-artefact-replays-and-its-refusals-are-proven
       # Notthott phases 0-2. The read model is gitignored data, so the gate runs
       # on a committed fixture shaped like wow_read.db, contentless FTS tables
       # included. Its self-test plants a missing rowid join, a tampered golden
       # item, a dropped schema id and a dropped block renderer; each must turn
       # the run red, so a gate that stops looking cannot pass.
       - name: "Chat: search join, view completeness, golden item page"
-        run: |
-          python testing/site_gates.py --self-test
-          python testing/site_gates.py
-          # A drawn geoset set must be closed under adjacency. The self-test
-          # plants both faults and requires each refused by name; the scan then
-          # judges every committed render's recorded `drawn` list, so a bake that
-          # draws a sleeve with no arm under it fails here instead of shipping a
-          # hand in space.
-          python testing/avatar_geoset.py --self-test
-          python testing/avatar_geoset.py --scan
-          # The page receipts are a projection of two tables; its own canaries
-          # prove a `not-yet` surface is listed as pending (never shipped) and
-          # that a surface the matrix says nothing about still refuses.
-          python wow-site/receipts.py --self-test
-
+        run: python3 testing/highway.py --lane chat-search-join-view-completeness-golden-item-page
       # The NPC map page: the chart builder replays against a committed fixture
       # (mini dump plus mini client tables, hand-derived projections), and the
       # route answers every state — framed, instance-only, unspawned, cold
@@ -489,10 +367,7 @@ jobs:
       # hash check, a reworded absence and a placeholder that lost its
       # label; each must turn the gate red naming its case.
       - name: "Map: the survey chart replays and every route state answers"
-        run: |
-          python testing/map_gate.py --self-test
-          python testing/map_gate.py
-
+        run: python3 testing/highway.py --lane map-the-survey-chart-replays-and-every-route-state-answers
       # Every link a visitor can click. `site_gates.py`'s `link-resolution` case
       # runs the same checks inside the chat suite; this step also runs the
       # gate's own canaries, which is where a crawl that stopped looking shows
@@ -505,9 +380,7 @@ jobs:
       # it, otherwise it carries `data-dead` with a pinned reason as visible
       # text; and a declared absence that resolves is a failure too.
       - name: "Links: every internal link and advertised route resolves"
-        run: |
-          python testing/link_gate.py --self-test
-          python testing/link_gate.py
+        run: python3 testing/highway.py --lane links-every-internal-link-and-advertised-route-resolves
       # The site's numbers are claims, and nothing else compares them to the
       # data. `numbers_gate.py` freezes each published string with the SQL that
       # produces it and the build it was measured on, recomputes it byte for
@@ -518,10 +391,7 @@ jobs:
       # unattributed percentage, a broken parts-sum, a build bump) and prints the
       # claim table it verified.
       - name: "Numbers: every published number recomputes from the pinned build"
-        run: |
-          python testing/numbers_gate.py --self-test
-          python testing/numbers_gate.py
-
+        run: python3 testing/highway.py --lane numbers-every-published-number-recomputes-from-the-pinned-build
       # Every fixed table a renderer looks a datum up in is swept against the
       # pinned build's recorded values (`testing/fixtures/map-coverage/build.json`).
       # Two exemptions are declared with their row counts and nothing else is:
@@ -534,10 +404,7 @@ jobs:
       # each must go red, so a sweep that stops looking cannot pass.
       # `site_gates.py`'s `mapping-coverage` case runs it too.
       - name: "Maps: every fixed table covers the build or names the gap"
-        run: |
-          python testing/mapping_gate.py --self-test
-          python testing/mapping_gate.py
-
+        run: python3 testing/highway.py --lane maps-every-fixed-table-covers-the-build-or-names-the-gap
       # The claim every page repeats: there is no model anywhere in the loop.
       # `site_gates.py`'s `imports` case proves nothing installed is imported,
       # which lets every stdlib module through — `urllib.request` included.
@@ -548,10 +415,7 @@ jobs:
       # `curl` invocation and requires both to go red, plus a script outside the
       # tree, `shell=True`, a stale exception and an empty tree.
       - name: "No model, no outbound network at request time"
-        run: |
-          python testing/no_model_gate.py --self-test
-          python testing/no_model_gate.py
-
+        run: python3 testing/highway.py --lane no-model-no-outbound-network-at-request-time
       # The intent corpus: the words a player types still reach the capability
       # they name. `--self-test` plants a third-party import beside a local
       # sibling module in a throwaway tree and requires only the dependency and
@@ -559,10 +423,7 @@ jobs:
       # expectation. The live run is `--strict`: a case that stops resolving is
       # a build failure, which is the point of running it here at all.
       - name: "Chat intent: every corpus case still reaches its capability"
-        run: |
-          python testing/ask_eval.py --self-test
-          python testing/ask_eval.py --strict
-
+        run: python3 testing/highway.py --lane chat-intent-every-corpus-case-still-reaches-its-capability
       # The timeline module's one determinism claim: the same exports built
       # twice are the same bytes, the committed document is what the committed
       # ledgers assemble to, and every bad input is refused by name. #113 merged
@@ -571,10 +432,7 @@ jobs:
       # lying cap in a throwaway copy and requires each to go red; the module
       # has no other canary form.
       - name: "Timeline ledger: deterministic bytes, assembly, named refusals"
-        run: |
-          python wow-timeline/tests/test_ledger.py --self-test
-          python wow-timeline/tests/test_ledger.py
-
+        run: python3 testing/highway.py --lane timeline-ledger-deterministic-bytes-assembly-named-refusals
       # The client-build watcher. One unauthenticated GET says whether a new
       # build exists; a promotion is refused unless the change report is clean,
       # the knowledge base is on the new build, and the staged read model passes
@@ -583,63 +441,7 @@ jobs:
       # the 71140 pair is a removal (a gap, exit 10) and the 71141 pair is a
       # grown TACT-encrypted count (the canary: exit 10, report names the table).
       - name: "Client build watcher: probe, report, refuse without a green diff"
-        run: |
-          python wow-sync/router/scripts/client_build_probe.py --self-test
-          python wow-sync/router/scripts/client_build_report.py --self-test
-          python wow-sync/router/scripts/client_build_promote.py --self-test
-
-          # A recorded response re-probes as unchanged: exit 0 and no output.
-          python wow-sync/router/scripts/client_build_probe.py \
-            --response testing/fixtures/client-build/versions-71139.txt \
-            --stamped 71139 --build-dir "$RUNNER_TEMP/client-build/71139"
-
-          # A doctored 71140 response with a removed row: a report is written and
-          # the exit code is 10. A report that cannot say "no" is a gate that
-          # cannot say anything. --kb names a path that does not exist on
-          # purpose: with no knowledge base an unproven removal is a gap, which
-          # is the answer on a host that has one and on a checkout that does not.
-          set +e
-          python wow-sync/router/scripts/client_build_report.py \
-            --old testing/fixtures/client-build/exports/1.60.1.71139 \
-            --new testing/fixtures/client-build/exports/1.60.1.71140 \
-            --kb "$RUNNER_TEMP/client-build/no-kb.db" \
-            --out "$RUNNER_TEMP/client-build/report"
-          rc=$?
-          set -e
-          test "$rc" -eq 10
-
-          # A grown encrypted count is the canary: no promotion, and the report
-          # names the table whose rows became silence.
-          set +e
-          python wow-sync/router/scripts/client_build_report.py \
-            --old testing/fixtures/client-build/exports/1.60.1.71139 \
-            --new testing/fixtures/client-build/exports/1.60.1.71141 \
-            --kb "$RUNNER_TEMP/client-build/no-kb.db" \
-            --out "$RUNNER_TEMP/client-build/report-grown"
-          rc=$?
-          set -e
-          test "$rc" -eq 10
-          grep -q 'encrypted_rows_grew:ItemSparse' \
-            "$RUNNER_TEMP/client-build/report-grown/change-report.json"
-
-          # The whole pipeline, dry: report written, nothing promoted, exit 10.
-          # There is no knowledge base in a checkout, so an unproven removal is
-          # the gap — exactly the case that must never promote silently.
-          set +e
-          python wow-sync/router/scripts/client_build_promote.py \
-            --response testing/fixtures/client-build/versions-71140.txt \
-            --stamped 71139 \
-            --tables-root testing/fixtures/client-build/exports \
-            --client-builds "$RUNNER_TEMP/client-build/builds" \
-            --state "$RUNNER_TEMP/client-build/state" \
-            --kb "$RUNNER_TEMP/client-build/no-kb.db" \
-            --read-db "$RUNNER_TEMP/client-build/no-read.db" \
-            --dry-run
-          rc=$?
-          set -e
-          test "$rc" -eq 10
-          test -f "$RUNNER_TEMP/client-build/builds/1.60.1.71140/change-report.md"
-
+        run: python3 testing/highway.py --lane client-build-watcher-probe-report-refuse-without-a-green-diff
       # A hotfix has no client build behind it, so nothing else in this file can
       # see one. The fixture suite pins the three verdicts apart, the silent
       # write, byte stability across a re-read, the cascade map's evidence, and
@@ -647,10 +449,7 @@ jobs:
       # real forge/client run is opt-in (HOTFIX_REAL_FORGE, HOTFIX_WOW_CLIENT)
       # because neither the 49 GB client nor the binary is on a CI runner.
       - name: "Hotfix sweep: verdicts, cascade, partial rebuild"
-        run: |
-          python wow-sync/router/scripts/hotfix_sweep.py --self-test
-          python wow-sync/router/scripts/test_hotfix_sweep.py
-
+        run: python3 testing/highway.py --lane hotfix-sweep-verdicts-cascade-partial-rebuild
       # The item art this install never downloaded. `forge gamedata file` reads
       # what the local storage holds; a page the client streamed only on demand
       # answers "not in the local storage" and nothing could obtain it. The
@@ -661,7 +460,7 @@ jobs:
       # network and no 49 GB client. Its own scan also requires the script to
       # name no CDN host: the install's `.build.info` is the only source.
       - name: "Client pages: fetch what the install never downloaded, verify by decode"
-        run: python wow-sync/router/scripts/fetch_pages.py --self-test
+        run: python3 testing/highway.py --lane client-pages-fetch-what-the-install-never-downloaded-verify-by-d
 
       # The read model's quest-only drop overlay. The KB's upstream builder does
       # `if chance < 0: continue`, so a quest-only drop never reaches
@@ -672,7 +471,7 @@ jobs:
       # so a checkout with no polestar claim is exercised too: an absent clone is
       # a named absence, never an empty page and never a failed build.
       - name: "Read model: quest-only drop overlay, hash-verified before it writes"
-        run: python wow-sync/router/scripts/test_item_source_overlay.py
+        run: python3 testing/highway.py --lane read-model-quest-only-drop-overlay-hash-verified-before-it-write
 
       # The capability manifest is the only enumeration of what a visit can
       # reach, so the gate owns two claims site_gates cannot: every wow-* module
@@ -683,10 +482,7 @@ jobs:
       # not-yet row with no card, a dropped module, an absent module that is not
       # gitignored, and an orphaned schema.
       - name: "Capability manifest: every reachable capability has a schema and a route"
-        run: |
-          python testing/capability_gate.py --self-test
-          python testing/capability_gate.py
-
+        run: python3 testing/highway.py --lane capability-manifest-every-reachable-capability-has-a-schema-and-
       # `docs/data-coverage.md` maps every ask.py intent and every corpus family
       # to the client tables and columns that answer it, or to a recorded
       # `no data` with the reason. This gate reads the intents out of ask.py and
@@ -694,10 +490,7 @@ jobs:
       # index cannot back: an unnamed table, an unnamed column, a stale row, or
       # a mapping with no table and a `no data` with no reason.
       - name: "Data coverage: every intent and family is mapped or recorded absent"
-        run: |
-          python testing/coverage_gate.py --self-test
-          python testing/coverage_gate.py
-
+        run: python3 testing/highway.py --lane data-coverage-every-intent-and-family-is-mapped-or-recorded-abse
       # The design system is a document, and a document that nothing checks is
       # already wrong. This gate recomputes the AA pairs, resolves every --bs-
       # name against the pinned release (SKIP until it is vendored), proves every
@@ -706,10 +499,7 @@ jobs:
       # typo'd variable, a failing pair, phantom evidence, a bare not-yet, a
       # dropped surface row, a phantom schema and a bare !important.
       - name: "Design system: tokens, contrast, components and the surface map"
-        run: |
-          python testing/design_gate.py --self-test
-          python testing/design_gate.py
-
+        run: python3 testing/highway.py --lane design-system-tokens-contrast-components-and-the-surface-map
       # No browser. The cascade decides a colour before the page exists, and
       # `getComputedStyle` reports the unvisited colour on purpose, so a visited
       # suggestion could be purple on every render audit and every screenshot.
@@ -720,19 +510,13 @@ jobs:
       # .suggest__row), writes a purple opt-in, plants an undeclared literal, and
       # moves the base rule into the wrong sheet.
       - name: "Cascade: visited colour leaks and undeclared literals"
-        run: |
-          python testing/style_gate.py --self-test
-          python testing/style_gate.py
-
+        run: python3 testing/highway.py --lane cascade-visited-colour-leaks-and-undeclared-literals
       # Demand, not opinion: 62 real player questions, each with its source and
       # the path an answer has to travel. Integrity and path classification are
       # enforced here; the tier-1 retrieval score needs the gitignored read
       # model, so on a fresh checkout it reports SKIP rather than passing.
       - name: "Question corpus: provenance and a capability path per case"
-        run: |
-          python testing/question_gate.py --self-test
-          python testing/question_gate.py
-
+        run: python3 testing/highway.py --lane question-corpus-provenance-and-a-capability-path-per-case
       # The gap ledger's machine half. `wow-learning/snapshot/gaps.json` is the
       # committed mirror CI can read without a token: this step validates the
       # schema, the evidence digests (a quote the capture never found fails),
@@ -742,21 +526,14 @@ jobs:
       # unreachable state and raw text posing as an id; each must turn it red.
       # The promoter's decision path has its own canaries and files nothing.
       - name: "Gap ledger: record, predicates, caps, promoter canaries"
-        run: |
-          python testing/learning_gate.py --self-test
-          python testing/learning_gate.py
-          python wow-learning/promote.py --self-test
-
+        run: python3 testing/highway.py --lane gap-ledger-record-predicates-caps-promoter-canaries
       # Offline only: five recorded `gh` shapes, no token, no network. A merged
       # pull request that names no issue (no `Closes #N`, no `Refs #N`, no
       # `No issue: <why>`) and an open issue a merge references with nothing
       # recorded on it since both go red. Pre-rule merges sit in baseline.json as
       # recorded debt, so the check starts honest rather than blind.
       - name: "Issues: every merge has a home, every touched issue a record"
-        run: |
-          python testing/issue_links.py --self-test
-          python testing/issue_links.py
-
+        run: python3 testing/highway.py --lane issues-every-merge-has-a-home-every-touched-issue-a-record
   # Static hygiene scan of a tree that has to run where it lands. Blocking:
   # AGENTS.md makes it a release requirement, and a gate that reports without
   # failing guards nothing (#1). The self-test plants one defect per check and
