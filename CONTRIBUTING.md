@@ -1,5 +1,7 @@
 # Contributing
 
+> **Workflow contract.** `WORKFLOW.md` at the repo root is the single authoritative source for how work runs. The autonomous loop is the existing `docs/qa/autonomy/PROTOCOL.md`, not a second control plane. This file is derived context; it points to `WORKFLOW.md`, it does not copy it.
+
 Repository policy for `notthott`. `AGENTS.md` covers how the toolchain is
 used; this file covers how the repository is run.
 

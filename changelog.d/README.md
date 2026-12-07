@@ -1,5 +1,7 @@
 # Changelog fragments
 
+> **Workflow contract.** `WORKFLOW.md` at the repo root is the single authoritative source for how work runs. The autonomous loop is the existing `docs/qa/autonomy/PROTOCOL.md`, not a second control plane. This file is derived context; it points to `WORKFLOW.md`, it does not copy it.
+
 Every user-visible change writes **one file per change** here, not an entry in
 `CHANGELOG.md`. Two branches appending to the same `## [Unreleased]` region
 conflict by construction — on 2026-12-05 seven of eight open PRs were `DIRTY` on
