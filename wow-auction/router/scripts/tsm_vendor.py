@@ -29,6 +29,9 @@ vendorItems prices refuses `tsm_empty`. Never a stale or guessed price.
 
 Usage:
   python3 tsm_vendor.py [--self-test] [PATH]
+  python3 tsm_vendor.py --replay testing/fixtures/tsm-vendor/expected.json
+  python3 tsm_vendor.py --check-bindings
+  python3 tsm_vendor.py --header
 Prints {"ok": true, "source": ..., "path": ..., "observed_at": ..., "items":
 {"<item id>": <copper>}}; refusals are {"ok": false, "refused": ...} exit 3.
 """
@@ -49,6 +52,35 @@ _ITEM = re.compile(r'\["i:(\d+)"\] = (-?[0-9.]+)')
 _DEFAULT_SV = (Path.home() / '.hermes/cache/scratch/tsm/wow-stub'
                / 'World of Warcraft/_forever_/WTF/Account/HermesStub'
                / 'SavedVariables/TradeSkillMaster.lua')
+
+# The reads and writes of the answer. `lua_file` contents are the price
+# source: a different vendorItems table prices differently. `path_arg` is
+# the request read that selects which file is read; resolution through it
+# must move the answer or every caller sees one file's prices.
+BINDINGS = {
+    'reads': {
+        'lua_file': {'kind': 'source', 'varies': True,
+                     'why': 'the TradeSkillMaster.lua vendorItems table is '
+                            'the price source; different contents price '
+                            'differently'},
+        'path_arg': {'kind': 'request', 'varies': True,
+                     'why': 'positional PATH (or $TSM_LUA/$TSM_SV_DIR '
+                            'resolution) selects which SavedVariables file '
+                            'is read'},
+    },
+    'writes': {
+        'document': ['ok', 'source', 'path', 'observed_at', 'items'],
+    },
+}
+
+DOCUMENT_FIELDS = tuple(BINDINGS['writes']['document'])
+
+
+def check_writes(document):
+    """Fail when the printed document drifts from BINDINGS."""
+    if tuple(document.keys()) != DOCUMENT_FIELDS:
+        raise ValueError(
+            f'tsm_vendor document fields drifted from BINDINGS: {sorted(document)}')
 
 
 def saved_variables_path():
@@ -123,8 +155,10 @@ def self_test():
     import tempfile
 
     failures = []
+    counts = {'checks': 0}
 
     def check(label, condition, detail=''):
+        counts['checks'] += 1
         if condition:
             print(f'  ok   {label}')
         else:
@@ -202,28 +236,124 @@ def self_test():
         for line in failures:
             print(f'  - {line}')
         return 1
-    print('\nself-test ok')
+    print(f"\nself-test: {counts['checks']} checks passed; 1 canary "
+          '(db_paths without TSM_SV_DIR) refused missing_dependency by name')
+    print('self-test ok')
     return 0
+
+
+def _lua_text(prices):
+    """A minimal SavedVariables text holding `prices` as vendorItems rows."""
+    rows = ''.join(f'["i:{item}"] = {copper},\n'
+                   for item, copper in sorted(prices.items()))
+    return (f'TradeSkillMasterDB = {{\n["{VENDOR_KEY}"] = {{\n{rows}}},\n}}\n')
+
+
+def replay(expectation_path):
+    """Parse the fixture .lua named by the expectation and compare by hand."""
+    path = Path(expectation_path)
+    if not path.is_file():
+        print(f'replay: cannot open expectation {path}', file=sys.stderr)
+        return 2
+    exp = json.loads(path.read_text(encoding='utf-8'))
+    if not str(exp.get('source') or '').strip():
+        print('replay: expectation carries no source', file=sys.stderr)
+        return 2
+    lua = Path(exp['lua'])
+    if not lua.is_absolute():
+        lua = path.parent / lua
+    if not lua.is_file():
+        print(f'replay: cannot open fixture lua {lua}', file=sys.stderr)
+        return 2
+    got = parse_vendor_items(lua.read_text(encoding='utf-8', errors='replace'))
+    want = {int(k): int(v) for k, v in exp['expected_items'].items()}
+    if got != want:
+        print(f'replay: items differ:\n got {got}\nwant {want}', file=sys.stderr)
+        return 1
+    counts = exp.get('expected_counts') or {}
+    if counts.get('positive_prices') != len(got):
+        print(f"replay: counts differ: {len(got)} != "
+              f"{counts.get('positive_prices')}", file=sys.stderr)
+        return 1
+    n = len(want) + 1
+    print(f'replay: PASS {n} hand-checked case(s) over {len(got)} price(s)')
+    return 0
+
+
+def check_bindings():
+    """Prove each `varies: True` read actually moves the parsed prices."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        first = root / 'TradeSkillMaster.lua'
+        second = root / 'other' / 'TradeSkillMaster.lua'
+        second.parent.mkdir(parents=True)
+        first.write_text(_lua_text({851: 2023}), encoding='utf-8')
+        second.write_text(_lua_text({851: 999999}), encoding='utf-8')
+        base, _stamp = read_vendor_prices(first)
+        # Source read: same path, different vendorItems contents.
+        first.write_text(_lua_text({851: 7}), encoding='utf-8')
+        changed, _stamp = read_vendor_prices(first)
+        assert changed != base, 'lua_file (source) is bound to a constant'
+        # Request read: a different path selects a different file's prices.
+        other, _stamp = read_vendor_prices(second)
+        assert other != changed and other != base, \
+            'path_arg (request) is bound to a constant'
+    print('check-bindings: PASS 2 varying read(s) reach the answer')
+    return 0
+
+
+def header_document():
+    """Provenance header: script mtime is the content stamp, never a clock."""
+    try:
+        stamp = datetime.fromtimestamp(
+            Path(__file__).stat().st_mtime, timezone.utc).isoformat(timespec='seconds')
+    except OSError:
+        stamp = 'unrecorded'
+    return {'header': {
+        'source': 'wow-auction/router/scripts/tsm_vendor.py',
+        'build': 'tsm-vendor/1',
+        'generated_at': stamp,
+        'content_checked_at': stamp,
+        'age_basis': 'observed_at is the TradeSkillMaster.lua file mtime '
+                     '(UTC); prices are never aged by a page clock',
+        'bindings': BINDINGS,
+    }}
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=(__doc__ or 'tsm_vendor').splitlines()[0])
     parser.add_argument('path', nargs='?', help='TradeSkillMaster.lua (default: resolved)')
     parser.add_argument('--self-test', action='store_true')
+    parser.add_argument('--replay', metavar='PATH',
+                        help='compare against a hand-checked expectation JSON')
+    parser.add_argument('--check-bindings', action='store_true')
+    parser.add_argument('--header', action='store_true',
+                        help='print the provenance header as JSON')
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
+    if args.check_bindings:
+        return check_bindings()
+    if args.header:
+        print(json.dumps(header_document(), indent=2, sort_keys=True))
+        return 0
+    if args.replay:
+        return replay(args.replay)
     try:
         prices, stamp = read_vendor_prices(args.path)
     except ah_settings.Refusal as exc:
         print(json.dumps({'ok': False, 'refused': exc.code, 'detail': exc.detail}, indent=2))
         return 3
-    print(json.dumps({
+    document = {
         'ok': True, 'source': 'TSM SavedVariables',
         'path': str(Path(args.path) if args.path else saved_variables_path()),
         'observed_at': stamp.isoformat(timespec='seconds'),
         'items': {str(item): prices[item] for item in sorted(prices)},
-    }, indent=2, sort_keys=True))
+    }
+    check_writes(document)
+    print(json.dumps(document, indent=2, sort_keys=True))
     return 0
 
 

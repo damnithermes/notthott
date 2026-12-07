@@ -10,6 +10,10 @@ Usage:
   python3 wow_vendor_watch.py --force          # the brief, without alert state
   python3 wow_vendor_watch.py --json           # the watch document on stdout
   python3 wow_vendor_watch.py --json --vendor-json PATH
+  python3 wow_vendor_watch.py --self-test
+  python3 wow_vendor_watch.py --replay testing/fixtures/vendor-watch/expected.json
+  python3 wow_vendor_watch.py --check-bindings
+  python3 wow_vendor_watch.py --header
 
 `--json` prints `wow-auction-vendor-watch/1` and writes nothing: no report, no
 log, no alert state. It is the mode the site dispatches, because a request must
@@ -23,11 +27,13 @@ brief mode's executive formatting still comes from the HUD skill scripts,
 lazy-imported there only.
 """
 import argparse
+import copy
 import json
 import os
 import sqlite3
 import statistics
 import sys
+import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -68,6 +74,65 @@ MIN_RATIO = 2.0
 # than report a stale flip.
 MAX_CACHE_AGE_MIN = 25
 SCHEMA = 'wow-auction-vendor-watch/1'
+
+# The reads and writes of the answer. `scope_settings` is a request read: the
+# market cut from ah_settings MUST move `net`, or every caller sees one scope's
+# flips. `vendor_prices`, `ah_offers` and `vendor_sources` are source reads:
+# each decides which rows exist and what they quote. `limits` is the applied
+# floor. check_writes() fails when a row's fields drift from this table.
+BINDINGS = {
+    'reads': {
+        'vendor_prices': {'kind': 'source', 'varies': True,
+                          'why': 'vendor copper per item id (TSM SavedVariables '
+                                 'or a dated --vendor-json file) decides each '
+                                 'row\'s vendor price, net and ratio'},
+        'ah_offers': {'kind': 'source', 'varies': True,
+                      'why': 'AH cache offers per item decide ah_min, median '
+                             'and listing count for every flip row'},
+        'vendor_sources': {'kind': 'source', 'varies': True,
+                           'why': 'KB item_sources kind=vendor rows decide '
+                                  'which items are vendor-sourced and name '
+                                  'the vendor and zone'},
+        'scope_settings': {'kind': 'request', 'varies': True,
+                           'why': 'the market cut and market_key from '
+                                  'ah_settings scope scale net; a different '
+                                  'cut moves every flip row'},
+        'limits': {'kind': 'request', 'varies': True,
+                   'why': '--min-net/--min-ratio floor decides which rows '
+                          'appear in the document'},
+    },
+    'writes': {
+        'document': ['schema', 'ok', 'rows', 'freshness', 'market', 'scope',
+                     'cut', 'market_key', 'vendor', 'limits', 'sources'],
+        'rows': ['itemID', 'name', 'vendor', 'vendorText', 'ah_min',
+                 'ahMinText', 'ah_median', 'ahMedianText', 'net', 'netText',
+                 'ratio', 'listings', 'vendor_name', 'zone', 'extra'],
+        'vendor': ['source', 'age', 'observed_at'],
+        'limits': ['min_net', 'min_ratio', 'max_age_minutes'],
+    },
+}
+
+ROW_FIELDS = tuple(BINDINGS['writes']['rows'])
+DOCUMENT_FIELDS = tuple(BINDINGS['writes']['document'])
+VENDOR_FIELDS = tuple(BINDINGS['writes']['vendor'])
+LIMITS_FIELDS = tuple(BINDINGS['writes']['limits'])
+
+
+def check_writes(rows, document=None):
+    """Fail when a row (or the document around it) drifts from BINDINGS."""
+    for row in rows:
+        if tuple(row.keys()) != ROW_FIELDS:
+            raise ValueError(f'vendor row fields drifted from BINDINGS: {sorted(row)}')
+    if document is not None:
+        if tuple(document.keys()) != DOCUMENT_FIELDS:
+            raise ValueError(
+                f'vendor document fields drifted from BINDINGS: {sorted(document)}')
+        if tuple(document['vendor'].keys()) != VENDOR_FIELDS:
+            raise ValueError('vendor provenance fields drifted from BINDINGS: '
+                             f"{sorted(document['vendor'])}")
+        if tuple(document['limits'].keys()) != LIMITS_FIELDS:
+            raise ValueError('limits fields drifted from BINDINGS: '
+                             f"{sorted(document['limits'])}")
 
 
 def utc_now():
@@ -184,6 +249,7 @@ def scan_rows(offers, vendors, sources, names, cut, min_net, min_ratio):
             'zone': place['zone'], 'extra': place['extra'],
         })
     rows.sort(key=lambda r: r['net'], reverse=True)
+    check_writes(rows)
     return rows
 
 
@@ -202,7 +268,7 @@ def build_document(cfg, snap, vendor_file, min_net, min_ratio, now=None,
     names, sources = vendor_sources(kb or ah_settings.kb_db())
     rows = scan_rows(snap.offers, vendors, sources, names, cut,
                      min_net, min_ratio)
-    return {
+    document = {
         'schema': SCHEMA, 'ok': True,
         'rows': rows,
         'freshness': snap['freshness'],
@@ -215,6 +281,245 @@ def build_document(cfg, snap, vendor_file, min_net, min_ratio, now=None,
                    'max_age_minutes': MAX_CACHE_AGE_MIN},
         'sources': snap['sources'],
     }
+    check_writes(rows, document)
+    return document
+
+
+# --- gates: hermetic proofs over synthetic inputs, no live cache/KB/clock ---
+def _fixture_inputs():
+    """Hand-built scan inputs shared by --self-test and --check-bindings.
+
+    Copper is written out by hand here; the expected nets in self_test()
+    were worked from these numbers as int(ah_min * (1 - cut)) - vendor.
+    """
+    return {
+        'cut': 0.05,
+        'vendors': {4601: 10000, 7067: 3000, 1710: 20000, 9999: 1000,
+                    11137: 1000, 2222: 50000},
+        'offers': {4601: [(100000, 1, 'h'), (110000, 2, 'h')],
+                   7067: [(100000, 1, 'h')],
+                   1710: [(60000, 1, 'h'), (80000, 1, 'h')],
+                   9999: [(100000, 1, 'h')],
+                   2222: [(60000, 1, 'h')]},
+        'names': {4601: 'Fixture Bread', 7067: 'Fixture Earth',
+                  1710: 'Fixture Potion', 9999: 'Fixture NoSource',
+                  11137: 'Fixture NoListings', 2222: 'Fixture Thin'},
+        'sources': {4601: [{'name': 'Fixture Vendor A', 'zone': 'Fixture Zone A',
+                            'extra': 'fixture-a'}],
+                    7067: [{'name': 'Fixture Vendor B', 'zone': 'Fixture Zone B',
+                            'extra': 'fixture-b'}],
+                    1710: [{'name': 'Fixture Vendor C', 'zone': 'Fixture Zone C',
+                            'extra': 'fixture-c'}],
+                    11137: [{'name': 'Fixture Vendor E', 'zone': 'Fixture Zone E',
+                             'extra': 'fixture-e'}],
+                    2222: [{'name': 'Fixture Vendor F', 'zone': 'Fixture Zone F',
+                            'extra': 'fixture-f'}]},
+    }
+
+
+def _fixture_document(root, inputs, vendors=None, cut=None,
+                      observed_at='2026-12-03T00:00:00Z',
+                      moment='2026-12-03T01:00:00Z',
+                      vendor_source='fixture vendor-watch prices (hand-written)'):
+    """build_document() over a temp KB + dated vendor file under `root`."""
+    root = Path(root)
+    vendor_file = root / 'vendor.json'
+    vendor_file.write_text(json.dumps({
+        'schema': 'fixture', 'source': vendor_source,
+        'observed_at': observed_at,
+        'items': {str(k): v for k, v in
+                  sorted((vendors or inputs['vendors']).items())},
+    }, indent=1) + '\n', encoding='utf-8')
+    kb = root / 'kb.db'
+    if kb.exists():
+        kb.unlink()
+    con = sqlite3.connect(str(kb))
+    try:
+        con.execute('CREATE TABLE items (id INTEGER, name TEXT)')
+        con.execute('CREATE TABLE item_sources '
+                    '(item_id INTEGER, name TEXT, zone TEXT, extra TEXT, kind TEXT)')
+        for item_id, name in sorted(inputs['names'].items()):
+            con.execute('INSERT INTO items VALUES (?, ?)', (item_id, name))
+        for item_id, places in sorted(inputs['sources'].items()):
+            for place in places:
+                con.execute('INSERT INTO item_sources VALUES (?, ?, ?, ?, ?)',
+                            (item_id, place['name'], place['zone'],
+                             place['extra'], 'vendor'))
+        con.commit()
+    finally:
+        con.close()
+    cfg = {'market': {'region': 'us', 'faction': 'Horde', 'ruleset': 2,
+                      'house': 113,
+                      'cut': inputs['cut'] if cut is None else cut}}
+    snap = ah_contract.Snapshot({
+        'freshness': {'age_seconds': 60,
+                      'now': '2026-12-03T01:00:00Z',
+                      'oldest_source': 'houses',
+                      'retrieved_at': '2026-12-03T00:59:00Z'},
+        'market': {'items': 6, 'listings': 7, 'units': 8},
+        'scope': {'market_key': 'us:horde:2:113'},
+        'sources': {'houses': {'retrieved_at': '2026-12-03T00:59:00Z'}},
+    }, offers=inputs['offers'])
+    return build_document(
+        cfg, snap, str(vendor_file), 50000, 2.0,
+        now=datetime.fromisoformat(moment.replace('Z', '+00:00')), kb=str(kb))
+
+
+def self_test():
+    """Hermetic proof: hand-built inputs, then a planted price defect."""
+    checks = 0
+    inputs = _fixture_inputs()
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        doc = _fixture_document(root, inputs)
+        again = _fixture_document(root, inputs)
+        assert json.dumps(doc, sort_keys=True) == json.dumps(again, sort_keys=True), \
+            'two runs are not byte-identical'
+        checks += 1
+        ids = [r['itemID'] for r in doc['rows']]
+        assert ids == [7067, 4601], f'flip rows wrong or out of order: {ids}'
+        checks += 1
+        by_id = {r['itemID']: r for r in doc['rows']}
+        # Hand-worked: 7067 net = int(100000*0.95)-3000 = 92000, ratio 33.33;
+        # 4601 net = int(100000*0.95)-10000 = 85000, median 105000, ratio 10.0.
+        assert by_id[7067]['net'] == 92000 and by_id[7067]['ratio'] == 33.33, by_id[7067]
+        assert by_id[4601]['net'] == 85000 and by_id[4601]['ah_median'] == 105000, \
+            by_id[4601]
+        assert by_id[4601]['netText'] == '8g 50s 0c', by_id[4601]['netText']
+        checks += 3
+        # Filtered by hand: 1710 net 37000 < floor, 9999 no vendor source,
+        # 11137 no listings, 2222 ratio 1.2 < 2.0.
+        assert 1710 not in by_id and 9999 not in by_id and 11137 not in by_id \
+            and 2222 not in by_id, f'filtered rows leaked: {sorted(by_id)}'
+        checks += 1
+        assert doc['vendor'] == {
+            'source': 'fixture vendor-watch prices (hand-written)',
+            'age': '1h 0m', 'observed_at': '2026-12-03T00:00:00Z'}, doc['vendor']
+        assert doc['limits'] == {'min_net': 50000, 'min_ratio': 2.0,
+                                 'max_age_minutes': MAX_CACHE_AGE_MIN}, doc['limits']
+        assert doc['cut'] == 0.05 and doc['market_key'] == 'us:horde:2:113', \
+            (doc['cut'], doc['market_key'])
+        checks += 3
+        # An undated price file refuses vendor_undated, never an age by clock.
+        undated = root / 'undated.json'
+        undated.write_text(json.dumps({'items': {'4601': 10000}}) + '\n',
+                           encoding='utf-8')
+        try:
+            vendor_prices(str(undated))
+            raise AssertionError('undated vendor file was accepted')
+        except ah_settings.Refusal as exc:
+            assert exc.code == 'vendor_undated', exc.code
+        checks += 1
+        # The scope cut is a live read: 0.05 -> 0.15 moves every net.
+        moved = _fixture_document(root, inputs, cut=0.15)
+        assert {r['itemID']: r['net'] for r in moved['rows']} != \
+            {r['itemID']: r['net'] for r in doc['rows']}, \
+            'cut is bound to a constant'
+        checks += 1
+        # Planted defect: corrupt one vendor price. The answer must move, so
+        # a replay built from these rows cannot pass over a wrong price.
+        corrupt = dict(inputs['vendors'])
+        corrupt[4601] = 999999
+        defect = _fixture_document(root, inputs, vendors=corrupt)
+        assert 4601 not in {r['itemID'] for r in defect['rows']}, \
+            'planted defect did not reach the answer (blinded reader)'
+        checks += 1
+    print(f'self-test: {checks} checks passed; 1 planted defect died '
+          '(vendor-price corruption reached the answer)')
+    return 0
+
+
+def replay(expectation_path):
+    """Compare build_document() over the fixture's own hand-written inputs."""
+    path = Path(expectation_path)
+    if not path.is_file():
+        print(f'replay: cannot open expectation {path}', file=sys.stderr)
+        return 2
+    exp = json.loads(path.read_text(encoding='utf-8'))
+    if not str(exp.get('source') or '').strip():
+        print('replay: expectation carries no source', file=sys.stderr)
+        return 2
+    inputs = {
+        'cut': exp['cut'],
+        'vendors': {int(k): int(v) for k, v in exp['vendor_items'].items()},
+        'offers': {int(k): sorted((int(u), int(q), 'fixture') for u, q in v)
+                   for k, v in exp['offers'].items()},
+        'names': {int(k): v for k, v in exp['names'].items()},
+        'sources': {int(k): [dict(p) for p in v]
+                    for k, v in exp['sources'].items()},
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        doc = _fixture_document(
+            Path(tmp), inputs, observed_at=exp['vendor_observed_at'],
+            moment=exp['now'], vendor_source=exp['vendor_source'])
+    if doc['rows'] != exp['expected_rows']:
+        print(f"replay: rows differ:\n got {doc['rows']}\nwant {exp['expected_rows']}",
+              file=sys.stderr)
+        return 1
+    for field, want in (('vendor', exp['expected_vendor']),
+                        ('cut', exp['expected_cut']),
+                        ('market_key', exp['expected_market_key']),
+                        ('limits', exp['expected_limits'])):
+        if doc[field] != want:
+            print(f'replay: {field} differs: {doc[field]!r} != {want!r}',
+                  file=sys.stderr)
+            return 1
+    if doc['schema'] != SCHEMA or doc['ok'] is not True:
+        print(f"replay: schema/ok differ: {doc['schema']!r} {doc['ok']!r}",
+              file=sys.stderr)
+        return 1
+    n = len(exp['expected_rows']) + 4
+    print(f"replay: PASS {n} hand-checked case(s) over {len(doc['rows'])} flip row(s)")
+    return 0
+
+
+def check_bindings():
+    """Prove each `varies: True` read actually moves the flip rows."""
+    base = _fixture_inputs()
+
+    def rows(inputs, cut=None, min_net=50000):
+        return scan_rows(inputs['offers'], inputs['vendors'],
+                         inputs['sources'], inputs['names'],
+                         base['cut'] if cut is None else cut, min_net, 2.0)
+
+    base_rows = rows(base)
+    assert base_rows, 'fixture base produced no rows'
+    varied = copy.deepcopy(base)
+    varied['vendors'][4601] = 999999
+    assert rows(varied) != base_rows, 'vendor_prices (source) is bound to a constant'
+    varied = copy.deepcopy(base)
+    varied['offers'][4601] = [(20000, 1, 'h')]
+    assert rows(varied) != base_rows, 'ah_offers (source) is bound to a constant'
+    varied = copy.deepcopy(base)
+    del varied['sources'][4601]
+    assert rows(varied) != base_rows, \
+        'vendor_sources (source) is bound to a constant'
+    assert rows(base, cut=0.15) != base_rows, \
+        'scope_settings cut (request) is bound to a constant'
+    assert rows(base, min_net=200000) != base_rows, \
+        'limits (request) is bound to a constant'
+    print('check-bindings: PASS 5 varying read(s) reach the answer')
+    return 0
+
+
+def header_document():
+    """Provenance header: script mtime is the content stamp, never a clock."""
+    try:
+        stamp = datetime.fromtimestamp(
+            Path(__file__).stat().st_mtime, timezone.utc).isoformat(timespec='seconds')
+    except OSError:
+        stamp = 'unrecorded'
+    return {'header': {
+        'source': 'wow-auction/router/scripts/wow_vendor_watch.py',
+        'build': SCHEMA,
+        'generated_at': stamp,
+        'content_checked_at': stamp,
+        'age_basis': 'vendor observed_at (dated price file or TSM '
+                     'SavedVariables mtime) and AH snapshot retrieved_at via '
+                     'ah_contract; the max-age bound travels in document '
+                     'limits, never the page clock',
+        'bindings': BINDINGS,
+    }}
 
 
 def main():
@@ -231,7 +536,24 @@ def main():
     ap.add_argument('--vendor-json', metavar='PATH', dest='vendor_json',
                     help='dated vendor prices as JSON (default '
                          '$WOW_AUCTION_VENDOR_JSON, else TSM SavedVariables)')
+    ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('--replay', metavar='PATH',
+                    help='compare against a hand-checked expectation JSON')
+    ap.add_argument('--check-bindings', action='store_true')
+    ap.add_argument('--header', action='store_true',
+                    help='print the provenance header as JSON')
     args = ap.parse_args()
+
+    # Capability gates are hermetic: they need no live scope, cache or KB.
+    if args.self_test:
+        return self_test()
+    if args.check_bindings:
+        return check_bindings()
+    if args.header:
+        print(json.dumps(header_document(), indent=2, sort_keys=True))
+        return 0
+    if args.replay:
+        return replay(args.replay)
 
     try:
         cfg = ah_settings.resolve_from_args(args)

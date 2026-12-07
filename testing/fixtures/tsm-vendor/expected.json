@@ -1,0 +1,12 @@
+{
+  "source": "Hand-checked expectation written by hand from the fixture SavedVariables sample in testing/fixtures/tsm-vendor/TradeSkillMaster.lua beside this file: its g@ @internalData@vendorItems rows i:851=2023, i:2678=2 and i:4601=10000 are the positive prices, read by hand; i:999=0 and i:998=-5 drop as non-positive, and the i:851=1 row in the other table sits outside the vendorItems block. Not dumped from tsm_vendor.py output.",
+  "lua": "TradeSkillMaster.lua",
+  "expected_items": {
+    "851": 2023,
+    "2678": 2,
+    "4601": 10000
+  },
+  "expected_counts": {
+    "positive_prices": 3
+  }
+}

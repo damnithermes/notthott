@@ -1,0 +1,87 @@
+{
+  "source": "Hand-checked expectation written by hand for this fixture: vendor_items, offers, names and sources below are fixture prices/listings invented for the replay, and expected_rows were worked by hand as net = int(ah_min * (1 - cut)) - vendor with cut 0.05 (7067: int(100000*0.95)-3000 = 92000, ratio 33.33; 4601: int(100000*0.95)-10000 = 85000, median of [100000,110000] = 105000, ratio 10.0). 1710 (net 37000), 9999 (no vendor source), 11137 (no listings) and 2222 (ratio 1.2) are filtered by the 50000c/2.0 floor worked by hand. Not dumped from wow_vendor_watch.py output.",
+  "cut": 0.05,
+  "min_net": 50000,
+  "min_ratio": 2.0,
+  "vendor_items": {
+    "4601": 10000,
+    "7067": 3000,
+    "1710": 20000,
+    "9999": 1000,
+    "11137": 1000,
+    "2222": 50000
+  },
+  "vendor_observed_at": "2026-12-03T00:00:00Z",
+  "vendor_source": "fixture vendor-watch prices (hand-written)",
+  "now": "2026-12-03T01:00:00Z",
+  "offers": {
+    "4601": [[100000, 1], [110000, 2]],
+    "7067": [[100000, 1]],
+    "1710": [[60000, 1], [80000, 1]],
+    "9999": [[100000, 1]],
+    "2222": [[60000, 1]]
+  },
+  "names": {
+    "4601": "Fixture Bread",
+    "7067": "Fixture Earth",
+    "1710": "Fixture Potion",
+    "9999": "Fixture NoSource",
+    "11137": "Fixture NoListings",
+    "2222": "Fixture Thin"
+  },
+  "sources": {
+    "4601": [{"name": "Fixture Vendor A", "zone": "Fixture Zone A", "extra": "fixture-a"}],
+    "7067": [{"name": "Fixture Vendor B", "zone": "Fixture Zone B", "extra": "fixture-b"}],
+    "1710": [{"name": "Fixture Vendor C", "zone": "Fixture Zone C", "extra": "fixture-c"}],
+    "11137": [{"name": "Fixture Vendor E", "zone": "Fixture Zone E", "extra": "fixture-e"}],
+    "2222": [{"name": "Fixture Vendor F", "zone": "Fixture Zone F", "extra": "fixture-f"}]
+  },
+  "expected_rows": [
+    {
+      "itemID": 7067,
+      "name": "Fixture Earth",
+      "vendor": 3000,
+      "vendorText": "0g 30s 0c",
+      "ah_min": 100000,
+      "ahMinText": "10g 0s 0c",
+      "ah_median": 100000,
+      "ahMedianText": "10g 0s 0c",
+      "net": 92000,
+      "netText": "9g 20s 0c",
+      "ratio": 33.33,
+      "listings": 1,
+      "vendor_name": "Fixture Vendor B",
+      "zone": "Fixture Zone B",
+      "extra": "fixture-b"
+    },
+    {
+      "itemID": 4601,
+      "name": "Fixture Bread",
+      "vendor": 10000,
+      "vendorText": "1g 0s 0c",
+      "ah_min": 100000,
+      "ahMinText": "10g 0s 0c",
+      "ah_median": 105000,
+      "ahMedianText": "10g 50s 0c",
+      "net": 85000,
+      "netText": "8g 50s 0c",
+      "ratio": 10.0,
+      "listings": 2,
+      "vendor_name": "Fixture Vendor A",
+      "zone": "Fixture Zone A",
+      "extra": "fixture-a"
+    }
+  ],
+  "expected_vendor": {
+    "source": "fixture vendor-watch prices (hand-written)",
+    "age": "1h 0m",
+    "observed_at": "2026-12-03T00:00:00Z"
+  },
+  "expected_cut": 0.05,
+  "expected_market_key": "us:horde:2:113",
+  "expected_limits": {
+    "min_net": 50000,
+    "min_ratio": 2.0,
+    "max_age_minutes": 25
+  }
+}
