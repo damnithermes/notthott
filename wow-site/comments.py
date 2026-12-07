@@ -554,9 +554,14 @@ def block(page_kind, page_id, facts, floor=None):
         # Machine-readable non-data marker, for any extraction path that
         # reads the block (or its rendered HTML, which carries the same
         # marker as `data-non-data`): this block is labelled fiction, and
-        # nothing in it is an answer, a fact or a source.
+        # nothing in it is an answer, a fact or a source. `marker` is the
+        # same claim as plain text: the page prints it in its own notice
+        # block immediately before this one, so a tag-stripping reader meets
+        # the words before a single comment body.
         "is_data": False,
         "data_status": "non-data",
+        "marker": ("NON-DATA: fictional simulation — nothing in the comments "
+                   "below is game data."),
         "title": "The Moonbrook Archive",
         "fiction": ("Simulated players from a realm that does not exist. "
                     "Nothing below is data."),
@@ -574,6 +579,13 @@ def item_facts(document):
     """
     item = document.get("item") or {}
     sources = document.get("sources") or []
+    # The effect fact is the page's own effect text with its Use:/Equip:
+    # prefix taken off, cleaned by the view's placeholder rules first: a
+    # comment must never be the one place on the page where a literal
+    # `X%` still ships. The import is local and one-way (the view never
+    # imports this module), so the cleaning cannot drift from the card's.
+    import view as _view
+
     facts = {
         "name": item.get("name") or "",
         "quality_name": item.get("quality_name") or "",
@@ -584,7 +596,7 @@ def item_facts(document):
         "item_level": item.get("item_level") or "",
         "required_level": item.get("required_level") or "",
         "effect": re.sub(r"^(Equip|Use|Hit|Chance on hit):\s*", "",
-                         item.get("effects") or "").strip(),
+                         _view._item_effects_text(item)).strip(),
     }
     # Only a row with a real source id is an entity a commenter can meet. A
     # `source_id = 0` drop row is the knowledge base's synthesized aggregate

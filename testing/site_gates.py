@@ -925,6 +925,14 @@ def _comments_section(text, case):
     start = text.find('<section class="comments"')
     if start < 0:
         _fail(case, "a comments block on the page", "none")
+    # t_131008be (D7 upgrade): the plain-text non-data marker is its own
+    # notice block immediately before the section, so a tag-stripping
+    # reader meets the words before a single comment body. The attribute
+    # alone does not survive stripping; the marker is text.
+    marker = text.find("NON-DATA: fictional simulation")
+    if marker < 0 or marker > start:
+        _fail(case, "a plain-text non-data marker before the comments",
+              text[max(0, start - 300):start] if start >= 0 else "no section")
     end = text.find("</section>", start)
     return text[start:end]
 
@@ -5764,8 +5772,10 @@ def case_spell_page(ctx):
     # The effect rows are in effect-index order even though the fixture stores
     # 1 before 0, and a base-points cell the table marks 0 names the absence
     # rather than printing a bare code row (D4).
-    first = text.find("<td>0</td><td>6</td><td>not recorded in this build</td>")
-    second = text.find("<td>1</td><td>6</td><td>not recorded in this build</td>")
+    first = text.find("<td>0</td><td>code 6 not recorded in this build</td>"
+                      "<td>not recorded in this build</td>")
+    second = text.find("<td>1</td><td>code 6 not recorded in this build</td>"
+                       "<td>not recorded in this build</td>")
     if first == -1 or second == -1 or first > second:
         _fail("spell-page", "the effects in effect-index order", str((first, second)))
     # An effect that names an item the KB holds is the item page's own link.
@@ -5923,6 +5933,364 @@ def case_client_markup(ctx):
             _fail("client-markup-in-prose", f"no template markup on {label}",
                   f"{match.group(0)!r} in …{text[start:match.end() + 60]!r}",
                   _artifact(body))
+
+
+def case_wowhead_upgrade(ctx):
+    """t_131008be upgrade: every D1-D9 mechanism, on recorded cases.
+
+    The first fix for this card shipped explicit unknowns; the re-torture
+    found the classes behind them still shipping (a literal `X%` in a new
+    spelling, a duplicate set with no link to its twin, a bare effect
+    code, a damage line whose caveat lived in one client mode only, a
+    vendor list with no stamp at its head). Each mechanism is proved here
+    on the recorded live rows that exposed it (items 117/159/724/14557/
+    11815/19019/273112, sets 209/2146, spell 21838, Ras Frostwhisper's and
+    Marda Weller's shapes), on the fixture item 117's real page, and by a
+    scan over every fixture item's effect text — never on a number this
+    gate invents.
+    """
+    # D1: recorded KB effect texts, class by class. No placeholder shape
+    # survives, and the article before a substitute agrees with it.
+    recorded = (
+        ("Use: Restores X mana over 18 sec. Must remain seated while drinking.",
+         "Restores an unknown amount of mana", ("X mana", "a unknown")),
+        ("Use: $@spelldesc434 If you spend at least 10 sec eating, you will "
+         "become well fed and gain 3 Strength for 15 min. $@spelldesc1243969",
+         "spell description not recorded in this build", ("$@", "spelldesc")),
+        ("Equip: When struck in combat has a X% chance of increasing all "
+         "party member's armor by 725 for 30 sec.",
+         "an unknown chance", ("X%", "a unknown")),
+        ("Equip: X% chance on Melee hit to gain 1 extra attack.",
+         "unknown chance", ("X%",)),
+        ("Learn: Absorbs X Frost damage. Lasts 30 sec.",
+         "an unknown amount of Frost damage", ("X Frost",)),
+        ("Learn: The caster is surrounded by X balls of lightning.",
+         "an unknown number of balls", ("X balls",)),
+        ("Learn: until X charges are used.",
+         "an unknown number of charges", ("X charges",)),
+        ("Use: Inflicts $?$pl>=25[50][X to X] Frost damage in a 5 yard radius.",
+         "value not recorded in this build", ("$",)),
+    )
+    for effects, needle, absent in recorded:
+        cleaned = ctx.view._item_effects_text({"effects": effects})
+        if needle not in cleaned or any(bad in cleaned for bad in absent):
+            _fail("wowhead-upgrade", f"D1 {needle!r} and no placeholder",
+                  f"{effects!r} -> {cleaned!r}")
+    # D1 scan: every effect text the fixture holds, through the same
+    # cleaning the card draws. A placeholder class added tomorrow fails
+    # here by shape, not by a page somebody remembered to check.
+    connection = ctx.search.connect(ctx.read_db)
+    try:
+        fixture_effects = [dict(row) for row in connection.execute(
+            "SELECT id, effects FROM items "
+            "WHERE effects IS NOT NULL AND effects <> ''")]
+    finally:
+        connection.close()
+    unresolved = re.compile(r"\bX%|\bX\b|\$@|\$\d*[A-Za-z]|\$[A-Za-z?{]")
+    for row in fixture_effects:
+        cleaned = ctx.view._item_effects_text(
+            {"effects": row["effects"]})
+        match = unresolved.search(cleaned)
+        if match:
+            _fail("wowhead-upgrade",
+                  f"D1 no unresolved token on fixture item {row['id']}",
+                  f"{match.group(0)!r} in {cleaned!r}")
+    # D1 on the fixture's real page (item 117 is the Restores-X class).
+    status, _, body, _ = ctx.server.respond("/item/117", {}, ctx.read_db,
+                                            ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200 or "Restores an unknown amount of health" not in text:
+        _fail("wowhead-upgrade", "D1 item 117 renders the amount unknown",
+              text[:800])
+    if "Restores X" in text or "a unknown" in text:
+        _fail("wowhead-upgrade", "D1 no placeholder on item 117", text[:800])
+    _comments_section(text, "wowhead-upgrade")
+    # D1: KB-only effects are labelled where they are read — the unknown
+    # client mode (no client row) carries the label; the other modes do
+    # not claim it.
+    hand = {"id": 11815, "name": "Hand of Justice", "quality": 3,
+            "effects": "Equip: X% chance on Melee hit to gain 1 extra attack."}
+    for client, labelled in (
+            ({"status": "unknown", "build": "1.60.1.71139", "icon": {}}, True),
+            ({"status": "unavailable", "build": "", "icon": None}, False)):
+        blocks = ctx.view.item_page({
+            "item": dict(hand), "sources": [], "client": client,
+            "counts": {}, "built_at": "2026-12-02T04:53:37Z",
+            "build": "1.60.1.71139"})
+        notices = " ".join(block.get("text") or "" for block in blocks
+                           if block.get("kind") == "notice")
+        if ("Effects unverified against the client" in notices) != labelled:
+            _fail("wowhead-upgrade",
+                  f"D1 KB-only label in client mode {client['status']!r}",
+                  notices[:400])
+    # D2: the producer joins a learn-item to its recipes row by the taught
+    # spell's own description, reagents included (recorded live rows).
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.executescript(
+            "CREATE TABLE recipes (spell_id INTEGER, name TEXT, "
+            "profession TEXT, skill_tier INTEGER, required_skill INTEGER, "
+            "output_item_id INTEGER, output_item_name TEXT, "
+            "output_count INTEGER, build TEXT, generated_at TEXT);"
+            "CREATE TABLE recipe_reagents (spell_id INTEGER, slot INTEGER, "
+            "item_id INTEGER, item_name TEXT, count INTEGER);"
+            "CREATE TABLE db2_spells (spell_id TEXT, name TEXT, "
+            "description TEXT);")
+        conn.execute("INSERT INTO recipes VALUES (1263078, "
+                     "'Alchemy Laboratory', 'Alchemy', 300, NULL, 279990, "
+                     "'Alchemy Laboratory', 1, '1.60.1.71139', "
+                     "'2026-12-01T17:00:21+00:00')")
+        conn.execute("INSERT INTO db2_spells VALUES ('1263078', "
+                     "'Alchemy Laboratory', 'Craft an Alchemy Laboratory.')")
+        for slot, (item_id, reagent, count) in enumerate((
+                (273125, "Lich's Index Finger", 1),
+                (8925, "Crystal Vial", 1), (13463, "Dreamfoil", 2))):
+            conn.execute("INSERT INTO recipe_reagents VALUES "
+                         f"(1263078, {slot}, {item_id}, ?, {count})",
+                         (reagent,))
+        joined = ctx.search.learned_recipe(conn, {
+            "id": 273112, "name": "Blueprint: Alchemy Laboratory",
+            "effects": "Use: Learning | Learn: Craft an Alchemy Laboratory."})
+    finally:
+        conn.close()
+    if (not joined or joined.get("spell_id") != 1263078
+            or joined.get("profession") != "Alchemy"
+            or joined.get("skill_tier") != 300
+            or [(row["item_id"], row["count"])
+                for row in joined.get("reagents") or []]
+            != [(273125, 1), (8925, 1), (13463, 2)]):
+        _fail("wowhead-upgrade", "D2 item 273112 joins recipe spell 1263078",
+              str(joined))
+    # D2 on the page: requirement and reagents are the joined row's facts,
+    # and the drop unknown names the sources searched.
+    blocks = ctx.view.item_page({
+        "item": {"id": 273112, "name": "Blueprint: Alchemy Laboratory",
+                 "quality": 2, "item_class": "Recipe",
+                 "effects": "Use: Learning | Learn: Craft an Alchemy Laboratory."},
+        "sources": [], "counts": {},
+        "built_at": "2026-12-02T04:53:37Z", "build": "1.60.1.71139",
+        "learned_recipe": joined})
+    notices = " ".join(block.get("text") or "" for block in blocks
+                       if block.get("kind") == "notice")
+    for needle in ("Requirement: Alchemy (300)", "Lich's Index Finger",
+                   "Crystal Vial", "Dreamfoil x2",
+                   "pinned client dump carries no loot table"):
+        if needle not in notices:
+            _fail("wowhead-upgrade", f"D2 {needle!r} on the blueprint page",
+                  notices[:600])
+    if "Requirement: unknown" in notices or "Reagents: unknown" in notices:
+        _fail("wowhead-upgrade", "D2 no unknown where the join answered",
+              notices[:600])
+    # D3: the canonical twin is found by matching set name to the row whose
+    # pieces are named — offered from the duplicate, never from the twin.
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.executescript(
+            "CREATE TABLE db2_item_sets (set_id TEXT, name TEXT, "
+            "item_ids_json TEXT);"
+            "CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT);")
+        conn.executemany("INSERT INTO items VALUES (?, ?)",
+                         [(1, "Named One"), (2, "Named Two"),
+                          (3, None), (4, None)])
+        conn.executemany("INSERT INTO db2_item_sets VALUES (?, ?, ?)", (
+            ("209", "Battlegear of Might", "[1, 2]"),
+            ("2146", "Battlegear of Might", "[3, 4]")))
+        twin = ctx.search.canonical_set(conn, "Battlegear of Might", "2146")
+        own = ctx.search.canonical_set(conn, "Battlegear of Might", "209")
+        no_twin = ctx.search.canonical_set(conn, "No Such Set", "2146")
+    finally:
+        conn.close()
+    if (not twin or twin.get("set_id") != "209" or own is not None
+            or no_twin is not None):
+        _fail("wowhead-upgrade", "D3 /set/2146's canonical twin is /set/209",
+              f"twin={twin} own={own} none={no_twin}")
+    blocks = ctx.view.set_page({
+        "set": {"set_id": "2146", "name": "Battlegear of Might",
+                "required_skill": "0", "required_skill_rank": "0"},
+        "pieces": [{"id": 288887, "name": None, "row": True,
+                    "item_level": 66, "slot": "Head"}],
+        "pieces_status": "ok", "bonuses": [],
+        "canonical_set": twin, "counts": {}, "built_at": ""})
+    linked = [block for block in blocks
+              if block.get("href") == "/set/209"]
+    if (len(linked) != 1 or "/set/209" not in linked[0].get("text", "")):
+        _fail("wowhead-upgrade", "D3 the duplicate page links its twin",
+              str(blocks)[:600])
+    # D4: identical bonus lines draw once, and an effect-type code is
+    # humanised with its absence named (or its name when a row carries one).
+    blocks = ctx.view.spell_page({
+        "spell": {"spell_id": "21838", "name": "Battlegear of Might",
+                  "description": ""},
+        "effects": [],
+        "grants": [{"set_id": "209", "threshold": "5",
+                    "set_name": "Battlegear of Might"},
+                   {"set_id": "2146", "threshold": "5",
+                    "set_name": "Battlegear of Might"}],
+        "counts": {}, "built_at": ""})
+    granted = [block for block in blocks
+               if (block.get("title") or "").startswith("Granted by")]
+    if (len(granted) != 1 or granted[0].get("title") != "Granted by item sets (1)"
+            or len(granted[0].get("rows") or []) != 1
+            or granted[0]["rows"][0][0].get("href") != "/set/209"):
+        _fail("wowhead-upgrade", "D4 spell 21838's bonus line draws once",
+              str(granted)[:600])
+    _, rows = ctx.view._spell_effect_table([{
+        "effect_index": "0", "effect_type": "6", "base_points": "0",
+        "item": None, "item_row": False}])
+    if rows[0][1].get("text") != "code 6 not recorded in this build":
+        _fail("wowhead-upgrade", "D4 a bare effect code names its absence",
+              str(rows))
+    _, rows = ctx.view._spell_effect_table([{
+        "effect_index": "0", "effect_type": "6", "base_points": "0",
+        "effect_type_name": "Apply aura", "item": None, "item_row": False}])
+    if rows[0][1].get("text") != "Apply aura (code 6)":
+        _fail("wowhead-upgrade", "D4 a recorded effect name is drawn",
+              str(rows))
+    # D8: the damage note rides the card in every client mode, with both
+    # ranges for the divergent row; a non-weapon draws no Damage row.
+    thunderfury = {"id": 19019,
+                   "name": "Thunderfury, Blessed Blade of the Windseeker",
+                   "quality": 5, "item_level": 80, "required_level": 60,
+                   "item_class": "Weapon", "subclass": "One-Handed Sword",
+                   "slot": "One-Hand", "inventory_type": 13, "speed": 1.9,
+                   "min_damage": 82, "max_damage": 153, "dps": 61.84,
+                   "dps_approx": 1, "sell_price_copper": 255355,
+                   "buy_price_copper": 1276777}
+    resolved_row = {"name": "Thunderfury, Blessed Blade of the Windseeker",
+                    "quality": 5, "item_level": 80, "sell_price": 255355,
+                    "buy_price": 1276777}
+    for client in (
+            {"status": "resolved", "build": "1.60.1.71139",
+             "item": resolved_row,
+             "icon": {"resolved": True, "icon_file_data_id": 135349}},
+            {"status": "unknown", "build": "1.60.1.71139", "icon": {}},
+            {"status": "unavailable", "build": "", "icon": None}):
+        blocks = ctx.view.item_page({
+            "item": dict(thunderfury), "sources": [], "client": client,
+            "counts": {}, "built_at": "2026-12-02T04:53:37Z",
+            "build": "1.60.1.71139"})
+        cards = [block for block in blocks
+                 if block.get("kind") == "item-tooltip"]
+        note = cards[0].get("damage_note") or "" if cards else ""
+        if (not cards or cards[0].get("damage") != "82 - 153 Damage"
+                or "82 - 153" not in note or "44 - 115" not in note
+                or "unverified" not in note):
+            _fail("wowhead-upgrade",
+                  f"D8 both ranges beside the damage in mode "
+                  f"{client['status']!r}", str(cards)[:400])
+    blocks = ctx.view.item_page({
+        "item": {"id": 273112, "name": "Blueprint: Alchemy Laboratory",
+                 "quality": 2, "item_class": "Recipe", "item_level": 60},
+        "sources": [],
+        "client": {"status": "resolved", "build": "1.60.1.71139",
+                   "item": {"name": "Blueprint: Alchemy Laboratory",
+                            "quality": 2, "item_level": 60,
+                            "sell_price": 120000, "buy_price": 480000},
+                   "icon": {}},
+        "counts": {}, "built_at": "2026-12-02T04:53:37Z",
+        "build": "1.60.1.71139"})
+    client_sections = [block for block in blocks
+                       if (block.get("title") or "").startswith("From the game client")]
+    labels = [row[0].get("text") for row in
+              (client_sections[0].get("rows") or [])] if client_sections else []
+    if "Damage" in labels:
+        _fail("wowhead-upgrade", "D8 no Damage row on a non-weapon",
+              str(labels))
+    # D5/D9: teaches wiring, map state, drops coverage, and the vendor
+    # head's stamp with its verified-count claim gated on the check.
+    def npc_document(**overrides):
+        document = {
+            "npc": {"id": 5032, "name": "World Alchemy Trainer",
+                    "zone": None, "faction": "Friendly"},
+            "detail": {"title": "Alchemy Trainer", "min_level": 10,
+                       "max_level": 10, "elite": 0, "faction": "Friendly"},
+            "loot": [], "vendor": [], "quests": [], "name_matches": 1,
+            "counts": {}, "built_at": "2026-12-02T04:53:37Z",
+            "build": "1.60.1.71139",
+            "kb_meta": {"reference_index_build": "1.60.1.71139",
+                        "reference_index_generated_at":
+                            "2026-12-01T17:00:21+00:00"},
+            "trainer_services": [],
+            "map": {"available": False, "cache": "present",
+                    "pins": False, "frames": 0},
+            "vendor_verification": None,
+        }
+        document.update(overrides)
+        return document
+
+    def notices_of(blocks):
+        return " ".join(block.get("text") or "" for block in blocks
+                        if block.get("kind") == "notice")
+
+    def facts_rows(blocks):
+        for block in blocks:
+            if block.get("title") == "Place and standing":
+                return {row[0].get("text"): row[1]
+                        for row in block.get("rows") or []}
+        return {}
+
+    blocks = ctx.view.npc_page(npc_document())
+    if "What this NPC teaches: unknown" not in notices_of(blocks):
+        _fail("wowhead-upgrade", "D5 the teaches unknown stands unwired",
+              notices_of(blocks)[:400])
+    facts = facts_rows(blocks)
+    if (facts.get("Map", {}).get("href") is not None
+            or "not built" not in (facts.get("Map", {}).get("text") or "")):
+        _fail("wowhead-upgrade", "D5 no hollow map link without a chart",
+              str(facts.get("Map")))
+    blocks = ctx.view.npc_page(npc_document(
+        trainer_services=[{"name": "Alchemy", "rank": "Rank 1",
+                           "levelRequired": 10, "costCopper": 600}],
+        map={"available": True, "cache": "present", "pins": True,
+             "frames": 1}))
+    teaches = [block for block in blocks
+               if (block.get("title") or "").startswith("What this NPC teaches")]
+    taught_row = (teaches[0].get("rows") or [[]])[0] if teaches else []
+    if (not teaches or not taught_row
+            or taught_row[0].get("text") != "Alchemy"
+            or taught_row[1].get("text") != "10"
+            or taught_row[2].get("text") != ctx.view.money(600)):
+        _fail("wowhead-upgrade", "D5 trainer services drawn when held",
+              str(teaches)[:400])
+    facts = facts_rows(blocks)
+    if facts.get("Map", {}).get("href") != "/npc/5032/map":
+        _fail("wowhead-upgrade", "D5 the chart links when it was built",
+              str(facts.get("Map")))
+    loot_row = {"item_id": 13314, "name": "Righteous Orb", "quality": 3,
+                "item_level": 55, "slot": "Junk", "chance": 2.0}
+    blocks = ctx.view.npc_page(npc_document(loot=[loot_row]))
+    if "Drops coverage" not in notices_of(blocks) \
+            or "partial" not in notices_of(blocks):
+        _fail("wowhead-upgrade", "D2 drops carry their coverage admission",
+              notices_of(blocks)[:400])
+    vendor_rows = [
+        {"item_id": 926, "name": "Battle Axe", "quality": 1,
+         "item_level": 15, "slot": "Two-Hand", "buy_price_copper": 9784},
+        {"item_id": 851, "name": "Cutlass", "quality": 1,
+         "item_level": 10, "slot": "One-Hand", "buy_price_copper": 2023},
+    ]
+    blocks = ctx.view.npc_page(npc_document(
+        vendor=vendor_rows,
+        vendor_verification={"checked": 2, "matched": 2,
+                             "client_build": "1.60.1.71139"}))
+    notices = notices_of(blocks)
+    if "all 2 vendor prices" not in notices \
+            or "2026-12-01T17:00:21+00:00" not in notices \
+            or "unrecorded" in notices:
+        _fail("wowhead-upgrade",
+              "D9 the vendor head stamps and verifies row by row",
+              notices[:600])
+    blocks = ctx.view.npc_page(npc_document(
+        vendor=vendor_rows,
+        vendor_verification={"checked": 2, "matched": 1,
+                             "client_build": "1.60.1.71139"}))
+    notices = notices_of(blocks)
+    if "1 of 2 checked" not in notices or "all 2 vendor" in notices:
+        _fail("wowhead-upgrade",
+              "D9 a partial check prints its exact count, never a claim",
+              notices[:600])
 
 
 def case_spell_golden(ctx):
@@ -10635,10 +11003,28 @@ SET_BONUS_LINK_LINE = (
     r'<tr><td>\d+ pieces</td><td>(<a href="/spell/\d+" class="item-link">)?'
     r'[^<]*(</a>)?</td><td>\d+</td></tr>')
 # t_131008be (D4): a base-points cell the table marks 0 names the absence
-# instead of printing a bare code row.
+# instead of printing a bare code row; the effect-type cell likewise names
+# its code with the absence when no name is recorded for it.
 SPELL_BASE_POINTS_LINE = (
-    r'<tr><td>[01]</td><td>6</td><td>(0|not recorded in this build)</td>'
-    r'<td></td></tr>')
+    r'<tr><td>[01]</td><td>(6|code 6 not recorded in this build)</td>'
+    r'<td>(0|not recorded in this build)</td><td></td></tr>')
+# t_131008be (D7 upgrade): the plain-text non-data marker notice printed
+# immediately before the Moonbrook section, in addition to its attribute.
+COMMENTS_MARKER_LINE = (
+    '<p class="notice">NON-DATA: fictional simulation — nothing in the '
+    'comments below is game data.</p>')
+# t_131008be (D8 upgrade): the damage line carries its unverified note on
+# the card itself, beside the range, in either client mode.
+DAMAGE_NOTE_LINE = (
+    r'<div class="wow-tooltip__damage-note">Damage unverified.*</div>')
+DAMAGE_NOTE_19019_LINE = (
+    r'<div class="wow-tooltip__damage-note">Damage unverified: ours '
+    r'82 - 153 Damage \(knowledge base\) vs 44 - 115 '
+    r'\(Wowhead Forever \(2026-12-07 ledger\)\);.*</div>')
+# t_131008be (D1 upgrade): KB-only effects labelled beside the card when
+# the client table holds no row for the item.
+EFFECTS_UNVERIFIED_LINE = (
+    r'<p class="notice">Effects unverified against the client:.*</p>')
 
 
 class Golden(NamedTuple):
@@ -10737,29 +11123,40 @@ GOLDEN_CASES = {spec.case: spec for spec in (
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    MODEL_ABSENCE_LINE, MODEL_FIGURE_LINE, RECEIPT_MAP_GATE_LINE,
-                   RECEIPT_PLAIN_LINE, COMMENTS_SECTION_LINE)
+                   RECEIPT_PLAIN_LINE, COMMENTS_SECTION_LINE,
+                   COMMENTS_MARKER_LINE, DAMAGE_NOTE_LINE,
+                   EFFECTS_UNVERIFIED_LINE)
            + COMMENT_TEXT_ITEM_ALLOWS,
            why="the manners layer loads last after tooltip.css; #187 adds the "
                "suggest script to the shell's search form; #191 names the "
                "model render the fixture has no row for; the figure line "
                "leaves this page in the squash, because #191's view.py also "
-               "reverted #102's spell-template fix and the spell wins"),
+               "reverted #102's spell-template fix and the spell wins; "
+               "t_131008be (D7/D8 upgrade) prints the plain-text non-data "
+               "marker before the comments and the damage line's "
+               "unverified note on the card; (D1 upgrade) labels the "
+               "KB-only effects beside the card"),
     Golden("set-golden", SET_GOLDEN, _golden_set,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
-                   COMMENTS_SECTION_LINE, SET_PIECE_UNNAMED_LINE,
+                   COMMENTS_SECTION_LINE, COMMENTS_MARKER_LINE,
+                   SET_PIECE_UNNAMED_LINE,
                    SET_UNNAMED_NOTICE_LINE, SET_BONUS_LINK_LINE),
            why="#187 adds the suggest script to the shell's search form; "
                "t_131008be names the piece with no recorded name as an "
                "explicit unknown, links bonus spells to their pages (D3/D4) "
-               "and marks the Moonbrook block non-data (D7)"),
+               "and marks the Moonbrook block non-data (D7) with its "
+               "plain-text marker before the section (D7 upgrade)"),
     Golden("spell-golden", SPELL_GOLDEN, _golden_spell,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
-                   COMMENTS_SECTION_LINE, SPELL_BASE_POINTS_LINE),
+                   COMMENTS_SECTION_LINE, COMMENTS_MARKER_LINE,
+                   SPELL_BASE_POINTS_LINE),
            why="#187 adds the suggest script to the shell's search form; "
                "t_131008be names a base-points absence instead of a bare 0 "
-               "(D4) and marks the Moonbrook block non-data (D7)"),
+               "(D4), humanises the effect-type code (D4 upgrade), marks "
+               "the Moonbrook block non-data (D7) with its plain-text "
+               "marker (D7 upgrade)"),
     Golden("plan-golden", PLAN_GOLDEN, _golden_plan,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,),
            why="#187 adds the suggest script to the shell's search form"),
@@ -10767,8 +11164,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
            allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)),
     Golden("ask-golden", ASK_GOLDEN, _golden_ask,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
-                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
-           why="#187 adds the suggest script to the shell's search form"),
+                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
+                   DAMAGE_NOTE_19019_LINE),
+           why="#187 adds the suggest script to the shell's search form; "
+               "t_131008be (D8 upgrade) prints Thunderfury's damage line "
+               "with its unverified both-values note on the card"),
     Golden("thanks-golden", THANKS_GOLDEN, _golden_thanks,
            allows=(RELEASE_FOOTER_LINE, RECEIPT_MAP_GATE_LINE, SEAM_LINK_LINE,
                    RECEIPT_PLAIN_LINE)),
@@ -10915,6 +11315,7 @@ CASES = (
     ("item-aggregate-comments", case_item_aggregate_comments),
     ("item-client", case_item_client),
     ("item-client-unavailable", case_item_client_unavailable),
+    ("wowhead-upgrade", case_wowhead_upgrade),
     ("item-zero-vendor", case_item_zero_vendor),
     ("item-icon", case_item_icon),
     ("client-block", case_client_block),

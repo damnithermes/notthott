@@ -229,6 +229,11 @@ def _item_document(read_conn, kb_conn, item_id):
         # The KB's own build stamp, so the page can say which build answered
         # "does this index hold a source row" instead of naming a table alone.
         "build": search.build(read_conn),
+        "kb_meta": search.kb_meta(kb_conn),
+        # The recipe a learn-item teaches, joined in the producer so the
+        # requirement and reagent fields are facts the document carries, not
+        # unknowns the view repeats. None when no recipe row joins.
+        "learned_recipe": search.learned_recipe(kb_conn, item),
     }
 
 
@@ -276,6 +281,57 @@ def _is_other_item(sibling, item_id):
         return int(sibling) != int(item_id)
     except (TypeError, ValueError):
         return False
+def _vendor_verification(vendor):
+    """How many of one vendor list's prices the pinned client dump confirms.
+
+    Each row's KB `buy_price_copper` is checked against the client row's
+    `buy_price` through the same documented CLI the item page reads. Only
+    resolved client rows with a recorded price count as checked; the view
+    may claim a verified list only from this count, and only row by row.
+    None when nothing could be checked (no client table on this host), which
+    the page states by making no claim at all.
+    """
+    checked = matched = 0
+    build = ""
+    for entry in vendor or []:
+        ident = entry.get("item_id")
+        if not ident:
+            continue
+        facts = clientdata.facts(ident)
+        if facts.get("status") != clientdata.RESOLVED:
+            continue
+        row = facts.get("item") or {}
+        if "buy_price" not in row or row.get("buy_price") is None:
+            continue
+        checked += 1
+        build = str(facts.get("build") or build)
+        try:
+            if int(row["buy_price"]) == int(entry.get("buy_price_copper")):
+                matched += 1
+        except (TypeError, ValueError):
+            pass
+    if not checked:
+        return None
+    return {"checked": checked, "matched": matched, "client_build": build}
+
+
+def _npc_map_state(npc_id):
+    """Whether this host has built a spawn chart for one creature.
+
+    The same two reads `_npc_map_document` makes — the cached pins and the
+    cache manifest — so the NPC page links the chart exactly when the chart
+    page would draw one, and otherwise says why it does not.
+    """
+    pins = map_cache.pins(npc_id)
+    frames = (pins or {}).get("frames") or []
+    return {
+        "available": bool(frames),
+        "cache": "present" if map_cache.manifest() is not None else "absent",
+        "pins": pins is not None,
+        "frames": len(frames),
+    }
+
+
 def _npc_document(read_conn, kb_conn, npc_id):
     """One creature's page document, or None when the id names no NPC.
 
@@ -288,15 +344,21 @@ def _npc_document(read_conn, kb_conn, npc_id):
     npc = search.npc(read_conn, npc_id)
     if npc is None:
         return None
+    vendor = search.npc_items(kb_conn, npc_id, "vendor")
     return {
         "npc": npc,
         "detail": search.npc_detail(kb_conn, npc_id),
         "loot": search.npc_items(kb_conn, npc_id, "drop"),
-        "vendor": search.npc_items(kb_conn, npc_id, "vendor"),
+        "vendor": vendor,
         "quests": search.npc_quests(read_conn, npc["name"]),
         "name_matches": search.npc_name_count(read_conn, npc["name"]),
         "counts": search.counts(read_conn),
         "built_at": search.built_at(read_conn),
+        "build": search.build(read_conn),
+        "kb_meta": search.kb_meta(kb_conn),
+        "trainer_services": search.trainer_services(kb_conn, npc_id),
+        "map": _npc_map_state(npc_id),
+        "vendor_verification": _vendor_verification(vendor),
     }
 
 
@@ -316,6 +378,11 @@ def _set_document(read_conn, kb_conn, set_id):
         "pieces": pieces["pieces"],
         "pieces_status": pieces["status"],
         "bonuses": search.item_set_spells(kb_conn, set_id),
+        # The named twin when this row's pieces are unnamed and another row
+        # carrying this set's name names its pieces: the canonical surface
+        # the page links to instead of leaving the duplicate to stand alone.
+        "canonical_set": search.canonical_set(
+            kb_conn, item_set.get("name"), set_id),
         "counts": search.counts(read_conn),
         "built_at": search.built_at(read_conn),
     }
@@ -594,7 +661,21 @@ def _render_page(schema_id, document, comment_block=None, fragment=False):
         captured.append((schema_id, blocks))
         return html_render.render(blocks, fragment=True)
     if comment_block:
+        # Work on a copy: the block list a caller captured (the chat column,
+        # a gate's recorder) is the answer's own list and must not gain the
+        # marker or the comments by mutation — pages and turns then draw
+        # the same document through different doors.
+        blocks = list(blocks)
         tail = blocks.pop() if blocks and blocks[-1].get("kind") == "footer" else None
+        # The non-data marker is plain text in its own block immediately
+        # before the comments: a reader that strips tags, or a consumer that
+        # reads the block stream, meets the marker before a single fictional
+        # comment, where the section's attribute alone would be stripped
+        # away with the tags. The block itself carries the same marker in
+        # its `marker` field for machine readers.
+        blocks.append({"kind": "notice", "text": comment_block.get("marker") or (
+            "NON-DATA: fictional simulation — nothing in the comments below "
+            "is game data.")})
         blocks.append(comment_block)
         if tail is not None:
             blocks.append(tail)

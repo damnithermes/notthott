@@ -147,6 +147,21 @@ FIELD_OF = {
     "provided_items": ("quest.provided_items",),
     "loot": ("source.drop",),
     "vendor": ("source.vendor",),
+    # The vendor head's price check (t_131008be): how many of the list's KB
+    # buy prices the pinned client dump confirms, and from which client
+    # build. The counts are the `source.vendor` prices' own verification,
+    # so they share that field's tier rather than growing a second row.
+    "vendor_verification": ("source.vendor",),
+    "checked": ("source.vendor",),
+    "matched": ("source.vendor",),
+    "client_build": ("source.vendor",),
+    # The NPC page's map state (t_131008be): whether this host built a
+    # spawn chart for the creature, from the pin cache the pinned dump's
+    # spawn rows feed. `map` is the state document; the rest are its keys.
+    "map": ("npc.spawn",),
+    "available": ("npc.spawn",),
+    "cache": ("npc.spawn",),
+    "pins": ("npc.spawn",),
     "role": ("npc.quests",),
     "title": ("npc.title",),
     "friendly_to": ("npc.friendly_to",),
@@ -175,6 +190,10 @@ FIELD_OF = {
     "required_skill_name": ("set.profession",),
     "required_skill_rank": ("set.profession",),
     "bonuses": ("set.bonuses",),
+    # The duplicate set row's canonical twin (t_131008be): found by matching
+    # the set name to the row whose pieces are named, so it shares the
+    # pieces field's tier.
+    "canonical_set": ("set.pieces",),
     "threshold": ("set.bonuses",),
     "spell_name": ("set.bonuses",),
     "spell_row": ("set.bonuses",),

@@ -1020,6 +1020,56 @@ def _damage(item):
     return f"{low} - {high} Damage"
 
 
+# Damage ranges this site has checked against a second source and found
+# divergent, kept here so the card prints both values with their sources
+# instead of silently picking one. Item 19019: the knowledge base carries
+# 82 - 153; Wowhead Forever printed 44 - 115 in the 2026-12-07 comparison
+# ledger (docs/qa/2026-12-07-wowhead-comparison-defects.md, register D8).
+_DAMAGE_DIVERGENCE = {
+    19019: {"other": "44 - 115",
+            "other_source": "Wowhead Forever (2026-12-07 ledger)"},
+}
+
+
+def _is_weapon(item):
+    """True when the item's own row says it deals damage: class or damage."""
+    if (item.get("item_class") or "").casefold() == "weapon":
+        return True
+    return any(item.get(key) not in (None, 0, "")
+               for key in ("min_damage", "max_damage"))
+
+
+def _damage_note(item):
+    """The unverified note that travels beside every damage line.
+
+    The pinned client export carries no damage column — verified again
+    2026-12-07 against `client_items.sqlite3` (build 1.60.1.71139): its
+    `items` columns are id, name, quality, item_level, inventory_type,
+    stackable, allowable_class, sell_price, buy_price, class_id, subclass_id,
+    icon_file_data_id — and `docs/data-precedence.md` records the same
+    absence for `item.damage`. So a KB range is never client-proven, in
+    either client mode, and the note sits on the damage line itself rather
+    than in a client section a reader may never reach. Where a checked
+    second source disagrees (`_DAMAGE_DIVERGENCE`), both ranges print.
+    """
+    damage = _damage(item)
+    if not damage:
+        return ""
+    try:
+        ident = int(item.get("id"))
+    except (TypeError, ValueError):
+        ident = None
+    entry = _DAMAGE_DIVERGENCE.get(ident) if ident is not None else None
+    if entry:
+        return (f"Damage unverified: ours {damage} (knowledge base) vs "
+                f"{entry['other']} ({entry['other_source']}); the pinned "
+                "client build carries no damage column, so neither range "
+                "is client-verified here.")
+    return ("Damage unverified against the client: this range is the "
+            "knowledge base's; the pinned client build carries no damage "
+            "column (verified against build 1.60.1.71139, 2026-12-07).")
+
+
 def _item_meta(item):
     meta = []
     first = " · ".join(
@@ -1051,18 +1101,138 @@ def _item_meta(item):
     return meta
 
 
-def _item_effects_text(item):
-    """The item's effect text with a literal `X%` placeholder made explicit.
+def _replace_client_tokens(text):
+    """Client template markup in effect text, replaced by named absences.
 
-    The knowledge base writes an unresolved proc chance as a literal `X%`
-    (item 11815: "Equip: X% chance on Melee hit…"). Publishing that verbatim
-    ships a placeholder in a headline effect line, so the field says the
-    chance is unknown in this build instead — never a resolved number the
-    row does not carry, and never the placeholder itself.
+    `$@spelldesc<id>` asks for another spell's description, so it becomes
+    "(spell description not recorded in this build)". Every other `$`
+    construct — `$s1`, `$25771d`, `$?a…[then][else]` chains, `${…}`
+    arithmetic — is consumed as one bracket-aware run and becomes "(value
+    not recorded in this build)": the row does not carry the figure, and a
+    half-read conditional is not a sentence. A money figure (`$5` with no
+    letter behind the digits) is prose and is kept.
     """
-    text = item.get("effects") or ""
+    text = re.sub(r"\$@spelldesc\d+",
+                  "(spell description not recorded in this build)", text)
+    out = []
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char != "$":
+            out.append(char)
+            index += 1
+            continue
+        cursor = index + 1
+        digits_end = cursor
+        while digits_end < len(text) and text[digits_end].isdigit():
+            digits_end += 1
+        starts_token = (
+            cursor < len(text) and (text[cursor].isalpha() or text[cursor] in "@?{")
+            or (digits_end > cursor and digits_end < len(text)
+                and text[digits_end].isalpha()))
+        if not starts_token:
+            out.append(char)
+            index += 1
+            continue
+        depth = 0
+        while cursor < len(text):
+            current = text[cursor]
+            if current in "[{":
+                depth += 1
+            elif current in "]}":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif depth == 0 and not (current.isalnum()
+                                     or current in "_@?$><=!+-*/"):
+                break
+            cursor += 1
+        out.append("(value not recorded in this build)")
+        index = cursor
+    return "".join(out)
+
+
+# A following word that takes an amount rather than a count, and the mass
+# nouns a trailing "s" must not turn into a count on its own. Together they
+# decide whether a bare placeholder X reads "an unknown amount of …" or
+# "an unknown number of …".
+_EFFECT_AMOUNT_NOUNS = frozenset({
+    "health", "mana", "damage", "healing", "energy", "rage", "hit", "points"})
+_EFFECT_MASS_NOUNS = frozenset({
+    "health", "mana", "damage", "healing", "energy", "rage", "status"})
+# Vowel-initial words that still take "a": the article rule is about the
+# sound, and these spellings are the standing exceptions.
+_ARTICLE_A_EXCEPTIONS = frozenset({
+    "one", "once", "unique", "united", "university", "unicorn", "uniform",
+    "user", "users", "european", "ubiquitous"})
+
+
+def _article_agreement(text):
+    """`a`/`an` made to agree with the word that now follows it.
+
+    Substituting "unknown" for a placeholder can strand the article the
+    placeholder carried ("has a X% chance" -> "has a unknown chance"), so
+    the article is re-agreed with its following word: `an` before a vowel
+    sound, `a` before a consonant sound, the exceptions above kept.
+    """
+    def agree(match):
+        article, word = match.group(1), match.group(2)
+        vowel = (word[:1].casefold() in "aeiou"
+                 and word.casefold() not in _ARTICLE_A_EXCEPTIONS)
+        wanted = "an" if vowel else "a"
+        if article[:1].isupper():
+            wanted = wanted.capitalize()
+        return f"{wanted} {word}"
+
+    return re.sub(r"\b(a|an|A|An)\s+([A-Za-z]+)", agree, text)
+
+
+def _item_effects_text(item):
+    """The item's effect text with every unresolved placeholder made explicit.
+
+    The knowledge base writes figures it does not carry as placeholders: a
+    literal `X% chance` (item 11815), `Restores X health` on 209 food and
+    drink rows, `$@spelldesc<id>` pointers, and bare `X` for an amount or a
+    count ("absorbs X Frost damage", "X balls of lightning"). Publishing
+    any of them verbatim ships markup in a headline effect line, so each
+    class becomes words that say the figure is not recorded — never a
+    number the row does not carry, and never the placeholder itself. The
+    article before a substituted word is re-agreed ("a X% chance" becomes
+    "an unknown chance", not "a unknown chance").
+    """
+    if isinstance(item, dict):
+        text = item.get("effects") or ""
+    else:
+        text = str(item or "")
+    text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", text)
+    text = _replace_client_tokens(text)
+
+    def restore_amount(match):
+        return f"{match.group(1)} an unknown amount of {match.group(2)}"
+
+    text = re.sub(r"\b(restore[sd]?|restoring)\s+X\s+(health|mana)\b",
+                  restore_amount, text, flags=re.IGNORECASE)
     text = re.sub(r"\bX% chance\b", "unknown chance", text)
-    return re.sub(r"\bX%", "unknown%", text)
+    text = re.sub(r"\bX%", "an unknown percentage", text)
+
+    def bare_x(match):
+        first = (match.group(1) or "").casefold()
+        second = (match.group(2) or "").casefold()
+        if first in _EFFECT_AMOUNT_NOUNS or second in _EFFECT_AMOUNT_NOUNS:
+            replacement = "an unknown amount of"
+        elif first.endswith("s") and first not in _EFFECT_MASS_NOUNS:
+            replacement = "an unknown number of"
+        else:
+            replacement = "an unknown amount"
+        start = match.start()
+        before = text[:start].rstrip()
+        if start == 0 or before.endswith("."):
+            replacement = replacement[:1].upper() + replacement[1:]
+        return replacement
+
+    text = re.sub(r"\bX\b(?=(?:\s+([A-Za-z]+))?(?:\s+([A-Za-z]+))?)",
+                  bare_x, text)
+    return _article_agreement(text)
 
 
 def _item_card(item, compact=False, icon=None, availability=None):
@@ -1088,6 +1258,7 @@ def _item_card(item, compact=False, icon=None, availability=None):
         "quality_name": quality_name(item.get("quality"), item.get("quality_name")),
         "meta": _item_meta(item),
         "damage": _damage(item),
+        "damage_note": _damage_note(item),
         "speed": f"Speed {item['speed']:.2f}" if item.get("speed") else "",
         "dps": dps_line,
         "stats": stats,
@@ -1285,14 +1456,19 @@ def _client_blocks(item, client):
             [_cell("Quality"), _client_value(
                 row, "quality", lambda value: quality_name(value) or str(value))],
             [_cell("Item level"), _client_value(row, "item_level", str)],
-            # The pinned client export carries no damage range (there is no
-            # ItemDamage table in build 1.60.1.71139 — see
-            # docs/data-precedence.md, `item.damage`), so the card's range is
-            # the knowledge base's alone. The row has to say that in the
-            # client's own section: printing the KB range beside client
-            # numbers for name and price would read as client-proven.
-            [_cell("Damage"), _client_value(row, "damage", str)],
         ]
+        # The pinned client export carries no damage range (there is no
+        # ItemDamage table in build 1.60.1.71139 — see
+        # docs/data-precedence.md, `item.damage`), so the card's range is
+        # the knowledge base's alone. The row has to say that in the
+        # client's own section: printing the KB range beside client
+        # numbers for name and price would read as client-proven. The row
+        # exists only where damage is a fact about the item — a non-weapon
+        # has no damage to be missing, and a Damage row there would claim
+        # one.
+        if _is_weapon(item):
+            rows.append(
+                [_cell("Damage"), _client_value(row, "damage", str)])
         # One rule for a zero, shared with `ah_contract.vendor_block`: the
         # client storing 0 means "no vendor transaction", so the line is
         # dropped instead of quoted as `0c` (AH-CONTRACT.md, "0 means no price").
@@ -1429,6 +1605,29 @@ def _item_provenance(document):
     return "both build stamps are unrecorded"
 
 
+def _kb_stamp(document):
+    """The KB meta stamp a notice prints, from the meta rows that exist.
+
+    The producer hands the document the KB's `meta` table (`kb_meta`); the
+    reference index's build and generation time are the stamp for rows read
+    from the reference tables. A stamp that exists in that table is printed
+    — never reported unrecorded — and only a document whose sources carry
+    no stamp at all falls back to `_item_provenance`'s read-model stamps.
+    """
+    meta = (document or {}).get("kb_meta") or {}
+    build = meta.get("reference_index_build") or meta.get("build")
+    generated = (meta.get("reference_index_generated_at")
+                 or meta.get("recipe_index_generated_at"))
+    if build and generated:
+        return (f"knowledge base build {build}, "
+                f"reference index generated {generated}")
+    if build:
+        return f"knowledge base build {build}"
+    if generated:
+        return f"reference index generated {generated}"
+    return _item_provenance(document)
+
+
 def _kb_source_summary(item, sources):
     """The KB's source prose, minus a quest segment a structured row replaces.
 
@@ -1448,50 +1647,103 @@ def _kb_source_summary(item, sources):
     return summary
 
 
+def _learned_recipe_parts(document):
+    """(Requirement, Reagents) sentences from the joined recipe row, or None.
+
+    The producer joins a learn-item to its `recipes` row (`learned_recipe`):
+    the profession and skill tier are the requirement, and the reagent rows
+    are the reagents. When the join exists both fields are facts with their
+    source named; when it does not, this answers None and the caller prints
+    the explicit unknowns — the two states are never blended.
+    """
+    recipe = (document or {}).get("learned_recipe")
+    if not recipe:
+        return None
+    spell_id = recipe.get("spell_id")
+    profession = recipe.get("profession") or "its profession"
+    tier = recipe.get("skill_tier")
+    if tier not in (None, "", 0):
+        requirement = f"Requirement: {profession} ({tier})"
+    else:
+        requirement = f"Requirement: {profession} (tier not recorded)"
+    requirement += f" — learned recipe spell {spell_id}."
+    reagents = recipe.get("reagents") or []
+    if reagents:
+        named = []
+        for reagent in reagents:
+            if isinstance(reagent, dict):
+                label = (reagent.get("item_name")
+                         or f"item {reagent.get('item_id')}")
+                count = reagent.get("count")
+                named.append(f"{label} x{count}"
+                             if count not in (None, 1) else str(label))
+            else:
+                named.append(str(reagent))
+        reagents_text = (f"Reagents: {', '.join(named)} "
+                         f"(recipe spell {spell_id}).")
+    else:
+        reagents_text = ("Reagents: unknown — the joined recipe row records "
+                         "no reagents in this build.")
+    return requirement, reagents_text
+
+
 def _zero_source_fields(item, document):
     """The four fields a zero-source item page still owes its reader, named.
 
     The unverified-source notice above says the index holds no row; it does
     not say what that leaves unanswered. Acquisition, requirement, reagents
     and drop are separate facts, so each gets its own sentence here — a value
-    where the item's own row carries one (a required level, a skill, a
-    reagent list a document supplies), and an explicit unknown where it does
-    not. Silence on any one of them reads as "none", which is a claim the
-    index never made.
+    where the item's own row or the joined recipe carries one (a required
+    level, a skill, the recipe's profession, tier and reagents), and an
+    explicit unknown where it does not, naming the sources searched.
+    Silence on any one of them reads as "none", which is a claim the index
+    never made.
     """
     provenance = _item_provenance(document)
     acquisition = (
         "Acquisition: unknown — no source row is recorded for this item in "
-        f"the knowledge base's item_sources index ({provenance}).")
-    required_level = item.get("required_level")
-    required_skill = (item.get("required_skill_name") or item.get("required_skill")
-                      or item.get("required_profession"))
-    if required_level:
-        requirement = f"Requirement: Requires Level {required_level} (this item's row)."
-    elif required_skill:
-        requirement = f"Requirement: {required_skill} (this item's row)."
+        f"the knowledge base's item_sources index ({provenance}), and the "
+        "pinned client dump carries no loot or source table, so no "
+        "acquisition can be confirmed from those sources.")
+    recipe_parts = _learned_recipe_parts(document)
+    if recipe_parts is not None:
+        requirement, requirement_reagents = recipe_parts
     else:
-        requirement = (
-            "Requirement: unknown — no level, skill or reputation requirement "
-            "is recorded for this item in this build.")
-    reagents = item.get("reagents") or item.get("reagent_items") or []
-    if reagents:
-        named = []
-        for reagent in reagents:
-            if isinstance(reagent, dict):
-                label = reagent.get("name") or f"item {reagent.get('item_id')}"
-                count = reagent.get("count")
-                named.append(f"{label} x{count}" if count not in (None, 1) else str(label))
-            else:
-                named.append(str(reagent))
-        requirement_reagents = "Reagents: " + ", ".join(named) + "."
-    else:
-        requirement_reagents = (
-            "Reagents: unknown — no reagent list is recorded for this item "
-            "in this build.")
+        required_level = item.get("required_level")
+        required_skill = (item.get("required_skill_name")
+                          or item.get("required_skill")
+                          or item.get("required_profession"))
+        if required_level:
+            requirement = (f"Requirement: Requires Level {required_level} "
+                           "(this item's row).")
+        elif required_skill:
+            requirement = f"Requirement: {required_skill} (this item's row)."
+        else:
+            requirement = (
+                "Requirement: unknown — no level, skill or reputation "
+                "requirement is recorded for this item in this build.")
+        reagents = item.get("reagents") or item.get("reagent_items") or []
+        if reagents:
+            named = []
+            for reagent in reagents:
+                if isinstance(reagent, dict):
+                    label = (reagent.get("name")
+                             or f"item {reagent.get('item_id')}")
+                    count = reagent.get("count")
+                    named.append(f"{label} x{count}"
+                                 if count not in (None, 1) else str(label))
+                else:
+                    named.append(str(reagent))
+            requirement_reagents = "Reagents: " + ", ".join(named) + "."
+        else:
+            requirement_reagents = (
+                "Reagents: unknown — no reagent list is recorded for this "
+                "item in this build.")
     drop = (
-        "Drop: unknown — no drop row is recorded for this item in this "
-        "build, so no dropping creature or chance can be named.")
+        "Drop: unknown — no drop row for this item in the knowledge base's "
+        f"item_sources index ({provenance}), and the pinned client dump "
+        "carries no loot table, so no dropping creature or chance can be "
+        "named from those sources.")
     return " ".join((acquisition, requirement, requirement_reagents, drop))
 
 
@@ -1522,13 +1774,26 @@ def item_page(document):
         _item_card(item, compact=False, icon=_item_icon(client),
                    availability=_availability(sources)),
     ]
+    # KB-only effects are labelled where they are read: when the client
+    # table was read and holds no row for this id, the effect text on the
+    # card is the knowledge base's alone and the client confirms none of
+    # it. The label sits beside the card, not in a client section below,
+    # so the claim and its caveat cannot be separated by a scrape.
+    if (client is not None and client.get("status") == clientdata.UNKNOWN
+            and (item.get("effects") or "")):
+        blocks.append({"kind": "notice", "text": (
+            "Effects unverified against the client: the effect text above "
+            "is the knowledge base's; the game client's item table has no "
+            f"row for this id in build {client.get('build') or 'this build'}, "
+            "so the client does not confirm it.")})
     # The item's own description. `items.description` is populated on 4,875
     # live rows — 232454's "Proof of assisting the Shadowtooth Emissary" is the
     # one that noticed — and the item branch drew none of it while the spell and
     # quest pages have always drawn theirs. A row without one keeps no block:
     # most items never had a description, so an absent one is not a missing
     # fact and a page-sized placeholder would be noise.
-    description = (item.get("description") or "").strip()
+    description = _item_effects_text(
+        {"effects": (item.get("description") or "").strip()})
     if description:
         blocks.append({"kind": "prose", "title": "Description",
                        "text": description})
@@ -1652,6 +1917,14 @@ def item_page(document):
                                 "gap, not evidence about the item.")})
         blocks.append({"kind": "notice",
                        "text": _zero_source_fields(item, document)})
+    # A sourced learn-item still owes its requirement and reagents: the
+    # joined recipe row carries both as facts. The zero-source branch above
+    # already prints them inside its four fields, so this draws only where
+    # sources (or an aggregate) were rendered instead.
+    recipe_parts = _learned_recipe_parts(document)
+    if recipe_parts is not None and (rendered or aggregates):
+        blocks.append({"kind": "notice",
+                       "text": " ".join(recipe_parts)})
     for label, entry in provenance.items():
         blocks.append({"kind": "notice", "text": _provenance_note(label, entry)})
     for block in _same_model_blocks(document.get("models")):
@@ -4468,14 +4741,17 @@ def _npc_classification(detail, loot):
     return "Elite" if detail.get("elite") else ""
 
 
-def _npc_facts(npc, detail, level, classification):
+def _npc_facts(npc, detail, level, classification, document=None):
     """Identity and place: only the facts a dataset actually holds.
 
     Location is the one exception to "only when it carries one": a creature
     with no recorded zone still owes the reader an explicit unknown for
-    where it stands — silence there reads as nowhere — and the spawn chart
-    is one link away either way, so the page names its own map surface
-    instead of leaving the visitor to guess the URL.
+    where it stands — silence there reads as nowhere. The map row follows
+    the same rule in the other direction: it links the spawn chart only
+    when the document's map state says this host built one for this
+    creature (`map.available`), and otherwise says in the cell why no
+    chart is linked — a link to a chart that was never drawn is a hollow
+    promise, and a creature with no recorded spawn has none to draw.
     """
     rows = []
     for label, value in (
@@ -4491,8 +4767,22 @@ def _npc_facts(npc, detail, level, classification):
     rows.append([_cell("Location"), _cell(
         zone if zone else "unknown — no spawn location is recorded on this page")])
     npc_id = npc.get("id")
-    if npc_id:
+    map_state = (document or {}).get("map")
+    if npc_id and map_state is not None and map_state.get("available"):
         map_cell = _cell("Spawn chart", href=f"/npc/{npc_id}/map")
+    elif map_state is not None and map_state.get("pins"):
+        map_cell = _cell(
+            "not built — every recorded spawn is on a map with no "
+            "world-map frame")
+    elif map_state is not None and map_state.get("cache") == "absent":
+        map_cell = _cell(
+            "not built — this host has not built the map-chart cache")
+    elif map_state is not None:
+        map_cell = _cell(
+            "not built — the pinned world dump records no spawn for "
+            "this creature")
+    elif npc_id:
+        map_cell = _cell("not recorded on this page — no chart is linked")
     else:
         map_cell = _cell(absence.phrase("not_recorded"))
     rows.append([_cell("Map"), map_cell])
@@ -4559,26 +4849,40 @@ def _npc_teaches_block(npc, detail, document):
 
     A trainer is identified the only way this build's rows identify one —
     the creature's name or title says so ("Alchemy Trainer", "Moonglade
-    Alchemy Trainer"). When a document carries a teaches list it is drawn;
-    when it does not, the field is an explicit unknown naming what the row
-    does hold (level, faction, title) rather than a section that is simply
-    missing, which would read as "teaches nothing".
+    Alchemy Trainer") — or by carrying services at all. The services are
+    drawn from the document's `trainer_services` field, in the shape the
+    trainer-services surface publishes (`name`, `rank`, `levelRequired`,
+    `costCopper`) as well as the older `spell`/`level`/`cost` spelling; a
+    producer that fills the field is reused, never rebuilt here. When no
+    list is held the field is an explicit unknown naming the title, level
+    and faction the row does hold, with the KB stamp of the sources
+    searched, rather than a section that is simply missing, which would
+    read as "teaches nothing".
     """
     title = detail.get("title") or ""
     haystack = f"{npc.get('name') or ''} {title}".lower()
-    if "trainer" not in haystack:
-        return None
     teaches = (document.get("teaches") or document.get("trainer_services")
-               or detail.get("teaches") or [])
+               or detail.get("teaches") or detail.get("trainer_services")
+               or [])
+    if "trainer" not in haystack and not teaches:
+        return None
     if teaches:
         rows = []
         for entry in teaches:
             if isinstance(entry, dict):
-                label = (entry.get("name") or entry.get("spell")
-                         or entry.get("spell_name") or "unknown")
-                rows.append([_cell(label),
-                             _cell(entry.get("level") or entry.get("rank") or ""),
-                             _cell(entry.get("cost") or "")])
+                label = (entry.get("name") or entry.get("spell_name")
+                         or entry.get("spell") or "unknown")
+                level = (entry.get("levelRequired") or entry.get("level")
+                         or entry.get("rank") or "")
+                cost = entry.get("costCopper")
+                if cost in (None, ""):
+                    cost_text = str(entry.get("cost") or "")
+                else:
+                    try:
+                        cost_text = money(int(cost))
+                    except (TypeError, ValueError):
+                        cost_text = str(cost)
+                rows.append([_cell(label), _cell(level), _cell(cost_text)])
             else:
                 rows.append([_cell(str(entry)), _cell(""), _cell("")])
         return {"kind": "section", "title": f"What this NPC teaches ({len(rows)})",
@@ -4586,8 +4890,9 @@ def _npc_teaches_block(npc, detail, document):
     return {"kind": "notice", "text": (
         "What this NPC teaches: unknown — this build's creature row records "
         f"the title {title or 'trainer'} and the level and faction above, "
-        "but carries no trainer service list, so no taught spell, rank or "
-        "cost is claimed.")}
+        "but carries no trainer service list in the knowledge base "
+        f"({_kb_stamp(document)}), so no taught spell, rank or cost is "
+        "claimed.")}
 
 
 def npc_page(document):
@@ -4617,7 +4922,7 @@ def npc_page(document):
         {"kind": "page", "title": f"{name} — Notthott", "heading": name,
          "subhead": subhead},
         _search_block(""),
-        _npc_facts(npc, detail, level, classification),
+        _npc_facts(npc, detail, level, classification, document),
     ]
     if not detail:
         blocks.append({"kind": "notice", "text": (
@@ -4631,6 +4936,17 @@ def npc_page(document):
         blocks.append({"kind": "section", "title": f"Drops ({len(loot)})",
                        "columns": ["Item", "Item level", "Slot", "Chance"],
                        "rows": _npc_item_rows(loot), "tier": "server"})
+        # The count in the heading is the recorded rows, not the creature's
+        # whole loot table: `item_sources` is a sampled index, so the list
+        # carries its coverage admission beside the count. An item absent
+        # here is a gap in the recording, named as one, never proof the
+        # creature does not drop it.
+        blocks.append({"kind": "notice", "tier": "server", "text": (
+            f"Drops coverage: these {len(loot)} rows are the drops recorded "
+            "for this NPC in the knowledge base's item_sources index "
+            f"({_kb_stamp(document)}); that index is partial, so an item "
+            "absent from this list is not proof this NPC does not drop "
+            "it.")})
     else:
         blocks.append({"kind": "notice", "tier": "server",
                        "text": "No drops recorded for this NPC."})
@@ -4650,23 +4966,58 @@ def npc_page(document):
         blocks.append({"kind": "notice", "tier": "read-model",
                        "text": "No quests are recorded for this NPC."})
     if vendor:
+        # The head of the vendor list carries its source and stamp before
+        # any price is read: whose buy_price these are, from which KB meta
+        # build, and — only from a row-by-row check the producer ran against
+        # the pinned client dump — how many of them that dump confirms.
+        blocks.append({"kind": "notice", "tier": "read-model", "text": (
+            "Vendor prices are the knowledge base's buy_price_copper for "
+            f"each item ({_kb_stamp(document)}).")})
+        verification = document.get("vendor_verification") or {}
+        checked = verification.get("checked") or 0
+        matched = verification.get("matched") or 0
+        client_build = verification.get("client_build") or ""
+        if checked:
+            build_text = (f" (client build {client_build})"
+                          if client_build else "")
+            if matched == checked == len(vendor):
+                blocks.append({"kind": "notice", "tier": "read-model",
+                               "text": (
+                                   f"Price check: all {checked} vendor "
+                                   "prices on this list match the pinned "
+                                   f"client dump's buy_price{build_text} "
+                                   "— verified row by row.")})
+            elif matched == checked:
+                blocks.append({"kind": "notice", "tier": "read-model",
+                               "text": (
+                                   f"Price check: {matched} of {checked} "
+                                   "checked vendor prices match the pinned "
+                                   f"client dump's buy_price{build_text}; "
+                                   f"{len(vendor) - checked} rows were not "
+                                   "checked against the client dump and "
+                                   "are not claimed as verified.")})
+            else:
+                blocks.append({"kind": "notice", "tier": "read-model",
+                               "text": (
+                                   f"Price check: {matched} of {checked} "
+                                   "checked vendor prices match the pinned "
+                                   f"client dump's buy_price{build_text}; "
+                                   f"{checked - matched} checked rows do "
+                                   "not match.")})
         blocks.append({"kind": "section",
                        "title": f"Vendor stock ({len(vendor)})",
                        "columns": ["Item", "Item level", "Slot", "Price"],
                        "rows": _npc_item_rows(vendor, priced=True),
                        "tier": "server"})
+        # No tier this page reads carries a repair flag (the KB's creature
+        # row has no such column and the pinned client dump carries no NPC
+        # table), so the field is an explicit unknown naming the sources
+        # searched rather than a claim in either direction.
         blocks.append({"kind": "notice", "tier": "read-model", "text": (
-            "Vendor prices are the knowledge base's buy_price_copper for "
-            f"each item ({_item_provenance(document)}); no other price "
-            "source is drawn for these rows.")})
-        # No tier this page reads carries a repair flag (see the
-        # `trainer.list`-adjacent rows of docs/data-precedence.md: repair
-        # availability is not in the KB's creature row), so the field is an
-        # explicit unknown rather than a claim in either direction.
-        blocks.append({"kind": "notice", "tier": "read-model", "text": (
-            "Can repair: unknown — this build's NPC row records no "
-            "repair flag for this creature, so whether it can repair "
-            "is not claimed.")})
+            "Can repair: unknown — no repair flag for this creature is "
+            "recorded in the knowledge base's creature row "
+            f"({_kb_stamp(document)}) or in the pinned client dump, so "
+            "whether it can repair is not claimed.")})
     else:
         blocks.append({"kind": "notice", "tier": "server",
                        "text": "No vendor stock is recorded for this NPC."})
@@ -4867,6 +5218,19 @@ def set_page(document):
             "field unknown and are not linked. Where another set row "
             "carries this name with named pieces, that row is the canonical "
             "surface for the set; this page invents no names for its pieces.")})
+    twin = document.get("canonical_set") or {}
+    if unnamed_pieces and twin.get("set_id"):
+        # The duplicate row names its canonical twin instead of standing
+        # alone: the twin is the set row whose pieces this build can name,
+        # found by matching set name in the producer. The notice carries
+        # the twin's path as plain text and links the whole sentence.
+        blocks.append({"kind": "notice", "href": f"/set/{twin['set_id']}",
+                       "text": (
+                           f"Canonical surface for this set: "
+                           f"/set/{twin['set_id']} "
+                           f"({twin.get('name') or name}) carries this "
+                           "set's named pieces; this row records none of "
+                           "their names in this build.")})
     if bonuses:
         blocks.append({"kind": "section", "title": f"Set bonuses ({len(bonuses)})",
                        "columns": ["Pieces worn", "Spell", "Spell id"],
@@ -5136,6 +5500,27 @@ def _spell_facts(spell):
             "columns": ["Fact", "Value"], "rows": rows}
 
 
+def _effect_type_cell(effect):
+    """One effect-type cell: the type's name where a row carries one.
+
+    The producer's effect rows carry a name only when the pinned client
+    spell data supplies one for the code (`effect_type_name`); this build's
+    pinned data carries the code alone (the client-tables index lists
+    `SpellEffectNames` columns and a row count, but no name values ship in
+    the pinned tree, and the KB has no enum-name table). So the cell says
+    `code N not recorded in this build` — the code with its absence named,
+    never a bare number that reads as a description beside the index and
+    base points.
+    """
+    code = effect.get("effect_type")
+    name = effect.get("effect_type_name") or effect.get("effect_name")
+    if name and code not in (None, ""):
+        return _cell(f"{name} (code {code})")
+    if code in (None, ""):
+        return _cell(absence.phrase("not_recorded"))
+    return _cell(f"code {code} not recorded in this build")
+
+
 def _spell_effect_table(effects):
     """The effect rows, with the item cell only where an effect names one.
 
@@ -5159,7 +5544,7 @@ def _spell_effect_table(effects):
         base_points = _spell_recorded(effect.get("base_points"))
         cells = [
             _cell(effect.get("effect_index")),
-            _cell(effect.get("effect_type")),
+            _effect_type_cell(effect),
             _cell(base_points if base_points is not None
                   else absence.phrase("not_recorded")),
         ]
@@ -5180,10 +5565,34 @@ def _spell_effect_table(effects):
     return columns, rows
 
 
+def _deduped_grants(grants):
+    """Grant rows with identical bonus lines collapsed to their first.
+
+    Two set rows can carry one name and grant the same spell at the same
+    threshold (sets 209 and 2146 are both Battlegear of Might at 5 pieces):
+    the spell page then printed the identical "Battlegear of Might — 5
+    pieces" line twice, once per duplicate set row. Identical lines —
+    same set name (or set id, when unnamed) and same threshold — draw
+    once, keeping the first row the producer ordered (the lowest set id,
+    which is the canonical twin), so the count in the heading is the
+    count of distinct bonus lines the page draws.
+    """
+    seen = set()
+    distinct = []
+    for grant in grants or []:
+        identity = grant.get("set_name") or f"set {grant.get('set_id')}"
+        key = (identity, grant.get("threshold"))
+        if key in seen:
+            continue
+        seen.add(key)
+        distinct.append(grant)
+    return distinct
+
+
 def _spell_grant_rows(grants):
     """The item-set thresholds that name this spell, in threshold order."""
     rows = []
-    for grant in grants:
+    for grant in _deduped_grants(grants):
         set_id = grant.get("set_id")
         name = grant.get("set_name")
         if name:
@@ -5255,8 +5664,9 @@ def spell_page(document):
             "The knowledge base has no item-set table, so whether an item set "
             "grants this spell is unverified.")})
     elif grants:
+        distinct_grants = _deduped_grants(grants)
         blocks.append({"kind": "section",
-                       "title": f"Granted by item sets ({len(grants)})",
+                       "title": f"Granted by item sets ({len(distinct_grants)})",
                        "columns": ["Item set", "Pieces worn"],
                        "rows": _spell_grant_rows(grants)})
     else:

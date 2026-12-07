@@ -75,102 +75,150 @@
 
 ## Resolution — t_131008be (2026-12-07)
 
-Every defect below is mapped individually: status, fix route, and the
-before/after evidence. Live repro pages were re-rendered from the pinned
-databases (read model built 2026-12-05T18:03:37Z, KB/client build
-1.60.1.71139) after the fix; the checks quoted are that render, not the
-fixture. Gate evidence is quoted in the PR body.
+Every defect below is mapped individually: status against Wowhead on the
+page, fix route, and the before/after evidence. This is the second pass
+(after Dwight's re-torture, deleg_271610cd, which found the unanimous
+explicit-unknown fix still shipping the classes behind it): each mechanism
+was re-rendered from the pinned databases (read model built
+2026-12-05T18:03:37Z, KB/client build 1.60.1.71139, pinned client dump and
+map cache from the main checkout) and the checks quoted are that render,
+not the fixture. Counts quoted as re-queried 2026-12-07 from
+`wow_forever.db` / `client_items.sqlite3`. Gate evidence is quoted in the
+PR body. `testing/site_gates.py`'s `wowhead-upgrade` case holds every
+mechanism below on recorded rows plus a scan over every fixture item's
+effect text.
 
 | ID | Status | Route |
 |---|---|---|
-| D1 | FIXED (explicit unknown) + divergence registered | `wow-site/view.py` `_item_effects_text`: a literal `X% chance` in the KB's `items.effects` renders as `unknown chance` on the item card; no placeholder reaches a page and no chance is invented. |
-| D2 | FIXED (explicit unknowns per field) + divergence registered | `view.py` `_zero_source_fields`: a zero-source item page now prints Acquisition, Requirement, Reagents and Drop as four labelled fields — the item row's value where the row carries one (required level, a required skill, a supplied reagent list), otherwise an explicit unknown naming the index checked with its build stamps. |
-| D3 | FIXED (explicit unknowns; canonical surface identified) | `view.py` `_set_piece_rows` + `set_page`: a piece with no recorded name renders `item <id> — name not recorded in this build`, unlinked, with a notice counting the unnamed pieces and naming the canonical-surface rule. `/set/209` (fully named pieces) is the canonical Battlegear of Might surface; `/set/2146` pieces 288887–288894 have `name = NULL` in the KB and now print as explicit unknowns, never as an unnamed row. No redirect is drawn here: routing is the server's, and this page invents no names. |
-| D4 | FIXED (template withheld in the description field) | `view.py` `spell_page`: an unresolvable description template renders in the "What it does" field headed `Template withheld.` with the gap named; a base-points cell the table marks `0`/empty prints `not recorded in this build` instead of a bare code row; set bonus rows link to the spell page instead of letting the spell's name stand for its effect. |
-| D5 | FIXED (explicit teaches/location unknowns) | `view.py` `npc_page`/`_npc_facts`: a trainer (name or title says so) gets a "What this NPC teaches" field — the document's list where one is carried, otherwise an explicit unknown that keeps the recorded level/faction/title; every NPC page now carries a Location row (zone, or an explicit spawn-location unknown) and a Map link to `/npc/<id>/map`. |
-| D7 | FIXED (machine-readable non-data marker) | The Moonbrook block carries `is_data: false` / `data_status: "non-data"` in its block document (`wow-site/comments.py`) and `data-non-data="fictional-simulation"` on its rendered `<section>` (`wow-site/render/html.py`), so any extraction path — block or HTML — sees the marker without reading the banner (the banner is server-rendered and still printed). |
-| D8 | PRINTED-UNVERIFIED (divergence register below) | The pinned client dump cannot adjudicate: its `items` table carries no damage columns, so the page's client section now states `Damage — the build does not carry the damage` beside the KB range instead of letting the range read as client-proven. That unverified row renders only in the RESOLVED client branch; otherwise the client-unavailable notice shows instead. |
-| D9 | ADJUDICATED to the pinned client (sample) + divergence registered | Vendor prices are adjudicated against the pinned dump's `buy_price`: Battle Axe agrees (9784c both sides, below). The NPC page labels prices as the KB's `buy_price_copper` with its build stamps, prints `Can repair: unknown` (no repair flag in this build's NPC row — not claimed), and links the spawn chart that already exists at `/npc/<id>/map`. |
+| D1 | BEATS (class-wide explicit unknowns + KB-only label) | `wow-site/view.py` `_item_effects_text`/`_replace_client_tokens`: every unresolved placeholder class in KB effect/use text — `X% chance`, `Restores X health\|mana` (209 KB items), `$@spelldescNNN` (431 KB items), bare `X`, generic `$…` client tokens — renders as explicit not-recorded wording, with `a`/`an` re-agreed ("has an unknown chance", `/item/14557`, where the first pass printed "a unknown chance"). Effects with no client row are labelled beside the card ("Effects unverified against the client", `/item/11815`). Before: `Equip: X% chance…` shipped verbatim. After: `/item/117` "Restores an unknown amount of health over 18 sec"; `/item/724` "(spell description not recorded in this build)" for both tokens. |
+| D2 | BEATS (requirement/reagents resolved from our KB; drop unknown names its sources) | `wow-site/search.py` `learned_recipe` joins item 273112's Learn sentence ("Craft an Alchemy Laboratory.") to `db2_spells.description` and takes recipe spell 1263078 from `recipes`/`recipe_reagents`: the page prints `Requirement: Alchemy (300)` and `Reagents: Lich's Index Finger, Crystal Vial, Dreamfoil x2` — Wowhead's values, now sourced from our own KB rows. Acquisition/Drop stay explicit unknowns naming the searched sources (KB `item_sources`; the pinned client dump, which carries no loot table). NPC drop lists carry a coverage admission (recorded count, partial-index warning), so Ras Frostwhisper's missing Blueprint is a named gap. Before: only the unverified-source notice. After (`/item/273112`): the joined requirement/reagents, with `Drop: unknown — … pinned client dump carries no loot table …`. |
+| D3 | BEATS (canonical twin linked; bonus lines deduped) | `wow-site/search.py` `canonical_set` matches sets by name to the twin whose pieces are named: `/set/2146` prints a linked notice naming `/set/209 (Battlegear of Might)` as the canonical surface beside its explicit piece unknowns (`item 288887 — name not recorded in this build`, unlinked). Spell pages dedupe identical grant lines (`_deduped_grants`): `/spell/21838` draws "Granted by item sets (1)" — Battlegear of Might, 5 pieces, once, linking `/set/209` — where duplicate sets 209+2146 previously printed the line twice. `/set/209` itself links nowhere. |
+| D4 | EQUALS (explicit per-cell unknown; a recorded name draws whenever one exists) | `view.py` `_effect_type_cell`: the effect-type cell renders `Name (code N)` when the row carries a name, else `code N not recorded in this build` — never a bare `6`. This build's pinned client spell data carries no effect-type names (the client-tables index lists `SpellEffectNames` columns and a row count, but no name values ship in the pinned tree, and the KB has no enum-name table), so the named-absence branch is the honest render here; base points keep theirs, and the description field keeps its `Template withheld.` heading. Before: raw `0 6 0`. After (`/spell/21838`): `0 \| code 6 not recorded in this build \| not recorded in this build`. |
+| D5 | EQUALS (explicit unknowns stand unwired; map linked only when built) | `view.py` `_npc_teaches_block` draws the trainer-services shape (`name`/`rank`/`levelRequired`/`costCopper`) from the document's `trainer_services` field, which `search.trainer_services` fills from a KB trainer table when one exists — this build's KB has none, so the explicit unknown stands, now stamped with the KB meta. The Map row links `/npc/<id>/map` only when the host cache holds a built chart for the creature (`map_cache` pins with frames; `/npc/1287` links, `/npc/5032` and `/npc/12020` print "not built — the pinned world dump records no spawn for this creature" with no hollow link). Level/faction retained (`/npc/12020`: Level 51 · Cenarion Circle) where Wowhead prints only the type. |
+| D7 | BEATS (plain-text marker immediately before the comments) | In addition to `is_data: false`/`data_status: "non-data"` in the block document and `data-non-data="fictional-simulation"` on the `<section>`, `server._render_page` prints a visible plain-text notice block immediately before the comments — "NON-DATA: fictional simulation — nothing in the comments below is game data." — and the block carries the same words in its `marker` field. A tag-stripping scrape meets the marker before a single comment body; the attribute alone would not survive. Before: attribute-only. After (every comment page): the marker line directly above the section. |
+| D8 | BEATS (both values on-page in both client modes) | `view.py` `_damage_note` rides the damage line on the item card itself — drawn in resolved, unknown and unavailable client modes alike — printing ours `82 - 153 Damage` (knowledge base) against Wowhead Forever `44 - 115` (2026-12-07 ledger) and stating the pinned client build carries no damage column. The claim was re-verified 2026-12-07 against `client_items.sqlite3` (see register). The client section's Damage row now draws only on weapons (`_is_weapon`): `/item/273112` (a Recipe) carries no Damage row in any mode. Before: the caveat lived only in the resolved client branch, and every resolved item drew a Damage row. |
+| D9 | BEATS (stamp-headed list, fully adjudicated) | The vendor list head prints the KB stamp from the KB's own `meta` (`reference_index_build`/`reference_index_generated_at` via `search.kb_meta` — never "unrecorded" while the stamp exists) before any price is read. `server._vendor_verification` checks every row's KB `buy_price_copper` against the pinned client dump's `buy_price` through the documented client CLI: all 33 Marda Weller rows match, so `/npc/1287` prints "all 33 vendor prices on this list match the pinned client dump's buy_price (client build 1.60.1.71139) — verified row by row"; any lesser result prints its exact count instead of a claim. Can repair stays an explicit unknown naming the searched sources (KB creature row and pinned dump carry no repair flag in this build). Before: prices labelled only after the list, adjudicated on one sampled row. |
 | W1 | OUT-WOWHEAD-SIDE (recorded; no our-code action) | Wowhead's own Hand of Justice card contradicts itself. Evidence: Dwight's fresh extract reproduces the proc half (`1% chance … (Proc chance: 3%, 2s cooldown)`), while the `(0.00% @ L60)` figure cannot be reproduced fresh; that figure's provenance is the 2026-12-07 ledger. |
 
 ### Divergence register (Cubert A3: both values, sources and ages; never a silent pick)
 
 - **D8 Thunderfury (19019) damage.** Ours: `82 - 153 Damage · Speed 1.90` from the
   knowledge base (`items.min_damage/max_damage`, KB build 1.60.1.71139, read
-  model built 2026-12-05T18:03:37Z). Pinned client dump checked 2026-12-07
-  (`client-tables/1.60.1.71139/client_items.sqlite3`, `items` row 19019):
-  the table's columns are `id, name, quality, item_level, inventory_type,
-  stackable, allowable_class, sell_price, buy_price, class_id, subclass_id,
-  icon_file_data_id` — **no damage, speed or armor column exists**, so the
-  pinned client cannot adjudicate this field (consistent with
-  `docs/data-precedence.md`, `item.damage`: "ItemDamage … not in this
+  model built 2026-12-05T18:03:37Z). Pinned client dump re-checked
+  2026-12-07 (`client-tables/1.60.1.71139/client_items.sqlite3`): `meta.build`
+  is `1.60.1.71139` and the `items` columns are `id, name, quality,
+  item_level, inventory_type, stackable, allowable_class, sell_price,
+  buy_price, class_id, subclass_id, icon_file_data_id` — **no damage, speed
+  or armor column exists** (row 19019's `buy_price`/`sell_price` agree with
+  the KB's), so the pinned client cannot adjudicate this field (consistent
+  with `docs/data-precedence.md`, `item.damage`: "ItemDamage … not in this
   export"). Wowhead Forever: `44 - 115` per the 2026-12-07 ledger above;
   Dwight's fresh extract was truncated, so that value is cited as ledger
-  provenance, not re-verified. **Status: PRINTED-UNVERIFIED** — the page
-  prints the KB range and now says in the client section that the build
-  does not carry damage; neither side's range is silently picked as proven.
+  provenance, not re-verified. **Status: PRINTED-UNVERIFIED, both values
+  on-page** — the card's damage line now carries the adjacent note (ours
+  82-153 vs Wowhead 44-115, neither client-verified) in resolved, unknown
+  and unavailable client modes alike.
 - **D9 Marda Weller (1287) vendor prices.** Ours: `items.buy_price_copper`
-  (Battle Axe 9784c, Cutlass 2023c; KB build 1.60.1.71139, read model built
-  2026-12-05T18:03:37Z). Pinned client dump `buy_price` checked 2026-12-07:
-  Battle Axe **9784c — agrees with ours**, so the printed price is the
-  pinned client's. Wowhead Forever's Battle Axe figure arrives as stripped
-  coin spans (`1 3 60`); whether that is 13s 60c or 1g 3s 60c is ambiguous
-  in the scrape, so it is registered **unconverted and unverified**, not
-  re-converted silently. The same adjudication applies row by row only
-  where the dump was checked (Battle Axe); other rows print the KB column
-  labelled as such.
-- **D1 Hand of Justice (11815) proc and attack power.** Ours: proc chance
-  is a literal `X%` in `items.effects` (now rendered `unknown chance`);
-  `+20 Attack Power` in the same KB text. Wowhead Forever (ledger
-  2026-12-07): `1% chance … (Proc chance: 3%, 2s cooldown)` and
-  `+12 Attack Power`. The pinned client dump has no `ItemSparse` row for
-  11815 (icon only), so neither the proc chance nor the AP figure is
-  adjudicated here. **Status: PRINTED-UNVERIFIED** for both numbers; the
-  page prints the KB's AP line as the KB's own text and the proc as unknown.
-- **D2 Blueprint: Alchemy Laboratory (273112).** Ours: no `item_sources`
-  row; the page now prints explicit unknowns for acquisition, requirement,
-  reagents and drop. Wowhead Forever (ledger 2026-12-07): Requires Alchemy
-  (300), dropped by Ras Frostwhisper at 3.40% (203 of 5,972), reagents
-  Lich's Index Finger, Crystal Vial, Dreamfoil ×2. The KB's `recipes`
-  table does carry the Alchemy Laboratory recipe (spell 1263078, skill
-  tier 300, 3 reagents, build 1.60.1.71139), but the item page's document
-  carries no recipe join, so until that join exists these stay
-  **PRINTED-UNVERIFIED** against Wowhead's ledger values rather than
-  silently adopted.
+  (Battle Axe 9784c, Cutlass 2023c; KB build 1.60.1.71139, reference index
+  generated 2026-12-01T17:00:21+00:00). **All 33 rows checked 2026-12-07**
+  against the pinned client dump's `buy_price` (`client_items.sqlite3`):
+  **33/33 agree** (9784c Battle Axe included), so the printed prices are
+  the pinned client's, and the page now claims exactly that — computed
+  per request by `server._vendor_verification`, which prints the
+  all-rows claim only when checked == matched == list length and the
+  exact count otherwise. Wowhead Forever's Battle Axe figure arrives as
+  stripped coin spans (`1 3 60`); whether that is 13s 60c or 1g 3s 60c is
+  ambiguous in the scrape, so it stays registered **unconverted and
+  unverified**, not re-converted silently. Can repair: no flag exists in
+  the KB `npcs` row (columns id…faction) or the pinned dump (no NPC
+  table); the page keeps the explicit unknown naming both.
+- **D1 placeholder class (11815 and kin).** Ours: every unresolved class in
+  KB `effects` now renders as explicit not-recorded wording — `X% chance`
+  (4 KB items carry it), `Restores X health/mana` (209 KB items, re-queried
+  2026-12-07), `$@spelldescNNN` tokens (431 KB items carry them), bare `X`
+  amounts/counts and generic `$…` client tokens — with `a`/`an` re-agreed.
+  Hand of Justice keeps `+20 Attack Power` in its KB text; Wowhead Forever
+  (ledger 2026-12-07) prints `1% chance … (Proc chance: 3%, 2s cooldown)`
+  and `+12 Attack Power`. The pinned client dump has no `items` row for
+  11815 or 14557 (checked 2026-12-07), so neither proc nor AP is
+  adjudicated. **Status: PRINTED-UNVERIFIED** for both numbers; the page
+  now labels the card's effects "Effects unverified against the client"
+  beside the card itself, and the proc as an unknown chance.
+- **D2 Blueprint: Alchemy Laboratory (273112).** Requirement/reagents are
+  now **resolved from our own KB**: `recipes` spell 1263078 (Alchemy, skill
+  tier 300, build 1.60.1.71139, generated 2026-12-01T17:00:21+00:00) joined
+  by the taught spell's `db2_spells.description`, with reagents Lich's
+  Index Finger ×1, Crystal Vial ×1, Dreamfoil ×2 (`recipe_reagents` slots
+  0–2) — the same values Wowhead prints, sourced here instead of adopted.
+  Drop stays **explicit unknown**: searched 2026-12-07 — KB `item_sources`
+  holds no row for 273112 and Ras Frostwhisper's (10508) 14 recorded drop
+  rows none of them this item; the pinned client dump's tables are
+  `icon`/`items`/`meta`/`models` (no loot table). Wowhead's Ras
+  Frostwhisper 3.40% (203 of 5,972, 2026-12-07 ledger) remains registered
+  here, not adopted on-page; `/npc/10508`'s list carries the partial-index
+  coverage admission so the gap is named where it is looked for.
 
 ### Before / after (live repro renders, 2026-12-07)
 
 - `/item/11815` — before: `Equip: X% chance on Melee hit…`; after: no `X%`
-  anywhere on the page, `unknown chance` in the equip line.
-- `/item/273112` — before: only the unverified-source notice; after: that
-  notice plus `Acquisition: unknown … Requirement: unknown … Reagents:
-  unknown … Drop: unknown …`, each naming what was checked.
+  anywhere on the page (comments included), `unknown chance` in the equip
+  line, and "Effects unverified against the client" beside the card.
+  `/item/14557` — before: "a unknown chance" (first-pass grammar break);
+  after: "has an unknown chance of increasing…". `/item/117`, `/item/159` —
+  "Restores an unknown amount of health/mana over 18 sec". `/item/724` —
+  "(spell description not recorded in this build)" in place of both
+  `$@spelldesc` tokens, the well-fed sentence intact.
+- `/item/273112` — before: only the unverified-source notice (first pass:
+  four unknowns); after: `Requirement: Alchemy (300) — learned recipe spell
+  1263078. Reagents: Lich's Index Finger, Crystal Vial, Dreamfoil x2 …`
+  from the joined KB recipe row, with Acquisition/Drop explicit unknowns
+  naming the searched sources (KB `item_sources`; pinned client dump —
+  no loot table).
 - `/set/2146` — before: `item 288887 (unnamed in this database)` rows;
   after: `item 288887 — name not recorded in this build`, unlinked, with
-  the unnamed-count/canonical-surface notice. `/set/209` unchanged, fully
-  named.
+  the unnamed-count notice plus a linked canonical-surface notice naming
+  `/set/209 (Battlegear of Might)`. `/set/209` unchanged, fully named, and
+  links nowhere.
 - `/spell/21838` — before: template notice as a bare notice and a raw
-  `0 6 0` effect row; after: "What it does" field headed `Template
-  withheld.`, effect row's base points named as not recorded, grants
-  linking `/set/209`.
+  `0 6 0` effect row, the Battlegear line printed twice; after: "What it
+  does" field headed `Template withheld.`, effect row `0 | code 6 not
+  recorded in this build | not recorded in this build`, and "Granted by
+  item sets (1)" — the identical bonus line drawn once, linking `/set/209`.
 - `/npc/5032`, `/npc/12020` — before: no teaches field, no location field;
-  after: `What this NPC teaches: unknown — …`, Location row explicit
-  unknown, level/faction retained (12020 still prints Level 51 ·
-  Cenarion Circle), Map link present.
-- `/npc/1287` — before: prices unlabelled, no map link; after: price-source
-  notice with build stamps, `Can repair: unknown`, `href="/npc/1287/map"`
-  (subroute verified 200).
-- `/item/19019` — before: KB range beside client numbers with no damage
-  caveat; after: client section carries `Damage — the build does not carry
-  the damage`.
+  after: `What this NPC teaches: unknown — …` (KB meta stamp named; the
+  trainer-services shape is wired for any KB that carries the table),
+  Location row explicit unknown, level/faction retained (12020 still
+  prints Level 51 · Cenarion Circle), and Map row "not built — the pinned
+  world dump records no spawn for this creature" with no link. `/npc/10508`
+  — after: `Drops (14)` plus "Drops coverage: these 14 rows are the drops
+  recorded … that index is partial, so an item absent from this list is
+  not proof this NPC does not drop it." `/npc/1287` — Map row links its
+  built chart (1 framed spawn in the host cache).
+- `/npc/1287` — before: prices unlabelled after the list, one sampled row
+  adjudicated; after, at the head of the vendor list: "Vendor prices are
+  the knowledge base's buy_price_copper for each item (knowledge base build
+  1.60.1.71139, reference index generated 2026-12-01T17:00:21+00:00)" and
+  "Price check: all 33 vendor prices on this list match the pinned client
+  dump's buy_price (client build 1.60.1.71139) — verified row by row",
+  then `Can repair: unknown — …` naming both searched sources.
+- `/item/19019` — before: KB range beside client numbers with the caveat
+  only inside the resolved client branch; after: the damage line itself
+  carries "Damage unverified: ours 82 - 153 Damage (knowledge base) vs
+  44 - 115 (Wowhead Forever (2026-12-07 ledger)); the pinned client build
+  carries no damage column, so neither range is client-verified here" —
+  in resolved, unknown and unavailable modes alike. `/item/273112` after:
+  no Damage row anywhere (non-weapon).
 - W1 (Wowhead side, `/item/11815` comparison) — before: Wowhead card shows
   `+12 Attack Power. (0.00% @ L60)` beside `1% chance … (Proc chance: 3%,
   2s cooldown)`; after: recorded unchanged on the Wowhead side with no
   our-code action — a fresh extract reproduces the proc half, while the
   `0.00% @ L60` figure cannot be reproduced fresh (2026-12-07 ledger
   provenance).
-- Every page carrying the Moonbrook block: `<section class="comments"
-  data-non-data="fictional-simulation" …>`.
+- Every page carrying the Moonbrook block: the plain-text notice
+  "NON-DATA: fictional simulation — nothing in the comments below is game
+  data." immediately before `<section class="comments"
+  data-non-data="fictional-simulation" …>`, so a tag-stripped scrape
+  carries the marker with the comments.
 
 ## W1 — Wowhead's Hand of Justice card contradicts itself (their-side)
 

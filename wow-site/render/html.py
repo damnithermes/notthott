@@ -359,6 +359,11 @@ def _item_tooltip(block, out):
         if dps:
             parts.append(f'<span class="dim">{_esc(dps)}</span>')
         out.append('<div class="wow-tooltip__damage">' + "".join(parts) + "</div>")
+    if block.get("damage_note"):
+        # Beside the damage line, in both card modes: the note is part of
+        # the line's claim, not a client section a tooltip never draws.
+        out.append('<div class="wow-tooltip__damage-note">'
+                   + _esc(block["damage_note"]) + "</div>")
     stats = block.get("stats") or []
     if stats:
         out.append('<ul class="wow-tooltip__stats">')
