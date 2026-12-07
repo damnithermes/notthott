@@ -21,6 +21,10 @@ Run:
   python3 wow-auction/router/scripts/wow_price_supply.py 4601 --json
   python3 wow-auction/router/scripts/wow_price_supply.py 4601 --now 2026-12-03T00:10:00Z
   python3 wow-auction/router/scripts/wow_price_supply.py --self-test
+  python3 wow-auction/router/scripts/wow_price_supply.py --replay testing/fixtures/price-supply/expected.json
+  python3 wow-auction/router/scripts/wow_price_supply.py --check-bindings
+  python3 wow-auction/router/scripts/wow_price_supply.py 4601 --header
+  python3 wow-auction/router/scripts/wow_price_supply.py --deopt
 
 Scope flags are the shared ones (`--settings`, `--region`, `--faction`,
 `--house`, ...; CLI > WOW_AUCTION_* env > committed defaults). `--db` names
@@ -47,6 +51,29 @@ import ah_money
 import ah_settings
 
 SCHEMA = "wow-auction-price-supply/1"
+
+# The reads and writes of the answer. `item_id` is a request read: it MUST
+# vary with the caller's item, or the tool answers every caller with one
+# hardcoded item. `input_db` is a source read: a different snapshot cache is
+# a different window. Declared here and echoed by --header/--deopt so the
+# basis of an answer is inspectable; the consuming gate holds its own copy.
+BINDINGS = {
+    "reads": {
+        "item_id": {"kind": "request", "varies": True,
+                    "why": "the positional item id selects the one item priced"},
+        "input_db": {"kind": "source", "varies": True,
+                     "why": "each ah_cache.db is one captured snapshot window"},
+        "settings_scope": {"kind": "source", "varies": False,
+                           "why": "market scope resolves through ah_settings, not a literal here"},
+    },
+    "writes": {
+        "document": ["ok", "schema", "item_id", "min_unit_copper", "min_unit",
+                     "listings", "units", "snapshot", "scope"],
+    },
+}
+
+REPLAY_NOW = "2026-12-03T00:10:00Z"
+REPLAY_ITEM = 1000
 
 # Claim words this output must never carry. The self-test greps the human
 # rendering, the JSON document, and the refusal rendering for each pattern.
@@ -259,6 +286,97 @@ def self_test() -> int:
     return 0
 
 
+def plan() -> dict:
+    return {"schema": SCHEMA, "bindings": BINDINGS,
+            "steps": ["resolve_scope", "ah_contract.read", "item_block",
+                      "snapshot_block", "scope_block"],
+            "ordering": {"document": "one item per call; cheapest listed unit price"}}
+
+
+def header_of(doc: dict, item_id, db_path=None) -> dict:
+    snap = doc.get("snapshot") or {}
+    return {
+        "source": "ah_cache snapshot via ah_contract.read",
+        "build": SCHEMA,
+        "generated_at": snap.get("retrieved_at", "unrecorded"),
+        "content_checked_at": snap.get("now", "unrecorded"),
+        "age_basis": "meta.retrieved_at vs the --now reference instant",
+        "scope": doc.get("scope", {}),
+        "bindings": {"item_id": item_id, "input_db": str(db_path) if db_path else "db_paths.AH_DB"},
+    }
+
+
+def _canary_document(item_id: int, db_path):
+    """document() over the committed canary at the pinned instant."""
+    root = Path(__file__).resolve().parents[3]
+    fixture_tables = root / "testing/fixtures/client-build/read"
+    installed = ah_contract.CLIENT_TABLES
+    ah_contract.CLIENT_TABLES = fixture_tables
+    ah_contract.reset_vendor_cache()
+    try:
+        cfg = ah_settings.resolve(settings_path=ah_settings.CANARY_SETTINGS, env={})
+        return document(cfg, item_id, db_path=db_path, now=REPLAY_NOW)
+    finally:
+        ah_contract.CLIENT_TABLES = installed
+        ah_contract.reset_vendor_cache()
+
+
+def replay(expectation_path: Path) -> int:
+    if not expectation_path.is_file():
+        print(f"replay: cannot open expectation {expectation_path}", file=sys.stderr)
+        return 2
+    exp = json.loads(expectation_path.read_text(encoding="utf-8"))
+    if not str(exp.get("source") or "").strip():
+        print("replay: expectation carries no source", file=sys.stderr)
+        return 2
+    with tempfile.TemporaryDirectory() as tmp:
+        db = ah_contract.build_fixture(ah_contract.load_fixture(),
+                                       Path(tmp) / "canary.db")
+        doc = _canary_document(REPLAY_ITEM, db)
+    if doc.get("ok") is not True:
+        print(f"replay: canary document refused: {doc}", file=sys.stderr)
+        return 1
+    want = exp["expected"]
+    got = {
+        "item_id": doc["item_id"],
+        "min_unit_copper": doc["min_unit_copper"],
+        "listings": doc["listings"],
+        "units": doc["units"],
+        "snapshot_retrieved_at": doc["snapshot"]["retrieved_at"],
+        "age_seconds": doc["snapshot"]["age_seconds"],
+        "market_key": doc["snapshot"]["market_key"],
+        "scope": doc["scope"],
+    }
+    if got != want:
+        print(f"replay: document differs:\n got {got}\nwant {want}", file=sys.stderr)
+        return 1
+    print(f"replay: PASS hand-checked expectation over item {REPLAY_ITEM} "
+          f"({doc['listings']} listings behind {doc['min_unit_copper']}c)")
+    return 0
+
+
+def check_bindings() -> int:
+    """Prove each `varies: True` read actually moves the answer."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        db = ah_contract.build_fixture(ah_contract.load_fixture(),
+                                       tmp_path / "canary.db")
+        base = _canary_document(REPLAY_ITEM, db)
+        sent = _canary_document(9999, db)
+        assert base.get("ok") is True and sent.get("ok") is False, \
+            "item_id (request) is bound to a constant"
+        payload = copy.deepcopy(ah_contract.load_fixture())
+        for row in payload["listings"]:
+            if row[0] == REPLAY_ITEM:
+                row[1] = 999999
+        bad_db = ah_contract.build_fixture(payload, tmp_path / "corrupt.db")
+        moved = _canary_document(REPLAY_ITEM, bad_db)
+        assert moved["min_unit_copper"] != base["min_unit_copper"], \
+            "input_db (source) is bound to a constant"
+    print("check-bindings: PASS 2 varying read(s) reach the answer")
+    return 0
+
+
 def _emit(doc: dict, as_json: bool) -> int:
     if as_json:
         print(json.dumps(doc, indent=1, sort_keys=True))
@@ -288,11 +406,36 @@ def main(argv=None) -> int:
                         help="print the document as JSON")
     parser.add_argument("--self-test", action="store_true",
                         help="run the hermetic self-test and exit")
+    parser.add_argument("--replay", metavar="PATH",
+                        help="compare the canary document against a hand-checked expectation")
+    parser.add_argument("--check-bindings", action="store_true",
+                        help="prove each varying read reaches the answer")
+    parser.add_argument("--header", action="store_true",
+                        help="print the provenance header for the document as JSON")
+    parser.add_argument("--deopt", action="store_true",
+                        help="print the run plan (bindings and steps) as JSON")
     ah_settings.add_arguments(parser)
     args = parser.parse_args(argv)
 
     if args.self_test:
         return self_test()
+    if args.check_bindings:
+        return check_bindings()
+    if args.deopt:
+        print(json.dumps(plan(), indent=2, sort_keys=True))
+        return 0
+    if args.replay:
+        return replay(Path(args.replay).expanduser())
+    if args.header and args.item_id is None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db = ah_contract.build_fixture(ah_contract.load_fixture(),
+                                           Path(tmp) / "canary.db")
+            doc = _canary_document(REPLAY_ITEM, db)
+        print(json.dumps({"header": header_of(
+            doc, REPLAY_ITEM,
+            "testing/fixtures/ah-contract/snapshot-canary.json (materialised)")},
+            indent=1, sort_keys=True))
+        return 0 if doc.get("ok") else 3
     if args.item_id is None:
         parser.error("ITEM_ID is required (or pass --self-test)")
     if args.item_id <= 0:
@@ -308,6 +451,10 @@ def main(argv=None) -> int:
     except (TypeError, ValueError) as exc:
         print(f"wow_price_supply: refused bad_now: {exc}", file=sys.stderr)
         return 2
+    if args.header:
+        print(json.dumps({"header": header_of(doc, args.item_id, args.db)},
+                         indent=1, sort_keys=True))
+        return 0 if doc.get("ok") else 3
     return _emit(doc, args.json)
 
 
