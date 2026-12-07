@@ -1,0 +1,81 @@
+{
+ "source": "HermesAddon-27.lua (Douglas-6796) `vendors` window section, logoutStart block dumpedAt 1796232820 \u2014 each vendor row read by hand from the raw Lua",
+ "character": "Douglas-6796",
+ "dumpedAt": 1796232820,
+ "dumpedAtText": "2026-12-02 12:33:40",
+ "reason": "logoutStart",
+ "vendors": [
+  {
+   "npc": "Barim Jurgenstaad",
+   "canRepair": false,
+   "itemCount": 17,
+   "capturedAt": 1796224357
+  },
+  {
+   "npc": "Edna Mullby",
+   "canRepair": false,
+   "itemCount": 37,
+   "capturedAt": 1796230438
+  },
+  {
+   "npc": "Fillius Fizzlespinner",
+   "canRepair": false,
+   "itemCount": 20,
+   "capturedAt": 1796171432
+  },
+  {
+   "npc": "Gibbert",
+   "canRepair": true,
+   "itemCount": 16,
+   "capturedAt": 1796175126,
+   "repairCostCopper": 0
+  },
+  {
+   "npc": "Krinkle Goodsteel",
+   "canRepair": true,
+   "itemCount": 7,
+   "capturedAt": 1796232783,
+   "repairCostCopper": 1830
+  },
+  {
+   "npc": "Mangorn Flinthammer",
+   "canRepair": true,
+   "itemCount": 8,
+   "capturedAt": 1796224200,
+   "repairCostCopper": 0
+  },
+  {
+   "npc": "Mylini Frostmoon",
+   "canRepair": true,
+   "itemCount": 10,
+   "capturedAt": 1796136412,
+   "repairCostCopper": 35
+  },
+  {
+   "npc": "Nixxrak",
+   "canRepair": true,
+   "itemCount": 16,
+   "capturedAt": 1796145724,
+   "repairCostCopper": 10068
+  },
+  {
+   "npc": "Soolie Berryfizz",
+   "canRepair": false,
+   "itemCount": 6,
+   "capturedAt": 1796133118
+  },
+  {
+   "npc": "Zippie Fizzbolt",
+   "canRepair": false,
+   "itemCount": 8,
+   "capturedAt": 1796145705
+  }
+ ],
+ "vendor": {
+  "npc": "Krinkle Goodsteel",
+  "canRepair": true,
+  "itemCount": 7,
+  "capturedAt": 1796232783,
+  "repairCostCopper": 1830
+ }
+}

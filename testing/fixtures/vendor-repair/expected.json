@@ -1,0 +1,58 @@
+{
+ "source": "HermesAddon-27.lua (Douglas-6796) `vendors` window section, logoutStart block dumpedAt 1796232820 — repairCostCopper/canRepair/capturedAt/itemCount read by hand from the raw Lua; counts summed from the 10 vendor windows",
+ "expected_counts": {
+  "vendors": 10,
+  "repairable": 5,
+  "bill_due": 3,
+  "no_damage": 2,
+  "cannot_repair": 5,
+  "no_bill": 0,
+  "total_bill_copper": 11933
+ },
+ "expected_repair_rows": [
+  {
+   "dataset": "douglas-falcon",
+   "npc": "Gibbert",
+   "canRepair": true,
+   "repairCostCopper": 0,
+   "repair_status": "no-damage-at-capture",
+   "itemCount": 16,
+   "observed_at": 1796175126,
+   "dumped_at": 1796232820,
+   "age_field": "capturedAt"
+  },
+  {
+   "dataset": "douglas-falcon",
+   "npc": "Krinkle Goodsteel",
+   "canRepair": true,
+   "repairCostCopper": 1830,
+   "repair_status": "bill-due",
+   "itemCount": 7,
+   "observed_at": 1796232783,
+   "dumped_at": 1796232820,
+   "age_field": "capturedAt"
+  },
+  {
+   "dataset": "douglas-falcon",
+   "npc": "Nixxrak",
+   "canRepair": true,
+   "repairCostCopper": 10068,
+   "repair_status": "bill-due",
+   "itemCount": 16,
+   "observed_at": 1796145724,
+   "dumped_at": 1796232820,
+   "age_field": "capturedAt"
+  },
+  {
+   "dataset": "douglas-falcon",
+   "npc": "Barim Jurgenstaad",
+   "canRepair": false,
+   "repairCostCopper": null,
+   "repair_status": "cannot-repair",
+   "itemCount": 17,
+   "observed_at": 1796224357,
+   "dumped_at": 1796232820,
+   "age_field": "capturedAt"
+  }
+ ]
+}

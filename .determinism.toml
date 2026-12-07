@@ -324,3 +324,8 @@ reason = "consumer gate, not a data-answering capability (t_cfcd2b05): it runs t
 path = "trainer_services_gate.py"
 missing = ["replay", "bindings", "header"]
 reason = "consumer gate, not a data-answering capability (t_d66004db): it runs the reader by subprocess and asserts the consumed fields, with its own --self-test planting a corrupted price and a near-miss NPC; the reader owns --replay, BINDINGS and the --json header"
+
+[[file]]
+path = "repair_cost_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "consumer gate, not a data-answering capability (t_be147934): it runs the reader by subprocess and asserts every printed field, with its own --self-test planting a corrupted bill and a dropped field; the reader owns --replay, BINDINGS and the --json header"
