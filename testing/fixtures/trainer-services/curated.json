@@ -1,0 +1,24 @@
+{
+ "schema": "trainer-services-curated/1",
+ "source": "polestar forever/trainers.json curated rows",
+ "rows": {
+  "Juli Stormkettle": {
+   "id": 5145,
+   "classes": [
+    "MAGE"
+   ],
+   "sources": [
+    "curated"
+   ]
+  },
+  "Dink": {
+   "id": 7312,
+   "classes": [
+    "MAGE"
+   ],
+   "sources": [
+    "curated"
+   ]
+  }
+ }
+}
