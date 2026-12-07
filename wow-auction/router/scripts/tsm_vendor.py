@@ -58,9 +58,15 @@ def saved_variables_path():
     if os.environ.get('TSM_SV_DIR'):
         return Path(os.environ['TSM_SV_DIR']) / 'TradeSkillMaster.lua'
     try:
-        return Path(ah_settings.db_paths_module().TSM_SV_DIR) / 'TradeSkillMaster.lua'
-    except ah_settings.Refusal:
+        sv_dir = getattr(ah_settings.db_paths_module(), 'TSM_SV_DIR', None)
+    except (ah_settings.Refusal, AttributeError):
         return _DEFAULT_SV
+    if sv_dir:
+        return Path(sv_dir) / 'TradeSkillMaster.lua'
+    # A db_paths module without TSM_SV_DIR (e.g. one defining only KB_DB/AH_DB)
+    # falls through to the default stub path, which read_vendor_prices then
+    # refuses as missing_dependency — never an AttributeError traceback.
+    return _DEFAULT_SV
 
 
 def block(text, key):
@@ -157,6 +163,39 @@ def self_test():
         file.write_text('TradeSkillMasterDB = {}\n', encoding='utf-8')
         ok, _detail = refusal('tsm_empty', lambda: read_vendor_prices(file))
         check('a file with no vendorItems refuses tsm_empty', ok)
+
+        # Canary: a planted db_paths module without TSM_SV_DIR (the
+        # auction_plan_fixture shape: only KB_DB/AH_DB) must fall through to
+        # the default stub path and refuse missing_dependency by name —
+        # never an AttributeError traceback.
+        planted = Path(tmp) / 'dbns'
+        planted.mkdir()
+        (planted / 'db_paths.py').write_text(
+            "from pathlib import Path\n"
+            "KB_DB = Path('/tmp/kb.db')\nAH_DB = Path('/tmp/ah.db')\n",
+            encoding='utf-8', newline='')
+        saved_ns = ah_settings.DB_NS
+        saved_default = _DEFAULT_SV
+        saved_env = {k: os.environ.get(k) for k in ('TSM_LUA', 'TSM_SV_DIR')}
+        try:
+            ah_settings.DB_NS = planted
+            globals()['_DEFAULT_SV'] = Path(tmp) / 'no-stub' / 'TradeSkillMaster.lua'
+            for key in saved_env:
+                os.environ.pop(key, None)
+            check('db_paths without TSM_SV_DIR falls through to the default stub path',
+                  saved_variables_path() == _DEFAULT_SV,
+                  str(saved_variables_path()))
+            ok, detail = refusal('missing_dependency', lambda: read_vendor_prices())
+            check('db_paths without TSM_SV_DIR refuses missing_dependency by name',
+                  ok, detail)
+        finally:
+            ah_settings.DB_NS = saved_ns
+            globals()['_DEFAULT_SV'] = saved_default
+            for key, value in saved_env.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
 
     if failures:
         print(f'\nself-test FAILED: {len(failures)} failure(s)')
