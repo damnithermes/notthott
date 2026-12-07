@@ -316,6 +316,11 @@ missing = ["header"]
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no provenance header in its output yet"
 
 [[file]]
+path = "price_history_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "consumer gate, not a data-answering capability (t_cfcd2b05): it runs the reader by subprocess and asserts the consumed fields, with its own --self-test planting a corrupted price; the reader owns --replay, BINDINGS and the --json header"
+
+[[file]]
 path = "trainer_services_gate.py"
 missing = ["replay", "bindings", "header"]
 reason = "consumer gate, not a data-answering capability (t_d66004db): it runs the reader by subprocess and asserts the consumed fields, with its own --self-test planting a corrupted price and a near-miss NPC; the reader owns --replay, BINDINGS and the --json header"

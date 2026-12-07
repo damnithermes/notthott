@@ -69,7 +69,7 @@ MATRIX_HEADER = ("capability", "module", "entry point", "schema id", "route", "s
 # invoked from here rather than from a ci.yml step. `ci.yml` is pinned by
 # testing/trust_root.py; a pull request cannot re-pin the manifest a gate is
 # measured against, so the gate list lives in an unpinned file CI already runs.
-CONSUMING_GATES = ("trainer_services_gate.py",)
+CONSUMING_GATES = ("price_history_gate.py", "trainer_services_gate.py")
 REGISTRY_HEADER = ("module", "why it is not a capability")
 INFRASTRUCTURE_SCHEMAS = {"not-found", "unavailable"}
 # A shipped row with no route is CLI-first: there is no visit surface to probe,
@@ -939,14 +939,15 @@ def main(argv=None):
                 print(f"FAIL {case}: {problem}")
         else:
             print(f"PASS {case}" + (f" — {note}" if note else ""))
-    # A CLI-first capability has no route to probe, so its consuming gate runs
-    # here. `ci.yml` is pinned by testing/trust_root.py: a pull request cannot
-    # add a CI step and re-pin the root manifest it is measured against, so this
-    # is the CI-visible home for those gates (docs/qa/TELEMETRY.md). Each gate
-    # runs its own --self-test first — a planted defect must go red — then its
-    # real assertions. Only the real checkout runs them: self_test builds
-    # fixture roots and invokes this file as a child on each one, and running
-    # the consumer there would redo it nine times.
+    # A CLI-first capability has no route to probe, so its consuming gate is
+    # invoked here. `ci.yml` is pinned by testing/trust_root.py: a pull request
+    # cannot add a CI step and re-pin the root manifest it is measured against,
+    # so this is the CI-visible home for those gates (docs/qa/TELEMETRY.md).
+    # Each gate runs its own --self-test first — a planted defect must go red —
+    # then its real assertions. A gate that cannot fail guards nothing.
+    # Only the real checkout runs the consuming gates. `self_test` builds
+    # fixture roots and invokes this file as a child on each one; running the
+    # consumer there would redo it nine times and any recursion would time out.
     if root == ROOT:
         for gate in CONSUMING_GATES:
             path = root / "testing" / gate
