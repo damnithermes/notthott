@@ -1,0 +1,3 @@
+### Added
+
+- **Release versioning and lore names were written down.** `AGENTS.md` §Releases recorded SemVer `X.Y.Z` from 2026-12-06, an ordered target blueprint for `v0.10.0` through `v1.0.0` without dates, and the non-blocking naming convention. `RELEASES/NAMES.md` pinned one verified Warcraft proper noun per release, with `v0.10.0 — Norgannon` reserved for the inventory work, and the five existing release records carried their retroactive names. `CONTRIBUTING.md` pointed at the convention. Proven by `python3 testing/claims.py`, `python3 testing/docs_gate.py --self-test`, `python3 testing/changelog.py --self-test` and the PR's three required checks.
