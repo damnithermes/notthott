@@ -1,5 +1,7 @@
 # WoW Forever assistant workspace
 
+> **Workflow contract.** `WORKFLOW.md` at the repo root is the single authoritative source for how work runs (v1.0 parity, v1.1 polish, decision routing, done bar). This file remains the product contract; the workflow pointer lives here so every harness reading AGENTS.md finds it.
+
 ## HermesAddon dump -> run the importer, never parse it
 
 A file named `HermesAddon*.lua` (attachment, path, or a bare "here's the dump") IS an import request. Do not read it into context, do not summarize it, do not write a parser for it.
