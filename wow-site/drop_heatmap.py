@@ -39,9 +39,14 @@ Run:
   python3 wow-site/drop_heatmap.py 11815 --zone "Blackrock Depths"
   python3 wow-site/drop_heatmap.py 11815 --json
   python3 wow-site/drop_heatmap.py --self-test
+  python3 wow-site/drop_heatmap.py --replay testing/fixtures/drop-heatmap/expected.json
+  python3 wow-site/drop_heatmap.py --check-bindings
+  python3 wow-site/drop_heatmap.py --header
 
 Exit 0 zones printed, 1 no such item / no zoned drop rows, 2 usage or a
 named refusal (unknown zone, unmapped source, missing database or dump).
+A passing gate (--self-test / --replay / --check-bindings / --header)
+exits 0 even when the normal answer would be a refusal.
 """
 from __future__ import annotations
 
@@ -60,6 +65,68 @@ DB_DIR = Path("wow-sync") / "databases" / "recipes" / "wow-forever-db"
 SCHEMA = "drop-heatmap/1"
 RATE_KIND = ("loot-table probability (`item_sources.chance`, best source in "
              "zone); not an observed kill rate — no kill denominator exists")
+
+# The reads and writes of the answer, in the shape the neighbour capability
+# scripts carry (wow-auction/router/scripts/ah_history.py). Each `varies`
+# read is proven to move the answer by --check-bindings over a temp fixture
+# DB; a read frozen here would keep answering item 11815 for every caller.
+# `kb_db` resolves from this checkout (`--kb-db` / NOTTHOTT_HOME), so the
+# path itself does not vary the answer -- the rows it opens do, and those
+# are the source reads below.
+BINDINGS = {
+    "reads": {
+        "item_id": {"kind": "request", "varies": True,
+                    "why": "the positional item id selects items.id/name and "
+                           "item_sources.item_id = 'drop' rows"},
+        "zone_filter": {"kind": "request", "varies": True,
+                        "why": "--zone narrows the zones to one effective zone"},
+        "item_sources_chance": {"kind": "source", "varies": True,
+                                "why": "item_sources.chance is the zone rate "
+                                       "(maximum) and each source's chance_percent"},
+        "item_sources_zone": {"kind": "source", "varies": True,
+                              "why": "item_sources.zone is a zone cell's zone "
+                                     "when set, and item_sources.name/extra/"
+                                     "min_level/max_level/source_id carry the "
+                                     "source rows beside it"},
+        "npcs_zone": {"kind": "source", "varies": True,
+                      "why": "npcs.zone (LEFT JOIN npcs.id = "
+                             "item_sources.source_id) answers when "
+                             "item_sources.zone is empty"},
+        "meta_snapshot": {"kind": "source", "varies": True,
+                          "why": "meta.reference_index_generated_at, else "
+                                 "recipe_index_generated_at, plus meta.build, "
+                                 "stamp the header; no clock is read"},
+        "items_name": {"kind": "source", "varies": True,
+                       "why": "items.name is the item's printed name"},
+        "spawn_dump": {"kind": "source", "varies": True,
+                       "why": "the pinned dump's creature rows sum to each "
+                              "zone's spawn_count; no dump is not_recorded, "
+                              "never zero"},
+        "kb_db": {"kind": "source", "varies": False,
+                  "why": "the checkout resolves its own wow_forever.db; a "
+                         "second checkout is another run, not another answer"},
+    },
+    "writes": {
+        "document": ["schema", "header", "item", "spawn_source", "zones",
+                     "unzoned", "error"],
+        "header": ["source", "db", "build", "generated_at",
+                   "generated_at_key", "content_checked_at"],
+        "item": ["id", "name"],
+        "zone_rows": ["zone", "rate_percent", "rate_kind",
+                      "npc_template_count", "spawn_count", "source_ids",
+                      "sources"],
+        "source_rows": ["source_id", "name", "level_range", "zone",
+                        "npc_zone", "extra", "chance_percent"],
+        "unzoned": ["kind", "rows", "max_chance_percent", "note"],
+        # `detail` rides beside these three on the recorded/not-recorded
+        # paths; the bare error document omits it. check_writes() allows
+        # exactly that one optional field and no other drift.
+        "spawn_source": ["status", "dump", "dump_sha256", "detail"],
+    },
+}
+
+ZONE_FIELDS = tuple(BINDINGS["writes"]["zone_rows"])
+SOURCE_FIELDS = tuple(BINDINGS["writes"]["source_rows"])
 
 DUMP_NAME = "TDB_full_world_forever_2026_10_14.sql"
 PREFIX = "INSERT INTO `creature` VALUES "
@@ -443,6 +510,302 @@ def verify_against_db(kb_db, document, zone=None):
     return problems
 
 
+# ------------------------------------------------------- capability modes
+#
+# The deterministic-answers shape the neighbour scripts carry: BINDINGS
+# above, --check-bindings proving each varying read reaches the answer,
+# --replay against a hand-checked expectation, and --header printing the
+# provenance header as JSON. All three are hermetic: they build their own
+# temp fixture DB (the _fixture() pattern the self-test already uses) or
+# read the meta table of the DB they are named, so they pass in a tree
+# that holds no live wow_forever.db. The live answer path is unchanged.
+
+def check_writes(document) -> list:
+    """Field drift against BINDINGS, named by row; [] when clean.
+
+    Scoped to a zones-bearing document. The one tolerated drift is
+    spawn_source.detail, present on the recorded/not-recorded paths and
+    absent on the bare error document (see BINDINGS).
+    """
+    problems = []
+    if tuple(document.keys()) and sorted(document.keys()) != sorted(
+            BINDINGS["writes"]["document"]):
+        problems.append(f"document fields {sorted(document)} drifted from "
+                        f"BINDINGS {sorted(BINDINGS['writes']['document'])}")
+    for row in document.get("zones", []):
+        if tuple(row.keys()) != ZONE_FIELDS:
+            problems.append(f"zone row {row.get('zone')!r} fields "
+                            f"{sorted(row)} drifted from BINDINGS")
+        for src in row.get("sources", []):
+            if tuple(src.keys()) != SOURCE_FIELDS:
+                problems.append(f"source row {src.get('source_id')!r} fields "
+                                f"{sorted(src)} drifted from BINDINGS")
+    return problems
+
+
+def _answer_payload(document) -> dict:
+    """The answer rows plus the header fields a read can move.
+
+    Deliberately excludes header.db and the spawn dump path/sha: those are
+    where the run happened, not what it answered, and comparing them would
+    let a frozen read pass on a moved path (the reputation_standing trap).
+    """
+    header = document.get("header", {})
+    return {
+        "item": document.get("item"),
+        "zones": document.get("zones"),
+        "unzoned": document.get("unzoned"),
+        "error": document.get("error"),
+        "build": header.get("build"),
+        "generated_at": header.get("generated_at"),
+        "generated_at_key": header.get("generated_at_key"),
+        "spawn_status": (document.get("spawn_source") or {}).get("status"),
+    }
+
+
+def _temp_kb_from_rows(root: Path, rows: dict) -> Path:
+    """A temp KB holding exactly the expectation's hand-checked input rows."""
+    kb_path = root / "kb.db"
+    kb = sqlite3.connect(kb_path)
+    try:
+        kb.executescript("""
+            CREATE TABLE meta (key TEXT, value TEXT);
+            CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT);
+            CREATE TABLE npcs (id INTEGER PRIMARY KEY, name TEXT, zone TEXT);
+            CREATE TABLE item_sources (item_id INTEGER, kind TEXT,
+                source_id INTEGER, name TEXT, min_level INTEGER,
+                max_level INTEGER, zone TEXT, extra TEXT, chance REAL);
+        """)
+        for row in rows.get("meta", []):
+            kb.execute("INSERT INTO meta VALUES (?, ?)",
+                       (row["key"], row["value"]))
+        for row in rows.get("items", []):
+            kb.execute("INSERT INTO items VALUES (?, ?)",
+                       (row["id"], row["name"]))
+        for row in rows.get("npcs", []):
+            kb.execute("INSERT INTO npcs VALUES (?, ?, ?)",
+                       (row["id"], row["name"], row.get("zone")))
+        for row in rows.get("item_sources", []):
+            kb.execute(
+                "INSERT INTO item_sources VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (row["item_id"], row["kind"], row["source_id"], row["name"],
+                 row.get("min_level"), row.get("max_level"), row.get("zone"),
+                 row.get("extra") or "", row.get("chance")))
+        kb.commit()
+    finally:
+        kb.close()
+    return kb_path
+
+
+def replay(expectation_path, kb_db: str = "") -> int:
+    """Compare the answer against a hand-checked expectation fixture.
+
+    The fixture carries both the input rows (hand-checked from the live
+    DB; its `source` field names that provenance) and the expected answer
+    derived from them by hand. Without --kb-db the input rows are built
+    into a temp DB (`dump=""`, spawns not recorded) and the tool must
+    aggregate them to the expectation exactly; with --kb-db / a positional
+    live DB named, that DB is read instead, still with no dump, so a
+    drifted live row or a fabricated rate/zone fails by field.
+    """
+    path = Path(expectation_path).expanduser()
+    if not path.is_file():
+        print(f"replay: cannot open expectation {path}", file=sys.stderr)
+        return 2
+    try:
+        exp = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"replay: cannot read expectation {path}: {exc}", file=sys.stderr)
+        return 2
+    if not str(exp.get("source") or "").strip():
+        print("replay: expectation carries no source", file=sys.stderr)
+        return 2
+    expected = exp.get("expected") or {}
+    item_id = expected.get("item", {}).get("id") or exp.get("item_id")
+    if item_id is None or not isinstance(expected.get("zones"), list):
+        print("replay: expectation names no item/zones", file=sys.stderr)
+        return 2
+    if kb_db:
+        db_path = Path(kb_db).expanduser()
+        code, doc = build(db_path, int(item_id), dump="")
+    else:
+        with tempfile.TemporaryDirectory(prefix="drop-heatmap-replay-") as tmp:
+            db_path = _temp_kb_from_rows(Path(tmp), exp.get("input_rows") or {})
+            code, doc = build(db_path, int(item_id), dump="")
+            if code == 0:
+                drift = check_writes(doc)
+                if drift:
+                    for line in drift:
+                        print(f"replay: {line}", file=sys.stderr)
+                    return 1
+    if code != 0:
+        print(f"replay: tool refused the expectation's item: "
+              f"{doc.get('error') or code}", file=sys.stderr)
+        return 1
+    problems = []
+    if doc.get("schema") != expected.get("schema"):
+        problems.append(f"schema {doc.get('schema')!r} != {expected.get('schema')!r}")
+    if doc.get("item") != expected.get("item"):
+        problems.append(f"item {doc.get('item')} != {expected.get('item')}")
+    want_header = expected.get("header") or {}
+    got_header = {k: doc["header"].get(k) for k in want_header}
+    if got_header != want_header:
+        problems.append(f"header {got_header} != {want_header}")
+    if doc.get("zones") != expected.get("zones"):
+        problems.append(f"zones differ:\n got {doc.get('zones')}\n"
+                        f"want {expected.get('zones')}")
+    if doc.get("unzoned") != expected.get("unzoned"):
+        problems.append(f"unzoned {doc.get('unzoned')} != {expected.get('unzoned')}")
+    if doc.get("error") != expected.get("error", ""):
+        problems.append(f"error {doc.get('error')!r} != {expected.get('error', '')!r}")
+    if problems:
+        for line in problems:
+            print(f"replay: {line}", file=sys.stderr)
+        return 1
+    n = 5 + len(expected["zones"]) + sum(len(z.get("sources", []))
+                                         for z in expected["zones"])
+    print(f"replay: PASS {n} hand-checked case(s) over "
+          f"{len(doc['zones'])} zone row(s)")
+    return 0
+
+
+def _mutate(db_path: Path, sql: str, params=()) -> None:
+    kb = sqlite3.connect(db_path)
+    try:
+        kb.execute(sql, params)
+        kb.commit()
+    finally:
+        kb.close()
+
+
+def check_bindings() -> int:
+    """Prove each `varies: True` read actually moves the answer.
+
+    Fresh temp fixture DB per probe (the ah_history pattern): the base
+    answer is built, one declared read is moved -- a different item, the
+    zone filter, a chance, a zone in either table, the meta stamp, the
+    item name, or the spawn dump -- and the answer payload must move.
+    """
+    varying = [name for name, spec in BINDINGS["reads"].items()
+               if spec.get("varies")]
+    failures = []
+
+    def probe(label, base_doc, moved_doc):
+        if _answer_payload(base_doc) == _answer_payload(moved_doc):
+            failures.append(f"{label} is bound to a constant")
+
+    with tempfile.TemporaryDirectory(prefix="drop-heatmap-bindings-") as tmp:
+        def fresh(name):
+            root = Path(tmp) / name
+            root.mkdir()
+            return _fixture(root)
+
+        # item_id (request): a different item answers differently.
+        kb_db, dump = fresh("item")
+        _, base = build(kb_db, 101, dump=str(dump))
+        _, moved = build(kb_db, 104, dump=str(dump))
+        probe("item_id (request)", base, moved)
+
+        # zone_filter (request): --zone narrows the zones.
+        _, moved = build(kb_db, 101, zone="Testland", dump=str(dump))
+        probe("zone_filter (request)", base, moved)
+
+        # item_sources_chance (source): Fallback's only rate moves.
+        kb_db, dump = fresh("chance")
+        _, base = build(kb_db, 101, dump=str(dump))
+        _mutate(kb_db, "UPDATE item_sources SET chance = 33.0 "
+                       "WHERE item_id = 101 AND source_id = 9")
+        _, moved = build(kb_db, 101, dump=str(dump))
+        probe("item_sources_chance (source)", base, moved)
+
+        # item_sources_zone (source): Cave Boar leaves Testland.
+        kb_db, dump = fresh("srczone")
+        _, base = build(kb_db, 101, dump=str(dump))
+        _mutate(kb_db, "UPDATE item_sources SET zone = 'Caveland' "
+                       "WHERE item_id = 101 AND source_id = 8")
+        _, moved = build(kb_db, 101, dump=str(dump))
+        probe("item_sources_zone (source)", base, moved)
+
+        # npcs_zone (source): the fallback zone for source 9 moves.
+        kb_db, dump = fresh("npczone")
+        _, base = build(kb_db, 101, dump=str(dump))
+        _mutate(kb_db, "UPDATE npcs SET zone = 'Deepelse' WHERE id = 9")
+        _, moved = build(kb_db, 101, dump=str(dump))
+        probe("npcs_zone (source)", base, moved)
+
+        # meta_snapshot (source): the header stamp moves with meta.
+        kb_db, dump = fresh("meta")
+        _, base = build(kb_db, 101, dump=str(dump))
+        _mutate(kb_db, "UPDATE meta SET value = '2027-02-02T00:00:00Z' "
+                       "WHERE key = 'reference_index_generated_at'")
+        _, moved = build(kb_db, 101, dump=str(dump))
+        probe("meta_snapshot (source)", base, moved)
+
+        # items_name (source): the printed item name moves.
+        kb_db, dump = fresh("name")
+        _, base = build(kb_db, 101, dump=str(dump))
+        _mutate(kb_db, "UPDATE items SET name = 'Renamed Blade' WHERE id = 101")
+        _, moved = build(kb_db, 101, dump=str(dump))
+        probe("items_name (source)", base, moved)
+
+        # spawn_dump (source): recorded spawns vs not recorded.
+        kb_db, dump = fresh("spawn")
+        _, base = build(kb_db, 101, dump=str(dump))
+        _, moved = build(kb_db, 101, dump="")
+        probe("spawn_dump (source)", base, moved)
+
+    if failures:
+        for line in failures:
+            print(f"check-bindings: FAIL {line}", file=sys.stderr)
+        return 1
+    print(f"check-bindings: PASS {len(varying)} varying read(s) reach the answer")
+    return 0
+
+
+def header_document(kb_db: str = "") -> dict:
+    """The provenance header as JSON, for --header.
+
+    Reads the named (or default) DB's meta table. A tree holding no live
+    DB falls back to the replay fixture's hand-checked meta rows and says
+    so at the top level, so the header never invents a stamp -- it either
+    reads one or names the fixture it read.
+    """
+    db_path = Path(kb_db).expanduser() if kb_db else default_db()
+    if db_path.is_file():
+        conn = connect(db_path)
+        try:
+            meta = _meta(conn)
+        finally:
+            conn.close()
+        snap_key, snap_stamp = _snapshot(meta)
+        header = {
+            "source": "wow_forever.db",
+            "db": str(db_path),
+            "build": meta.get("build", ""),
+            "generated_at": snap_stamp,
+            "generated_at_key": snap_key,
+            "content_checked_at": "",
+        }
+        return {"header": header, "schema": SCHEMA}
+    fixture = ROOT / "testing" / "fixtures" / "drop-heatmap" / "expected.json"
+    if fixture.is_file():
+        exp = json.loads(fixture.read_text(encoding="utf-8"))
+        want = (exp.get("expected") or {}).get("header") or {}
+        header = {
+            "source": want.get("source", "wow_forever.db"),
+            "db": str(db_path),
+            "build": want.get("build", ""),
+            "generated_at": want.get("generated_at", ""),
+            "generated_at_key": want.get("generated_at_key", ""),
+            "content_checked_at": want.get("content_checked_at", ""),
+        }
+        return {"header": header, "schema": SCHEMA,
+                "fixture_fallback": str(fixture),
+                "detail": f"no live DB at {db_path}; header read from the "
+                          f"hand-checked replay fixture"}
+    raise FileNotFoundError(str(db_path))
+
+
 # ------------------------------------------------------------------ human form
 
 def human_lines(document):
@@ -496,9 +859,27 @@ def main(argv=None) -> int:
     parser.add_argument("--json", action="store_true", help="the document as JSON")
     parser.add_argument("--self-test", action="store_true",
                         help="plant defects, require every catch")
+    parser.add_argument("--replay", help="compare against a hand-checked "
+                        "expectation JSON (temp DB from its input rows, "
+                        "or --kb-db when named)")
+    parser.add_argument("--check-bindings", action="store_true",
+                        help="prove each varying BINDINGS read moves the answer")
+    parser.add_argument("--header", action="store_true",
+                        help="print the provenance header as JSON")
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
+    if args.check_bindings:
+        return check_bindings()
+    if args.replay:
+        return replay(args.replay, kb_db=args.kb_db)
+    if args.header:
+        try:
+            print(json.dumps(header_document(args.kb_db), indent=1, sort_keys=True))
+        except (OSError, ValueError) as exc:
+            print(f"refused missing_kb_db: {exc}", file=sys.stderr)
+            return 2
+        return 0
     if args.item_id is None or args.item_id <= 0:
         parser.print_usage(sys.stderr)
         return 2
@@ -701,6 +1082,62 @@ def self_test() -> int:
 
         code, _ = build(Path(tmp) / "absent.db", 101, dump=str(dump))
         check("a missing database is a named refusal, exit 2", code == 2, code)
+
+        # Capability modes: bindings, replay and header over temp fixtures.
+        check("check-bindings proves every varying read moves the answer",
+              check_bindings() == 0)
+
+        replay_rows = {
+            "meta": [{"key": "build", "value": "9.9.9-test"},
+                     {"key": "reference_index_generated_at",
+                      "value": "2026-01-01T00:00:00Z"}],
+            "items": [{"id": 201, "name": "Replay Charm"}],
+            "npcs": [{"id": 21, "name": "Replay Rat", "zone": "Replayland"}],
+            "item_sources": [
+                {"item_id": 201, "kind": "drop", "source_id": 21,
+                 "name": "Replay Rat", "min_level": 10, "max_level": 12,
+                 "zone": None, "extra": "", "chance": 44.0}],
+        }
+        replay_expected = {
+            "schema": SCHEMA,
+            "header": {"source": "wow_forever.db", "build": "9.9.9-test",
+                       "generated_at": "2026-01-01T00:00:00Z",
+                       "generated_at_key": "reference_index_generated_at",
+                       "content_checked_at": ""},
+            "item": {"id": 201, "name": "Replay Charm"},
+            "zones": [{"zone": "Replayland", "rate_percent": 44.0,
+                       "rate_kind": RATE_KIND, "npc_template_count": 1,
+                       "spawn_count": None, "source_ids": [21],
+                       "sources": [{"source_id": 21, "name": "Replay Rat",
+                                    "level_range": "10-12", "zone": "",
+                                    "npc_zone": "Replayland", "extra": "",
+                                    "chance_percent": 44.0}]}],
+            "unzoned": None, "error": "",
+        }
+        replay_path = Path(tmp) / "replay.json"
+        replay_path.write_text(json.dumps({
+            "source": "temp self-test rows, hand-derived zone/rate/count",
+            "input_rows": replay_rows, "expected": replay_expected}),
+            encoding="utf-8")
+        check("replay passes against a hand-checked expectation",
+              replay(replay_path) == 0)
+        tampered_exp = json.loads(replay_path.read_text(encoding="utf-8"))
+        tampered_exp["expected"]["zones"][0]["rate_percent"] = 99.0
+        tampered_path = Path(tmp) / "replay-tampered.json"
+        tampered_path.write_text(json.dumps(tampered_exp), encoding="utf-8")
+        import contextlib as _ctx
+        import io as _io
+        with _ctx.redirect_stderr(_io.StringIO()):
+            tampered_code = replay(tampered_path)
+        check("replay catches a planted fabricated rate",
+              tampered_code == 1)
+
+        head = header_document(str(kb_db))["header"]
+        check("header carries source and the meta snapshot stamp",
+              head["source"] == "wow_forever.db"
+              and head["generated_at"] == "2026-01-01T00:00:00Z"
+              and head["generated_at_key"] == "reference_index_generated_at",
+              head)
 
     if failures:
         print(f"FAIL self-test: {len(failures)} check(s) failed")
