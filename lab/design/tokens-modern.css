@@ -124,15 +124,6 @@
     --nt-btn-face: #2c2f35;
     --nt-btn-hover: #383c44;
     --nt-btn-active: #444951;
-    --nt-avatar-bg: #2e3238;
-    --nt-avatar-border: #4b5058;
-    --nt-avatar-disc-border: rgba(233, 230, 222, .45);
-    --nt-rate-border: #3f5a3f;
-    --nt-rate-bg: #22301f;
-    --nt-about-ink: #e9e6de;
-    --nt-about-prose: #cbc6bb;
-    --nt-about-sig: #a9a59b;
-    --nt-about-mask: linear-gradient(to bottom, #000 42%, rgba(0, 0, 0, .55) 60%, rgba(0, 0, 0, .2) 72%, transparent 82%);
     --nt-timeline-mark-shadow: 0 0 0 3px rgba(214, 164, 105, .16);
   }
 }

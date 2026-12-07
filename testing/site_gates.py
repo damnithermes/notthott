@@ -7107,22 +7107,18 @@ def case_about_page(ctx):
             os.environ.pop("NOTTHOTT_RENDERS", None)
 
     css = (ctx.module_dir / "static" / "style.css").read_text(encoding="utf-8")
-    tokens = (ctx.module_dir / "static" / "tokens.css").read_text(encoding="utf-8")
-    # The dissolve may be declared inline or lifted into an --nt-* token; both
-    # spellings keep the same two stops. Search the sheet and its tokens.
-    surfaces = css + "\n" + tokens
     for needle, why in (
         # The approved dissolve (owner, 2026-12-04): the gradient starts at 42%
         # and finishes at 82%, inside the transparent padding, so the bust
         # dissolves into the paper instead of ending in a hard line.
-        ("linear-gradient(to bottom, #000 42%",
+        ("mask-image: linear-gradient(to bottom, #000 42%",
          "the portrait dissolves from 42%"),
         ("transparent 82%)", "the fade finishes inside the padding"),
         ("grid-template-columns: minmax(0, 44%) minmax(0, 1fr)",
          "the render/text split"),
         ("@media (max-width: 900px)", "the stack under 900px"),
     ):
-        if needle not in surfaces:
+        if needle not in css:
             _fail("about-page", why,
                   "missing from static/style.css or static/tokens.css")
     # A token only helps if the portrait still applies a mask at all.

@@ -373,15 +373,15 @@ form.upload input[type="file"] { flex: 1 1 260px; width: auto; }
   height: 44px;
   border-radius: 0;
   object-fit: cover;
-  background: var(--nt-avatar-bg);
-  border: 1px solid var(--nt-avatar-border);
+  background: #ddd6c4;
+  border: 1px solid #b9b2a0;
 }
 
 span.comment__avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--nt-avatar-disc-border);
+  border: 1px solid rgba(0, 0, 0, .45);
 }
 span.comment__avatar b { font: 700 16px/1 Verdana, sans-serif; }
 
@@ -404,8 +404,8 @@ span.comment__avatar--plain {
   margin: 0 0 6px 12px;
   padding: 2px 6px;
   text-align: center;
-  border: 1px solid var(--nt-rate-border);
-  background: var(--nt-rate-bg);
+  border: 1px solid #b9c9b9;
+  background: #eef4ea;
 }
 .comment__score { display: block; color: var(--good); font-size: 14px; font-weight: 700; line-height: 1.2; }
 .comment__label { font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }

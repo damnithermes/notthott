@@ -928,13 +928,18 @@ important flag** — it wins by being last and by variable value, so a rule that
 lost is visible instead of buried. It **changes no light-mode colour**: every
 value either reproduces the shipped look or lives inside the dark block. And it
 **migrates nothing**: `style.css` and `theme-2006.css` keep every surface they
-own today. Their 32 literal colour declarations (9 and 23) now read `--nt-*`
-tokens, so the dark block can reach them, and the two hardcoded
-`border-radius: 0` on inputs and buttons are deleted. `lab/design/literals.py`
-counts 27 literals left, all in `tooltip.css` (dark by design). Light mode did
+own today. Most of their literal colour declarations now read `--nt-*`
+tokens — 18 in `theme-2006.css` and the timeline shadow in `style.css` — so
+the dark block can reach them; 4 tokens with no existing home were added with
+their dark readings. The 13 literals the design system keeps outside the
+palette (`/about`'s ink, prose, signature and dissolve; the comment avatar
+disc and rate box) stay hardcoded, each named in `testing/style_gate.py`'s
+`LITERAL_EXEMPTIONS`. The two hardcoded `border-radius: 0` on inputs and
+buttons are deleted. `lab/design/literals.py` counts `style.css` 8,
+`theme-2006.css` 23, `tooltip.css` 27 (dark by design). Light mode did
 not move: `testing/site_gates.py`'s `quality-colours` and `about-page` cases
 resolve those tokens, and a 31-declaration Chromium computed-style probe
-compares every changed declaration against the shipped sheets byte for byte.
+compares every changed declaration against the shipped sheets.
 
 The evidence is a comparison, not a preference. `lab/design/README.md` carries
 three directions of the same item page and the same `/pulse` page —
