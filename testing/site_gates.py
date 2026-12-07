@@ -190,6 +190,10 @@ What this refuses:
                      points and gates as GitHub links, the item page's data
                      stamp is on the receipt, and a prose page says it has no
                      game data instead of inventing an age
+  release-line       the footer's release identity is the committed projection:
+                     release.py --check matches VERSION and RELEASES/NAMES.md,
+                     every shipped page draws that one sentence exactly once,
+                     and a hand-edited projection turns the case red
   absence-literal    an absent value is named, not printed as a plausible one:
                      six documents (client export null, server log with no
                      digest or size, quest with no sharable bit, route with no
@@ -562,7 +566,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots", "absence",
                  "clientdata", "icons", "renders", "comments", "avatars",
-                 "possession", "credits", "receipts", "miss", "shape",
+                 "possession", "credits", "receipts", "release", "miss", "shape",
                  "model_renders", "map_cache",
 }
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
@@ -7532,7 +7536,11 @@ def case_thanks_page(ctx):
                       for key in ("id", "title", "intro"))
     allowed = set(re.findall(r"\d+", ledger.read_text(encoding="utf-8")))
     allowed |= set(re.findall(r"\d+", prose))
-    visible = unescape(re.sub(r"<[^>]+>", " ", text))
+    # The footer's release identity is a version string from its own
+    # projection, not a number the thanks ledger or its prose gave us. Exclude
+    # that one paragraph; every other digit on the page still has to reconcile.
+    without_release = re.sub(r'<p class="release">.*?</p>', " ", text, flags=re.S)
+    visible = unescape(re.sub(r"<[^>]+>", " ", without_release))
     stray = sorted(set(re.findall(r"\d+", visible)) - allowed)
     if stray:
         _fail("thanks-page", "every number on the page is read from the ledger",
@@ -8375,17 +8383,19 @@ def _block_diff(expected, blocks):
 
 
 def _split_receipt(blocks):
-    """(the blocks with the footer's receipt removed, that receipt or None).
+    """(the blocks with the footer's projected fields removed, that receipt).
 
-    Every footer carries the provenance receipt. A case that quotes a page's
-    blocks whole pops it here and holds it to the projection separately, so a
+    Every footer carries the provenance receipt and the projected release
+    identity. A case that quotes a page's blocks whole pops both here and holds
+    them to their projections separately (`receipt-line`, `release-line`), so a
     chip edit does not have to be re-quoted into every expectation.
     """
     stripped, receipt = [], None
     for block in blocks:
-        if isinstance(block, dict) and "receipt" in block:
+        if isinstance(block, dict) and ("receipt" in block or "release" in block):
             receipt = block.get("receipt")
-            block = {key: value for key, value in block.items() if key != "receipt"}
+            block = {key: value for key, value in block.items()
+                     if key not in ("receipt", "release")}
         stripped.append(block)
     return stripped, receipt
 
@@ -9169,6 +9179,8 @@ def case_chat_page(ctx):
     blocks = ctx.view.blocks("chat-page", {"turns": [], "cap": 20})
     footer = blocks[-1] if blocks else {}
     receipt = footer.pop("receipt", None) if isinstance(footer, dict) else None
+    if isinstance(footer, dict):
+        footer.pop("release", None)  # projected identity, held by release-line
     expected = [
         {"kind": "page", "title": "Chat \u2014 Notthott", "heading": "Chat",
          "subhead": ctx.view.CHAT_SUBHEAD, "scripts": ["/static/chat.js"]},
@@ -9560,6 +9572,7 @@ CANARY_LABELS = (
     "availability-badge canary",
     "availability-honesty canary",
     "receipt-line canary",
+    "release-line canary",
     "timeline-page canary",
     "timeline-token-wrap canary",
     "absence-phrases canary",
@@ -9768,6 +9781,7 @@ def _page(ctx, path, query=None):
 
 CHIP_LINE = re.compile(r'<p class="provenance">(.*?)</p>', re.S)
 RECEIPT_LINE = re.compile(r'<p class="receipt">(.*?)</p>', re.S)
+RELEASE_LINE = re.compile(r'<p class="release">(.*?)</p>', re.S)
 CHIP_LABEL = re.compile(r'class="provenance__source"[^>]*>([^<]+)</a>')
 
 
@@ -10189,6 +10203,36 @@ def case_availability_honesty(ctx):
         _one_verdict("availability-honesty", page, "the aggregate item page")
 
 
+def case_release_line(ctx):
+    """The footer's release identity is the committed projection, and the
+    projection is VERSION + RELEASES/NAMES.md.
+
+    `release.py --check` proves the committed projection matches both sources;
+    this case proves every shipped page draws the one sentence that projection
+    owns, exactly once. A hand-edited footer or a stale projection goes red here.
+    """
+    import release  # noqa: E402  (site module, on load_context's sys.path)
+    ok, message = release.check(
+        ctx.module_dir / "data" / "release.json",
+        ROOT / "VERSION", ROOT / "RELEASES" / "NAMES.md")
+    if not ok:
+        _fail("release-line", "a projection that matches both sources", message)
+    line = release.footer_line(release.load(
+        ctx.module_dir / "data" / "release.json"))
+    for schema, path, query in (
+            ("item-page", f"/item/{GOLDEN_ITEM}", None),
+            ("about-page", "/about", None),
+            ("thanks-page", "/thanks", None),
+            ("search-results", "/search", {"q": ["thunder"]})):
+        status, text = _page(ctx, path, query or {})
+        if status != 200:
+            _fail("release-line", f"200 for {schema}", str(status))
+        found = RELEASE_LINE.findall(text)
+        if len(found) != 1 or found[0] != line:
+            _fail("release-line", f"one projected release line on {schema}",
+                  str(found)[:300])
+
+
 def case_receipt_line(ctx):
     """The footer's receipt is the projection, and the projection is the tables.
 
@@ -10542,6 +10586,13 @@ RECEIPT_MAP_GATE_LINE = (
 RECEIPT_PLAIN_LINE = (
     r'<p class="receipt">Built by .*testing/site_gates\.py</a>.*'
     r'testing/no_model_gate\.py</a>.*</p>')
+# The one line every frozen page gains when the footer starts naming the tree's
+# release identity. `re.escape` keeps the versions and lore names literal: a
+# VERSION bump changes this sentence, and the blessing then refuses until a
+# person declares and reads the new diff.
+RELEASE_FOOTER_LINE = re.escape(
+    '<p class="release">Notthott v0.9.1 — Chronormu (last tag)'
+    ' · next v0.10.0 — Norgannon</p>')
 # The item page names the model render it could not draw, for the fixture
 # display id #191 backfills. One sentence, no number of its own.
 MODEL_FIGURE_LINE = 'class="render"'
@@ -10640,9 +10691,10 @@ def _golden_timeline(ctx):
 
 
 GOLDEN_CASES = {spec.case: spec for spec in (
-    Golden("search-golden", SEARCH_GOLDEN, _golden_search),
+    Golden("search-golden", SEARCH_GOLDEN, _golden_search,
+           allows=(RELEASE_FOOTER_LINE,)),
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
-           allows=(SUGGEST_SCRIPT_LINE, MODEL_ABSENCE_LINE,
+           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, MODEL_ABSENCE_LINE,
                    MODEL_FIGURE_LINE, RECEIPT_MAP_GATE_LINE,
                    RECEIPT_PLAIN_LINE) + COMMENT_TEXT_ITEM_ALLOWS,
            why="#187 adds the suggest script to the shell's search form; "
@@ -10651,20 +10703,22 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                "view.py also reverted #102's spell-template fix and the "
                "spell wins"),
     Golden("set-golden", SET_GOLDEN, _golden_set,
-           allows=(SUGGEST_SCRIPT_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
+           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
            why="#187 adds the suggest script to the shell's search form"),
     Golden("spell-golden", SPELL_GOLDEN, _golden_spell,
-           allows=(SUGGEST_SCRIPT_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
+           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
            why="#187 adds the suggest script to the shell's search form"),
-    Golden("plan-golden", PLAN_GOLDEN, _golden_plan, allows=(SUGGEST_SCRIPT_LINE,),
+    Golden("plan-golden", PLAN_GOLDEN, _golden_plan, allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE,),
            why="#187 adds the suggest script to the shell's search form"),
-    Golden("leveling-golden", GOLDEN_LEVELING, _golden_leveling),
+    Golden("leveling-golden", GOLDEN_LEVELING, _golden_leveling,
+           allows=(RELEASE_FOOTER_LINE,)),
     Golden("ask-golden", ASK_GOLDEN, _golden_ask,
-           allows=(SUGGEST_SCRIPT_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
+           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
            why="#187 adds the suggest script to the shell's search form"),
     Golden("thanks-golden", THANKS_GOLDEN, _golden_thanks,
-           allows=(RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE)),
-    Golden("timeline-page", TIMELINE_GOLDEN, _golden_timeline),
+           allows=(RELEASE_FOOTER_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE)),
+    Golden("timeline-page", TIMELINE_GOLDEN, _golden_timeline,
+           allows=(RELEASE_FOOTER_LINE,)),
 )}
 
 
@@ -10874,6 +10928,7 @@ CASES = (
     ("availability-badge", case_availability_badge),
     ("availability-honesty", case_availability_honesty),
     ("receipt-line", case_receipt_line),
+    ("release-line", case_release_line),
     ("absence-literal", case_absence_literal),
     ("numbers", case_numbers),
     ("mapping-coverage", case_mapping_coverage),
@@ -12136,6 +12191,16 @@ def self_test(module_dir, fixture, character_fixture=None):
                '                     "href": _github("wow-site/typo.py")}],')
         code, output = _run_child(module_copy, fixture, "receipt-line")
         failures += expect_red("receipt-line canary", code, output, "receipt-line")
+
+        # 36b. Hand-write a lore name into the committed projection: the footer
+        #      would name a release the two sources do not, so release-line must
+        #      go red rather than bless a stale projection.
+        module_copy = tmp / "module-releasehand"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "data/release.json",
+               '"Chronormu"', '"Wrongname"')
+        code, output = _run_child(module_copy, fixture, "release-line")
+        failures += expect_red("release-line canary", code, output, "release-line")
 
         # Draw only the first row of every table: the page would still be a
         # timeline, and every row the card promised would be missing from the

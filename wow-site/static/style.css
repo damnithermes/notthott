@@ -710,6 +710,12 @@ section.credits h2 {
   color: var(--ink);
 }
 
+footer.site .release {
+  margin-bottom: 6px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
 footer.site .receipt {
   margin-bottom: 6px;
   color: var(--ink);

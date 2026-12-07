@@ -624,6 +624,9 @@ def _receipt(receipt):
 
 def _footer(block, out):
     out.append('<footer class="site">')
+    release = block.get("release") or {}
+    if release.get("line"):
+        out.append('<p class="release">' + _esc(release["line"]) + '</p>')
     receipt = block.get("receipt")
     if receipt:
         receipt_html = _receipt(receipt)
