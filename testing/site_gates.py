@@ -10587,6 +10587,7 @@ COMMENT_TEXT_ITEM_ALLOWS = (
     "<p class=\"comment__text\">i hit level 59 sometime between 2004 and 2006 and this was already outdated, still wore it for months</p>",
 )
 SUGGEST_SCRIPT_LINE = '<script src="/static/suggest.js" defer></script>'
+SEAM_LINK_LINE = '<link rel="stylesheet" href="/static/tokens-modern.css">'
 
 # The receipt footer names the module's gates, from receipts.json's projection
 # of the design document's module row. t_0396ed2d added `map_gate.py` to that
@@ -10705,33 +10706,38 @@ def _golden_timeline(ctx):
 
 GOLDEN_CASES = {spec.case: spec for spec in (
     Golden("search-golden", SEARCH_GOLDEN, _golden_search,
-           allows=(RELEASE_FOOTER_LINE,)),
+           allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)),
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
-           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, MODEL_ABSENCE_LINE,
-                   MODEL_FIGURE_LINE, RECEIPT_MAP_GATE_LINE,
+           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
+                   MODEL_ABSENCE_LINE, MODEL_FIGURE_LINE, RECEIPT_MAP_GATE_LINE,
                    RECEIPT_PLAIN_LINE) + COMMENT_TEXT_ITEM_ALLOWS,
-           why="#187 adds the suggest script to the shell's search form; "
-               "#191 names the model render the fixture has no row for; the "
-               "figure line leaves this page in the squash, because #191's "
-               "view.py also reverted #102's spell-template fix and the "
-               "spell wins"),
+           why="the manners layer loads last after tooltip.css; #187 adds the "
+               "suggest script to the shell's search form; #191 names the "
+               "model render the fixture has no row for; the figure line "
+               "leaves this page in the squash, because #191's view.py also "
+               "reverted #102's spell-template fix and the spell wins"),
     Golden("set-golden", SET_GOLDEN, _golden_set,
-           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
+           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
+                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
            why="#187 adds the suggest script to the shell's search form"),
     Golden("spell-golden", SPELL_GOLDEN, _golden_spell,
-           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
+           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
+                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
            why="#187 adds the suggest script to the shell's search form"),
-    Golden("plan-golden", PLAN_GOLDEN, _golden_plan, allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE,),
+    Golden("plan-golden", PLAN_GOLDEN, _golden_plan,
+           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,),
            why="#187 adds the suggest script to the shell's search form"),
     Golden("leveling-golden", GOLDEN_LEVELING, _golden_leveling,
-           allows=(RELEASE_FOOTER_LINE,)),
+           allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)),
     Golden("ask-golden", ASK_GOLDEN, _golden_ask,
-           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
+           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
+                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
            why="#187 adds the suggest script to the shell's search form"),
     Golden("thanks-golden", THANKS_GOLDEN, _golden_thanks,
-           allows=(RELEASE_FOOTER_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE)),
+           allows=(RELEASE_FOOTER_LINE, RECEIPT_MAP_GATE_LINE, SEAM_LINK_LINE,
+                   RECEIPT_PLAIN_LINE)),
     Golden("timeline-page", TIMELINE_GOLDEN, _golden_timeline,
-           allows=(RELEASE_FOOTER_LINE,)),
+           allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)),
 )}
 
 

@@ -136,6 +136,7 @@ STATIC_TYPES = {
     "theme-2006.css": "text/css; charset=utf-8",
     "tokens.css": "text/css; charset=utf-8",
     "tooltip.css": "text/css; charset=utf-8",
+    "tokens-modern.css": "text/css; charset=utf-8",
     "tooltip.js": "text/javascript; charset=utf-8",
     "chat.js": "text/javascript; charset=utf-8",
     "timeline.js": "text/javascript; charset=utf-8",

@@ -107,9 +107,9 @@ JS_ANCHOR = re.compile(r'createElement\("a"\)(.{0,240}?)className = "([^"]+)"', 
 STATEFUL = re.compile(r":(?!not\b)[a-z-]+")
 VISITED = re.compile(r":visited\b")
 
-CASES = ("colour-literals", "visited-optout", "visited-scope")
+CASES = ("colour-literals", "visited-optout", "visited-scope", "seam-layer")
 CANARY_LABELS = ("clean-tree", "leak-canary", "optin-canary", "literal-canary",
-                 "base-canary", "gap-canary")
+                 "base-canary", "seam-canary", "gap-canary")
 
 
 class Gap(Exception):
@@ -520,6 +520,53 @@ def _finding(case, rule, message):
     }
 
 
+# The manners layer, and the file that links it. The case checks the wiring,
+# not the cascade: the layer is variables-first and migrates no surface, so it
+# is deliberately not part of the cascade the other three cases reason about.
+SEAM = "tokens-modern.css"
+SEAM_LINK = "wow-site/render/html.py"
+
+
+def check_seam(root):
+    root = Path(root)
+    seam = root / STATIC / SEAM
+    if not seam.is_file():
+        return ([{"file": SEAM, "line": 0, "case": "seam-layer", "selector": "*",
+                  "message": "the manners layer is not shipped"}],
+                {"seam": 0})
+    text = seam.read_text(encoding="utf-8")
+    findings = []
+    if "!important" in text:
+        findings.append({"file": SEAM, "line": 0, "case": "seam-layer",
+                         "selector": "*",
+                         "message": "the layer carries an important flag; it "
+                                    "must win by being last, not by flag"})
+    if not re.search(r"--nt-radius:\s*4px", text):
+        findings.append({"file": SEAM, "line": 0, "case": "seam-layer",
+                         "selector": "*",
+                         "message": "the layer no longer sets --nt-radius: 4px; "
+                                    "the radius scale is its one geometric claim"})
+    if not re.search(r"@media\s*\(prefers-color-scheme:\s*dark\)", text):
+        findings.append({"file": SEAM, "line": 0, "case": "seam-layer",
+                         "selector": "*",
+                         "message": "no prefers-color-scheme: dark map; the "
+                                    "scheme row of the seam table is unimplemented"})
+    html = (root / SEAM_LINK).read_text(encoding="utf-8")
+    link = html.find(f"/static/{SEAM}")
+    if link == -1:
+        findings.append({"file": SEAM_LINK, "line": 0, "case": "seam-layer",
+                         "selector": "*",
+                         "message": f"the layer is not linked from the page"})
+    else:
+        tooltip = html.find("/static/tooltip.css")
+        if tooltip == -1 or link < tooltip:
+            findings.append({"file": SEAM_LINK, "line": 0, "case": "seam-layer",
+                             "selector": "*",
+                             "message": "the layer must load after the sheets "
+                                        "it overrules"})
+    return findings, {"seam": 1 if not findings else 0}
+
+
 def run_checks(root):
     sheets, rules = load_rules(root)
     components = anchor_sets(root)
@@ -527,7 +574,8 @@ def run_checks(root):
     counts = {}
     for check in (lambda: check_literals(sheets, rules),
                   lambda: check_components(rules, components),
-                  lambda: check_scope(rules)):
+                  lambda: check_scope(rules),
+                  lambda: check_seam(root)):
         found, extra = check()
         findings.extend(found)
         counts.update({k: v for k, v in extra.items() if k != "rows"})
@@ -588,6 +636,9 @@ def report(findings, counts, as_json, root):
             print(f"PASS {case} ({counts.get('components', 0)} anchor components "
                   f"paint their own text and keep it; "
                   f"{counts.get('ordinary', 0)} other anchors are ordinary links)")
+        elif case == "seam-layer":
+            print(f"PASS {case} (wired last after the sheets, no important "
+                  f"flag, radius scale and dark map present)")
         else:
             print(f"PASS {case} ({counts.get('visited_rules', 0)} :visited rule(s) "
                   f"allowed: the base rule in tokens.css/theme-2006.css and "
@@ -611,6 +662,11 @@ def _copy_tree(dest):
         target = dest / source
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / source, target)
+    seam = ROOT / STATIC / SEAM
+    if seam.is_file():
+        target = dest / STATIC / SEAM
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(seam, target)
     return dest
 
 
@@ -697,6 +753,19 @@ def self_test():
             handle.write("\na:visited { color: var(--link-visited); }\n")
         canaries.append("base-canary")
         failures += _expect_red("base-canary", base, "visited-scope")
+
+        # 6. The layer's one geometric claim: with --nt-radius gone, the
+        #    seam case must fail and name it.
+        seam_tree = _copy_tree(tmp / "seam")
+        if _plant(seam_tree / STATIC / SEAM,
+                  r"--nt-radius:\s*4px;",
+                  "/* canary: the radius scale is gone */",
+                  "the `--nt-radius: 4px` declaration"):
+            canaries.append("seam-canary")
+            failures += _expect_red("seam-canary", seam_tree, "seam-layer",
+                                    "--nt-radius")
+        else:
+            failures += 1
 
         # 5. A tree with no sheets: the gate must name the gap, not pass.
         empty = tmp / "empty"
