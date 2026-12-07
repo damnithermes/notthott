@@ -24,6 +24,7 @@ import character as character_state
 import credits
 import clientdata
 import receipts
+import release
 import renders
 import search
 
@@ -127,6 +128,7 @@ _CHIPLESS_KINDS = frozenset({"page", "footer", "turn", "chat", "search", "kinds"
                              "refusal"})
 
 _RECEIPTS = None
+_RELEASE = None
 
 
 def _receipts_projection():
@@ -140,6 +142,18 @@ def _receipts_projection():
     if _RECEIPTS is None:
         _RECEIPTS = receipts.load()
     return _RECEIPTS
+
+
+def _release_projection():
+    """The committed release projection, read once per process.
+
+    `release.py` wrote this file from VERSION and RELEASES/NAMES.md; its
+    `--check` is what keeps a version bump from leaving a stale footer.
+    """
+    global _RELEASE
+    if _RELEASE is None:
+        _RELEASE = release.load()
+    return _RELEASE
 
 
 def _descriptor(label, detail):
@@ -384,6 +398,19 @@ def _attach_receipt(schema_id, document, blocks, context):
     }
 
 
+def _attach_release(blocks):
+    """Put the tree's release identity in its footer, from the projection.
+
+    One pass for every schema, so no page builder has to remember the promise
+    in AGENTS.md §Releases. The renderer draws the sentence it is given; the
+    projection owns the words.
+    """
+    footer = next((block for block in blocks if block.get("kind") == "footer"), None)
+    if footer is None:
+        return
+    footer["release"] = {"line": release.footer_line(_release_projection())}
+
+
 def _annotate(schema_id, document, blocks):
     context = _source_context(schema_id, document)
     if schema_id != "item-tooltip":
@@ -394,6 +421,7 @@ def _annotate(schema_id, document, blocks):
             if provenance is not None:
                 block["provenance"] = provenance
     _attach_receipt(schema_id, document, blocks, context)
+    _attach_release(blocks)
     return blocks
 
 

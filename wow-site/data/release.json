@@ -1,0 +1,15 @@
+{
+  "schema": "notthott-release/1",
+  "current": {
+    "version": "v0.9.1",
+    "name": "Chronormu"
+  },
+  "next": {
+    "version": "v0.10.0",
+    "name": "Norgannon"
+  },
+  "sources": {
+    "VERSION": "179a5390966e85c2071a87c1b31de13df67460665196f6529f8c4986842f81e5",
+    "RELEASES/NAMES.md": "3475129abda2da80d67e018390369663ede64e185f6a337a86a36de5d8f4e77f"
+  }
+}

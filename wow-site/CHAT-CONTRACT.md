@@ -129,7 +129,7 @@ renderer-neutral fields; `render/html.py` maps every kind to HTML.
 | `item-tooltip` | `compact`, `name`, `quality`, `quality_name`, `meta`, `damage`, `speed`, `dps`, `stats`, `effects`, `source`, `sell`, `wowhead` |
 | `upload-form` | `action`, `name`, `label`, `submit`, `accept` |
 | `refusal` | `code`, `text`, `detail` — renders `data-refusal="<code>"` |
-| `footer` | `lines`: each a string, or `{text, href}` for the source offer |
+| `footer` | `lines`: each a string, or `{text, href}` for the source offer; optional `release`: `{line}`, the projected release identity |
 
 An unknown schema id or block kind raises. Dumping raw JSON is not a fallback.
 
