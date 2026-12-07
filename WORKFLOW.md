@@ -102,6 +102,19 @@ returns it, and the ledger's pass_rate cannot be read as correctness. The
 review says "If the owner wants 'plain words' to mean 'understands forum
 phrasing', that is a scope statement for wow-site/CAPABILITIES.md". v1.1 is
 that scope statement — widening a promise, not fixing a bug.
+
+### Scope of the 1.X line (owner, 2026-12-07)
+
+The entire v1.X line supports WoW: Forever only. Other flavors of the game
+are pending, not promised. "Wowhead parity" in P2 means parity for the
+Forever capability matrix — `wow-site/PAGE-PARITY.md` compares against
+`wowhead.com/forever` pages, not everything Wowhead documents — and
+`docs/roadmap.md` "Not doing" already records why other versions stay out:
+every table is read from one server's pinned build. The question corpus
+agrees: cross-version expectations (Classic, SoD, retail, private servers)
+are a designed refusal whose right answer is "not in Forever"
+(`lab/chat/question-corpus/README.md`, hazard 4).
+
 ## 3. The freeze mechanism (R12, R13)
 
 A1 is executed as: from a clean tree where `python3 testing/import_stress.py`
