@@ -371,13 +371,23 @@ def check_bindings() -> int:
         f1 = root / "douglas-falcon" / "douglas-auctions.json"
         f1.parent.mkdir(parents=True, exist_ok=True)
         _synthetic_capture(f1, 4601, 114)
-        base = json.dumps(document([f1], None), sort_keys=True)
-        sent = json.dumps(document([f1], 4601), sort_keys=True)
+        # Compare the row payloads, not the whole document: the header echoes
+        # item_filter, so a whole-document comparison moves even when a frozen
+        # filter never reached the rows (the SkillCache hard-coded-request
+        # failure). The sentinel must be an id no fixture row carries, or both
+        # calls keep the same single row and the check proves nothing.
+        def rows(files, item_filter):
+            doc = document(files, item_filter)
+            return json.dumps({"price_rows": doc["price_rows"],
+                               "outcome_rows": doc["outcome_rows"]}, sort_keys=True)
+
+        base = rows([f1], None)
+        sent = rows([f1], 99999999)
         assert base != sent, "item_filter (request) is bound to a constant"
         f2 = root / "elan-sleazebagano" / "elan-auctions.json"
         f2.parent.mkdir(parents=True, exist_ok=True)
         _synthetic_capture(f2, 7067, 3299)
-        more = json.dumps(document([f1, f2], None), sort_keys=True)
+        more = rows([f1, f2], None)
         assert base != more, "input_files (source) is bound to a constant"
     print("check-bindings: PASS 2 varying read(s) reach the answer")
     return 0
