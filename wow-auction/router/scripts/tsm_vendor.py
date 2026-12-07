@@ -121,12 +121,36 @@ def block(text, key):
 
 
 def parse_vendor_items(text):
-    """{item id: copper} from a SavedVariables text; non-positive prices dropped."""
+    """{item id: copper} from a SavedVariables text; non-positive prices dropped.
+
+    Only rows at the vendorItems table's own depth count: a row inside any
+    nested table, at any depth, is skipped (a nested ``["i:1"] = 7`` is not
+    a vendor price, however plausible its shape). Scanning resumes at the
+    top level once the nested table closes, so later top-level rows count.
+    """
+    body = block(text, VENDOR_KEY)
     out = {}
-    for match in _ITEM.finditer(block(text, VENDOR_KEY)):
-        price = int(float(match.group(2)))
-        if price > 0:
-            out[int(match.group(1))] = price
+    depth = 0
+    index = 0
+    while index < len(body):
+        char = body[index]
+        if char == '{':
+            depth += 1
+            index += 1
+            continue
+        if char == '}':
+            depth = max(0, depth - 1)
+            index += 1
+            continue
+        if depth == 0:
+            match = _ITEM.match(body, index)
+            if match:
+                price = int(float(match.group(2)))
+                if price > 0:
+                    out[int(match.group(1))] = price
+                index = match.end()
+                continue
+        index += 1
     return out
 
 
@@ -176,11 +200,19 @@ def self_test():
     lua = ('TradeSkillMasterDB = {\n'
            f'["{VENDOR_KEY}"] = {{\n'
            '["i:851"] = 2023,\n["i:2678"] = 2,\n["i:999"] = 0,\n["i:998"] = -5,\n'
-           '["nested"] = {["i:1"] = 7},\n},\n'
+           '["nested"] = {["i:1"] = 7, ["deeper"] = {["i:9999"] = 424242}},\n'
+           '["i:4601"] = 10000,\n'
+           '},\n'
            '["other"] = {["i:851"] = 1},\n}\n')
     prices = parse_vendor_items(lua)
     check('vendorItems parse to copper keyed by item id',
           prices.get(851) == 2023 and prices.get(2678) == 2, str(prices))
+    check('nested i:1 row is absent (not a top-level vendorItems row)',
+          1 not in prices, str(prices))
+    check('deeper nested i:9999 row is absent (nested at any depth)',
+          9999 not in prices, str(prices))
+    check('top-level row after a nested table is still parsed (i:4601)',
+          prices.get(4601) == 10000, str(prices))
     check('non-positive prices are dropped', 999 not in prices and 998 not in prices,
           str(prices))
     check('absent vendorItems parses empty', parse_vendor_items('x = {}') == {})
@@ -270,12 +302,17 @@ def replay(expectation_path):
     if got != want:
         print(f'replay: items differ:\n got {got}\nwant {want}', file=sys.stderr)
         return 1
+    absent = [int(item) for item in exp.get('expected_absent_items') or []]
+    leaked = [item for item in absent if item in got]
+    if leaked:
+        print(f'replay: expected-absent item(s) leaked: {leaked}', file=sys.stderr)
+        return 1
     counts = exp.get('expected_counts') or {}
     if counts.get('positive_prices') != len(got):
         print(f"replay: counts differ: {len(got)} != "
               f"{counts.get('positive_prices')}", file=sys.stderr)
         return 1
-    n = len(want) + 1
+    n = len(want) + 1 + len(absent)
     print(f'replay: PASS {n} hand-checked case(s) over {len(got)} price(s)')
     return 0
 
