@@ -260,3 +260,9 @@ A snapshot is tagged `v<version>` on `main` and documented in
 `RELEASES/<version>.md`, which pins the verification runs and says what is
 deliberately not in version control. `CHANGELOG.md` follows Keep a Changelog.
 Bump and tag only from a clean tree where every gate above passes.
+
+Release versioning and names follow the convention in `AGENTS.md` §Releases:
+SemVer `X.Y.Z` since 2026-12-06, an ordered target blueprint without dates, and
+a one-word verified Warcraft proper noun as the human title, recorded in
+`RELEASES/NAMES.md`. The convention is non-blocking; `v0.10.0 — Norgannon` is the
+pinned name for the inventory work.

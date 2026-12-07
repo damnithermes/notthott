@@ -100,6 +100,23 @@ run merges.
 
 `VERSION` holds the toolchain version; the toolchain version is independent of the addon TOC version. A snapshot is tagged `v<version>` at the root and `toolchain-<version>` in each sub-project, with `RELEASES/<version>.md` pinning the sub-project commits, the verification runs, and what is deliberately left out of version control (game client, vendored clones, recipe caches). `CHANGELOG.md` follows Keep a Changelog. Bump and re-tag only from a clean tree where `python3 testing/import_stress.py` exits 0.
 
+### Version numbers (since 2026-12-06)
+
+Releases use SemVer `X.Y.Z` from 2026-12-06: patch for a compatible fix, minor for a compatible capability, major for a breaking contract or a deliberate stability commitment. `v0.9.1` is the last tag under the older numbering. The `v<version>` tag stays canonical, `RELEASES/<version>.md` stays the release record, and a version number is not a calendar promise.
+
+Version targets are an ordered blueprint, with no dates attached:
+
+- `v0.10.0` — an honest, testable beta. Reconcile the full visitor-feature and generated-model inventory (NPC, item, weapon, map) with the capability matrix, roadmap, issues and cards, recording what exists, what is missing and why. Probe every capability marked shipped. Publish a persistent candidate preview naming its deployed commit, kept separate from production until the owner approves it. Cut the tag from clean `main` after the release checks pass. This release makes the backlog legible and the beta testable; it does not promise to build every item in the inventory.
+- `v0.11.0` — maps and discovery: one visually verified map feature at a time, split further where the data or QA differs.
+- `v0.12.0` — character planning: one end-to-end slice, shipped only as far as it can be verified from input through page.
+- `v1.0.0` — a stability promise, after supported behavior and compatibility are documented, two consecutive release candidates pass without release-blocking regressions, and the owner signs off.
+
+### Release names
+
+Each release also carries a one-word human title: a verified in-universe Warcraft proper noun — a person, place, artifact or organization — chosen for a clear connection to that release. SemVer stays the precise version; the lore name is the memorable handle. Sources and one-line rationales live in `RELEASES/NAMES.md`. Names come from verified sources, and no sequence is forced to make a theme work.
+
+This is a convention, not a rule, and it is non-blocking: the owner is invited into naming major releases and milestones when available; otherwise a lore-accurate name is chosen and work continues. A name can be changed later. The five existing releases were named retroactively on 2026-12-06; `v0.10.0 — Norgannon` is pinned for the inventory work. Norgannon is a Titan associated with knowledge, secrets and history, and the Discs of Norgannon are the records that release exists to surface (https://warcraft.wiki.gg/wiki/Norgannon).
+
 ## Skills
 
 Load the skills found within the wow-assistant folder here.
