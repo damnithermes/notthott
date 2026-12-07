@@ -1,0 +1,86 @@
+{
+  "source": "Hand-checked 2026-12-07 row by row, not dumped from wow_read_build.py output: CMaNGOS extract wow-sync/databases/polestar/data/sources/cmangos-item-durability-1.12.1/item_template_durability.csv read directly for entries 868 (class 2, subclass 4, ItemLevel 43, MaxDurability 105), 19019 (2, 7, 80, 125), 19972 (4, 1, 40, 45), 12414 (4, 4, 60, 85) and 12185 (4, 1, 60, 45), with 258882 absent; client item tables testing/fixtures/client-build/read/1.60.1.71139/Item.csv (868 class 2/subclass 4, 19019 2/7, 19972 4/1, 258882 2/8) and ItemSparse.csv (19019 ItemLevel 80/OverallQualityID 5, 19972 40/2, 258882 5/1; no 868 or 12414 row survives in this export's ItemSparse.csv — encrypted chunks skipped per its source.json — so KB wow_forever.db items rows supply their level/quality/subclass name: 868 ilvl 43 q4, 12414 ilvl 60 q2 subclass Plate, 12185 ilvl 60 q3 subclass Cosmetic, i.e. client armor subclass 5 against the extract's subclass 1); DurabilityCosts/DurabilityQuality inputs hand-copied from client build 1.60.1.71139 tables (WeaponSubClassCost_4@43=25, WeaponSubClassCost_7@80=99, ArmorSubClassCost_1@40=16, ArmorSubClassCost_4@60=55, ArmorSubClassCost_5@60=0, DurabilityQuality[10]=2.5, [12]=3.0, [6]=1.0) and each copper figure recomputed by hand as floor(cost x max_durability x quality_multiplier).",
+  "formula": "floor(cost * max_durability * quality_multiplier), with max_durability taken from the sha-verified CMaNGOS extract at replay time",
+  "cases": [
+    {
+      "item_id": 868,
+      "name": "Ardent Custodian",
+      "extract_class": 2,
+      "extract_subclass": 4,
+      "extract_item_level": 43,
+      "item_level": 43,
+      "quality": 4,
+      "cost_field": "WeaponSubClassCost_4",
+      "cost": 25,
+      "quality_multiplier": 2.5,
+      "expected_max_durability": 105,
+      "expected_copper": 6562
+    },
+    {
+      "item_id": 19019,
+      "name": "Thunderfury, Blessed Blade of the Windseeker",
+      "extract_class": 2,
+      "extract_subclass": 7,
+      "extract_item_level": 80,
+      "item_level": 80,
+      "quality": 5,
+      "cost_field": "WeaponSubClassCost_7",
+      "cost": 99,
+      "quality_multiplier": 3.0,
+      "expected_max_durability": 125,
+      "expected_copper": 37125
+    },
+    {
+      "item_id": 19972,
+      "name": "Lucky Fishing Hat",
+      "extract_class": 4,
+      "extract_subclass": 1,
+      "extract_item_level": 40,
+      "item_level": 40,
+      "quality": 2,
+      "cost_field": "ArmorSubClassCost_1",
+      "cost": 16,
+      "quality_multiplier": 1.0,
+      "expected_max_durability": 45,
+      "expected_copper": 720
+    },
+    {
+      "item_id": 12414,
+      "name": "Thorium Leggings",
+      "extract_class": 4,
+      "extract_subclass": 4,
+      "extract_item_level": 60,
+      "item_level": 60,
+      "quality": 2,
+      "cost_field": "ArmorSubClassCost_4",
+      "cost": 55,
+      "quality_multiplier": 1.0,
+      "expected_max_durability": 85,
+      "expected_copper": 4675
+    },
+    {
+      "item_id": 258882,
+      "name": "Worn Greatsword",
+      "client_class": 2,
+      "client_subclass": 8,
+      "item_level": 5,
+      "quality": 1,
+      "expected_max_durability": null,
+      "refused": "missing field max_durability (no CMaNGOS durability extract row); repair cost cannot be computed"
+    },
+    {
+      "item_id": 12185,
+      "name": "Bloodsail Admiral's Hat",
+      "extract_class": 4,
+      "extract_subclass": 1,
+      "extract_item_level": 60,
+      "client_subclass": 5,
+      "item_level": 60,
+      "quality": 3,
+      "cost_field": "ArmorSubClassCost_5",
+      "cost": 0,
+      "expected_max_durability": 45,
+      "refused": "sources disagree on subclass (client 5 vs extract 1) and ArmorSubClassCost_5 at item level 60 is 0; no repair-cost number is proven"
+    }
+  ]
+}
