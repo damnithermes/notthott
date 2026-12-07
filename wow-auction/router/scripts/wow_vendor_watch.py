@@ -15,14 +15,16 @@ Usage:
 log, no alert state. It is the mode the site dispatches, because a request must
 leave the host unchanged. `--vendor-json` (or `$WOW_AUCTION_VENDOR_JSON`) names
 vendor prices as `{"schema": ..., "source": ..., "observed_at": ...,
-"items": {"<item id>": <copper>}}`; without it the TSM SavedVariables are read.
-An undated price file refuses `vendor_undated`: a price with no age is not a
-price. Refusals are `{"ok": false, "refused": ...}` with exit 3.
+"items": {"<item id>": <copper>}}`; without it the TSM SavedVariables are read
+by the in-repo `tsm_vendor.py` reader — the site JSON path needs no HUD skill
+scripts. An undated price file refuses `vendor_undated`: a price with no age is
+not a price. Refusals are `{"ok": false, "refused": ...}` with exit 3. The
+brief mode's executive formatting still comes from the HUD skill scripts,
+lazy-imported there only.
 """
 import argparse
 import json
 import os
-import re
 import sqlite3
 import statistics
 import sys
@@ -32,19 +34,29 @@ from pathlib import Path
 import ah_contract
 import ah_money
 import ah_settings
-
-for extra in (str(ah_settings.tools_dir()), str(Path.home() / ".hermes/scripts")):
-    if extra not in sys.path:
-        sys.path.insert(0, extra)
+import tsm_vendor
 
 
-DEPS_ERROR = None
-try:
-    import tsm_query  # noqa: E402
-    from brief_format import clip, render_brief  # noqa: E402
-    from wow_craft_watch import atomic_write, read_json, select_alerts  # noqa: E402
-except ImportError as exc:  # the HUD skill scripts moved; refuse by name, never a traceback
-    DEPS_ERROR = str(exc)
+def _brief_helpers():
+    """(clip, render_brief, atomic_write, read_json, select_alerts) for brief mode.
+
+    Lazy by design: the site's `--json` path must answer from a clean clone
+    with no HUD skill scripts on its path, so the executive-brief helpers are
+    imported only when a brief is actually rendered. A missing helper refuses
+    `missing_dependency` by name, never a traceback.
+    """
+    for extra in (str(ah_settings.tools_dir()), str(Path.home() / ".hermes/scripts")):
+        if extra not in sys.path:
+            sys.path.insert(0, extra)
+    try:
+        from brief_format import clip, render_brief  # noqa: E402
+        from wow_craft_watch import atomic_write, read_json, select_alerts  # noqa: E402
+    except ImportError as exc:
+        raise ah_settings.Refusal(
+            'missing_dependency',
+            f'vendor brief needs the HUD skill scripts (brief_format, '
+            f'wow_craft_watch): {exc}')
+    return clip, render_brief, atomic_write, read_json, select_alerts
 
 STATE = Path(os.environ.get("WOW_AUCTION_STATE") or Path.home() / ".hermes/scripts/state")
 REPORT = STATE / 'wow-vendor-watch.json'
@@ -123,18 +135,8 @@ def vendor_prices(path=None, now=None):
                 out[int(key)] = price
         return (out, age_text(stamp, now), str(doc.get('source') or 'a vendor price file'),
                 str(observed))
-    text = tsm_query.read_text(tsm_query.TSM_LUA)
-    body = tsm_query.block(text, 'g@ @internalData@vendorItems')
-    out = {}
-    for match in re.finditer(r'\["i:(\d+)"\] = (-?[0-9.]+)', body):
-        price = int(float(match.group(2)))
-        if price > 0:
-            out[int(match.group(1))] = price
-    if not out:
-        raise ah_settings.Refusal(
-            'tsm_empty', 'no TSM vendorItems prices in SavedVariables')
-    stamp = datetime.fromtimestamp(tsm_query.TSM_LUA.stat().st_mtime, timezone.utc)
-    return (out, age_text(stamp, now), 'TSM SavedVariables',
+    prices, stamp = tsm_vendor.read_vendor_prices()
+    return (prices, age_text(stamp, now), 'TSM SavedVariables',
             stamp.isoformat(timespec='seconds'))
 
 
@@ -245,15 +247,11 @@ def main():
 
     if args.json:
         # A page request must leave the host unchanged: this mode reads the
-        # cache, the KB and a dated vendor file, and writes no report, log or
-        # alert state. It never renders the brief, so the HUD skill scripts are
-        # only needed when the vendor prices come from TSM.
+        # cache, the KB and vendor prices (a dated file, or TSM SavedVariables
+        # via the in-repo tsm_vendor reader), and writes no report, log or
+        # alert state. It never renders the brief, so no HUD skill script is
+        # imported on this path.
         try:
-            if vendor_file is None and DEPS_ERROR:
-                raise ah_settings.Refusal(
-                    'missing_dependency',
-                    f'vendor watch needs the HUD skill scripts or a dated vendor '
-                    f'price file: {DEPS_ERROR}')
             snap = ah_contract.read(cfg, now=args.now,
                                     max_age_minutes=MAX_CACHE_AGE_MIN,
                                     with_offers=True)
@@ -270,10 +268,11 @@ def main():
         print(json.dumps(document, indent=2, sort_keys=True, default=str))
         return 0
 
-    if DEPS_ERROR:
-        print(json.dumps({'ok': False, 'refused': 'missing_dependency',
-                          'detail': f'vendor watch needs the HUD skill scripts: {DEPS_ERROR}'},
-                         indent=2))
+    try:
+        clip, render_brief, atomic_write, read_json, select_alerts = _brief_helpers()
+    except ah_settings.Refusal as exc:
+        print(json.dumps({'ok': False, 'refused': exc.code,
+                          'detail': exc.detail}, indent=2))
         return 3
 
     try:
