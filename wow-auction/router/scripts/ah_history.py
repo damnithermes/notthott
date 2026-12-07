@@ -6,9 +6,11 @@ and each row carries `seen[] = {at, minBuyout}` — a real price series inside o
 capture — plus `listings` (per-item listing count) and `id`. `owned[]` carries the
 player's own auctions with `sold`, `buyout` and `timeLeftSeconds`. No Blizzard API
 returns a price over time or your own sale outcome; TSM is vendor prices and the
-KB is a static `items.buy_price_copper`. This reader answers both from the
-captured windows the importer writes as `<given>-auctions.json` into
-`wow-character/<slug>/`.
+KB is a static `items.buy_price_copper`. This reader answers both from one
+committed, hand-extracted capture window at
+`wow-character/<slug>/<given>-auctions.json`. No importer writes that file yet:
+automatic ingest of the section for every dump is a separate increment, and the
+changelog fragment for this capability says so.
 
 The site ships this capability CLI-first (route is an em dash in
 `wow-site/CAPABILITIES.md`): there is no visitor surface yet, so
@@ -30,7 +32,9 @@ Run:
   python3 wow-auction/router/scripts/ah_history.py --deopt
 
 Exit 0 rows, 1 none (data present, no matching rows), 2 usage / named gap /
-failed gate. A gate that passes exits 0 even when the normal output is findings.
+failed gate. An empty capture (no `prices` and no `owned`) is a named gap, not
+"no rows exist"; a filtered miss with `--item` still exits 1. A gate that passes
+exits 0 even when the normal output is findings.
 """
 from __future__ import annotations
 
@@ -443,6 +447,10 @@ def main() -> int:
                   "(named gap: no auctions capture)", file=sys.stderr)
             return 2
         doc = step(ctx, "document", document, files, args.item)
+        if not doc["price_rows"] and not doc["outcome_rows"] and args.item is None:
+            print("ah_history: empty auctions capture "
+                  "(named gap: no prices or owned in the section)", file=sys.stderr)
+            return 2
     except Exception as exc:  # noqa: BLE001
         print("ah_history: deopt " + json.dumps(ctx.get("failed", {}), sort_keys=True)
               + f" — {type(exc).__name__}: {exc}", file=sys.stderr)
