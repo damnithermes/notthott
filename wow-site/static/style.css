@@ -23,8 +23,8 @@ main.page {
   align-items: start;
   margin: 0 -16px;
   padding: 40px 28px 56px;
-  background: #fff;
-  color: #1f1c18;
+  background: var(--nt-fill);
+  color: var(--nt-about-ink);
   font-family: Georgia, "Times New Roman", serif;
 }
 
@@ -52,8 +52,8 @@ main.page {
   display: block;
   width: 100%;
   height: auto;
-  -webkit-mask-image: linear-gradient(to bottom, #000 42%, rgba(0, 0, 0, 0.55) 60%, rgba(0, 0, 0, 0.2) 72%, transparent 82%);
-  mask-image: linear-gradient(to bottom, #000 42%, rgba(0, 0, 0, 0.55) 60%, rgba(0, 0, 0, 0.2) 72%, transparent 82%);
+  -webkit-mask-image: var(--nt-about-mask);
+  mask-image: var(--nt-about-mask);
 }
 
 .about__plate {
@@ -62,7 +62,7 @@ main.page {
   font-size: 20px;
   line-height: 1.3;
   letter-spacing: 0.01em;
-  color: #1f1c18;
+  color: var(--nt-about-ink);
 }
 
 .about__plate span {
@@ -95,13 +95,13 @@ main.page {
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.01em;
-  color: #1f1c18;
+  color: var(--nt-about-ink);
 }
 
 .about__prose p {
   margin: 0 0 18px;
   max-width: 56ch;
-  color: #2b2721;
+  color: var(--nt-about-prose);
 }
 
 .about__sig {
@@ -109,7 +109,7 @@ main.page {
   font-family: Verdana, "Segoe UI", Arial, sans-serif;
   font-size: 13px;
   line-height: 1.5;
-  color: #6b6154;
+  color: var(--nt-about-sig);
 }
 
 @media (max-width: 900px) {
@@ -280,7 +280,7 @@ section.credits h2 {
 .timeline__node--on > .timeline__mark {
   background: var(--gold);
   border-color: var(--gold);
-  box-shadow: 0 0 0 3px rgba(138, 90, 43, 0.16);
+  box-shadow: var(--nt-timeline-mark-shadow);
 }
 
 .timeline__when {
