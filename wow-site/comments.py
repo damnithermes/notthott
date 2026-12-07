@@ -551,6 +551,12 @@ def block(page_kind, page_id, facts, floor=None):
         })
     return {
         "kind": "comments",
+        # Machine-readable non-data marker, for any extraction path that
+        # reads the block (or its rendered HTML, which carries the same
+        # marker as `data-non-data`): this block is labelled fiction, and
+        # nothing in it is an answer, a fact or a source.
+        "is_data": False,
+        "data_status": "non-data",
         "title": "The Moonbrook Archive",
         "fiction": ("Simulated players from a realm that does not exist. "
                     "Nothing below is data."),

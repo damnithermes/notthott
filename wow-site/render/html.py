@@ -405,7 +405,8 @@ def _comments(block, out):
     """
     count = block.get("count") or 0
     noun = "comment" if count == 1 else "comments"
-    out.append('<section class="comments" aria-labelledby="comments-title">')
+    out.append('<section class="comments" data-non-data="fictional-simulation" '
+               'aria-labelledby="comments-title">')
     out.append('<div class="comments__banner">')
     out.append(f'<span class="comments__name" id="comments-title">{_esc(block.get("title"))}</span>')
     out.append(f'<span class="comments__note">{_esc(block.get("fiction"))}</span>')

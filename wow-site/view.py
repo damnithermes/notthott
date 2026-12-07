@@ -1051,6 +1051,20 @@ def _item_meta(item):
     return meta
 
 
+def _item_effects_text(item):
+    """The item's effect text with a literal `X%` placeholder made explicit.
+
+    The knowledge base writes an unresolved proc chance as a literal `X%`
+    (item 11815: "Equip: X% chance on Melee hit…"). Publishing that verbatim
+    ships a placeholder in a headline effect line, so the field says the
+    chance is unknown in this build instead — never a resolved number the
+    row does not carry, and never the placeholder itself.
+    """
+    text = item.get("effects") or ""
+    text = re.sub(r"\bX% chance\b", "unknown chance", text)
+    return re.sub(r"\bX%", "unknown%", text)
+
+
 def _item_card(item, compact=False, icon=None, availability=None):
     stats = _stat_lines(item)
     if compact:
@@ -1062,7 +1076,7 @@ def _item_card(item, compact=False, icon=None, availability=None):
         dps_line += ", approximate)" if item.get("dps_approx") else ")"
     else:
         dps_line = ""
-    effects = "" if compact else (item.get("effects") or "")
+    effects = "" if compact else _item_effects_text(item)
     source = item.get("source_summary") or ""
     if compact and len(source) > 160:
         source = source[:157].rstrip() + "..."
@@ -1194,7 +1208,8 @@ def _client_conflicts(item, row):
 # The client export's column -> the noun the cell's reader sees. The sentence
 # says the build does not carry that fact; it never names the export's internal
 # key.
-_CLIENT_FIELD = {"name": "name", "quality": "quality", "item_level": "item level"}
+_CLIENT_FIELD = {"name": "name", "quality": "quality", "item_level": "item level",
+                 "damage": "damage"}
 
 
 def _client_value(row, key, render):
@@ -1270,6 +1285,13 @@ def _client_blocks(item, client):
             [_cell("Quality"), _client_value(
                 row, "quality", lambda value: quality_name(value) or str(value))],
             [_cell("Item level"), _client_value(row, "item_level", str)],
+            # The pinned client export carries no damage range (there is no
+            # ItemDamage table in build 1.60.1.71139 — see
+            # docs/data-precedence.md, `item.damage`), so the card's range is
+            # the knowledge base's alone. The row has to say that in the
+            # client's own section: printing the KB range beside client
+            # numbers for name and price would read as client-proven.
+            [_cell("Damage"), _client_value(row, "damage", str)],
         ]
         # One rule for a zero, shared with `ah_contract.vendor_block`: the
         # client storing 0 means "no vendor transaction", so the line is
@@ -1424,6 +1446,53 @@ def _kb_source_summary(item, sources):
             for entry in sources):
         return ""
     return summary
+
+
+def _zero_source_fields(item, document):
+    """The four fields a zero-source item page still owes its reader, named.
+
+    The unverified-source notice above says the index holds no row; it does
+    not say what that leaves unanswered. Acquisition, requirement, reagents
+    and drop are separate facts, so each gets its own sentence here — a value
+    where the item's own row carries one (a required level, a skill, a
+    reagent list a document supplies), and an explicit unknown where it does
+    not. Silence on any one of them reads as "none", which is a claim the
+    index never made.
+    """
+    provenance = _item_provenance(document)
+    acquisition = (
+        "Acquisition: unknown — no source row is recorded for this item in "
+        f"the knowledge base's item_sources index ({provenance}).")
+    required_level = item.get("required_level")
+    required_skill = (item.get("required_skill_name") or item.get("required_skill")
+                      or item.get("required_profession"))
+    if required_level:
+        requirement = f"Requirement: Requires Level {required_level} (this item's row)."
+    elif required_skill:
+        requirement = f"Requirement: {required_skill} (this item's row)."
+    else:
+        requirement = (
+            "Requirement: unknown — no level, skill or reputation requirement "
+            "is recorded for this item in this build.")
+    reagents = item.get("reagents") or item.get("reagent_items") or []
+    if reagents:
+        named = []
+        for reagent in reagents:
+            if isinstance(reagent, dict):
+                label = reagent.get("name") or f"item {reagent.get('item_id')}"
+                count = reagent.get("count")
+                named.append(f"{label} x{count}" if count not in (None, 1) else str(label))
+            else:
+                named.append(str(reagent))
+        requirement_reagents = "Reagents: " + ", ".join(named) + "."
+    else:
+        requirement_reagents = (
+            "Reagents: unknown — no reagent list is recorded for this item "
+            "in this build.")
+    drop = (
+        "Drop: unknown — no drop row is recorded for this item in this "
+        "build, so no dropping creature or chance can be named.")
+    return " ".join((acquisition, requirement, requirement_reagents, drop))
 
 
 def item_page(document):
@@ -1581,6 +1650,8 @@ def item_page(document):
                                 f"row for it ({_item_provenance(document)}). An "
                                 "absent row in a sampled index is a coverage "
                                 "gap, not evidence about the item.")})
+        blocks.append({"kind": "notice",
+                       "text": _zero_source_fields(item, document)})
     for label, entry in provenance.items():
         blocks.append({"kind": "notice", "text": _provenance_note(label, entry)})
     for block in _same_model_blocks(document.get("models")):
@@ -4398,7 +4469,14 @@ def _npc_classification(detail, loot):
 
 
 def _npc_facts(npc, detail, level, classification):
-    """Identity and place: only the facts a dataset actually holds."""
+    """Identity and place: only the facts a dataset actually holds.
+
+    Location is the one exception to "only when it carries one": a creature
+    with no recorded zone still owes the reader an explicit unknown for
+    where it stands — silence there reads as nowhere — and the spawn chart
+    is one link away either way, so the page names its own map surface
+    instead of leaving the visitor to guess the URL.
+    """
     rows = []
     for label, value in (
         ("Level", level),
@@ -4409,6 +4487,15 @@ def _npc_facts(npc, detail, level, classification):
     ):
         if value:
             rows.append([_cell(label), _cell(value)])
+    zone = npc.get("zone") or detail.get("zone")
+    rows.append([_cell("Location"), _cell(
+        zone if zone else "unknown — no spawn location is recorded on this page")])
+    npc_id = npc.get("id")
+    if npc_id:
+        map_cell = _cell("Spawn chart", href=f"/npc/{npc_id}/map")
+    else:
+        map_cell = _cell(absence.phrase("not_recorded"))
+    rows.append([_cell("Map"), map_cell])
     return {"kind": "section", "title": "Place and standing",
             "columns": ["Fact", "Value"], "rows": rows}
 
@@ -4467,6 +4554,42 @@ def _npc_footer(document):
     return block
 
 
+def _npc_teaches_block(npc, detail, document):
+    """What a trainer teaches, or the explicit unknown when no list is held.
+
+    A trainer is identified the only way this build's rows identify one —
+    the creature's name or title says so ("Alchemy Trainer", "Moonglade
+    Alchemy Trainer"). When a document carries a teaches list it is drawn;
+    when it does not, the field is an explicit unknown naming what the row
+    does hold (level, faction, title) rather than a section that is simply
+    missing, which would read as "teaches nothing".
+    """
+    title = detail.get("title") or ""
+    haystack = f"{npc.get('name') or ''} {title}".lower()
+    if "trainer" not in haystack:
+        return None
+    teaches = (document.get("teaches") or document.get("trainer_services")
+               or detail.get("teaches") or [])
+    if teaches:
+        rows = []
+        for entry in teaches:
+            if isinstance(entry, dict):
+                label = (entry.get("name") or entry.get("spell")
+                         or entry.get("spell_name") or "unknown")
+                rows.append([_cell(label),
+                             _cell(entry.get("level") or entry.get("rank") or ""),
+                             _cell(entry.get("cost") or "")])
+            else:
+                rows.append([_cell(str(entry)), _cell(""), _cell("")])
+        return {"kind": "section", "title": f"What this NPC teaches ({len(rows)})",
+                "columns": ["Spell", "Level", "Cost"], "rows": rows}
+    return {"kind": "notice", "text": (
+        "What this NPC teaches: unknown — this build's creature row records "
+        f"the title {title or 'trainer'} and the level and faction above, "
+        "but carries no trainer service list, so no taught spell, rank or "
+        "cost is claimed.")}
+
+
 def npc_page(document):
     """One creature: who it is, what it drops, what it sells, what it asks.
 
@@ -4501,6 +4624,9 @@ def npc_page(document):
             "The knowledge base holds no creature row for this id, so its "
             "level, classification and title are unknown. The name, zone and "
             "faction above are the read model's.")})
+    teaches_block = _npc_teaches_block(npc, detail, document)
+    if teaches_block is not None:
+        blocks.append(teaches_block)
     if loot:
         blocks.append({"kind": "section", "title": f"Drops ({len(loot)})",
                        "columns": ["Item", "Item level", "Slot", "Chance"],
@@ -4529,6 +4655,18 @@ def npc_page(document):
                        "columns": ["Item", "Item level", "Slot", "Price"],
                        "rows": _npc_item_rows(vendor, priced=True),
                        "tier": "server"})
+        blocks.append({"kind": "notice", "tier": "read-model", "text": (
+            "Vendor prices are the knowledge base's buy_price_copper for "
+            f"each item ({_item_provenance(document)}); no other price "
+            "source is drawn for these rows.")})
+        # No tier this page reads carries a repair flag (see the
+        # `trainer.list`-adjacent rows of docs/data-precedence.md: repair
+        # availability is not in the KB's creature row), so the field is an
+        # explicit unknown rather than a claim in either direction.
+        blocks.append({"kind": "notice", "tier": "read-model", "text": (
+            "Can repair: unknown — this build's NPC row records no "
+            "repair flag for this creature, so whether it can repair "
+            "is not claimed.")})
     else:
         blocks.append({"kind": "notice", "tier": "server",
                        "text": "No vendor stock is recorded for this NPC."})
@@ -4557,9 +4695,12 @@ def _set_piece_rows(pieces):
     """One row per piece, in the order the set records them.
 
     A named piece is the item page's own link and quality class. A piece the
-    KB cannot name is printed by id — `unnamed` when `items` holds the row with
-    no name (7,500 live rows do), `not in this database` when it holds none —
-    and neither is linked, because a link promises a page that would 404.
+    KB cannot name is printed by id with the name field an explicit unknown
+    — `name not recorded in this build` when `items` holds the row with no
+    name, the registry's phrase when it holds none — and neither is linked,
+    because a link promises a page that would 404. The word for an unnamed
+    row is never printed as the piece's name: a piece whose name this build
+    does not carry is unknown, and the cell says so in the name field itself.
     """
     rows = []
     for piece in pieces:
@@ -4569,7 +4710,7 @@ def _set_piece_rows(pieces):
             first = _cell(name, href=f"/item/{ident}",
                           quality=piece.get("quality"), item_id=ident)
         elif piece.get("row"):
-            first = _cell(f"item {ident} (unnamed in this database)")
+            first = _cell(f"item {ident} — name " + absence.phrase("not_recorded"))
         else:
             first = _cell(f"item {ident} — " + absence.phrase("not_recorded"))
         rows.append([first, _cell(piece.get("item_level") or ""),
@@ -4586,11 +4727,17 @@ def _set_bonus_rows(bonuses):
     """
     rows = []
     for bonus in bonuses:
+        spell_id = bonus.get("spell_id")
         name = bonus.get("spell_name") or f"spell {bonus['spell_id']}"
         if bonus.get("spell_row") is False:
             name += " (no spell row in this database)"
-        rows.append([_cell(f"{bonus['threshold']} pieces"), _cell(name),
-                     _cell(bonus.get("spell_id") or "")])
+        # The spell's own page is where its description is rendered — or
+        # withheld by name when no row resolves its template — so the set
+        # page links there instead of letting the spell's name stand in for
+        # the bonus's effect.
+        first = _cell(name, href=f"/spell/{spell_id}") if spell_id else _cell(name)
+        rows.append([_cell(f"{bonus['threshold']} pieces"), first,
+                     _cell(spell_id or "")])
     return rows
 
 
@@ -4712,6 +4859,14 @@ def set_page(document):
     else:
         blocks.append({"kind": "notice",
                        "text": "This set records no pieces."})
+    unnamed_pieces = [piece for piece in pieces if not piece.get("name")]
+    if unnamed_pieces:
+        blocks.append({"kind": "notice", "text": (
+            f"{len(unnamed_pieces)} of {len(pieces)} pieces have no name "
+            "recorded in this build; they are printed by id with the name "
+            "field unknown and are not linked. Where another set row "
+            "carries this name with named pieces, that row is the canonical "
+            "surface for the set; this page invents no names for its pieces.")})
     if bonuses:
         blocks.append({"kind": "section", "title": f"Set bonuses ({len(bonuses)})",
                        "columns": ["Pieces worn", "Spell", "Spell id"],
@@ -4997,10 +5152,16 @@ def _spell_effect_table(effects):
     columns.append("Item")
     rows = []
     for effect in effects:
+        # A base-points cell of the table's `0`/empty marker is the row
+        # saying it carries no amount, so the cell names that absence rather
+        # than printing a bare `0` beside the effect's index and type code —
+        # three codes in a row read as a description, and they are not one.
+        base_points = _spell_recorded(effect.get("base_points"))
         cells = [
             _cell(effect.get("effect_index")),
             _cell(effect.get("effect_type")),
-            _cell(effect.get("base_points") or ""),
+            _cell(base_points if base_points is not None
+                  else absence.phrase("not_recorded")),
         ]
         if has_radius:
             cells.append(_cell(_spell_recorded(effect.get("radius")) or ""))
@@ -5011,7 +5172,8 @@ def _spell_effect_table(effects):
             cells.append(_cell(item["name"], href=f"/item/{item['id']}",
                                quality=item.get("quality"), item_id=item["id"]))
         elif effect.get("item_row"):
-            cells.append(_cell(f"item {item['id']} (unnamed in this database)"))
+            cells.append(_cell(f"item {item['id']} — name "
+                               + absence.phrase("not_recorded")))
         else:
             cells.append(_cell(f"item {item['id']} — " + absence.phrase("not_recorded")))
         rows.append(cells)
@@ -5068,8 +5230,13 @@ def spell_page(document):
         text, gaps, filled = _spell_text(description, spell, effects,
                                          document.get("references") or {})
         if gaps:
-            blocks.append({"kind": "notice",
-                           "text": _spell_template_notice(gaps)})
+            # The description field exists on this page either way: rendered
+            # when every construct the template asks for is a row this page
+            # holds, and withheld by name when it is not — never a bare
+            # notice that leaves the field itself missing.
+            blocks.append({"kind": "prose", "title": "What it does",
+                           "text": "Template withheld. "
+                                   + _spell_template_notice(gaps)})
         else:
             blocks.append({"kind": "prose", "title": "What it does",
                            "text": text})

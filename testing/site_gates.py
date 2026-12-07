@@ -5639,14 +5639,15 @@ def case_set_page(ctx):
                    "Set bonuses (4)", "Savage Gladiator Helm",
                    'data-item-id="11729" class="q-rare item-link"',
                    'data-item-id="11726" class="q-epic item-link"',
-                   "item 277117 (unnamed in this database)",
+                   "item 277117 — name not recorded in this build",
                    "Resist Fear 08", "1301126"):
         if needle not in text:
             _fail("set-page", f"{needle!r} on the set page", text[:1600])
     # A piece the KB cannot name is printed, never dropped and never linked:
-    # a link promises a page the item route would 404.
+    # a link promises a page the item route would 404. The name field is an
+    # explicit unknown, never the word for an unnamed row.
     if "item 277117" not in text or 'href="/item/277117"' in text:
-        _fail("set-page", "the unnamed piece printed by id, unlinked",
+        _fail("set-page", "the piece with no recorded name printed by id, unlinked",
               text[text.find("Pieces ("):text.find("Set bonuses (")][:600])
     # The bonus rows are the recorded thresholds, in threshold order, and
     # nothing is derived: set 1 has 2, 3, 4 and 5, so a 6-piece row is invented.
@@ -5761,9 +5762,10 @@ def case_spell_page(ctx):
         if needle not in text:
             _fail("spell-page", f"{needle!r} on the spell page", text[:2000])
     # The effect rows are in effect-index order even though the fixture stores
-    # 1 before 0, and the base points are the row's own `0`, not a damage figure.
-    first = text.find("<td>0</td><td>6</td><td>0</td>")
-    second = text.find("<td>1</td><td>6</td><td>0</td>")
+    # 1 before 0, and a base-points cell the table marks 0 names the absence
+    # rather than printing a bare code row (D4).
+    first = text.find("<td>0</td><td>6</td><td>not recorded in this build</td>")
+    second = text.find("<td>1</td><td>6</td><td>not recorded in this build</td>")
     if first == -1 or second == -1 or first > second:
         _fail("spell-page", "the effects in effect-index order", str((first, second)))
     # An effect that names an item the KB holds is the item page's own link.
@@ -10612,6 +10614,31 @@ RELEASE_FOOTER_LINE = re.escape(
 MODEL_FIGURE_LINE = 'class="render"'
 MODEL_ABSENCE_LINE = ('<p class="notice">no model render was backfilled for '
                       'display 19713: the cache holds no row for it</p>')
+# t_131008be (D7): the Moonbrook section carries a machine-readable
+# non-data marker; both spellings of the one line are declared so the
+# blessing reads the change as the marker and nothing else.
+COMMENTS_SECTION_LINE = (
+    r'<section class="comments"( data-non-data="fictional-simulation")?'
+    r' aria-labelledby="comments-title">')
+# t_131008be (D3/D4): the set page's one piece with no recorded name, its
+# explicit-unknown notice, and the bonus rows gaining their spell links.
+SET_PIECE_UNNAMED_LINE = (
+    r'<tr><td>item 277117( \(unnamed in this database\)'
+    r'| — name not recorded in this build)</td><td></td><td>Shoulder</td></tr>')
+SET_UNNAMED_NOTICE_LINE = (
+    '<p class="notice">1 of 6 pieces have no name recorded in this build; '
+    'they are printed by id with the name field unknown and are not linked. '
+    'Where another set row carries this name with named pieces, that row is '
+    'the canonical surface for the set; this page invents no names for its '
+    'pieces.</p>')
+SET_BONUS_LINK_LINE = (
+    r'<tr><td>\d+ pieces</td><td>(<a href="/spell/\d+" class="item-link">)?'
+    r'[^<]*(</a>)?</td><td>\d+</td></tr>')
+# t_131008be (D4): a base-points cell the table marks 0 names the absence
+# instead of printing a bare code row.
+SPELL_BASE_POINTS_LINE = (
+    r'<tr><td>[01]</td><td>6</td><td>(0|not recorded in this build)</td>'
+    r'<td></td></tr>')
 
 
 class Golden(NamedTuple):
@@ -10710,7 +10737,8 @@ GOLDEN_CASES = {spec.case: spec for spec in (
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    MODEL_ABSENCE_LINE, MODEL_FIGURE_LINE, RECEIPT_MAP_GATE_LINE,
-                   RECEIPT_PLAIN_LINE) + COMMENT_TEXT_ITEM_ALLOWS,
+                   RECEIPT_PLAIN_LINE, COMMENTS_SECTION_LINE)
+           + COMMENT_TEXT_ITEM_ALLOWS,
            why="the manners layer loads last after tooltip.css; #187 adds the "
                "suggest script to the shell's search form; #191 names the "
                "model render the fixture has no row for; the figure line "
@@ -10718,12 +10746,20 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                "reverted #102's spell-template fix and the spell wins"),
     Golden("set-golden", SET_GOLDEN, _golden_set,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
-                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
-           why="#187 adds the suggest script to the shell's search form"),
+                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
+                   COMMENTS_SECTION_LINE, SET_PIECE_UNNAMED_LINE,
+                   SET_UNNAMED_NOTICE_LINE, SET_BONUS_LINK_LINE),
+           why="#187 adds the suggest script to the shell's search form; "
+               "t_131008be names the piece with no recorded name as an "
+               "explicit unknown, links bonus spells to their pages (D3/D4) "
+               "and marks the Moonbrook block non-data (D7)"),
     Golden("spell-golden", SPELL_GOLDEN, _golden_spell,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
-                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
-           why="#187 adds the suggest script to the shell's search form"),
+                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
+                   COMMENTS_SECTION_LINE, SPELL_BASE_POINTS_LINE),
+           why="#187 adds the suggest script to the shell's search form; "
+               "t_131008be names a base-points absence instead of a bare 0 "
+               "(D4) and marks the Moonbrook block non-data (D7)"),
     Golden("plan-golden", PLAN_GOLDEN, _golden_plan,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,),
            why="#187 adds the suggest script to the shell's search form"),
