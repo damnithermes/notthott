@@ -95,10 +95,10 @@ RULE_DOCS = DOCS + (".hermes.md", "wow-site/AGENTS.md", "RUNNING.md",
                         # reads it and the corpus it maps; a rename has to be
                         # caught here, not by the next reader.
                         "docs/data-coverage.md",
-                        # The triage runbook names its runner and the fixture
-                        # cases the replay pins; a rename of either has to turn
-                        # path-missing here instead of rotting a rule nobody
-                        # re-reads.
+                        # The triage runbook names its runner and the replay's
+                        # fixture cases; a rename of either has to fail here
+                        # before the runbook points at paths that no longer
+                        # exist.
                         "docs/qa/TRIAGE.md")
 CONTRACT = "wow-auction/AH-CONTRACT.md"
 SETTINGS = "wow-auction/router/settings/defaults.json"
