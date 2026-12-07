@@ -127,6 +127,8 @@ BINDINGS = {
 # A capability script answers a question over data. Gates, fixtures, stress
 # harnesses and process tools do not, and are excluded by name; the exclusion is
 # a list rather than a mood so a new gate cannot quietly become a capability.
+# The highway toll scripts are named for the same reason: they run and compare
+# gate lanes, declare no BINDINGS, and answer no player question (t_0625a339).
 CAPABILITY_EXCLUDE = re.compile(
     r"(?i)(^|/)(tests?|fixtures|__pycache__|vendor)/"
     r"|(^|/)test_[^/]*\.py$|_test\.py$|_gate\.py$|_eval\.py$|_stress\.py$|"
@@ -138,7 +140,7 @@ CAPABILITY_EXCLUDE = re.compile(
     r"capability_gate|question_gate|learning_gate|portability|refusal_census|"
     r"search_eval|import_stress|auction_stress|auction_plan_fixture|data_census|"
     r"census|issue_links|addon_release|autonomy_check|autonomy_permit|"
-    r"autonomy_runner|live_read)\.py$")
+    r"autonomy_runner|live_read|ci_steps|gates|gates_parity|highway)\.py$")
 CAPABILITY_PATH = re.compile(r"(?i)^(?:testing/[^/]+\.py|wow-[a-z]+/router/scripts/.+\.py)$")
 
 SKILL_DET = re.compile(r"^\s*skill-use:\s*deterministic-answers\s*$", re.I)
@@ -1184,6 +1186,28 @@ def self_test(quiet: bool = False) -> int:
               json.dumps(codes(document["findings"])))
         check("a blocked card spends no adjudication",
               document["adjudication"].get("calls", 0) == 0 and not fake.requests)
+
+        # t_0625a339: the highway toll scripts are excluded by name, but the
+        # exclusion must not swallow a real answer surface. A changed
+        # wow-*/router/scripts script beside them is still demanded its
+        # deterministic proof; the toll scripts beside it are not.
+        toll = ["testing/ci_steps.py", "testing/gates.py",
+                "testing/gates_parity.py", "testing/highway.py"]
+        check("the highway toll scripts are not capability paths",
+              capability_paths(toll) == [],
+              json.dumps(capability_paths(toll)))
+        canary = "wow-auction/router/scripts/repair_cost.py"
+        doc = _assess_fixture(neither, toll + [canary], tree["root"],
+                              FakeAdjudicator())
+        missing = [row for row in doc["findings"]
+                   if row["code"] == "missing-deterministic-proof"]
+        check("a real wow-*/router/scripts capability is still demanded its proof",
+              doc["capability_paths"] == [canary] and bool(missing)
+              and missing[0].get("path") == canary,
+              json.dumps(doc["findings"]))
+        check("the toll scripts beside the canary demand no proof",
+              all(row.get("path") not in toll for row in missing),
+              json.dumps(missing))
 
         def mutant(name, expect, **options):
             folder = Path(tempfile.mkdtemp(prefix=f"watchdog-{name}-"))
