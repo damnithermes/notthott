@@ -85,9 +85,9 @@
     },
     {
       "capability": "a drop heatmap — where things drop, by zone, drawn on our own map",
-      "card": "t_9672a1db",
-      "route": null,
-      "state": "considering",
+      "card": null,
+      "route": "—",
+      "state": "shipped",
       "theme": "know-where-you-are"
     },
     {
