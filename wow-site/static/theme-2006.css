@@ -5,8 +5,10 @@
    build step, no JavaScript. The palette is the custom properties below, so a
    colour is changed once.
 
-   Deliberately absent: card shadows, rounded corners, gradients, icon fonts,
-   and any prefers-color-scheme block. The site does not have a dark mode.
+   Deliberately absent: card shadows, gradients, icon fonts, and any
+   prefers-color-scheme block of its own — the sheet carries no scheme, and the
+   manners layer loaded after it maps this palette for the visitor's setting.
+   This sheet also sets no radius; the scale is the layer's (§6).
    The item tooltip's inside is owned by tooltip.css and is not touched here:
    it imitates the game's own card on purpose. */
 

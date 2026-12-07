@@ -918,16 +918,18 @@ It does exactly five things:
 
 | the layer adds | mechanism | why it cannot live in the era sheets |
 |---|---|---|
-| radius and a hairline | `--nt-radius` 4px feeding `--bs-border-radius-sm` 3px, `--bs-border-radius` and `--bs-border-radius-lg` 6px; `--bs-border-width` 1px; `--bs-border-color-translucent` a `color-mix` of `--nt-rule` | the era sheet cannot round a Bootstrap component without out-specifying it; the variables are 5.3.3's own |
-| a focus ring in both schemes | `--nt-focus` remapped inside `prefers-color-scheme: dark`, plus `outline` on `:focus-visible` for the components whose ring 5.3.3 hardcodes as a `box-shadow` | `outline` and the focus `box-shadow` are properties, not variables; the dark value has no home in a sheet that has no dark block |
-| native dark mode | `color-scheme: light dark` and one `@media (prefers-color-scheme: dark)` map of the `--nt-` palette | the era sheets deliberately carry no scheme block (§3.3, `theme-2006.css`'s header), and a toggle would be script the site does not have |
+| radius and a hairline | `--nt-radius` 4px feeding `--bs-border-radius-sm` 3px, `--bs-border-radius` and `--bs-border-radius-lg` 6px, the xl/xxl steps at 6px; `--bs-border-width` 1px; `--bs-border-color-translucent` the era's `--nt-hair` in both schemes | the era sheet cannot round a Bootstrap component without out-specifying it; the variables are 5.3.3's own |
+| a focus ring in both schemes | `--nt-focus` remapped inside `prefers-color-scheme: dark`, plus `outline` on `:focus-visible` for the components whose ring 5.3.3 hardcodes as a `box-shadow`, and the higher-specificity compound states (`.btn.active:focus-visible` and friends) so the ring is not out-specified | `outline` and the focus `box-shadow` are properties, not variables; the dark value has no home in a sheet that has no dark block |
+| native dark mode | `color-scheme: light dark` and one `@media (prefers-color-scheme: dark)` map that carries the `--nt-` palette **and the skin's own names** — `--paper`, `--ink`, `--muted`, `--link*`, `--rule`, `--hair`, `--cell`, `--band`, `--panel`, the tier colours — so the page goes dark and not just the `--nt` surfaces | the era sheets deliberately carry no scheme block of their own (their header says so), and a toggle would be script the site does not have |
 | a 44px target floor | `--nt-hit` on nav links, `button`, `.btn`, `[role="button"]`, `.btn-close` | density is the era look; a target floor is a different axis and must not change type or padding to buy it |
 | tabular numerals, and silence under reduced motion | `font-variant-numeric: tabular-nums` on table cells; `transition: none; animation: none` in `prefers-reduced-motion: reduce` | neither property is a Bootstrap variable, and both are absent from the era sheets by omission rather than by decision |
 
 Three rules hold the layer honest, and each is checkable. It carries **no
 important flag** — it wins by being last and by variable value, so a rule that
 lost is visible instead of buried. It **changes no light-mode colour**: every
-value either reproduces the shipped look or lives inside the dark block. And it
+value either reproduces the shipped look or lives inside the dark block (the
+one variable that differs from the pre-seam sheets, `--bs-border-color-translucent`,
+now carries the era's own hair in both schemes). And it
 **migrates nothing**: `style.css` and `theme-2006.css` keep every surface they
 own today. Most of their literal colour declarations now read `--nt-*`
 tokens — 18 in `theme-2006.css` and the timeline shadow in `style.css` — so
@@ -941,6 +943,12 @@ buttons are deleted. `lab/design/literals.py` counts `style.css` 8,
 not move: `testing/site_gates.py`'s `quality-colours` and `about-page` cases
 resolve those tokens, and a 31-declaration Chromium computed-style probe
 compares every changed declaration against the shipped sheets.
+
+One record-keeping note: where this document quotes `--nt-radius` as `0` —
+the token table in §3.4, the undo inventory, the per-component cards'
+`Tokens:` lines — that is the sheet's value before the layer. The layer turns
+the knob to the 3/4/6 scale; the sheet itself still sets `0`, and the two are
+one setting at different stages.
 
 The evidence is a comparison, not a preference. `lab/design/README.md` carries
 three directions of the same item page and the same `/pulse` page —

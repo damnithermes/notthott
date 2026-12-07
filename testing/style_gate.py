@@ -109,7 +109,7 @@ VISITED = re.compile(r":visited\b")
 
 CASES = ("colour-literals", "visited-optout", "visited-scope", "seam-layer")
 CANARY_LABELS = ("clean-tree", "leak-canary", "optin-canary", "literal-canary",
-                 "base-canary", "seam-canary", "gap-canary")
+                 "base-canary", "seam-canary", "seam-alias-canary", "gap-canary")
 
 
 class Gap(Exception):
@@ -527,6 +527,38 @@ SEAM = "tokens-modern.css"
 SEAM_LINK = "wow-site/render/html.py"
 
 
+def _root_vars(css):
+    """{name: value} for every custom property declared in a :root block."""
+    out = {}
+    for block in re.findall(r":root\s*\{([^}]*)\}", css, re.S):
+        for m in re.finditer(r"(--[\w-]+)\s*:\s*([^;]+);", block):
+            out[m.group(1)] = m.group(2).strip()
+    return out
+
+
+def _used_vars(css):
+    return set(re.findall(r"var\((--[\w-]+)", css))
+
+
+def _is_color(value):
+    return bool(re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|color-mix\(", value))
+
+
+def _media_block(text, media):
+    """The body of the first @media (media) block, braces balanced."""
+    m = re.search(r"@media\s*\(\s*" + re.escape(media) + r"\s*\)\s*\{", text)
+    if not m:
+        return ""
+    depth, i = 1, m.end()
+    while i < len(text) and depth:
+        if text[i] == "{":
+            depth += 1
+        elif text[i] == "}":
+            depth -= 1
+        i += 1
+    return text[m.end():i - 1]
+
+
 def check_seam(root):
     root = Path(root)
     seam = root / STATIC / SEAM
@@ -564,6 +596,59 @@ def check_seam(root):
                              "selector": "*",
                              "message": "the layer must load after the sheets "
                                         "it overrules"})
+
+    # The scheme must reach the platform and the skin, not just the --nt- set.
+    server_path = root / "wow-site" / "server.py"
+    if server_path.is_file():
+        server = server_path.read_text(encoding="utf-8")
+        if not re.search(rf'["\']{re.escape(SEAM)}["\']\s*:', server):
+            findings.append({"file": "wow-site/server.py", "line": 0,
+                             "case": "seam-layer", "selector": "*",
+                             "message": "the layer is linked but not registered in the "
+                                        "server's static map; it would 404 for every visitor"})
+    if not re.search(r"color-scheme:\s*light\s+dark", text):
+        findings.append({"file": SEAM, "line": 0, "case": "seam-layer",
+                         "selector": "*",
+                         "message": "no color-scheme: light dark; the visitor's "
+                                    "scheme is not declared to the platform"})
+    for decl in ("--bs-border-radius-sm: 3px",
+                 "--bs-border-radius: var(--nt-radius)",
+                 "--bs-border-radius-lg: 6px",
+                 "--bs-border-radius-xl: 6px",
+                 "--bs-border-radius-xxl: 6px"):
+        if decl not in text:
+            findings.append({"file": SEAM, "line": 0, "case": "seam-layer",
+                             "selector": "*",
+                             "message": f"the radius scale is incomplete: {decl}"})
+
+    lab = root / "lab" / "design" / SEAM
+    if lab.is_file() and lab.read_text(encoding="utf-8") != text:
+        findings.append({"file": SEAM, "line": 0, "case": "seam-layer",
+                         "selector": "*",
+                         "message": "the lab copy and the shipped copy differ; "
+                                    "they are one design and one ship"})
+
+    # The defect this layer must not repeat: a scheme that maps only --nt-
+    # leaves the skin's own palette on its light values. Every colour the skin
+    # defines and consumes must be remapped inside the dark block, or the page
+    # stays cream with dark components on it.
+    skin, used = {}, set()
+    for sheet in ("theme-2006.css", "style.css"):
+        path = root / STATIC / sheet
+        if not path.is_file():
+            continue
+        css = path.read_text(encoding="utf-8")
+        skin.update(_root_vars(css))
+        used |= _used_vars(css)
+    dark = _media_block(text, "prefers-color-scheme: dark")
+    for name in sorted(n for n, v in skin.items()
+                       if n in used and _is_color(v)
+                       and not re.search(rf"--{re.escape(n[2:])}\s*:", dark)):
+        findings.append({"file": SEAM, "line": 0, "case": "seam-layer",
+                         "selector": "*",
+                         "message": f"the dark block does not remap the skin's "
+                                    f"{name}; the scheme leaves that surface on its "
+                                    f"light value (the cream-page defect)"})
     return findings, {"seam": 1 if not findings else 0}
 
 
@@ -764,6 +849,20 @@ def self_test():
             canaries.append("seam-canary")
             failures += _expect_red("seam-canary", seam_tree, "seam-layer",
                                     "--nt-radius")
+        else:
+            failures += 1
+
+        # 7. The scheme must reach the skin's own names: with the --paper
+        #    alias gone from the layer, the seam case must fail on the
+        #    legacy-coverage rule, not on a colour.
+        alias = _copy_tree(tmp / "alias")
+        if _plant(alias / STATIC / SEAM,
+                  r"--paper:\s*var\(--nt-paper\);",
+                  "/* canary: the paper alias is gone */",
+                  "the `--paper` alias"):
+            canaries.append("seam-alias-canary")
+            failures += _expect_red("seam-alias-canary", alias, "seam-layer",
+                                    "--paper")
         else:
             failures += 1
 

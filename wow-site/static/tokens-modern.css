@@ -26,9 +26,12 @@
        list of the second kind;
      - no important flag, anywhere. The layer wins by being last and by variable
        value; a flag would hide a rule that lost, and a lost rule is a bug;
-     - light mode is unchanged. Every value below either reproduces the shipped
-       look or exists only inside the dark block. If a light-mode pixel moves,
-       this file did something it was not asked to do. */
+     - light-mode colours are unchanged: every value below either reproduces
+       the shipped look or exists only inside the dark block. Geometry (the
+       radius scale, the hit-target floor) is the layer's whole point per
+       §6, and the hairline variable carries the era's hair in both schemes.
+       If a light-mode colour moves, this file did something it was not
+       asked to do. */
 
 /* ------------------------------------------------------------- one radius */
 
@@ -42,17 +45,22 @@
   --bs-border-radius-sm: 3px;
   --bs-border-radius: var(--nt-radius);
   --bs-border-radius-lg: 6px;
+  /* The two large steps of the scale: Bootstrap's xl/xxl are 1rem/2rem and
+     nothing in the skin wants a 16px radius, so they stop at the top. */
+  --bs-border-radius-xl: 6px;
+  --bs-border-radius-xxl: 6px;
 
-  /* A hairline is a 1px boundary at partial opacity, not a new colour. Mixing
-     the era rule into transparency keeps one boundary token for both schemes:
-     the dark block redefines `--nt-rule`, and the hairline follows. */
   --bs-border-width: 1px;
-  --bs-border-color-translucent: color-mix(in srgb, var(--nt-rule) 55%, transparent);
 
   /* The hit-target floor, named once so the three rules below and the README's
      numbers cannot drift apart. 44px is the small end of both WCAG 2.5.5 and
      the platform guidelines; the era page's 19px nav link is below it. */
   --nt-hit: 44px;
+
+  /* One hairline token for every translucent border, both schemes: the era's
+     own hair, not a colour-mix that drifts a shade darker in light. The
+     dark block redefines --nt-hair, so the dark reading follows. */
+  --bs-border-color-translucent: var(--nt-hair);
 }
 
 /* ------------------------------------------------------------- the schemes */
@@ -125,21 +133,65 @@
     --nt-btn-hover: #383c44;
     --nt-btn-active: #444951;
     --nt-timeline-mark-shadow: 0 0 0 3px rgba(214, 164, 105, .16);
+
+    /* The era sheets own a parallel palette — theme-2006.css defines and
+       consumes --paper/--panel/--band/--rule/--hair/--cell/--ink/--muted/
+       --link/--link-visited/--link-hover/--gold/--good/--bad/--legendary/
+       --epic/--rare/--uncommon — so a scheme that only mapped --nt- would
+       leave the page cream and put dark components on it. Mapping the
+       skin's own names here is what makes the page go dark; the gate
+       (check_seam) fails the seam if any of these is missing. */
+    --paper: var(--nt-paper);
+    --panel: var(--nt-panel);
+    --band: var(--nt-band);
+    --rule: var(--nt-rule);
+    --hair: var(--nt-hair);
+    --cell: var(--nt-cell);
+    --ink: var(--nt-ink);
+    --muted: var(--nt-ink-muted);
+    --link: var(--nt-link);
+    --link-visited: var(--nt-link-visited);
+    --link-hover: var(--nt-link-hover);
+    --gold: var(--nt-gold);
+    --good: var(--nt-good);
+    --bad: var(--nt-bad);
+    --legendary: var(--nt-q-legendary);
+    --epic: var(--nt-q-epic);
+    --rare: var(--nt-q-rare);
+    --uncommon: var(--nt-q-uncommon);
   }
 }
 
 /* ---------------------------------------------------------------- the ring */
 
-/* `tokens.css` carries the outline for the plain elements. Three Bootstrap
-   components hardcode a `box-shadow` ring instead, and 5.3.3 exposes no
-   variable for the property either time — the same shape as the nav-link row
-   in the undo inventory. Each rule below is the whole of what that component
-   needs: an outline on `:focus-visible`, and the Bootstrap glow removed. */
+/* `tokens.css` carries the outline for the plain elements. Bootstrap paints
+   its focus as a `box-shadow` on the components below, and 5.3.3 exposes no
+   variable for the property or the outline either — the same shape as the
+   nav-link row in the undo inventory. Each rule is the whole of what that
+   component needs: an outline on `:focus-visible`, and the glow removed.
+   The compound states at the bottom carry the higher-specificity Bootstrap
+   rules (`.btn.active:focus-visible` and friends) that would otherwise
+   out-specify a plain element selector. */
 .btn:focus-visible,
 .form-control:focus,
 .form-select:focus,
+.form-check-input:focus,
 .btn-close:focus-visible,
-.page-link:focus-visible {
+.page-link:focus-visible,
+.nav-link:focus-visible,
+.accordion-button:focus,
+.navbar-toggler:focus,
+.form-range:focus {
+  outline: var(--nt-focus-width) solid var(--nt-focus);
+  outline-offset: var(--nt-focus-offset);
+  box-shadow: none;
+}
+
+.btn.active:focus-visible,
+.btn-check:focus-visible + .btn,
+.form-control.is-valid:focus,
+.was-validated :valid > .form-control:focus,
+.form-control.is-invalid:focus {
   outline: var(--nt-focus-width) solid var(--nt-focus);
   outline-offset: var(--nt-focus-offset);
   box-shadow: none;
@@ -175,6 +227,7 @@ button,
 
 .btn-close {
   min-width: var(--nt-hit);
+  border-radius: inherit;
 }
 
 /* ------------------------------------------------------------ the numerals */
@@ -191,7 +244,11 @@ table.results th,
 .table th,
 .num,
 .timeline__num,
-.pulse__value {
+.timeline__table,
+.timeline__card-table,
+.pulse__value,
+.pulse__grid,
+.pulse__labour {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
@@ -214,6 +271,10 @@ table.results th,
   select,
   summary,
   .nav-link,
+  .form-control,
+  .form-select,
+  .page-link,
+  .accordion-button,
   .suggest,
   .suggest__row,
   .comment,
