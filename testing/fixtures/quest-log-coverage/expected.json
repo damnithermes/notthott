@@ -1,0 +1,23 @@
+{
+  "source": "wow-character/<slug>/<given>-completed-quests.json — five committed HermesAddon.lua dump captures (douglas-falcon, elan-sleazebagano, internal-cooldown, money-bananastand, say-vandelay). Counts and rows hand-read from the raw JSON on 2026-12-07, independent of quest_log_coverage.py. 43 on-hand log rows, 707 completed, 702 resolved, 3 distinct unresolved ids (5 per-character occurrences), 2 complete, 64 objectives across 42 rows.",
+  "expected_counts": {
+    "on_hand": 43,
+    "completed": 707,
+    "resolved": 702,
+    "unresolved": 5,
+    "ignored_values": 0,
+    "log_dropped": 0,
+    "complete": 2,
+    "incomplete": 41,
+    "with_objectives": 42,
+    "total_objectives": 64
+  },
+  "expected_unresolved_ids": [93463, 98289, 99582],
+  "expected_on_hand_rows": [
+    {"dataset": "internal-cooldown", "id": 7, "name": "Kobold Camp Cleanup", "level": 2, "zone": "Northshire Valley", "complete": false, "objective_count": 1, "objectives_done": 0, "objective_progress": "0/10", "captured_from": "HermesAddon.lua dump"},
+    {"dataset": "douglas-falcon", "id": 3372, "name": "Release Them", "level": 52, "zone": "Searing Gorge", "complete": false, "objective_count": 1, "objectives_done": 0, "objective_progress": "0/1", "captured_from": "HermesAddon.lua dump"},
+    {"dataset": "douglas-falcon", "id": 3449, "name": "Arcane Runes", "level": 52, "zone": "Ironforge", "complete": false, "objective_count": 4, "objectives_done": 0, "objective_progress": "0/1,0/1,0/1,0/1", "captured_from": "HermesAddon.lua dump"},
+    {"dataset": "douglas-falcon", "id": 4241, "name": "Marshal Windsor", "level": 54, "zone": "Blackrock Depths", "complete": true, "objective_count": 0, "objectives_done": 0, "objective_progress": "", "captured_from": "HermesAddon.lua dump"},
+    {"dataset": "money-bananastand", "id": 97970, "name": "Camping 101: Mining", "level": 6, "zone": "Camping", "complete": false, "objective_count": 1, "objectives_done": 0, "objective_progress": "1/1", "captured_from": "HermesAddon.lua dump"}
+  ]
+}

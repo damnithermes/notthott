@@ -70,7 +70,7 @@ MATRIX_HEADER = ("capability", "module", "entry point", "schema id", "route", "s
 # testing/trust_root.py; a pull request cannot re-pin the manifest a gate is
 # measured against, so the gate list lives in an unpinned file CI already runs.
 CONSUMING_GATES = ("price_history_gate.py", "trainer_services_gate.py",
-                   "repair_cost_gate.py")
+                   "repair_cost_gate.py", "quest_log_coverage_gate.py")
 REGISTRY_HEADER = ("module", "why it is not a capability")
 INFRASTRUCTURE_SCHEMAS = {"not-found", "unavailable"}
 # A shipped row with no route is CLI-first: there is no visit surface to probe,
