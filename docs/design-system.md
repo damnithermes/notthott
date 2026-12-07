@@ -912,8 +912,9 @@ numerals that line up, and no motion when the reader asked for none. Skinning on
 onto the other by selector is the failure this section exists to prevent; the
 difference belongs in a layer, and the layer is variables first.
 
-The proposal is `lab/design/tokens-modern.css`, loaded after `tokens.css` and
-after the two hand-written sheets, and it does exactly five things:
+The layer is shipped as `wow-site/static/tokens-modern.css`, linked last
+(after `tooltip.css`); the lab copy it was drafted in is `lab/design/tokens-modern.css`.
+It does exactly five things:
 
 | the layer adds | mechanism | why it cannot live in the era sheets |
 |---|---|---|

@@ -1311,6 +1311,7 @@ def render(blocks, fragment=False, announce: bool | dict | None = False):
         '<link rel="stylesheet" href="/static/style.css">\n',
         '<link rel="stylesheet" href="/static/theme-2006.css">\n',
         '<link rel="stylesheet" href="/static/tooltip.css">\n',
+        '<link rel="stylesheet" href="/static/tokens-modern.css">\n',
         '<script src="/static/tooltip.js" defer></script>\n',
         scripts,
         "</head>\n<body>\n",
