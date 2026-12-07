@@ -230,7 +230,8 @@ Ready to create, one line each. None of them is created by this card.
 2. **site: `/beta-notes` — every merged PR since the served commit, with its card
    id** — generated from `git log <pin>..origin/main` plus the PR record, behind a
    gate that plants a missing entry and requires it to be named. Scope: a new
-   generator, one route, one gate case.
+   generator, one route, one gate case. **not-yet** — proposed here, no card has
+   picked it up.
 3. **testing: split `testing/site_gates.py` so a card owns one module's cases** —
    the file is edited by 10 of 10 open PRs and is half the measured conflict
    rate; one gate module per surface (`site`, `chat`, `serve`, …) with a thin

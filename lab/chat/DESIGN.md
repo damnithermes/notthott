@@ -5,7 +5,9 @@ and no model anywhere in the loop. A question goes in, a document comes out, a
 renderer draws it.
 
 Spelling is locked: **`notthott`**, double T, because the reference is Thottbot
-(T-h-o-t-t-b-o-t) and the joke collapses with one. The canonical address is
+(T-h-o-t-t-b-o-t) — five of its pages are archived as captures with their
+provenance in `lab/design/reference/PROVENANCE.md` — and the joke collapses
+with one. The canonical address is
 **`notthott.bot`**, verified unregistered on 2026-12-03; the repo, directory and
 wordmark all carry the same stem.
 
