@@ -1,0 +1,1586 @@
+{
+ "Dink": {
+  "capturedAt": 1796051831,
+  "npc": "Dink",
+  "services": [
+   {
+    "category": "available",
+    "costCopper": 600,
+    "levelRequired": 12,
+    "name": "Dampen Magic",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 1700,
+    "levelRequired": 16,
+    "name": "Flamestrike",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 1800,
+    "levelRequired": 18,
+    "name": "Amplify Magic",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 2100,
+    "levelRequired": 20,
+    "name": "Fire Ward",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 2100,
+    "levelRequired": 20,
+    "name": "Mana Shield",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 3300,
+    "levelRequired": 22,
+    "name": "Frost Ward",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 3300,
+    "levelRequired": 22,
+    "name": "Scorch",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 9000,
+    "levelRequired": 34,
+    "name": "Cone of Cold",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "available",
+    "costCopper": 11000,
+    "levelRequired": 36,
+    "name": "Blizzard",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "available",
+    "costCopper": 12000,
+    "levelRequired": 38,
+    "name": "Frostbolt",
+    "rank": "Rank 7"
+   },
+   {
+    "category": "available",
+    "costCopper": 14000,
+    "levelRequired": 42,
+    "name": "Fireball",
+    "rank": "Rank 8"
+   },
+   {
+    "category": "available",
+    "costCopper": 21000,
+    "levelRequired": 46,
+    "name": "Mage Armor",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 4300,
+    "levelRequired": 24,
+    "name": "Dampen Magic",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 4300,
+    "levelRequired": 24,
+    "name": "Flamestrike",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 4300,
+    "levelRequired": 24,
+    "name": "Pyroblast",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 5500,
+    "levelRequired": 28,
+    "name": "Mana Shield",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 5500,
+    "levelRequired": 28,
+    "name": "Scorch",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 6200,
+    "levelRequired": 30,
+    "name": "Amplify Magic",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 6200,
+    "levelRequired": 30,
+    "name": "Fire Ward",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 6200,
+    "levelRequired": 30,
+    "name": "Pyroblast",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 8000,
+    "levelRequired": 32,
+    "name": "Flamestrike",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 8000,
+    "levelRequired": 32,
+    "name": "Frost Ward",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 9000,
+    "levelRequired": 34,
+    "name": "Ice Lance",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 9000,
+    "levelRequired": 34,
+    "name": "Scorch",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 11000,
+    "levelRequired": 36,
+    "name": "Blast Wave",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 11000,
+    "levelRequired": 36,
+    "name": "Dampen Magic",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 11000,
+    "levelRequired": 36,
+    "name": "Mana Shield",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 11000,
+    "levelRequired": 36,
+    "name": "Pyroblast",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 13000,
+    "levelRequired": 40,
+    "name": "Fire Ward",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 13000,
+    "levelRequired": 40,
+    "name": "Flamestrike",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 13000,
+    "levelRequired": 40,
+    "name": "Scorch",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 14000,
+    "levelRequired": 42,
+    "name": "Amplify Magic",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 14000,
+    "levelRequired": 42,
+    "name": "Cone of Cold",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 14000,
+    "levelRequired": 42,
+    "name": "Frost Ward",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 14000,
+    "levelRequired": 42,
+    "name": "Ice Lance",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 14000,
+    "levelRequired": 42,
+    "name": "Pyroblast",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 15000,
+    "levelRequired": 44,
+    "name": "Blast Wave",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 15000,
+    "levelRequired": 44,
+    "name": "Blizzard",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 15000,
+    "levelRequired": 44,
+    "name": "Frostbolt",
+    "rank": "Rank 8"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 15000,
+    "levelRequired": 44,
+    "name": "Mana Shield",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 20000,
+    "levelRequired": 46,
+    "name": "Ice Barrier",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 20000,
+    "levelRequired": 46,
+    "name": "Scorch",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 21000,
+    "levelRequired": 48,
+    "name": "Dampen Magic",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 21000,
+    "levelRequired": 48,
+    "name": "Fireball",
+    "rank": "Rank 9"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 21000,
+    "levelRequired": 48,
+    "name": "Flamestrike",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 21000,
+    "levelRequired": 48,
+    "name": "Ice Lance",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 21000,
+    "levelRequired": 48,
+    "name": "Pyroblast",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Arcane Blast",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Cone of Cold",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Conjure Water",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Fire Ward",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Frostbolt",
+    "rank": "Rank 9"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Frostfire Bolt",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Ice Armor",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Blast Wave",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Blizzard",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Conjure Food",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Frost Ward",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Ice Barrier",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Mana Shield",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Scorch",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 26000,
+    "levelRequired": 54,
+    "name": "Amplify Magic",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 26000,
+    "levelRequired": 54,
+    "name": "Arcane Explosion",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 26000,
+    "levelRequired": 54,
+    "name": "Fire Blast",
+    "rank": "Rank 7"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 26000,
+    "levelRequired": 54,
+    "name": "Fireball",
+    "rank": "Rank 10"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 26000,
+    "levelRequired": 54,
+    "name": "Frost Nova",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 26000,
+    "levelRequired": 54,
+    "name": "Pyroblast",
+    "rank": "Rank 7"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 28000,
+    "levelRequired": 56,
+    "name": "Arcane Intellect",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 28000,
+    "levelRequired": 56,
+    "name": "Arcane Missiles",
+    "rank": "Rank 7"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 28000,
+    "levelRequired": 56,
+    "name": "Flamestrike",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 28000,
+    "levelRequired": 56,
+    "name": "Frostbolt",
+    "rank": "Rank 10"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 28000,
+    "levelRequired": 56,
+    "name": "Ice Lance",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 29000,
+    "levelRequired": 58,
+    "name": "Cone of Cold",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 29000,
+    "levelRequired": 58,
+    "name": "Conjure Mana Ruby",
+    "rank": null
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 29000,
+    "levelRequired": 58,
+    "name": "Ice Barrier",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 29000,
+    "levelRequired": 58,
+    "name": "Mage Armor",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 29000,
+    "levelRequired": 58,
+    "name": "Scorch",
+    "rank": "Rank 7"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Arcane Blast",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Arcane Wrath",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Blast Wave",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Blizzard",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Dampen Magic",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Fire Ward",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Fireball",
+    "rank": "Rank 11"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Frostfire Bolt",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Ice Armor",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Mana Shield",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Polymorph",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Pyroblast",
+    "rank": "Rank 8"
+   }
+  ]
+ },
+ "Juli Stormkettle": {
+  "capturedAt": 1795997272,
+  "npc": "Juli Stormkettle",
+  "services": [
+   {
+    "category": "available",
+    "costCopper": 600,
+    "levelRequired": 12,
+    "name": "Dampen Magic",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 1700,
+    "levelRequired": 16,
+    "name": "Flamestrike",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 1800,
+    "levelRequired": 18,
+    "name": "Amplify Magic",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 2100,
+    "levelRequired": 20,
+    "name": "Fire Ward",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 2100,
+    "levelRequired": 20,
+    "name": "Mana Shield",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 3300,
+    "levelRequired": 22,
+    "name": "Frost Ward",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 3300,
+    "levelRequired": 22,
+    "name": "Scorch",
+    "rank": "Rank 1"
+   },
+   {
+    "category": "available",
+    "costCopper": 9000,
+    "levelRequired": 34,
+    "name": "Cone of Cold",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "available",
+    "costCopper": 11000,
+    "levelRequired": 36,
+    "name": "Blizzard",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "available",
+    "costCopper": 12000,
+    "levelRequired": 38,
+    "name": "Frostbolt",
+    "rank": "Rank 7"
+   },
+   {
+    "category": "available",
+    "costCopper": 14000,
+    "levelRequired": 42,
+    "name": "Fireball",
+    "rank": "Rank 8"
+   },
+   {
+    "category": "available",
+    "costCopper": 21000,
+    "levelRequired": 46,
+    "name": "Mage Armor",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 4300,
+    "levelRequired": 24,
+    "name": "Dampen Magic",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 4300,
+    "levelRequired": 24,
+    "name": "Flamestrike",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 4300,
+    "levelRequired": 24,
+    "name": "Pyroblast",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 5500,
+    "levelRequired": 28,
+    "name": "Mana Shield",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 5500,
+    "levelRequired": 28,
+    "name": "Scorch",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 6200,
+    "levelRequired": 30,
+    "name": "Amplify Magic",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 6200,
+    "levelRequired": 30,
+    "name": "Fire Ward",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 6200,
+    "levelRequired": 30,
+    "name": "Pyroblast",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 8000,
+    "levelRequired": 32,
+    "name": "Flamestrike",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 8000,
+    "levelRequired": 32,
+    "name": "Frost Ward",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 9000,
+    "levelRequired": 34,
+    "name": "Ice Lance",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 9000,
+    "levelRequired": 34,
+    "name": "Scorch",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 11000,
+    "levelRequired": 36,
+    "name": "Blast Wave",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 11000,
+    "levelRequired": 36,
+    "name": "Dampen Magic",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 11000,
+    "levelRequired": 36,
+    "name": "Mana Shield",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 11000,
+    "levelRequired": 36,
+    "name": "Pyroblast",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 13000,
+    "levelRequired": 40,
+    "name": "Fire Ward",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 13000,
+    "levelRequired": 40,
+    "name": "Flamestrike",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 13000,
+    "levelRequired": 40,
+    "name": "Scorch",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 14000,
+    "levelRequired": 42,
+    "name": "Amplify Magic",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 14000,
+    "levelRequired": 42,
+    "name": "Cone of Cold",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 14000,
+    "levelRequired": 42,
+    "name": "Frost Ward",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 14000,
+    "levelRequired": 42,
+    "name": "Ice Lance",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 14000,
+    "levelRequired": 42,
+    "name": "Pyroblast",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 15000,
+    "levelRequired": 44,
+    "name": "Blast Wave",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 15000,
+    "levelRequired": 44,
+    "name": "Blizzard",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 15000,
+    "levelRequired": 44,
+    "name": "Frostbolt",
+    "rank": "Rank 8"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 15000,
+    "levelRequired": 44,
+    "name": "Mana Shield",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 20000,
+    "levelRequired": 46,
+    "name": "Ice Barrier",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 20000,
+    "levelRequired": 46,
+    "name": "Scorch",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 21000,
+    "levelRequired": 48,
+    "name": "Arcane Missiles",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 22000,
+    "levelRequired": 48,
+    "name": "Arcane Wrath",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 21000,
+    "levelRequired": 48,
+    "name": "Conjure Mana Citrine",
+    "rank": null
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 21000,
+    "levelRequired": 48,
+    "name": "Dampen Magic",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 21000,
+    "levelRequired": 48,
+    "name": "Fireball",
+    "rank": "Rank 9"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 21000,
+    "levelRequired": 48,
+    "name": "Flamestrike",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 21000,
+    "levelRequired": 48,
+    "name": "Ice Lance",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 21000,
+    "levelRequired": 48,
+    "name": "Pyroblast",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Arcane Blast",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Cone of Cold",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Conjure Water",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Fire Ward",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Frostbolt",
+    "rank": "Rank 9"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Frostfire Bolt",
+    "rank": "Rank 2"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 23000,
+    "levelRequired": 50,
+    "name": "Ice Armor",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Blast Wave",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Blizzard",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Conjure Food",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Frost Ward",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Ice Barrier",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Mana Shield",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 24000,
+    "levelRequired": 52,
+    "name": "Scorch",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 26000,
+    "levelRequired": 54,
+    "name": "Amplify Magic",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 26000,
+    "levelRequired": 54,
+    "name": "Arcane Explosion",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 26000,
+    "levelRequired": 54,
+    "name": "Fire Blast",
+    "rank": "Rank 7"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 26000,
+    "levelRequired": 54,
+    "name": "Fireball",
+    "rank": "Rank 10"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 26000,
+    "levelRequired": 54,
+    "name": "Frost Nova",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 26000,
+    "levelRequired": 54,
+    "name": "Pyroblast",
+    "rank": "Rank 7"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 28000,
+    "levelRequired": 56,
+    "name": "Arcane Intellect",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 28000,
+    "levelRequired": 56,
+    "name": "Arcane Missiles",
+    "rank": "Rank 7"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 28000,
+    "levelRequired": 56,
+    "name": "Flamestrike",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 28000,
+    "levelRequired": 56,
+    "name": "Frostbolt",
+    "rank": "Rank 10"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 28000,
+    "levelRequired": 56,
+    "name": "Ice Lance",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 29000,
+    "levelRequired": 58,
+    "name": "Cone of Cold",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 29000,
+    "levelRequired": 58,
+    "name": "Conjure Mana Ruby",
+    "rank": null
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 29000,
+    "levelRequired": 58,
+    "name": "Ice Barrier",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 29000,
+    "levelRequired": 58,
+    "name": "Mage Armor",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 29000,
+    "levelRequired": 58,
+    "name": "Scorch",
+    "rank": "Rank 7"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Arcane Blast",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Arcane Wrath",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Blast Wave",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Blizzard",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Dampen Magic",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Fire Ward",
+    "rank": "Rank 5"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Fireball",
+    "rank": "Rank 11"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Frostfire Bolt",
+    "rank": "Rank 3"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Ice Armor",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Mana Shield",
+    "rank": "Rank 6"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Polymorph",
+    "rank": "Rank 4"
+   },
+   {
+    "category": "unavailable",
+    "costCopper": 30000,
+    "levelRequired": 60,
+    "name": "Pyroblast",
+    "rank": "Rank 8"
+   }
+  ]
+ },
+ "Master Mycologist Shurome": {
+  "capturedAt": 1796135727,
+  "npc": "Master Mycologist Shurome",
+  "services": [
+   {
+    "category": "available",
+    "costCopper": 50,
+    "levelRequired": 0,
+    "name": "Elixir of Minor Strength",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 50,
+    "levelRequired": 0,
+    "name": "Minor Troll's Blood Elixir",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 100,
+    "levelRequired": 0,
+    "name": "Minor Mana Potion",
+    "rank": "Recovery Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 150,
+    "levelRequired": 0,
+    "name": "Minor Rejuvenation Potion",
+    "rank": "Recovery Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 450,
+    "levelRequired": 0,
+    "name": "Draught of Water Breathing",
+    "rank": "Draughts"
+   },
+   {
+    "category": "available",
+    "costCopper": 500,
+    "levelRequired": 0,
+    "name": "Elixir of Wisdom",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 1000,
+    "levelRequired": 0,
+    "name": "Swim Speed Potion",
+    "rank": "Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 1500,
+    "levelRequired": 0,
+    "name": "Lesser Mana Potion",
+    "rank": "Recovery Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 1500,
+    "levelRequired": 0,
+    "name": "Magenta Dye",
+    "rank": "Reagents"
+   },
+   {
+    "category": "available",
+    "costCopper": 1500,
+    "levelRequired": 0,
+    "name": "Lesser Troll's Blood Elixir",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 1000,
+    "levelRequired": 0,
+    "name": "Fire Oil",
+    "rank": "Reagents"
+   },
+   {
+    "category": "available",
+    "costCopper": 2000,
+    "levelRequired": 0,
+    "name": "Elixir of Lesser Defense",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 3000,
+    "levelRequired": 0,
+    "name": "Elixir of Fire Power",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 5000,
+    "levelRequired": 0,
+    "name": "Mana Potion",
+    "rank": "Recovery Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 5000,
+    "levelRequired": 0,
+    "name": "Lesser Invisibility Potion",
+    "rank": "Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 6000,
+    "levelRequired": 0,
+    "name": "Elixir of Lesser Fortitude",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 7500,
+    "levelRequired": 0,
+    "name": "Elixir of Defense",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 8000,
+    "levelRequired": 0,
+    "name": "Catseye Draught",
+    "rank": "Draughts"
+   },
+   {
+    "category": "available",
+    "costCopper": 8000,
+    "levelRequired": 0,
+    "name": "Oil of Immolation",
+    "rank": "Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 9000,
+    "levelRequired": 0,
+    "name": "Greater Mana Potion",
+    "rank": "Recovery Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 10000,
+    "levelRequired": 0,
+    "name": "Viridian Dye",
+    "rank": "Reagents"
+   },
+   {
+    "category": "available",
+    "costCopper": 5000,
+    "levelRequired": 0,
+    "name": "Draught of Detect Undead",
+    "rank": "Draughts"
+   },
+   {
+    "category": "available",
+    "costCopper": 10000,
+    "levelRequired": 0,
+    "name": "Dreamless Sleep Potion",
+    "rank": "Recovery Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 14000,
+    "levelRequired": 0,
+    "name": "Draught of Detect Demon",
+    "rank": "Draughts"
+   }
+  ]
+ },
+ "Tally Berryfizz": {
+  "capturedAt": 1796106488,
+  "npc": "Tally Berryfizz",
+  "services": [
+   {
+    "category": "available",
+    "costCopper": 50,
+    "levelRequired": 0,
+    "name": "Elixir of Minor Strength",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 50,
+    "levelRequired": 0,
+    "name": "Minor Troll's Blood Elixir",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 100,
+    "levelRequired": 0,
+    "name": "Minor Mana Potion",
+    "rank": "Recovery Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 150,
+    "levelRequired": 0,
+    "name": "Minor Rejuvenation Potion",
+    "rank": "Recovery Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 450,
+    "levelRequired": 0,
+    "name": "Draught of Water Breathing",
+    "rank": "Draughts"
+   },
+   {
+    "category": "available",
+    "costCopper": 500,
+    "levelRequired": 0,
+    "name": "Elixir of Wisdom",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 1000,
+    "levelRequired": 0,
+    "name": "Swim Speed Potion",
+    "rank": "Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 1500,
+    "levelRequired": 0,
+    "name": "Lesser Mana Potion",
+    "rank": "Recovery Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 1500,
+    "levelRequired": 0,
+    "name": "Magenta Dye",
+    "rank": "Reagents"
+   },
+   {
+    "category": "available",
+    "costCopper": 1500,
+    "levelRequired": 0,
+    "name": "Lesser Troll's Blood Elixir",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 1000,
+    "levelRequired": 0,
+    "name": "Fire Oil",
+    "rank": "Reagents"
+   },
+   {
+    "category": "available",
+    "costCopper": 2000,
+    "levelRequired": 0,
+    "name": "Elixir of Lesser Defense",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 3000,
+    "levelRequired": 0,
+    "name": "Elixir of Fire Power",
+    "rank": "Elixirs"
+   }
+  ]
+ },
+ "Vosur Brakthel": {
+  "capturedAt": 1796106490,
+  "npc": "Vosur Brakthel",
+  "services": [
+   {
+    "category": "available",
+    "costCopper": 50,
+    "levelRequired": 0,
+    "name": "Elixir of Minor Strength",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 50,
+    "levelRequired": 0,
+    "name": "Minor Troll's Blood Elixir",
+    "rank": "Elixirs"
+   },
+   {
+    "category": "available",
+    "costCopper": 100,
+    "levelRequired": 0,
+    "name": "Minor Mana Potion",
+    "rank": "Recovery Potions"
+   },
+   {
+    "category": "available",
+    "costCopper": 150,
+    "levelRequired": 0,
+    "name": "Minor Rejuvenation Potion",
+    "rank": "Recovery Potions"
+   }
+  ]
+ }
+}

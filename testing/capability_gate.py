@@ -65,6 +65,11 @@ import auction_plan_fixture as plan_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 MATRIX_HEADER = ("capability", "module", "entry point", "schema id", "route", "status")
+# CLI-first capabilities have no route, so TELEMETRY.md's consuming gate is
+# invoked from here rather than from a ci.yml step. `ci.yml` is pinned by
+# testing/trust_root.py; a pull request cannot re-pin the manifest a gate is
+# measured against, so the gate list lives in an unpinned file CI already runs.
+CONSUMING_GATES = ("trainer_services_gate.py",)
 REGISTRY_HEADER = ("module", "why it is not a capability")
 INFRASTRUCTURE_SCHEMAS = {"not-found", "unavailable"}
 # A shipped row with no route is CLI-first: there is no visit surface to probe,
@@ -934,6 +939,35 @@ def main(argv=None):
                 print(f"FAIL {case}: {problem}")
         else:
             print(f"PASS {case}" + (f" — {note}" if note else ""))
+    # A CLI-first capability has no route to probe, so its consuming gate runs
+    # here. `ci.yml` is pinned by testing/trust_root.py: a pull request cannot
+    # add a CI step and re-pin the root manifest it is measured against, so this
+    # is the CI-visible home for those gates (docs/qa/TELEMETRY.md). Each gate
+    # runs its own --self-test first — a planted defect must go red — then its
+    # real assertions. Only the real checkout runs them: self_test builds
+    # fixture roots and invokes this file as a child on each one, and running
+    # the consumer there would redo it nine times.
+    if root == ROOT:
+        for gate in CONSUMING_GATES:
+            path = root / "testing" / gate
+            if not path.exists():
+                continue
+            for extra in (["--self-test"], []):
+                label = f"consuming-gate:{gate}" + (" --self-test" if extra else "")
+                try:
+                    done = subprocess.run([sys.executable, str(path), *extra],
+                                          cwd=str(root), capture_output=True,
+                                          text=True, timeout=180)
+                except Exception as exc:
+                    failures += 1
+                    print(f"FAIL {label}: could not run — {exc}")
+                    continue
+                if done.returncode != 0:
+                    failures += 1
+                    print(f"FAIL {label}: exit {done.returncode} — "
+                          f"{(done.stdout + done.stderr).strip()[-200:]}")
+                else:
+                    print(f"PASS {label} — {(done.stdout.strip().splitlines() or [''])[-1][:120]}")
     if failures:
         print(f"FAIL — {failures} capability manifest problem(s)")
         return 1
