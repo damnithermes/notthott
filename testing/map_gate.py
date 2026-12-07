@@ -44,6 +44,9 @@ Exit 0 pass, 1 failure, 2 usage or a failed self-test.
 Run: python3 testing/map_gate.py
      python3 testing/map_gate.py --self-test
      python3 testing/map_gate.py --json
+     python3 testing/map_gate.py --replay            # against the fixture's expected.json
+     python3 testing/map_gate.py --check-bindings    # a sentinel spawn must move the answer
+     python3 testing/map_gate.py --header            # provenance, as JSON
 """
 from __future__ import annotations
 
@@ -57,6 +60,7 @@ import subprocess
 import sys
 import tempfile
 import zlib
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,6 +76,25 @@ UNSPAWNED_NPC = 3074
 ABSENT_NPC = 99999
 UIMAP = 1411
 
+# The determinism contract surface. `reads` names what the gate's answer is
+# bound to; `--check-bindings` proves the varying ones actually reach it by
+# moving one and requiring the answer to move with it.
+BINDINGS = {
+    "reads": {
+        "source": ("the committed fixture under testing/fixtures/map-chart "
+                   "(world.sql, UiMap.csv, UiMapAssignment.csv) — varies with "
+                   "the fixture: the charts and pin documents are its rows"),
+        "request": ("the expectation document given to --replay (default the "
+                    "fixture's own expected.json) — varies with the document"),
+    },
+    "writes": ["case", "source_sha256", "client_build", "charts", "pins"],
+}
+
+# A sentinel spawn appended by --check-bindings: guid unused by the fixture,
+# creature 5827 (so the pin document must gain a point), inside the Durotar
+# rectangle between the fixture's own two spawns.
+SENTINEL_ROW = (90004, 5827, 1, 0, 0, "''", 0, 0, 0, 0, 0, 0, 500, -3500, 10, 1, 0, 0, 0)
+
 failures: list[str] = []
 
 
@@ -85,12 +108,12 @@ def _require(case, condition, expected, got):
     return bool(condition)
 
 
-def build_cache(out: Path, module_dir: Path):
-    """The builder over the committed fixture, pointed at `out`."""
+def build_cache(out: Path, module_dir: Path, fixture: Path = FIXTURE):
+    """The builder over a fixture, pointed at `out`."""
     sys.path.insert(0, str(module_dir))
     import map_render  # noqa: E402  (the module dir is a runtime choice)
-    return map_render.build(FIXTURE / "world.sql", FIXTURE, out,
-                            dump_sha256=map_render.sha256_of(FIXTURE / "world.sql"))
+    return map_render.build(fixture / "world.sql", fixture, out,
+                            dump_sha256=map_render.sha256_of(fixture / "world.sql"))
 
 
 # ------------------------------------------------------------- the PNG half
@@ -315,6 +338,87 @@ def run_cases(module_dir: Path, only: str | None = None) -> int:
     return 0
 
 
+# -------------------------------------------------- replay, bindings, header
+
+
+def replay(expectation: Path, module_dir: Path) -> int:
+    """The builder's cache against a hand-written expectation, field by field.
+
+    The expectation is the fixture's own derivation (the arithmetic is in its
+    `//` note, never dumped from the builder's output), so this is the replay
+    the determinism contract holds: rows a human checked, compared exactly.
+    """
+    failures.clear()
+    expected = json.loads(expectation.read_text(encoding="utf-8"))
+    case_builder_replay(module_dir, expected)
+    if failures:
+        for line in failures:
+            print(f"FAIL replay: {line}", file=sys.stderr)
+        print(f"replay: {len(failures)} mismatched row(s) against {expectation}",
+              file=sys.stderr)
+        return 1
+    print(f"replay: PASS — every row matches {expectation}")
+    return 0
+
+
+def check_bindings(module_dir: Path) -> int:
+    """A varying read must reach the answer: a sentinel spawn appended to a
+    throwaway copy of the fixture must move the chart's sha256 and add a point
+    to the pin document. A read whose movement changes nothing is decorative,
+    and a binding declaration that names it is worse than none."""
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / "fixture"
+        shutil.copytree(FIXTURE, copy)
+        expected = json.loads((FIXTURE / "expected.json").read_text(encoding="utf-8"))
+        baseline = build_cache(Path(tmp) / "baseline", module_dir, fixture=copy)
+        pinned = expected["charts"][str(UIMAP)]["sha256"]
+        if baseline["charts"][str(UIMAP)]["sha256"] != pinned:
+            print("FAIL check-bindings: the pristine copy must reproduce the "
+                  "pinned chart first", file=sys.stderr)
+            return 1
+        sql = (copy / "world.sql").read_text(encoding="utf-8").rstrip()
+        if not sql.endswith(");"):
+            print("FAIL check-bindings: unexpected world.sql tail", file=sys.stderr)
+            return 1
+        (copy / "world.sql").write_text(
+            sql[:-1] + ",(" + ",".join(str(v) for v in SENTINEL_ROW) + ");\n",
+            encoding="utf-8")
+        moved = build_cache(Path(tmp) / "moved", module_dir, fixture=copy)
+        chart_moved = moved["charts"][str(UIMAP)]["sha256"] != pinned
+        pins = json.loads((Path(tmp) / "moved" / "pins" /
+                          f"{FRAMED_NPC}.json").read_text(encoding="utf-8"))
+        points = pins["frames"][0]["points"]
+        sentinel = [p for p in points
+                    if p not in expected["pins"][str(FRAMED_NPC)]["frames"][0]["points"]]
+        if not chart_moved or not sentinel:
+            print(f"FAIL check-bindings: the fixture read is decorative "
+                  f"(chart moved: {chart_moved}, sentinel point: {sentinel})",
+                  file=sys.stderr)
+            return 1
+        print("check-bindings: PASS — the sentinel spawn moved the chart "
+              f"sha256 and added pin point {sentinel[0]}")
+        return 0
+
+
+def header() -> int:
+    """The provenance of this gate's answer, as a JSON document."""
+    git = subprocess.run(
+        ["git", "log", "-1", "--format=%cI", "--",
+         "testing/fixtures/map-chart/expected.json"],
+        capture_output=True, text=True, cwd=ROOT)
+    checked = git.stdout.strip() or "unrecorded"
+    expected = json.loads((FIXTURE / "expected.json").read_text(encoding="utf-8"))
+    print(json.dumps({
+        "source": ("testing/fixtures/map-chart: world.sql (a miniature of the "
+                   "pinned world dump), UiMap.csv, UiMapAssignment.csv, and "
+                   "expected.json (hand-derived, never dumped from the builder)"),
+        "build": expected["client_build"],
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "content_checked_at": checked,
+    }, indent=2))
+    return 0
+
+
 # ------------------------------------------------------------- the self-test
 
 # (mutation name, file, anchor, replacement) — each planted defect must turn
@@ -380,13 +484,28 @@ def main(argv=None) -> int:
                         help="run one case by name")
     parser.add_argument("--json", action="store_true",
                         help="print the case list as a JSON document")
+    parser.add_argument("--replay", nargs="?", metavar="EXPECTATION",
+                        const=str(FIXTURE / "expected.json"), default=None,
+                        help="the builder's cache against a hand-written "
+                             "expectation (default: the fixture's expected.json)")
+    parser.add_argument("--check-bindings", action="store_true",
+                        help="prove the fixture read reaches the answer "
+                             "(a sentinel spawn must move it)")
+    parser.add_argument("--header", action="store_true",
+                        help="print this gate's provenance as JSON")
     parser.add_argument("--self-test", action="store_true",
                         help="plant defects, require every catch")
     args = parser.parse_args(argv)
-    if args.self_test:
-        return self_test()
     module_dir = Path(args.module_dir).resolve() if args.module_dir \
         else ROOT / "wow-site"
+    if args.self_test:
+        return self_test()
+    if args.header:
+        return header()
+    if args.check_bindings:
+        return check_bindings(module_dir)
+    if args.replay:
+        return replay(Path(args.replay).resolve(), module_dir)
     if args.json:
         print(json.dumps({"cases": [n for n, _ in CASES]}, indent=2))
         return 0
