@@ -532,6 +532,41 @@ def item(kb_conn, item_id):
 # the referenced row, and an explicit not-recorded phrase when it did
 # not — the join lives here, with the other KB reads.
 _BARE_REF = re.compile(r"\b(spells?|items?)\s+(\d+)\b", re.IGNORECASE)
+# `$@spelldesc<id>` asks for that spell's description in place of the
+# token (see view._replace_client_tokens): the producer joins the
+# target row here, but only a token-free description may join — a
+# template-bearing target keeps the view's explicit substitution, and
+# a name is never a description's stand-in for this shape.
+_SPELLDESC_REF = re.compile(r"\$@spelldesc(\d+)")
+
+
+def _clean_spelldesc_description(description):
+    """A spelldesc target description stripped of colour markup, or None.
+
+    Mirrors the view's `_clean_spelldesc_text` on the raw row: colour
+    codes the cleaner strips anyway (`|c<hex>`, `|cn<name>:`, `|r`
+    consumed unconditionally) are markup, the words after them prose;
+    anything still carrying a `$` template, residual `|` markup, a
+    colon/semicolon token fragment, a bare `X`, or a bare
+    `spell N`/`item N` reference is template-bearing and does not
+    join. Enumerated 2026-12-07 over KB item text: 282 distinct
+    spelldesc targets, 15 token-free, 257 template-bearing, 10 with
+    no `db2_spells` row.
+    """
+    if not description:
+        return None
+    text = re.sub(r"\|c[0-9A-Fa-f]{8}", "", str(description).strip())
+    text = re.sub(r"\|cn[A-Za-z0-9_]+:", "", text)
+    text = re.sub(r"\|r", "", text)
+    if not text.strip() or "$" in text or re.search(r"\|[A-Za-z]", text):
+        return None
+    if re.search(r":(?:her|him|his|hers);|;s\d+", text):
+        return None
+    if re.search(r"\b(spells?|items?)\s+\d+\b", text, re.IGNORECASE):
+        return None
+    if re.search(r"\bX\b", text):
+        return None
+    return text.strip()
 
 
 def ref_texts(kb_conn, item):
@@ -545,6 +580,13 @@ def ref_texts(kb_conn, item):
     2026-12-07: 191 `spell N` references exist in KB item text and none
     joins a `db2_spells` row in this build, so the unjoined branch is
     the live one; the join stands for the class.
+
+    `$@spelldesc<id>` targets ride the same `spell_refs` dict, under
+    stricter terms: only a token-free recorded description joins
+    (`_clean_spelldesc_description`; no name fallback — a spell's name
+    is not its description), so a template-bearing or missing target
+    simply has no entry and the view keeps its explicit substitution.
+    Of 282 distinct targets in this build, 15 join.
     """
     spell_refs = {}
     item_refs = {}
@@ -567,6 +609,22 @@ def ref_texts(kb_conn, item):
                     spell_refs[str(row["spell_id"])] = recorded
         except sqlite3.Error:
             spell_refs = {}
+    # Spelldesc targets, after the bare-ref join above so a clean
+    # description wins when one id is ever named both ways. A KB
+    # without the spell table (or without these rows) joins nothing,
+    # exactly like the bare branch.
+    spelldesc_ids = sorted(set(_SPELLDESC_REF.findall(text)))
+    if spelldesc_ids:
+        try:
+            marks = ",".join("?" * len(spelldesc_ids))
+            for row in kb_conn.execute(
+                    f"SELECT spell_id, description FROM db2_spells "
+                    f"WHERE spell_id IN ({marks})", spelldesc_ids):
+                clean = _clean_spelldesc_description(row["description"])
+                if clean is not None:
+                    spell_refs[str(row["spell_id"])] = clean
+        except sqlite3.Error:
+            pass
     if item_ids:
         try:
             marks = ",".join("?" * len(item_ids))

@@ -1042,9 +1042,37 @@ _DAMAGE_DIVERGENCE = {
 # searched the same day across every table and column: the only hit is
 # `items.id` itself. So the drop unknown names the absence as measured,
 # never a drop the pinned sources do not carry.
+#
+# Row counts for every one of the twelve loot tables, re-derived
+# 2026-12-07 from that sha-pinned dump (INSERT-row counts per table;
+# the string `273112` occurs nowhere in any loot INSERT line, and the
+# `Item` field — the third column — is 273112 in zero rows across all
+# twelve). The page names all twelve with these counts rather than a
+# wildcard: an absence claim is only as wide as the tables it names.
 _DUMP_SHA256 = ("3357f62451dcdef27123243c83c76a1a2e3251cf730aea01abf2f7f3d776d341")
 _DUMP_NAME = "TDB_full_world_forever_2026_10_14.sql"
 _LOOT_ABSENT_ITEM = 273112
+_LOOT_TABLE_COUNTS = (
+    ("creature_loot_template", 230893),
+    ("reference_loot_template", 9976),
+    ("disenchant_loot_template", 180),
+    ("fishing_loot_template", 2491),
+    ("gameobject_loot_template", 13944),
+    ("item_loot_template", 2662),
+    ("mail_loot_template", 124),
+    ("milling_loot_template", 51),
+    ("pickpocketing_loot_template", 6901),
+    ("prospecting_loot_template", 48),
+    ("skinning_loot_template", 3140),
+    ("spell_loot_template", 443),
+)
+_LOOT_TABLE_TOTAL = sum(count for _name, count in _LOOT_TABLE_COUNTS)
+
+
+def _loot_table_counts_text():
+    """Every loot table in the pinned dump, named with its row count."""
+    return ", ".join(f"{name} ({count:,} rows)"
+                     for name, count in _LOOT_TABLE_COUNTS)
 
 # Creature npcflag evidence from the same pinned dump (queried
 # 2026-12-07): `creature_template.entry = 1287` (Marda Weller) carries
@@ -1191,14 +1219,66 @@ def _item_meta(item):
     return meta
 
 
-def _replace_client_tokens(text):
+# Substitution phrases the cleaner itself prints for an unresolved token.
+# A spelldesc target carrying one has already been through the cleaner
+# and came back with a hole in it, so it is template-bearing however the
+# `$` that caused it was consumed — never a clean join.
+_NOT_RECORDED_MARKERS = (
+    "(value not recorded in this build)",
+    "(spell description not recorded in this build)",
+    "(spell not recorded in this build)",
+    "(item not recorded in this build)",
+)
+
+
+def _clean_spelldesc_text(recorded):
+    """A spelldesc target's text when it may be joined verbatim, else None.
+
+    The target joins only when, after the colour markup the cleaner
+    strips anyway (`|c<hex>`, `|cn<name>:`, and the `|r` reset —
+    consumed unconditionally, see `_item_effects_text`), it is
+    token-free: no `$` template construct, no residual `|` markup
+    code, no colon/semicolon token fragment (`:her;`, `;s1`), no bare
+    `X`, no bare `spell N`/`item N` reference, and none of the
+    cleaner's own not-recorded substitution phrases. Anything else is
+    a template this page cannot stand behind whole, and the token
+    keeps its explicit not-recorded substitution instead.
+    """
+    if not isinstance(recorded, str):
+        return None
+    text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", recorded.strip())
+    text = re.sub(r"\|c[0-9A-Fa-f]{8}", "", text)
+    text = re.sub(r"\|cn[A-Za-z0-9_]+:", "", text)
+    text = re.sub(r"\|r", "", text)
+    if not text.strip():
+        return None
+    if "$" in text or re.search(r"\|[A-Za-z]", text):
+        return None
+    if re.search(r":(?:her|him|his|hers);|;s\d+", text):
+        return None
+    if re.search(r"\b(spells?|items?)\s+\d+\b", text, re.IGNORECASE):
+        return None
+    if re.search(r"\bX\b", text):
+        return None
+    if any(marker in text for marker in _NOT_RECORDED_MARKERS):
+        return None
+    return text.strip()
+
+
+def _replace_client_tokens(text, spell_refs=None):
     """Client template markup in effect text, replaced by named absences.
 
-    `$@spelldesc<id>` asks for another spell's description, so it becomes
-    "(spell description not recorded in this build)" — including the
-    `|cnIQ<k>:` colour suffix the knowledge base carries glued to it on
-    the recipe-book rows (`$@spelldesc1308117|cnIQ1: - 20 Peacebloom …`),
-    which is part of the same token, not prose after it. Every other `$`
+    `$@spelldesc<id>` asks for another spell's description: when the
+    producer joined that spell's recorded description and it is
+    token-free (`_clean_spelldesc_text` — 15 such targets in this
+    build, e.g. spell 1308117 "Fill the crate with any bundle from the
+    following list:" on item 248682), the description itself is drawn
+    in place of the token; a missing or template-bearing target keeps
+    "(spell description not recorded in this build)". The
+    `|cnIQ<k>:` colour suffix glued to the token on the recipe-book
+    rows (`$@spelldesc1308117|cnIQ1: - 20 Peacebloom …`) is part of
+    the same token, not prose after it, and is consumed either way.
+    Every other `$`
     construct — `$s1`, `$25771d`, `$?a…[then][else]` chains, `${…}`
     arithmetic, the pronoun forms `$ghis:her;` / `$ghim:her;`, the
     divisor forms `$/10;s1`, and the bare unit/count forms `$u`, `$z`,
@@ -1210,8 +1290,14 @@ def _replace_client_tokens(text):
     `;s1` behind. A money figure (`$5` with no letter behind the digits)
     is prose and is kept.
     """
-    text = re.sub(r"\$@spelldesc\d+(?:\|cnIQ\d+:)?",
-                  "(spell description not recorded in this build)", text)
+    def spelldesc(match):
+        recorded = (spell_refs or {}).get(match.group(1))
+        clean = _clean_spelldesc_text(recorded)
+        if clean is not None:
+            return clean
+        return "(spell description not recorded in this build)"
+
+    text = re.sub(r"\$@spelldesc(\d+)(?:\|cnIQ\d+:)?", spelldesc, text)
     out = []
     index = 0
     while index < len(text):
@@ -1297,8 +1383,11 @@ def _item_effects_text(item):
     Publishing any of them verbatim ships markup in a headline effect
     line, so each class becomes words that say the figure is not
     recorded — never a number the row does not carry, and never the
-    placeholder itself. The article before a substituted word is
-    re-agreed ("a X% chance" becomes "an unknown chance", not
+    placeholder itself. The one exception is a `$@spelldesc<id>` whose
+    target spell's recorded description is token-free: the producer
+    joins it (`spell_ref_texts`, see `_clean_spelldesc_text`) and the
+    description is drawn in place of the token. The article before a
+    substituted word is re-agreed ("a X% chance" becomes "an unknown chance", not
     "a unknown chance"), and the whitespace a substitution strands
     before punctuation is folded back onto it ("damage ." never ships):
     a control character the KB embeds (`damage\\x02.`) must not leave a
@@ -1330,8 +1419,13 @@ def _item_effects_text(item):
     # `_replace_client_tokens`.
     text = re.sub(r"\|c[0-9A-Fa-f]{8}", "", text)
     text = re.sub(r"\|cn[A-Za-z0-9_]+:", "", text)
-    text = re.sub(r"\|r(?![A-Za-z])", "", text)
-    text = _replace_client_tokens(text)
+    # The reset is consumed unconditionally: a lookahead requiring a
+    # non-letter next (the round-3 form) lets `|rFoo` — reset glued to
+    # the word it resets to — survive verbatim whenever prose follows
+    # the code with no separator. `|r` is markup wherever it stands;
+    # the word after it is prose and stays.
+    text = re.sub(r"\|r", "", text)
+    text = _replace_client_tokens(text, spell_refs)
 
     def bare_ref(match):
         kind, ident = match.group(1).casefold(), match.group(2)
@@ -1846,11 +1940,17 @@ def _zero_source_fields(item, document):
     provenance = _item_provenance(document)
     # The searched-sources list names the tables, not the old conflation
     # ("pinned client dump carries no loot table" — the pinned *world*
-    # dump does carry loot tables; they were searched). For the one item
-    # whose absence was measured table-by-table (`_LOOT_ABSENT_ITEM`), the
-    # measured result rides along with its dump pin and row counts; every
-    # other zero-source item names the same searched tables without
-    # claiming a per-item dump search this page did not run.
+    # dump does carry loot tables; they were searched). All twelve
+    # `*_loot_template` tables are named with their row counts
+    # (`_LOOT_TABLE_COUNTS`, re-derived from the sha-pinned dump), never
+    # a wildcard. For the one item whose absence was measured
+    # table-by-table (`_LOOT_ABSENT_ITEM`), the measured result rides
+    # along with its dump pin; every other zero-source item names the
+    # same twelve tables and counts without claiming a per-item dump
+    # search this page did not run. Acquisition and Drop share one
+    # scope phrase (`searched_scope`), and Drop's points at the
+    # Acquisition paragraph that carries the counts, so the two fields
+    # cannot drift to different scopes.
     try:
         ident = int(item.get("id"))
     except (TypeError, ValueError):
@@ -1860,25 +1960,38 @@ def _zero_source_fields(item, document):
             f" Searched 2026-12-07 in the pinned world dump "
             f"{_DUMP_NAME} (sha256 {_DUMP_SHA256[:12]}…"
             f"{_DUMP_SHA256[-6:]}, the pin wow-site/map_render.py names): "
-            "creature_loot_template (230,893 rows) holds six rows for "
-            "Entry 10508 and reference_loot_template (9,976 rows) holds "
-            "that NPC's one reference group (Entry 30293, 12 rows), and "
-            "no row in either table — nor in any other *_loot_template "
-            "table in the dump — carries Item 273112; the knowledge base "
-            "was likewise searched across every table and column (the "
-            "only hit is items.id itself). This item's drop is therefore "
-            "absent from every pinned source searched, not unsearched.")
+            f"all twelve *_loot_template tables are "
+            f"{_loot_table_counts_text()} — {_LOOT_TABLE_TOTAL:,} rows "
+            "in all — and creature_loot_template holds six rows for "
+            "Entry 10508 while reference_loot_template holds that "
+            "NPC's one reference group (Entry 30293, 12 rows); no row "
+            "in any of the twelve carries Item 273112 (Item=273112 in "
+            "zero rows across all twelve); the knowledge base was "
+            "likewise searched across every table and column (the "
+            "only hit is items.id itself). This item's drop is "
+            "therefore absent from every pinned source searched, not "
+            "unsearched.")
+        searched_scope = (
+            "that index and all twelve *_loot_template tables in the "
+            "pinned world dump (each named with its row count in the "
+            "dump paragraph appended to this Acquisition field)")
     else:
         dump_evidence = (
-            " The pinned world dump's loot tables "
-            "(creature_loot_template, reference_loot_template) are named "
-            "here as the server-side sources; they are not joined into "
-            "this page's source rows.")
+            " The pinned world dump's twelve *_loot_template tables "
+            "are named here with their row counts as the server-side "
+            f"sources ({_loot_table_counts_text()}; "
+            f"{_LOOT_TABLE_TOTAL:,} rows in all): they are not joined "
+            "into this page's source rows, and no per-item search of "
+            "them is claimed for this item.")
+        searched_scope = (
+            "that index; the pinned world dump's twelve "
+            "*_loot_template tables are named with their row counts "
+            "in the dump paragraph appended to this Acquisition field "
+            "(the server-side sources this page does not join)")
     acquisition = (
         "Acquisition: unknown — no source row is recorded for this item in "
         f"the knowledge base's item_sources index ({provenance}); searched "
-        "sources: that index, and the pinned world dump's "
-        "creature_loot_template and reference_loot_template tables. No "
+        f"sources: {searched_scope}. No "
         "acquisition can be confirmed from the sources this page joins." +
         dump_evidence)
     recipe_parts = _learned_recipe_parts(document)
@@ -1917,9 +2030,8 @@ def _zero_source_fields(item, document):
                 "item in this build.")
     drop = (
         "Drop: unknown — no drop row for this item in the knowledge base's "
-        f"item_sources index ({provenance}); searched sources: that index "
-        "and the pinned world dump's creature_loot_template and "
-        "reference_loot_template tables, so no dropping creature or chance "
+        f"item_sources index ({provenance}); searched sources: "
+        f"{searched_scope}, so no dropping creature or chance "
         "can be named from the sources this page joins.")
     return " ".join((acquisition, requirement, requirement_reagents, drop))
 

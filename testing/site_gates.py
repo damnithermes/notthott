@@ -6015,6 +6015,63 @@ def case_wowhead_upgrade(ctx):
     if joined_ref != "Use: Restores health over 18 sec.":
         _fail("wowhead-upgrade", "D1 a joined bare spell ref draws its text",
               joined_ref)
+    # Round 4: a clean $@spelldesc target joins its recorded description
+    # (15 token-free targets in this build); a template-bearing or
+    # missing one keeps the explicit substitution. The producer join is
+    # `search.ref_texts` over `db2_spells` — description only, no name
+    # fallback — and the view re-checks token-freedom before drawing.
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("CREATE TABLE db2_spells (spell_id TEXT, name TEXT, "
+                     "description TEXT)")
+        conn.executemany("INSERT INTO db2_spells VALUES (?, ?, ?)", (
+            ("1308117", "Stock Crate",
+             "Fill the crate with any bundle from the following list:"),
+            ("434", "Food",
+             "Restores $o1 health over $d. Must remain seated while eating."),
+            ("999", "Nameless Template", "")))
+        joined_desc_refs, _item_refs = ctx.search.ref_texts(conn, {
+            "effects": "Use: $@spelldesc1308117 $@spelldesc434 "
+                       "$@spelldesc999 $@spelldesc424242",
+            "description": ""})
+    finally:
+        conn.close()
+    if joined_desc_refs != {
+            "1308117": "Fill the crate with any bundle from the "
+                       "following list:"}:
+        _fail("wowhead-upgrade",
+              "D1 only the clean spelldesc target joins via ref_texts",
+              str(joined_desc_refs))
+    clean_join = ctx.view._item_effects_text({
+        "effects": "Use: $@spelldesc1308117|cnIQ1: - 20 Peacebloom "
+                   "- 20 Silverleaf|r",
+        "spell_ref_texts": joined_desc_refs})
+    if clean_join != ("Use: Fill the crate with any bundle from the "
+                      "following list: - 20 Peacebloom - 20 Silverleaf"):
+        _fail("wowhead-upgrade", "D1 a clean spelldesc target draws its "
+              "description", clean_join)
+    dirty_join = ctx.view._item_effects_text({
+        "effects": "Use: $@spelldesc434 If you spend at least 10 sec eating.",
+        "spell_ref_texts": {
+            "434": "Restores $o1 health over $d. Must remain seated "
+                   "while eating."}})
+    if ("(spell description not recorded in this build)" not in dirty_join
+            or "$" in dirty_join):
+        _fail("wowhead-upgrade", "D1 a template-bearing spelldesc target "
+              "keeps the substitution", dirty_join)
+    # The colour reset is consumed unconditionally: `|rFoo` (reset
+    # glued to the word it resets to) must not survive behind a
+    # lookahead that requires a non-letter next.
+    for effects, needle in (
+            ("Use: Holds steady |rFoo applies after the reset.",
+             "Holds steady Foo applies"),
+            ("Use: |cFFffffffRequires the thing |rFoo follows.",
+             "Requires the thing Foo follows.")):
+        cleaned = ctx.view._item_effects_text({"effects": effects})
+        if needle not in cleaned or "|r" in cleaned or "|" in cleaned:
+            _fail("wowhead-upgrade", "D1 |rFoo leaves no reset behind",
+                  f"{effects!r} -> {cleaned!r}")
     # D1 scan: every effect text the fixture holds, through the same
     # cleaning the card draws. A placeholder class added tomorrow fails
     # here by shape, not by a page somebody remembered to check. The
@@ -6035,8 +6092,8 @@ def case_wowhead_upgrade(ctx):
     finally:
         connection.close()
     unresolved = re.compile(
-        r"\bX%|\bX\b|\$@|\$\d*[A-Za-z]|\$[A-Za-z?{/]"
-        r"|:her;|:him;|\|cn|\|c[0-9A-Fa-f]{8}"
+        r"\$|:her;|:him;|:his;|:hers;|;s\d+|\|cn|\|c[0-9A-Fa-f]{8}|\|r"
+        r"|\bX%|\bX\b|\$@|\$\d*[A-Za-z]|\$[A-Za-z?{/]"
         r"|\bspells?\s+\d+\b|\bitems?\s+\d+\b|\s[.,;:!?]")
     for row in fixture_effects:
         cleaned = ctx.view._item_effects_text(
@@ -6140,6 +6197,50 @@ def case_wowhead_upgrade(ctx):
         if needle not in notices:
             _fail("wowhead-upgrade", f"D2 {needle!r} on the blueprint page",
                   notices[:600])
+    # Round 4: every one of the twelve loot tables is named on the page
+    # with its row count (re-derived from the sha-pinned dump; total
+    # 270,853), and the measured absence is Item=273112 in zero rows
+    # across all twelve — no wildcard. Drop points at the Acquisition
+    # paragraph carrying the counts, so both fields share one scope.
+    for needle in ("creature_loot_template (230,893 rows)",
+                   "reference_loot_template (9,976 rows)",
+                   "disenchant_loot_template (180 rows)",
+                   "fishing_loot_template (2,491 rows)",
+                   "gameobject_loot_template (13,944 rows)",
+                   "item_loot_template (2,662 rows)",
+                   "mail_loot_template (124 rows)",
+                   "milling_loot_template (51 rows)",
+                   "pickpocketing_loot_template (6,901 rows)",
+                   "prospecting_loot_template (48 rows)",
+                   "skinning_loot_template (3,140 rows)",
+                   "spell_loot_template (443 rows)",
+                   "270,853 rows", "Item=273112 in zero rows",
+                   "all twelve *_loot_template tables"):
+        if needle not in notices:
+            _fail("wowhead-upgrade",
+                  f"D2 twelve-table count {needle!r} on the blueprint page",
+                  notices[:1200])
+    # A zero-source item with no measured dump absence names the same
+    # twelve tables and counts, claims no per-item dump search, and
+    # never borrows the 273112 zero.
+    generic_blocks = ctx.view.item_page({
+        "item": {"id": 999999, "name": "Nowhere Widget", "quality": 1,
+                 "effects": "Use: Does a thing."},
+        "sources": [], "counts": {},
+        "built_at": "2026-12-02T04:53:37Z", "build": "1.60.1.71139"})
+    generic_notices = " ".join(block.get("text") or ""
+                               for block in generic_blocks
+                               if block.get("kind") == "notice")
+    for needle in ("spell_loot_template (443 rows)",
+                   "disenchant_loot_template (180 rows)",
+                   "no per-item search of them is claimed"):
+        if needle not in generic_notices:
+            _fail("wowhead-upgrade",
+                  f"D2 twelve-table counts on a generic zero-source "
+                  f"page ({needle!r})", generic_notices[:1200])
+    if "Item=273112 in zero rows" in generic_notices:
+        _fail("wowhead-upgrade", "D2 generic page borrows the 273112 zero",
+              generic_notices[:1200])
     if "pinned client dump carries no loot table" in notices:
         _fail("wowhead-upgrade", "D2 no stale client-dump loot claim",
               notices[:600])
