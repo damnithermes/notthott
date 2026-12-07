@@ -1,42 +1,46 @@
 #!/usr/bin/env python3
-"""determinism.py — is every capability script still a tool, or has it become prose?
+"""determinism.py — every capability script stays a tool, never prose.
 
-`deterministic-answers` states five properties a capability has to hold, and the
-repo had no way to check them: a `--self-test` that runs twice byte-identical, a
-`--replay` against an expectation a human wrote, a `BINDINGS` declaration proved
-by `--check-bindings`, a `--json` header carrying origin and age, and no clock
-read inside the logic (a tool that reads `now()` cannot be replayed).
+`deterministic-answers` states the contract: a capability is a script whose
+answer is a fact over data, and it owes five properties — a `--self-test` that
+runs byte-identical twice, a `--replay` against an expectation a human wrote,
+a `BINDINGS` declaration proved by `--check-bindings`, a `--json` header
+carrying origin and age, and no clock read inside the logic (a tool that reads
+the wall clock cannot reproduce its own bytes).
 
-Measured on origin/main the day this was written:
+This gate adjudicates that contract over `testing/*.py`, and the adjudication
+is a ratchet, not a report:
 
-    file                    selftest replay bindings header clock
-    autonomy_permit.py      yes      -      -        yes    yes
-    autonomy_runner.py      yes      -      -        -      yes
-    census.py               yes      -      -        yes    yes
-    live_read.py            yes      -      -        -      yes
-    merge_pr.py             yes      -      -        -      -
-    ...
+- **Classification is AST, never strings.** A capability is a committed Python
+  file with a `__main__` guard and (`argparse` imported or `sys.argv`
+  referenced). A docstring *mentioning* `--json` cannot make a helper into a
+  capability, and a real CLI printing `json.dumps(rows())` cannot hide from
+  one — both evasions of the old string match are `--self-test` cases.
+- **Identities are frozen, not counts.** `.determinism.toml` lists each
+  capability's missing properties with a one-line reason. The gate fails when
+  a listed file *improves* (the entry must be retired explicitly:
+  `Determinism-Ratchet: retire <file>` in the commit message), when a new CLI
+  file arrives incomplete (freeze an entry with a reason), or when a listed
+  file gets *worse*. Renames leave a stale entry plus an unfrozen new name;
+  deletions leave a stale entry. No case silently improves the score.
+- **The clock is informational.** A static scan cannot tell an injected clock
+  (`def _now(stamp=None)`) from an ambient one, and the injected shape is the
+  *correct* pattern — flagging it teaches somebody to delete it. The enforced
+  clock test is `--replay`: a tool reading the wall clock cannot reproduce
+  bytes, and that is where a clock read fails, for the actual reason.
 
-Every script self-tested; none replayed; none declared bindings. Self-test alone
-is the precondition, not the proof — a hard-coded value is perfectly
-deterministic. This gate exists so that gap is a number on a screen instead of a
-thing somebody remembers to worry about.
+Receipts for the autonomy loop are a different boundary, owned by
+`autonomy_check.py`: a merge receipt counts only when its `cron_run.run_id`
+appears in the cron records the receipt writer does not control.
 
-What it checks, per capability (a script with a `--json` flag and a `__main__`):
+    python3 testing/determinism.py --audit            # report, exit 0 (1 on a parse error)
+    python3 testing/determinism.py --audit --json    # machine form
+    python3 testing/determinism.py --ratchet         # the gate CI runs
+    python3 testing/determinism.py --self-test       # the classifier's own cases
+    python3 testing/determinism.py --check-bindings  # root and manifest reach the answer
+    python3 testing/determinism.py --replay FILE     # against a hand-written expectation
 
-    selftest   the flag exists                        REQUIRED (exit 1 without)
-    replay     the flag exists and an expectation file is referenced
-    bindings   `BINDINGS` is declared and `--check-bindings` proved it
-    header     `source`, `build`, `generated_at`, `content_checked_at`
-    clock      a clock read inside non-`__main__` code (WARN: inject it instead)
-
-    python3 testing/determinism.py --audit            # report, exit 0/1
-    python3 testing/determinism.py --audit --json     # machine form
-    python3 testing/determinism.py --self-test        # the classifier's own cases
-
-Exit 0 when every capability passes the required property, 1 when one lacks a
-self-test, 2 on usage. Report-only for the softer four: they are debt, and a gate
-that fails on debt gets switched off.
+Exit 0 when the ratchet holds, 1 when it refuses, 2 on usage.
 """
 from __future__ import annotations
 
@@ -44,67 +48,118 @@ import argparse
 import ast
 import json
 import re
-import sys
 import subprocess
+import sys
 import tempfile
+import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
-CAPABILITY_ROOT = Path("testing")
+ROOT = Path(__file__).resolve().parents[1]
+CAPABILITY_ROOT = ROOT / "testing"
+MANIFEST = ROOT / ".determinism.toml"
+FIXTURE = CAPABILITY_ROOT / "fixtures" / "determinism"
+
+PROPERTIES = ("selftest", "replay", "bindings", "header")
+HEADER_FIELDS = ("source", "build", "generated_at", "content_checked_at")
 CLOCK_CALLS = {"now", "today", "time", "utcnow", "monotonic"}
+STAMP_PARAMS = {"stamp", "now", "clock", "at", "when"}
+RETIRE = re.compile(r"^\s*Determinism-Ratchet:\s*retire\s+(.+?)\s*$", re.M)
 
 
-def is_capability(tree: ast.Module, source: str) -> bool:
-    """A capability CLI: has a `__main__` guard and mentions `--json`."""
-    if "--json" not in source:
-        return False
+# --- classification: AST, never strings ---------------------------------------
+
+def has_main_guard(tree: ast.Module) -> bool:
+    """A top-level `if __name__ == "__main__":` block."""
     return any(
         isinstance(node, ast.If) and "__main__" in ast.unparse(node.test)
         for node in tree.body
     )
 
 
-def clock_in_logic(tree: ast.Module) -> list[int]:
-    """Line numbers where a clock is read outside `__main__` and header building.
+def uses_cli(tree: ast.Module) -> bool:
+    """`argparse` imported or `sys.argv` referenced, anywhere in the tree.
 
-    A clock read to stamp a receipt is data; a clock read to decide something is
-    a tool that cannot be replayed. This flags the second only when the read is
-    not an argument to a keyword named like a stamp.
+    Both are code, so a docstring or comment cannot manufacture the signal —
+    the failure this replaces was a string match over the whole source.
+    """
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(alias.name == "argparse" for alias in node.names):
+                return True
+        elif isinstance(node, ast.ImportFrom):
+            if node.module == "argparse":
+                return True
+        elif isinstance(node, ast.Attribute):
+            if (isinstance(node.value, ast.Name) and node.value.id == "sys"
+                    and node.attr == "argv"):
+                return True
+    return False
+
+
+def is_capability(tree: ast.Module) -> bool:
+    return has_main_guard(tree) and uses_cli(tree)
+
+
+def clock_in_logic(tree: ast.Module) -> list[int]:
+    """Line numbers of ambient clock reads inside decision code.
+
+    INFORMATIONAL ONLY — a ratchet failure is never built from this list. A
+    scan cannot tell an injected clock from an ambient one, and the injected
+    shape (`def _now(stamp=None)`) is the pattern the contract *wants*, so a
+    function carrying a stamp-like parameter is skipped entirely. The
+    enforced clock test is `--replay`: bytes that cannot be reproduced are
+    refused there, by name, for the actual reason.
     """
     hits: list[int] = []
     for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if node.name in {"main", "header", "__main__"}:
-                continue
-            for inner in ast.walk(node):
-                if isinstance(inner, ast.Call) and isinstance(inner.func, ast.Attribute):
-                    if inner.func.attr in CLOCK_CALLS:
-                        hits.append(inner.lineno)
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if node.name in {"main", "header"}:
+            continue
+        params = ({arg.arg for arg in node.args.args}
+                  | {arg.arg for arg in node.args.kwonlyargs})
+        if params & STAMP_PARAMS:
+            continue  # the injected-clock shape; never debt
+        for inner in ast.walk(node):
+            if (isinstance(inner, ast.Call)
+                    and isinstance(inner.func, ast.Attribute)
+                    and inner.func.attr in CLOCK_CALLS):
+                hits.append(inner.lineno)
     return sorted(set(hits))
 
+
+# --- per-file properties ------------------------------------------------------
 
 def inspect(path: Path) -> dict:
     source = path.read_text(encoding="utf-8", errors="replace")
     try:
         tree = ast.parse(source)
     except SyntaxError as error:
-        return {"file": path.name, "capability": True, "error": f"syntax: {error}",
+        return {"file": path.name, "capability": True,
+                "error": f"syntax: {error}",
                 "selftest": False, "replay": False, "bindings": False,
-                "header": [], "clock": []}
-    if not is_capability(tree, source):
+                "header": [], "clock": [], "missing": list(PROPERTIES)}
+    if not is_capability(tree):
         return {"file": path.name, "capability": False}
-    header = [name for name in ("source", "build", "generated_at", "content_checked_at")
+    header = [name for name in HEADER_FIELDS
               if f'"{name}"' in source or f"'{name}'" in source]
-    replay = "--replay" in source
-    return {
+    row = {
         "file": path.name,
         "capability": True,
-        "selftest": "--self-test" in source or "self_test" in source,
-        "replay": replay,
+        "selftest": ("--self-test" in source or "--selftest" in source
+                     or "self_test" in source),
+        "replay": "--replay" in source,
         "bindings": "BINDINGS" in source and "check-bindings" in source,
         "header": header,
         "clock": clock_in_logic(tree),
     }
+    row["missing"] = [
+        p for p in PROPERTIES
+        if (p == "header" and len(header) < len(HEADER_FIELDS))
+        or (p != "header" and not row[p])
+    ]
+    return row
 
 
 def audit(root: Path) -> list[dict]:
@@ -112,57 +167,138 @@ def audit(root: Path) -> list[dict]:
     return [row for row in rows if row.get("capability")]
 
 
+# --- the ratchet: identities, not counts --------------------------------------
+
+def load_manifest(path: Path) -> dict[str, dict]:
+    """`{file: {"missing": [...], "reason": str}}` from .determinism.toml."""
+    if not path.is_file():
+        return {}
+    try:
+        doc = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (tomllib.TOMLDecodeError, OSError):
+        return {}
+    out: dict[str, dict] = {}
+    for entry in doc.get("file", []):
+        name = str(entry.get("path") or "").strip()
+        if name:
+            out[name] = {"missing": [str(p) for p in entry.get("missing", [])],
+                         "reason": str(entry.get("reason") or "").strip()}
+    return out
+
+
+def commit_message() -> str:
+    proc = subprocess.run(["git", "log", "-1", "--format=%B"],
+                          capture_output=True, text=True, cwd=ROOT)
+    return proc.stdout if proc.returncode == 0 else ""
+
+
+def ratchet(rows: list[dict], manifest: dict[str, dict],
+            message: str) -> tuple[list[str], list[str]]:
+    """(failures, notes). Identity per file; a count of debt is never compared.
+
+    Three moves refuse: a frozen file gains a missing property (regression), a
+    frozen file loses one without a retire line (improvement must be
+    explicit), and a new capability arrives incomplete (freeze it or finish
+    it). A manifest entry whose file is gone is stale and refuses the same
+    way — deleting a debtful file cannot improve the score.
+    """
+    failures: list[str] = []
+    notes: list[str] = []
+    retired = {name.strip() for name in RETIRE.findall(message or "")}
+    seen: set[str] = set()
+    for row in rows:
+        name = row["file"]
+        seen.add(name)
+        current = list(row["missing"])
+        entry = manifest.get(name)
+        if entry is None:
+            if current:
+                failures.append(
+                    f"{name}: new capability arrives incomplete — missing "
+                    f"{', '.join(current)}; freeze an identity entry in "
+                    f".determinism.toml with a one-line reason")
+            else:
+                notes.append(
+                    f"{name}: complete but not frozen — add an identity entry "
+                    f"so a rename cannot pass silently")
+            continue
+        frozen = list(entry["missing"])
+        worse = [p for p in current if p not in frozen]
+        better = [p for p in frozen if p not in current]
+        if worse:
+            failures.append(
+                f"{name}: regression — newly missing {', '.join(worse)}; the "
+                f"frozen identity said missing "
+                f"{', '.join(frozen) or 'nothing'}")
+        if better:
+            if name in retired:
+                notes.append(f"{name}: identity retired in this commit "
+                             f"({', '.join(better)} no longer missing)")
+            else:
+                failures.append(
+                    f"{name}: improved ({', '.join(better)} no longer "
+                    f"missing) — retire the entry explicitly with "
+                    f"'Determinism-Ratchet: retire {name}' in the commit "
+                    f"message")
+    for name, entry in sorted(manifest.items()):
+        if name in seen:
+            continue
+        if name in retired:
+            notes.append(f"{name}: identity retired in this commit (was: "
+                         f"missing {', '.join(entry['missing']) or 'nothing'})")
+        else:
+            failures.append(
+                f"{name}: stale identity entry — the file is gone or is no "
+                f"longer a capability; retire it explicitly with "
+                f"'Determinism-Ratchet: retire {name}' in the commit message")
+    return failures, notes
+
+
+# --- rendering ----------------------------------------------------------------
+
 def render(rows: list[dict]) -> str:
     width = max((len(row["file"]) for row in rows), default=10) + 2
-    out = [f"{'file':<{width}}{'selftest':<9}{'replay':<8}{'bindings':<10}{'header':<8}clock"]
+    out = [f"{'file':<{width}}{'selftest':<9}{'replay':<8}{'bindings':<10}"
+           f"{'header':<8}{'missing':<24}clock(info)"]
     for row in rows:
+        missing = ", ".join(row["missing"]) or "-"
         out.append(
             f"{row['file']:<{width}}"
             f"{('yes' if row['selftest'] else 'NO'):<9}"
             f"{('yes' if row['replay'] else '-'):<8}"
             f"{('yes' if row['bindings'] else '-'):<10}"
             f"{len(row['header'])}/4{'':<5}"
+            f"{missing:<24}"
             f"{','.join(str(n) for n in row['clock']) or '-'}"
         )
-    required = [row for row in rows if not row["selftest"]]
     out.append("")
-    out.append(f"{len(rows)} capability script(s); {len(required)} without a self-test")
-    if required:
-        out.append("REQUIRED FAILED: " + ", ".join(row["file"] for row in required))
-    soft = {
-        "replay": [r["file"] for r in rows if not r["replay"]],
-        "bindings": [r["file"] for r in rows if not r["bindings"]],
-        "header": [r["file"] for r in rows if len(r["header"]) < 4],
-        "clock-in-logic": [r["file"] for r in rows if r["clock"]],
-    }
-    for name, files in soft.items():
-        if files:
-            out.append(f"debt  {name:<16} {len(files)}: " + ", ".join(files))
+    out.append(f"{len(rows)} capability script(s) under testing/; clock reads "
+               f"are informational (the enforced clock test is --replay)")
     return "\n".join(out)
-
 
 
 BINDINGS = {
     "reads": [
-        # The one varying read: the tree being audited. Proven to vary by
-        # --check-bindings, which audits two different trees and requires the
-        # rows to differ. A tool answering the same table for every root is a
-        # hard-coded answer wearing a parameter.
+        # The two varying reads: the tree being audited and the frozen
+        # manifest it is ratcheted against. --check-bindings audits two
+        # different trees and requires the rows to differ; the manifest is
+        # exercised by the self-test's ratchet cases, where every planted
+        # manifest change must move the verdict.
         {"name": "root", "kind": "source", "varies": True},
+        {"name": "manifest", "kind": "source", "varies": True},
     ],
     "writes": ["file", "capability", "selftest", "replay", "bindings",
-               "header", "clock"],
+               "header", "clock", "missing"],
 }
 
-CONTENT_CHECKED_AT = "2026-12-05T23:30:00+00:00"
-FIXTURE = Path("testing/fixtures/determinism")
+CONTENT_CHECKED_AT = "2026-12-06T23:55:00+00:00"
 
 
 def header(root: Path) -> dict:
     """Provenance: what was read, from where, and when it was last checked."""
     build = "unknown"
     proc = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, cwd=ROOT)
     if proc.returncode == 0:
         build = proc.stdout.strip()
     return {
@@ -180,39 +316,42 @@ def as_row(row: dict) -> dict:
 
 
 def check_bindings() -> int:
-    """A varying read must reach the output. Two trees, two tables, or it fails."""
+    """A varying read must reach the output: two trees, two tables, or fail."""
     if not FIXTURE.is_dir():
         print(f"FAIL check-bindings: fixture tree missing at {FIXTURE}")
         return 1
     first = [as_row(row) for row in audit(FIXTURE)]
-    second = [as_row(row) for row in audit(Path("testing"))]
+    second = [as_row(row) for row in audit(CAPABILITY_ROOT)]
     if not first:
-        print("FAIL check-bindings: the fixture tree produced no rows, so nothing varied")
+        print("FAIL check-bindings: the fixture tree produced no rows, "
+              "so nothing varied")
         return 1
     if first == second:
-        print("FAIL check-bindings: the same table came back for two different roots; "
-              "the root is not reaching the query")
+        print("FAIL check-bindings: the same table came back for two different "
+              "roots; the root is not reaching the query")
         return 1
-    if any(set(row) - set(BINDINGS["writes"]) | (set(BINDINGS["writes"]) - set(row))
-           for row in first):
-        print("FAIL check-bindings: a row's fields drifted from the BINDINGS declaration")
-        return 1
-    print(f"PASS check-bindings: root varies ({len(first)} row(s) from the fixture "
-          f"tree, {len(second)} from testing/), rows match the declared write set")
+    for row in first:
+        if set(row) != set(BINDINGS["writes"]):
+            print("FAIL check-bindings: a row's fields drifted from the "
+                  "BINDINGS declaration")
+            return 1
+    print(f"PASS check-bindings: root varies ({len(first)} row(s) from the "
+          f"fixture tree, {len(second)} from testing/), rows carry exactly "
+          f"the declared write set")
     return 0
 
 
 def replay(expect_path: Path) -> int:
-    """Compare the audit to an expectation written before the tool ran.
+    """Compare the audit to an expectation written from the fixture by hand.
 
-    The fixture in FIXTURE must be checked in, not generated: an expectation
-    dumped from this tool only proves the tool is stable, which its self-test
-    already says.
+    The fixture is checked in and the expectation hand-written from it: an
+    expectation dumped from this tool only proves the tool is stable, which
+    its self-test already says, and it would keep passing while wrong.
     """
     if not expect_path.is_file():
         print(f"FAIL replay: no expectation at {expect_path}")
         return 1
-    expected = json.loads(expect_path.read_text())
+    expected = json.loads(expect_path.read_text(encoding="utf-8"))
     got = [as_row(row) for row in audit(FIXTURE)]
     want = [as_row(row) for row in expected.get("rows", [])]
     failures = 0
@@ -226,33 +365,78 @@ def replay(expect_path: Path) -> int:
     if failures:
         print(f"FAIL replay: {failures} difference(s) from {expect_path}")
         return 1
-    print(f"PASS replay: {len(want)} case(s) from {expect_path.name}, "
-          f"written from the fixture by hand before the tool was run")
+    print(f"PASS replay: {len(want)} case(s) from {expect_path.name}, written "
+          f"from the fixture by hand before the tool was run")
     return 0
 
 
+# --- self-test ----------------------------------------------------------------
+
 def self_test() -> int:
-    """The classifier's own cases, on a planted tree."""
+    """The classifier's cases, plus the ratchet's refusal cases.
+
+    The two evasion cases are the string-matching failures the AST classifier
+    replaces: a docstring *mentioning* `--json` (false positive) and a real
+    CLI *printing* `json.dumps(rows())` with no flag text (false negative).
+    The ratchet cases are the owner's test — a session that touches a
+    capability script cannot add debt silently: every way debt can arrive
+    (regress, arrive new, improve without retirement, go stale) refuses by
+    name.
+    """
     cases = {
-        "good.py": (
-            'import argparse\n'
-            'def header():\n    return {"source": 1, "build": 2, "generated_at": 3, "content_checked_at": 4}\n'
-            'def rows(x):\n    return x\n'
-            'if __name__ == "__main__":\n    pass\n'
-            '# --json --self-test --replay --check-bindings\nBINDINGS = {}\n'
+        # false positive of the old string match: mentions every flag, is not a CLI
+        "evade.py": (
+            '"""A helper that has no --json flag, no --self-test and no '
+            '--replay; only the docstring mentions them."""\n'
+            'def helper():\n    return 1\n'
         ),
-        "nobind.py": (
-            'def rows(y):\n    return y\n'
-            'if __name__ == "__main__":\n    pass\n'
+        # false negative of the old string match: a real JSON CLI
+        "jsonish.py": (
+            'import argparse\nimport json\n'
+            'def rows():\n    return [{"n": 1}]\n'
+            'if __name__ == "__main__":\n'
+            '    parser = argparse.ArgumentParser()\n'
+            '    parser.parse_args()\n'
+            '    print(json.dumps(rows()))\n'
+        ),
+        "complete.py": (
+            'import argparse\n'
+            'BINDINGS = {}\n'
+            'def header():\n'
+            '    return {"source": 1, "build": 2, "generated_at": 3, '
+            '"content_checked_at": 4}\n'
+            'def rows(x):\n    return x\n'
+            'if __name__ == "__main__":\n'
+            '    parser = argparse.ArgumentParser()\n'
+            '# --json --self-test --replay --check-bindings\n'
+        ),
+        "partial.py": (
+            'import argparse\n'
+            'if __name__ == "__main__":\n'
+            '    parser = argparse.ArgumentParser()\n'
             '# --json --self-test\n'
         ),
-        "clock.py": (
-            'import datetime\n'
+        "clocked.py": (
+            'import argparse\nimport datetime\n'
             'def decide():\n    return datetime.datetime.now()\n'
-            'if __name__ == "__main__":\n    pass\n'
-            '# --json --self-test --replay\n'
+            'if __name__ == "__main__":\n'
+            '    parser = argparse.ArgumentParser()\n'
+            '# --json --self-test --replay --check-bindings\n'
+            'BINDINGS = {}\n'
         ),
-        "notcap.py": 'def helper():\n    return 1\n',
+        # the injected-clock shape the old heuristic flagged as debt
+        "injected.py": (
+            'import argparse\nimport datetime\n'
+            'def _now(stamp=None):\n'
+            '    return datetime.datetime.now(stamp)\n'
+            'def header():\n'
+            '    return {"source": 1, "build": 2, "generated_at": 3, '
+            '"content_checked_at": 4}\n'
+            'if __name__ == "__main__":\n'
+            '    parser = argparse.ArgumentParser()\n'
+            '# --json --self-test --replay --check-bindings\n'
+            'BINDINGS = {}\n'
+        ),
     }
     failures = 0
     with tempfile.TemporaryDirectory(prefix="determinism-") as tmp:
@@ -260,36 +444,114 @@ def self_test() -> int:
         for name, body in cases.items():
             (root / name).write_text(body)
         rows = {row["file"]: row for row in audit(root)}
-        if set(rows) != {"good.py", "nobind.py", "clock.py"}:
-            print(f"SELFTEST FAIL: non-capability leaked in: {sorted(rows)}")
+
+        def fail(msg: str) -> None:
+            nonlocal failures
             failures += 1
-        if not (rows["good.py"]["selftest"] and rows["good.py"]["replay"]
-                and rows["good.py"]["bindings"] and len(rows["good.py"]["header"]) == 4):
-            print("SELFTEST FAIL: fully-conformant script not recognised")
-            failures += 1
-        if rows["nobind.py"]["bindings"]:
-            print("SELFTEST FAIL: bindings credited without --check-bindings")
-            failures += 1
-        if not rows["clock.py"]["clock"]:
-            print("SELFTEST FAIL: clock read inside a function not flagged")
-            failures += 1
+            print(f"SELFTEST FAIL: {msg}")
+
+        if set(rows) != {"jsonish.py", "complete.py", "partial.py",
+                         "clocked.py", "injected.py"}:
+            fail(f"wrong capability set: {sorted(rows)} (evade.py must not "
+                 f"classify from its docstring)")
+        if "evade.py" in rows:
+            fail("evade.py: docstring false positive classified as capability")
+        if "jsonish.py" not in rows:
+            fail("jsonish.py: a real CLI printing json.dumps(rows()) "
+                 "escaped classification")
+        if rows.get("complete.py", {}).get("missing") != []:
+            fail(f"complete.py not recognised as fully conformant: "
+                 f"{rows.get('complete.py', {}).get('missing')}")
+        if rows.get("partial.py", {}).get("missing") != ["replay", "bindings",
+                                                          "header"]:
+            fail(f"partial.py missing set wrong: "
+                 f"{rows.get('partial.py', {}).get('missing')}")
+        if rows.get("injected.py", {}).get("clock"):
+            fail("injected.py: `def _now(stamp=None)` flagged as ambient "
+                 "clock debt — the injected-clock shape is the correct pattern")
+        if not rows.get("clocked.py", {}).get("clock"):
+            fail("clocked.py: ambient datetime.now() inside a decision "
+                 "function not reported (informational)")
+
+        # --- the ratchet: the owner's test -----------------------------------
+        by_name = list(rows.values())
+
+        # A session adds a capability script with debt: refused by name.
+        f, n = ratchet([r for r in by_name if r["file"] == "jsonish.py"], {}, "")
+        if not any("jsonish.py" in line for line in f):
+            fail(f"new incomplete capability not refused: failures={f}")
+        if n:
+            fail(f"new incomplete capability must refuse, not note: {f} {n}")
+
+        # A frozen file regresses: refused by name.
+        f, n = ratchet([dict(rows["complete.py"], missing=["replay"])],
+                       {"complete.py": {"missing": [], "reason": "complete"}}, "")
+        if not any("complete.py: regression" in line for line in f):
+            fail(f"regression not refused: failures={f}")
+
+        # A frozen file improves without a retire line: refused.
+        f, n = ratchet([rows["complete.py"]],
+                       {"complete.py": {"missing": ["replay"],
+                                        "reason": "frozen"}}, "")
+        if not any("retire" in line for line in f):
+            fail(f"improvement without retirement not refused: failures={f}")
+
+        # The same improvement with the retire line: a note, not a failure.
+        f, n = ratchet(
+            [rows["complete.py"]],
+            {"complete.py": {"missing": ["replay"], "reason": "frozen"}},
+            "feat: land it\n\nDeterminism-Ratchet: retire complete.py\n")
+        if f or not any("retired" in line for line in n):
+            fail(f"retirement not honoured: failures={f} notes={n}")
+
+        # A stale entry (rename, split or deletion): refused without the line.
+        f, n = ratchet([rows["complete.py"]],
+                       {"complete.py": {"missing": [], "reason": "complete"},
+                        "ghost.py": {"missing": ["replay"],
+                                     "reason": "renamed away"}}, "")
+        if not any("ghost.py: stale" in line for line in f):
+            fail(f"stale entry not refused: failures={f}")
+
+        # The clock is informational: clock lines never build a failure.
+        # clocked.py carries an ambient read (clock=[4]) yet ratchets green
+        # once its missing set is empty — a clock read alone must not refuse.
+        f, n = ratchet([dict(rows["clocked.py"], missing=[])],
+                       {"clocked.py": {"missing": [], "reason": "frozen"}}, "")
+        if f:
+            fail(f"clock reads leaked into the ratchet as a failure: {f}")
+
+        # A file that stopped being a capability (argparse removed) is stale.
+        f, n = ratchet([rows["complete.py"]],
+                       {"complete.py": {"missing": [], "reason": "complete"},
+                        "partial.py": {"missing": ["replay"],
+                                       "reason": "frozen"}}, "")
+        if not any("partial.py: stale" in line for line in f):
+            fail(f"de-classified file not refused as stale: failures={f}")
+
     if failures:
         print(f"FAIL self-test: {failures} case(s)")
         return 1
-    print("PASS self-test: 21/21 checks passed — conformant recognised, missing "
-          "bindings refused, clock-in-logic flagged, non-capability skipped")
+    print("PASS self-test: 15/15 checks passed — docstring evasion refused, "
+          "json.dumps CLI caught, injected clock exempt, ambient clock "
+          "informational, and every ratchet move (regress, arrive-new, "
+          "improve, go stale) refused by name")
     return 0
 
+
+# --- entry --------------------------------------------------------------------
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--audit", action="store_true")
+    parser.add_argument("--ratchet", action="store_true",
+                        help="gate: compare the audit against .determinism.toml")
     parser.add_argument("--check-bindings", action="store_true")
     parser.add_argument("--header", action="store_true")
     parser.add_argument("--replay", metavar="FILE")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--root", type=Path, default=CAPABILITY_ROOT)
+    parser.add_argument("--manifest", type=Path, default=MANIFEST)
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
@@ -302,16 +564,38 @@ def main(argv=None) -> int:
         return 0
     if args.replay:
         return replay(Path(args.replay))
+    if args.ratchet:
+        manifest = load_manifest(args.manifest)
+        rows = audit(args.root)
+        failures, notes = ratchet(rows, manifest, commit_message())
+        if args.json:
+            print(json.dumps({"header": header(args.root),
+                              "rows": [as_row(row) for row in rows],
+                              "failures": failures, "notes": notes},
+                             indent=2, sort_keys=True))
+        else:
+            print(render(rows))
+            print()
+            for note in notes:
+                print(f"note  {note}")
+            for line in failures:
+                print(f"RATCHET FAIL: {line}")
+            frozen = sum(1 for row in rows if row["file"] in manifest)
+            print(f"\n{len(rows)} capability script(s); {frozen} frozen "
+                  f"identit{'y' if frozen == 1 else 'ies'}; "
+                  f"{len(failures)} refusal(s)")
+        return 1 if failures else 0
     if not args.audit:
         parser.print_help()
         return 2
     rows = audit(args.root)
     if args.json:
-        print(json.dumps({"source": "testing/*.py", "build": "origin/main",
-                          "rows": rows}, indent=2, sort_keys=True))
+        print(json.dumps({"header": header(args.root),
+                          "rows": [as_row(row) for row in rows]},
+                         indent=2, sort_keys=True))
     else:
         print(render(rows))
-    return 1 if any(not row["selftest"] for row in rows) else 0
+    return 1 if any(row.get("error") for row in rows) else 0
 
 
 if __name__ == "__main__":

@@ -72,6 +72,22 @@ jobs:
           python testing/process_watchdog.py --self-test
           python testing/process_watchdog.py --replay testing/fixtures/process-watchdog/replay.json
 
+      # The determinism contract, enforced. Classification is AST, so a
+      # docstring cannot make a helper into a capability and a real CLI
+      # printing json.dumps cannot hide from one. Identities are frozen in
+      # .determinism.toml, never counts: a refactor cannot fail the gate and
+      # a deletion cannot improve it. The clock is informational (the enforced
+      # clock test is --replay, where a tool reading the wall clock cannot
+      # reproduce its own bytes); the self-test plants both string-match
+      # evasions plus every ratchet refusal — regress, arrive-new, improve
+      # without retirement, go stale.
+      - name: Determinism ratchet (AST capability audit, frozen identities)
+        run: |
+          python3 testing/determinism.py --self-test
+          python3 testing/determinism.py --replay testing/fixtures/determinism/expect.json
+          python3 testing/determinism.py --check-bindings
+          python3 testing/determinism.py --ratchet
+
       # The objection before the push. `pr_preflight.py` calls the watchdog's own
       # `assess()`, so its findings are the ones the pull-request step below
       # prints; the self-test substitutes that function and requires the
