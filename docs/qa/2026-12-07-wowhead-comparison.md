@@ -93,4 +93,4 @@ this session, the label carries `(unadjudicated)`; the harness rules.
 - **User feedback:** none collected, none claimed.
 
 Defect cards (card-ready bodies for the parent to file — a subagent cannot
-create kanban cards): `docs/qa/wowhead-comparison-defects.md`.
+create kanban cards): `docs/qa/2026-12-07-wowhead-comparison-defects.md`.

@@ -1,6 +1,6 @@
 # Wowhead comparison — defect findings (card-ready)
 
-**Source:** `docs/qa/wowhead-comparison.md` is the canonical ledger; this file is the triage view of it.
+**Source:** `docs/qa/2026-12-07-wowhead-comparison.md` is the canonical ledger; this file is the triage view of it.
 **Scope:** one calibration pass, 2026-12-07 (~21:30 UTC). Live demo `http://hermes.weedlun.me:8080`
 (Notthott v0.9.1 — Chronormu, read model built 2026-12-05T18:03:37Z, `32,011 items · 6,142 quests ·
 10,118 NPCs`) against the Wowhead **Forever** branch (page scrape via Firecrawl + Alexandria tooltips,
