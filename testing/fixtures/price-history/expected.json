@@ -1,0 +1,71 @@
+{
+  "source": "HermesAddon-10.lua, character block Douglas-6796, auctions window: prices[].seen, prices[].minBuyout/listings/quantity/source and owned[].sold/buyout/count/timeLeftSeconds read by hand from the dump; capturedAt=1796005022. Rows below are a hand-checked sample pinned beside the exact population counts, not a dump of ah_history.py's output.",
+  "expected_counts": {
+    "price_items": 400,
+    "owned_rows": 11,
+    "sold": 6,
+    "multi_seen": 16
+  },
+  "expected_price_rows": [
+    {
+      "dataset": "douglas-falcon",
+      "item_id": 4601,
+      "name": "Soft Banana Bread",
+      "minBuyout_copper": 114,
+      "seen": [
+        {"at": 1795997883, "minBuyout": 115},
+        {"at": 1796004957, "minBuyout": 114}
+      ],
+      "first_seen_at": 1795997883,
+      "last_seen_at": 1796004957,
+      "window_seconds": 7074,
+      "listings": 3,
+      "quantity": 47,
+      "source": "commodity",
+      "observed_at": 1796005022,
+      "age_field": "capturedAt"
+    },
+    {
+      "dataset": "douglas-falcon",
+      "item_id": 11137,
+      "name": "Vision Dust",
+      "minBuyout_copper": 899,
+      "seen": [
+        {"at": 1795982536, "minBuyout": 799},
+        {"at": 1796004948, "minBuyout": 899}
+      ],
+      "first_seen_at": 1795982536,
+      "last_seen_at": 1796004948,
+      "window_seconds": 22412,
+      "listings": 15,
+      "quantity": 2724,
+      "source": "commodity",
+      "observed_at": 1796005022,
+      "age_field": "capturedAt"
+    }
+  ],
+  "expected_outcome_rows": [
+    {
+      "dataset": "douglas-falcon",
+      "item_id": 7067,
+      "name": "Elemental Earth",
+      "buyout_copper": 3299,
+      "sold": true,
+      "count": 1,
+      "timeLeftSeconds": 3568,
+      "observed_at": 1796005022,
+      "age_field": "capturedAt"
+    },
+    {
+      "dataset": "douglas-falcon",
+      "item_id": 1710,
+      "name": "Greater Healing Potion",
+      "buyout_copper": 314,
+      "sold": true,
+      "count": 1,
+      "timeLeftSeconds": 3573,
+      "observed_at": 1796005022,
+      "age_field": "capturedAt"
+    }
+  ]
+}

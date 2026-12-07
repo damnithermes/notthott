@@ -687,6 +687,17 @@ jobs:
           python testing/capability_gate.py --self-test
           python testing/capability_gate.py
 
+      # The price-history capability ships CLI-first (an em-dash route), so the
+      # manifest can only hold its row to the reader's --self-test. This gate is
+      # the named consumer of the reader's --json fields (TELEMETRY.md): it
+      # asserts the observed price series and own-sale outcomes against a
+      # hand-checked capture, and its --self-test plants a corrupted price so a
+      # blinded gate cannot pass. A field with no consumer never ships.
+      - name: "Price history: every shipped field is consumed by a gate"
+        run: |
+          python testing/price_history_gate.py --self-test
+          python testing/price_history_gate.py
+
       # `docs/data-coverage.md` maps every ask.py intent and every corpus family
       # to the client tables and columns that answer it, or to a recorded
       # `no data` with the reason. This gate reads the intents out of ask.py and
