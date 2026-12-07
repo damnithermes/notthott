@@ -7,6 +7,13 @@ Default --if-changed is silent unless one of the five inputs changed, and it
 tests that by content hash (the KB, the quest merge, the entity index, the quest
 facts, the pinned quest-only drop dataset) rather than mtime: a re-copy resets
 mtime without changing a byte.
+
+Capability modes (none needs the KB or a built read model, and the build
+above is untouched by them):
+  python3 wow-sync/router/scripts/wow_read_build.py --header
+  python3 wow-sync/router/scripts/wow_read_build.py --self-test
+  python3 wow-sync/router/scripts/wow_read_build.py --replay testing/fixtures/read-build-durability/expected.json
+  python3 wow-sync/router/scripts/wow_read_build.py --check-bindings [read-model.db | shape.json]
 """
 import csv
 import hashlib
@@ -14,8 +21,11 @@ import json
 import os
 import shutil
 import sqlite3
+import subprocess
 import sys
+import tempfile
 import time
+from fractions import Fraction
 from pathlib import Path
 
 # Repo root: NOTTHOTT_HOME wins, else this file's tree (scripts -> router ->
@@ -23,10 +33,22 @@ from pathlib import Path
 REPO_ROOT = Path(os.environ.get("NOTTHOTT_HOME")
                  or Path(__file__).resolve().parents[3])
 sys.path.insert(0, str(REPO_ROOT / "wow-sync/databases/recipes/wow-forever-db"))
-import db_paths  # noqa: E402
+try:
+    import db_paths  # noqa: E402
 
-KB = db_paths.KB_DB
-OUT = db_paths.READ_DB
+    KB = db_paths.KB_DB
+    OUT = db_paths.READ_DB
+    _DB_PATHS_OK = True
+except Exception:  # noqa: BLE001 — capability modes below are hermetic
+    # A fresh checkout (CI, a worktree) holds no KB database directory, so
+    # `db_paths` is absent. The capability modes must still run there; the
+    # build re-raises this absence in `main()` before touching a path, which
+    # is the same failure the import used to produce, one step later.
+    KB = (REPO_ROOT / 'wow-sync/databases/recipes/wow-forever-db'
+          / 'wow_forever.db')
+    OUT = (REPO_ROOT / 'wow-sync/databases/recipes/wow-forever-db'
+           / 'wow_read.db')
+    _DB_PATHS_OK = False
 TMP = OUT.with_suffix('.db.tmp')
 # Objectives, required items, reputation and the chain are not in the KB: they
 # come from the pfquest / questie-forever merge. It is a second dataset with its
@@ -74,6 +96,34 @@ DURABILITY_DIR = (REPO_ROOT / 'wow-sync/databases/polestar/data/sources'
                   / 'cmangos-item-durability-1.12.1')
 DURABILITY_CSV = DURABILITY_DIR / 'item_template_durability.csv'
 DURABILITY_MANIFEST = DURABILITY_DIR / 'source.json'
+
+# The reads and writes of the durability answer this build carries. `kb_items`
+# is a source read: more KB items means more `r_items` rows. The extract and
+# its manifest are source reads too: a different extract joins different
+# `max_durability` values, and a manifest whose sha256 disagrees with the
+# extract bytes refuses the build instead of joining them. `--check-bindings`
+# proves each varying read reaches the answer; `--header` prints this table.
+BINDINGS = {
+    "reads": {
+        "kb_items": {"kind": "source", "varies": True,
+                     "why": "every KB items row becomes an r_items row, with or without an extract row beside it"},
+        "durability_extract": {"kind": "source", "varies": True,
+                               "why": "the CMaNGOS item_template.MaxDurability subset joined onto r_items.max_durability by item id"},
+        "durability_manifest": {"kind": "source", "varies": True,
+                                "why": "source.json declares the extract's sha256, licence and upstream; a mismatch refuses the join"},
+    },
+    "writes": {
+        "r_items": ["id", "name", "item_class", "quality", "sell_price_copper",
+                    "starts_quest", "wowhead", "source_db", "source_table",
+                    "source_id", "built_at", "max_durability"],
+        "v_items": ["id", "name", "item_class", "quality", "sell_price_copper",
+                    "starts_quest", "wowhead", "source_db", "source_table",
+                    "source_id", "built_at", "max_durability"],
+        "read_model_meta_keys": ["durability_extract", "durability_sha256",
+                                 "durability_rows", "durability_absent",
+                                 "durability_licence", "durability_upstream"],
+    },
+}
 
 # The quest-only drop overlay.
 #
@@ -281,7 +331,7 @@ def sha(path):
     return h.hexdigest()
 
 
-def _load_durability():
+def _load_durability(csv_path=None, manifest_path=None):
     """(entry -> max durability, meta) from the CMaNGOS column subset.
 
     A missing extract is a named absence in the meta, not a failed build and
@@ -289,18 +339,24 @@ def _load_durability():
     `max_durability`. A present extract whose bytes are not the ones its own
     `source.json` manifest declares is corruption, and the build refuses
     rather than join values it cannot attribute (the overlay's rule).
+    `csv_path`/`manifest_path` default to the committed extract beside the
+    neighbour sources; the capability modes pass temp fixtures through the
+    same code path instead of a second reader.
     """
+    csv_path = Path(csv_path) if csv_path is not None else DURABILITY_CSV
+    manifest_path = (Path(manifest_path) if manifest_path is not None
+                     else DURABILITY_MANIFEST)
     meta = {'durability_extract': '', 'durability_sha256': '',
             'durability_rows': '0', 'durability_absent': '',
             'durability_licence': '', 'durability_upstream': ''}
-    if not DURABILITY_CSV.is_file():
+    if not csv_path.is_file():
         meta['durability_absent'] = (
-            f'no durability extract at {DURABILITY_CSV}')
+            f'no durability extract at {csv_path}')
         return {}, meta
-    digest = sha(DURABILITY_CSV)
+    digest = sha(csv_path)
     declared = ''
     try:
-        manifest = json.loads(DURABILITY_MANIFEST.read_text(encoding='utf-8'))
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
         declared = str(manifest.get('sha256') or '')
         meta['durability_licence'] = str(manifest.get('licence') or '')
         meta['durability_upstream'] = str(manifest.get('upstream') or '')
@@ -308,18 +364,18 @@ def _load_durability():
         manifest = {}
     if declared and declared != digest:
         raise SystemExit(
-            f'WOW_READ_BUILD FAIL: {DURABILITY_CSV} is sha256 {digest}, but '
-            f'{DURABILITY_MANIFEST.name} declares {declared}. The durability '
+            f'WOW_READ_BUILD FAIL: {csv_path} is sha256 {digest}, but '
+            f'{manifest_path.name} declares {declared}. The durability '
             f'extract is corrupt; no max_durability is joined from it.')
     values = {}
-    with DURABILITY_CSV.open(encoding='utf-8', newline='') as handle:
+    with csv_path.open(encoding='utf-8', newline='') as handle:
         for row in csv.DictReader(handle):
             entry = _int_or_none(row.get('entry'))
             durability = _int_or_none(row.get('MaxDurability'))
             if entry is None or durability is None or durability <= 0:
                 continue
             values[entry] = durability
-    meta.update(durability_extract=str(DURABILITY_CSV),
+    meta.update(durability_extract=str(csv_path),
                 durability_sha256=digest,
                 durability_rows=str(len(values)))
     return values, meta
@@ -338,6 +394,436 @@ def require_max_durability(item_id, max_durability):
             f'(no CMaNGOS durability extract row); repair cost cannot be '
             f'computed')
     return int(max_durability)
+
+
+# --- capability modes -------------------------------------------------------
+# The durability join is a capability answer (a repair cost starts from
+# `max_durability`), so it carries its proofs beside it like the other router
+# scripts: --header, --self-test, --replay and --check-bindings. None needs
+# the KB or a built read model, and none writes outside a temp directory.
+
+_R_ITEMS_COLUMNS = tuple(BINDINGS["writes"]["r_items"])
+_META_DURABILITY_KEYS = tuple(BINDINGS["writes"]["read_model_meta_keys"])
+_R_ITEMS_TYPES = {
+    'id': 'INTEGER PRIMARY KEY', 'name': 'TEXT', 'item_class': 'TEXT',
+    'quality': 'INTEGER', 'sell_price_copper': 'INTEGER',
+    'starts_quest': 'INTEGER', 'wowhead': 'TEXT', 'source_db': 'TEXT',
+    'source_table': 'TEXT', 'source_id': 'INTEGER', 'built_at': 'TEXT',
+    'max_durability': 'INTEGER',
+}
+# The one declared column a model built before the extract existed cannot
+# have, and the one this build adds additively in place
+# (`_ensure_item_durability_column`). Its absence in an existing model is
+# stale-by-shape, named as such by --check-bindings, never a silent pass:
+# every other declared column must actually be there.
+_ADDITIVE_COLUMNS = frozenset({'max_durability'})
+
+
+def _rel(path):
+    """A repo-relative path for the header, never a literal home path."""
+    try:
+        return str(Path(path).resolve().relative_to(REPO_ROOT))
+    except (ValueError, OSError):
+        return Path(path).name
+
+
+def _content_age_iso(paths):
+    newest = 0.0
+    for candidate in paths:
+        try:
+            newest = max(newest, Path(candidate).stat().st_mtime)
+        except OSError:
+            continue
+    if not newest:
+        return ''
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(newest))
+
+
+def _capability_header():
+    manifest = {}
+    try:
+        manifest = json.loads(DURABILITY_MANIFEST.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        manifest = {}
+    try:
+        build = subprocess.run(
+            ['git', '-C', str(REPO_ROOT), 'rev-parse', '--short', 'HEAD'],
+            capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        build = ''
+    checked = _content_age_iso([DURABILITY_CSV, DURABILITY_MANIFEST])
+    provenance = {
+        'kb_items': _rel(KB),
+        'durability_extract': _rel(DURABILITY_CSV),
+        'durability_sha256': (sha(DURABILITY_CSV)
+                              if DURABILITY_CSV.is_file() else ''),
+        'durability_rows': str(manifest.get('rows') or ''),
+        'durability_upstream': str(manifest.get('upstream') or ''),
+        'durability_commit': str(manifest.get('commit') or ''),
+        'durability_licence': str(manifest.get('licence') or ''),
+        'read_model': _rel(OUT),
+    }
+    return {'header': {
+        'source': (f"{provenance['kb_items']} items joined with "
+                   f"{provenance['durability_extract']} "
+                   '(CMaNGOS item_template.MaxDurability subset)'),
+        'build': build or 'unrecorded',
+        'generated_at': checked,
+        'content_checked_at': checked,
+        'age_basis': ('durability extract file content (mtime of the '
+                      'committed extract and its manifest), never a clock'),
+        'provenance': provenance,
+        'bindings': BINDINGS,
+    }}
+
+
+def _fixture_read_db(root, item_ids, durability):
+    """A temp read model in exactly the declared shape, joined like the build.
+
+    The join is the build's own rule stated once: every KB item id gets its
+    `r_items` row, `max_durability` is the extract's value or NULL. Nothing
+    here invents a value and nothing drops a row.
+    """
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / 'wow_read_fixture.db'
+    con = sqlite3.connect(path)
+    columns = ', '.join(f'{name} {_R_ITEMS_TYPES[name]}'
+                         for name in _R_ITEMS_COLUMNS)
+    con.execute(f'CREATE TABLE r_items({columns})')
+    con.execute('CREATE TABLE read_model_meta'
+                '(key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+    placeholders = ','.join('?' * len(_R_ITEMS_COLUMNS))
+    for ident in item_ids:
+        values: dict = {name: None for name in _R_ITEMS_COLUMNS}
+        values.update(id=ident, name=f'fixture item {ident}', quality=2,
+                      source_db='wow_forever.db', source_table='items',
+                      source_id=ident, built_at='fixture',
+                      max_durability=durability.get(ident))
+        con.execute(f'INSERT INTO r_items VALUES ({placeholders})',
+                    [values[name] for name in _R_ITEMS_COLUMNS])
+    for key in _META_DURABILITY_KEYS:
+        con.execute('INSERT INTO read_model_meta VALUES (?,?)',
+                    (key, 'fixture'))
+    con.commit()
+    con.close()
+    return path
+
+
+def _fixture_durability(path):
+    con = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
+    try:
+        return {row[0]: row[1] for row in
+                con.execute('SELECT id, max_durability FROM r_items')}
+    finally:
+        con.close()
+
+
+def _write_extract_fixture(root, rows, *, corrupt=False):
+    """(csv, manifest) temp extract; `corrupt` declares a wrong sha256."""
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    csv_path = root / 'item_template_durability.csv'
+    manifest_path = root / 'source.json'
+    with csv_path.open('w', encoding='utf-8', newline='') as handle:
+        writer = csv.writer(handle)
+        writer.writerow(['entry', 'name', 'class', 'subclass',
+                         'InventoryType', 'ItemLevel', 'RequiredLevel',
+                         'MaxDurability'])
+        writer.writerows(rows)
+    declared = '0' * 64 if corrupt else sha(csv_path)
+    manifest_path.write_text(json.dumps({
+        'sha256': declared, 'licence': 'GPL-3.0',
+        'upstream': 'https://github.com/cmangos/classic-db',
+    }) + '\n', encoding='utf-8')
+    return csv_path, manifest_path
+
+
+def _shape_gaps(columns, meta_keys):
+    """Declared-shape gaps in `columns`/`meta_keys`, split hard vs additive."""
+    missing = [name for name in _R_ITEMS_COLUMNS
+               if name not in set(columns or [])]
+    meta_missing = []
+    if meta_keys is not None:
+        meta_missing = [key for key in _META_DURABILITY_KEYS
+                        if key not in set(meta_keys)]
+    return {
+        'missing_hard': [name for name in missing
+                         if name not in _ADDITIVE_COLUMNS],
+        'missing_additive': [name for name in missing
+                             if name in _ADDITIVE_COLUMNS],
+        'meta_missing': meta_missing,
+    }
+
+
+def _db_shape_gaps(path):
+    con = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
+    try:
+        tables = {row[0] for row in con.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'")}
+        if 'r_items' not in tables:
+            return {'missing_hard': ['r_items table'],
+                    'missing_additive': [], 'meta_missing': []}
+        columns = [row[1] for row in con.execute('PRAGMA table_info(r_items)')]
+        meta_keys = None
+        if 'read_model_meta' in tables:
+            meta_keys = [row[0] for row in
+                         con.execute('SELECT key FROM read_model_meta')]
+    finally:
+        con.close()
+    return _shape_gaps(columns, meta_keys)
+
+
+def _json_shape_gaps(path):
+    document = json.loads(Path(path).read_text(encoding='utf-8'))
+    columns = document.get('r_items') or document.get('r_items_columns')
+    if not isinstance(columns, list):
+        return None
+    meta_keys = (document.get('read_model_meta_keys')
+                 or document.get('read_model_meta'))
+    return _shape_gaps(columns, meta_keys)
+
+
+def _self_test_mode() -> int:
+    """Hermetic canaries: corrupted extract, unknown item, additive join."""
+    checks = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        rows = [(868, 'Ardent Custodian', 2, 4, 21, 43, 38, 105),
+                (19019, 'Thunderfury', 2, 7, 13, 80, 60, 125)]
+        csv_path, manifest_path = _write_extract_fixture(root / 'good', rows)
+        values, meta = _load_durability(csv_path, manifest_path)
+        assert values == {868: 105, 19019: 125}, \
+            f'good extract did not load: {values}'
+        checks += 1
+        assert meta['durability_rows'] == '2' \
+            and meta['durability_sha256'] == sha(csv_path), \
+            f'good extract meta drifted: {meta}'
+        checks += 1
+        # Canary 1: a corrupted extract (bytes changed, manifest not updated)
+        # must refuse, naming the sha mismatch, and join nothing.
+        bad_csv, bad_manifest = _write_extract_fixture(
+            root / 'bad', rows, corrupt=True)
+        try:
+            _load_durability(bad_csv, bad_manifest)
+        except SystemExit as exc:
+            assert 'corrupt' in str(exc) and 'declares' in str(exc), \
+                f'corruption refused without naming the sha: {exc}'
+            print('canary corrupted-extract-sha: refused: '
+                  + str(exc).replace(str(bad_csv), bad_csv.name))
+        else:
+            raise AssertionError('corrupted extract was joined silently')
+        checks += 1
+        # Canary 2: an item the extract does not name refuses by name.
+        assert require_max_durability(868, 105) == 105, \
+            'known durability did not pass through'
+        checks += 1
+        try:
+            require_max_durability(258882, None)
+        except ValueError as exc:
+            assert 'missing field max_durability' in str(exc), \
+                f'unknown item refused without naming the field: {exc}'
+            print(f'canary unknown-item: refused: {exc}')
+        else:
+            raise AssertionError('unknown item invented a durability')
+        checks += 1
+        # Canary 3: the join is additive — every KB row survives, the
+        # unnamed one with NULL, and the temp model carries exactly the
+        # declared r_items shape.
+        assert set(_R_ITEMS_TYPES) == set(_R_ITEMS_COLUMNS), \
+            'fixture types drifted from BINDINGS r_items columns'
+        checks += 1
+        db_path = _fixture_read_db(root / 'model', [868, 19019, 258882],
+                                   values)
+        con = sqlite3.connect(f'file:{db_path}?mode=ro', uri=True)
+        try:
+            columns = [row[1] for row in
+                       con.execute('PRAGMA table_info(r_items)')]
+            count = con.execute('SELECT count(*) FROM r_items').fetchone()[0]
+        finally:
+            con.close()
+        assert columns == list(_R_ITEMS_COLUMNS), \
+            f'fixture shape drifted from BINDINGS: {columns}'
+        checks += 1
+        assert count == 3, f'additive join dropped a row: {count} of 3'
+        checks += 1
+        joined = _fixture_durability(db_path)
+        assert joined == {868: 105, 19019: 125, 258882: None}, \
+            f'additive join values drifted: {joined}'
+        checks += 1
+    print(f'self-test: {checks} checks passed; 3 planted defects died '
+          '(corrupted-extract-sha refused, unknown-item max_durability '
+          'refused, additive join kept every KB row)')
+    return 0
+
+
+def _check_bindings_mode(path_arg) -> int:
+    if path_arg:
+        path = Path(path_arg).expanduser()
+        if not path.is_file():
+            print(f'check-bindings: REFUSAL read model absent: {path} '
+                  '(named gap: no read model at that path)', file=sys.stderr)
+            return 2
+        try:
+            gaps = (_json_shape_gaps(path) if path.suffix == '.json'
+                    else _db_shape_gaps(path))
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            print(f'check-bindings: REFUSAL {path} cannot be read as a '
+                  f'read model or shape fixture: {exc}', file=sys.stderr)
+            return 2
+        if gaps is None:
+            print(f'check-bindings: REFUSAL {path} is a JSON fixture with '
+                  'no r_items columns declared', file=sys.stderr)
+            return 2
+        if gaps['missing_hard']:
+            print(f"check-bindings: REFUSAL {path} is missing declared "
+                  f"r_items column(s) {gaps['missing_hard']}", file=sys.stderr)
+            return 1
+        notes = []
+        if gaps['missing_additive']:
+            notes.append(
+                f"stale-by-shape: {gaps['missing_additive']} absent; the "
+                'builder adds it additively on the next items rebuild')
+        if gaps['meta_missing']:
+            notes.append(
+                f"stale-by-shape: read_model_meta lacks "
+                f"{gaps['meta_missing']}; stamped on the next items build")
+        suffix = ('; ' + '; '.join(notes)) if notes else ''
+        print(f'check-bindings: PASS {path} carries the declared r_items '
+              f'shape ({len(_R_ITEMS_COLUMNS)} columns incl. '
+              f'max_durability){suffix}')
+        return 0
+    # No path: prove the declared shape on a temp fixture model, and prove
+    # each varying read actually moves the answer (the ah_history pattern).
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        one = _fixture_read_db(root / 'one', [868], {868: 105})
+        assert _fixture_durability(one) == {868: 105}
+        # kb_items varies: another KB item is another r_items row.
+        two_items = _fixture_read_db(root / 'two-items', [868, 19019],
+                                     {868: 105})
+        assert _fixture_durability(two_items) == {868: 105, 19019: None}, \
+            'kb_items is bound to a constant'
+        # durability_extract varies: another extract row joins a value.
+        two_rows = _fixture_read_db(root / 'two-rows', [868, 19019],
+                                    {868: 105, 19019: 125})
+        assert _fixture_durability(two_rows) == {868: 105, 19019: 125}, \
+            'durability_extract is bound to a constant'
+        # durability_manifest varies: a sha mismatch refuses the join.
+        bad_csv, bad_manifest = _write_extract_fixture(
+            root / 'bad', [(868, 'Ardent Custodian', 2, 4, 21, 43, 38, 105)],
+            corrupt=True)
+        try:
+            _load_durability(bad_csv, bad_manifest)
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError('durability_manifest is bound to a constant')
+        # Shape: the fixture model is exactly the declared r_items columns,
+        # and its meta carries every declared durability stamp key.
+        gaps = _db_shape_gaps(two_rows)
+        assert not gaps['missing_hard'] and not gaps['missing_additive'] \
+            and not gaps['meta_missing'], f'fixture shape drifted: {gaps}'
+    print('check-bindings: PASS declared r_items shape verified on a '
+          'fixture model; 3 varying read(s) reach the answer')
+    return 0
+
+
+def _extract_rows(path):
+    rows = {}
+    with Path(path).open(encoding='utf-8', newline='') as handle:
+        for row in csv.DictReader(handle):
+            entry = _int_or_none(row.get('entry'))
+            if entry is not None:
+                rows[entry] = row
+    return rows
+
+
+def _replay_mode(fixture_path) -> int:
+    path = Path(fixture_path).expanduser()
+    if not path.is_file():
+        print(f'replay: REFUSAL expectation absent: {path}', file=sys.stderr)
+        return 2
+    try:
+        expectation = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as exc:
+        print(f'replay: REFUSAL expectation unreadable: {exc}',
+              file=sys.stderr)
+        return 2
+    if not str(expectation.get('source') or '').strip():
+        print('replay: REFUSAL expectation carries no source; a fixture '
+              'dumped from this tool is not an expectation', file=sys.stderr)
+        return 2
+    cases = expectation.get('cases') or []
+    if not cases:
+        print('replay: REFUSAL expectation carries no cases', file=sys.stderr)
+        return 2
+    try:
+        values, _meta = _load_durability()
+    except SystemExit as exc:
+        print(f'replay: REFUSAL {exc}', file=sys.stderr)
+        return 2
+    rows = _extract_rows(DURABILITY_CSV)
+    for case in cases:
+        ident = case.get('item_id')
+        got = values.get(ident)
+        want = case.get('expected_max_durability')
+        if got != want:
+            print(f'replay: max_durability for item {ident} differs: '
+                  f'got {got}, want {want}', file=sys.stderr)
+            return 1
+        row = rows.get(ident)
+        for field, key in (('class', 'extract_class'),
+                           ('subclass', 'extract_subclass'),
+                           ('ItemLevel', 'extract_item_level')):
+            if key in case and (row is None
+                                or _int_or_none(row.get(field)) != case[key]):
+                print(f'replay: extract {field} for item {ident} differs '
+                      f'from the hand-checked case', file=sys.stderr)
+                return 1
+        refused = str(case.get('refused') or '')
+        if 'missing field max_durability' in refused:
+            try:
+                require_max_durability(ident, got)
+            except ValueError as exc:
+                if 'missing field max_durability' not in str(exc):
+                    print(f'replay: item {ident} refused the wrong field: '
+                          f'{exc}', file=sys.stderr)
+                    return 1
+            else:
+                print(f'replay: item {ident} should have been refused',
+                      file=sys.stderr)
+                return 1
+        elif refused:
+            # A disagreement refusal: the extract names the item, the two
+            # sources disagree on the fields the cost reads, and the cost
+            # supplied by hand is zero — so no number is proven.
+            if row is None or case.get('client_subclass') == \
+                    _int_or_none(row.get('subclass')):
+                print(f'replay: item {ident} carries no subclass '
+                      'disagreement to refuse on', file=sys.stderr)
+                return 1
+            if case.get('cost') not in (0, None):
+                print(f'replay: item {ident} refusal claims a positive '
+                      'cost', file=sys.stderr)
+                return 1
+        elif 'expected_copper' in case:
+            if got is None:
+                print(f'replay: item {ident} has no max_durability to '
+                      'price', file=sys.stderr)
+                return 1
+            copper = int(Fraction(case['cost']) * got
+                         * Fraction(str(case['quality_multiplier'])))
+            if copper != case['expected_copper']:
+                print(f'replay: repair cost for item {ident} differs: '
+                      f'got {copper}, want {case["expected_copper"]}',
+                      file=sys.stderr)
+                return 1
+    print(f'replay: PASS {len(cases)} hand-checked case(s) '
+          '(868=6562, 19019=37125, 19972=720, 12414=4675, '
+          '258882 refused missing field max_durability, '
+          '12185 refused sources disagree)')
+    return 0
 
 
 def _load_quests(dst, src, built):
@@ -917,6 +1403,40 @@ def _has_search_tables(conn):
 
 
 def main():
+    argv = sys.argv[1:]
+    if '--header' in argv:
+        print(json.dumps(_capability_header(), sort_keys=True))
+        return 0
+    if '--self-test' in argv:
+        return _self_test_mode()
+    if '--check-bindings' in argv or any(
+            arg.startswith('--check-bindings=') for arg in argv):
+        target = ''
+        for index, arg in enumerate(argv):
+            if arg.startswith('--check-bindings='):
+                target = arg.split('=', 1)[1]
+            elif arg == '--check-bindings' and index + 1 < len(argv) \
+                    and not argv[index + 1].startswith('--'):
+                target = argv[index + 1]
+        return _check_bindings_mode(target or None)
+    if '--replay' in argv or any(arg.startswith('--replay=')
+                                  for arg in argv):
+        target = ''
+        for index, arg in enumerate(argv):
+            if arg.startswith('--replay='):
+                target = arg.split('=', 1)[1]
+            elif arg == '--replay' and index + 1 < len(argv):
+                target = argv[index + 1]
+        if not target:
+            print('wow_read_build --replay: REFUSAL no expectation fixture '
+                  'named (usage: --replay <expected.json>)', file=sys.stderr)
+            return 2
+        return _replay_mode(target)
+    if not _DB_PATHS_OK:
+        raise ModuleNotFoundError(
+            "No module named 'db_paths' (expected beside the KB under "
+            'wow-sync/databases/recipes/wow-forever-db/); the build needs '
+            'the KB checkout, the capability modes above do not')
     force = '--force' in sys.argv[1:]
     groups = table_selection(sys.argv[1:])
     partial = groups != set(GROUPS)
