@@ -122,7 +122,8 @@ exits 0, `python3 testing/promote.py --tip` writes the pin to
 `~/notthott-live/.pinned-commit`. `testing/promote.py` is the sole writer of
 that file (R13); the 15-minute deploy tick serves `git archive <the pin>`.
 The pin is reversible: deleting `.pinned-commit` returns the host to following
-`origin/main`. This is a promotion, not a re-tag - R12's "bump and re-tag only
+`origin/bleeding-edge` (the demo ref), never to `main` directly. This is a
+promotion, not a re-tag — R12's "bump and re-tag only
 from a clean tree where python3 testing/import_stress.py exits 0" governs
 release tags, which this act does not cut.
 

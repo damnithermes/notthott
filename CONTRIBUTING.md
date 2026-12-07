@@ -42,8 +42,10 @@ carries; `python3 testing/card_contract.py --board` audits the live board.
 **The freeze and the deploy.** `testing/promote.py --tip` pins the served
 commit from a clean tree where `python3 testing/import_stress.py` exits 0, and
 it is the sole writer of that pin; the 15-minute deploy tick serves
-`git archive` of it. A green merge is live within 15 minutes, so observed
-behavior from bleeding-edge builds is the feedback loop. Deploys are
+`git archive` of it. No pin means the demo serves `origin/bleeding-edge` — the
+branch the land tick keeps at (or ahead of) main, which is also where Dwight's
+testing runs — so a green merge is live within about fifteen minutes and
+observed behavior from bleeding-edge builds is the feedback loop. Deploys are
 agent-authorized when green.
 
 **Shipping.** Continuous shipping stays: one `changelog.d/<card>-<slug>.md`

@@ -1,5 +1,12 @@
 # Branching: what `beta` means on this repository
 
+> **Superseded in part 2026-12-07 by owner ruling.** The demo no longer defaults
+> to `origin/main`: the owner needs a named always-latest ref he can watch and
+> Dwight can test, so the demo serves `origin/bleeding-edge` (moved from the
+> trunk by the land tick's sync step) and the pin is a freeze, not the default.
+> This record stays as the reasoning; the rule that changed is
+> [*The demo ref*](#the-demo-ref-2026-12-07) below.
+
 Decision record, 2026-12-05. The owner asked whether the project needs two
 long-lived branches, `beta` and `dev`, to serve him a version he can test and to
 track what is and is not fixed.
@@ -14,8 +21,8 @@ The reasoning, the measurements behind it, and what would reverse it are below.
   merge path and refuses a head whose latest run of any check is not green.
 - The site the owner tests is a deploy checkout, `~/notthott-live`, rebuilt by
   `~/.hermes/scripts/notthott-deploy.sh` on a 15-minute `hermes cron` job from
-  `git archive <the pin>` (or `origin/main` when nothing is pinned), then
-  restarted as `notthott-site.service`.
+  `git archive <the pin>` (or `origin/bleeding-edge` when nothing is pinned),
+  then restarted as `notthott-site.service`.
 - Two files, two jobs: `~/notthott-live/.pinned-commit` is what the tick is told
   to serve and `~/notthott-live/.served-commit` is what it actually extracted.
   The old script had only the second and read it back as the first, so it served
@@ -197,6 +204,29 @@ The facts that decide it:
 - **One site, one dispatcher, one CI surface.** Promotion changes what the single
   deploy checkout serves; it does not create a second deploy, a second queue, or a
   second set of checks.
+
+## The demo ref (2026-12-07)
+
+The owner ruled he needs to always see what is happening, and that Dwight's
+testing should run on the same thing. So the demo and the tester share a named
+ref:
+
+- `origin/bleeding-edge` is the demo and tester line. The land tick merges one
+  green PR per fifteen minutes and then fast-forwards the edge to `main`; when
+  Dwight's testing commits are on the branch, `main` is merged *in* (never
+  force, never auto-resolved — a conflict leaves the edge unchanged and fails
+  the tick loudly).
+- With no pin, the deploy tick serves the edge. `testing/promote.py` writes a
+  pin to freeze the demo — a release tag, or a tested sha including one Dwight
+  put on the edge. Removing the pin returns the host to the edge, never to
+  `main` directly: the edge is what the owner and Dwight watch, and main is the
+  trunk and the release source.
+- Nothing merges the edge into `main`. Dwight's rule: `git fetch origin &&
+  git checkout bleeding-edge`, commit, push; anything that releases goes
+  through a normal PR to main. A direct-to-branch push still reaches the demo
+  through the deploy tick; freeze with a pin when a halt must freeze the demo.
+- This is the second tester, and the owner's always-latest requirement: both of
+  the triggers recorded under *What would change our mind* have fired.
 
 ## What would change our mind
 
