@@ -1,0 +1,20 @@
+{
+  "source": "testing/fixtures/ah-contract/snapshot-canary.json, item 1000 rows read by hand: unit_price 300/400/500/600, qty 1/1/9/9 (cheapest 300c, 4 listings, 20 units); meta retrieved_at 20261203T000000Z, market_key us:horde:2:113; settings-canary scope us/Horde/ruleset 2/house 113/realm CanaryRealm; at --now 2026-12-03T00:10:00Z the age is 600s",
+  "expected": {
+    "item_id": 1000,
+    "min_unit_copper": 300,
+    "listings": 4,
+    "units": 20,
+    "snapshot_retrieved_at": "2026-12-03T00:00:00+00:00",
+    "age_seconds": 600,
+    "market_key": "us:horde:2:113",
+    "scope": {
+      "region": "us",
+      "faction": "Horde",
+      "ruleset": 2,
+      "house": 113,
+      "realm": "CanaryRealm",
+      "market_key": "us:horde:2:113"
+    }
+  }
+}
