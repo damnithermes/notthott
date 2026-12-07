@@ -94,7 +94,12 @@ RULE_DOCS = DOCS + (".hermes.md", "wow-site/AGENTS.md", "RUNNING.md",
                         # The coverage map names the index builder, the gate that
                         # reads it and the corpus it maps; a rename has to be
                         # caught here, not by the next reader.
-                        "docs/data-coverage.md")
+                        "docs/data-coverage.md",
+                        # The triage runbook names its runner and the fixture
+                        # cases the replay pins; a rename of either has to turn
+                        # path-missing here instead of rotting a rule nobody
+                        # re-reads.
+                        "docs/qa/TRIAGE.md")
 CONTRACT = "wow-auction/AH-CONTRACT.md"
 SETTINGS = "wow-auction/router/settings/defaults.json"
 ATTRIBUTION = "ATTRIBUTION.md"
@@ -672,6 +677,15 @@ CLEAN = {
     "docs/comment-timeline.md": (
         "# The comment timeline — fixture\n\n"
         "The gate is `testing/docs_gate.py`.\n"),
+    "docs/qa/TRIAGE.md": (
+        "# Triage fixture\n\n"
+        "The runner is `testing/triage.py`; its replay pins the cases in "
+        "`testing/fixtures/triage/cases.json`.\n"),
+    # The triage runbook names these two paths; the fixture tree holds a green
+    # stand-in for each so the clean tree stays green and the planted rename in
+    # the self-test has exactly one thing to break.
+    "testing/triage.py": "# stand-in for the triage runner\n",
+    "testing/fixtures/triage/cases.json": "[]\n",
     "CHANGELOG.md": (
         "# Changelog\n\n## [Unreleased]\n\n### Added\n\n"
         "- **A fixture entry.** It is here so the section exists.\n"),
@@ -768,6 +782,11 @@ def self_test():
          "docs/qa/torture/IDENTITY.md",
          lambda t: t.replace("testing/docs_gate.py",
                              "testing/missing_probe.py"),
+         "path-missing"),
+        ("the triage runbook names a runner that is not in the tree",
+         "docs/qa/TRIAGE.md",
+         lambda t: t.replace("testing/triage.py",
+                             "testing/missing_triage.py"),
          "path-missing"),
         ("credit ledger loses its inspiration section", ATTRIBUTION,
          lambda t: t.replace("## What this project learned from", "## Notes"),
