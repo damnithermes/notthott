@@ -1,12 +1,18 @@
 # Changelog fragments
 
-> **Workflow contract.** `WORKFLOW.md` at the repo root is the single authoritative source for how work runs. The autonomous loop is the existing `docs/qa/autonomy/PROTOCOL.md`, not a second control plane. This file is derived context; it points to `WORKFLOW.md`, it does not copy it.
-
 Every user-visible change writes **one file per change** here, not an entry in
-`CHANGELOG.md`. Two branches appending to the same `## [Unreleased]` region
-conflict by construction — on 2026-12-05 seven of eight open PRs were `DIRTY` on
+`CHANGELOG.md`. This is the shipping rhythm WORKFLOW.md section 6 sets:
+continuous shipping stays — one fragment plus a merge to `main`, and the
+deploy tick serves it within 15 minutes. A release is a gated milestone, not a
+unit of work, and this directory is how a card lands without waiting for one.
+
+Two branches appending to the same `## [Unreleased]` region conflict by
+construction — on 2026-12-05 seven of eight open PRs were `DIRTY` on
 `CHANGELOG.md` alone — and two branches adding two different files never
-conflict.
+conflict. The card claims the fragment in its `Owns:` line, the card template
+in `CONTRIBUTING.md` is the contract for that, and `WORKFLOW.md` is the
+authoritative source for how work runs; this file is derived context that
+executes its shipping rules for changelog fragments.
 
 Name the file `<card>-<slug>.md`, where `<card>` is the kanban card that made the
 change and `<slug>` says what it did:

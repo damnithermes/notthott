@@ -1,9 +1,65 @@
 # Contributing
 
-> **Workflow contract.** `WORKFLOW.md` at the repo root is the single authoritative source for how work runs. The autonomous loop is the existing `docs/qa/autonomy/PROTOCOL.md`, not a second control plane. This file is derived context; it points to `WORKFLOW.md`, it does not copy it.
-
 Repository policy for `notthott`. `AGENTS.md` covers how the toolchain is
-used; this file covers how the repository is run.
+used; this file covers how the repository is run — and how it runs is
+`WORKFLOW.md`'s to say. This file executes that contract for contributors: it
+is derived context, rewritten around the workflow rather than pointing at it,
+and where the two disagree, WORKFLOW.md is the authority.
+
+## How work runs: the WORKFLOW.md contract
+
+`WORKFLOW.md` at the repo root is the single authoritative workflow source. The
+rules below restate its operative spine in this file's own voice, so a
+contributor reading only this file still knows how a change ships.
+
+**The destination (v1.0 / v1.1).** The ship is the whole product, not a PR:
+v0.9.1 ("Planet Alpha") is a beta. v1.0 is Wowhead parity — every `not-yet`
+row in `wow-site/CAPABILITIES.md` either shipped or explicitly out of scope
+with a card id (`testing/capability_gate.py` refuses a bare `not-yet` row);
+every website answer a deterministic capability, no model in the loop
+(`testing/no_model_gate.py`); every number carrying source and age. v1.1 is
+polish of "the ask" — `/ask` and `/chat` — which polishes never replaces. The
+ask's invariants hold under shine: three outcomes only (matched / ambiguous /
+menu), slots from route placeholders, and `wow-site/CAPABILITIES.md` as the
+source of truth for INTENTS and RULES, enforced by `wow-site/ask.py`'s
+audit_manifest.
+
+**Decision routing.** Conformance, code-behaviour, proceed/continue, scope and
+acceptance go to the named adjudicators (Cubert decides and proceeds; Scruffy
+rules on cold documented rule-application and a FALSE verdict is final — file a
+dated receipt, never re-ask). Only product intent, portfolio priority,
+irreversible operations, final judgment and signatures go to the owner, batched
+into one radio message at a meaningful checkpoint. The owner's one required
+contact is the v1.0 sign-off.
+
+**Dispatch.** Work enters as kanban cards, dispatched from the plan: an idea
+is intake, not dispatch — a new idea parked in triage via
+`hermes kanban create --triage`, never an inline build in the turn it arrives;
+triage is specified by hand, and `python3 testing/card_contract.py --card <id>`
+must pass before promotion. The card template below is the contract every card
+carries; `python3 testing/card_contract.py --board` audits the live board.
+
+**The freeze and the deploy.** `testing/promote.py --tip` pins the served
+commit from a clean tree where `python3 testing/import_stress.py` exits 0, and
+it is the sole writer of that pin; the 15-minute deploy tick serves
+`git archive` of it. A green merge is live within 15 minutes, so observed
+behavior from bleeding-edge builds is the feedback loop. Deploys are
+agent-authorized when green.
+
+**Shipping.** Continuous shipping stays: one `changelog.d/<card>-<slug>.md`
+fragment plus a merge to `main`; `:8080` serves it within 15 minutes. A
+release is a gated milestone, not a unit of work (`testing/changelog.py`).
+Workers merge through `testing/merge_pr.py <pr>` only — the `main protection`
+ruleset requires a pull request and the three checks regardless, and the
+script is still the way because it refuses earlier, with a better reason, and
+prints the one evidence line a card quotes.
+
+**The done bar.** A change is done when the gates in the table below pass from
+a clean clone — `testing/docs_gate.py`, `testing/capability_gate.py`,
+`testing/claims.py --check-debt`, `testing/roadmap_gate.py --check-board`,
+`testing/card_contract.py --board`, `testing/promote.py --check` — and every
+claim in its handoff traces to a file/line or a gate output in the tree. A
+claim of done without pasted gate output is not done.
 
 ## The issue tracker is the backlog of record
 
@@ -261,7 +317,10 @@ unresolved — an invented number is worse than a missing one.
 A snapshot is tagged `v<version>` on `main` and documented in
 `RELEASES/<version>.md`, which pins the verification runs and says what is
 deliberately not in version control. `CHANGELOG.md` follows Keep a Changelog.
-Bump and tag only from a clean tree where every gate above passes.
+Bump and tag only from a clean tree where every gate above passes. The v1.0
+release additionally requires documented compatibility, two consecutive passing
+release candidates, and owner sign-off — the one radio moment the workflow
+reserves for the owner.
 
 Release versioning and names follow the convention in `AGENTS.md` §Releases:
 SemVer `X.Y.Z` since 2026-12-06, an ordered target blueprint without dates, and
