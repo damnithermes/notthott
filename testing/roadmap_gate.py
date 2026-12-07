@@ -17,9 +17,10 @@ CI-safe checks, no board:
                      doc_sha256 and board.fingerprint, and holds items
   doc-staleness      doc_sha256 matches docs/roadmap.md on disk (an edited doc
                      with an unrefreshed snapshot is red)
-  state-shape        a state is one of the four emitted states; `shipped` carries a
+  state-shape        a state is one of the five emitted states; `shipped` carries a
                      route (`—` when the row is CLI-first) and no card; any other
-                     state carries a card and a null route
+                     state carries a card and a null route (`shelved` included:
+                     an archived card is still a card, explicitly non-shipped)
   matrix-cards       an item's card is the card the matrix's `not-yet` row for
                      that capability names
 
@@ -70,7 +71,10 @@ SCHEMA = "notthott-roadmap/1"
 BOARD_SLUG = "notthott"
 NO_ROUTE = "\u2014"
 BLOCKED_NOTE = "waiting on data or a decision"
-STATES = ("shipped", "building", "next", "considering")
+STATES = ("shipped", "building", "next", "considering", "shelved")
+# `archived` maps explicitly to the public `shelved` state. `done` is
+# deliberately absent: a `done` card under a `not-yet` row is an unedited
+# matrix, refused by name in `check_board_cards` — never silently mapped.
 STATUS_STATE = {
     "running": "building",
     "review": "building",
@@ -79,6 +83,7 @@ STATUS_STATE = {
     "scheduled": "next",
     "blocked": "next",
     "triage": "considering",
+    "archived": "shelved",
 }
 MATRIX_HEADER = ("capability", "module", "entry point", "schema id", "route", "status")
 THEME_LINE = re.compile(r"^## Theme: (?P<key>\S*) \u2014 (?P<title>.+)$")
@@ -397,6 +402,13 @@ def check_board_cards(items, rows):
                             f"{card}, which is missing from the board")
             continue
         status = row["status"]
+        if status == "done":
+            failures.append(f"item {number} ({item.get('capability')!r}) is "
+                            f"not-yet on card {card}, but that card is done "
+                            "and the matrix was not updated; flip the matrix "
+                            "row to shipped (or repoint it at a live card) "
+                            "rather than mapping done here")
+            continue
         state = STATUS_STATE.get(status)
         if state is None:
             failures.append(f"item {number} ({item.get('capability')!r}) card {card} "
@@ -564,7 +576,8 @@ FIXED_SHA = "f643508dd69f655b35770fe3f7ca14e94e27db1a"
 CANARY_LABELS = (
     "cell-canary", "duplicate-canary", "theme-key-canary", "header-canary",
     "stale-doc-canary", "state-canary", "card-canary", "board-card-canary",
-    "board-status-canary", "fingerprint-canary",
+    "board-status-canary", "archived-card-canary", "done-card-canary",
+    "fingerprint-canary",
 )
 
 
@@ -696,7 +709,7 @@ def self_test():
         expect("stale-doc-canary", root, [], 1, "the doc was edited and the "
                                                 "snapshot was not refreshed")
 
-        # 5. A state outside the four emitted states.
+        # 5. A state outside the five emitted states.
         root = _plant_tree(tmp / "state")
         edit_snapshot(root, lambda document: document["items"][1].update(
             {"state": "done", "card": None}))
@@ -714,14 +727,37 @@ def self_test():
                ["--check-board", "--board-db", str(root / "board.db")],
                1, "which is missing from the board")
 
-        # 7b. A card whose status the public mapping does not reach.
+        # 7b. A card whose status the public mapping does not reach at all.
         root = _plant_tree(tmp / "board-status", board=(
-            ("t_11112222", "archived", "repair cost, shelved"),
+            ("t_11112222", "limbo", "repair cost, in limbo"),
             SELF_BOARD[1], SELF_BOARD[2],
         ))
         expect("board-status-canary", root,
                ["--check-board", "--board-db", str(root / "board.db")],
                1, "a status the mapping does not reach")
+
+        # 7c. An archived card projects explicitly to `shelved`: the snapshot
+        # says so, the board agrees, and the tree passes clean.
+        root = _plant_tree(tmp / "archived", board=(
+            SELF_BOARD[0],
+            ("t_33334444", "archived", "talent trees, shelved"),
+            SELF_BOARD[2],
+        ))
+        edit_snapshot(root, lambda document: document["items"][3].update(
+            {"state": "shelved"}))
+        expect("archived-card-canary", root,
+               ["--check-board", "--board-db", str(root / "board.db")],
+               0, "PASS board-cards")
+
+        # 7d. A done card under a not-yet row is an unedited matrix, refused
+        # by that name — never silently mapped to a public state.
+        root = _plant_tree(tmp / "done", board=(
+            ("t_11112222", "done", "repair cost, shipped by mistake"),
+            SELF_BOARD[1], SELF_BOARD[2],
+        ))
+        expect("done-card-canary", root,
+               ["--check-board", "--board-db", str(root / "board.db")],
+               1, "but that card is done and the matrix was not updated")
 
         # 8. The board moved after the snapshot was written.
         root = _plant_tree(tmp / "fingerprint", board=(

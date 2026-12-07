@@ -6669,7 +6669,7 @@ def case_quality_paint(ctx):
 
 # ---------------------------------------------------------------- roadmap
 
-ROADMAP_STATES = ("shipped", "building", "next", "considering")
+ROADMAP_STATES = ("shipped", "building", "next", "considering", "shelved")
 ROADMAP_THEME_SECTION = re.compile(
     r'<section class="roadmap__theme" data-roadmap-theme="([^"]+)">')
 ROADMAP_ITEM = re.compile(
@@ -6746,7 +6746,7 @@ def case_roadmap_page(ctx):
     """`/roadmap`: the doc's themes and order, drawn with the committed states.
 
     Five claims, all read from the rendered bytes. Every theme in
-    docs/roadmap.md is a section in doc order; a state is one of four words;
+    docs/roadmap.md is a section in doc order; a state is one of five words;
     only a shipped item carries its route, and it is the snapshot's route byte
     for byte; no card id and no date reaches the page; and Not doing is drawn
     with each reason when the doc has one. The snapshot is not byte-goldened on
