@@ -16,6 +16,11 @@ missing = ["replay", "bindings", "header"]
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
+path = "map_gate.py"
+missing = []
+reason = "complete on arrival (t_0396ed2d): --replay over the fixture's hand-derived expected.json, --check-bindings moves a sentinel spawn, --header names the fixture, build and check date"
+
+[[file]]
 path = "addon_release.py"
 missing = ["replay", "bindings", "header"]
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"

@@ -269,6 +269,24 @@ def _source_context(schema_id, document):
                 "the drop and vendor rows are the server's table, copied into "
                 "the knowledge base · read model built " + (built or "unrecorded")),
         }
+    if schema_id == "npc-map-page":
+        # The chart's numbers are the pinned dump's spawn rows; the zone label
+        # is the read model's. The cache is display material, so the chip names
+        # the dump and the build, never the cache directory.
+        pins = document.get("pins") or {}
+        meta = pins.get("meta") or {}
+        dump = meta.get("dump") or "the pinned world dump"
+        digest = (meta.get("dump_sha256") or "")[:16]
+        build = meta.get("client_build") or "an unrecorded build"
+        return {"default": _descriptor(
+            "Pinned world dump and client tables",
+            f"spawn rows from {dump} (sha256 {digest}…)"
+            if digest else f"spawn rows from {dump}",
+        ), "server": _descriptor(
+            "Offline chart cache",
+            f"the chart is drawn by wow-site/map_render.py from {dump} and "
+            f"the client tables of build {build}; read model built "
+            + (built or "unrecorded"))}
     if schema_id in ("set-page", "spell-page"):
         return {"default": _descriptor("Knowledge base", _kb_detail(document))}
     if schema_id in ("leveling-plan", "quest-endpoints"):
@@ -4557,6 +4575,82 @@ def _set_footer(document):
     return block
 
 
+def npc_map_page(document):
+    """Where one creature stands, on a chart this site drew from its own data.
+
+    Three states are three different facts, each named as itself: a framed
+    spawn draws the chart and the pins; a spawn the world map has no rectangle
+    for (the instance interiors) says it is on a map this chart does not draw
+    rather than vanishing; a creature the dump records no spawn for says that,
+    and a host whose chart cache has not been built says the cache is absent and
+    names the builder — never a broken image standing in for any of them.
+    """
+    npc = document["npc"]
+    pins = document.get("pins")
+    cache = document.get("cache")
+    name = npc["name"]
+    zone = npc.get("zone") or ""
+    subhead = " · ".join(part for part in (
+        f"{zone} zone" if zone else "",
+        "a survey chart of the spawn rows this site holds, not the in-game map",
+    ) if part)
+    blocks = [
+        {"kind": "page", "title": f"{name} on the map — Notthott",
+         "heading": f"{name} on the map", "subhead": subhead},
+        _search_block(""),
+    ]
+    frames = (pins or {}).get("frames") or []
+    if frames:
+        meta = (pins or {}).get("meta") or {}
+        source = meta.get("dump") or "the pinned world dump"
+        build = meta.get("client_build") or ""
+        for frame in frames:
+            pins_list = []
+            for u, v in frame.get("points") or []:
+                pins_list.append({
+                    "left": round(u * 1000 / 9999, 1),
+                    "top": round(v * 1000 / 9999, 1),
+                    "label": name,
+                })
+            blocks.append({
+                "kind": "map",
+                "src": f"/map/{frame['uimap']}.png",
+                "alt": (f"A survey chart of {len(frame.get('points') or [])} "
+                        f"recorded spawn points of {name} on "
+                        f"{frame.get('name') or 'its zone'}; our chart drawn "
+                        "from the spawn data, not the in-game map."),
+                "width": 256, "height": 256,
+                "heading": frame.get("name") or f"UiMap {frame['uimap']}",
+                "pins": pins_list,
+                "caption": (f"Chart by this site from the {source} spawn rows "
+                            f"and the client tables of build {build}. "
+                            "Not a reproduction of the in-game map."),
+                "tier": "server",
+            })
+    elif pins is None and cache == "absent":
+        blocks.append({"kind": "notice", "text": (
+            "This host has not built the map-chart cache, so the chart this "
+            "page would draw is absent. The builder is "
+            "`python3 wow-site/map_render.py`, run on the host that holds the "
+            "pinned world dump; the positions below come from the read model "
+            "alone.")})
+    elif pins is None:
+        blocks.append({"kind": "notice", "text": (
+            "The pinned world dump records no spawn for this creature, so "
+            "there is no position to chart. Its zone above is the knowledge "
+            "base's label, not a placement.")})
+    elif not frames:
+        maps = ", ".join(str(m) for m in pins.get("unframed_maps") or ())
+        blocks.append({"kind": "notice", "text": (
+            "Every recorded spawn of this creature is on a map the world map "
+            f"draws no rectangle for ({maps or 'an instance interior'}): "
+            "instance interiors have their own coordinate spaces and no "
+            "world-to-pixel frame, so there is no honest chart to draw. The "
+            "zone above is the knowledge base's label, not a placement.")})
+    blocks.append(_footer(document))
+    return blocks
+
+
 def set_page(document):
     """One item set: its pieces and the threshold rows that name its bonuses.
 
@@ -5926,6 +6020,7 @@ SCHEMAS = {
     "item-tooltip": item_tooltip,
     "quest-page": quest_page,
     "npc-page": npc_page,
+    "npc-map-page": npc_map_page,
     "set-page": set_page,
     "spell-page": spell_page,
     "character-page": character_page,

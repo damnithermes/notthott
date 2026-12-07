@@ -66,6 +66,12 @@ wow-sync/databases/polestar/data/forever/*.json
 # sync rewrites it from the snapshot's own render URL.
 wow-sync/databases/character-renders/
 
+# The zone survey charts and pin documents the map page serves, drawn offline
+# by wow-site/map_render.py from the pinned world dump and the pinned client
+# tables. Display only, never committed — the manifest inside records the dump
+# sha256 and the client build every byte came from.
+wow-sync/databases/map-charts/
+
 # The loot/vendor diff's keyed export: the measurement `loot_vendor_diff.py`
 # takes against a 616 MB third-party world dump that is not in the tree, written
 # per dump sha256 and rebuilt byte-identically by `--export --check`. The facts

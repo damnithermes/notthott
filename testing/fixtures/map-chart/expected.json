@@ -1,0 +1,26 @@
+{
+  "//": "Hand-derived from the fixture's own numbers, never dumped from the builder's output: the rectangle is UiMapAssignment row 46721 (Region -1716.6666259766, -7249.9995117188 .. 1808.3332519531, -1962.4998779297), so spawn (1000, -4000) projects to u = 2037.5001220703/5287.4996337891 = 0.38534, v = 808.3332519531/3524.9998779297 = 0.22931 -> (3853, 2293) at 1/9999; spawn (-1000, -3000) -> u = 0.19622, v = 0.79669 -> (1962, 7966). The chart is the two landing pixels at 256ths: (98, 58) and (50, 203). The sha256 pins below are of the files those values produce and are the replay the gate holds; the point arithmetic above is the independent half.",
+  "source_sha256": "e9f69be8ed4fc9792f765a483b00ef7a7855b76a99db75fe294cf12e0c8a80f4",
+  "client_build": "1.60.1.71139",
+  "pins": {
+    "5827": {
+      "sha256": "19b3d45926af9ea0205cc12d1bfb598dac0756e60f331d4cc2658ac1d0ddac41",
+      "frames": [{"uimap": 1411, "name": "Durotar", "points": [[1962, 7966], [3853, 2293]]}],
+      "unframed_maps": []
+    },
+    "2113": {
+      "sha256": "6e129c18d6fdee79f30e599ce3cbc2b9915bce34418ebd9937b5ef255b8044d8",
+      "frames": [],
+      "unframed_maps": [5]
+    }
+  },
+  "charts": {
+    "1411": {
+      "sha256": "71e06a9e42f38769405d77785620cbdbe3c7f86792203650b7b6d69f2a35b47e",
+      "width": 256,
+      "height": 256,
+      "pixels": [[50, 203], [98, 58]],
+      "name": "Durotar"
+    }
+  }
+}

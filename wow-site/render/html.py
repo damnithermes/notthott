@@ -195,6 +195,36 @@ def _figure(block, out):
     out.append("</figure>")
 
 
+def _map(block, out):
+    """One zone survey chart, with this creature's pins laid over it.
+
+    The image is the cached chart `wow-site/map_render.py` drew from the spawn
+    rows; the pins are the same document's points, placed by percentage so the
+    overlay rides whatever size the image renders at. Both the alt text and the
+    caption say it is our chart of the data, not the in-game map — the caption
+    is the attribution the `client` origin class requires, and the words are
+    the page's own promise that no traced map art is behind the pixels.
+    """
+    out.append('<figure class="map-frame">')
+    if block.get("heading"):
+        out.append(f'<h3 class="map-frame__heading">{_esc(block["heading"])}</h3>')
+    out.append(f'<div class="map-frame__canvas">')
+    out.append(f'<img src="{_esc(block.get("src"))}" alt="{_esc(block.get("alt"))}" '
+               f'width="{int(block.get("width") or 256)}" '
+               f'height="{int(block.get("height") or 256)}" '
+               'loading="lazy" decoding="async">')
+    for pin in block.get("pins") or []:
+        out.append(f'<span class="map-frame__pin" '
+                   f'style="left:{float(pin["left"]):.1f}%;'
+                   f'top:{float(pin["top"]):.1f}%">'
+                   f'<span class="visually-hidden">'
+                   f'{_esc(pin.get("label"))}</span></span>')
+    out.append('</div>')
+    if block.get("caption"):
+        out.append(f'<figcaption>{_esc(block["caption"])}</figcaption>')
+    out.append("</figure>")
+
+
 def _notice(block, out):
     """A plain line, or a line that is a link to the page that answers it.
 
@@ -1151,6 +1181,7 @@ RENDERERS = {
     "prose": _prose,
     "steps": _steps,
     "figure": _figure,
+    "map": _map,
     "section": _section,
     "credits": _credits,
     "guide": _guide,

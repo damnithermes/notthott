@@ -1,0 +1,3 @@
+### Added
+
+- `/npc/{id}/map`: a survey chart of where an NPC stands, drawn from the pinned world dump's spawn rows and the client's own `UiMap`/`UiMapAssignment` tables by the new offline builder `wow-site/map_render.py` — a chart of this site's own data, labelled as such, never client map art. The chart and pin documents live in the gitignored map cache with a manifest naming the dump sha256 and the client build; `wow-site/server.py` serves them through hash-checked routes, and a cold host answers with named placeholder and absence states instead of a broken image.

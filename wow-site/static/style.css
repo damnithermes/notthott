@@ -790,3 +790,66 @@ form.search { position: relative; }
     margin: 0 auto var(--nt-space-6);
   }
 }
+
+/* A label only a screen reader reads. Used by the map pins, whose position is
+   the information and whose text would otherwise repeat the heading above the
+   chart once per point. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* A zone survey chart with this creature's pins over it. The canvas is the
+   image's own box (the width/height attributes reserve it), so the pins are
+   percentages of the same rectangle — no script, no second copy of the chart,
+   and the overlay stays put at any render size. The pin is a 9px disc with a
+   hairline ring so it reads on the paper and on the shaded spawn pixels
+   alike. */
+.map-frame {
+  margin: 0 0 var(--nt-space-6);
+  max-width: 384px;
+}
+
+.map-frame__heading {
+  font-size: var(--nt-type-small);
+  color: var(--muted);
+  margin: 0 0 var(--nt-space-3);
+}
+
+.map-frame__canvas {
+  position: relative;
+}
+
+.map-frame__canvas img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+
+.map-frame__pin {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 1px solid var(--paper);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+
+.map-frame figcaption {
+  margin-top: var(--nt-space-3);
+  font-size: var(--nt-type-small);
+  line-height: var(--nt-leading);
+  color: var(--muted);
+}

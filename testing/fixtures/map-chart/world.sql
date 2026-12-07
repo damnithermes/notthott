@@ -1,0 +1,11 @@
+-- A miniature of the pinned Forever world dump, for the map gate.
+--
+-- The real dump is `TDB_full_world_forever_2026_10_14.sql` (sha256
+-- 3357f62451dcdef27123243c83c76a1a2e325cf730aea01abf2f7f3d776d341), pinned
+-- outside git; this slice carries the same `creature` column layout the
+-- builder reads (guid,id,map,zoneId,areaId, six filler columns, position_x,
+-- position_y, position_z, orientation) so the same parser reads both files.
+-- Creature 5827 stands twice inside the Durotar rectangle of build
+-- 1.60.1.71139; creature 2113 has one spawn on an instance map no zone frame
+-- draws; creature 3074 has no row at all, which is the third state.
+INSERT INTO `creature` VALUES (90001,5827,1,0,0,'',0,0,0,0,0,0,1000,-4000,10,1,0,0,0),(90002,5827,1,0,0,'',0,0,0,0,0,0,-1000,-3000,10,1,0,0,0),(90003,2113,5,0,0,'',0,0,0,0,0,0,0,0,10,1,0,0,0);

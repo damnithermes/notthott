@@ -153,6 +153,10 @@ INTENTS = (
            route="/npc/{id}", slots=("id",), kind="query",
            examples=("npc 14322", "npc #14322", "who is npc 14322",
                      "creature 5827")),
+    Intent(name="npc_map", capability="where this NPC stands, on the map",
+           route="/npc/{id}/map", slots=("id",), kind="query",
+           examples=("map for 5827", "where does npc 5827 stand",
+                     "where is 5827 on the map")),
     Intent(name="leveling", capability='leveling chain, "what next at 43"',
            route="/plan/leveling?level={level}", slots=("level",), kind="query",
            examples=("what should i quest next at 43", "where do i quest at 43",
@@ -498,6 +502,15 @@ RULES = (
     _rule("npc", r"\b(?:npc|creature)\s+(?:id\s*|#)(?P<id>\d{1,7})\b", 66),
     _rule("npc", r"\bwho\s+is\s+(?:the\s+)?(?:npc|creature)\s*:?\s*"
                  r"#?(?P<id>\d{1,7})\b", 66),
+    # the map page is a route, not an entity: the cues name the chart. They
+    # outrank the bare-name reading, which would otherwise offer a visitor a
+    # choice between the item page and the quest page for the creature's id.
+    _rule("npc_map", r"\b(?:the\s+)?map\s+(?:for|of)\s+(?:the\s+)?"
+                    r"(?:npc|creature\s+)?#?(?P<id>\d{1,7})\b", 75),
+    _rule("npc_map", r"\bwhere\s+(?:does|is)\s+(?:the\s+)?(?:npc|creature)\s*"
+                    r"#?(?P<id>\d{1,7})\s+(?:stand|stand\s+on|located)\b", 75),
+    _rule("npc_map", r"\bwhere\s+is\s+#?(?P<id>\d{1,7})\s+on\s+(?:the\s+)?"
+                    r"map\b", 75),
     _rule("item", r"\bitem\s*:?\s*(?:id\s*|#)?(?P<id>\d{1,7})"
                   r"(?!\s*(?:to|through|-)\s*\d)\b", 60),
     _rule("item", r"\bitem\s+(?:id\s*|#)(?P<id>\d{1,7})\b", 60),
@@ -524,6 +537,7 @@ META_WORDS = frozenset((
     # The addon is our own tool, not a game entity: a line that only names it is
     # not a name for the item page and the quest page to fight over.
     "addon", "addons",
+    "map", "maps",
 ))
 
 # Scaffolding: the words a question uses to say *which* answer it wants. They
@@ -540,6 +554,7 @@ SCAFFOLD_WORDS = frozenset((
     "layer", "layers", "layering", "layered",
     "install", "installs", "installed", "installing", "installation",
     "addon", "addons", "addon's", "addons'",
+    "map", "maps",
 ))
 
 # The words a sentence opens with when it is asking rather than naming: an

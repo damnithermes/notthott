@@ -557,12 +557,13 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "thanks-page", "how-page", "gaps-page", "timeline-page",
                     "roadmap-page",
                     "pulse-page",
+                    "npc-map-page",
                     "not-found", "unavailable")
 LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots", "absence",
                  "clientdata", "icons", "renders", "comments", "avatars",
                  "possession", "credits", "receipts", "miss", "shape",
-                 "model_renders",
+                 "model_renders", "map_cache",
 }
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
@@ -8301,6 +8302,7 @@ EXPECTED_MENU_ROWS = (
      None),
     ("npc 14322", "NPC detail \u2014 level, faction, drops, vendor stock, quests",
      None),
+    ("map for 5827", "where this NPC stands, on the map", None),
     ("what should i quest next at 43", "leveling chain, \"what next at 43\"", None),
     ("turn in 3371", "turn-in locations", None),
     ("open quests at 43 for ada-lovelace", "route and open quests by level", None),
@@ -10528,6 +10530,18 @@ COMMENT_TEXT_ITEM_ALLOWS = (
     "<p class=\"comment__text\">i hit level 59 sometime between 2004 and 2006 and this was already outdated, still wore it for months</p>",
 )
 SUGGEST_SCRIPT_LINE = '<script src="/static/suggest.js" defer></script>'
+
+# The receipt footer names the module's gates, from receipts.json's projection
+# of the design document's module row. t_0396ed2d added `map_gate.py` to that
+# row, so every golden page that prints the footer moves by exactly this one
+# line: the same receipt with `testing/map_gate.py` inserted before
+# `testing/no_model_gate.py`.
+RECEIPT_MAP_GATE_LINE = (
+    r'<p class="receipt">Built by .*testing/site_gates\.py</a>.*'
+    r'testing/map_gate\.py</a>.*testing/no_model_gate\.py</a>.*</p>')
+RECEIPT_PLAIN_LINE = (
+    r'<p class="receipt">Built by .*testing/site_gates\.py</a>.*'
+    r'testing/no_model_gate\.py</a>.*</p>')
 # The item page names the model render it could not draw, for the fixture
 # display id #191 backfills. One sentence, no number of its own.
 MODEL_FIGURE_LINE = 'class="render"'
@@ -10629,22 +10643,27 @@ GOLDEN_CASES = {spec.case: spec for spec in (
     Golden("search-golden", SEARCH_GOLDEN, _golden_search),
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
            allows=(SUGGEST_SCRIPT_LINE, MODEL_ABSENCE_LINE,
-                   MODEL_FIGURE_LINE) + COMMENT_TEXT_ITEM_ALLOWS,
+                   MODEL_FIGURE_LINE, RECEIPT_MAP_GATE_LINE,
+                   RECEIPT_PLAIN_LINE) + COMMENT_TEXT_ITEM_ALLOWS,
            why="#187 adds the suggest script to the shell's search form; "
                "#191 names the model render the fixture has no row for; the "
                "figure line leaves this page in the squash, because #191's "
                "view.py also reverted #102's spell-template fix and the "
                "spell wins"),
-    Golden("set-golden", SET_GOLDEN, _golden_set, allows=(SUGGEST_SCRIPT_LINE,),
+    Golden("set-golden", SET_GOLDEN, _golden_set,
+           allows=(SUGGEST_SCRIPT_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
            why="#187 adds the suggest script to the shell's search form"),
-    Golden("spell-golden", SPELL_GOLDEN, _golden_spell, allows=(SUGGEST_SCRIPT_LINE,),
+    Golden("spell-golden", SPELL_GOLDEN, _golden_spell,
+           allows=(SUGGEST_SCRIPT_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
            why="#187 adds the suggest script to the shell's search form"),
     Golden("plan-golden", PLAN_GOLDEN, _golden_plan, allows=(SUGGEST_SCRIPT_LINE,),
            why="#187 adds the suggest script to the shell's search form"),
     Golden("leveling-golden", GOLDEN_LEVELING, _golden_leveling),
-    Golden("ask-golden", ASK_GOLDEN, _golden_ask, allows=(SUGGEST_SCRIPT_LINE,),
+    Golden("ask-golden", ASK_GOLDEN, _golden_ask,
+           allows=(SUGGEST_SCRIPT_LINE, RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
            why="#187 adds the suggest script to the shell's search form"),
-    Golden("thanks-golden", THANKS_GOLDEN, _golden_thanks),
+    Golden("thanks-golden", THANKS_GOLDEN, _golden_thanks,
+           allows=(RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE)),
     Golden("timeline-page", TIMELINE_GOLDEN, _golden_timeline),
 )}
 
