@@ -94,6 +94,13 @@ FIELD_OF = {
     "armor": ("item.armor",),
     "other_stats": ("item.stats",),
     "effects": ("item.effects", "spell.effects"),
+    # Bare spell/item references in item prose (`Use: spell 370451`):
+    # the producer joins the referenced KB row's recorded text into
+    # these keys, and the view substitutes it (or the explicit
+    # not-recorded phrase) into the effects text — the same item.effects
+    # field, cleaned, not a second answer.
+    "spell_ref_texts": ("item.effects",),
+    "item_ref_texts": ("item.effects",),
     "sell_price_copper": ("item.sell_price",),
     "sell_price": ("item.sell_price",),
     "buy_price_copper": ("item.buy_price",),
@@ -159,6 +166,11 @@ FIELD_OF = {
     # spawn chart for the creature, from the pin cache the pinned dump's
     # spawn rows feed. `map` is the state document; the rest are its keys.
     "map": ("npc.spawn",),
+    # The vendor repair answer (t_131008be round 3): the pinned dump's
+    # creature_template.npcflag bitmask (UNIT_NPC_FLAG_REPAIR 0x1000),
+    # recorded as dump evidence in the view; the KB creature rows carry
+    # no npcflag column, so no KB key feeds it.
+    "npcflag": ("npc.repair",),
     "available": ("npc.spawn",),
     "cache": ("npc.spawn",),
     "pins": ("npc.spawn",),

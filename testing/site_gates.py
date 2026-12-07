@@ -5970,23 +5970,74 @@ def case_wowhead_upgrade(ctx):
          "an unknown number of charges", ("X charges",)),
         ("Use: Inflicts $?$pl>=25[50][X to X] Frost damage in a 5 yard radius.",
          "value not recorded in this build", ("$",)),
+        # Round 3 (Dwight deleg_87b9738e): the colon/semicolon token
+        # shapes the second-pass scanner half-consumed, the divisor
+        # form, the pipe-suffixed spelldesc, and bare numeric refs.
+        ("Use: Learning | Learn: Conjures 2 of bread, providing the mage "
+         "and $ghis:her; allies with something to eat.",
+         "(value not recorded in this build) allies",
+         (":her;", "$ghis", "$")),
+        ("Use: A crystal shield surrounds the friendly target, doing 12 "
+         "damage to anyone who hits $ghim:her;. Lasts 10 min.",
+         "(value not recorded in this build). Lasts",
+         (":her;.", "$ghim")),
+        ("Use: Increases Rage by $/10;s1 and increases Strength by 60 "
+         "for 20 sec.",
+         "(value not recorded in this build) and",
+         ("$/", ";s1", "$")),
+        ("Use: $@spelldesc1308117|cnIQ1: - 20 Peacebloom - 20 Silverleaf|r",
+         "(spell description not recorded in this build) - 20 Peacebloom",
+         ("|cn", "|r", "spelldesc", "$@")),
+        ("Use: Grants a chance to summon a spore. $@spellicon370337"
+         "$@spellname370337 $@spellaura370337 | Use: spell 370451",
+         "(spell not recorded in this build)",
+         ("$@", "spellicon", "spellname", "spellaura", "spell 370451")),
+        ("Learn: Absorbs X Frost damage\x02. Lasts 30 sec.",
+         "an unknown amount of Frost damage. Lasts",
+         ("damage .", "X Frost")),
+        ("Use: Stacks up to $2818u times on a single target.",
+         "(value not recorded in this build) times",
+         ("$2818u", "$")),
+        ("Equip: Can only occur once every $proccooldown sec.",
+         "(value not recorded in this build) sec.",
+         ("$proccooldown", "$")),
     )
     for effects, needle, absent in recorded:
         cleaned = ctx.view._item_effects_text({"effects": effects})
         if needle not in cleaned or any(bad in cleaned for bad in absent):
             _fail("wowhead-upgrade", f"D1 {needle!r} and no placeholder",
                   f"{effects!r} -> {cleaned!r}")
+    # A bare spell reference joins its recorded text when the producer
+    # supplied it; unjoined it never ships verbatim (above).
+    joined_ref = ctx.view._item_effects_text({
+        "effects": "Use: spell 434",
+        "spell_ref_texts": {"434": "Restores health over 18 sec."}})
+    if joined_ref != "Use: Restores health over 18 sec.":
+        _fail("wowhead-upgrade", "D1 a joined bare spell ref draws its text",
+              joined_ref)
     # D1 scan: every effect text the fixture holds, through the same
     # cleaning the card draws. A placeholder class added tomorrow fails
-    # here by shape, not by a page somebody remembered to check.
+    # here by shape, not by a page somebody remembered to check. The
+    # round-3 shapes ride the same scan: colon/semicolon pronoun
+    # orphans, pipe colour markup, bare numeric refs, and a space
+    # stranded before punctuation.
     connection = ctx.search.connect(ctx.read_db)
     try:
         fixture_effects = [dict(row) for row in connection.execute(
             "SELECT id, effects FROM items "
             "WHERE effects IS NOT NULL AND effects <> ''")]
+        fixture_columns = {row[1] for row in connection.execute(
+            "PRAGMA table_info(items)")}
+        if "description" in fixture_columns:
+            fixture_effects += [dict(row) for row in connection.execute(
+                "SELECT id, description AS effects FROM items "
+                "WHERE description IS NOT NULL AND description <> ''")]
     finally:
         connection.close()
-    unresolved = re.compile(r"\bX%|\bX\b|\$@|\$\d*[A-Za-z]|\$[A-Za-z?{]")
+    unresolved = re.compile(
+        r"\bX%|\bX\b|\$@|\$\d*[A-Za-z]|\$[A-Za-z?{/]"
+        r"|:her;|:him;|\|cn|\|c[0-9A-Fa-f]{8}"
+        r"|\bspells?\s+\d+\b|\bitems?\s+\d+\b|\s[.,;:!?]")
     for row in fixture_effects:
         cleaned = ctx.view._item_effects_text(
             {"effects": row["effects"]})
@@ -6005,23 +6056,32 @@ def case_wowhead_upgrade(ctx):
     if "Restores X" in text or "a unknown" in text:
         _fail("wowhead-upgrade", "D1 no placeholder on item 117", text[:800])
     _comments_section(text, "wowhead-upgrade")
-    # D1: KB-only effects are labelled where they are read — the unknown
-    # client mode (no client row) carries the label; the other modes do
-    # not claim it.
+    # D1: KB effects are labelled where they are read, in EVERY client
+    # mode (round 3): the client export carries no effect-text column,
+    # so resolved, unknown, unavailable and no-check pages alike show
+    # the label, each naming why the client does not confirm the prose.
     hand = {"id": 11815, "name": "Hand of Justice", "quality": 3,
             "effects": "Equip: X% chance on Melee hit to gain 1 extra attack."}
-    for client, labelled in (
-            ({"status": "unknown", "build": "1.60.1.71139", "icon": {}}, True),
-            ({"status": "unavailable", "build": "", "icon": None}, False)):
+    for client, needle in (
+            ({"status": "resolved", "build": "1.60.1.71139",
+              "item": {"name": "Hand of Justice"},
+              "icon": {}}, "no effect-text column"),
+            ({"status": "unknown", "build": "1.60.1.71139", "icon": {}},
+             "has no row for this id"),
+            ({"status": "unavailable", "build": "", "icon": None},
+             "unavailable here"),
+            (None, "no client check was run")):
         blocks = ctx.view.item_page({
             "item": dict(hand), "sources": [], "client": client,
             "counts": {}, "built_at": "2026-12-02T04:53:37Z",
             "build": "1.60.1.71139"})
         notices = " ".join(block.get("text") or "" for block in blocks
                            if block.get("kind") == "notice")
-        if ("Effects unverified against the client" in notices) != labelled:
+        if ("Effects unverified against the client" not in notices
+                or needle not in notices):
             _fail("wowhead-upgrade",
-                  f"D1 KB-only label in client mode {client['status']!r}",
+                  f"D1 KB-only label in client mode "
+                  f"{(client or {}).get('status')!r}",
                   notices[:400])
     # D2: the producer joins a learn-item to its recipes row by the taught
     # spell's own description, reagents included (recorded live rows).
@@ -6075,10 +6135,14 @@ def case_wowhead_upgrade(ctx):
                        if block.get("kind") == "notice")
     for needle in ("Requirement: Alchemy (300)", "Lich's Index Finger",
                    "Crystal Vial", "Dreamfoil x2",
-                   "pinned client dump carries no loot table"):
+                   "creature_loot_template", "reference_loot_template",
+                   "Item 273112", "3357f624"):
         if needle not in notices:
             _fail("wowhead-upgrade", f"D2 {needle!r} on the blueprint page",
                   notices[:600])
+    if "pinned client dump carries no loot table" in notices:
+        _fail("wowhead-upgrade", "D2 no stale client-dump loot claim",
+              notices[:600])
     if "Requirement: unknown" in notices or "Reagents: unknown" in notices:
         _fail("wowhead-upgrade", "D2 no unknown where the join answered",
               notices[:600])
@@ -6291,6 +6355,33 @@ def case_wowhead_upgrade(ctx):
         _fail("wowhead-upgrade",
               "D9 a partial check prints its exact count, never a claim",
               notices[:600])
+    # Round 3: without dump evidence the repair unknown names the
+    # searched KB columns/tables exactly; Marda Weller's page (npc
+    # 1287) prints the decoded npcflag with provenance, and the vendor
+    # head carries the Battle Axe divergence with both values.
+    if ("Can repair: unknown" not in notices
+            or "db2_creatures" not in notices
+            or "creature_id, name, classification" not in notices
+            or "creature_template.npcflag" not in notices):
+        _fail("wowhead-upgrade",
+              "D9 the repair unknown names its searched sources",
+              notices[:600])
+    blocks = ctx.view.npc_page(npc_document(
+        npc={"id": 1287, "name": "Marda Weller",
+             "zone": "Stormwind City", "faction": "Friendly"},
+        vendor=vendor_rows,
+        vendor_verification={"checked": 2, "matched": 2,
+                             "client_build": "1.60.1.71139"}))
+    notices = notices_of(blocks)
+    for needle in ("Can repair: yes", "4224", "0x1000",
+                   "UNIT_NPC_FLAG_REPAIR", "creature_template.npcflag",
+                   "TDB_full_world_forever_2026_10_14.sql",
+                   "Price divergence, unadjudicated", "9784c",
+                   "97s 84c", "'1 3 60'", "13s 60c or 1g 3s 60c",
+                   "not adjudicated in-game"):
+        if needle not in notices:
+            _fail("wowhead-upgrade", f"D9 {needle!r} on Marda Weller's page",
+                  notices[:800])
 
 
 def case_spell_golden(ctx):

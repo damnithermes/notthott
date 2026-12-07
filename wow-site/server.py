@@ -221,6 +221,22 @@ def _item_document(read_conn, kb_conn, item_id):
         # A row is unnamed only when neither table this site owns names it. The
         # KB row is the fuller one, but it can lose a name the read model kept.
         item = dict(item, name=held["name"])
+    # Bare numeric references in the prose (`Use: spell 370451`) resolve
+    # to the referenced row's recorded text when the KB joins it; the
+    # texts ride the item dict already cleaned by the same function the
+    # card draws, so a substitution never reintroduces markup. Unjoined
+    # references keep the view's explicit not-recorded phrase.
+    spell_refs, item_refs = search.ref_texts(kb_conn, item)
+    if spell_refs or item_refs:
+        item = dict(item)
+        if spell_refs:
+            item["spell_ref_texts"] = {
+                ident: view._item_effects_text({"effects": recorded})
+                for ident, recorded in spell_refs.items()}
+        if item_refs:
+            item["item_ref_texts"] = {
+                ident: view._item_effects_text({"effects": recorded})
+                for ident, recorded in item_refs.items()}
     return {
         "item": item,
         "sources": search.item_sources(kb_conn, item_id, read_conn),

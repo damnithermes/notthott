@@ -526,6 +526,61 @@ def item(kb_conn, item_id):
     return dict(row) if row else None
 
 
+# Bare numeric references in effect/description prose (`Use: spell
+# 370451`): the row names another spell/item by id and carries no words
+# for it. The view substitutes recorded text when this producer joined
+# the referenced row, and an explicit not-recorded phrase when it did
+# not — the join lives here, with the other KB reads.
+_BARE_REF = re.compile(r"\b(spells?|items?)\s+(\d+)\b", re.IGNORECASE)
+
+
+def ref_texts(kb_conn, item):
+    """Recorded texts for an item's bare spell/item references, or {}s.
+
+    Returns `(spell_refs, item_refs)`, each id-as-text -> the referenced
+    row's recorded description (its name when it carries no description
+    — a name is still recorded text, never the bare id). A referenced id
+    with no row, or a KB without the spell table, simply does not join:
+    the view then prints the explicit not-recorded phrase. Enumerated
+    2026-12-07: 191 `spell N` references exist in KB item text and none
+    joins a `db2_spells` row in this build, so the unjoined branch is
+    the live one; the join stands for the class.
+    """
+    spell_refs = {}
+    item_refs = {}
+    if not item:
+        return spell_refs, item_refs
+    text = " ".join(str(item.get(field) or "")
+                    for field in ("effects", "description"))
+    spell_ids = sorted({ident for kind, ident in _BARE_REF.findall(text)
+                        if kind.casefold().startswith("spell")})
+    item_ids = sorted({int(ident) for kind, ident in _BARE_REF.findall(text)
+                       if kind.casefold().startswith("item")})
+    if spell_ids:
+        try:
+            marks = ",".join("?" * len(spell_ids))
+            for row in kb_conn.execute(
+                    f"SELECT spell_id, name, description FROM db2_spells "
+                    f"WHERE spell_id IN ({marks})", spell_ids):
+                recorded = (row["description"] or row["name"] or "").strip()
+                if recorded:
+                    spell_refs[str(row["spell_id"])] = recorded
+        except sqlite3.Error:
+            spell_refs = {}
+    if item_ids:
+        try:
+            marks = ",".join("?" * len(item_ids))
+            for row in kb_conn.execute(
+                    f"SELECT id, name, description FROM items "
+                    f"WHERE id IN ({marks})", item_ids):
+                recorded = (row["description"] or row["name"] or "").strip()
+                if recorded:
+                    item_refs[str(row["id"])] = recorded
+        except sqlite3.Error:
+            item_refs = {}
+    return spell_refs, item_refs
+
+
 # The read model's own columns for one item. It is the narrower row: the read
 # model stores what a search result needs, not the stats the full KB row holds.
 READ_ITEM_COLUMNS = ("id", "name", "item_class", "quality", "sell_price_copper",

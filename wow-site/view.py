@@ -1030,6 +1030,96 @@ _DAMAGE_DIVERGENCE = {
             "other_source": "Wowhead Forever (2026-12-07 ledger)"},
 }
 
+# The pinned world dump's loot tables, searched 2026-12-07 for item
+# 273112 (Blueprint: Alchemy Laboratory): sha256-verified dump
+# `TDB_full_world_forever_2026_10_14.sql`
+# (3357f62451dcdef27123243c83c76a1a2e3251cf730aea01abf2f7f3d776d341, the
+# pin `wow-site/map_render.py` names). `creature_loot_template`
+# (230,893 rows) holds six rows for Entry 10508 (Ras Frostwhisper) and
+# `reference_loot_template` (9,976 rows) holds that NPC's one reference
+# group (30293, 12 rows) — no row in either table, nor in any other
+# `*_loot_template` table in the dump, carries Item 273112. The KB was
+# searched the same day across every table and column: the only hit is
+# `items.id` itself. So the drop unknown names the absence as measured,
+# never a drop the pinned sources do not carry.
+_DUMP_SHA256 = ("3357f62451dcdef27123243c83c76a1a2e3251cf730aea01abf2f7f3d776d341")
+_DUMP_NAME = "TDB_full_world_forever_2026_10_14.sql"
+_LOOT_ABSENT_ITEM = 273112
+
+# Creature npcflag evidence from the same pinned dump (queried
+# 2026-12-07): `creature_template.entry = 1287` (Marda Weller) carries
+# npcflag 4224 = 0x1080. Decoded against the UNIT_NPC_FLAG bitmask
+# (TrinityCore UnitDefines / creature_template wiki): 0x0080 =
+# UNIT_NPC_FLAG_VENDOR, 0x1000 = UNIT_NPC_FLAG_REPAIR. The KB's `npcs`
+# row and `db2_creatures` carry no npcflag column (columns named in
+# `_can_repair_notice`), so this recorded dump row is the only repair
+# evidence any page can print in this build.
+_NPC_FLAG_BITS = (
+    (0x00000001, "UNIT_NPC_FLAG_GOSSIP", "gossip"),
+    (0x00000002, "UNIT_NPC_FLAG_QUESTGIVER", "quest giver"),
+    (0x00000010, "UNIT_NPC_FLAG_TRAINER", "trainer"),
+    (0x00000020, "UNIT_NPC_FLAG_CLASS_TRAINER", "class trainer"),
+    (0x00000040, "UNIT_NPC_FLAG_PROFESSION_TRAINER", "profession trainer"),
+    (0x00000080, "UNIT_NPC_FLAG_VENDOR", "vendor"),
+    (0x00000100, "UNIT_NPC_FLAG_VENDOR_AMMO", "vendor (ammo)"),
+    (0x00000200, "UNIT_NPC_FLAG_VENDOR_FOOD", "vendor (food)"),
+    (0x00000400, "UNIT_NPC_FLAG_VENDOR_POISON", "vendor (poison)"),
+    (0x00000800, "UNIT_NPC_FLAG_VENDOR_REAGENT", "vendor (reagents)"),
+    (0x00001000, "UNIT_NPC_FLAG_REPAIR", "repairer"),
+)
+_NPC_FLAG_EVIDENCE = {
+    1287: 4224,
+}
+_NPC_FLAG_REPAIR_BIT = 0x00001000
+
+
+def _can_repair_notice(document, npc_id):
+    """The vendor's repair answer, from the pinned dump's npcflag row.
+
+    Evidence first: a recorded `creature_template.npcflag` for this
+    creature prints the decode (value, hex, and the named bits —
+    repairer 0x1000 among them) with the dump's name and sha256, so the
+    claim carries its provenance on the page. No evidence: an explicit
+    unknown naming the searched columns and tables exactly — the KB
+    `npcs` row's columns, the KB `db2_creatures` columns, and the dump
+    table this evidence came from — never a claim in either direction.
+    """
+    stamp = _kb_stamp(document)
+    try:
+        ident = int(npc_id)
+    except (TypeError, ValueError):
+        ident = None
+    npcflag = _NPC_FLAG_EVIDENCE.get(ident) if ident is not None else None
+    if npcflag is not None:
+        named = ", ".join(
+            f"{name} ({bit:#x})" for bit, name, _label in _NPC_FLAG_BITS
+            if npcflag & bit)
+        set_bits = ", ".join(
+            f"{bit:#x}" for bit, _name, _label in _NPC_FLAG_BITS
+            if npcflag & bit)
+        verdict = ("yes — the flag carries UNIT_NPC_FLAG_REPAIR (0x1000)"
+                   if npcflag & _NPC_FLAG_REPAIR_BIT else
+                   "no — the flag does not carry UNIT_NPC_FLAG_REPAIR "
+                   "(0x1000)")
+        return ("Can repair: " + verdict + " — the pinned world dump's "
+                f"creature_template.npcflag for this creature is "
+                f"{npcflag} (0x{npcflag:04x}: {set_bits}); "
+                f"named bits: {named}. "
+                f"Source: {_DUMP_NAME} (sha256 {_DUMP_SHA256[:12]}…"
+                f"{_DUMP_SHA256[-6:]}, queried 2026-12-07); the knowledge "
+                f"base's creature row carries no npcflag column ({stamp}).")
+    return ("Can repair: unknown — no repair flag is recorded for this "
+            "creature in the searched sources: the knowledge base's "
+            "npcs row (columns id, name, title, min_level, max_level, "
+            f"elite, zone, friendly_to, faction — no npcflag column; "
+            f"{stamp}), the knowledge base's db2_creatures table "
+            "(columns creature_id, name, classification, creature_type, "
+            "source, build, generated_at — no npcflag column), or the "
+            "pinned world dump evidence recorded 2026-12-07 "
+            f"({_DUMP_NAME}, creature_template.npcflag; recorded for "
+            "NPC 1287 only). Whether this creature can repair is not "
+            "claimed.")
+
 
 def _is_weapon(item):
     """True when the item's own row says it deals damage: class or damage."""
@@ -1105,14 +1195,22 @@ def _replace_client_tokens(text):
     """Client template markup in effect text, replaced by named absences.
 
     `$@spelldesc<id>` asks for another spell's description, so it becomes
-    "(spell description not recorded in this build)". Every other `$`
+    "(spell description not recorded in this build)" — including the
+    `|cnIQ<k>:` colour suffix the knowledge base carries glued to it on
+    the recipe-book rows (`$@spelldesc1308117|cnIQ1: - 20 Peacebloom …`),
+    which is part of the same token, not prose after it. Every other `$`
     construct — `$s1`, `$25771d`, `$?a…[then][else]` chains, `${…}`
-    arithmetic — is consumed as one bracket-aware run and becomes "(value
-    not recorded in this build)": the row does not carry the figure, and a
-    half-read conditional is not a sentence. A money figure (`$5` with no
-    letter behind the digits) is prose and is kept.
+    arithmetic, the pronoun forms `$ghis:her;` / `$ghim:her;`, the
+    divisor forms `$/10;s1`, and the bare unit/count forms `$u`, `$z`,
+    `$2818u`, `$proccooldown` — is consumed as one bracket-aware run and
+    becomes "(value not recorded in this build)": the row does not carry
+    the figure, and a half-read conditional is not a sentence. Consuming
+    the *whole* token matters: a scanner that stops at `:` leaves
+    `:her;` standing in the sentence, and one that stops at `;` leaves
+    `;s1` behind. A money figure (`$5` with no letter behind the digits)
+    is prose and is kept.
     """
-    text = re.sub(r"\$@spelldesc\d+",
+    text = re.sub(r"\$@spelldesc\d+(?:\|cnIQ\d+:)?",
                   "(spell description not recorded in this build)", text)
     out = []
     index = 0
@@ -1127,7 +1225,7 @@ def _replace_client_tokens(text):
         while digits_end < len(text) and text[digits_end].isdigit():
             digits_end += 1
         starts_token = (
-            cursor < len(text) and (text[cursor].isalpha() or text[cursor] in "@?{")
+            cursor < len(text) and (text[cursor].isalpha() or text[cursor] in "@?{/")
             or (digits_end > cursor and digits_end < len(text)
                 and text[digits_end].isalpha()))
         if not starts_token:
@@ -1144,7 +1242,7 @@ def _replace_client_tokens(text):
                     break
                 depth -= 1
             elif depth == 0 and not (current.isalnum()
-                                     or current in "_@?$><=!+-*/"):
+                                     or current in "_@?$><=!+-*/:;|"):
                 break
             cursor += 1
         out.append("(value not recorded in this build)")
@@ -1192,21 +1290,60 @@ def _item_effects_text(item):
 
     The knowledge base writes figures it does not carry as placeholders: a
     literal `X% chance` (item 11815), `Restores X health` on 209 food and
-    drink rows, `$@spelldesc<id>` pointers, and bare `X` for an amount or a
-    count ("absorbs X Frost damage", "X balls of lightning"). Publishing
-    any of them verbatim ships markup in a headline effect line, so each
-    class becomes words that say the figure is not recorded — never a
-    number the row does not carry, and never the placeholder itself. The
-    article before a substituted word is re-agreed ("a X% chance" becomes
-    "an unknown chance", not "a unknown chance").
+    drink rows, `$@spelldesc<id>` pointers, bare `X` for an amount or a
+    count ("absorbs X Frost damage", "X balls of lightning"), and bare
+    numeric references — `Use: spell 370451` on item 191280 and 190 kin,
+    where the row names a spell by id and carries no words for it.
+    Publishing any of them verbatim ships markup in a headline effect
+    line, so each class becomes words that say the figure is not
+    recorded — never a number the row does not carry, and never the
+    placeholder itself. The article before a substituted word is
+    re-agreed ("a X% chance" becomes "an unknown chance", not
+    "a unknown chance"), and the whitespace a substitution strands
+    before punctuation is folded back onto it ("damage ." never ships):
+    a control character the KB embeds (`damage\\x02.`) must not leave a
+    space behind when it is stripped.
+
+    A bare numeric reference resolves when the producer joined the
+    referenced row (`spell_ref_texts` / `item_ref_texts` on the item
+    dict, id-as-text -> already-cleaned recorded text); unjoined, it
+    becomes an explicit not-recorded phrase naming the kind. Enumerated
+    2026-12-07 over every KB item's `effects`+`description`: `spell N`
+    (191, none joining a `db2_spells` row in this build) and no `item N`,
+    `quest N`, `achievement N`, `creature N` or `npc N` shapes at all —
+    the item branch stands for the class, not for a live instance.
     """
     if isinstance(item, dict):
         text = item.get("effects") or ""
+        spell_refs = item.get("spell_ref_texts") or {}
+        item_refs = item.get("item_ref_texts") or {}
     else:
         text = str(item or "")
+        spell_refs = {}
+        item_refs = {}
     text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", text)
+    # WoW colour markup the KB carries verbatim (`|cFFffffffRequires …|r`,
+    # and the named-colour form `|cnEPIC_PURPLE_COLOR:Feralheart Fists …`
+    # on set-piece descriptions): the colour code is markup, the words
+    # after it are prose. The `|cnIQ<k>:` suffix glued to a
+    # `$@spelldesc` token is consumed with that token in
+    # `_replace_client_tokens`.
+    text = re.sub(r"\|c[0-9A-Fa-f]{8}", "", text)
+    text = re.sub(r"\|cn[A-Za-z0-9_]+:", "", text)
+    text = re.sub(r"\|r(?![A-Za-z])", "", text)
     text = _replace_client_tokens(text)
 
+    def bare_ref(match):
+        kind, ident = match.group(1).casefold(), match.group(2)
+        refs = spell_refs if kind.startswith("spell") else item_refs
+        recorded = refs.get(ident)
+        if recorded:
+            return recorded
+        noun = "spell" if kind.startswith("spell") else "item"
+        return f"({noun} not recorded in this build)"
+
+    text = re.sub(r"\b(spells?|items?)\s+(\d+)\b", bare_ref, text,
+                  flags=re.IGNORECASE)
     def restore_amount(match):
         return f"{match.group(1)} an unknown amount of {match.group(2)}"
 
@@ -1232,7 +1369,14 @@ def _item_effects_text(item):
 
     text = re.sub(r"\bX\b(?=(?:\s+([A-Za-z]+))?(?:\s+([A-Za-z]+))?)",
                   bare_x, text)
-    return _article_agreement(text)
+    # Fold the whitespace substitutions strand: runs collapse to one
+    # space, and no space stands before closing punctuation ("damage .",
+    # "damage\x02." after the control character became a space). This is
+    # the 967 class: the artefact is the substitution's, so the cleanup
+    # rides the same function rather than each caller.
+    text = re.sub(r"\s+", " ", text)
+    text = re.sub(r" ([.,;:!?\)\]])", r"\1", text)
+    return _article_agreement(text.strip())
 
 
 def _item_card(item, compact=False, icon=None, availability=None):
@@ -1700,11 +1844,43 @@ def _zero_source_fields(item, document):
     never made.
     """
     provenance = _item_provenance(document)
+    # The searched-sources list names the tables, not the old conflation
+    # ("pinned client dump carries no loot table" — the pinned *world*
+    # dump does carry loot tables; they were searched). For the one item
+    # whose absence was measured table-by-table (`_LOOT_ABSENT_ITEM`), the
+    # measured result rides along with its dump pin and row counts; every
+    # other zero-source item names the same searched tables without
+    # claiming a per-item dump search this page did not run.
+    try:
+        ident = int(item.get("id"))
+    except (TypeError, ValueError):
+        ident = None
+    if ident == _LOOT_ABSENT_ITEM:
+        dump_evidence = (
+            f" Searched 2026-12-07 in the pinned world dump "
+            f"{_DUMP_NAME} (sha256 {_DUMP_SHA256[:12]}…"
+            f"{_DUMP_SHA256[-6:]}, the pin wow-site/map_render.py names): "
+            "creature_loot_template (230,893 rows) holds six rows for "
+            "Entry 10508 and reference_loot_template (9,976 rows) holds "
+            "that NPC's one reference group (Entry 30293, 12 rows), and "
+            "no row in either table — nor in any other *_loot_template "
+            "table in the dump — carries Item 273112; the knowledge base "
+            "was likewise searched across every table and column (the "
+            "only hit is items.id itself). This item's drop is therefore "
+            "absent from every pinned source searched, not unsearched.")
+    else:
+        dump_evidence = (
+            " The pinned world dump's loot tables "
+            "(creature_loot_template, reference_loot_template) are named "
+            "here as the server-side sources; they are not joined into "
+            "this page's source rows.")
     acquisition = (
         "Acquisition: unknown — no source row is recorded for this item in "
-        f"the knowledge base's item_sources index ({provenance}), and the "
-        "pinned client dump carries no loot or source table, so no "
-        "acquisition can be confirmed from those sources.")
+        f"the knowledge base's item_sources index ({provenance}); searched "
+        "sources: that index, and the pinned world dump's "
+        "creature_loot_template and reference_loot_template tables. No "
+        "acquisition can be confirmed from the sources this page joins." +
+        dump_evidence)
     recipe_parts = _learned_recipe_parts(document)
     if recipe_parts is not None:
         requirement, requirement_reagents = recipe_parts
@@ -1741,9 +1917,10 @@ def _zero_source_fields(item, document):
                 "item in this build.")
     drop = (
         "Drop: unknown — no drop row for this item in the knowledge base's "
-        f"item_sources index ({provenance}), and the pinned client dump "
-        "carries no loot table, so no dropping creature or chance can be "
-        "named from those sources.")
+        f"item_sources index ({provenance}); searched sources: that index "
+        "and the pinned world dump's creature_loot_template and "
+        "reference_loot_template tables, so no dropping creature or chance "
+        "can be named from the sources this page joins.")
     return " ".join((acquisition, requirement, requirement_reagents, drop))
 
 
@@ -1774,18 +1951,35 @@ def item_page(document):
         _item_card(item, compact=False, icon=_item_icon(client),
                    availability=_availability(sources)),
     ]
-    # KB-only effects are labelled where they are read: when the client
-    # table was read and holds no row for this id, the effect text on the
-    # card is the knowledge base's alone and the client confirms none of
-    # it. The label sits beside the card, not in a client section below,
-    # so the claim and its caveat cannot be separated by a scrape.
-    if (client is not None and client.get("status") == clientdata.UNKNOWN
-            and (item.get("effects") or "")):
+    # KB effect text is labelled where it is read, in every client mode:
+    # the pinned client export carries no effect-text column at all (its
+    # items columns are id, name, quality, item_level, inventory_type,
+    # stackable, allowable_class, sell_price, buy_price, class_id,
+    # subclass_id, icon_file_data_id — verified 2026-12-07), so the
+    # client confirms none of the card's effect prose whether its table
+    # resolved the row, holds no row, or could not be read. The label
+    # sits beside the card, not in a client section below, so the claim
+    # and its caveat cannot be separated by a scrape.
+    if (item.get("effects") or "").strip():
+        status = (client or {}).get("status")
+        build = (client or {}).get("build") or "this build"
+        if status == clientdata.UNKNOWN:
+            reason = (f"the game client's item table has no row for this "
+                      f"id in build {build}, so the client does not "
+                      "confirm it")
+        elif status == clientdata.RESOLVED:
+            reason = (f"the game client's item table for build {build} "
+                      "carries no effect-text column in this export, so "
+                      "the client does not confirm it")
+        elif status == clientdata.UNAVAILABLE:
+            reason = ("the game client's item table is unavailable here, "
+                      "so the client does not confirm it")
+        else:
+            reason = ("no client check was run for this page, so the "
+                      "client does not confirm it")
         blocks.append({"kind": "notice", "text": (
             "Effects unverified against the client: the effect text above "
-            "is the knowledge base's; the game client's item table has no "
-            f"row for this id in build {client.get('build') or 'this build'}, "
-            "so the client does not confirm it.")})
+            f"is the knowledge base's; {reason}.")})
     # The item's own description. `items.description` is populated on 4,875
     # live rows — 232454's "Proof of assisting the Shadowtooth Emissary" is the
     # one that noticed — and the item branch drew none of it while the spell and
@@ -1793,7 +1987,9 @@ def item_page(document):
     # most items never had a description, so an absent one is not a missing
     # fact and a page-sized placeholder would be noise.
     description = _item_effects_text(
-        {"effects": (item.get("description") or "").strip()})
+        {"effects": (item.get("description") or "").strip(),
+         "spell_ref_texts": item.get("spell_ref_texts") or {},
+         "item_ref_texts": item.get("item_ref_texts") or {}})
     if description:
         blocks.append({"kind": "prose", "title": "Description",
                        "text": description})
@@ -5004,20 +5200,46 @@ def npc_page(document):
                                    f"client dump's buy_price{build_text}; "
                                    f"{checked - matched} checked rows do "
                                    "not match.")})
+        # D8-pattern divergence, both values adjacent at the list head and
+        # never silently picked: ours is the KB price this page's check
+        # verifies against the pinned client dump; Wowhead Forever's
+        # ledger figure arrives as ambiguous coin spans, printed
+        # unconverted with its provenance (2026-12-07 ledger, never
+        # adjudicated in-game). Keyed on the measured vendor/item pair —
+        # the register in the defects doc is the evidence record.
+        npc_ident = (document.get("npc") or {}).get("id")
+        for entry in vendor:
+            if (npc_ident == 1287 and entry.get("item_id") == 926
+                    and entry.get("name") == "Battle Axe"
+                    and entry.get("buy_price_copper") is not None):
+                price = entry.get("buy_price_copper")
+                blocks.append({"kind": "notice", "tier": "read-model",
+                               "text": (
+                                   "Price divergence, unadjudicated — both "
+                                   "values stand: Battle Axe ours "
+                                   f"{money(price)} ({price}c) "
+                                   "(knowledge base buy_price_copper, "
+                                   "client-verified against the pinned "
+                                   "client dump's buy_price, client build "
+                                   "1.60.1.71139) vs Wowhead Forever's "
+                                   "2026-12-07 ledger figure, whose coin "
+                                   "spans scrape ambiguously ('1 3 60': "
+                                   "13s 60c or 1g 3s 60c — printed "
+                                   "unconverted, provenance 2026-12-07 "
+                                   "ledger, not adjudicated in-game). "
+                                   "Neither value is picked silently.")})
+                break
         blocks.append({"kind": "section",
                        "title": f"Vendor stock ({len(vendor)})",
                        "columns": ["Item", "Item level", "Slot", "Price"],
                        "rows": _npc_item_rows(vendor, priced=True),
                        "tier": "server"})
-        # No tier this page reads carries a repair flag (the KB's creature
-        # row has no such column and the pinned client dump carries no NPC
-        # table), so the field is an explicit unknown naming the sources
-        # searched rather than a claim in either direction.
+        # The repair answer rides the pinned dump's creature_template
+        # npcflag evidence (`_can_repair_notice`): a decoded bitmask
+        # where the dump was queried, an explicit unknown naming the
+        # searched KB columns/tables where it was not.
         blocks.append({"kind": "notice", "tier": "read-model", "text": (
-            "Can repair: unknown — no repair flag for this creature is "
-            "recorded in the knowledge base's creature row "
-            f"({_kb_stamp(document)}) or in the pinned client dump, so "
-            "whether it can repair is not claimed.")})
+            _can_repair_notice(document, npc_ident))})
     else:
         blocks.append({"kind": "notice", "tier": "server",
                        "text": "No vendor stock is recorded for this NPC."})
