@@ -5589,7 +5589,7 @@ def timeline_page(document):
 ROADMAP_THEME_LINE = re.compile(r"^## Theme: (?P<key>\S+) \u2014 (?P<title>.+)$")
 ROADMAP_NOT_DOING = "## Not doing"
 ROADMAP_DASH = " \u2014 "
-ROADMAP_STATES = ("shipped", "building", "next", "considering")
+ROADMAP_STATES = ("shipped", "building", "next", "considering", "shelved")
 # The modules whose screens answer from a pinned auction book rather than from
 # the tree. `/roadmap` names such a route and its condition instead of linking
 # it: the static page cannot promise a fresh book, and a link that answers 409
@@ -5723,7 +5723,7 @@ def roadmap_page(document):
     """`/roadmap`: the doc's themes and order, each item in its public state.
 
     The document holds the snapshot and the doc's own text; this function joins
-    them and nothing else. A state is one of four words, a shipped item carries
+    them and nothing else. A state is one of five words, a shipped item carries
     the matrix's route cell byte for byte (a template stays a template), and the
     snapshot's card id is never drawn: the page shows the visitor's words.
     """

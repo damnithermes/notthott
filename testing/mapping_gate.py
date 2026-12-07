@@ -127,7 +127,7 @@ MAPS: tuple[Map, ...] = (
         "an unmapped table prints its own name as the noun"),
     Map("roadmap-state", "view", "ROADMAP_STATES", "wow-site/data/roadmap.json",
         "tuple", "exact",
-        "a state outside the four words is drawn verbatim"),
+        "a state outside the five words is drawn verbatim"),
 )
 
 # The quality maps are swept by the shield, not by `present-uncovered`: the
@@ -862,7 +862,7 @@ def self_test() -> int:
         failures += run(module, fixture, inventory, "timeline-uncovered",
                         "a ledger table with no TIMELINE_TABLES entry", root)
 
-        # 10. A snapshot state outside the four words.
+        # 10. A snapshot state outside the five words.
         snapshot = json.loads((ROOT / SNAPSHOT).read_text(encoding="utf-8"))
         if snapshot.get("items"):
             snapshot["items"][0]["state"] = "someday"
@@ -870,7 +870,7 @@ def self_test() -> int:
         ledger = json.loads((ROOT / LEDGER).read_text(encoding="utf-8"))
         (root / LEDGER).write_text(json.dumps(ledger), encoding="utf-8")
         failures += run(module, fixture, inventory, "roadmap-uncovered",
-                        "a roadmap state outside the four words", root)
+                        "a roadmap state outside the five words", root)
 
     if failures:
         print(f"\nFAIL self-test: {failures} of {len(caught)} planted defect(s) "
