@@ -36,13 +36,14 @@ Each class is planted in the *served* artifact or its schedule, never in
 |---|---|---|---|---|
 | `a-route-404` | the beta's served tree loses a route the capability manifest publishes (`/addon`), then the unit is restarted | `route-answers` — the manifest route answers 200 (or refuses by name) | restore the path from the pin (`git archive <pin> -- <path>`) and restart | `/addon` answers 200 |
 | `b-absence-words` | a fact cell on a served page is made to print `0 bytes` where a value belongs | `absence-words` — no fact cell holds an unregistered literal | restore the renderer from the pin, restart | no cell on the page matches a literal |
-| `c-stale-site` | a real promotion moves `.pinned-commit` while the deploy job is paused | `stale-site` — served commit ≠ pin after the tick's grace | resume the job, run the tick | `.served-commit` == `.pinned-commit` |
+| `c-stale-site` | a real promotion moves `.pinned-commit` while the deploy job is paused | `stale-site` — served commit ≠ pin (or, unpinned, served ≠ the edge tip) after the tick's grace | resume the job, run the tick | `.served-commit` == `.pinned-commit`, or == the edge tip when unpinned |
 
 The three cover the three ways a site lies without going down: a page that
 vanishes, a page that answers with the wrong words, and a site that is up and
 serving something older than it says. The third is why the detector reads the
-pin rather than `origin/main`: the pin is what the beta *should* serve, so a
-stopped tick and a deliberate pin are different facts.
+pin rather than `origin/main`: the pin is what the beta *should* serve while it
+is frozen, and with no pin the edge is, so a stopped tick and a deliberate pin
+are different facts.
 
 ## 3. The hop sequence
 

@@ -25,9 +25,9 @@ sha, and it takes that sha from a file rather than choosing it:
 | `~/notthott-live/.promotion` | `testing/promote.py` | when it was promoted, from which ref, and the rows the notes page states |
 | `~/notthott-live/.served-commit` | the tick | what it last extracted |
 
-**With no pin the host follows `origin/main`** — that is what every host did
-before promotion existed, so an unpinned host is not a surprise: the tick
-compares `origin/main` with `.served-commit` and rebuilds when they differ.
+**With no pin the host follows `origin/bleeding-edge`** — the demo ref, moved
+from the trunk by the land tick's sync step. An unpinned host is not a surprise:
+the tick compares the edge with `.served-commit` and rebuilds when they differ.
 
 **With a pin**, the tick rebuilds when the pin differs from `.served-commit`, and
 only then. Ten merges to main change nothing about what is served; the next
@@ -36,9 +36,9 @@ that is read back as an instruction is overwritten by the next tick, which is
 exactly the defect the pin exists to remove.
 
 The tick refuses rather than substitutes. A pin that names no commit, or a commit
-that is not an ancestor of `origin/main`, exits 1 with the reason and the site
-keeps serving the last build it made. Falling back to main on a bad pin would
-hide the mistake behind a moving site. `testing/promote.py` is the only writer,
+that is not an ancestor of the demo ref (`origin/bleeding-edge`), exits 1 with
+the reason and the site keeps serving the last build it made. Falling back to
+main on a bad pin would hide the mistake behind a moving site. `testing/promote.py` is the only writer,
 and it refuses the same two cases before it writes anything.
 
 Promoting a commit that is *behind* the current build — the first promotion,

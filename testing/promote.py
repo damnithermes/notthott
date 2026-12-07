@@ -6,11 +6,17 @@ beta is the commit the deploy checkout is *told* to serve, and the record of wha
 it actually built is a separate file, because a record that is also the
 instruction cannot be handed in — the next tick would overwrite it.
 
+The demo's default ref is `origin/bleeding-edge`, moved by the land tick's sync
+step from `origin/main`; the pin is a freeze, not the default. A promotion is
+still one act: it writes the pin, the deploy tick serves the pin, and removing
+the pin returns the host to the edge — never to main directly, because the edge
+is what the owner and Dwight watch.
+
 Three files on the deploy host, one job each:
 
   `.pinned-commit`  the sha the tick must serve. Written by this command, read by
                     `~/.hermes/scripts/notthott-deploy.sh`. Absent = follow
-                    `origin/main`, which is what an unpinned host does.
+                    `origin/bleeding-edge`, which is what an unpinned host does.
   `.promotion`      the record: when the pin was written, from which ref, and the
                     rows the notes page states. Written by this command.
   `.served-commit`  what the tick last extracted. The deploy script's record, and
@@ -22,12 +28,12 @@ Three files on the deploy host, one job each:
 
 What it refuses, naming the reason:
 
-  * a commit that is not an ancestor of `origin/main` (`not-an-ancestor`). The
-    doc's rule: beta is a promoted commit *on main*; merging is not promoting,
-    and a commit main does not carry cannot be promoted.
-  * a tag that peels to such a commit (`tag-away-from-main`), naming the sha it
-    peeled to — a tag is a release snapshot, and one cut off main is not
-    servable.
+  * a commit that is not an ancestor of the demo ref, `origin/bleeding-edge`
+    (`not-an-ancestor`). The edge carries main plus whatever Dwight committed
+    there, so a tested Dwight sha is promotable; a commit that is on neither the
+    edge nor main is not. A tag that peels to such a commit
+    (`tag-away-from-main`), naming the sha and the ref it peeled to — a tag is
+    a release snapshot, and one cut off the trunk is not servable.
   * a name that resolves to no commit, or to a tree or a blob (`not-a-commit`).
   * two pins that are neither's ancestor (`diverged`): the notes page is a range
     between the old pin and the new one, and a range with no common line would
@@ -370,9 +376,12 @@ def page_rows(text: str) -> dict[int, str]:
 
 def check_page(repo: Path, live: Path, notes: Path) -> list[str]:
     """Every way a generated page can be wrong, named. Empty means it is true."""
+    pin = read_state(live, PIN_FILE)
     try:
         text = notes.read_text(encoding="utf-8")
     except OSError:
+        if not pin:
+            return []  # branch mode: no page is the correct state
         return [f"no notes page at {notes}"]
     start = text.find(RECORD_MARK)
     if start < 0:
@@ -388,8 +397,10 @@ def check_page(repo: Path, live: Path, notes: Path) -> list[str]:
     record_pin = record.get("pin") or ""
     problems = []
     if not pin:
-        problems.append("the host has no pin, so this page describes a promotion that "
-                        "is no longer in force")
+        if record_pin:
+            problems.append("the host is on the bleeding edge (no pin) but the notes "
+                            f"page still describes pin {short(record_pin)}; the page "
+                            "is drift — remove it or re-pin deliberately")
     elif pin != record_pin:
         problems.append(f"the page states pin {short(record_pin)}, the host's pin is "
                         f"{short(pin)}")
@@ -438,24 +449,40 @@ def check_page(repo: Path, live: Path, notes: Path) -> list[str]:
 
 # -------------------------------------------------------------------- the act
 
+def demo_tip(repo: Path) -> tuple[str, str]:
+    """The ref a commit must be an ancestor of to be promotable.
+
+    The demo ref when the clone has it — it carries main plus whatever Dwight
+    committed there, so a tested Dwight sha is promotable — else main. Returns
+    (sha, ref) so every refusal can name what it checked against.
+    """
+    for ref in ("origin/bleeding-edge", "origin/main"):
+        try:
+            return resolve_commit(repo, ref), ref
+        except Refused:
+            continue
+    raise Refused("no-demo-ref", "the clone has neither origin/bleeding-edge nor "
+                               "origin/main; nothing to promote against")
+
+
 def promote(repo: Path, live: Path, target: str, ref: str, now: str | None,
             notes: Path) -> dict:
     """Write the pin, the record and the page. Returns what a caller prints."""
     if not live.is_dir():
         raise Refused("no-live", f"no deploy checkout at {live}; a promotion is host "
                                  "state, and there is no host here to write it to")
-    tip = resolve_commit(repo, "origin/main")
+    tip, tip_ref = demo_tip(repo)
     sha = resolve_commit(repo, target)
     if not is_ancestor(repo, sha, tip):
         if ref.startswith("--tag"):
             raise Refused("tag-away-from-main",
                           f"tag {ref.split()[-1]} peels to {short(sha)}, which is not an "
-                          f"ancestor of origin/main ({short(tip)}); a tag cut off main "
-                          "is not a servable pin")
+                          f"ancestor of {tip_ref} ({short(tip)}); a tag cut off the "
+                          f"trunk is not a servable pin")
         raise Refused("not-an-ancestor",
-                      f"{short(sha)} is not an ancestor of origin/main ({short(tip)}). "
-                      "The pin must be on main: merging is not promoting, and a commit "
-                      "main does not carry cannot be promoted")
+                      f"{short(sha)} is not an ancestor of {tip_ref} ({short(tip)}). "
+                      "The pin must be on the demo: merging is not promoting, and a "
+                      "commit the edge does not carry cannot be promoted")
     old = read_state(live, PIN_FILE) or read_state(live, SERVED_FILE)
     pulls, source = merged_pulls(repo)
     way, added, dropped = promotion_rows(repo, old, sha, pulls)
@@ -732,9 +759,18 @@ def main(argv: list[str] | None = None) -> int:
             return self_test()
         if args.show:
             pin, served = read_state(live, PIN_FILE), read_state(live, SERVED_FILE)
-            print(f"pin:    {pin or '(none: the host follows origin/main)'}")
+            if pin:
+                print(f"pin:    {pin}")
+                tick = "rebuild" if pin != served else "nothing to do"
+            else:
+                print("pin:    (none — the host follows origin/bleeding-edge)")
+                try:
+                    edge = resolve_commit(repo, "origin/bleeding-edge")
+                    tick = "rebuild" if served != edge else "nothing to do"
+                except Refused:
+                    tick = "rebuild"
             print(f"served: {served or '(nothing recorded)'}")
-            print(f"next tick: {'rebuild' if pin and pin != served else 'nothing to do'}")
+            print(f"next tick: {tick}")
             record = read_record(live)
             if record:
                 print(f"promoted: {record.get('ref', '?')} at {record.get('promoted_at', '?')}")
@@ -744,7 +780,10 @@ def main(argv: list[str] | None = None) -> int:
             for problem in problems:
                 print(f"notes-drift: {problem}")
             if not problems:
-                print(f"promote check: {notes} matches the pin and the range")
+                if read_state(live, PIN_FILE):
+                    print(f"promote check: {notes} matches the pin and the range")
+                else:
+                    print("promote check: branch mode — no pin, no page, nothing drifting")
             return 1 if problems else 0
         if args.notes:
             record = read_record(live)
