@@ -160,6 +160,32 @@
         "exit": 1,
         "names": "ruleset API unreadable"
       }
+    },
+    {
+      "name": "an int context refuses by name",
+      "commit": {
+        "path": "testing/merge_pr.py",
+        "body": "# testing/merge_pr.py v2\n",
+        "at": "2026-01-03T00:00:00Z"
+      },
+      "gh": "intcontext",
+      "expect": {
+        "exit": 1,
+        "names": "is not a non-empty string (got int)"
+      }
+    },
+    {
+      "name": "a list context refuses by name",
+      "commit": {
+        "path": "testing/merge_pr.py",
+        "body": "# testing/merge_pr.py v2\n",
+        "at": "2026-01-03T00:00:00Z"
+      },
+      "gh": "listcontext",
+      "expect": {
+        "exit": 1,
+        "names": "is not a non-empty string (got list)"
+      }
     }
   ],
   "source": "hand-written on 2026-12-08 from the verdict rules, updated for the sha window (t_e4abd4b6): a backdated commit that is a descendant of the recorded main sha is INCLUDED by ancestry however old its committer date, a red pull request and a PR-less commit cannot bless drift, a scratch-branch base.ref cannot bless drift, a head missing a required check name is not green, and an unreadable or empty ruleset API refuses fail-closed with no fallback (t_e4abd4b6 amend); the exit-0 cases are the earned changes every gate-touching batch produces. Expect rows were checked against the rules by hand, never dumped from the tool's own output",
