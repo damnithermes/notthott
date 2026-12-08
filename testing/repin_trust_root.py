@@ -18,8 +18,8 @@ It refuses and names the violation unless ALL hold:
         the local origin/main tip equals the GitHub API main sha, and
         HEAD is exactly that sha;
     (b) every one of those commits landed through a pull request to main
-        whose head carries every required check (live ruleset names, or
-        FALLBACK_REQUIRED_CHECKS when the ruleset API shape differs) green;
+        whose head carries every required check named by the live ruleset
+        API green — an unreadable ruleset refuses, there is no fallback;
     (c) the checkout is clean: HEAD is origin/main and no pinned file carries
         an uncommitted change.
 
@@ -66,16 +66,12 @@ BINDINGS = {
     "writes": ["files", "ruleset", "main_sha", "violations", "detail"],
 }
 
-# FALLBACK_REQUIRED_CHECKS is the named fallback for `_required_checks`:
-# used only when the live ruleset API shape differs from the shape read on
-# 2026-12-08 (rules[].parameters.required_status_checks[].context). It is
-# the three names ruleset 28806156 required at that date; naming it here
-# keeps a shape change a visible code change, not a silent weakening.
-FALLBACK_REQUIRED_CHECKS = (
-    "pipeline",
-    "portability (static)",
-    "vendor (no client art in version control)",
-)
+# Required checks are read live from the ruleset API by `_required_checks`
+# and nowhere else: there is deliberately no hardcoded fallback list. An
+# earlier draft fell back to the three names ruleset 28806156 required on
+# 2026-12-08 whenever the API was unreadable or shaped differently; Amy's
+# verification (t_e4abd4b6 amend) showed that silently weakens the pin
+# exactly when the API cannot speak, so unreadable now refuses by name.
 
 # BOOTSTRAP_WITHOUT_MAIN_SHA names the one legacy path in
 # `_commits_for_repin`: a manifest written before main_sha was recorded has
@@ -157,6 +153,11 @@ def _commits_for_repin(root: Path, manifest: dict,
     """
     recorded = _manifest_main_sha(manifest)
     if recorded is None:
+        print(f"repin: BOOTSTRAP_WITHOUT_MAIN_SHA notice: this manifest "
+              f"records no main_sha, so commits-since is derived from the "
+              f"manifest mtime for this one re-pin only; the manifest it "
+              f"writes records main_sha and retires the bootstrap",
+              file=sys.stderr)
         return _commits_since(root, pinned_at), None
     commits = _commits_since_sha(root, recorded)
     proc = subprocess.run(
@@ -182,31 +183,42 @@ def _api_main_sha(repo: str, runner) -> str:
     return sha
 
 
-def _required_checks(repo: str, runner) -> tuple[tuple[str, ...], str]:
-    """Required check names from the live ruleset API, or the named fallback.
+def _required_checks(repo: str, runner) -> tuple[str, ...]:
+    """Required check names from the live ruleset API. Fail-closed.
 
     Reads every ruleset's `required_status_checks` contexts (the shape
-    ruleset 28806156 returned on 2026-12-08). Any other shape — unreadable
-    API, no rulesets parsed, no contexts found — falls back to
-    FALLBACK_REQUIRED_CHECKS, and the returned source string names which
-    path produced the names so a refusal can say so.
+    ruleset 28806156 returned on 2026-12-08). There is no fallback: an
+    unreadable listing, an empty or non-list listing, a detail error, a
+    non-dict detail, or a shape naming no contexts all raise RepinError,
+    which callers turn into a named refusal. A stale hardcoded list would
+    bless exactly the runs a changed ruleset stopped requiring.
     """
     try:
-        listing = _gh(runner, f"repos/{repo}/rulesets")
-    except RepinError:
-        return FALLBACK_REQUIRED_CHECKS, "fallback:FALLBACK_REQUIRED_CHECKS"
+        listing = _gh(runner, f"repos/{repo}/rulesets?per_page=100")
+    except RepinError as exc:
+        raise RepinError(
+            f"ruleset API unreadable while reading required checks "
+            f"for {repo}: {exc}") from exc
     if not isinstance(listing, list) or not listing:
-        return FALLBACK_REQUIRED_CHECKS, "fallback:FALLBACK_REQUIRED_CHECKS"
+        raise RepinError(
+            f"ruleset API returned no rulesets for {repo}; required "
+            f"checks cannot be verified and there is no fallback")
     names: list[str] = []
     for row in listing:
         if not isinstance(row, dict) or not row.get("id"):
-            continue
+            raise RepinError(
+                f"ruleset API listing for {repo} holds a row with no id; "
+                f"required checks cannot be verified")
         try:
             detail = _gh(runner, f"repos/{repo}/rulesets/{row['id']}")
-        except RepinError:
-            return FALLBACK_REQUIRED_CHECKS, "fallback:FALLBACK_REQUIRED_CHECKS"
+        except RepinError as exc:
+            raise RepinError(
+                f"ruleset detail unreadable for {repo} rule "
+                f"{row['id']}: {exc}") from exc
         if not isinstance(detail, dict):
-            continue
+            raise RepinError(
+                f"ruleset detail for {repo} rule {row['id']} is not an "
+                f"object; required checks cannot be verified")
         for rule in (detail.get("rules") or []):
             if not isinstance(rule, dict):
                 continue
@@ -227,8 +239,11 @@ def _required_checks(repo: str, runner) -> tuple[tuple[str, ...], str]:
             elif isinstance(entry, str) and entry not in names:
                 names.append(entry)
     if not names:
-        return FALLBACK_REQUIRED_CHECKS, "fallback:FALLBACK_REQUIRED_CHECKS"
-    return tuple(names), "ruleset"
+        raise RepinError(
+            f"ruleset API for {repo} named no required_status_checks "
+            f"contexts; required checks cannot be verified and there "
+            f"is no fallback")
+    return tuple(names)
 
 
 def _pinned_changed_by(root: Path, sha: str) -> set[str]:
@@ -237,12 +252,11 @@ def _pinned_changed_by(root: Path, sha: str) -> set[str]:
 
 
 def _provenance(root: Path, sha: str, repo: str, runner,
-                required: tuple[str, ...] | None = None,
-                required_source: str = "") -> str | None:
+                required: tuple[str, ...] | None = None) -> str | None:
     """None when green, else a plain sentence naming why the commit does not
     count as merged-on-green."""
     try:
-        pulls = _gh(runner, f"repos/{repo}/commits/{sha}/pulls")
+        pulls = _gh(runner, f"repos/{repo}/commits/{sha}/pulls?per_page=100")
     except RepinError as exc:
         return str(exc)
     if not pulls:
@@ -259,21 +273,23 @@ def _provenance(root: Path, sha: str, repo: str, runner,
     head = (pr.get("head") or {}).get("sha")
     if not head:
         return f"#{number} has no head sha to check runs against"
-    runs = (_gh(runner, f"repos/{repo}/commits/{head}/check-runs")
+    runs = (_gh(runner, f"repos/{repo}/commits/{head}/check-runs?per_page=100")
             .get("check_runs") or [])
     if not runs:
         return f"#{number} merged at {head[:9]} with no check runs recorded"
     if required is None:
-        required, required_source = _required_checks(repo, runner)
+        try:
+            required = _required_checks(repo, runner)
+        except RepinError as exc:
+            return f"required checks unreadable: {exc}"
     by_name: dict[str, list] = {}
     for r in runs:
         by_name.setdefault(str(r.get("name")), []).append(r)
     for name in required:
         matching = by_name.get(name) or []
         if not matching:
-            via = f" ({required_source})" if required_source else ""
             return (f"#{number} merged at {head[:9]} without required "
-                    f"check {name!r}{via}; every required check must be "
+                    f"check {name!r}; every required check must be "
                     f"present and successful")
     # The API answers lowercase ("completed"/"success"); compare lowercase so
     # a green run is green — a case-anchored check would refuse every re-pin.
@@ -358,14 +374,18 @@ def _violations(root: Path, manifest: dict, pinned_at: float, repo: str,
                          f"(stale checkout?): {', '.join(unblessed)}")
 
     # (b) each earning commit came through a PR whose head checks were green.
-    required, required_source = _required_checks(repo, runner)
-    for sha in commits:
-        if not _pinned_changed_by(root, sha):
-            continue
-        why = _provenance(root, sha, repo, runner,
-                          required=required, required_source=required_source)
-        if why:
-            found.append(why)
+    try:
+        required = _required_checks(repo, runner)
+    except RepinError as exc:
+        found.append(f"required checks unreadable: {exc}")
+        required = None
+    if required is not None:
+        for sha in commits:
+            if not _pinned_changed_by(root, sha):
+                continue
+            why = _provenance(root, sha, repo, runner, required=required)
+            if why:
+                found.append(why)
 
     if found:
         return found, None
@@ -481,7 +501,9 @@ def replay(fixture_path: Path) -> int:
              "scratch": lambda main_sha: _green_gh(
                  main_sha, base_ref="scratch/example"),
              "missingrequired": lambda main_sha: _green_gh(
-                 main_sha, check_names=("pipeline",))}
+                 main_sha, check_names=("pipeline",)),
+             "detailerror": lambda main_sha: _detail_error_gh(main_sha),
+             "emptyrulesets": lambda main_sha: _empty_rulesets_gh(main_sha)}
     base_at = doc.get("base_commit_at") or "2026-01-01T00:00:00Z"
     pins_at = doc.get("pins_at") or "2026-01-02T00:00:00Z"
     failures = 0
@@ -577,18 +599,34 @@ def _no_gh():
     return subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr="")
 
 
+# What the fake GitHubs below require by default: the three contexts
+# ruleset 28806156 carried on 2026-12-08, now answered through the live
+# ruleset shape (there is no production fallback to mirror).
+TEST_REQUIRED_CHECKS = (
+    "pipeline",
+    "portability (static)",
+    "vendor (no client art in version control)",
+)
+
+
+def _cmd_path(cmd) -> str:
+    """Fake-runner path matching with any ?per_page=100 query stripped."""
+    return " ".join(str(part) for part in cmd).split("?", 1)[0]
+
+
 def _green_gh(main_sha=None, *, base_ref="main", check_names=None,
               rules=None):
     """A green GitHub: API main is `main_sha`, PR #7 merged to `base_ref`
-    with every name in `check_names` successful. `rules=None` answers an
-    empty ruleset list (exercising FALLBACK_REQUIRED_CHECKS); pass a tuple
-    to answer the live ruleset shape with those contexts instead."""
+    with every name in `check_names` successful. `rules` is the live
+    ruleset's required contexts; it defaults to TEST_REQUIRED_CHECKS
+    regardless of `check_names` so a missing-run canary stays honest."""
     names = tuple(check_names) if check_names is not None \
-        else FALLBACK_REQUIRED_CHECKS
-    rule_names = tuple(rules) if rules is not None else names
+        else TEST_REQUIRED_CHECKS
+    rule_names = tuple(rules) if rules is not None \
+        else TEST_REQUIRED_CHECKS
 
     def runner(cmd, **kwargs):
-        joined = " ".join(str(part) for part in cmd)
+        joined = _cmd_path(cmd)
         if joined.endswith("/commits/main"):
             payload = {"sha": main_sha or "m" * 40}
         elif joined.endswith("/pulls") and "/commits/" in joined:
@@ -602,7 +640,7 @@ def _green_gh(main_sha=None, *, base_ref="main", check_names=None,
                 {"name": n, "status": "completed", "conclusion": "success"}
                 for n in names]}
         elif joined.endswith("/rulesets"):
-            payload = [{"id": 28806156}] if rules is not None else []
+            payload = [{"id": 28806156}]
         elif "/rulesets/" in joined:
             payload = {"rules": [{
                 "type": "required_status_checks",
@@ -617,11 +655,11 @@ def _green_gh(main_sha=None, *, base_ref="main", check_names=None,
 
 def _failing_gh(main_sha=None):
     def runner(cmd, **kwargs):
-        joined = " ".join(str(part) for part in cmd)
+        joined = _cmd_path(cmd)
         if joined.endswith("/check-runs"):
             runs = [{"name": n, "status": "completed",
                      "conclusion": "success"}
-                    for n in FALLBACK_REQUIRED_CHECKS]
+                    for n in TEST_REQUIRED_CHECKS]
             runs[0] = {"name": "pipeline", "status": "completed",
                        "conclusion": "failure"}
             return subprocess.CompletedProcess(
@@ -633,7 +671,7 @@ def _failing_gh(main_sha=None):
 
 def _prless_gh(main_sha=None):
     def runner(cmd, **kwargs):
-        joined = " ".join(str(part) for part in cmd)
+        joined = _cmd_path(cmd)
         if joined.endswith("/pulls") and "/commits/" in joined:
             return subprocess.CompletedProcess(args=cmd, returncode=0,
                                                stdout="[]", stderr="")
@@ -643,12 +681,34 @@ def _prless_gh(main_sha=None):
 
 def _headless_gh(main_sha=None):
     def runner(cmd, **kwargs):
-        joined = " ".join(str(part) for part in cmd)
+        joined = _cmd_path(cmd)
         if "/pulls/7" in joined:
             return subprocess.CompletedProcess(
                 args=cmd, returncode=0,
                 stdout=json.dumps({"number": 7, "merged_at": "2026-01-03T00:00:00Z",
                                    "base": {"ref": "main"}, "head": {}}), stderr="")
+        return _green_gh(main_sha)(cmd, **kwargs)
+    return runner
+
+
+def _detail_error_gh(main_sha=None):
+    """Ruleset listing answers; the detail call fails (fail-closed canary)."""
+    def runner(cmd, **kwargs):
+        joined = _cmd_path(cmd)
+        if "/rulesets/" in joined:
+            return subprocess.CompletedProcess(args=cmd, returncode=1,
+                                               stdout="", stderr="boom")
+        return _green_gh(main_sha)(cmd, **kwargs)
+    return runner
+
+
+def _empty_rulesets_gh(main_sha=None):
+    """Ruleset listing answers empty (fail-closed canary, no fallback)."""
+    def runner(cmd, **kwargs):
+        joined = _cmd_path(cmd)
+        if joined.endswith("/rulesets"):
+            return subprocess.CompletedProcess(args=cmd, returncode=0,
+                                               stdout="[]", stderr="")
         return _green_gh(main_sha)(cmd, **kwargs)
     return runner
 
@@ -779,17 +839,42 @@ def self_test() -> int:
               any("without required check 'portability (static)'" in r
                   for r in refused), str(refused))
 
-        # The live ruleset shape wins over the fallback: an extra required
-        # context the fallback does not know is still required.
+        # The live ruleset shape wins on its own terms: an extra required
+        # context beyond the three 2026-12-08 names is still required.
         root, manifest = fresh()
         _commit(root, "testing/merge_pr.py", "# merge_pr.py v2\n",
                 "2026-01-03T00:00:00Z", "gate change (#7)")
         _exec(["git", "push", "-q", "origin", "main"], cwd=root)
-        live = FALLBACK_REQUIRED_CHECKS + ("extra-required",)
+        live = TEST_REQUIRED_CHECKS + ("extra-required",)
         refused, _ = violations(root, manifest, "x/y",
                                 runner=gh_for(root, rules=live))
-        check("a live-ruleset required check beyond the fallback is refused",
+        check("a live-ruleset required check beyond the 2026-12-08 names is refused",
               any("without required check 'extra-required'" in r
+                  for r in refused), str(refused))
+
+        # Fail-closed (t_e4abd4b6 amend): a ruleset detail error refuses by
+        # name — no silent hardcoded fallback may bless the change.
+        root, manifest = fresh()
+        _commit(root, "testing/merge_pr.py", "# merge_pr.py v2\n",
+                "2026-01-03T00:00:00Z", "gate change (#7)")
+        _exec(["git", "push", "-q", "origin", "main"], cwd=root)
+        refused, _ = violations(root, manifest, "x/y", runner=_detail_error_gh(
+            _git(root, "rev-parse", "origin/main").strip()))
+        check("a ruleset detail error refuses fail-closed (no fallback)",
+              any("required checks unreadable" in r
+                  and "ruleset detail unreadable" in r for r in refused),
+              str(refused))
+
+        # Fail-closed: an empty ruleset listing refuses the same way.
+        root, manifest = fresh()
+        _commit(root, "testing/merge_pr.py", "# merge_pr.py v2\n",
+                "2026-01-03T00:00:00Z", "gate change (#7)")
+        _exec(["git", "push", "-q", "origin", "main"], cwd=root)
+        refused, _ = violations(root, manifest, "x/y", runner=_empty_rulesets_gh(
+            _git(root, "rev-parse", "origin/main").strip()))
+        check("an empty ruleset listing refuses fail-closed (no fallback)",
+              any("required checks unreadable" in r
+                  and "no rulesets" in r and "no fallback" in r
                   for r in refused), str(refused))
 
         # Local origin/main that the API does not name is forged history.
@@ -849,12 +934,16 @@ def self_test() -> int:
         _commit(root, "testing/merge_pr.py", "# merge_pr.py v2\n",
                 "2026-01-03T00:00:00Z", "gate change (#7)")
         _exec(["git", "push", "-q", "origin", "main"], cwd=root)
-        code = repin(root, manifest, "x/y", runner=gh_for(root))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = repin(root, manifest, "x/y", runner=gh_for(root))
         written = trust_root.read_manifest(manifest)
-        check("a legacy manifest bootstraps once and records main_sha",
-              code == 0 and written.get("main_sha")
+        check("a legacy manifest bootstraps once, loudly, and records main_sha",
+              code == 0 and "BOOTSTRAP_WITHOUT_MAIN_SHA" in err.getvalue()
+              and written.get("main_sha")
               == _git(root, "rev-parse", "origin/main").strip(),
-              f"exit={code} main_sha={written.get('main_sha')}")
+              f"exit={code} main_sha={written.get('main_sha')} "
+              f"stderr={err.getvalue()[:200]}")
 
     failed = [(n, d) for n, ok, d in checks if not ok]
     for name, ok, detail in checks:

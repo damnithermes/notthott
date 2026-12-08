@@ -8,8 +8,14 @@
 #   fill EXPECTED_REPIN_SHA256 / EXPECTED_TRUST_ROOT_SHA256 below
 #   sudo install -o root -g root -m 0755 testing/notthott-repin.wrapper.sh \
 #       /usr/local/sbin/notthott-repin
-#   # sudoers: only this absolute path, no arguments:
+#   # sudoers — install exactly this path-only line for the operator user:
 #   #   <user> ALL=(root) NOPASSWD: /usr/local/sbin/notthott-repin
+#   # Accuracy note: a sudoers entry naming only the path does NOT by itself
+#   # forbid arguments — sudo would permit any arguments the caller passes.
+#   # The no-arguments rule is enforced by this wrapper itself: its first
+#   # check refuses every argument by name before doing anything else.
+#   # (Adding "" after the path in sudoers would also make sudo refuse
+#   # arguments; the wrapper check remains the authoritative one.)
 #
 # What was wrong with the old wrapper (audit 2026-12-08, executed proofs):
 # HOME=/home/ian plus python3 without -I ran user .pth files as root before
@@ -36,7 +42,16 @@
 #     itself).
 #   * GH_CONFIG_DIR is a root-owned copy refreshed at each run from the
 #     SUDO_USER account's gh config, so gh talks with the user's auth
-#     without root ever reading the agent-writable originals as code.
+#     without root ever reading the agent-writable originals as code. The
+#     copy directory is created mode 0700 before any credential lands in
+#     it (so there is no readable-credential window), symlinks anywhere in
+#     the source refuse the run, files are tightened to 0600, and the
+#     whole copy is deleted when the run ends.
+#   * One run at a time: flock on a root-owned lock file for the whole
+#     run, child included.
+#   * The repin runs as a child, not an exec: the wrapper captures its
+#     exit code, the EXIT trap removes the execution copies and the GH
+#     config copy, and the wrapper exits with the child's code.
 set -eu
 
 if [ "$#" -ne 0 ]; then
@@ -56,6 +71,25 @@ REPO="/home/ian/notthott"
 MANIFEST="/etc/notthott/trust-root.sha256"
 REPIN_SRC="$REPO/testing/repin_trust_root.py"
 TRUST_SRC="$REPO/testing/trust_root.py"
+GH_DIR="/usr/local/lib/notthott-repin-gh"
+LOCK_FILE="/usr/local/lib/notthott-repin.lock"
+WORK=""
+
+cleanup() {
+    [ -n "$WORK" ] && rm -rf "$WORK"
+    rm -rf "$GH_DIR"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# One run at a time, lock held (fd 9) until this wrapper exits, child
+# included. A second invocation refuses instead of racing the first.
+exec 9>"$LOCK_FILE"
+if ! flock -n 9; then
+    echo "notthott-repin: REFUSED — another notthott-repin run holds $LOCK_FILE" >&2
+    exit 1
+fi
 
 # Trust anchors: fill these at install time from merged main (see header).
 # The wrapper refuses while either placeholder remains.
@@ -78,20 +112,31 @@ sha256_of() { sha256sum "$1" | cut -d' ' -f1; }
 [ "$(sha256_of "$TRUST_SRC")" = "$EXPECTED_TRUST_ROOT_SHA256" ] || {
     echo "notthott-repin: REFUSED — $TRUST_SRC digest does not match the embedded anchor" >&2; exit 1; }
 
-# Root-owned GH config copy, refreshed from SUDO_USER's gh config.
+# Root-owned GH config copy, refreshed from SUDO_USER's gh config. The
+# destination directory exists at mode 0700 before any file is copied, so
+# credentials are never readable by anyone but root during the copy; any
+# symlink in the source (or appearing in the copy) refuses the run.
 SUDO_HOME=$(getent passwd "$SUDO_USER" | cut -d: -f6)
-[ -n "$SUDO_HOME" ] && [ -d "$SUDO_HOME/.config/gh" ] || {
-    echo "notthott-repin: no gh config for SUDO_USER=$SUDO_USER; refusing" >&2; exit 2; }
-GH_DIR="/usr/local/lib/notthott-repin-gh"
+GH_SRC="$SUDO_HOME/.config/gh"
+[ -n "$SUDO_HOME" ] && [ -d "$GH_SRC" ] && [ ! -L "$GH_SRC" ] || {
+    echo "notthott-repin: no gh config directory for SUDO_USER=$SUDO_USER; refusing" >&2; exit 2; }
+if [ -n "$(find "$GH_SRC" -type l -print -quit)" ]; then
+    echo "notthott-repin: REFUSED — symlinks in $GH_SRC; refusing to copy agent-writable links as root" >&2
+    exit 1
+fi
 rm -rf "$GH_DIR"
-mkdir -p "$GH_DIR"
-cp -a "$SUDO_HOME/.config/gh/." "$GH_DIR/"
+install -d -o root -g root -m 0700 "$GH_DIR"
+cp -a --no-dereference "$GH_SRC/." "$GH_DIR/"
+if [ -n "$(find "$GH_DIR" -type l -print -quit)" ]; then
+    echo "notthott-repin: REFUSED — symlink appeared in the copied gh config" >&2
+    exit 1
+fi
 chown -R root:root "$GH_DIR"
-chmod -R go-rwx "$GH_DIR"
+find "$GH_DIR" -type d -exec chmod 0700 {} +
+find "$GH_DIR" -type f -exec chmod 0600 {} +
 
 # Root-owned execution copies; re-hash the copies and exec only those.
 WORK=$(mktemp -d /usr/local/lib/notthott-repin.XXXXXX)
-trap 'rm -rf "$WORK"' EXIT INT TERM
 cp "$REPIN_SRC" "$TRUST_SRC" "$WORK/"
 chmod 0755 "$WORK"
 chmod 0644 "$WORK/repin_trust_root.py" "$WORK/trust_root.py"
@@ -104,7 +149,10 @@ chown -R root:root "$WORK"
 # Scrubbed environment, isolated python, fixed repo/manifest (the wrapper's
 # own constants — never the caller's). GIT_CONFIG_COUNT pairs ride along so
 # every git subprocess the repin spawns inherits fsmonitor-off/hooks-off.
-exec env -i \
+# Runs as a child so the EXIT trap fires: copies and the GH config copy
+# are removed, and this wrapper exits with the child's code.
+set +e
+env -i \
     PATH="$PATH" \
     HOME="/root" \
     GH_CONFIG_DIR="$GH_DIR" \
@@ -117,3 +165,6 @@ exec env -i \
     GIT_CONFIG_VALUE_1="/dev/null" \
     /usr/bin/python3 -I "$WORK/repin_trust_root.py" \
     --root "$REPO" --manifest "$MANIFEST"
+rc=$?
+set -e
+exit "$rc"

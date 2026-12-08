@@ -77,6 +77,8 @@ PINNED = (
     "testing/vendor_gate.py",
     "testing/determinism.py",
     ".determinism.toml",
+    "testing/gates_parity.py",
+    "testing/ci_steps.py",
     ".github/workflows/ci.yml",
 )
 
@@ -404,7 +406,8 @@ def self_test(quiet: bool = False) -> int:
               all(rel in PINNED for rel in (
                   "testing/highway.py", "testing/gates.py",
                   "testing/portability.py", "testing/vendor_gate.py",
-                  "testing/determinism.py", ".determinism.toml")),
+                  "testing/determinism.py", ".determinism.toml",
+                  "testing/gates_parity.py", "testing/ci_steps.py")),
               str(PINNED))
 
     failed = [(n, d) for n, ok, d in checks if not ok]

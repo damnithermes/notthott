@@ -15,7 +15,9 @@
     "testing/portability.py": "# testing/portability.py\n",
     "testing/vendor_gate.py": "# testing/vendor_gate.py\n",
     "testing/determinism.py": "# testing/determinism.py\n",
-    ".determinism.toml": "# .determinism.toml\n"
+    ".determinism.toml": "# .determinism.toml\n",
+    "testing/gates_parity.py": "# testing/gates_parity.py\n",
+    "testing/ci_steps.py": "# testing/ci_steps.py\n"
   },
   "cases": [
     {
@@ -106,8 +108,34 @@
         "exit": 1,
         "names": "without required check 'portability (static)'"
       }
+    },
+    {
+      "name": "a ruleset detail error refuses fail-closed",
+      "commit": {
+        "path": "testing/merge_pr.py",
+        "body": "# testing/merge_pr.py v2\n",
+        "at": "2026-01-03T00:00:00Z"
+      },
+      "gh": "detailerror",
+      "expect": {
+        "exit": 1,
+        "names": "required checks unreadable"
+      }
+    },
+    {
+      "name": "an empty ruleset listing refuses fail-closed",
+      "commit": {
+        "path": "testing/merge_pr.py",
+        "body": "# testing/merge_pr.py v2\n",
+        "at": "2026-01-03T00:00:00Z"
+      },
+      "gh": "emptyrulesets",
+      "expect": {
+        "exit": 1,
+        "names": "no rulesets"
+      }
     }
   ],
-  "source": "hand-written on 2026-12-08 from the verdict rules, updated for the sha window (t_e4abd4b6): a backdated commit that is a descendant of the recorded main sha is INCLUDED by ancestry however old its committer date, a red pull request and a PR-less commit cannot bless drift, a scratch-branch base.ref cannot bless drift, and a head missing a required check name is not green; the exit-0 cases are the earned changes every gate-touching batch produces. Expect rows were checked against the rules by hand, never dumped from the tool's own output",
+  "source": "hand-written on 2026-12-08 from the verdict rules, updated for the sha window (t_e4abd4b6): a backdated commit that is a descendant of the recorded main sha is INCLUDED by ancestry however old its committer date, a red pull request and a PR-less commit cannot bless drift, a scratch-branch base.ref cannot bless drift, a head missing a required check name is not green, and an unreadable or empty ruleset API refuses fail-closed with no fallback (t_e4abd4b6 amend); the exit-0 cases are the earned changes every gate-touching batch produces. Expect rows were checked against the rules by hand, never dumped from the tool's own output",
   "_why": "The replay sandbox pins the fixture tree's bytes at 2026-01-02 (recording that commit as the manifest main_sha), adds each case's commit, pushes it, and demands the recorded verdict: named refusals for red, PR-less, headless, scratch-base and missing-required provenance, and intact re-pins for earned and backdated-but-on-main changes. The tree and outcomes are recorded data; only the git mechanics and the fake gh answers (API main sha read from the sandbox itself) are built fresh, because a recorded repo cannot be trusted to carry its own provenance."
 }
