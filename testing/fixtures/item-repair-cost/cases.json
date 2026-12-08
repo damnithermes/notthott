@@ -1,0 +1,49 @@
+{
+  "source": "Hand-copied 2026-12-07 from the pinned client build 1.60.1.71139 DurabilityCosts/DurabilityQuality tables (testing/fixtures/read-build-durability/expected.json records the exact hand-check) and the sha-verified CMaNGOS 1.12.1 item_template.MaxDurability extract (wow-sync/databases/polestar/data/sources/cmangos-item-durability-1.12.1/item_template_durability.csv). Not dumped from item_repair_cost.py. cost is the per-(class,subclass,item_level) factor, quality_multiplier the DurabilityQuality multiplier, max_durability the extract's value. Refusals are named where the sources disagree or a row is absent.",
+  "build": "client 1.60.1.71139 / CMaNGOS 1.12.1",
+  "content_checked_at": "2026-12-07",
+  "cases": [
+    {
+      "item_id": 868,
+      "name": "Ardent Custodian",
+      "cost_field": "WeaponSubClassCost_4",
+      "cost": 25,
+      "quality_multiplier": 2.5,
+      "max_durability": 105
+    },
+    {
+      "item_id": 19019,
+      "name": "Thunderfury, Blessed Blade of the Windseeker",
+      "cost_field": "WeaponSubClassCost_7",
+      "cost": 99,
+      "quality_multiplier": 3.0,
+      "max_durability": 125
+    },
+    {
+      "item_id": 19972,
+      "name": "Lucky Fishing Hat",
+      "cost_field": "ArmorSubClassCost_1",
+      "cost": 16,
+      "quality_multiplier": 1.0,
+      "max_durability": 45
+    },
+    {
+      "item_id": 12414,
+      "name": "Thorium Leggings",
+      "cost_field": "ArmorSubClassCost_4",
+      "cost": 55,
+      "quality_multiplier": 1.0,
+      "max_durability": 85
+    },
+    {
+      "item_id": 258882,
+      "name": "Worn Greatsword",
+      "refused": "missing field max_durability (no CMaNGOS durability extract row); repair cost cannot be computed"
+    },
+    {
+      "item_id": 12185,
+      "name": "Bloodsail Admiral's Hat",
+      "refused": "sources disagree on subclass (client 5 vs extract 1) and ArmorSubClassCost_5 at item level 60 is 0; no repair-cost number is proven"
+    }
+  ]
+}

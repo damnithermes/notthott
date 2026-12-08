@@ -1,0 +1,12 @@
+{
+  "source": "Hand-checked 2026-12-07 row by row, NOT dumped from item_repair_cost.py. Each copper figure was recomputed by hand as floor(cost x max_durability x quality_multiplier) from the inputs in cases.json: 868 floor(25*105*2.5)=6562, 19019 floor(99*125*3.0)=37125, 19972 floor(16*45*1.0)=720, 12414 floor(55*85*1.0)=4675. The 258882 and 12185 rows carry no proven number (absent extract row; subclass disagreement and a zero cost), so the capability must refuse them by name rather than print a bill. This is the fixture the --replay gate replays against; the consuming gate asserts the same six results.",
+  "formula": "floor(cost * max_durability * quality_multiplier)",
+  "cases": [
+    {"item_id": 868, "expected_copper": 6562},
+    {"item_id": 19019, "expected_copper": 37125},
+    {"item_id": 19972, "expected_copper": 720},
+    {"item_id": 12414, "expected_copper": 4675},
+    {"item_id": 258882, "refused": "missing field max_durability"},
+    {"item_id": 12185, "refused": "sources disagree on subclass"}
+  ]
+}
