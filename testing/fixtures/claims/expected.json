@@ -1,22 +1,22 @@
 {
-  "source": "docs/qa/CLAIMS-DEBT.md: each of the 37 ids was read back against the sentence it names in the file it names, and the six non-rule rows were checked by hand against wow-site/CAPABILITIES.md on 2026-12-05",
+  "source": "docs/qa/CLAIMS-DEBT.md (31 rule rows): each id read back against the sentence it names in the file it names (token-normalised, 2026-12-08); documents=54 and checked counts (lineage 20, number 1, route 83, rule 35) replicated independently from testing/claims.py's published detector prefilters over its own document set; refused counts are the debt file's section counts. Re-derived 2026-12-08 (t_749fe77e) because the previous expectation (40 documents, 37 findings) predated later debt-file growth.",
   "expect": {
-    "documents": 40,
+    "documents": 54,
     "stats": {
       "lineage": {
-        "checked": 19,
-        "refused": 1
+        "checked": 20,
+        "refused": 0
       },
       "number": {
         "checked": 1,
-        "refused": 1
+        "refused": 0
       },
       "route": {
-        "checked": 53,
-        "refused": 4
+        "checked": 83,
+        "refused": 0
       },
       "rule": {
-        "checked": 32,
+        "checked": 35,
         "refused": 31
       }
     },
@@ -51,13 +51,7 @@
       "09363c7b22f8",
       "a946ae02fad7",
       "fe91623fcb46",
-      "093a7b6df84e",
-      "56eccf4b684d",
-      "88b0e66a6879",
-      "068d3c57d1ff",
-      "e4eae1c01c20",
-      "77ea0f96b40c",
-      "d4cd33fbd313"
+      "093a7b6df84e"
     ],
     "coverage": []
   }

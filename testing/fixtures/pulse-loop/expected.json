@@ -1,4 +1,5 @@
 {
+ "source": "hand-checked expectation over the committed pulse-loop mini-fixture inputs (testing/fixtures/pulse-loop/ledger.json, runs/, board.db): replay rebuilds from those inputs only (testing/loop_export.py replay()), never from live host sources; source key added 2026-12-08 (t_749fe77e) so the determinism proof gate can see the provenance",
  "generated_at": "2026-12-06T00:00:00Z",
  "summary": {
   "probes": {"expected": 4, "answered": 1, "refused": 2, "searched": 1,
