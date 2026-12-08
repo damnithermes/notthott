@@ -219,25 +219,63 @@ def _required_checks(repo: str, runner) -> tuple[str, ...]:
             raise RepinError(
                 f"ruleset detail for {repo} rule {row['id']} is not an "
                 f"object; required checks cannot be verified")
-        for rule in (detail.get("rules") or []):
+        rules_raw = detail.get("rules")
+        if rules_raw is not None and not isinstance(rules_raw, list):
+            raise RepinError(
+                f"ruleset detail for {repo} rule {row['id']} has a "
+                f"non-list 'rules' shape; required checks cannot be "
+                f"verified")
+        for rule in (rules_raw or []):
             if not isinstance(rule, dict):
-                continue
-            params = rule.get("parameters") or {}
-            checks = params.get("required_status_checks")
+                raise RepinError(
+                    f"ruleset detail for {repo} rule {row['id']} holds "
+                    f"a non-object rule entry; required checks cannot "
+                    f"be verified")
+            params = rule.get("parameters")
+            if params is not None and not isinstance(params, dict):
+                raise RepinError(
+                    f"ruleset rule parameters for {repo} rule "
+                    f"{row['id']} is not an object (got "
+                    f"{type(params).__name__}); required checks "
+                    f"cannot be verified")
+            checks = (params or {}).get("required_status_checks")
             if checks is None:
                 checks = rule.get("required_status_checks")
+            if checks is not None and not isinstance(checks, list):
+                raise RepinError(
+                    f"required_status_checks for {repo} rule "
+                    f"{row['id']} is not a list; required checks "
+                    f"cannot be verified")
             for entry in (checks or []):
                 if isinstance(entry, dict) and entry.get("context"):
                     if entry["context"] not in names:
                         names.append(entry["context"])
-                elif isinstance(entry, str) and entry not in names:
-                    names.append(entry)
-        for entry in (detail.get("required_status_checks") or []):
+                elif isinstance(entry, str):
+                    if entry not in names:
+                        names.append(entry)
+                else:
+                    raise RepinError(
+                        f"required_status_checks entry for {repo} "
+                        f"rule {row['id']} names no context; "
+                        f"required checks cannot be verified")
+        top_checks = detail.get("required_status_checks")
+        if top_checks is not None and not isinstance(top_checks, list):
+            raise RepinError(
+                f"top-level required_status_checks for {repo} rule "
+                f"{row['id']} is not a list; required checks cannot "
+                f"be verified")
+        for entry in (top_checks or []):
             if isinstance(entry, dict) and entry.get("context"):
                 if entry["context"] not in names:
                     names.append(entry["context"])
-            elif isinstance(entry, str) and entry not in names:
-                names.append(entry)
+            elif isinstance(entry, str):
+                if entry not in names:
+                    names.append(entry)
+            else:
+                raise RepinError(
+                    f"top-level required_status_checks entry for "
+                    f"{repo} rule {row['id']} names no context; "
+                    f"required checks cannot be verified")
     if not names:
         raise RepinError(
             f"ruleset API for {repo} named no required_status_checks "
@@ -503,7 +541,9 @@ def replay(fixture_path: Path) -> int:
              "missingrequired": lambda main_sha: _green_gh(
                  main_sha, check_names=("pipeline",)),
              "detailerror": lambda main_sha: _detail_error_gh(main_sha),
-             "emptyrulesets": lambda main_sha: _empty_rulesets_gh(main_sha)}
+             "emptyrulesets": lambda main_sha: _empty_rulesets_gh(main_sha),
+             "paramslist": lambda main_sha: _params_list_gh(main_sha),
+             "listingerror": lambda main_sha: _listing_error_gh(main_sha)}
     base_at = doc.get("base_commit_at") or "2026-01-01T00:00:00Z"
     pins_at = doc.get("pins_at") or "2026-01-02T00:00:00Z"
     failures = 0
@@ -713,6 +753,32 @@ def _empty_rulesets_gh(main_sha=None):
     return runner
 
 
+def _params_list_gh(main_sha=None):
+    """Ruleset detail answers with parameters as a LIST (shape deviation)."""
+    def runner(cmd, **kwargs):
+        joined = _cmd_path(cmd)
+        if "/rulesets/" in joined:
+            payload = {"rules": [{
+                "type": "required_status_checks",
+                "parameters": [{"context": "pipeline"}]}]}
+            return subprocess.CompletedProcess(
+                args=cmd, returncode=0,
+                stdout=json.dumps(payload), stderr="")
+        return _green_gh(main_sha)(cmd, **kwargs)
+    return runner
+
+
+def _listing_error_gh(main_sha=None):
+    """Ruleset listing call itself fails (fail-closed canary)."""
+    def runner(cmd, **kwargs):
+        joined = _cmd_path(cmd)
+        if joined.endswith("/rulesets"):
+            return subprocess.CompletedProcess(args=cmd, returncode=1,
+                                               stdout="", stderr="boom")
+        return _green_gh(main_sha)(cmd, **kwargs)
+    return runner
+
+
 def self_test() -> int:
     checks: list[tuple[str, bool, str]] = []
 
@@ -876,6 +942,32 @@ def self_test() -> int:
               any("required checks unreadable" in r
                   and "no rulesets" in r and "no fallback" in r
                   for r in refused), str(refused))
+
+        # Fail-closed (t_e4abd4b6 micro-amend, Amy): parameters-as-list is a
+        # shape deviation — a named RepinError refusal, never an uncaught
+        # AttributeError crash, and never a write.
+        root, manifest = fresh()
+        _commit(root, "testing/merge_pr.py", "# merge_pr.py v2\n",
+                "2026-01-03T00:00:00Z", "gate change (#7)")
+        _exec(["git", "push", "-q", "origin", "main"], cwd=root)
+        refused, _ = violations(root, manifest, "x/y", runner=_params_list_gh(
+            _git(root, "rev-parse", "origin/main").strip()))
+        check("parameters-as-list refuses by name (no crash, no fallback)",
+              any("required checks unreadable" in r
+                  and "parameters" in r and "is not an object" in r
+                  for r in refused), str(refused))
+
+        # Fail-closed: the ruleset listing call itself erroring refuses too.
+        root, manifest = fresh()
+        _commit(root, "testing/merge_pr.py", "# merge_pr.py v2\n",
+                "2026-01-03T00:00:00Z", "gate change (#7)")
+        _exec(["git", "push", "-q", "origin", "main"], cwd=root)
+        refused, _ = violations(root, manifest, "x/y", runner=_listing_error_gh(
+            _git(root, "rev-parse", "origin/main").strip()))
+        check("a ruleset listing error refuses fail-closed (no fallback)",
+              any("required checks unreadable" in r
+                  and "ruleset API unreadable" in r for r in refused),
+              str(refused))
 
         # Local origin/main that the API does not name is forged history.
         root, manifest = fresh()

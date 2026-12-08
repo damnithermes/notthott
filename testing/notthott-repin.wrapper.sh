@@ -74,8 +74,15 @@ TRUST_SRC="$REPO/testing/trust_root.py"
 GH_DIR="/usr/local/lib/notthott-repin-gh"
 LOCK_FILE="/usr/local/lib/notthott-repin.lock"
 WORK=""
+# Cleanup ownership (t_e4abd4b6 micro-amend): only the process that holds
+# the flock may remove WORK/GH_DIR. The trap is installed before flock so
+# early exits are safe, but cleanup no-ops until OWNED_RUN=1 is set after
+# the lock is acquired — a flock-refused second invocation therefore
+# exits without deleting the active run's shared directories.
+OWNED_RUN=0
 
 cleanup() {
+    [ "$OWNED_RUN" = "1" ] || return 0
     [ -n "$WORK" ] && rm -rf "$WORK"
     rm -rf "$GH_DIR"
 }
@@ -90,6 +97,7 @@ if ! flock -n 9; then
     echo "notthott-repin: REFUSED — another notthott-repin run holds $LOCK_FILE" >&2
     exit 1
 fi
+OWNED_RUN=1
 
 # Trust anchors: fill these at install time from merged main (see header).
 # The wrapper refuses while either placeholder remains.
