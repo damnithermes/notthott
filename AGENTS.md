@@ -96,7 +96,12 @@ latest run on the head sha is SUCCESS, refuses a change that already landed,
 and prints one evidence line — `merge_pr: pr=#170 head=… merge=… checks=…`.
 Quote that line in the card; `testing/card_contract.py` fails a live card that
 claims a merge without it. A pending check is a refusal, not a wait: the next
-run merges.
+run merges. The one exception is `testing/merge_pr.py --auto <pr>`, which arms
+GitHub auto-merge on the exact head instead of merging — every refusal above
+still runs first (a red, draft, dirty or duplicate head is refused, never
+armed), and GitHub squash-merges when the three required checks go green on
+that head. Exit 0 means armed, not merged; the evidence line says
+`armed=auto-merge`, and the merge itself is verified on the pull request.
 
 ## Releases
 
