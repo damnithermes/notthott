@@ -511,6 +511,31 @@ def _now():
         timespec="seconds").replace("+00:00", "Z")
 
 
+def _git_build(root=ROOT):
+    """Short HEAD of this checkout; `no-git` outside one."""
+    try:
+        build = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        build = ""
+    return build or "no-git"
+
+
+def _content_checked_at(paths, fallback):
+    """Newest mtime among paths that exist, UTC; else the run's own stamp."""
+    newest = 0.0
+    for path in paths:
+        try:
+            newest = max(newest, Path(path).stat().st_mtime)
+        except OSError:
+            continue
+    if not newest:
+        return fallback
+    return datetime.fromtimestamp(newest, timezone.utc).isoformat(
+        timespec="seconds").replace("+00:00", "Z")
+
+
 def write(document, path=None):
     path = Path(path or OUT)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -820,11 +845,16 @@ def self_test():
 # ---------------------------------------------------------------- header
 
 def header():
+    generated_at = _now()
     return {
         "tool": "testing/loop_export.py",
         "schema": SCHEMA,
         "source": "docs/qa/torture/ledger.json, the torture run files, and the "
                   "kanban board (read-only)",
+        "build": _git_build(),
+        "generated_at": generated_at,
+        "content_checked_at": _content_checked_at(
+            [ROOT / "testing" / "loop_export.py"], generated_at),
         "reads": [dict(read) for read in BINDINGS["reads"]],
         "writes": {name: list(fields)
                    for name, fields in BINDINGS["writes"].items()},

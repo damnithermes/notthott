@@ -87,8 +87,8 @@ reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, 
 
 [[file]]
 path = "claims.py"
-missing = ["header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no provenance header in its output yet"
+missing = []
+reason = "complete — header completed 2026-12-08 (t_749fe77e): source, build, generated_at and content_checked_at in the --header/--json document"
 
 [[file]]
 path = "coverage_gate.py"
@@ -157,13 +157,13 @@ reason = "live reader (server → findings); no --record mode yet, so no replay 
 
 [[file]]
 path = "loop_export.py"
-missing = ["header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no provenance header in its output yet"
+missing = []
+reason = "complete — header completed 2026-12-08 (t_749fe77e): source, build, generated_at and content_checked_at in --header (artefact schema unchanged)"
 
 [[file]]
 path = "loop_watchdog.py"
-missing = ["header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no provenance header in its output yet"
+missing = []
+reason = "complete — header completed 2026-12-08 (t_749fe77e): source, build, generated_at and content_checked_at in --header/--check-bindings and the assess document"
 
 [[file]]
 path = "mapping_gate.py"
@@ -301,6 +301,11 @@ missing = []
 reason = "complete — frozen so a rename cannot pass silently"
 
 [[file]]
+path = "repin_trust_root.py"
+missing = []
+reason = "complete on arrival via t_e4abd4b6/#293, frozen so a rename cannot pass silently"
+
+[[file]]
 path = "vendor_gate.py"
 missing = ["replay", "bindings", "header"]
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
@@ -312,8 +317,8 @@ reason = "frozen baseline 2026-12-06 (t_f22c3981): no BINDINGS declared yet, no 
 
 [[file]]
 path = "worktree_sweep.py"
-missing = ["header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no provenance header in its output yet"
+missing = []
+reason = "complete — header completed 2026-12-08 (t_749fe77e): source, build, generated_at and content_checked_at in --header and the sweep document"
 
 [[file]]
 path = "price_history_gate.py"
