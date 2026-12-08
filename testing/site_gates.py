@@ -96,6 +96,11 @@ What this refuses:
                      carries none of them, and a disagreement names both sides
   item-client-unavailable an unreadable client table is named as unreadable,
                      never worded as "the client has no row"
+  repair-cost        the item page prints the computed repair bill at full
+                     durability from the client's durability tables and the
+                     read model's max durability — recomputed in the gate
+                     from the fixture row — or the named refusal: a stale
+                     snapshot with no column, or no extract row; never 0c
   client-block       the client block is fed by the table the build actually
                      carries, and no page prints the machine: nine surfaces
                      sweep clean of `Errno`, `No such file`, `Traceback`,
@@ -576,7 +581,7 @@ LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots", "absence",
                  "clientdata", "icons", "renders", "comments", "avatars",
                  "possession", "credits", "receipts", "release", "miss", "shape",
-                 "model_renders", "map_cache",
+                 "model_renders", "map_cache", "repair",
 }
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
@@ -2879,6 +2884,134 @@ def case_item_client_unavailable(ctx):
         if needle not in text:
             _fail("item-client-unavailable",
                   f"the knowledge base's {needle!r}, still shown", text[:800])
+
+
+def case_repair_cost(ctx):
+    """The item page's repair bill, or the named refusal for its missing input.
+
+    Three states, one page. A fixture-backed item whose read-model row
+    carries `max_durability` prints the computed bill at full durability:
+    the gate recomputes it from the fixture row and the committed client
+    durability tables itself (`floor(cost x max_durability x
+    DurabilityQuality[2q+2])`, the hand-checked 19019 case in
+    `testing/fixtures/read-build-durability/expected.json`) and holds the
+    page to that number, its gold formatting and both stamps. A stale-schema
+    fixture with no column prints the named unknown — the snapshot's
+    `built_at`, extraction landed, rebuild pending — and no bill. A present
+    column with no extract row for the item refuses by name instead. No
+    state prints `0c` as a repair bill.
+    """
+    import csv as _csv
+    from fractions import Fraction
+
+    case_name = "repair-cost"
+    item_id = 19019
+    expectation = json.loads(
+        (ROOT / "testing" / "fixtures" / "read-build-durability"
+         / "expected.json").read_text(encoding="utf-8"))
+    hand = next(case for case in expectation["cases"]
+                if case["item_id"] == item_id)
+    fixture_build = (CLIENT_READ / CLIENT_FIXTURE_BUILD)
+    with (fixture_build / "DurabilityCosts.csv").open(
+            newline="", encoding="utf-8") as handle:
+        cost_row = next(row for row in _csv.DictReader(handle)
+                        if row["ID"] == str(hand["item_level"]))
+    with (fixture_build / "DurabilityQuality.csv").open(
+            newline="", encoding="utf-8") as handle:
+        quality_rows = {int(row["ID"]): row["Data"]
+                        for row in _csv.DictReader(handle)}
+    cost = int(cost_row[hand["cost_field"]])
+    multiplier = Fraction(quality_rows[2 * hand["quality"] + 2])
+    if cost != hand["cost"] or multiplier != Fraction(
+            str(hand["quality_multiplier"])):
+        _fail(case_name, "the gate's own table reads match the hand-checked "
+              "case", f"cost {cost}, multiplier {multiplier}")
+
+    with tempfile.TemporaryDirectory(prefix="chat-gates-repair-") as tmp:
+        # Stale schema first: the committed fixture carries no column.
+        status, text = _item_page_text(ctx, item_id)
+        if status != 200:
+            _fail(case_name, "200 for item 19019 on the stale fixture",
+                  str(status))
+        conn = sqlite3.connect(str(ctx.read_db))
+        try:
+            built_at = conn.execute(
+                "SELECT value FROM read_model_meta WHERE key = 'built_at'"
+            ).fetchone()[0]
+        finally:
+            conn.close()
+        for needle in ("Repair cost unknown: repair cost not in this "
+                       "read-model snapshot",
+                       f"built_at {built_at}", "rebuild pending"):
+            if needle not in text:
+                _fail(case_name, f"the stale-snapshot refusal names "
+                      f"{needle[:40]!r}", text[:800])
+        for forbidden in ("Repair cost at full durability",
+                          f"{hand['expected_copper']:,} copper"):
+            if forbidden in text:
+                _fail(case_name, f"no computed bill on a stale snapshot: "
+                      f"{forbidden!r}", text[:800])
+
+        # The joined fixture: the column exists and the extract names 19019.
+        read_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, read_db)
+        conn = sqlite3.connect(str(read_db))
+        try:
+            conn.execute(
+                "ALTER TABLE r_items ADD COLUMN max_durability INTEGER")
+            conn.execute(
+                "UPDATE r_items SET max_durability = ? WHERE id = ?",
+                (hand["expected_max_durability"], item_id))
+            conn.commit()
+            max_durability = conn.execute(
+                "SELECT max_durability FROM r_items WHERE id = ?",
+                (item_id,)).fetchone()[0]
+        finally:
+            conn.close()
+        want = int(Fraction(cost) * max_durability * multiplier)
+        if want != hand["expected_copper"]:
+            _fail(case_name, "the gate's recomputation matches the "
+                  "hand-checked copper", f"{want} != "
+                  f"{hand['expected_copper']}")
+        status, text = _item_page_text(ctx, item_id, str(read_db))
+        if status != 200:
+            _fail(case_name, "200 for item 19019 with durability joined",
+                  str(status))
+        for needle in ("Repair cost at full durability",
+                       f"{want:,} copper",
+                       f"durability {max_durability}/{max_durability}",
+                       f"floor({cost} x {max_durability} x "
+                       f"{multiplier.numerator // multiplier.denominator})"
+                       if multiplier.denominator == 1 else "floor(",
+                       f"game client build {CLIENT_FIXTURE_BUILD}",
+                       hand["cost_field"],
+                       f"read model built_at {built_at}"):
+            if needle not in text:
+                _fail(case_name, f"the computed bill prints {needle[:50]!r}",
+                      text[:1200])
+        if "Repair cost unknown" in text:
+            _fail(case_name, "no stale refusal where durability is joined",
+                  text[:800])
+
+        # Present column, no extract row: the refusal names the missing row.
+        conn = sqlite3.connect(str(read_db))
+        try:
+            conn.execute(
+                "UPDATE r_items SET max_durability = NULL WHERE id = ?",
+                (item_id,))
+            conn.commit()
+        finally:
+            conn.close()
+        status, text = _item_page_text(ctx, item_id, str(read_db))
+        if status != 200:
+            _fail(case_name, "200 for item 19019 with no extract row",
+                  str(status))
+        if "no max durability is recorded for this item" not in text:
+            _fail(case_name, "the unrecorded-durability refusal names its "
+                  "cause", text[:800])
+        if "Repair cost at full durability" in text or "Repair: 0c" in text:
+            _fail(case_name, "no bill where durability is unrecorded",
+                  text[:800])
 
 
 def case_item_zero_vendor(ctx):
@@ -9060,6 +9193,8 @@ EXPECTED_MENU_ROWS = (
     ("set 1", "an item set \u2014 its pieces and what wearing 2/4/6 unlocks",
      None),
     ("spell 1022", "a spell \u2014 what it does, its ranks, what grants it", None),
+    ("repair cost for item 868",
+     "repair cost on an item (what a vendor charges to repair it)", None),
     ("quest 3371", "quest detail \u2014 objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
      None),
     ("npc 14322", "NPC detail \u2014 level, faction, drops, vendor stock, quests",
@@ -11443,6 +11578,11 @@ DAMAGE_NOTE_19019_LINE = (
 # the client table holds no row for the item.
 EFFECTS_UNVERIFIED_LINE = (
     r'<p class="notice">Effects unverified against the client:.*</p>')
+# t_a230b7de (parity phase C): the item page's repair line — the computed
+# bill at full durability, or the named refusal for the missing input.
+REPAIR_LINE = (
+    r'<p class="notice">(Repair cost unknown:.*|No repair cost .*|'
+    r'Repair cost at full durability:.*)</p>')
 
 
 class Golden(NamedTuple):
@@ -11543,7 +11683,7 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                    MODEL_ABSENCE_LINE, MODEL_FIGURE_LINE, RECEIPT_MAP_GATE_LINE,
                    RECEIPT_PLAIN_LINE, COMMENTS_SECTION_LINE,
                    COMMENTS_MARKER_LINE, DAMAGE_NOTE_LINE,
-                   EFFECTS_UNVERIFIED_LINE)
+                   EFFECTS_UNVERIFIED_LINE, REPAIR_LINE)
            + COMMENT_TEXT_ITEM_ALLOWS,
            why="the manners layer loads last after tooltip.css; #187 adds the "
                "suggest script to the shell's search form; #191 names the "
@@ -11553,7 +11693,9 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                "t_131008be (D7/D8 upgrade) prints the plain-text non-data "
                "marker before the comments and the damage line's "
                "unverified note on the card; (D1 upgrade) labels the "
-               "KB-only effects beside the card"),
+               "KB-only effects beside the card; (t_a230b7de) the repair "
+               "line beside the client section computes the bill or names "
+               "the missing input"),
     Golden("set-golden", SET_GOLDEN, _golden_set,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
@@ -11733,6 +11875,7 @@ CASES = (
     ("item-aggregate-comments", case_item_aggregate_comments),
     ("item-client", case_item_client),
     ("item-client-unavailable", case_item_client_unavailable),
+    ("repair-cost", case_repair_cost),
     ("wowhead-upgrade", case_wowhead_upgrade),
     ("item-zero-vendor", case_item_zero_vendor),
     ("item-icon", case_item_icon),
@@ -12635,9 +12778,15 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-nodesc"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
-               '    description = (item.get("description") or "").strip()\n'
+               '    description = _item_effects_text(\n'
+               '        {"effects": (item.get("description") or "").strip(),\n'
+               '         "spell_ref_texts": item.get("spell_ref_texts") or {},\n'
+               '         "item_ref_texts": item.get("item_ref_texts") or {}})\n'
                "    if description:\n",
-               '    description = (item.get("description") or "").strip()\n'
+               '    description = _item_effects_text(\n'
+               '        {"effects": (item.get("description") or "").strip(),\n'
+               '         "spell_ref_texts": item.get("spell_ref_texts") or {},\n'
+               '         "item_ref_texts": item.get("item_ref_texts") or {}})\n'
                "    if False:\n")
         code, output = _run_child(module_copy, fixture, "item-description")
         failures += expect_red("item-description canary", code, output,
@@ -13197,6 +13346,18 @@ def self_test(module_dir, fixture, character_fixture=None):
         # a gap list that quietly lost a row still reads as the whole list.
         module_copy = tmp / "module-gapsdrop"
         shutil.copytree(module_dir, module_copy)
+        # The defect constructs its own fixture (done-means-verified): with zero
+        # live `not-yet` rows, emptying the list is a no-op and the canary is a
+        # green run over nothing, so plant a synthetic row in this copy's matrix
+        # first. The page draws exactly the matrix's rows, so the live render
+        # then carries it and the emptied one must go red.
+        _plant(module_copy, "CAPABILITIES.md",
+               "|---|---|---|---|---|---|\n",
+               "|---|---|---|---|---|---|\n"
+               "| a synthetic gap row the self-test plants and the copy "
+               "deletes | wow-site | nothing answers this class; the row "
+               "exists only for the self-test's planted defect | — | — | "
+               "not-yet owned by t_gapsrow |\n")
         _plant(module_copy, "view.py",
                "        rows = not_yet_rows()\n",
                "        rows = not_yet_rows()[:0]\n")
@@ -13286,8 +13447,13 @@ def self_test(module_dir, fixture, character_fixture=None):
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
                '        if gaps:\n'
-               '            blocks.append({"kind": "notice",\n'
-               '                           "text": _spell_template_notice(gaps)})',
+               '            # The description field exists on this page either way: rendered\n'
+               '            # when every construct the template asks for is a row this page\n'
+               '            # holds, and withheld by name when it is not — never a bare\n'
+               '            # notice that leaves the field itself missing.\n'
+               '            blocks.append({"kind": "prose", "title": "What it does",\n'
+               '                           "text": "Template withheld. "\n'
+               '                                   + _spell_template_notice(gaps)})',
                '        if gaps:\n'
                '            blocks.append({"kind": "prose", "title": "What it does",\n'
                '                           "text": description})')
