@@ -664,6 +664,32 @@ def read_item(read_conn, item_id):
     return dict(row) if row else None
 
 
+def max_durability(read_conn, item_id):
+    """The read model's `max_durability` for one item, and whether it exists.
+
+    A model built before the CMaNGOS durability extract joined `r_items`
+    (#271) has no column at all: the item page's repair line refuses that
+    model by name instead of failing the page, the same way
+    `_overlay_sources` answers a missing overlay table. `present` therefore
+    rides beside `value`; a present column with a null value is the extract
+    having no row for the item.
+    """
+    try:
+        columns = {row[1] for row in
+                   read_conn.execute("PRAGMA table_info(r_items)")}
+    except sqlite3.Error:
+        return {"present": False, "value": None}
+    if "max_durability" not in columns:
+        return {"present": False, "value": None}
+    try:
+        row = read_conn.execute(
+            "SELECT max_durability FROM r_items WHERE id = ?",
+            (item_id,)).fetchone()
+    except sqlite3.Error:
+        return {"present": False, "value": None}
+    return {"present": True, "value": row[0] if row else None}
+
+
 def item_pages(read_conn, kb_conn, item_ids):
     """The ids in `item_ids` this site answers an item page for: a held row.
 

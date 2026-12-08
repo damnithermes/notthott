@@ -1,10 +1,10 @@
 {
   "board": {
     "board": "notthott",
-    "fingerprint": "c66591e96db64056cc88c3b0925a6c0d69826d0b8ad64dbf6699f9fda21d321e"
+    "fingerprint": "6fa076184be9835b1a4ec6bf9c72e5e4c95fccab4f5d66e8ae2d45bddfaa5d13"
   },
   "doc_sha256": "392be430528be1ac53c77ef56fb7e91fa4b5f6aa0421e834a174f852bc302bbc",
-  "generated_at": "2026-12-07T19:18:29-05:00",
+  "generated_at": "2026-12-07T20:12:29-05:00",
   "items": [
     {
       "capability": "what changed between two client builds, and when",
@@ -176,23 +176,23 @@
     },
     {
       "capability": "vendor watch",
-      "card": "t_bf7fd299",
-      "route": null,
-      "state": "shelved",
+      "card": null,
+      "route": "/vendor-watch",
+      "state": "shipped",
       "theme": "know-what-it-is-worth"
     },
     {
       "capability": "repair cost on an item (what a vendor charges to repair it)",
-      "card": "t_91222e2b",
-      "route": null,
-      "state": "shelved",
+      "card": null,
+      "route": "/item/{id}",
+      "state": "shipped",
       "theme": "know-what-it-is-worth"
     },
     {
       "capability": "price and supply on an item — what it has sold for and how much is listed, over the window actually captured and no further",
-      "card": "t_17e3c92d",
-      "route": null,
-      "state": "shelved",
+      "card": null,
+      "route": "—",
+      "state": "shipped",
       "theme": "know-what-it-is-worth"
     },
     {
@@ -253,5 +253,5 @@
     }
   ],
   "schema": "notthott-roadmap/1",
-  "source_sha": "177aee53d439f17bcfc323013cac7523bb2c3cbf"
+  "source_sha": "8ebde610aa276cc05ed36a872c2024b9ac3de7d7"
 }
