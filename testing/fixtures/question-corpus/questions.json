@@ -989,6 +989,164 @@
       },
       "note": "Written for card t_b56aec81 as the class of question the join must answer; the quest page states the ask (\"find the blood elves along the cliffs of Azshara\"). The expected drop answer is recorded in the card, not in item_sources: item 20028 has zero rows, which is why this case expects an honest void.",
       "quote_scope": "body"
+    },
+    {
+      "id": "I01",
+      "src": "hermes-session",
+      "url": null,
+      "session": "local-5cf07e03060a3d92645419dab7c2299fecc4a92038f153241a73670ee754577d",
+      "message_ts": 1796094383.224873,
+      "date": "2026-12-01",
+      "family": "quest-chain",
+      "path": "npc-location",
+      "title": "Where is the Threshadon carcass for Torwa's quest?",
+      "quote": "Got both quests Torwa has, where is this Threshadon carcass?",
+      "intent": "quest-item-location",
+      "slots": {
+        "npc": "Threshadon carcass"
+      },
+      "note": "Un'Goro, Torwa Pathfinder chain ('The Bait for Lar'korwi'); asking where the quest-object carcass sits — spawn/object location is a declared gap (npc-location).",
+      "quote_scope": "body"
+    },
+    {
+      "id": "I02",
+      "src": "hermes-session",
+      "url": null,
+      "session": "local-731062f57bfa92fda6b6873c39045c91e646357ea39f4728a18c19baa6f12240",
+      "message_ts": 1796134314.325124,
+      "date": "2026-12-01",
+      "family": "route",
+      "path": "route",
+      "title": "How do I get to Moonglade from Teldrassil?",
+      "quote": "I haven't been to Moonglade yet but I have a turn in the for 11k XP. How do I get there? I'm in Teldressil, do I want to flying to Auberdine and Astranaar and run up?",
+      "intent": "route",
+      "slots": {
+        "zone": "Moonglade"
+      },
+      "note": "Travel route rather than a leveling route, same family: getting from Teldrassil to Moonglade for an 11k XP turn-in.",
+      "quote_scope": "body"
+    },
+    {
+      "id": "I03",
+      "src": "hermes-session",
+      "url": null,
+      "session": "local-510795c4c69a1d0f873f2a0bc26a3140142f7b09f7d1ca194daa8442c656bd5d",
+      "message_ts": 1796268416.791624,
+      "date": "2026-12-03",
+      "family": "route",
+      "path": "route",
+      "title": "Plan my questing while I wait out rez sickness in Un'goro",
+      "quote": "Can I get you a HermesAddon.lua so you can plan my questing while I wait out rez sickness. I've died a few time in Un'goro and need to go do something else.",
+      "intent": "route",
+      "slots": {
+        "zone": "Un'Goro"
+      },
+      "note": "Real route demand wrapped around a dump offer: died repeatedly in Un'goro, wants somewhere else to quest.",
+      "quote_scope": "body"
+    },
+    {
+      "id": "I04",
+      "src": "hermes-session",
+      "url": null,
+      "session": "local-997398a5dc8759f4f1d49fea6ab896537f7695878c37b648dcc5460d36af02ea",
+      "message_ts": 1796270993.621539,
+      "date": "2026-12-03",
+      "family": "profession",
+      "path": "recipe",
+      "title": "Which of my known recipes are worth crafting at live AH prices?",
+      "quote": "Can you find Douglas Falcon's know recipes and query Blizzard API for live auction house data?",
+      "intent": "recipe-margins",
+      "slots": {},
+      "note": "Known-recipe list crossed with live auction data — the per-craft margins capability over a character's own recipe book.",
+      "quote_scope": "body"
+    },
+    {
+      "id": "I05",
+      "src": "hermes-session",
+      "url": null,
+      "session": "local-df0940b665b25a1eb9ada68a5dbcbda1aa1a3199fd96852a0b847d169d6b772c",
+      "message_ts": 1796347537.357915,
+      "date": "2026-12-04",
+      "family": "character",
+      "path": "spell-page",
+      "title": "What does a 60 mage learn that the trainer doesn't sell?",
+      "quote": "What are the priorities for a 60 mage to find and learn that a mage trainer doesn't give you? Examples like Arcane Brilliance and Level 55 Water.",
+      "intent": "spell-sources",
+      "slots": {
+        "class": "mage"
+      },
+      "note": "Non-trainer learn sources (Arcane Brilliance, rank-7 Conjure Water): the spell page's 'what grants it' answers per spell; the class-wide priority list is the demand.",
+      "quote_scope": "body"
+    },
+    {
+      "id": "I06",
+      "src": "hermes-session",
+      "url": null,
+      "session": "local-49c82a3f2bb6aaaf13c7b4bdaa568c2674a94081b782cb6772794ba637845e35",
+      "message_ts": 1796350381.317273,
+      "date": "2026-12-04",
+      "family": "profession",
+      "path": "object-mechanic",
+      "title": "Does the chemistry set behind Alchemist Arbington count as an alchemy lab?",
+      "quote": "Does the chemistry set behind Alchemist Arbington count as an alchemy lab?",
+      "intent": "object-mechanic",
+      "slots": {
+        "npc": "Alchemist Arbington"
+      },
+      "note": "World-object mechanic (does this object satisfy the alchemy-lab requirement); no capability answers it — declared gap.",
+      "quote_scope": "body"
+    },
+    {
+      "id": "I07",
+      "src": "hermes-session",
+      "url": null,
+      "session": "local-11f391f889db16f77ad2ff30c70cb3b95c0d73d706a7e4889f7b210eee4e041c",
+      "message_ts": 1796437446.884907,
+      "date": "2026-12-05",
+      "family": "quest-chain",
+      "path": "quest-start",
+      "title": "How do I get the Sunken Temple quest from Azshara?",
+      "quote": "Hey I asked you how to get a quest for Sunken Temple from Azshara, how do I do that?",
+      "intent": "quest-start",
+      "slots": {
+        "zone": "Azshara"
+      },
+      "note": "Quest start/source: the Azshara blood-elf camp quest that leads into Sunken Temple.",
+      "quote_scope": "body"
+    },
+    {
+      "id": "I08",
+      "src": "hermes-session",
+      "url": null,
+      "session": "local-11f391f889db16f77ad2ff30c70cb3b95c0d73d706a7e4889f7b210eee4e041c",
+      "message_ts": 1796437935.574519,
+      "date": "2026-12-05",
+      "family": "quest-chain",
+      "path": "quest-start",
+      "title": "Why isn't the Craftsman's Writ for Demonslaying in my quest log?",
+      "quote": "I can't find a Craftman's Writ for Demonslaying in my quest log after porting to IF. Why?",
+      "intent": "quest-start",
+      "slots": {
+        "quest": "Craftman's Writ for Demonslaying"
+      },
+      "note": "Quest availability question — the writ quests are turned in, not held; the verbatim spelling 'Craftman's' is kept from the session line.",
+      "quote_scope": "body"
+    },
+    {
+      "id": "I09",
+      "src": "hermes-session",
+      "url": null,
+      "session": "local-018c51384c4ed97e56d662be49045691ee25a6c2000f3e348f2b5f0329f4d98c",
+      "message_ts": 1796618837.782554,
+      "date": "2026-12-07",
+      "family": "economy",
+      "path": "market",
+      "title": "Which cheap AH gear upgrades my stats for my build?",
+      "quote": "I want you to help me purchase cheap af gear from the AH to upgrade my gear. To do that, you first need to understand the stats that will optimize my class based on my spells and talents. Ready?",
+      "intent": "market",
+      "slots": {},
+      "note": "Gear-upgrade buying advice against stat weights from spells/talents — purse-plan territory, demand recorded verbatim.",
+      "quote_scope": "body"
     }
   ],
   "fixture": "testing/fixtures/question-corpus/questions.json — the corpus as a test input. Provenance per case (url, date, quote) is the contract: a case with no source cannot ship.",

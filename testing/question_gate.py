@@ -6,8 +6,10 @@ mined from Blizzard forums, Reddit, Wowhead comments, guides and YouTube (the
 mining notes are in `lab/chat/question-corpus/README.md`). This gate is why the
 corpus stays a fixture and not a document, and why it drives the roadmap:
 
-  provenance      every case has an id, a source URL, a capture date, a quote of
-                  real length, a family, a path and a quote scope; ids are unique
+  provenance      every case has an id, a source URL (or, for src
+                  "hermes-session", the session id the miner recorded), a
+                  capture date, a quote of real length, a family, a path and a
+                  quote scope; ids are unique
   paths           every `path` maps to a capability row in wow-site/CAPABILITIES.md,
                   is a known refusal, or is a declared gap; an unmapped path is
                   a failure, because that is demand nobody has classified
@@ -68,7 +70,13 @@ PATHS = {
     "npc-location": None,
     "quest-item": "item detail",
     "quest-sources": "quest objectives with their sources",
+    "spell-page": "a spell",
+    "object-mechanic": None,
 }
+
+# A corpus row mined from the operator's own Hermes sessions has no public URL;
+# its provenance is the session id and message timestamp the miner recorded.
+SESSION_SRC = "hermes-session"
 
 
 def load_corpus(path=CORPUS):
@@ -112,9 +120,15 @@ def check_provenance(corpus, min_cases=50):
             failures.append(f"{cid}: duplicate id")
         seen.add(cid)
         for field in REQUIRED:
+            if field == "url" and case.get("src") == SESSION_SRC:
+                continue
             if not str(case.get(field) or "").strip():
                 failures.append(f"{cid}: missing {field}")
-        if not str(case.get("url") or "").startswith("http"):
+        if case.get("src") == SESSION_SRC:
+            if not str(case.get("session") or "").strip():
+                failures.append(f"{cid}: {SESSION_SRC} row needs its session id "
+                                "as provenance in place of a URL")
+        elif not str(case.get("url") or "").startswith("http"):
             failures.append(f"{cid}: url is not http(s)")
         if len(str(case.get("quote") or "")) < 20:
             failures.append(f"{cid}: quote is too short to be real")
