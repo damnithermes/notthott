@@ -1,0 +1,100 @@
+{
+  "source": "Hand-derived 2026-12-08 from testing/fixtures/auction-report/snapshot-canary.json + known-recipes.json read by hand, settings-canary.json (Alchemy only, budget 10g = 100000 copper, cut 0.07), now 2026-12-03T00:10:00Z against stamps 20261203T000000Z (age 600s, bound 10800s, oldest houses). Player knows Canary Potion 101 and Hollow Gem 111 in Alchemy and Canary Flask 100 in Tailoring: player.known_recipes=3, summary Alchemy 300/300 known2 then Tailoring 150/225 known1. KB Alchemy scope is spells 10/11/12 (scoped 3); spell 12 Slow Brew is not known (unknown 1). Books: Ore1 (100x1,120x9), Bar2 500x5, Widget3 4000x10, Gem4 900x5, Herb5 200x4, Flask6 3000x3, Trinket7 1000x2. Market unit is the cheapest ceil(15% of units): Widget cheapest 2 of 10 at 4000 = 4000; Gem cheapest 1 of 5 = 900. Sale after cut is int(market*(1-0.07)) in binary float: int(4000*0.93)=3719 (4000*0.93 is 3719.999...), int(900*0.93)=837. Fast bands: Widget ceil(10*15/100)=2, Gem ceil(5*15/100)=1. Spell10 Canary Potion (output Widget x2, reagents Ore2+Bar1): cost 100+120+500=720, revenue 2*3719=7438, profit 6718, exactly 1 craft because the fast band holds 2 units. Spell11 Hollow Gem (output Gem x1, reagent Ore1): after the shared Ore depth is committed (Ore bought 3 of 10, left 7), cost 1x120=120, revenue 837, profit 717, exactly 1 craft (band 1). Greedy order is potion (profit 6718) before gem (717). Totals: spent 720+120=840, revenue 7438+837=8275, profit 7435, roi round(7435/840,4)=8.8512, profit_per_gold round(7435/(840/10000),4)=88511.9048; line profit_per_gold round(6718/720,4)=9.3306 and round(717/120,4)=5.975. Depth: Ore available10 bought3 left7 spent 220+120=340; Bar available5 bought1 left4 spent500. Liquidity curves are the single listing each: Widget [{4000,10}], Gem [{900,5}], spread 0 both. Recipe index build/generated_at are the KB fixture's stress-canary-build / 2026-12-01T00:00:00+00:00. Header generated_at is the pinned now, content_checked_at is the snapshot stamp in ISO; header.build is this checkout's short HEAD, asserted present/non-unknown only. Absolute temp db paths in snapshot/recipe_index are not pinned.",
+  "now": "2026-12-03T00:10:00Z",
+  "expected": {
+    "schema": "wow-auction-report/1",
+    "headline": {
+      "verdict": "craft", "empty_reason": null, "crafts": 2, "distinct_recipes": 2,
+      "spend_copper": 840, "revenue_copper": 8275, "profit_copper": 7435, "roi": 8.8512
+    },
+    "totals": {
+      "crafts": 2, "distinct_recipes": 2, "spent_copper": 840, "revenue_copper": 8275,
+      "profit_copper": 7435, "roi": 8.8512, "profit_per_gold": 88511.9048,
+      "stopped_at_step_limit": false
+    },
+    "player": {
+      "character": "canary-player",
+      "known_recipes": 3,
+      "professions": [
+        {"name": "Alchemy", "skill": 300, "max_skill": 300, "known_recipes": 2},
+        {"name": "Tailoring", "skill": 150, "max_skill": 225, "known_recipes": 1}
+      ]
+    },
+    "as_of": {
+      "now": "2026-12-03T00:10:00Z", "retrieved_at": "20261203T000000Z",
+      "age_seconds": 600, "max_age_seconds": 10800, "oldest_source": "houses"
+    },
+    "budget": {"copper": 100000, "gold": 10.0, "spent_copper": 840, "left_copper": 99160},
+    "recipe_index": {
+      "build": "stress-canary-build", "generated_at": "2026-12-01T00:00:00+00:00",
+      "scoped_recipes": 3, "unknown_recipes": 1, "unresolved_recipe_rows": 0, "no_output_item": 0
+    },
+    "crafts": [
+      {
+        "spell_id": 10, "recipe": "Canary Potion", "profession": "Alchemy",
+        "output_item_id": 3, "output_item_name": "Widget", "output_count": 2,
+        "crafts": 1, "units": 2, "spent_copper": 720, "revenue_copper": 7438,
+        "profit_copper": 6718, "sale_unit_after_cut": 3719, "profit_per_gold": 9.3306,
+        "reagents": [
+          {"item_id": 1, "name": "Ore", "units": 2, "copper": 220},
+          {"item_id": 2, "name": "Bar", "units": 1, "copper": 500}
+        ]
+      },
+      {
+        "spell_id": 11, "recipe": "Hollow Gem", "profession": "Alchemy",
+        "output_item_id": 4, "output_item_name": "Gem", "output_count": 1,
+        "crafts": 1, "units": 1, "spent_copper": 120, "revenue_copper": 837,
+        "profit_copper": 717, "sale_unit_after_cut": 837, "profit_per_gold": 5.975,
+        "reagents": [
+          {"item_id": 1, "name": "Ore", "units": 1, "copper": 120}
+        ]
+      }
+    ],
+    "depth": {
+      "1": {"item_id": 1, "name": "Ore", "available_units": 10, "bought_units": 3, "left_units": 7, "spent_copper": 340},
+      "2": {"item_id": 2, "name": "Bar", "available_units": 5, "bought_units": 1, "left_units": 4, "spent_copper": 500}
+    },
+    "sales": {
+      "3": {
+        "item_id": 3, "name": "Widget", "units": 10, "listings": 1, "fast_units": 2,
+        "planned_units": 2, "floor_unit": 4000, "market_unit": 4000,
+        "revenue_copper": 7438, "sale_unit_after_cut": 3719,
+        "curve": [{"unit_price": 4000, "units_at_or_below": 10}]
+      },
+      "4": {
+        "item_id": 4, "name": "Gem", "units": 5, "listings": 1, "fast_units": 1,
+        "planned_units": 1, "floor_unit": 900, "market_unit": 900,
+        "revenue_copper": 837, "sale_unit_after_cut": 837,
+        "curve": [{"unit_price": 900, "units_at_or_below": 5}]
+      }
+    },
+    "liquidity": {
+      "3": {
+        "item_id": 3, "name": "Widget", "units": 10, "listings": 1, "fast_units": 2,
+        "floor_unit": 4000, "median_unit": 4000, "market_unit": 4000, "max_unit": 4000,
+        "spread_copper": 0, "sale_unit_after_cut": 3719, "curve_truncated": false,
+        "curve": [{"unit_price": 4000, "units_at_or_below": 10}]
+      },
+      "4": {
+        "item_id": 4, "name": "Gem", "units": 5, "listings": 1, "fast_units": 1,
+        "floor_unit": 900, "median_unit": 900, "market_unit": 900, "max_unit": 900,
+        "spread_copper": 0, "sale_unit_after_cut": 837, "curve_truncated": false,
+        "curve": [{"unit_price": 900, "units_at_or_below": 5}]
+      }
+    },
+    "skipped": {"planned": 2},
+    "candidates": [
+      {"spell_id": 10, "recipe": "Canary Potion", "status": "planned", "crafts": 1},
+      {"spell_id": 11, "recipe": "Hollow Gem", "status": "planned", "crafts": 1}
+    ],
+    "header": {
+      "source": "wow-auction/router/scripts/auction_report.py",
+      "generated_at": "2026-12-03T00:10:00Z",
+      "content_checked_at": "2026-12-03T00:00:00Z",
+      "recipe_index": {
+        "build": "stress-canary-build",
+        "generated_at": "2026-12-01T00:00:00+00:00"
+      }
+    }
+  }
+}

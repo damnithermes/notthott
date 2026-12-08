@@ -26,13 +26,19 @@ Usage:
   python3 auction_report.py --db testing/fixtures/ah-contract/snapshot-canary.db
   python3 auction_report.py --professions Alchemy Tailoring --allow-cooldown
   python3 auction_report.py --self-test
+  python3 auction_report.py --replay testing/fixtures/auction-readers/auction-report-expected.json
+  python3 auction_report.py --check-bindings
+  python3 auction_report.py --header
+  python3 auction_report.py --deopt
 """
 from __future__ import annotations
 
 import argparse
 import json
 import sqlite3
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import ah_contract
@@ -50,8 +56,114 @@ OUT_DEFAULT = Path.home() / ".hermes/cache/scratch/auction-report.json"
 REQUIRED_KEYS = (
     "ok", "schema", "plan_schema", "ledger", "headline", "as_of", "scope",
     "player", "snapshot", "recipe_index", "budget", "totals", "empty_reason",
-    "crafts", "depth", "sales", "liquidity", "skipped", "candidates",
+    "crafts", "depth", "sales", "liquidity", "skipped", "candidates", "header",
 )
+
+SCRIPT_REL = "wow-auction/router/scripts/auction_report.py"
+
+# The reads and writes of the answer, mirroring ah_history.py's shape. Every
+# `varies: True` read is proved by --check-bindings: a sentinel on that read
+# must move the report at exactly the field that read owns. check_writes()
+# fails (via verify_report) when emitted rows drift from this table.
+BINDINGS = {
+    "reads": {
+        "cache_db": {"kind": "source", "varies": True,
+                     "why": "the ah_contract snapshot (listings, freshness, player professions) the plan prices and the header stamps"},
+        "recipe_index": {"kind": "source", "varies": True,
+                         "why": "the KB recipes/reagents/names the plan crafts from; another index plans another book"},
+        "scope": {"kind": "request", "varies": True,
+                  "why": "resolved settings (character, professions, market, cut, budget) select the plan and its scope block"},
+        "now": {"kind": "request", "varies": True,
+                "why": "--now drives the snapshot freshness ages carried in as_of"},
+        "client_tables": {"kind": "source", "varies": True,
+                          "why": "the client table build behind vendor blocks in sales, depth, reagent lines and liquidity"},
+    },
+    "writes": {
+        "report": list(REQUIRED_KEYS),
+        "headline": ["verdict", "empty_reason", "crafts", "distinct_recipes",
+                     "spend_copper", "revenue_copper", "profit_copper", "roi"],
+        "liquidity_rows": ["units", "listings", "fast_units", "floor_unit", "median_unit",
+                           "market_unit", "max_unit", "spread_copper", "sale_unit_after_cut",
+                           "curve", "curve_truncated", "item_id", "name"],
+        "craft_rows": ["spell_id", "recipe", "profession", "output_item_id",
+                       "output_item_name", "output_count", "crafts", "units",
+                       "spent_copper", "revenue_copper", "reagents", "profit_copper",
+                       "sale_unit_after_cut", "profit_per_gold"],
+    },
+}
+
+_BUILD_CACHE = {}
+
+
+def _git_build():
+    """Short HEAD of this checkout, cached for the run; \"unknown\" off-tree."""
+    if "build" not in _BUILD_CACHE:
+        try:
+            got = subprocess.run(
+                ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+                capture_output=True, text=True, timeout=30).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            got = ""
+        _BUILD_CACHE["build"] = got or "unknown"
+    return _BUILD_CACHE["build"]
+
+
+def _basename(path):
+    """A path label for the header, never a literal home path."""
+    try:
+        return str(Path(path).resolve().relative_to(ROOT))
+    except (ValueError, OSError):
+        return Path(path).name
+
+
+def make_header(snap, plan_doc, allow_cooldown=False):
+    """Provenance for the report: source, build, and the stamps it was read at.
+
+    `generated_at` is the snapshot freshness `now` (the read's --now), and
+    `content_checked_at` is the oldest source's retrieval stamp in ISO form —
+    the moment the priced content was last retrieved. No clock is read here
+    beyond the one the snapshot read already took.
+    """
+    freshness = plan_doc["snapshot"]["freshness"]
+    checked = ah_contract.parse_stamp(
+        freshness["retrieved_at"], "snapshot.freshness.retrieved_at")
+    index = plan_doc.get("recipe_index") or {}
+    return {
+        "source": SCRIPT_REL,
+        "build": _git_build(),
+        "generated_at": freshness["now"],
+        "content_checked_at": checked.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "age_basis": "snapshot freshness retrieved_at (oldest source); no second clock read",
+        "recipe_index": {"db": _basename(index.get("db") or ""),
+                         "build": index.get("build"),
+                         "generated_at": index.get("generated_at")},
+        "bindings": {
+            "cache_db": _basename((snap.data.get("cache") or {}).get("path") or ""),
+            "recipe_index_db": _basename(index.get("db") or ""),
+            "allow_cooldown": bool(allow_cooldown),
+            "ledger": plan_doc.get("ledger"),
+            "now": freshness["now"],
+        },
+    }
+
+
+def check_writes(doc):
+    """Named problems when emitted rows drift from the declared BINDINGS writes."""
+    problems = []
+    if set((doc.get("headline") or {}).keys()) != set(BINDINGS["writes"]["headline"]):
+        problems.append(f"headline fields drifted from BINDINGS: "
+                        f"{sorted((doc.get('headline') or {}).keys())}")
+    crafts = BINDINGS["writes"]["craft_rows"]
+    for line in doc.get("crafts") or []:
+        if set(line.keys()) != set(crafts):
+            problems.append(f"craft row fields drifted from BINDINGS: {sorted(line.keys())}")
+            break
+    core = set(BINDINGS["writes"]["liquidity_rows"])
+    for block in (doc.get("liquidity") or {}).values():
+        if not core <= set(block.keys()) or set(block.keys()) - core - {"vendor"}:
+            problems.append(f"liquidity row fields drifted from BINDINGS: {sorted(block.keys())}")
+            break
+    return problems
 
 
 # --------------------------------------------------------------- fixtures
@@ -162,7 +274,7 @@ def liquidity_window(offers, cut):
 
 
 # ------------------------------------------------------------------ report
-def compose(cfg, snap, plan_doc):
+def compose(cfg, snap, plan_doc, allow_cooldown=False):
     """Build the report document around an already-planned plan."""
     cut = cfg["market"]["cut"]
     professions = snap["sources"]["professions"]
@@ -222,6 +334,7 @@ def compose(cfg, snap, plan_doc):
         "liquidity": liquidity,
         "skipped": plan_doc["skipped"],
         "candidates": plan_doc["candidates"],
+        "header": make_header(snap, plan_doc, allow_cooldown=allow_cooldown),
     }
 
 
@@ -274,6 +387,7 @@ def verify_report(doc):
     if missing:
         problems.append("missing report keys: " + ", ".join(missing))
         return problems
+    problems.extend(check_writes(doc))
 
     scope = doc["scope"]
     player = doc["player"]
@@ -338,13 +452,205 @@ def verify_report(doc):
 def report(cfg, snap, kb_path=None, allow_cooldown=False, ledger="shared"):
     """The report for this scope, or a named refusal. `ledger` is test-only."""
     doc = compose(cfg, snap, auction_plan.plan(
-        cfg, snap, kb_path=kb_path, allow_cooldown=allow_cooldown, ledger=ledger))
+        cfg, snap, kb_path=kb_path, allow_cooldown=allow_cooldown, ledger=ledger),
+        allow_cooldown=allow_cooldown)
     problems = verify_report(doc)
     if problems:
         raise ah_settings.Refusal(
             "report_invariant_failed",
             "the report contradicts its own plan: " + "; ".join(problems))
     return doc
+
+
+# ---------------------------------------------------------------------- gates
+def _subset_problems(got, want, path=""):
+    """Problems where a hand-derived expectation is not a subset of the answer."""
+    problems = []
+    if isinstance(want, dict):
+        if not isinstance(got, dict):
+            return [f"{path or 'root'}: want object, got {type(got).__name__}"]
+        for key, sub in want.items():
+            where = f"{path}.{key}" if path else str(key)
+            if key not in got:
+                problems.append(f"{where}: missing (want {sub!r})")
+            else:
+                problems.extend(_subset_problems(got[key], sub, where))
+    elif isinstance(want, list):
+        if not isinstance(got, list) or len(got) != len(want):
+            return [f"{path}: want list of {len(want)}, got {got!r}"]
+        for index, sub in enumerate(want):
+            problems.extend(_subset_problems(got[index], sub, f"{path}[{index}]"))
+    elif got != want:
+        problems.append(f"{path}: got {got!r}, want {want!r}")
+    return problems
+
+
+def replay(expectation_path):
+    """Replay the pinned canary inputs against a hand-derived expectation.
+
+    The fixture's values were computed by hand from
+    `testing/fixtures/auction-report/snapshot-canary.json` and
+    `known-recipes.json` (see its `source` text); they are never this tool's
+    own output. Inputs are materialised in a temp dir and read at the
+    fixture's pinned `--now` with the committed client-table fixture build.
+    Absolute temp paths in the snapshot/recipe_index blocks are not part of
+    the expectation, so they are not compared.
+    """
+    expectation_path = Path(expectation_path)
+    if not expectation_path.is_file():
+        print(f"replay: cannot open expectation {expectation_path}", file=sys.stderr)
+        return 2
+    try:
+        exp = json.loads(expectation_path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        print(f"replay: expectation is not JSON: {exc}", file=sys.stderr)
+        return 2
+    if not str(exp.get("source") or "").strip():
+        print("replay: expectation carries no source", file=sys.stderr)
+        return 2
+    want = exp.get("expected") or {}
+    moment = ah_contract.parse_now(exp.get("now") or "2026-12-03T00:10:00Z")
+    cfg = ah_settings.resolve(settings_path=ah_settings.CANARY_SETTINGS, env={})
+    original_tables = ah_contract.CLIENT_TABLES
+    ah_contract.CLIENT_TABLES = ROOT / "testing/fixtures/client-build/read"
+    ah_contract.reset_vendor_cache()
+    try:
+        with tempfile.TemporaryDirectory(prefix="auction-report-replay-") as tmp:
+            tmp = Path(tmp)
+            kb = build_kb(load_fixture(RECIPE_FIXTURE), tmp / "kb.db")
+            cache = ah_contract.build_fixture(load_fixture(SNAPSHOT_FIXTURE), tmp / "cache.db")
+            snap = ah_contract.read(cfg, db_path=cache, now=moment, with_offers=True)
+            doc = report(cfg, snap, kb_path=kb)
+    except ah_settings.Refusal as exc:
+        print(f"replay: read refused {exc.code}: {exc.detail}", file=sys.stderr)
+        return 1
+    finally:
+        ah_contract.CLIENT_TABLES = original_tables
+        ah_contract.reset_vendor_cache()
+    problems = _subset_problems(doc, want)
+    # build is provenance (this checkout's short HEAD), never a pinned value.
+    if not (doc.get("header") or {}).get("build") or doc["header"]["build"] == "unknown":
+        problems.append("header.build: missing or unknown in a git checkout")
+    if problems:
+        print("replay: hand-derived expectation not reproduced:", file=sys.stderr)
+        for problem in problems[:10]:
+            print(f"  {problem}", file=sys.stderr)
+        return 1
+    print(f"replay: PASS {len(want)} hand-derived case(s) over "
+          f"{doc['totals']['crafts']} craft(s)")
+    return 0
+
+
+def check_bindings():
+    """Prove each `varies: True` read actually moves the report, at its field."""
+    moment = ah_contract.parse_now("2026-12-03T00:10:00Z")
+    cfg = ah_settings.resolve(settings_path=ah_settings.CANARY_SETTINGS, env={})
+    probes = []
+
+    def probe(name, fn):
+        try:
+            probes.append((name, bool(fn()), ""))
+        except Exception as exc:  # noqa: BLE001 - the failure is the finding
+            probes.append((name, False, f"{type(exc).__name__}: {exc}"))
+
+    with tempfile.TemporaryDirectory(prefix="auction-report-bindings-") as tmp:
+        tmp = Path(tmp)
+        kb_doc = load_fixture(RECIPE_FIXTURE)
+        snap_doc = load_fixture(SNAPSHOT_FIXTURE)
+        kb = build_kb(kb_doc, tmp / "kb.db")
+        cache = ah_contract.build_fixture(snap_doc, tmp / "cache.db")
+
+        def run(db, kb_path, scope=None, at=None):
+            ah_contract.reset_vendor_cache()
+            snap = ah_contract.read(scope or cfg, db_path=db, now=at or moment,
+                                    with_offers=True)
+            return report(scope or cfg, snap, kb_path=kb_path)
+
+        def cache_db_moves():
+            sentinel_doc = json.loads(json.dumps(snap_doc))
+            for row in sentinel_doc["listings"]:
+                if row[0] == 3:
+                    row[1] = 5000  # Widget book: 4000 -> 5000
+            sentinel = ah_contract.build_fixture(sentinel_doc, tmp / "sentinel-cache.db")
+            a = run(cache, kb)["liquidity"]["3"]
+            b = run(sentinel, kb)["liquidity"]["3"]
+            return (a["floor_unit"], a["market_unit"]) == (4000, 4000) \
+                and (b["floor_unit"], b["market_unit"]) == (5000, 5000)
+
+        def recipe_index_moves():
+            sentinel_doc = json.loads(json.dumps(kb_doc))
+            for recipe in sentinel_doc["recipes"]:
+                if recipe["spell_id"] == 11:
+                    recipe["reagents"] = [[1, "Ore", 2]]  # Hollow Gem: 1 -> 2 Ore
+            sentinel = build_kb(sentinel_doc, tmp / "sentinel-kb.db")
+            def spent(doc):
+                return next(line["spent_copper"] for line in doc["crafts"]
+                            if line["spell_id"] == 11)
+            return spent(run(cache, kb)) == 120 and spent(run(cache, sentinel)) == 240
+
+        def scope_moves():
+            wider = ah_settings.resolve(settings_path=ah_settings.CANARY_SETTINGS,
+                                        cli={"budget_g": 5}, env={})
+            return run(cache, kb)["budget"]["copper"] == 100000 \
+                and run(cache, kb, scope=wider)["budget"]["copper"] == 50000
+
+        def now_moves():
+            later = ah_contract.parse_now("2026-12-03T01:10:00Z")
+            return run(cache, kb)["as_of"]["age_seconds"] == 600 \
+                and run(cache, kb, at=later)["as_of"]["age_seconds"] == 4200
+
+        def client_tables_moves():
+            vendor_snap = json.loads(json.dumps(snap_doc))
+            vendor_snap["listings"] = list(vendor_snap["listings"]) + [[2589, 400, 20, "c"]]
+            payload = vendor_snap["players"]["canary-player"]["payload"]
+            alchemy = next(g for g in payload["primaries"]
+                           if g["profession"]["name"] == "Alchemy")
+            alchemy["tiers"][0]["known_recipes"].append(
+                {"id": 9001, "name": "Vendor Canary"})
+            vendor_cache = ah_contract.build_fixture(vendor_snap, tmp / "vendor-cache.db")
+            vendor_kb_doc = json.loads(json.dumps(kb_doc))
+            vendor_kb_doc["items"] = list(vendor_kb_doc["items"]) + [[2589, "Linen Cloth"]]
+            vendor_kb_doc["recipes"] = list(vendor_kb_doc["recipes"]) + [{
+                "spell_id": 9001, "name": "Vendor Canary", "profession": "Alchemy",
+                "output_item_id": 2589, "output_item_name": "Linen Cloth",
+                "output_count": 1, "cooldown_ms": 0, "skill_tier": 0,
+                "required_skill": 1, "reagents": [[1, "Ore", 1]],
+            }]
+            vendor_kb = build_kb(vendor_kb_doc, tmp / "vendor-kb.db")
+            original = ah_contract.CLIENT_TABLES
+            try:
+                ah_contract.CLIENT_TABLES = ROOT / "testing/fixtures/client-build/read"
+                with_tables = run(vendor_cache, vendor_kb)["liquidity"]["2589"]
+                empty = tmp / "no-client-tables"
+                empty.mkdir(exist_ok=True)
+                ah_contract.CLIENT_TABLES = empty
+                without_tables = run(vendor_cache, vendor_kb)["liquidity"]["2589"]
+            finally:
+                ah_contract.CLIENT_TABLES = original
+                ah_contract.reset_vendor_cache()
+            return (with_tables.get("vendor") or {}).get("sell_copper") == 13 \
+                and "vendor" not in without_tables
+
+        for name, fn in (("cache_db", cache_db_moves), ("recipe_index", recipe_index_moves),
+                         ("scope", scope_moves), ("now", now_moves),
+                         ("client_tables", client_tables_moves)):
+            probe(name, fn)
+
+    failed = [(name, detail) for name, ok, detail in probes if not ok]
+    for name, ok, detail in probes:
+        print(f"{'ok  ' if ok else 'FAIL'} {name}" + (f" ({detail})" if detail and not ok else ""))
+    if failed:
+        print(f"check-bindings: FAIL {len(failed)} varying read(s) did not move the answer: "
+              f"{[name for name, _ in failed]}")
+        return 1
+    print(f"check-bindings: PASS {len(probes)} varying read(s) reach the answer")
+    return 0
+
+
+def plan():
+    return {"schema": REPORT_SCHEMA, "bindings": BINDINGS,
+            "steps": ["ah_contract.read", "auction_plan.plan", "compose liquidity",
+                      "make_header", "verify_report/check_writes"]}
 
 
 # ----------------------------------------------------------------- testing
@@ -439,6 +745,19 @@ def self_test():
               json.dumps(doc["depth"]))
         check("the report passes its own invariant check", verify_report(doc) == [],
               str(verify_report(doc)[:2]))
+        check("header names source, build, generated and content stamps",
+              doc["header"]["source"] == SCRIPT_REL
+              and bool(doc["header"]["build"]) and doc["header"]["build"] != "unknown"
+              and doc["header"]["generated_at"] == doc["as_of"]["now"] == "2026-12-03T00:10:00Z"
+              and doc["header"]["content_checked_at"] == "2026-12-03T00:00:00Z",
+              json.dumps(doc["header"]))
+        check("report rows match the declared BINDINGS writes",
+              check_writes(doc) == [], "; ".join(check_writes(doc)))
+        drifted_doc = json.loads(json.dumps(doc))
+        del drifted_doc["headline"]["roi"]
+        check("a planted headline field-drop is named by check_writes",
+              any("headline" in p for p in check_writes(drifted_doc)),
+              str(check_writes(drifted_doc)))
         check("an indexed recipe the player does not know is counted, not planned",
               doc["recipe_index"]["unknown_recipes"] == 1,
               json.dumps(doc["recipe_index"]))
@@ -539,9 +858,24 @@ def main(argv=None):
                         help="evaluate freshness at this UTC instant (replay/tests)")
     parser.add_argument("--self-test", action="store_true",
                         help="run the fixture suite, negative controls included")
+    parser.add_argument("--replay", metavar="PATH",
+                        help="compare the pinned canary inputs against a hand-derived expectation")
+    parser.add_argument("--check-bindings", action="store_true",
+                        help="prove every varying BINDINGS read reaches the answer")
+    parser.add_argument("--header", action="store_true",
+                        help="print only the provenance header as JSON (writes no file)")
+    parser.add_argument("--deopt", action="store_true",
+                        help="print the run plan and BINDINGS as JSON")
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
+    if args.replay:
+        return replay(Path(args.replay))
+    if args.check_bindings:
+        return check_bindings()
+    if args.deopt:
+        print(json.dumps(plan(), indent=2, sort_keys=True))
+        return 0
     try:
         cfg = ah_settings.resolve_from_args(args)
         if args.scope:
@@ -560,6 +894,9 @@ def main(argv=None):
         print(f"auction_report failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
 
+    if args.header:
+        print(json.dumps({"header": doc["header"]}, indent=2, sort_keys=True))
+        return 0
     text = json.dumps(doc, indent=2, sort_keys=True) + "\n"
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
