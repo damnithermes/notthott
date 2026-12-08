@@ -239,6 +239,11 @@ INTENTS = (
            route="/gaps", slots=(), kind="query",
            examples=("what can't this site answer", "known gaps",
                      "what is missing")),
+    Intent(name="stats",
+           capability="a stats dashboard over the read model — quality mix, item distribution, class and profession coverage, each number linked to the page that proves it",
+           route="/stats", slots=(), kind="query",
+           examples=("stats dashboard", "how many items are there",
+                     "what does the database hold", "site statistics")),
     Intent(name="roadmap",
            capability="what is being built next, and where each item stands",
            route="/roadmap", slots=(), kind="query",
@@ -418,6 +423,14 @@ RULES = (
                   r"(?:answer|tell)\b", 92),
     _rule("gaps", r"\bwhat\s+(?:is|'s)\s+(?:missing|not\s+covered)\b", 90),
     _rule("gaps", r"^gaps?$", 90),
+    # The dashboard is the site's own census: the phrasings name the holding
+    # itself, never an item (`item stats` stays the item page's question).
+    _rule("stats", r"\bstats?\s+dashboard\b", 92),
+    _rule("stats", r"\bsite\s+statistics\b", 92),
+    _rule("stats", r"\bhow\s+many\s+(?:items?|quests?|npcs?|spells?|sets?)\s+"
+                   r"(?:are\s+there|do\s+we\s+have|exist)\b", 90),
+    _rule("stats", r"\bwhat\s+does\s+the\s+(?:database|read\s+model)\s+hold\b", 90),
+    _rule("stats", r"^stats$", 90),
     # The roadmap is the site's own plan, so the object has to be the plan: a
     # bare "what's next" is the leveling question and stays there.
     _rule("roadmap", r"\broadmap\b", 92),

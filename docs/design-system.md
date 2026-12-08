@@ -72,6 +72,7 @@ by name and card in `wow-site/data/receipts.json`'s `pending` block instead.
 | how an answer is made | `/how` | `how-page` | `wow-site` | — |
 | known gaps | `/gaps` | `gaps-page` | `wow-site` | — |
 | roadmap | `/roadmap` | `roadmap-page` | `wow-site` | — |
+| stats dashboard | `/stats` | `stats-dashboard/1` | `wow-site` | — |
 | the loop's own record | `/pulse` | `pulse-page` | `wow-site` | — |
 | upload a dump | `/upload` | `dump-plan` | `wow-site` | — |
 | character | `/character/{slug}` | `character-page` | `wow-sync` | — |

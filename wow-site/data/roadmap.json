@@ -1,10 +1,10 @@
 {
   "board": {
     "board": "notthott",
-    "fingerprint": "2be070071c413dca3e3d61dba914a0d963cbab95d52d2500c6f9d91ec429cf05"
+    "fingerprint": "c66591e96db64056cc88c3b0925a6c0d69826d0b8ad64dbf6699f9fda21d321e"
   },
   "doc_sha256": "392be430528be1ac53c77ef56fb7e91fa4b5f6aa0421e834a174f852bc302bbc",
-  "generated_at": "2026-12-06T18:15:33-05:00",
+  "generated_at": "2026-12-07T19:18:29-05:00",
   "items": [
     {
       "capability": "what changed between two client builds, and when",
@@ -85,9 +85,9 @@
     },
     {
       "capability": "a drop heatmap — where things drop, by zone, drawn on our own map",
-      "card": "t_9672a1db",
-      "route": null,
-      "state": "considering",
+      "card": null,
+      "route": "—",
+      "state": "shipped",
       "theme": "know-where-you-are"
     },
     {
@@ -177,23 +177,22 @@
     {
       "capability": "vendor watch",
       "card": "t_bf7fd299",
-      "note": "waiting on data or a decision",
       "route": null,
-      "state": "next",
+      "state": "shelved",
       "theme": "know-what-it-is-worth"
     },
     {
       "capability": "repair cost on an item (what a vendor charges to repair it)",
       "card": "t_91222e2b",
       "route": null,
-      "state": "considering",
+      "state": "shelved",
       "theme": "know-what-it-is-worth"
     },
     {
       "capability": "price and supply on an item — what it has sold for and how much is listed, over the window actually captured and no further",
       "card": "t_17e3c92d",
       "route": null,
-      "state": "considering",
+      "state": "shelved",
       "theme": "know-what-it-is-worth"
     },
     {
@@ -240,9 +239,9 @@
     },
     {
       "capability": "a stats dashboard over the read model — quality mix, item distribution, class and profession coverage, each number linked to the page that proves it",
-      "card": "t_a323f301",
-      "route": null,
-      "state": "considering",
+      "card": null,
+      "route": "/stats",
+      "state": "shipped",
       "theme": "know-what-is-true"
     },
     {
@@ -254,5 +253,5 @@
     }
   ],
   "schema": "notthott-roadmap/1",
-  "source_sha": "43e5735a72ada14b24443949db13b67389cd3b79"
+  "source_sha": "177aee53d439f17bcfc323013cac7523bb2c3cbf"
 }

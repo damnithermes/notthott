@@ -1,0 +1,3 @@
+### Added
+
+- **Drop heatmap, CLI-first, with the denominator printed.** `wow-site/drop_heatmap.py 11815` prints where an item drops by zone — the best loot-table chance in the zone beside the count of distinct NPC templates that carry it, and the pinned dump's spawn count for those templates when the dump is held (recorded as not recorded, never zero, when it is not). Chances are labelled loot-table probabilities, not observed kill rates: no kill denominator exists. The capability row in `wow-site/CAPABILITIES.md` flips from `not-yet` to shipped CLI-first (`drop-heatmap/1`), with receipts and the roadmap snapshot rebuilt to match.

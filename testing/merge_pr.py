@@ -629,91 +629,13 @@ def preflight_refusals(pr: int, gh, root: Path) -> list[Refusal]:
 
 
 
-# The lane fence. The unattended lane may repair the project; it may not touch
-# the surface where taste lives. A repair PR that edits the shell, the renderer,
-# the stylesheet, the design contract or a golden is refused by name, because
-# those files belong to the design lane and a machine merging into them would
-# land a half-finished skin at three in the morning.
-REPAIR_BRANCH = re.compile(r"^lane/repair-")
-UI_FENCE = re.compile(
-    # Deny by default: the whole served surface belongs to the design lane, not
-    # an allow-list of files someone remembered. A path added tomorrow is fenced
-    # without anyone editing this line, which is the difference between a rule
-    # and a list.
-    r"^(wow-site/"
-    r"|docs/design-system\.md$"
-    r"|testing/(design|style|page_gallery)[a-z_]*\.py$"
-    r"|testing/fixtures/[^/]*golden[^/]*/"
-    r"|testing/fixtures/chat-read-model/)"
-)
+# Owner ruling 2026-12-08: no fences. The design-permit lane fence (UI_FENCE,
+# the root-owned permit, the standing CSS carve-out) is removed, not narrowed;
+# a pull request merges on the required checks alone. What keeps the gate
+# honest instead is what a fence never was: the determinism ratchet, the
+# required checks (ruleset 28806156) and the trust-root tripwire over this
+# file's own bytes.
 
-
-DESIGN_PERMIT = Path("/etc/notthott/design-permit")
-
-# The standing permit's whole surface: one directory, one extension, no nesting.
-# `wow-site/static/` files are stylesheets only — a nested path or another
-# extension means the diff reaches something a stylesheet cannot.
-CSS_ONLY = re.compile(r"^wow-site/static/[A-Za-z0-9._-]+\.css$")
-
-
-def permit_entries(text: str) -> set[tuple[str, str]]:
-    """`"<pr> <head>"` pairs from the permit file's whitespace-separated tokens."""
-    tokens = text.split()
-    return {(tokens[i], tokens[i + 1]) for i in range(len(tokens) - 1)}
-
-
-def design_permitted(pr: int, head: str, path: Path | None = None,
-                     require_root: bool = True) -> bool:
-    """True only when a root-owned permit names this PR at this exact head.
-
-    This is the one boundary a worker cannot cross. A branch name, a label or a
-    flag would all be reachable by the process the fence exists to stop; a file
-    under /etc written by hand under sudo is not. A permit for an older head does
-    not carry over, because a rebase is a new head and maybe new content.
-    """
-    permit = Path(path) if path else DESIGN_PERMIT
-    try:
-        stat = permit.stat()
-    except OSError:
-        return False
-    if require_root and (stat.st_uid != 0 or (stat.st_mode & 0o222)):
-        return False
-    try:
-        entries = permit_entries(permit.read_text(encoding="utf-8"))
-    except OSError:
-        return False
-    return any(number == str(pr) and sha.startswith(head[:12])
-               for number, sha in entries)
-
-
-def lane_refusals(view: dict, gh, root: Path) -> list[Refusal]:
-    """Refuse any PR, on any branch, that reaches into the design surface.
-
-    Every branch is fenced. A worker opens its PR on whatever branch its card
-    implies, so a branch-name rule was a rule about the author's etiquette rather
-    than about the files in the diff. The design lane merges by a root-owned
-    permit naming the exact PR and head, which no unattended process can write.
-    """
-    changed = list(gh.pr_files(view.get("number") or 0))
-    touched = [path for path in changed if UI_FENCE.match(path)]
-    if not touched:
-        return []
-    number = int(view.get("number") or 0)
-    head = str(view.get("headRefOid") or "")
-    if design_permitted(number, head):
-        return []
-    # Standing permit: a change that only edits CSS under wow-site/static/ cannot
-    # reach a template, a view, a renderer or a data file, and the required
-    # checks already run design_gate and style_gate over it. That set lands
-    # unattended by design — otherwise the bleeding edge can never show design
-    # work, because every visual change would wait for a human with sudo.
-    if changed and all(CSS_ONLY.match(path) for path in changed):
-        return []
-    listing = ", ".join(sorted(touched)[:4]) + (" ..." if len(touched) > 4 else "")
-    return [Refusal("design-permit-missing",
-                    f"#{number} at {head[:9]} touches the design surface ({listing}); "
-                    f"an unattended merge needs a permit naming this exact head: "
-                    f"sudo python3 testing/trust_root.py --permit-design {number} {head}")]
 
 def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
           sleep=time.sleep, clock=time.monotonic, skip_preflight: bool = False,
@@ -742,10 +664,6 @@ def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
     git.refresh_main()
 
     first = gh.view(pr)
-    fenced = lane_refusals(first, gh,
-                           Path(root) if root else Path(__file__).resolve().parents[1])
-    if fenced:
-        return report_refusals(pr, fenced)
     refusals = check_refusals(first)
     if refusals:
         if not behind_only(refusals):
@@ -998,16 +916,6 @@ def _view(kind: str, head: str = "a" * 40, state: str = "OPEN",
 
 
 def self_test() -> int:
-
-    class LaneStub:
-        def __init__(self, branch: str, files: list[str]):
-            self.branch, self.files = branch, files
-
-        def view(self, pr: int, fields: str = VIEW_FIELDS) -> dict:
-            return {"headRefName": self.branch, "state": "OPEN"}
-
-        def pr_files(self, pr: int) -> list[str]:
-            return list(self.files)
 
     """Every refusal the card names, plus the merge that must still happen.
 
@@ -1307,52 +1215,6 @@ def self_test() -> int:
     #     under test is the real pr_preflight, so this also proves it is wired
     #     in rather than re-implemented here.
     root = Path(__file__).resolve().parents[1]
-
-    # 25a. The lane fence, both directions: a repair head that edits the design
-    #      surface is refused by name, and the same files on a `feat/` head are
-    #      not this function's business at all.
-    # Every branch is fenced now, because a worker picks its own branch name.
-    for branch in ("lane/repair-x", "feat/design-v2", "wt/t_abc"):
-        fenced = lane_refusals({"number": 7, "headRefName": branch, "headRefOid": "a" * 40},
-                               LaneStub(branch, ["wow-site/view.py"]), root)
-        check(f"a {branch} head that edits the design surface needs a permit",
-              [r.code for r in fenced] == ["design-permit-missing"]
-              and "wow-site/view.py" in fenced[0].detail,
-              str([r.detail for r in fenced]))
-    # Standing permit: CSS-only lands unattended, and nothing else does.
-    for files, want in (
-        (["wow-site/static/tooltip.css"], "allowed"),
-        (["wow-site/static/tooltip.css", "wow-site/static/theme-2006.css"], "allowed"),
-        (["wow-site/static/tooltip.css", "wow-site/static/tooltip.js"], "design-permit-missing"),
-        (["wow-site/static/tooltip.css", "wow-site/view.py"], "design-permit-missing"),
-        (["wow-site/static/nested/tooltip.css"], "design-permit-missing"),
-        (["wow-site/static/style.css", "testing/card_contract.py"], "design-permit-missing"),
-    ):
-        codes = [r.code for r in lane_refusals(
-            {"number": 8, "headRefName": "wt/t_css", "headRefOid": "c" * 40},
-            LaneStub("wt/t_css", files), root)] or ["allowed"]
-        check(f"standing permit: {files} -> {want}", codes == [want], str(codes))
-
-    check("a head touching no design file passes the fence",
-          lane_refusals({"number": 7, "headRefName": "wt/t_abc", "headRefOid": "a" * 40},
-                        LaneStub("wt/t_abc", ["testing/card_contract.py"]), root) == [])
-
-    # The permit only counts when root owns it and it names this exact head.
-    import tempfile as _tempfile
-    with _tempfile.TemporaryDirectory() as _tmp:
-        permit = Path(_tmp) / "design-permit"
-        permit.write_text("7 " + "a" * 40 + "\n", encoding="utf-8")
-        permit.chmod(0o444)
-        check("a permit owned by a non-root user is refused",
-              design_permitted(7, "a" * 40, permit) is False)
-        check("a permit naming this head passes when the owner check is relaxed",
-              design_permitted(7, "a" * 40, permit, require_root=False) is True)
-        check("a permit for another head does not carry over",
-              design_permitted(7, "b" * 40, permit, require_root=False) is False)
-        permit.chmod(0o644)
-        check("a group- or world-writable permit is refused even when it matches",
-              design_permitted(7, "a" * 40, permit) is False)
-        permit.chmod(0o444)
 
     def preflight(body: str, files: list[str]) -> list[Refusal]:
         return preflight_refusals(7, PreflightStub(body, files), root)

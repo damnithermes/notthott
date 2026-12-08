@@ -258,7 +258,7 @@ ITEMS = [
     {
         # Set 1's sixth piece. It exists in `items` with no name — the live row
         # is a shoulder with every other column NULL — so the set page prints
-        # `item 277117 (unnamed in this database)` instead of dropping it.
+        # `item 277117 — name not recorded in this build` instead of dropping it.
         "id": 277117, "name": None, "hidden": 0, "junk": 0, "quality": None,
         "slot": "Shoulder",
     },

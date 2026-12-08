@@ -74,9 +74,11 @@ a reviewer's suspicion.
 
 ## The checks, exactly
 
-For each changed path under `testing/*.py` or `wow-*/router/scripts/**.py` that
-is not a gate, test, fixture or process tool (the exclusion is a written list,
-`CAPABILITY_EXCLUDE`, not a mood):
+For each changed path under `testing/*.py` or `wow-*/router/scripts/**.py`, or
+registered in `WOW_SITE_CAPABILITIES` beside `CAPABILITY_PATH` in
+`testing/process_watchdog.py` (`wow-site/drop_heatmap.py`), that is not a
+gate, test, fixture or process tool (the exclusion is a written list,
+`CAPABILITY_EXCLUDE`, not a mood, and it wins over the registry too):
 
 1. A `Skill-use: deterministic-answers` block whose `Script:` is that path. No
    block → `missing-deterministic-proof`.
@@ -93,6 +95,17 @@ is not a gate, test, fixture or process tool (the exclusion is a written list,
 5. The script's source declares `BINDINGS` and the Bindings command calls
    `--check-bindings`.
 6. The Header command prints a JSON header with an origin and an age.
+
+A `wow-site/*.py` qualifies only through the frozen `WOW_SITE_CAPABILITIES`
+registry, never merely for existing or declaring `BINDINGS`: the census in
+`testing/site_gates.py` (`wow-site-capability-census`, which runs on wow-site
+PRs) AST-scans `wow-site/*.py` for a top-level `BINDINGS` and requires that
+set to equal the registry, naming both drifts — an unregistered-BINDINGS
+file, and a registered-but-gone/BINDINGS-less path. A registered script
+stripped of its `BINDINGS` is therefore still demanded its proof, and then
+refused `deterministic-no-bindings`; an unregistered `wow-site/view.py`,
+`search.py`, `server.py` or `comments.py` records `not-applicable` with no
+capability path.
 
 For the adversarial skill, at least one block per card that touches a capability
 script or states a `Plan:` line. Its four fields are required and non-placeholder;
@@ -166,7 +179,12 @@ source, an attack without observed output, an attack with no forced change, an
 `agy` FALSE, an `agy` UNDECIDED, four unreachable-adjudicator classes, a
 refuted and a missing `not-applicable`, a plan without an attack, a session that
 loaded and never applied, a session that changed nothing, a dirty PR checkout, a
-PR head mismatch, an empty PR body and a merge-ref checkout, and the header age bound to the artifact's mtime. 35 checks, each one a planted defect.
+PR head mismatch, an empty PR body and a merge-ref checkout, the header age
+bound to the artifact's mtime, a registered wow-site script demanded its
+proof, unregistered wow-site modules recording `not-applicable`, the wow-site
+census naming both registry drifts, a BINDINGS-stripped registered script
+still classified and refused `deterministic-no-bindings`, and a session
+naming the registered script without a proof command adjudicated. 57 checks, each one a planted defect.
 
 `--replay testing/fixtures/process-watchdog/replay.json` replays hand-written
 cases (the fixture names its source); `agy_verdict.py --replay

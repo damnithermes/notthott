@@ -32,10 +32,12 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, NamedTuple
 
-# The four states a roadmap item may name. Part of the document's shape, not a
+# The five states a roadmap item may name. Part of the document's shape, not a
 # display choice: `testing/roadmap_snapshot.py` writes one of these and no page
-# invents a fifth.
-ROADMAP_STATES = ("shipped", "building", "next", "considering")
+# invents a sixth. `shelved` is the explicit non-shipped state for a capability
+# whose board card is `archived`: named, never a guessed mapping onto the four
+# live states.
+ROADMAP_STATES = ("shipped", "building", "next", "considering", "shelved")
 
 
 class DocumentShapeError(Exception):
@@ -381,7 +383,7 @@ TALENTS = Record((
 
 # `wow-site/data/roadmap.json`: the committed projection `/roadmap` draws. The
 # page reads `state`, `theme` and `capability` for every item it places, and a
-# state outside the four reads as a fifth state nothing defines.
+# state outside the five reads as a sixth state nothing defines.
 ROADMAP_ITEM = Record((
     Field("capability", "text"),
     Field("state", "text", choices=ROADMAP_STATES),
