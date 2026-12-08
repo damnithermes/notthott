@@ -94,6 +94,13 @@ FIELD_OF = {
     "armor": ("item.armor",),
     "other_stats": ("item.stats",),
     "effects": ("item.effects", "spell.effects"),
+    # Bare spell/item references in item prose (`Use: spell 370451`):
+    # the producer joins the referenced KB row's recorded text into
+    # these keys, and the view substitutes it (or the explicit
+    # not-recorded phrase) into the effects text — the same item.effects
+    # field, cleaned, not a second answer.
+    "spell_ref_texts": ("item.effects",),
+    "item_ref_texts": ("item.effects",),
     "sell_price_copper": ("item.sell_price",),
     "sell_price": ("item.sell_price",),
     "buy_price_copper": ("item.buy_price",),
@@ -147,6 +154,26 @@ FIELD_OF = {
     "provided_items": ("quest.provided_items",),
     "loot": ("source.drop",),
     "vendor": ("source.vendor",),
+    # The vendor head's price check (t_131008be): how many of the list's KB
+    # buy prices the pinned client dump confirms, and from which client
+    # build. The counts are the `source.vendor` prices' own verification,
+    # so they share that field's tier rather than growing a second row.
+    "vendor_verification": ("source.vendor",),
+    "checked": ("source.vendor",),
+    "matched": ("source.vendor",),
+    "client_build": ("source.vendor",),
+    # The NPC page's map state (t_131008be): whether this host built a
+    # spawn chart for the creature, from the pin cache the pinned dump's
+    # spawn rows feed. `map` is the state document; the rest are its keys.
+    "map": ("npc.spawn",),
+    # The vendor repair answer (t_131008be round 3): the pinned dump's
+    # creature_template.npcflag bitmask (UNIT_NPC_FLAG_REPAIR 0x1000),
+    # recorded as dump evidence in the view; the KB creature rows carry
+    # no npcflag column, so no KB key feeds it.
+    "npcflag": ("npc.repair",),
+    "available": ("npc.spawn",),
+    "cache": ("npc.spawn",),
+    "pins": ("npc.spawn",),
     "role": ("npc.quests",),
     "title": ("npc.title",),
     "friendly_to": ("npc.friendly_to",),
@@ -175,6 +202,10 @@ FIELD_OF = {
     "required_skill_name": ("set.profession",),
     "required_skill_rank": ("set.profession",),
     "bonuses": ("set.bonuses",),
+    # The duplicate set row's canonical twin (t_131008be): found by matching
+    # the set name to the row whose pieces are named, so it shares the
+    # pieces field's tier.
+    "canonical_set": ("set.pieces",),
     "threshold": ("set.bonuses",),
     "spell_name": ("set.bonuses",),
     "spell_row": ("set.bonuses",),

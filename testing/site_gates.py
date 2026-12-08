@@ -933,6 +933,14 @@ def _comments_section(text, case):
     start = text.find('<section class="comments"')
     if start < 0:
         _fail(case, "a comments block on the page", "none")
+    # t_131008be (D7 upgrade): the plain-text non-data marker is its own
+    # notice block immediately before the section, so a tag-stripping
+    # reader meets the words before a single comment body. The attribute
+    # alone does not survive stripping; the marker is text.
+    marker = text.find("NON-DATA: fictional simulation")
+    if marker < 0 or marker > start:
+        _fail(case, "a plain-text non-data marker before the comments",
+              text[max(0, start - 300):start] if start >= 0 else "no section")
     end = text.find("</section>", start)
     return text[start:end]
 
@@ -5647,14 +5655,15 @@ def case_set_page(ctx):
                    "Set bonuses (4)", "Savage Gladiator Helm",
                    'data-item-id="11729" class="q-rare item-link"',
                    'data-item-id="11726" class="q-epic item-link"',
-                   "item 277117 (unnamed in this database)",
+                   "item 277117 — name not recorded in this build",
                    "Resist Fear 08", "1301126"):
         if needle not in text:
             _fail("set-page", f"{needle!r} on the set page", text[:1600])
     # A piece the KB cannot name is printed, never dropped and never linked:
-    # a link promises a page the item route would 404.
+    # a link promises a page the item route would 404. The name field is an
+    # explicit unknown, never the word for an unnamed row.
     if "item 277117" not in text or 'href="/item/277117"' in text:
-        _fail("set-page", "the unnamed piece printed by id, unlinked",
+        _fail("set-page", "the piece with no recorded name printed by id, unlinked",
               text[text.find("Pieces ("):text.find("Set bonuses (")][:600])
     # The bonus rows are the recorded thresholds, in threshold order, and
     # nothing is derived: set 1 has 2, 3, 4 and 5, so a 6-piece row is invented.
@@ -5769,9 +5778,12 @@ def case_spell_page(ctx):
         if needle not in text:
             _fail("spell-page", f"{needle!r} on the spell page", text[:2000])
     # The effect rows are in effect-index order even though the fixture stores
-    # 1 before 0, and the base points are the row's own `0`, not a damage figure.
-    first = text.find("<td>0</td><td>6</td><td>0</td>")
-    second = text.find("<td>1</td><td>6</td><td>0</td>")
+    # 1 before 0, and a base-points cell the table marks 0 names the absence
+    # rather than printing a bare code row (D4).
+    first = text.find("<td>0</td><td>code 6 not recorded in this build</td>"
+                      "<td>not recorded in this build</td>")
+    second = text.find("<td>1</td><td>code 6 not recorded in this build</td>"
+                       "<td>not recorded in this build</td>")
     if first == -1 or second == -1 or first > second:
         _fail("spell-page", "the effects in effect-index order", str((first, second)))
     # An effect that names an item the KB holds is the item page's own link.
@@ -5929,6 +5941,556 @@ def case_client_markup(ctx):
             _fail("client-markup-in-prose", f"no template markup on {label}",
                   f"{match.group(0)!r} in …{text[start:match.end() + 60]!r}",
                   _artifact(body))
+
+
+def case_wowhead_upgrade(ctx):
+    """t_131008be upgrade: every D1-D9 mechanism, on recorded cases.
+
+    The first fix for this card shipped explicit unknowns; the re-torture
+    found the classes behind them still shipping (a literal `X%` in a new
+    spelling, a duplicate set with no link to its twin, a bare effect
+    code, a damage line whose caveat lived in one client mode only, a
+    vendor list with no stamp at its head). Each mechanism is proved here
+    on the recorded live rows that exposed it (items 117/159/724/14557/
+    11815/19019/273112, sets 209/2146, spell 21838, Ras Frostwhisper's and
+    Marda Weller's shapes), on the fixture item 117's real page, and by a
+    scan over every fixture item's effect text — never on a number this
+    gate invents.
+    """
+    # D1: recorded KB effect texts, class by class. No placeholder shape
+    # survives, and the article before a substitute agrees with it.
+    recorded = (
+        ("Use: Restores X mana over 18 sec. Must remain seated while drinking.",
+         "Restores an unknown amount of mana", ("X mana", "a unknown")),
+        ("Use: $@spelldesc434 If you spend at least 10 sec eating, you will "
+         "become well fed and gain 3 Strength for 15 min. $@spelldesc1243969",
+         "spell description not recorded in this build", ("$@", "spelldesc")),
+        ("Equip: When struck in combat has a X% chance of increasing all "
+         "party member's armor by 725 for 30 sec.",
+         "an unknown chance", ("X%", "a unknown")),
+        ("Equip: X% chance on Melee hit to gain 1 extra attack.",
+         "unknown chance", ("X%",)),
+        ("Learn: Absorbs X Frost damage. Lasts 30 sec.",
+         "an unknown amount of Frost damage", ("X Frost",)),
+        ("Learn: The caster is surrounded by X balls of lightning.",
+         "an unknown number of balls", ("X balls",)),
+        ("Learn: until X charges are used.",
+         "an unknown number of charges", ("X charges",)),
+        ("Use: Inflicts $?$pl>=25[50][X to X] Frost damage in a 5 yard radius.",
+         "value not recorded in this build", ("$",)),
+        # Round 3 (Dwight deleg_87b9738e): the colon/semicolon token
+        # shapes the second-pass scanner half-consumed, the divisor
+        # form, the pipe-suffixed spelldesc, and bare numeric refs.
+        ("Use: Learning | Learn: Conjures 2 of bread, providing the mage "
+         "and $ghis:her; allies with something to eat.",
+         "(value not recorded in this build) allies",
+         (":her;", "$ghis", "$")),
+        ("Use: A crystal shield surrounds the friendly target, doing 12 "
+         "damage to anyone who hits $ghim:her;. Lasts 10 min.",
+         "(value not recorded in this build). Lasts",
+         (":her;.", "$ghim")),
+        ("Use: Increases Rage by $/10;s1 and increases Strength by 60 "
+         "for 20 sec.",
+         "(value not recorded in this build) and",
+         ("$/", ";s1", "$")),
+        ("Use: $@spelldesc1308117|cnIQ1: - 20 Peacebloom - 20 Silverleaf|r",
+         "(spell description not recorded in this build) - 20 Peacebloom",
+         ("|cn", "|r", "spelldesc", "$@")),
+        ("Use: Grants a chance to summon a spore. $@spellicon370337"
+         "$@spellname370337 $@spellaura370337 | Use: spell 370451",
+         "(spell not recorded in this build)",
+         ("$@", "spellicon", "spellname", "spellaura", "spell 370451")),
+        ("Learn: Absorbs X Frost damage\x02. Lasts 30 sec.",
+         "an unknown amount of Frost damage. Lasts",
+         ("damage .", "X Frost")),
+        ("Use: Stacks up to $2818u times on a single target.",
+         "(value not recorded in this build) times",
+         ("$2818u", "$")),
+        ("Equip: Can only occur once every $proccooldown sec.",
+         "(value not recorded in this build) sec.",
+         ("$proccooldown", "$")),
+    )
+    for effects, needle, absent in recorded:
+        cleaned = ctx.view._item_effects_text({"effects": effects})
+        if needle not in cleaned or any(bad in cleaned for bad in absent):
+            _fail("wowhead-upgrade", f"D1 {needle!r} and no placeholder",
+                  f"{effects!r} -> {cleaned!r}")
+    # A bare spell reference joins its recorded text when the producer
+    # supplied it; unjoined it never ships verbatim (above).
+    joined_ref = ctx.view._item_effects_text({
+        "effects": "Use: spell 434",
+        "spell_ref_texts": {"434": "Restores health over 18 sec."}})
+    if joined_ref != "Use: Restores health over 18 sec.":
+        _fail("wowhead-upgrade", "D1 a joined bare spell ref draws its text",
+              joined_ref)
+    # Round 4: a clean $@spelldesc target joins its recorded description
+    # (15 token-free targets in this build); a template-bearing or
+    # missing one keeps the explicit substitution. The producer join is
+    # `search.ref_texts` over `db2_spells` — description only, no name
+    # fallback — and the view re-checks token-freedom before drawing.
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("CREATE TABLE db2_spells (spell_id TEXT, name TEXT, "
+                     "description TEXT)")
+        conn.executemany("INSERT INTO db2_spells VALUES (?, ?, ?)", (
+            ("1308117", "Stock Crate",
+             "Fill the crate with any bundle from the following list:"),
+            ("434", "Food",
+             "Restores $o1 health over $d. Must remain seated while eating."),
+            ("999", "Nameless Template", "")))
+        joined_desc_refs, _item_refs = ctx.search.ref_texts(conn, {
+            "effects": "Use: $@spelldesc1308117 $@spelldesc434 "
+                       "$@spelldesc999 $@spelldesc424242",
+            "description": ""})
+    finally:
+        conn.close()
+    if joined_desc_refs != {
+            "1308117": "Fill the crate with any bundle from the "
+                       "following list:"}:
+        _fail("wowhead-upgrade",
+              "D1 only the clean spelldesc target joins via ref_texts",
+              str(joined_desc_refs))
+    clean_join = ctx.view._item_effects_text({
+        "effects": "Use: $@spelldesc1308117|cnIQ1: - 20 Peacebloom "
+                   "- 20 Silverleaf|r",
+        "spell_ref_texts": joined_desc_refs})
+    if clean_join != ("Use: Fill the crate with any bundle from the "
+                      "following list: - 20 Peacebloom - 20 Silverleaf"):
+        _fail("wowhead-upgrade", "D1 a clean spelldesc target draws its "
+              "description", clean_join)
+    dirty_join = ctx.view._item_effects_text({
+        "effects": "Use: $@spelldesc434 If you spend at least 10 sec eating.",
+        "spell_ref_texts": {
+            "434": "Restores $o1 health over $d. Must remain seated "
+                   "while eating."}})
+    if ("(spell description not recorded in this build)" not in dirty_join
+            or "$" in dirty_join):
+        _fail("wowhead-upgrade", "D1 a template-bearing spelldesc target "
+              "keeps the substitution", dirty_join)
+    # The colour reset is consumed unconditionally: `|rFoo` (reset
+    # glued to the word it resets to) must not survive behind a
+    # lookahead that requires a non-letter next.
+    for effects, needle in (
+            ("Use: Holds steady |rFoo applies after the reset.",
+             "Holds steady Foo applies"),
+            ("Use: |cFFffffffRequires the thing |rFoo follows.",
+             "Requires the thing Foo follows.")):
+        cleaned = ctx.view._item_effects_text({"effects": effects})
+        if needle not in cleaned or "|r" in cleaned or "|" in cleaned:
+            _fail("wowhead-upgrade", "D1 |rFoo leaves no reset behind",
+                  f"{effects!r} -> {cleaned!r}")
+    # D1 scan: every effect text the fixture holds, through the same
+    # cleaning the card draws. A placeholder class added tomorrow fails
+    # here by shape, not by a page somebody remembered to check. The
+    # round-3 shapes ride the same scan: colon/semicolon pronoun
+    # orphans, pipe colour markup, bare numeric refs, and a space
+    # stranded before punctuation.
+    connection = ctx.search.connect(ctx.read_db)
+    try:
+        fixture_effects = [dict(row) for row in connection.execute(
+            "SELECT id, effects FROM items "
+            "WHERE effects IS NOT NULL AND effects <> ''")]
+        fixture_columns = {row[1] for row in connection.execute(
+            "PRAGMA table_info(items)")}
+        if "description" in fixture_columns:
+            fixture_effects += [dict(row) for row in connection.execute(
+                "SELECT id, description AS effects FROM items "
+                "WHERE description IS NOT NULL AND description <> ''")]
+    finally:
+        connection.close()
+    unresolved = re.compile(
+        r"\$|:her;|:him;|:his;|:hers;|;s\d+|\|cn|\|c[0-9A-Fa-f]{8}|\|r"
+        r"|\bX%|\bX\b|\$@|\$\d*[A-Za-z]|\$[A-Za-z?{/]"
+        r"|\bspells?\s+\d+\b|\bitems?\s+\d+\b|\s[.,;:!?]")
+    for row in fixture_effects:
+        cleaned = ctx.view._item_effects_text(
+            {"effects": row["effects"]})
+        match = unresolved.search(cleaned)
+        if match:
+            _fail("wowhead-upgrade",
+                  f"D1 no unresolved token on fixture item {row['id']}",
+                  f"{match.group(0)!r} in {cleaned!r}")
+    # D1 on the fixture's real page (item 117 is the Restores-X class).
+    status, _, body, _ = ctx.server.respond("/item/117", {}, ctx.read_db,
+                                            ctx.read_db)
+    text = body.decode("utf-8")
+    if status != 200 or "Restores an unknown amount of health" not in text:
+        _fail("wowhead-upgrade", "D1 item 117 renders the amount unknown",
+              text[:800])
+    if "Restores X" in text or "a unknown" in text:
+        _fail("wowhead-upgrade", "D1 no placeholder on item 117", text[:800])
+    _comments_section(text, "wowhead-upgrade")
+    # D1: KB effects are labelled where they are read, in EVERY client
+    # mode (round 3): the client export carries no effect-text column,
+    # so resolved, unknown, unavailable and no-check pages alike show
+    # the label, each naming why the client does not confirm the prose.
+    hand = {"id": 11815, "name": "Hand of Justice", "quality": 3,
+            "effects": "Equip: X% chance on Melee hit to gain 1 extra attack."}
+    for client, needle in (
+            ({"status": "resolved", "build": "1.60.1.71139",
+              "item": {"name": "Hand of Justice"},
+              "icon": {}}, "no effect-text column"),
+            ({"status": "unknown", "build": "1.60.1.71139", "icon": {}},
+             "has no row for this id"),
+            ({"status": "unavailable", "build": "", "icon": None},
+             "unavailable here"),
+            (None, "no client check was run")):
+        blocks = ctx.view.item_page({
+            "item": dict(hand), "sources": [], "client": client,
+            "counts": {}, "built_at": "2026-12-02T04:53:37Z",
+            "build": "1.60.1.71139"})
+        notices = " ".join(block.get("text") or "" for block in blocks
+                           if block.get("kind") == "notice")
+        if ("Effects unverified against the client" not in notices
+                or needle not in notices):
+            _fail("wowhead-upgrade",
+                  f"D1 KB-only label in client mode "
+                  f"{(client or {}).get('status')!r}",
+                  notices[:400])
+    # D2: the producer joins a learn-item to its recipes row by the taught
+    # spell's own description, reagents included (recorded live rows).
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.executescript(
+            "CREATE TABLE recipes (spell_id INTEGER, name TEXT, "
+            "profession TEXT, skill_tier INTEGER, required_skill INTEGER, "
+            "output_item_id INTEGER, output_item_name TEXT, "
+            "output_count INTEGER, build TEXT, generated_at TEXT);"
+            "CREATE TABLE recipe_reagents (spell_id INTEGER, slot INTEGER, "
+            "item_id INTEGER, item_name TEXT, count INTEGER);"
+            "CREATE TABLE db2_spells (spell_id TEXT, name TEXT, "
+            "description TEXT);")
+        conn.execute("INSERT INTO recipes VALUES (1263078, "
+                     "'Alchemy Laboratory', 'Alchemy', 300, NULL, 279990, "
+                     "'Alchemy Laboratory', 1, '1.60.1.71139', "
+                     "'2026-12-01T17:00:21+00:00')")
+        conn.execute("INSERT INTO db2_spells VALUES ('1263078', "
+                     "'Alchemy Laboratory', 'Craft an Alchemy Laboratory.')")
+        for slot, (item_id, reagent, count) in enumerate((
+                (273125, "Lich's Index Finger", 1),
+                (8925, "Crystal Vial", 1), (13463, "Dreamfoil", 2))):
+            conn.execute("INSERT INTO recipe_reagents VALUES "
+                         f"(1263078, {slot}, {item_id}, ?, {count})",
+                         (reagent,))
+        joined = ctx.search.learned_recipe(conn, {
+            "id": 273112, "name": "Blueprint: Alchemy Laboratory",
+            "effects": "Use: Learning | Learn: Craft an Alchemy Laboratory."})
+    finally:
+        conn.close()
+    if (not joined or joined.get("spell_id") != 1263078
+            or joined.get("profession") != "Alchemy"
+            or joined.get("skill_tier") != 300
+            or [(row["item_id"], row["count"])
+                for row in joined.get("reagents") or []]
+            != [(273125, 1), (8925, 1), (13463, 2)]):
+        _fail("wowhead-upgrade", "D2 item 273112 joins recipe spell 1263078",
+              str(joined))
+    # D2 on the page: requirement and reagents are the joined row's facts,
+    # and the drop unknown names the sources searched.
+    blocks = ctx.view.item_page({
+        "item": {"id": 273112, "name": "Blueprint: Alchemy Laboratory",
+                 "quality": 2, "item_class": "Recipe",
+                 "effects": "Use: Learning | Learn: Craft an Alchemy Laboratory."},
+        "sources": [], "counts": {},
+        "built_at": "2026-12-02T04:53:37Z", "build": "1.60.1.71139",
+        "learned_recipe": joined})
+    notices = " ".join(block.get("text") or "" for block in blocks
+                       if block.get("kind") == "notice")
+    for needle in ("Requirement: Alchemy (300)", "Lich's Index Finger",
+                   "Crystal Vial", "Dreamfoil x2",
+                   "creature_loot_template", "reference_loot_template",
+                   "Item 273112", "3357f624"):
+        if needle not in notices:
+            _fail("wowhead-upgrade", f"D2 {needle!r} on the blueprint page",
+                  notices[:600])
+    # Round 4: every one of the twelve loot tables is named on the page
+    # with its row count (re-derived from the sha-pinned dump; total
+    # 270,853), and the measured absence is Item=273112 in zero rows
+    # across all twelve — no wildcard. Drop points at the Acquisition
+    # paragraph carrying the counts, so both fields share one scope.
+    for needle in ("creature_loot_template (230,893 rows)",
+                   "reference_loot_template (9,976 rows)",
+                   "disenchant_loot_template (180 rows)",
+                   "fishing_loot_template (2,491 rows)",
+                   "gameobject_loot_template (13,944 rows)",
+                   "item_loot_template (2,662 rows)",
+                   "mail_loot_template (124 rows)",
+                   "milling_loot_template (51 rows)",
+                   "pickpocketing_loot_template (6,901 rows)",
+                   "prospecting_loot_template (48 rows)",
+                   "skinning_loot_template (3,140 rows)",
+                   "spell_loot_template (443 rows)",
+                   "270,853 rows", "Item=273112 in zero rows",
+                   "all twelve *_loot_template tables"):
+        if needle not in notices:
+            _fail("wowhead-upgrade",
+                  f"D2 twelve-table count {needle!r} on the blueprint page",
+                  notices[:1200])
+    # A zero-source item with no measured dump absence names the same
+    # twelve tables and counts, claims no per-item dump search, and
+    # never borrows the 273112 zero.
+    generic_blocks = ctx.view.item_page({
+        "item": {"id": 999999, "name": "Nowhere Widget", "quality": 1,
+                 "effects": "Use: Does a thing."},
+        "sources": [], "counts": {},
+        "built_at": "2026-12-02T04:53:37Z", "build": "1.60.1.71139"})
+    generic_notices = " ".join(block.get("text") or ""
+                               for block in generic_blocks
+                               if block.get("kind") == "notice")
+    for needle in ("spell_loot_template (443 rows)",
+                   "disenchant_loot_template (180 rows)",
+                   "no per-item search of them is claimed"):
+        if needle not in generic_notices:
+            _fail("wowhead-upgrade",
+                  f"D2 twelve-table counts on a generic zero-source "
+                  f"page ({needle!r})", generic_notices[:1200])
+    if "Item=273112 in zero rows" in generic_notices:
+        _fail("wowhead-upgrade", "D2 generic page borrows the 273112 zero",
+              generic_notices[:1200])
+    if "pinned client dump carries no loot table" in notices:
+        _fail("wowhead-upgrade", "D2 no stale client-dump loot claim",
+              notices[:600])
+    if "Requirement: unknown" in notices or "Reagents: unknown" in notices:
+        _fail("wowhead-upgrade", "D2 no unknown where the join answered",
+              notices[:600])
+    # D3: the canonical twin is found by matching set name to the row whose
+    # pieces are named — offered from the duplicate, never from the twin.
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.executescript(
+            "CREATE TABLE db2_item_sets (set_id TEXT, name TEXT, "
+            "item_ids_json TEXT);"
+            "CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT);")
+        conn.executemany("INSERT INTO items VALUES (?, ?)",
+                         [(1, "Named One"), (2, "Named Two"),
+                          (3, None), (4, None)])
+        conn.executemany("INSERT INTO db2_item_sets VALUES (?, ?, ?)", (
+            ("209", "Battlegear of Might", "[1, 2]"),
+            ("2146", "Battlegear of Might", "[3, 4]")))
+        twin = ctx.search.canonical_set(conn, "Battlegear of Might", "2146")
+        own = ctx.search.canonical_set(conn, "Battlegear of Might", "209")
+        no_twin = ctx.search.canonical_set(conn, "No Such Set", "2146")
+    finally:
+        conn.close()
+    if (not twin or twin.get("set_id") != "209" or own is not None
+            or no_twin is not None):
+        _fail("wowhead-upgrade", "D3 /set/2146's canonical twin is /set/209",
+              f"twin={twin} own={own} none={no_twin}")
+    blocks = ctx.view.set_page({
+        "set": {"set_id": "2146", "name": "Battlegear of Might",
+                "required_skill": "0", "required_skill_rank": "0"},
+        "pieces": [{"id": 288887, "name": None, "row": True,
+                    "item_level": 66, "slot": "Head"}],
+        "pieces_status": "ok", "bonuses": [],
+        "canonical_set": twin, "counts": {}, "built_at": ""})
+    linked = [block for block in blocks
+              if block.get("href") == "/set/209"]
+    if (len(linked) != 1 or "/set/209" not in linked[0].get("text", "")):
+        _fail("wowhead-upgrade", "D3 the duplicate page links its twin",
+              str(blocks)[:600])
+    # D4: identical bonus lines draw once, and an effect-type code is
+    # humanised with its absence named (or its name when a row carries one).
+    blocks = ctx.view.spell_page({
+        "spell": {"spell_id": "21838", "name": "Battlegear of Might",
+                  "description": ""},
+        "effects": [],
+        "grants": [{"set_id": "209", "threshold": "5",
+                    "set_name": "Battlegear of Might"},
+                   {"set_id": "2146", "threshold": "5",
+                    "set_name": "Battlegear of Might"}],
+        "counts": {}, "built_at": ""})
+    granted = [block for block in blocks
+               if (block.get("title") or "").startswith("Granted by")]
+    if (len(granted) != 1 or granted[0].get("title") != "Granted by item sets (1)"
+            or len(granted[0].get("rows") or []) != 1
+            or granted[0]["rows"][0][0].get("href") != "/set/209"):
+        _fail("wowhead-upgrade", "D4 spell 21838's bonus line draws once",
+              str(granted)[:600])
+    _, rows = ctx.view._spell_effect_table([{
+        "effect_index": "0", "effect_type": "6", "base_points": "0",
+        "item": None, "item_row": False}])
+    if rows[0][1].get("text") != "code 6 not recorded in this build":
+        _fail("wowhead-upgrade", "D4 a bare effect code names its absence",
+              str(rows))
+    _, rows = ctx.view._spell_effect_table([{
+        "effect_index": "0", "effect_type": "6", "base_points": "0",
+        "effect_type_name": "Apply aura", "item": None, "item_row": False}])
+    if rows[0][1].get("text") != "Apply aura (code 6)":
+        _fail("wowhead-upgrade", "D4 a recorded effect name is drawn",
+              str(rows))
+    # D8: the damage note rides the card in every client mode, with both
+    # ranges for the divergent row; a non-weapon draws no Damage row.
+    thunderfury = {"id": 19019,
+                   "name": "Thunderfury, Blessed Blade of the Windseeker",
+                   "quality": 5, "item_level": 80, "required_level": 60,
+                   "item_class": "Weapon", "subclass": "One-Handed Sword",
+                   "slot": "One-Hand", "inventory_type": 13, "speed": 1.9,
+                   "min_damage": 82, "max_damage": 153, "dps": 61.84,
+                   "dps_approx": 1, "sell_price_copper": 255355,
+                   "buy_price_copper": 1276777}
+    resolved_row = {"name": "Thunderfury, Blessed Blade of the Windseeker",
+                    "quality": 5, "item_level": 80, "sell_price": 255355,
+                    "buy_price": 1276777}
+    for client in (
+            {"status": "resolved", "build": "1.60.1.71139",
+             "item": resolved_row,
+             "icon": {"resolved": True, "icon_file_data_id": 135349}},
+            {"status": "unknown", "build": "1.60.1.71139", "icon": {}},
+            {"status": "unavailable", "build": "", "icon": None}):
+        blocks = ctx.view.item_page({
+            "item": dict(thunderfury), "sources": [], "client": client,
+            "counts": {}, "built_at": "2026-12-02T04:53:37Z",
+            "build": "1.60.1.71139"})
+        cards = [block for block in blocks
+                 if block.get("kind") == "item-tooltip"]
+        note = cards[0].get("damage_note") or "" if cards else ""
+        if (not cards or cards[0].get("damage") != "82 - 153 Damage"
+                or "82 - 153" not in note or "44 - 115" not in note
+                or "unverified" not in note):
+            _fail("wowhead-upgrade",
+                  f"D8 both ranges beside the damage in mode "
+                  f"{client['status']!r}", str(cards)[:400])
+    blocks = ctx.view.item_page({
+        "item": {"id": 273112, "name": "Blueprint: Alchemy Laboratory",
+                 "quality": 2, "item_class": "Recipe", "item_level": 60},
+        "sources": [],
+        "client": {"status": "resolved", "build": "1.60.1.71139",
+                   "item": {"name": "Blueprint: Alchemy Laboratory",
+                            "quality": 2, "item_level": 60,
+                            "sell_price": 120000, "buy_price": 480000},
+                   "icon": {}},
+        "counts": {}, "built_at": "2026-12-02T04:53:37Z",
+        "build": "1.60.1.71139"})
+    client_sections = [block for block in blocks
+                       if (block.get("title") or "").startswith("From the game client")]
+    labels = [row[0].get("text") for row in
+              (client_sections[0].get("rows") or [])] if client_sections else []
+    if "Damage" in labels:
+        _fail("wowhead-upgrade", "D8 no Damage row on a non-weapon",
+              str(labels))
+    # D5/D9: teaches wiring, map state, drops coverage, and the vendor
+    # head's stamp with its verified-count claim gated on the check.
+    def npc_document(**overrides):
+        document = {
+            "npc": {"id": 5032, "name": "World Alchemy Trainer",
+                    "zone": None, "faction": "Friendly"},
+            "detail": {"title": "Alchemy Trainer", "min_level": 10,
+                       "max_level": 10, "elite": 0, "faction": "Friendly"},
+            "loot": [], "vendor": [], "quests": [], "name_matches": 1,
+            "counts": {}, "built_at": "2026-12-02T04:53:37Z",
+            "build": "1.60.1.71139",
+            "kb_meta": {"reference_index_build": "1.60.1.71139",
+                        "reference_index_generated_at":
+                            "2026-12-01T17:00:21+00:00"},
+            "trainer_services": [],
+            "map": {"available": False, "cache": "present",
+                    "pins": False, "frames": 0},
+            "vendor_verification": None,
+        }
+        document.update(overrides)
+        return document
+
+    def notices_of(blocks):
+        return " ".join(block.get("text") or "" for block in blocks
+                        if block.get("kind") == "notice")
+
+    def facts_rows(blocks):
+        for block in blocks:
+            if block.get("title") == "Place and standing":
+                return {row[0].get("text"): row[1]
+                        for row in block.get("rows") or []}
+        return {}
+
+    blocks = ctx.view.npc_page(npc_document())
+    if "What this NPC teaches: unknown" not in notices_of(blocks):
+        _fail("wowhead-upgrade", "D5 the teaches unknown stands unwired",
+              notices_of(blocks)[:400])
+    facts = facts_rows(blocks)
+    if (facts.get("Map", {}).get("href") is not None
+            or "not built" not in (facts.get("Map", {}).get("text") or "")):
+        _fail("wowhead-upgrade", "D5 no hollow map link without a chart",
+              str(facts.get("Map")))
+    blocks = ctx.view.npc_page(npc_document(
+        trainer_services=[{"name": "Alchemy", "rank": "Rank 1",
+                           "levelRequired": 10, "costCopper": 600}],
+        map={"available": True, "cache": "present", "pins": True,
+             "frames": 1}))
+    teaches = [block for block in blocks
+               if (block.get("title") or "").startswith("What this NPC teaches")]
+    taught_row = (teaches[0].get("rows") or [[]])[0] if teaches else []
+    if (not teaches or not taught_row
+            or taught_row[0].get("text") != "Alchemy"
+            or taught_row[1].get("text") != "10"
+            or taught_row[2].get("text") != ctx.view.money(600)):
+        _fail("wowhead-upgrade", "D5 trainer services drawn when held",
+              str(teaches)[:400])
+    facts = facts_rows(blocks)
+    if facts.get("Map", {}).get("href") != "/npc/5032/map":
+        _fail("wowhead-upgrade", "D5 the chart links when it was built",
+              str(facts.get("Map")))
+    loot_row = {"item_id": 13314, "name": "Righteous Orb", "quality": 3,
+                "item_level": 55, "slot": "Junk", "chance": 2.0}
+    blocks = ctx.view.npc_page(npc_document(loot=[loot_row]))
+    if "Drops coverage" not in notices_of(blocks) \
+            or "partial" not in notices_of(blocks):
+        _fail("wowhead-upgrade", "D2 drops carry their coverage admission",
+              notices_of(blocks)[:400])
+    vendor_rows = [
+        {"item_id": 926, "name": "Battle Axe", "quality": 1,
+         "item_level": 15, "slot": "Two-Hand", "buy_price_copper": 9784},
+        {"item_id": 851, "name": "Cutlass", "quality": 1,
+         "item_level": 10, "slot": "One-Hand", "buy_price_copper": 2023},
+    ]
+    blocks = ctx.view.npc_page(npc_document(
+        vendor=vendor_rows,
+        vendor_verification={"checked": 2, "matched": 2,
+                             "client_build": "1.60.1.71139"}))
+    notices = notices_of(blocks)
+    if "all 2 vendor prices" not in notices \
+            or "2026-12-01T17:00:21+00:00" not in notices \
+            or "unrecorded" in notices:
+        _fail("wowhead-upgrade",
+              "D9 the vendor head stamps and verifies row by row",
+              notices[:600])
+    blocks = ctx.view.npc_page(npc_document(
+        vendor=vendor_rows,
+        vendor_verification={"checked": 2, "matched": 1,
+                             "client_build": "1.60.1.71139"}))
+    notices = notices_of(blocks)
+    if "1 of 2 checked" not in notices or "all 2 vendor" in notices:
+        _fail("wowhead-upgrade",
+              "D9 a partial check prints its exact count, never a claim",
+              notices[:600])
+    # Round 3: without dump evidence the repair unknown names the
+    # searched KB columns/tables exactly; Marda Weller's page (npc
+    # 1287) prints the decoded npcflag with provenance, and the vendor
+    # head carries the Battle Axe divergence with both values.
+    if ("Can repair: unknown" not in notices
+            or "db2_creatures" not in notices
+            or "creature_id, name, classification" not in notices
+            or "creature_template.npcflag" not in notices):
+        _fail("wowhead-upgrade",
+              "D9 the repair unknown names its searched sources",
+              notices[:600])
+    blocks = ctx.view.npc_page(npc_document(
+        npc={"id": 1287, "name": "Marda Weller",
+             "zone": "Stormwind City", "faction": "Friendly"},
+        vendor=vendor_rows,
+        vendor_verification={"checked": 2, "matched": 2,
+                             "client_build": "1.60.1.71139"}))
+    notices = notices_of(blocks)
+    for needle in ("Can repair: yes", "4224", "0x1000",
+                   "UNIT_NPC_FLAG_REPAIR", "creature_template.npcflag",
+                   "TDB_full_world_forever_2026_10_14.sql",
+                   "Price divergence, unadjudicated", "9784c",
+                   "97s 84c", "'1 3 60'", "13s 60c or 1g 3s 60c",
+                   "not adjudicated in-game"):
+        if needle not in notices:
+            _fail("wowhead-upgrade", f"D9 {needle!r} on Marda Weller's page",
+                  notices[:800])
 
 
 def case_spell_golden(ctx):
@@ -10663,6 +11225,49 @@ RELEASE_FOOTER_LINE = re.escape(
 MODEL_FIGURE_LINE = 'class="render"'
 MODEL_ABSENCE_LINE = ('<p class="notice">no model render was backfilled for '
                       'display 19713: the cache holds no row for it</p>')
+# t_131008be (D7): the Moonbrook section carries a machine-readable
+# non-data marker; both spellings of the one line are declared so the
+# blessing reads the change as the marker and nothing else.
+COMMENTS_SECTION_LINE = (
+    r'<section class="comments"( data-non-data="fictional-simulation")?'
+    r' aria-labelledby="comments-title">')
+# t_131008be (D3/D4): the set page's one piece with no recorded name, its
+# explicit-unknown notice, and the bonus rows gaining their spell links.
+SET_PIECE_UNNAMED_LINE = (
+    r'<tr><td>item 277117( \(unnamed in this database\)'
+    r'| — name not recorded in this build)</td><td></td><td>Shoulder</td></tr>')
+SET_UNNAMED_NOTICE_LINE = (
+    '<p class="notice">1 of 6 pieces have no name recorded in this build; '
+    'they are printed by id with the name field unknown and are not linked. '
+    'Where another set row carries this name with named pieces, that row is '
+    'the canonical surface for the set; this page invents no names for its '
+    'pieces.</p>')
+SET_BONUS_LINK_LINE = (
+    r'<tr><td>\d+ pieces</td><td>(<a href="/spell/\d+" class="item-link">)?'
+    r'[^<]*(</a>)?</td><td>\d+</td></tr>')
+# t_131008be (D4): a base-points cell the table marks 0 names the absence
+# instead of printing a bare code row; the effect-type cell likewise names
+# its code with the absence when no name is recorded for it.
+SPELL_BASE_POINTS_LINE = (
+    r'<tr><td>[01]</td><td>(6|code 6 not recorded in this build)</td>'
+    r'<td>(0|not recorded in this build)</td><td></td></tr>')
+# t_131008be (D7 upgrade): the plain-text non-data marker notice printed
+# immediately before the Moonbrook section, in addition to its attribute.
+COMMENTS_MARKER_LINE = (
+    '<p class="notice">NON-DATA: fictional simulation — nothing in the '
+    'comments below is game data.</p>')
+# t_131008be (D8 upgrade): the damage line carries its unverified note on
+# the card itself, beside the range, in either client mode.
+DAMAGE_NOTE_LINE = (
+    r'<div class="wow-tooltip__damage-note">Damage unverified.*</div>')
+DAMAGE_NOTE_19019_LINE = (
+    r'<div class="wow-tooltip__damage-note">Damage unverified: ours '
+    r'82 - 153 Damage \(knowledge base\) vs 44 - 115 '
+    r'\(Wowhead Forever \(2026-12-07 ledger\)\);.*</div>')
+# t_131008be (D1 upgrade): KB-only effects labelled beside the card when
+# the client table holds no row for the item.
+EFFECTS_UNVERIFIED_LINE = (
+    r'<p class="notice">Effects unverified against the client:.*</p>')
 
 
 class Golden(NamedTuple):
@@ -10761,20 +11366,40 @@ GOLDEN_CASES = {spec.case: spec for spec in (
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    MODEL_ABSENCE_LINE, MODEL_FIGURE_LINE, RECEIPT_MAP_GATE_LINE,
-                   RECEIPT_PLAIN_LINE) + COMMENT_TEXT_ITEM_ALLOWS,
+                   RECEIPT_PLAIN_LINE, COMMENTS_SECTION_LINE,
+                   COMMENTS_MARKER_LINE, DAMAGE_NOTE_LINE,
+                   EFFECTS_UNVERIFIED_LINE)
+           + COMMENT_TEXT_ITEM_ALLOWS,
            why="the manners layer loads last after tooltip.css; #187 adds the "
                "suggest script to the shell's search form; #191 names the "
                "model render the fixture has no row for; the figure line "
                "leaves this page in the squash, because #191's view.py also "
-               "reverted #102's spell-template fix and the spell wins"),
+               "reverted #102's spell-template fix and the spell wins; "
+               "t_131008be (D7/D8 upgrade) prints the plain-text non-data "
+               "marker before the comments and the damage line's "
+               "unverified note on the card; (D1 upgrade) labels the "
+               "KB-only effects beside the card"),
     Golden("set-golden", SET_GOLDEN, _golden_set,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
-                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
-           why="#187 adds the suggest script to the shell's search form"),
+                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
+                   COMMENTS_SECTION_LINE, COMMENTS_MARKER_LINE,
+                   SET_PIECE_UNNAMED_LINE,
+                   SET_UNNAMED_NOTICE_LINE, SET_BONUS_LINK_LINE),
+           why="#187 adds the suggest script to the shell's search form; "
+               "t_131008be names the piece with no recorded name as an "
+               "explicit unknown, links bonus spells to their pages (D3/D4) "
+               "and marks the Moonbrook block non-data (D7) with its "
+               "plain-text marker before the section (D7 upgrade)"),
     Golden("spell-golden", SPELL_GOLDEN, _golden_spell,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
-                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
-           why="#187 adds the suggest script to the shell's search form"),
+                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
+                   COMMENTS_SECTION_LINE, COMMENTS_MARKER_LINE,
+                   SPELL_BASE_POINTS_LINE),
+           why="#187 adds the suggest script to the shell's search form; "
+               "t_131008be names a base-points absence instead of a bare 0 "
+               "(D4), humanises the effect-type code (D4 upgrade), marks "
+               "the Moonbrook block non-data (D7) with its plain-text "
+               "marker (D7 upgrade)"),
     Golden("plan-golden", PLAN_GOLDEN, _golden_plan,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,),
            why="#187 adds the suggest script to the shell's search form"),
@@ -10782,8 +11407,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
            allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)),
     Golden("ask-golden", ASK_GOLDEN, _golden_ask,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
-                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE),
-           why="#187 adds the suggest script to the shell's search form"),
+                   RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
+                   DAMAGE_NOTE_19019_LINE),
+           why="#187 adds the suggest script to the shell's search form; "
+               "t_131008be (D8 upgrade) prints Thunderfury's damage line "
+               "with its unverified both-values note on the card"),
     Golden("thanks-golden", THANKS_GOLDEN, _golden_thanks,
            allows=(RELEASE_FOOTER_LINE, RECEIPT_MAP_GATE_LINE, SEAM_LINK_LINE,
                    RECEIPT_PLAIN_LINE)),
@@ -10930,6 +11558,7 @@ CASES = (
     ("item-aggregate-comments", case_item_aggregate_comments),
     ("item-client", case_item_client),
     ("item-client-unavailable", case_item_client_unavailable),
+    ("wowhead-upgrade", case_wowhead_upgrade),
     ("item-zero-vendor", case_item_zero_vendor),
     ("item-icon", case_item_icon),
     ("client-block", case_client_block),

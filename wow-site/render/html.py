@@ -359,6 +359,11 @@ def _item_tooltip(block, out):
         if dps:
             parts.append(f'<span class="dim">{_esc(dps)}</span>')
         out.append('<div class="wow-tooltip__damage">' + "".join(parts) + "</div>")
+    if block.get("damage_note"):
+        # Beside the damage line, in both card modes: the note is part of
+        # the line's claim, not a client section a tooltip never draws.
+        out.append('<div class="wow-tooltip__damage-note">'
+                   + _esc(block["damage_note"]) + "</div>")
     stats = block.get("stats") or []
     if stats:
         out.append('<ul class="wow-tooltip__stats">')
@@ -405,7 +410,8 @@ def _comments(block, out):
     """
     count = block.get("count") or 0
     noun = "comment" if count == 1 else "comments"
-    out.append('<section class="comments" aria-labelledby="comments-title">')
+    out.append('<section class="comments" data-non-data="fictional-simulation" '
+               'aria-labelledby="comments-title">')
     out.append('<div class="comments__banner">')
     out.append(f'<span class="comments__name" id="comments-title">{_esc(block.get("title"))}</span>')
     out.append(f'<span class="comments__note">{_esc(block.get("fiction"))}</span>')

@@ -134,6 +134,29 @@ CLAIMS: tuple[Claim, ...] = (
         why="a set's piece list, de-duplicated the way the page joins it",
     ),
     Claim(
+        id="set/1/unnamed-pieces",
+        page="/set/1",
+        text="1 of 6 pieces have no name recorded",
+        template="{unnamed} of {pieces} pieces have no name recorded",
+        queries=(
+            _sql("pieces", "SELECT item_ids_json AS ids FROM db2_item_sets "
+                           "WHERE set_id = '1'"),
+            _sql("unnamed",
+                 "SELECT count(*) AS n FROM ("
+                 "SELECT DISTINCT CAST(j.value AS INTEGER) AS id "
+                 "FROM json_each((SELECT item_ids_json FROM db2_item_sets "
+                 "WHERE set_id = '1')) AS j) AS pieces "
+                 "LEFT JOIN items AS i ON i.id = pieces.id "
+                 "WHERE i.name IS NULL OR i.name = ''"),
+        ),
+        formats=(("pieces", "piece_count"), ("unnamed", "count")),
+        build=PIN,
+        why="t_131008be (D3): the set page counts its pieces with no recorded "
+            "name and prints each as an explicit unknown; the count "
+            "recomputes from the piece list joined to items, de-duplicated "
+            "the way the page joins it",
+    ),
+    Claim(
         id="set/1/bonuses",
         page="/set/1",
         text="Set bonuses (4)",
@@ -154,6 +177,28 @@ CLAIMS: tuple[Claim, ...] = (
         formats=(("pieces", "piece_count"),),
         build=PIN,
         why="a set whose piece list includes an id the database cannot name",
+    ),
+    Claim(
+        id="set/9001/unnamed-pieces",
+        page="/set/9001",
+        text="1 of 3 pieces have no name recorded",
+        template="{unnamed} of {pieces} pieces have no name recorded",
+        queries=(
+            _sql("pieces", "SELECT item_ids_json AS ids FROM db2_item_sets "
+                           "WHERE set_id = '9001'"),
+            _sql("unnamed",
+                 "SELECT count(*) AS n FROM ("
+                 "SELECT DISTINCT CAST(j.value AS INTEGER) AS id "
+                 "FROM json_each((SELECT item_ids_json FROM db2_item_sets "
+                 "WHERE set_id = '9001')) AS j) AS pieces "
+                 "LEFT JOIN items AS i ON i.id = pieces.id "
+                 "WHERE i.name IS NULL OR i.name = ''"),
+        ),
+        formats=(("pieces", "piece_count"), ("unnamed", "count")),
+        build=PIN,
+        why="t_131008be (D3): a piece id the database does not hold is "
+            "counted with the pieces it has no name for, and printed as an "
+            "explicit unknown",
     ),
     Claim(
         id="set/9001/bonuses",

@@ -494,6 +494,29 @@ def build(read_conn):
     return row["value"] if row else ""
 
 
+def kb_meta(kb_conn):
+    """The knowledge base's own meta stamps, or {} when it carries none.
+
+    The `meta` table records which build each index came from and when it was
+    generated (`reference_index_build` / `reference_index_generated_at` for
+    the reference tables, `recipe_index_*` for the recipes). A page that
+    prints a KB stamp reads it here, from the row that exists, rather than
+    calling the stamp unrecorded while the database carries it. A KB with no
+    `meta` table (the committed fixture) returns {}: the absence is the
+    caller's fallback to name, not a stamp invented here.
+    """
+    try:
+        rows = kb_conn.execute("SELECT key, value FROM meta").fetchall()
+    except sqlite3.Error:
+        return {}
+    stamps = {}
+    for row in rows:
+        key, value = row["key"], row["value"]
+        if key and value:
+            stamps[key] = value
+    return stamps
+
+
 def item(kb_conn, item_id):
     """One full item row, or None."""
     columns = ", ".join(ITEM_COLUMNS)
@@ -501,6 +524,119 @@ def item(kb_conn, item_id):
         "SELECT " + columns + " FROM items WHERE id = ?", (item_id,)
     ).fetchone()
     return dict(row) if row else None
+
+
+# Bare numeric references in effect/description prose (`Use: spell
+# 370451`): the row names another spell/item by id and carries no words
+# for it. The view substitutes recorded text when this producer joined
+# the referenced row, and an explicit not-recorded phrase when it did
+# not — the join lives here, with the other KB reads.
+_BARE_REF = re.compile(r"\b(spells?|items?)\s+(\d+)\b", re.IGNORECASE)
+# `$@spelldesc<id>` asks for that spell's description in place of the
+# token (see view._replace_client_tokens): the producer joins the
+# target row here, but only a token-free description may join — a
+# template-bearing target keeps the view's explicit substitution, and
+# a name is never a description's stand-in for this shape.
+_SPELLDESC_REF = re.compile(r"\$@spelldesc(\d+)")
+
+
+def _clean_spelldesc_description(description):
+    """A spelldesc target description stripped of colour markup, or None.
+
+    Mirrors the view's `_clean_spelldesc_text` on the raw row: colour
+    codes the cleaner strips anyway (`|c<hex>`, `|cn<name>:`, `|r`
+    consumed unconditionally) are markup, the words after them prose;
+    anything still carrying a `$` template, residual `|` markup, a
+    colon/semicolon token fragment, a bare `X`, or a bare
+    `spell N`/`item N` reference is template-bearing and does not
+    join. Enumerated 2026-12-07 over KB item text: 282 distinct
+    spelldesc targets, 15 token-free, 257 template-bearing, 10 with
+    no `db2_spells` row.
+    """
+    if not description:
+        return None
+    text = re.sub(r"\|c[0-9A-Fa-f]{8}", "", str(description).strip())
+    text = re.sub(r"\|cn[A-Za-z0-9_]+:", "", text)
+    text = re.sub(r"\|r", "", text)
+    if not text.strip() or "$" in text or re.search(r"\|[A-Za-z]", text):
+        return None
+    if re.search(r":(?:her|him|his|hers);|;s\d+", text):
+        return None
+    if re.search(r"\b(spells?|items?)\s+\d+\b", text, re.IGNORECASE):
+        return None
+    if re.search(r"\bX\b", text):
+        return None
+    return text.strip()
+
+
+def ref_texts(kb_conn, item):
+    """Recorded texts for an item's bare spell/item references, or {}s.
+
+    Returns `(spell_refs, item_refs)`, each id-as-text -> the referenced
+    row's recorded description (its name when it carries no description
+    — a name is still recorded text, never the bare id). A referenced id
+    with no row, or a KB without the spell table, simply does not join:
+    the view then prints the explicit not-recorded phrase. Enumerated
+    2026-12-07: 191 `spell N` references exist in KB item text and none
+    joins a `db2_spells` row in this build, so the unjoined branch is
+    the live one; the join stands for the class.
+
+    `$@spelldesc<id>` targets ride the same `spell_refs` dict, under
+    stricter terms: only a token-free recorded description joins
+    (`_clean_spelldesc_description`; no name fallback — a spell's name
+    is not its description), so a template-bearing or missing target
+    simply has no entry and the view keeps its explicit substitution.
+    Of 282 distinct targets in this build, 15 join.
+    """
+    spell_refs = {}
+    item_refs = {}
+    if not item:
+        return spell_refs, item_refs
+    text = " ".join(str(item.get(field) or "")
+                    for field in ("effects", "description"))
+    spell_ids = sorted({ident for kind, ident in _BARE_REF.findall(text)
+                        if kind.casefold().startswith("spell")})
+    item_ids = sorted({int(ident) for kind, ident in _BARE_REF.findall(text)
+                       if kind.casefold().startswith("item")})
+    if spell_ids:
+        try:
+            marks = ",".join("?" * len(spell_ids))
+            for row in kb_conn.execute(
+                    f"SELECT spell_id, name, description FROM db2_spells "
+                    f"WHERE spell_id IN ({marks})", spell_ids):
+                recorded = (row["description"] or row["name"] or "").strip()
+                if recorded:
+                    spell_refs[str(row["spell_id"])] = recorded
+        except sqlite3.Error:
+            spell_refs = {}
+    # Spelldesc targets, after the bare-ref join above so a clean
+    # description wins when one id is ever named both ways. A KB
+    # without the spell table (or without these rows) joins nothing,
+    # exactly like the bare branch.
+    spelldesc_ids = sorted(set(_SPELLDESC_REF.findall(text)))
+    if spelldesc_ids:
+        try:
+            marks = ",".join("?" * len(spelldesc_ids))
+            for row in kb_conn.execute(
+                    f"SELECT spell_id, description FROM db2_spells "
+                    f"WHERE spell_id IN ({marks})", spelldesc_ids):
+                clean = _clean_spelldesc_description(row["description"])
+                if clean is not None:
+                    spell_refs[str(row["spell_id"])] = clean
+        except sqlite3.Error:
+            pass
+    if item_ids:
+        try:
+            marks = ",".join("?" * len(item_ids))
+            for row in kb_conn.execute(
+                    f"SELECT id, name, description FROM items "
+                    f"WHERE id IN ({marks})", item_ids):
+                recorded = (row["description"] or row["name"] or "").strip()
+                if recorded:
+                    item_refs[str(row["id"])] = recorded
+        except sqlite3.Error:
+            item_refs = {}
+    return spell_refs, item_refs
 
 
 # The read model's own columns for one item. It is the narrower row: the read
@@ -642,6 +778,88 @@ def item_sources(kb_conn, item_id, read_conn=None):
     return sorted(entries + overlay, key=_source_order)
 
 
+_RECIPE_NAME_PREFIXES = (
+    "blueprint:", "recipe:", "manual:", "schematic:", "pattern:", "plans:",
+)
+
+
+def _recipe_name_of(item_name):
+    """An item's name with its recipe-book prefix taken off, or the name."""
+    text = " ".join(str(item_name or "").split())
+    low = text.casefold()
+    for prefix in _RECIPE_NAME_PREFIXES:
+        if low.startswith(prefix):
+            return text[len(prefix):].strip()
+    return text
+
+
+def learned_recipe(kb_conn, item):
+    """The recipe a learn-item teaches: its `recipes` row, joined, or None.
+
+    A blueprint's `effects` say what learning it does ("Use: Learning | Learn:
+    Craft an Alchemy Laboratory."). That sentence is the taught spell's own
+    `db2_spells.description`, so the join is description-to-description first:
+    the recipe whose spell carries exactly that description. Only when no
+    description joins does the item's stripped name ("Blueprint: Alchemy
+    Laboratory" -> "Alchemy Laboratory") vote, and only when exactly one
+    recipe row carries that name — an ambiguous name joins nothing rather
+    than guessing a tier. The reagents ride along from `recipe_reagents`, in
+    slot order. A KB built without the recipe tables answers None, which the
+    page prints as an explicit unknown in those fields, never as silence.
+    """
+    if not item:
+        return None
+    effects = item.get("effects") or ""
+    if "Learn:" not in effects:
+        return None
+    learn_text = effects.split("Learn:", 1)[1].split(" | ")[0].strip()
+    learn_norm = " ".join(learn_text.split()).casefold()
+    try:
+        rows = [dict(row) for row in kb_conn.execute(
+            "SELECT r.spell_id AS spell_id, r.name AS name, "
+            "r.profession AS profession, r.skill_tier AS skill_tier, "
+            "r.output_item_id AS output_item_id, "
+            "r.output_item_name AS output_item_name, "
+            "r.output_count AS output_count, r.build AS build, "
+            "r.generated_at AS generated_at, s.description AS description "
+            "FROM recipes AS r LEFT JOIN db2_spells AS s "
+            "ON s.spell_id = CAST(r.spell_id AS TEXT)")]
+    except sqlite3.Error:
+        return None
+    chosen = None
+    if learn_norm:
+        by_description = [
+            row for row in rows
+            if " ".join((row.get("description") or "").split()).casefold()
+            == learn_norm]
+        if len(by_description) == 1:
+            chosen = by_description[0]
+        elif len(by_description) > 1:
+            wanted = _recipe_name_of(item.get("name")).casefold()
+            named = [row for row in by_description
+                     if (row.get("name") or "").casefold() == wanted]
+            if len(named) == 1:
+                chosen = named[0]
+    if chosen is None:
+        wanted = _recipe_name_of(item.get("name")).casefold()
+        if wanted:
+            by_name = [row for row in rows
+                       if (row.get("name") or "").casefold() == wanted]
+            if len(by_name) == 1:
+                chosen = by_name[0]
+    if chosen is None:
+        return None
+    try:
+        reagents = [dict(row) for row in kb_conn.execute(
+            "SELECT item_id, item_name, count FROM recipe_reagents "
+            "WHERE spell_id = ? ORDER BY slot", (chosen["spell_id"],))]
+    except sqlite3.Error:
+        reagents = []
+    chosen.pop("description", None)
+    chosen["reagents"] = reagents
+    return chosen
+
+
 def zones(read_conn):
     """The zone vocabulary: every area name this build's map tables provide.
 
@@ -778,6 +996,25 @@ def npc_items(kb_conn, npc_id, kind):
         "WHERE s.kind = ? AND s.source_id = ? AND s.source_id > 0 "
         "ORDER BY " + order, (kind, npc_id)
     ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def trainer_services(kb_conn, npc_id):
+    """The services one NPC teaches, from a KB trainer table when it has one.
+
+    The knowledge base this build ships carries no trainer-services table, so
+    this answers [] and the page prints the explicit unknown. The reader
+    exists so a KB that gains the table serves its rows through the same
+    document field the view already draws (`trainer_services`) instead of a
+    second surface being built beside it. A missing table is an absence, not
+    an error: the creature row alone still makes the page.
+    """
+    try:
+        rows = kb_conn.execute(
+            "SELECT * FROM trainer_services WHERE npc_id = ?", (npc_id,)
+        ).fetchall()
+    except sqlite3.Error:
+        return []
     return [dict(row) for row in rows]
 
 
@@ -936,6 +1173,70 @@ def item_set_pieces(kb_conn, item_ids_json):
         piece["row"] = ident in rows
         pieces.append(piece)
     return {"status": "ok", "pieces": pieces}
+
+
+def _named_piece_count(kb_conn, item_ids_json):
+    """(named, total) for one set's piece list, joined to `items`."""
+    ids = _piece_ids(item_ids_json)
+    if not ids:
+        return (0, 0)
+    placeholders = ", ".join("?" for _ in ids)
+    try:
+        named = kb_conn.execute(
+            "SELECT COUNT(*) FROM items WHERE id IN (" + placeholders + ") "
+            "AND name IS NOT NULL AND name <> ''", ids).fetchone()[0]
+    except sqlite3.Error:
+        return (0, len(ids))
+    return (int(named), len(ids))
+
+
+def canonical_set(kb_conn, set_name, current_set_id):
+    """The named twin of a duplicate set row, or None when there is none.
+
+    Two set rows can carry one name (209 and 2146 are both "Battlegear of
+    Might"): one names its pieces, the other's piece ids resolve to rows
+    with no name in this build. The canonical surface is the twin whose
+    pieces are named — fully named first, then the highest named share, then
+    the lowest id — and it is offered only from the row that needs it: a set
+    whose own pieces are all named links nowhere. A KB without the set
+    tables answers None.
+    """
+    if not set_name:
+        return None
+    current = str(current_set_id)
+    try:
+        own = kb_conn.execute(
+            "SELECT item_ids_json FROM db2_item_sets WHERE set_id = ?",
+            (current,)).fetchone()
+        twins = kb_conn.execute(
+            "SELECT set_id, item_ids_json FROM db2_item_sets "
+            "WHERE name = ? AND set_id <> ?", (set_name, current)).fetchall()
+    except sqlite3.Error:
+        return None
+    if own is None or not twins:
+        return None
+    own_named, own_total = _named_piece_count(kb_conn, own["item_ids_json"])
+    if own_total and own_named == own_total:
+        return None
+    best = None
+    for twin in twins:
+        named, total = _named_piece_count(kb_conn, twin["item_ids_json"])
+        if not total:
+            continue
+        try:
+            ident = int(twin["set_id"])
+        except (TypeError, ValueError):
+            ident = 0
+        score = (named == total, named / total, -ident)
+        if best is None or score > best[0]:
+            best = (score, twin["set_id"], named, total)
+    if best is None:
+        return None
+    _score, set_id, named, total = best
+    if named <= own_named:
+        return None
+    return {"set_id": str(set_id), "name": set_name,
+            "named": named, "pieces": total}
 
 
 def item_set_spells(kb_conn, set_id):
