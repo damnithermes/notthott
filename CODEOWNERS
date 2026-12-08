@@ -11,20 +11,20 @@
 # CODEOWNERS is itself listed so that editing this file cannot drop the
 # requirement: a PR that touches this file is still a trust-root change.
 
-/.determinism.toml                 @damnithermes
-/.github/workflows/ci.yml          @damnithermes
-/testing/ci_steps.py               @damnithermes
-/testing/determinism.py            @damnithermes
-/testing/gates.py                  @damnithermes
-/testing/gates_parity.py           @damnithermes
-/testing/highway.py                @damnithermes
-/testing/land.py                   @damnithermes
-/testing/merge_pr.py               @damnithermes
-/testing/portability.py            @damnithermes
-/testing/pr_preflight.py           @damnithermes
-/testing/process_watchdog.py       @damnithermes
-/testing/repin_trust_root.py       @damnithermes
-/testing/triage.py                 @damnithermes
-/testing/trust_root.py             @damnithermes
-/testing/vendor_gate.py            @damnithermes
-/CODEOWNERS                        @damnithermes
+/.determinism.toml                 @ianweedlun
+/.github/workflows/ci.yml          @ianweedlun
+/testing/ci_steps.py               @ianweedlun
+/testing/determinism.py            @ianweedlun
+/testing/gates.py                  @ianweedlun
+/testing/gates_parity.py           @ianweedlun
+/testing/highway.py                @ianweedlun
+/testing/land.py                   @ianweedlun
+/testing/merge_pr.py               @ianweedlun
+/testing/portability.py            @ianweedlun
+/testing/pr_preflight.py           @ianweedlun
+/testing/process_watchdog.py       @ianweedlun
+/testing/repin_trust_root.py       @ianweedlun
+/testing/triage.py                 @ianweedlun
+/testing/trust_root.py             @ianweedlun
+/testing/vendor_gate.py            @ianweedlun
+/CODEOWNERS                        @ianweedlun
