@@ -17,7 +17,11 @@ is a ratchet, not a report:
   capability, and a real CLI printing `json.dumps(rows())` cannot hide from
   one — both evasions of the old string match are `--self-test` cases.
 - **Identities are frozen, not counts.** `.determinism.toml` lists each
-  capability's missing properties with a one-line reason. The gate fails when
+  capability's missing properties with a one-line reason, plus a declared
+  `kind` (true-capability / live-reader / consumer-gate /
+  transport-or-driver) that joins at the report layer only — kind is
+  never debt relief and never enters the BINDINGS write set. The gate
+  fails when
   a listed file *improves* (the entry must be retired explicitly:
   `Determinism-Ratchet: retire <file>` in the commit message), when a new CLI
   file arrives incomplete (freeze an entry with a reason), or when a listed
@@ -61,6 +65,9 @@ MANIFEST = ROOT / ".determinism.toml"
 FIXTURE = CAPABILITY_ROOT / "fixtures" / "determinism"
 
 PROPERTIES = ("selftest", "replay", "bindings", "header")
+KINDS = ("true-capability", "live-reader", "consumer-gate",
+         "transport-or-driver")
+DEFAULT_KIND = "true-capability"
 HEADER_FIELDS = ("source", "build", "generated_at", "content_checked_at")
 CLOCK_CALLS = {"now", "today", "time", "utcnow", "monotonic"}
 STAMP_PARAMS = {"stamp", "now", "clock", "at", "when"}
@@ -167,10 +174,42 @@ def audit(root: Path) -> list[dict]:
     return [row for row in rows if row.get("capability")]
 
 
+def with_kinds(rows: list[dict], manifest: dict[str, dict]) -> list[dict]:
+    """Report layer only: join the manifest `kind` onto audit rows.
+
+    inspect() and the BINDINGS write set stay unchanged — kind is never a
+    declared write, so --check-bindings and --replay fixture comparisons
+    are unaffected. A file with no manifest entry (or no kind) defaults
+    to true-capability in audit output.
+    """
+    out: list[dict] = []
+    for row in rows:
+        entry = manifest.get(row["file"]) or {}
+        kind = str(entry.get("kind") or "").strip() or DEFAULT_KIND
+        out.append({**row, "kind": kind})
+    return out
+
+
+def kind_counts(rows: list[dict]) -> dict[str, int]:
+    """Per-kind counts over report rows, in KINDS order (unknown kinds the
+    manifest declares — which ratchet() refuses — follow, sorted)."""
+    counts: dict[str, int] = {kind: 0 for kind in KINDS}
+    for row in rows:
+        kind = row.get("kind") or DEFAULT_KIND
+        counts[kind] = counts.get(kind, 0) + 1
+    ordered = {kind: counts[kind] for kind in KINDS}
+    for kind in sorted(counts):
+        if kind not in ordered:
+            ordered[kind] = counts[kind]
+    return ordered
+
+
 # --- the ratchet: identities, not counts --------------------------------------
 
 def load_manifest(path: Path) -> dict[str, dict]:
-    """`{file: {"missing": [...], "reason": str}}` from .determinism.toml."""
+    """`{file: {"missing": [...], "kind": str, "reason": str}}` from
+    .determinism.toml. `kind` is the declared classification (see KINDS);
+    it is carried through for the report layer and validated in ratchet()."""
     if not path.is_file():
         return {}
     try:
@@ -182,6 +221,7 @@ def load_manifest(path: Path) -> dict[str, dict]:
         name = str(entry.get("path") or "").strip()
         if name:
             out[name] = {"missing": [str(p) for p in entry.get("missing", [])],
+                         "kind": str(entry.get("kind") or "").strip(),
                          "reason": str(entry.get("reason") or "").strip()}
     return out
 
@@ -200,11 +240,19 @@ def ratchet(rows: list[dict], manifest: dict[str, dict],
     frozen file loses one without a retire line (improvement must be
     explicit), and a new capability arrives incomplete (freeze it or finish
     it). A manifest entry whose file is gone is stale and refuses the same
-    way — deleting a debtful file cannot improve the score.
+    way — deleting a debtful file cannot improve the score. An entry
+    declaring an unknown `kind` also refuses by name; kind is otherwise
+    report-only and never changes a missing/regression/stale verdict.
     """
     failures: list[str] = []
     notes: list[str] = []
     retired = {name.strip() for name in RETIRE.findall(message or "")}
+    for name, entry in sorted(manifest.items()):
+        kind = str(entry.get("kind") or "").strip()
+        if kind and kind not in KINDS:
+            failures.append(
+                f"{name}: unknown kind {kind!r} in .determinism.toml — "
+                f"valid kinds are {', '.join(KINDS)}")
     seen: set[str] = set()
     for row in rows:
         name = row["file"]
@@ -258,12 +306,13 @@ def ratchet(rows: list[dict], manifest: dict[str, dict],
 
 def render(rows: list[dict]) -> str:
     width = max((len(row["file"]) for row in rows), default=10) + 2
-    out = [f"{'file':<{width}}{'selftest':<9}{'replay':<8}{'bindings':<10}"
+    out = [f"{'file':<{width}}{'kind':<21}{'selftest':<9}{'replay':<8}{'bindings':<10}"
            f"{'header':<8}{'missing':<24}clock(info)"]
     for row in rows:
         missing = ", ".join(row["missing"]) or "-"
         out.append(
             f"{row['file']:<{width}}"
+            f"{(row.get('kind') or DEFAULT_KIND):<21}"
             f"{('yes' if row['selftest'] else 'NO'):<9}"
             f"{('yes' if row['replay'] else '-'):<8}"
             f"{('yes' if row['bindings'] else '-'):<10}"
@@ -272,6 +321,8 @@ def render(rows: list[dict]) -> str:
             f"{','.join(str(n) for n in row['clock']) or '-'}"
         )
     out.append("")
+    out.append("kinds: " + ", ".join(
+        f"{kind} {count}" for kind, count in kind_counts(rows).items()))
     out.append(f"{len(rows)} capability script(s) under testing/; clock reads "
                f"are informational (the enforced clock test is --replay)")
     return "\n".join(out)
@@ -313,6 +364,15 @@ def header(root: Path) -> dict:
 def as_row(row: dict) -> dict:
     """The declared write set, and nothing else."""
     return {key: row.get(key) for key in BINDINGS["writes"] if key in row}
+
+
+def report_row(row: dict) -> dict:
+    """as_row plus the report-layer `kind` — for --audit/--ratchet JSON only.
+
+    BINDINGS writes and as_row() are unchanged, so --check-bindings and
+    --replay still compare exactly the declared write set.
+    """
+    return {**as_row(row), "kind": row.get("kind") or DEFAULT_KIND}
 
 
 def check_bindings() -> int:
@@ -528,13 +588,45 @@ def self_test() -> int:
         if not any("partial.py: stale" in line for line in f):
             fail(f"de-classified file not refused as stale: failures={f}")
 
+        # --- declared kinds: report layer only ------------------------------
+        kind_rows = {row["file"]: row for row in with_kinds(by_name, {
+            "partial.py": {"missing": ["replay", "bindings", "header"],
+                           "reason": "frozen", "kind": "live-reader"},
+            "complete.py": {"missing": [], "reason": "complete",
+                            "kind": "consumer-gate"}})}
+        if (kind_rows.get("partial.py", {}).get("kind") != "live-reader"
+                or kind_rows.get("complete.py", {}).get("kind")
+                != "consumer-gate"):
+            fail("audit row kind does not equal the manifest kind: "
+                 f"{kind_rows.get('partial.py', {}).get('kind')}, "
+                 f"{kind_rows.get('complete.py', {}).get('kind')}")
+        if "kind" in as_row(kind_rows.get("partial.py", {})):
+            fail("kind leaked into the BINDINGS write set — inspect()/as_row "
+                 "must stay unchanged so --check-bindings/--replay hold")
+
+        # An unknown kind in the manifest refuses by name.
+        f, n = ratchet([rows["complete.py"]],
+                       {"complete.py": {"missing": [], "reason": "complete",
+                                        "kind": "bogus-kind"}}, "")
+        if not any("complete.py" in line and "bogus-kind" in line
+                   for line in f):
+            fail(f"unknown kind not refused by name: failures={f}")
+
+        # An unlisted file defaults to true-capability in audit output.
+        default_rows = {row["file"]: row for row in with_kinds(by_name, {})}
+        if default_rows.get("jsonish.py", {}).get("kind") != "true-capability":
+            fail("unlisted file does not default to true-capability: "
+                 f"{default_rows.get('jsonish.py', {}).get('kind')}")
+
     if failures:
         print(f"FAIL self-test: {failures} case(s)")
         return 1
-    print("PASS self-test: 15/15 checks passed — docstring evasion refused, "
+    print("PASS self-test: 19/19 checks passed — docstring evasion refused, "
           "json.dumps CLI caught, injected clock exempt, ambient clock "
-          "informational, and every ratchet move (regress, arrive-new, "
-          "improve, go stale) refused by name")
+          "informational, every ratchet move (regress, arrive-new, "
+          "improve, go stale) refused by name, and declared kinds "
+          "(manifest kind emitted, unknown kind refused, unlisted file "
+          "defaults true-capability, BINDINGS write set unchanged)")
     return 0
 
 
@@ -566,11 +658,11 @@ def main(argv=None) -> int:
         return replay(Path(args.replay))
     if args.ratchet:
         manifest = load_manifest(args.manifest)
-        rows = audit(args.root)
+        rows = with_kinds(audit(args.root), manifest)
         failures, notes = ratchet(rows, manifest, commit_message())
         if args.json:
             print(json.dumps({"header": header(args.root),
-                              "rows": [as_row(row) for row in rows],
+                              "rows": [report_row(row) for row in rows],
                               "failures": failures, "notes": notes},
                              indent=2, sort_keys=True))
         else:
@@ -588,10 +680,10 @@ def main(argv=None) -> int:
     if not args.audit:
         parser.print_help()
         return 2
-    rows = audit(args.root)
+    rows = with_kinds(audit(args.root), load_manifest(args.manifest))
     if args.json:
         print(json.dumps({"header": header(args.root),
-                          "rows": [as_row(row) for row in rows]},
+                          "rows": [report_row(row) for row in rows]},
                          indent=2, sort_keys=True))
     else:
         print(render(rows))
