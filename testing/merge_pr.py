@@ -16,6 +16,23 @@ here, before the merge, and a body it refuses is a refusal in this script.
 
     python3 testing/merge_pr.py 170
 python3 testing/merge_pr.py --skip-preflight 170
+python3 testing/merge_pr.py --auto 170
+
+`--auto` arms instead of merging. Everything that refuses before the merge
+still runs — the body preflight, the duplicate check, the BEHIND recovery —
+and the final act is GitHub's `enablePullRequestAutoMerge` with the head
+pinned, not `gh pr merge`: the worker arms and leaves, and GitHub squash-
+merges when the three required checks go green on that exact head. A head
+whose checks are still running or not yet reported may be armed — that is
+the point — but a head whose check is red, cancelled or skipped is refused,
+because arming is not a way to launder a known-red sha. The branch is
+deleted by the repository's `delete_branch_on_merge` setting, not by this
+script. The evidence line names the arm, not a merge sha:
+
+merge_pr: pr=#170 head=abc1234 armed=auto-merge checks=...
+
+Exit code 0 means armed, not merged; the merge is GitHub's, verified on the
+pull request when the checks finish.
 
 What it refuses, naming the check and the state it saw:
 
@@ -150,6 +167,11 @@ PENDING_STATES = {
     "QUEUED", "IN_PROGRESS", "WAITING", "PENDING", "REQUESTED", "EXPECTED",
     "NO_STATUS",
 }
+# Merge states an `--auto` arm may wait through. UNSTABLE is a check still
+# running, BLOCKED is a required check not yet green, UNKNOWN is GitHub still
+# computing — all three resolve on their own, and the ruleset refuses the
+# merge itself until they do. DIRTY and DRAFT never resolve on their own.
+ARMABLE_STATES = frozenset({"UNSTABLE", "BLOCKED", "UNKNOWN"})
 
 
 @dataclass
@@ -229,6 +251,20 @@ class Gh:
         # the server rather than by the gap between two local reads.
         return self._call([
             "pr", "merge", str(pr), "--squash", "--match-head-commit", head,
+        ])
+
+    def enable_auto_merge(self, node_id: str, head: str) -> subprocess.CompletedProcess:
+        # `expectedHeadOid` is the same compare-and-swap the merge uses: a head
+        # that moved after it was read makes GitHub refuse the arm instead of
+        # arming a sha the checks never described.
+        return self._call([
+            "api", "graphql",
+            "-f", "query=mutation($pr:ID!,$head:GitObjectID!)"
+                  "{enablePullRequestAutoMerge(input:{pullRequestId:$pr,"
+                  "mergeMethod:SQUASH,expectedHeadOid:$head})"
+                  "{pullRequest{number}}}",
+            "-f", f"pr={node_id}",
+            "-f", f"head={head}",
         ])
 
     def update_branch(self, slug: str, pr: int, head: str) -> subprocess.CompletedProcess:
@@ -365,8 +401,15 @@ def latest_conclusions(rollup: list[dict]) -> dict[str, str]:
     return {name: state for name, (_, state) in states.items()}
 
 
-def check_refusals(view: dict) -> list[Refusal]:
-    """The head itself: open, not a draft, every check green, clean merge state."""
+def check_refusals(view: dict, allow_pending: bool = False) -> list[Refusal]:
+    """The head itself: open, not a draft, every check green, clean merge state.
+
+    `allow_pending` is the arming relaxation, not a bypass: checks that are
+    still running or not yet reported do not refuse a `--auto` arm, because a
+    merge that waits for them is what arming buys. Every terminal non-success
+    still refuses — arming is not a way to launder a known-red sha — and the
+    merge-time refusals the ruleset enforces are unchanged.
+    """
     refusals: list[Refusal] = []
     state = str(view.get("state") or "").upper()
     if state != "OPEN":
@@ -376,16 +419,24 @@ def check_refusals(view: dict) -> list[Refusal]:
         refusals.append(Refusal("draft", "the pull request is a draft"))
     conclusions = latest_conclusions(view.get("statusCheckRollup") or [])
     if not conclusions:
-        refusals.append(Refusal("no-checks", "no check has run on this head; nothing proved it"))
+        if not allow_pending:
+            refusals.append(Refusal("no-checks", "no check has run on this head; nothing proved it"))
     else:
         for name in sorted(conclusions):
-            if conclusions[name] != "SUCCESS":
-                refusals.append(Refusal(
-                    "check",
-                    f"check {name!r} is {conclusions[name]}, not SUCCESS",
-                ))
+            if conclusions[name] == "SUCCESS":
+                continue
+            if allow_pending and conclusions[name] in PENDING_STATES:
+                continue
+            refusals.append(Refusal(
+                "check",
+                f"check {name!r} is {conclusions[name]}, not SUCCESS",
+            ))
     merge_state = str(view.get("mergeStateStatus") or "UNKNOWN").upper()
-    if merge_state != "CLEAN":
+    if merge_state == "CLEAN":
+        pass
+    elif allow_pending and merge_state in ARMABLE_STATES:
+        pass  # GitHub is still evaluating or waiting on a check; arming waits with it
+    else:
         why = MERGE_STATE_REASONS.get(merge_state, "it is not CLEAN")
         refusals.append(Refusal(
             "merge-state", f"mergeStateStatus is {merge_state}: {why}",
@@ -629,6 +680,63 @@ def preflight_refusals(pr: int, gh, root: Path) -> list[Refusal]:
 
 
 
+def armed_line(view: dict, conclusions: dict[str, str]) -> str:
+    checks = ",".join(f"{name}:{conclusions[name]}" for name in sorted(conclusions))
+    return (
+        f"{EVIDENCE} pr=#{view.get('number')} head={str(view.get('headRefOid'))[:SHORT]} "
+        f"armed=auto-merge checks={checks or 'pending'}"
+    )
+
+
+def arm_auto(pr: int, first: dict, head: str, conclusions: dict[str, str], gh: Gh) -> int:
+    """Arm GitHub auto-merge on a head everything local already proved.
+
+    The worker arms and leaves; GitHub squash-merges when the required checks
+    go green on this exact head, and `expectedHeadOid` closes the same race
+    the pinned merge closes. What is refused here is what arming cannot fix:
+    a head that moved, a pull request that closed, a mutation GitHub rejects.
+    """
+    pin = gh.view(pr, "id,headRefOid,state")
+    if str(pin.get("headRefOid") or "") != head:
+        return report_refusals(pr, [Refusal(
+            "head-moved",
+            f"head moved from {head[:SHORT]} to {str(pin.get('headRefOid'))[:SHORT]} "
+            f"between the check read and the arm",
+        )])
+    if str(pin.get("state") or "").upper() != "OPEN":
+        return report_refusals(pr, [Refusal(
+            "state",
+            f"the pull request is {str(pin.get('state')) or 'in an unknown state'}, not OPEN",
+        )])
+    node = str(pin.get("id") or "")
+    if not node:
+        print(f"merge_pr: #{pr} carries no node id; cannot arm auto-merge", file=sys.stderr)
+        return 2
+    armed = gh.enable_auto_merge(node, head)
+    if armed.returncode:
+        text = f"{armed.stdout}\n{armed.stderr}".strip()
+        return report_refusals(pr, [Refusal(
+            "auto-merge",
+            "GitHub refused to arm auto-merge: "
+            f"{text.splitlines()[0] if text else 'no output'}",
+        )])
+    after = gh.view(pr, "number,autoMergeRequest,state")
+    if str(after.get("state") or "").upper() == "MERGED":
+        # A concurrent worker merged while this one armed. The merge is real
+        # and GitHub holds its evidence; this invocation did not do it.
+        print(f"merge_pr: #{pr} merged while arming; GitHub holds the evidence", file=sys.stderr)
+        return 2
+    if not after.get("autoMergeRequest"):
+        print(
+            f"merge_pr: #{pr} gh armed successfully but the read-back shows no "
+            f"autoMergeRequest; verify on GitHub before leaving it armed",
+            file=sys.stderr,
+        )
+        return 2
+    print(armed_line(dict(first, headRefOid=head), conclusions))
+    return 0
+
+
 # Owner ruling 2026-12-08: no fences. The design-permit lane fence (UI_FENCE,
 # the root-owned permit, the standing CSS carve-out) is removed, not narrowed;
 # a pull request merges on the required checks alone. What keeps the gate
@@ -639,15 +747,17 @@ def preflight_refusals(pr: int, gh, root: Path) -> list[Refusal]:
 
 def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
           sleep=time.sleep, clock=time.monotonic, skip_preflight: bool = False,
-          root: Path | None = None) -> int:
-    """Read, decide, re-read, merge, read back. The order is the guarantee.
+          auto: bool = False, root: Path | None = None) -> int:
+    """Read, decide, re-read, merge (or arm), read back. The order is the guarantee.
 
     The body preflight and the `origin/main` refresh live here rather than in
     `main()`, because every caller must get them — `land.py` calls this
     function directly, and a gate that only the attended entry point enforces
     is a hole in the unattended one. `skip_preflight` is the owner's override
     and it travels with the call, so a bypass is visible at the call site
-    instead of being read out of argv somewhere below.
+    instead of being read out of argv somewhere below. `auto` swaps only the
+    final act: the merge becomes an arm, and every refusal before it runs
+    exactly as before.
     """
     if not skip_preflight:
         try:
@@ -664,7 +774,7 @@ def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
     git.refresh_main()
 
     first = gh.view(pr)
-    refusals = check_refusals(first)
+    refusals = check_refusals(first, allow_pending=auto)
     if refusals:
         if not behind_only(refusals):
             return report_refusals(pr, refusals)
@@ -681,7 +791,7 @@ def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
             return report_refusals(pr, failed)
         assert recovered is not None  # a refusal is the only None return
         first = recovered
-        refusals = check_refusals(first)
+        refusals = check_refusals(first, allow_pending=auto)
         if refusals:
             return report_refusals(pr, refusals)
 
@@ -691,6 +801,12 @@ def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
 
     head = str(first.get("headRefOid") or "")
     conclusions = latest_conclusions(first.get("statusCheckRollup") or [])
+
+    # Arming does not wait on checks and does not need a CLEAN state today:
+    # the ruleset refuses the merge itself until the head is green. What it
+    # must not arm — a red check, a conflict, a duplicate — is refused above.
+    if auto:
+        return arm_auto(pr, first, head, conclusions, gh)
 
     # Re-read immediately before the merge: a head that moved while the checks
     # were being compared carries checks that no longer describe it, and a
@@ -770,6 +886,7 @@ class FakeGh:
     def __init__(self, views: list[dict], merged: list[dict] | None = None,
                  diffs: dict[int, str] | None = None, merge_fails: str = "",
                  delete_fails: str = "", update_fails: str = "",
+                 auto_arm_fails: str = "",
                  pipeline_seconds: float | None = None,
                  body: str = CLEAN_BODY, files: list[str] | None = None):
         self.views = list(views)
@@ -778,6 +895,7 @@ class FakeGh:
         self.merge_fails = merge_fails
         self.delete_fails = delete_fails
         self.update_fails = update_fails
+        self.auto_arm_fails = auto_arm_fails
         self.pipeline_measurement = pipeline_seconds
         self.body = body
         self.files = ["README.md"] if files is None else list(files)
@@ -786,6 +904,7 @@ class FakeGh:
         self.measured = 0
         self.merges: list[tuple[int, str]] = []
         self.updates: list[tuple[str, int, str]] = []
+        self.auto_arms: list[tuple[str, str]] = []
 
     def pr_body(self, pr: int) -> str:
         self.pr_body_calls += 1
@@ -805,6 +924,8 @@ class FakeGh:
             kind = "first"
         elif "mergeCommit" in fields:
             kind = "after"
+        elif "autoMergeRequest" in fields:
+            kind = "armed"
         else:
             kind = "again"
         return self._next(kind)
@@ -823,6 +944,12 @@ class FakeGh:
         self.merges.append((pr, head))
         if self.merge_fails:
             return subprocess.CompletedProcess(["gh"], 1, "", self.merge_fails)
+        return subprocess.CompletedProcess(["gh"], 0, "", "")
+
+    def enable_auto_merge(self, node_id: str, head: str) -> subprocess.CompletedProcess:
+        self.auto_arms.append((node_id, head))
+        if self.auto_arm_fails:
+            return subprocess.CompletedProcess(["gh"], 1, "", self.auto_arm_fails)
         return subprocess.CompletedProcess(["gh"], 0, "", "")
 
     def update_branch(self, slug: str, pr: int, head: str) -> subprocess.CompletedProcess:
@@ -905,7 +1032,9 @@ def _view(kind: str, head: str = "a" * 40, state: str = "OPEN",
         for i, (name, conclusion) in enumerate(checks)
     ]
     return {
-        "__kind": kind, "number": number,
+        "__kind": kind, "number": number, "id": "PR_kwDO7testnode",
+        "autoMergeRequest": ({"enabledAt": "2026-01-01T00:00:00Z"}
+                             if kind == "armed" else None),
         "state": "MERGED" if kind == "after" else state, "isDraft": draft,
         "headRefOid": head, "headRefName": "wt/t_test",
         "mergeStateStatus": merge_state,
@@ -925,7 +1054,7 @@ def self_test() -> int:
     import contextlib
     import io
 
-    cases: list[tuple[str, dict, bool, bool]] = []
+    cases: list[tuple[str, dict, bool, bool, bool]] = []
 
     def green() -> dict:
         return dict(
@@ -939,6 +1068,7 @@ def self_test() -> int:
                                       merge_fails=case.get("merge_fails", ""),
                                       delete_fails=case.get("delete_fails", ""),
                                       update_fails=case.get("update_fails", ""),
+                                      auto_arm_fails=case.get("auto_arm_fails", ""),
                                       pipeline_seconds=case.get("pipeline_seconds"),
                                       body=case.get("body", CLEAN_BODY),
                                       files=case.get("files"))
@@ -947,7 +1077,8 @@ def self_test() -> int:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = merge(7, gh, git, budget=case.get("budget"),
                          sleep=lambda seconds: None,
-                         clock=case.get("clock") or FakeClock())
+                         clock=case.get("clock") or FakeClock(),
+                         auto=case.get("auto", False))
         return code, out.getvalue(), err.getvalue()
 
     def check(name: str, condition: bool, detail: str = "") -> None:
@@ -958,6 +1089,7 @@ def self_test() -> int:
 
     def expect(name: str, case: dict, code: int, needles: tuple[str, ...],
                may_merge: bool = False, may_update: bool = False,
+               may_arm: bool = False,
                updates: tuple[tuple[str, int, str], ...] | None = None) -> None:
         try:
             got, out, err = run(case)
@@ -980,7 +1112,7 @@ def self_test() -> int:
                   f"wanted {list(updates)}")
             raise SystemExit(1)
         print(f"ok   canary {name}")
-        cases.append((name, case, may_merge, may_update))
+        cases.append((name, case, may_merge, may_update, may_arm))
 
     # 0. The BEHIND budget is the measurement, not a constant: twice the last
     #    observed `pipeline`, and the old floor when the run API cannot answer.
@@ -1287,15 +1419,72 @@ def self_test() -> int:
           f"code={overridden} merges={override.merges} "
           f"body_reads={override.pr_body_calls}")
 
+    # 29. `--auto`: a head whose checks are still running arms instead of
+    #     merging; the mutation is pinned to the exact head and the evidence
+    #     line says armed, never merged.
+    pending_arm = {"auto": True, "views": [
+        _view("first", merge_state="BLOCKED",
+              checks=(("pipeline", "IN_PROGRESS"),
+                      ("portability (static)", "SUCCESS"))),
+        _view("again"),
+        _view("armed"),
+    ]}
+    expect("pending head arms auto-merge", pending_arm, 0,
+           ("merge_pr: pr=#7 head=aaaaaaaaa armed=auto-merge "
+            "checks=pipeline:IN_PROGRESS,portability (static):SUCCESS",),
+           may_arm=True)
+    check("the arm pins the node id and the exact head, and never merges",
+          pending_arm["_gh"].auto_arms == [("PR_kwDO7testnode", "a" * 40)]
+          and not pending_arm["_gh"].merges,
+          f"arms={pending_arm['_gh'].auto_arms} merges={pending_arm['_gh'].merges}")
+
+    # 30. Arming is not a way to launder a known-red sha.
+    expect("red check refuses to arm",
+           {"auto": True, "views": [_view("first", checks=(
+               ("pipeline", "FAILURE"), ("portability (static)", "SUCCESS")))]},
+           1, ("pipeline", "FAILURE"), updates=())
+
+    # 31. A draft never arms, pending or not.
+    expect("draft refuses to arm",
+           {"auto": True, "views": [_view("first", draft=True,
+                                          checks=(("pipeline", "IN_PROGRESS"),))]},
+           1, ("draft",), updates=())
+
+    # 32. DIRTY never resolves on its own; arming must not wait on a conflict.
+    expect("dirty head refuses to arm",
+           {"auto": True, "views": [_view("first", merge_state="DIRTY")]},
+           1, ("DIRTY",), updates=())
+
+    # 33. GitHub refusing the mutation is a named refusal, not a silent arm.
+    expect("a refused arm mutation is named",
+           {"auto": True, "auto_arm_fails": "GraphQL: head oid refused",
+            "views": [_view("first"), _view("again")]},
+           1, ("GitHub refused to arm auto-merge", "GraphQL: head oid refused"),
+           may_arm=True)
+
+    # 34. A successful mutation with no read-back arm is exit 2, never claimed.
+    no_arm = _view("armed")
+    no_arm["autoMergeRequest"] = None
+    expect("an arm with no read-back is not claimed",
+           {"auto": True, "views": [_view("first"), _view("again"), no_arm]},
+           2, ("read-back shows no",), may_arm=True)
+
+    # 35. The head moving between the check read and the pin refuses the arm.
+    expect("head moved before the pin refuses to arm",
+           {"auto": True, "views": [_view("first", head="a" * 40),
+                                    _view("again", head="d" * 40)]},
+           1, ("head-moved", "between the check read and the arm"), updates=())
+
     # A refusal must not have merged. Checked after the fact, once, because a
     # refusal that still calls `gh pr merge` is the defect this script exists
     # to prevent. The same pass holds the update count: no refusal may update
     # the branch unless its case says the update was the thing being refused.
-    for name, case, may_merge, may_update in cases:
+    for name, case, may_merge, may_update, may_arm in cases:
         gh = FakeGh(list(case["views"]), merged=case.get("merged"),
                     diffs=case.get("diffs"), merge_fails=case.get("merge_fails", ""),
                     delete_fails=case.get("delete_fails", ""),
                     update_fails=case.get("update_fails", ""),
+                    auto_arm_fails=case.get("auto_arm_fails", ""),
                     pipeline_seconds=case.get("pipeline_seconds"),
                     body=case.get("body", CLEAN_BODY),
                     files=case.get("files"))
@@ -1305,7 +1494,8 @@ def self_test() -> int:
             try:
                 code = merge(7, gh, git, budget=case.get("budget"),
                              sleep=lambda seconds: None,
-                             clock=case.get("clock") or FakeClock())
+                             clock=case.get("clock") or FakeClock(),
+                             auto=case.get("auto", False))
             except Exception as exc:
                 print(f"FAIL canary {name}: raised {type(exc).__name__}: {exc}")
                 return 1
@@ -1318,6 +1508,10 @@ def self_test() -> int:
             return 1
         if len(gh.updates) > BEHIND_UPDATE_ATTEMPTS:
             print(f"FAIL canary {name}: {len(gh.updates)} update-branch calls")
+            return 1
+        if gh.auto_arms and not may_arm:
+            print(f"FAIL canary {name}: armed auto-merge without may_arm "
+                  f"({gh.auto_arms})")
             return 1
 
     print(f"PASS — {len(cases)} canaries, every refusal named")
@@ -1336,7 +1530,8 @@ def main(argv: list[str]) -> int:
     git = Git(root)
     try:
         return merge(pr, Gh(root), git, root=root,
-                     skip_preflight="--skip-preflight" in argv)
+                     skip_preflight="--skip-preflight" in argv,
+                     auto="--auto" in argv)
     except GhError as exc:
         print(f"merge_pr: {exc}", file=sys.stderr)
         return 2
