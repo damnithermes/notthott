@@ -55,13 +55,17 @@ CHECKED_AT = "2026-12-08T00:00:00Z"
 
 # `catalog` is the parser's dungeons slice (already selected for --character
 # upstream, so character is not a varying read of this core); `level` is the
-# request read the bracket test is bound to.
+# request read the bracket test is bound to; `show_all` (--all) is the request
+# read that also emits non-covering rows (an adversarial run froze it off and
+# both gates passed, because every tested row covered — it is now bound).
 BINDINGS = {
     "reads": {
         "catalog": {"kind": "source", "varies": True,
                     "why": "the dump's dungeons slice: activities with min/maxLevelSuggestion and maxPlayers"},
         "level": {"kind": "request", "varies": True,
                   "why": "--level is the bracket the catalog is filtered against"},
+        "show_all": {"kind": "request", "varies": True,
+                     "why": "--all also emits dungeons whose bracket does not cover the level"},
     },
     "writes": ["name", "min", "max", "players", "covers", "fit"],
 }
@@ -159,6 +163,17 @@ def self_test():
     rows31 = scan_rows(_synthetic_catalog(), 31)
     assert [(r["name"], r["fit"]) for r in rows31] == [("Alpha Dungeon", "edge")], rows31
     checks += 1
+    # --all is a bound request read, not decoration: at level 31 Beta Dungeon
+    # (20-30) is out of bracket and appears only with show_all. An adversarial
+    # copy with show_all frozen off passed this self-test before this block
+    # existed, because every row above covered.
+    rows31_all = scan_rows(_synthetic_catalog(), 31, show_all=True)
+    assert [(r["name"], r["fit"], r["covers"]) for r in rows31_all] == \
+        [("Alpha Dungeon", "edge", True), ("Beta Dungeon", "out", False)], rows31_all
+    checks += 1
+    assert rows31 != rows31_all, \
+        "show_all (request) is bound to a constant; --all emitted nothing new"
+    checks += 1
     # Planted defect: a catalog row claiming the Dungeons category with a
     # player count outside the instance set must stay excluded; if the filter
     # died, this row would appear and the count would move.
@@ -208,7 +223,10 @@ def check_bindings():
                                  "maxPlayers": 10})
     moved_catalog = scan_rows(bigger, 26)
     assert base != moved_catalog, "catalog (source) is bound to a constant"
-    print("check-bindings: PASS 2 varying read(s) reach the answer")
+    moved_all = scan_rows(_synthetic_catalog(), 31, show_all=True)
+    assert scan_rows(_synthetic_catalog(), 31) != moved_all, \
+        "show_all (request) is bound to a constant"
+    print("check-bindings: PASS 3 varying read(s) reach the answer")
     return 0
 
 
