@@ -78,10 +78,13 @@ rows — the ones only the dump can answer — are the `not-yet` ones.
   blueprint with no dates; **a version number is not a calendar promise**. Tags
   are cut from clean `main` after release checks, with the owner signing `v1.0.0`.
   An adjudication on 2026-12-07 ruled FALSE on "every fix means a new release".
-- It does not lower the trust boundary to go faster. Design-surface merges are
-  signed by a root-owned permit naming the exact PR and head; that signature is
-  now supplied by an owner-installed, self-updating tick, and every gate still
-  runs. No permit for a half-finished skin at three in the morning.
+- It does not lower the trust boundary to go faster. Owner ruling 2026-12-08:
+  **no fences, determinism kept** — the design-permit lane fence (`UI_FENCE`,
+  the root-owned permit, the CSS carve-out) is removed, not narrowed, and a
+  pull request merges on the required checks alone. What replaced the fence is
+  stronger, not weaker: the determinism ratchet, the required checks (ruleset
+  28806156), the trust-root tripwire, and a re-pin that verifies its own drift
+  against green-PR provenance before it writes (`testing/repin_trust_root.py`).
 - It does not fabricate results, soften a red gate, or turn an unverified claim
   into a shipped row.
 

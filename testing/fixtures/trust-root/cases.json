@@ -5,6 +5,7 @@
     "testing/process_watchdog.py": "# testing/process_watchdog.py\n",
     "testing/land.py": "# testing/land.py\n",
     "testing/trust_root.py": "# testing/trust_root.py\n",
+    "testing/repin_trust_root.py": "# testing/repin_trust_root.py\n",
     ".github/workflows/ci.yml": "# .github/workflows/ci.yml\n",
     "testing/triage.py": "# testing/triage.py\n"
   },
@@ -15,6 +16,7 @@
       "testing/process_watchdog.py": "5e1c7f2166eee07251896ab8dd4c5832b4e94414d5b6c315969ff03c6c436697",
       "testing/land.py": "bf515dcbcfa1e2337e17b7fbb1896af94abaeb4c7734ab4a99924e7db215f1e1",
       "testing/trust_root.py": "05a7a0d7aa9d99124aee8a6d1f717450949a757517a426b04e62e474cde03a7e",
+      "testing/repin_trust_root.py": "82a6a47a85574830eace44c71229e1c2e4e970a0871864a52b35b399c232cc10",
       ".github/workflows/ci.yml": "0f364df6d328c8bb18cf6c18cb61b62a5b82c35d93a54899e07d8ae1357dbe51",
       "testing/triage.py": "a78c77d86fbd5d5ac2e611fbdf5f1e134407e5539d8da407f9f7405b072612ea"
     },
@@ -26,6 +28,6 @@
       "testing/land.py"
     ]
   ],
-  "source": "hand-written on 2026-12-06 from the drift rule: seven gate files, five digests current and land.py's stale, so the only expected finding is one drift on testing/land.py",
-  "_why": "Hand-written from the rule, not dumped from the tool: a tree of six gate files, a manifest that pins the current bytes of five and the previous bytes of land.py, and the one finding that rule implies."
+  "source": "hand-written on 2026-12-06 from the drift rule: eight gate files, seven digests current and land.py's stale, so the only expected finding is one drift on testing/land.py; the pin list gained testing/repin_trust_root.py on 2026-12-08 and the fixture gained its row in the tree and the manifest at the same time",
+  "_why": "Hand-written from the rule, not dumped from the tool: a tree of eight gate files, a manifest that pins the current bytes of seven and the previous bytes of land.py, and the one finding that rule implies."
 }
