@@ -44,6 +44,9 @@ same cache at the same --now are byte-identical. Exit codes: 0 ok, 2 usage,
 from __future__ import annotations
 
 import argparse
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import re
@@ -1032,8 +1035,11 @@ def _refusal(code, fn):
 
 def self_test():
     failures = []
+    total = 0
 
     def check(label, condition, detail=""):
+        nonlocal total
+        total += 1
         if condition:
             print(f"  ok   {label}")
         else:
@@ -1300,6 +1306,94 @@ def self_test():
         check("planted tsm_prices import is flagged", "tsm_prices" in rules)
         check("planted dated-archive reader is flagged", "dated archive" in rules)
 
+        # formula-mutation probes: corrupt the pricing formula, not the
+        # input. Replay can lock a systematically wrong formula in
+        # byte-perfectly, so each probe copies this module's source to a
+        # temp dir, mutates the production helper's text, imports the copy
+        # under a distinct name (the original scripts dir stays on sys.path
+        # so sibling imports resolve), and requires both the hand-derived
+        # value and the replay comparison against
+        # testing/fixtures/auction-readers/ah-contract-expected.json to
+        # refuse the mutated answer by name. The real module file is never
+        # written; the temp dir is removed on exit.
+        def mutation_probe(anchor, insert_line, item_id, field, expected,
+                           mutated_want):
+            try:
+                source = Path(__file__).read_text(encoding="utf-8")
+                if source.count(anchor) != 1:
+                    return False, (f"mutation anchor {anchor!r} occurs "
+                                   f"{source.count(anchor)}x, want 1x")
+                mutated_source = source.replace(anchor, anchor + insert_line, 1)
+                with tempfile.TemporaryDirectory(
+                        prefix="ah-contract-mutation-") as mut_tmp:
+                    mut_path = Path(mut_tmp) / "ah_contract_mutated.py"
+                    mut_path.write_text(mutated_source, encoding="utf-8",
+                                        newline="")
+                    scripts_dir = str(Path(__file__).resolve().parent)
+                    if scripts_dir not in sys.path:
+                        sys.path.insert(0, scripts_dir)
+                    name = f"ah_contract_mut_{item_id}_{field}"
+                    spec = importlib.util.spec_from_file_location(name, mut_path)
+                    if spec is None or spec.loader is None:
+                        return False, f"cannot load mutated copy {mut_path}"
+                    mod = importlib.util.module_from_spec(spec)
+                    sys.modules[name] = mod
+                    spec.loader.exec_module(mod)
+                    # The copy sits outside the repo, so its repo-relative
+                    # globals point at the temp dir; repoint them at this
+                    # checkout before any read or replay on the copy.
+                    setattr(mod, "ROOT", ROOT)
+                    setattr(mod, "FIXTURE", FIXTURE)
+                    setattr(mod, "CLIENT_TABLES", CLIENT_TABLES)
+                    mod.reset_vendor_cache()
+                    cfg = ah_settings.resolve(
+                        settings_path=ah_settings.CANARY_SETTINGS, env={})
+                    row = mod.read(cfg, db_path=good, now=moment,
+                                   item_ids=[item_id])["items"][0]
+                    mutated_value = row[field]
+                    replay_out = io.StringIO()
+                    with contextlib.redirect_stderr(replay_out), \
+                            contextlib.redirect_stdout(replay_out):
+                        replay_rc = mod.replay(
+                            ROOT / "testing/fixtures/auction-readers/"
+                                   "ah-contract-expected.json")
+                    mod.reset_vendor_cache()
+                    refused_by_name = (
+                        replay_rc != 0
+                        and f"items[{item_id}]" in replay_out.getvalue()
+                        and field in replay_out.getvalue())
+                    ok = (mutated_value == mutated_want
+                          and mutated_value != expected
+                          and refused_by_name)
+                    detail = (
+                        f"mutated {field}={mutated_value!r} "
+                        f"(want {mutated_want!r}, hand-derived {expected!r}); "
+                        f"replay rc={replay_rc} "
+                        f"refused_by_name={refused_by_name}; replay: "
+                        + " | ".join(replay_out.getvalue().splitlines()[:3]))
+                    return ok, detail
+            except Exception as exc:  # noqa: BLE001 - the failure is the finding
+                return False, f"{type(exc).__name__}: {exc}"
+
+        # Anchors are split literals: written whole, the probe's own source
+        # would be a second occurrence of the anchor it searches for.
+        ok, detail = mutation_probe(
+            "def market_unit(offers, share=" + "DEPTH_SHARE):",
+            "\n    return int(offers[0][0]) if offers else None"
+            "  # MUTATION-PROBE market_unit->min",
+            1000, "market_unit", 400, 300)
+        check("formula-mutation probe: market_unit->min (item 1000 "
+              "market_unit 300 != hand-derived 400, replay refuses by name)",
+              ok, detail)
+        ok, detail = mutation_probe(
+            "def median_" + "int(values):",
+            "\n    return int(min(values)) if values else None"
+            "  # MUTATION-PROBE median_int->min",
+            1003, "median_unit", 500000, 5000)
+        check("formula-mutation probe: median_unit->min (item 1003 "
+              "median_unit 5000 != hand-derived 500000, replay refuses "
+              "by name)", ok, detail)
+
     # live cache: only when the gitignored DB tree is bootstrapped locally
     try:
         live_db = ah_settings.ah_db()
@@ -1326,7 +1420,8 @@ def self_test():
         for line in failures:
             print(f"  - {line}")
         return 2
-    print("self-test ok")
+    print(f"self-test: {total - len(failures)}/{total} checks passed, "
+          "planted defects refused by name")
     return 0
 
 
