@@ -4,7 +4,7 @@ Character state lives in `~/wow-character/<char>/`. The pull flow refreshes it
 so the state folder is the single source of truth for the leveling engine.
 
 Folder contract: `wow-character/` holds character state folders only, plus
-`router/` (module tooling: the render recipe, templates, and the `hermes-addon/`
+`router/` (module tooling: the render recipe, templates, and the `notthott/`
 addon-source fork). Import is dump- or armory-driven and never scans the
 directory, so non-state folders are ignored; a character slug that would collide
 with a reserved folder is refused.
@@ -16,13 +16,13 @@ that alters a field, and bump the toolchain version.
 ## One command
 
 ```bash
-wow-sync/router/scripts/wow_character_sync.py --dump <path>/HermesAddon.lua
+wow-sync/router/scripts/wow_character_sync.py --dump <path>/Notthott.lua
 ```
 
 The importer does the whole chain deterministically — no hand-assembly:
 
-1. **Parse** the dump (pure stdlib; a HermesAddon.lua can hold **several
-   characters**, every one is imported — see `../NOTES-hermesaddon-dumps.md`).
+1. **Parse** the dump (pure stdlib; a Notthott.lua can hold **several
+   characters**, every one is imported — see `../NOTES-notthott-dumps.md`).
 2. **Extract** per character into `wow-character/<firstname>-<lastname>/`:
    - `<first>-completed-quests.json` (quest log + gate results)
    - `wow-armory-<slug>.json` (identity, gear, professions, specs)
@@ -122,9 +122,9 @@ Add a character by importing a dump — do not append rows by hand.
 
 ## Inputs
 
-1. `HermesAddon.lua` dump via FTP (FileZilla, read-only) — saved vars incl.
+1. `Notthott.lua` dump via FTP (FileZilla, read-only) — saved vars incl.
    completed quests and the full addon storage. Pull it first
-   (`~/scripts/fetch-hermesaddon.sh HermesAddon.lua`) and pass the resulting
+   (`wow-sync/router/scripts/fetch-notthott.sh`) and pass the resulting
    file to `--dump`.
 2. The Forever armory page — `--armory <name|slug|url>` for identity/gear/
    professions/specs without a dump. No quest data.

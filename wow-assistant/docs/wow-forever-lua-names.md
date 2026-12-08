@@ -4,7 +4,7 @@ Reference: `~/src/goldfinder/wow-addons/reference/api.json` — 396 systems, 662
 functions, 1816 events, harvested from the live client's own in-game API
 documentation tables by the ForeverProbe addon (`scripts/extract-api.js` renders
 it). Header says **WoW: Forever 1.60.1, build 70862, Interface 16001**; the game
-client in the HermesAddon dumps reports build 71139, so this index is two builds
+client in the addon dumps (`HermesAddon-31.lua`) reports build 71139, so this index is two builds
 behind the live client. Anything not in it might still exist — verify in game
 before relying on it.
 
@@ -66,7 +66,7 @@ Match rule: the entry whose first word equals your given name and which has more
 after it. Anything else is another player whose name merely contains yours
 ("Elanthy ZW"), so it is discarded.
 
-Implemented in `wow-character/router/hermes-addon/HermesAddon/Who.lua` (addon
+Implemented in `wow-character/router/notthott/Notthott/Who.lua` (addon
 0.21.1, diagnostics always written since 0.21.2, `nameProbe` since 0.21.3): one
 query per session when the surname is unknown, result kept as the `who` section
 and copied into `character.nameFull`; `/mcp probe` records the raw who candidates

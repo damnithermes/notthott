@@ -1,6 +1,6 @@
 # router — pipeline recipes
 
-State in: armory spec + quest log (FTP/HermesAddon pull); polestar base route;
+State in: armory spec + quest log (FTP/Notthott pull); polestar base route;
 SPF walk store. State out: filtered on-demand plan per character.
 
 - `README.md` — pipeline overview

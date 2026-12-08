@@ -15,8 +15,8 @@ is not the maintainer.
 | Host | The maintainer's machine | `python3 wow-site/server.py --port 8765`. No container, no cloud dependency. |
 | Read model | `wow-sync/databases/recipes/wow-forever-db/wow_read.db` | Rebuilt, not hand-edited. Build recipe in `wow-sync/`. |
 | Market cache | `wow-sync/databases/recipes/wow-forever-db/ah_cache.db` | Rebuilt from the AH sync; never the source of truth. |
-| Addon | `wow-character/router/hermes-addon/dist` | GPL-3.0-or-later upstream; `NOTICE` carries the attribution. Built by `testing/addon_release.py`. |
-| Character state | `wow-character/<slug>/` | Rebuilt from an armory pull or a `HermesAddon.lua` dump. |
+| Addon | `wow-character/router/notthott/dist` | GPL-3.0-or-later upstream; `NOTICE` carries the attribution. Built by `testing/addon_release.py`. |
+| Character state | `wow-character/<slug>/` | Rebuilt from an armory pull or a `Notthott.lua` dump. |
 
 ## Where the history lives
 

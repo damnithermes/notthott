@@ -14,7 +14,7 @@ tree automatically, and a future sync is a deliberate port, file by file.
 ## Purpose
 
 The addon is the site's sensor. It reads the client's own API, writes
-`SavedVariables/HermesAddon.lua` in the shape `DUMP-FORMAT.md` documents, and
+`SavedVariables/Notthott.lua` in the shape `DUMP-FORMAT.md` documents, and
 stops there.
 
 Every dump-backed fact the site shows arrives from that file through
@@ -81,9 +81,9 @@ decision for the owner, not a card:
 
 | Name | Value |
 |---|---|
-| addon folder | `HermesAddon` |
-| SavedVariables root | `HermesAddonDB` |
-| dump file | `HermesAddon.lua` |
+| addon folder | `Notthott` |
+| SavedVariables root | `NotthottDB` |
+| dump file | `Notthott.lua` |
 | TOC attribution | the `## Author`, `## X-Fork-Of` and `## X-License` lines |
 | source headers | the GPL-3.0-or-later SPDX line and the upstream copyright line in every `.lua` |
 | lineage | the table in `NOTICE` |

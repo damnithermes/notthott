@@ -4,7 +4,7 @@
 The route-injection file (polestar/data/dungeon-runs.json) only lists dungeons the
 Forge guides route through and silently omits new Forever dungeons (Alcaz Prison,
 Blackmaw Hold, The Shaper's Terrace, Krol'dok Stronghold were absent 2026-11-30).
-The authoritative per-dump catalog is the HermesAddon dump's `dungeons` slice, which
+The authoritative per-dump catalog is the Notthott dump's `dungeons` slice, which
 carries every instance with minLevelSuggestion / maxLevelSuggestion / maxPlayers.
 
 This tool pulls that slice from a fresh dump, filters to genuine instances (5/10/15/40
@@ -14,7 +14,7 @@ open quests gets surfaced instead of hiding behind the route file.
 
 Usage:
   dungeon_scan.py --level 48 [--dump PATH] [--character C] [--all]
-    --dump      HermesAddon.lua path (default: the scratch cache copy)
+    --dump      Notthott.lua path (default: the scratch cache copy)
     --character character key or prefix (default: Douglas)
     --level     current player level (Armory truth)
     --all       also print dungeons NOT covering the level
@@ -31,14 +31,14 @@ import os
 import subprocess
 import sys
 
-DUMP_DEFAULT = os.path.expanduser('~/.hermes/cache/scratch/hermesaddon/HermesAddon.lua')
+DUMP_DEFAULT = os.path.expanduser('~/.hermes/cache/scratch/hermesaddon/Notthott.lua')
 PARSER = os.path.expanduser('~/.hermes/skills/wow-forever/addon/scripts/parse_dump.py')
 DUNGEON_PLAYERS = {5, 10, 15, 40, 25}
 
 
 def load_catalog(dump, character):
     if not os.path.exists(dump):
-        sys.exit(f'dump not found: {dump} (run ~/.hermes/scripts/fetch-hermesaddon.sh first)')
+        sys.exit(f'dump not found: {dump} (run wow-sync/router/scripts/fetch-notthott.sh first)')
     out = subprocess.run(
         ['python3', PARSER, dump, '--slice', 'dungeons', '--character', character],
         capture_output=True, text=True)

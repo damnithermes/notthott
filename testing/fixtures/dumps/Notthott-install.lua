@@ -1,9 +1,9 @@
 -- A hand-written dump for the possession-claim gates: the shape an addon
--- 0.25.0 capture has, with a known installation id and two characters.
--- It is not a real capture; `HermesAddon-fixture.lua` stays the real one, and
+-- 0.26.0 capture has, with a known installation id and two characters.
+-- It is not a real capture; `Notthott-fixture.lua` stays the real one, and
 -- deliberately carries no NotthottInstall so the "pre-change dump" path keeps a
 -- fixture of its own.
-HermesAddonDB = {
+NotthottDB = {
 	["schema"] = 2,
 	["NotthottInstall"] = "6b1d0f4a92ce73b58d10af6e2c4b9a07",
 	["characters"] = {
@@ -25,7 +25,7 @@ HermesAddonDB = {
 				{ ["name"] = "Stormwind", ["standing"] = "Honored", ["value"] = 7505, ["ceiling"] = 12000 },
 			},
 			["dumpedAt"] = 1796334000,
-			["addonVersion"] = "0.25.0",
+			["addonVersion"] = "0.26.0",
 		},
 		["Grace-6796"] = {
 			["character"] = {
@@ -42,7 +42,7 @@ HermesAddonDB = {
 			},
 			["completedQuests"] = {},
 			["dumpedAt"] = 1796334000,
-			["addonVersion"] = "0.25.0",
+			["addonVersion"] = "0.26.0",
 		},
 	},
 	["last"] = "Ada-6796",

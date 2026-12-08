@@ -3,7 +3,7 @@
 
 The loop's telemetry has been one-sided: every session logs a prediction, nearly
 every case stays pending, nothing ever re-checks. This script surfaces what the
-fresh HermesAddon dump proves about each pending case so the NEXT session can
+fresh Notthott dump proves about each pending case so the NEXT session can
 close it with evidence instead of leaving it buried.
 
 It deliberately does NOT auto-close anything. Verdict strings are only ever
@@ -129,7 +129,7 @@ def annotate_case(case, obs):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("dump", nargs="?",
-                    default=str(Path.home() / ".hermes/cache/scratch/hermesaddon/HermesAddon.lua"))
+                    default=str(Path.home() / ".hermes/cache/scratch/hermesaddon/Notthott.lua"))
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 

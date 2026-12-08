@@ -10,7 +10,7 @@ Rounds
          ratio; each state folder is written under the run dir, never in wow-character
   data   one deliberate data fault per case (dangling next, broken levels header,
          unknown zone, quest missing from the DB, duplicate ids)
-  seam   (opt-in) mutate a HermesAddon dump, import it with wow-sync, then draft:
+  seam   (opt-in) mutate a Notthott dump, import it with wow-sync, then draft:
          the character -> state -> guide chain end to end
 
 Failure classes
@@ -256,7 +256,7 @@ def _char_span(text, key):
 
 
 def mutate_dump(text, mode):
-    """One mutation of a HermesAddon.lua dump, as it would arrive from a bad pull."""
+    """One mutation of a Notthott.lua dump, as it would arrive from a bad pull."""
     if mode == "truncated":
         return text[: int(len(text) * 0.7)]
     if mode == "drop_character":
@@ -389,7 +389,7 @@ def main():
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--rounds", default="gen", help="comma list: gen,data,seam")
     ap.add_argument("--seam", action="store_true", help="also torture the dump -> state seam")
-    ap.add_argument("--dump", help="HermesAddon.lua dump for --seam")
+    ap.add_argument("--dump", help="Notthott.lua dump for --seam")
     ap.add_argument("--keep", action="store_true", help="keep every state folder after the run")
     ap.add_argument("--keep-failed", action="store_true",
                     help="keep only the state folders of failing cases (repro)")
@@ -491,7 +491,7 @@ def main():
 
     if "seam" in rounds:
         if not args.dump:
-            print("ERROR: --rounds seam needs --dump <HermesAddon.lua>", file=sys.stderr)
+            print("ERROR: --rounds seam needs --dump <Notthott.lua>", file=sys.stderr)
             return 2
         report["seam"] = apply_seam(work, Path(args.dump).expanduser(), 
                                     ["unknown_ids", "drop_character", "level_flip", "truncated"])

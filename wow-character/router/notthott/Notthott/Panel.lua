@@ -25,7 +25,8 @@ local panel
 local DUMP_WALK_DEPTH = 20
 
 local function characterCount()
-    local characters = HermesAddonDB and HermesAddonDB.characters
+    local db = NotthottDB or HermesAddonDB
+    local characters = db and db.characters
     if type(characters) ~= "table" then return 0 end
     local count = 0
     for _, dump in pairs(characters) do

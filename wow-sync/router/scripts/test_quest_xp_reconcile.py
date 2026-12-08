@@ -30,6 +30,7 @@ _spec.loader.exec_module(sync)
 
 QUESTS_JSON = SCRIPTS.parents[1] / "databases/polestar/data/forever/quests.json"
 EXCEPTIONS_JSON = SCRIPTS.parents[1] / "databases/polestar/data/forever/quest-xp-exceptions.json"
+# A capture taken before the 0.26 rename; the filename is history, not a bug.
 REAL_DUMP = Path.home() / ".hermes/attachments/HermesAddon-41.lua"
 CACHE_TAG = "client quest cache, build 1.60.1.71139"
 # Below this the suite is silently testing nothing -- the failure mode a

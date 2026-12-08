@@ -59,7 +59,7 @@ Columns:
 | which professions pay on this book, and why it is not a tier list | wow-auction | `wow-auction/router/scripts/profession_economics.py --json` projects `wow-auction/router/scripts/all_recipe_flips.py`'s per-craft rows by profession into `wow-auction-professions/1`; `wow-site/server.py` dispatches it market-wide, so no character is read | `wow-auction-professions/1` | `/professions` | shipped |
 | flip scan | wow-auction | `wow-auction/router/scripts/wow_blizzard_flip_scan.py --json` prints `wow-auction-flip-scan/1`; the same dispatch | `wow-auction-flip-scan/1` | `/flip-scan` | shipped |
 | vendor watch | wow-auction | `wow-auction/router/scripts/wow_vendor_watch.py --json` prints `wow-auction-vendor-watch/1` from the vendored `wow-auction/router/scripts/tsm_vendor.py` reader in this tree (#268), so the site's JSON path needs no HUD skill scripts; the executive brief's HUD helpers are lazy-imported in brief mode only and refuse `missing_dependency` by name on a host without them | `wow-auction-vendor-watch/1` | `/vendor-watch` | shipped |
-| install the Notthott.bot Addon | wow-site | `wow-site/view.py` addon_install() states the addon's README install steps verbatim (close the game, copy the `HermesAddon` folder, enable it at character select, `/notthott`, upload the SavedVariables file); `wow-site/server.py` serves it with no database behind it | `addon-install` | `/addon` | shipped |
+| install the Notthott.bot Addon | wow-site | `wow-site/view.py` addon_install() states the addon's README install steps verbatim (close the game, copy the `Notthott` folder, enable it at character select, `/notthott`, upload the SavedVariables file); `wow-site/server.py` serves it with no database behind it | `addon-install` | `/addon` | shipped |
 | what changed between two client builds, and when | wow-timeline | `wow-timeline/build.py` diffs two cached exports table by table into a per-build ledger (`wow-timeline/data/timeline/<build>.json`), projects the world dump's own dated `updates` table into `wow-timeline/data/timeline/server.json`, and assembles the document (`wow-timeline/data/timeline.json`) from the ledgers, the pre-history, the hotfix snapshots and that server log; `wow-site/server.py` reads the document read-only and `wow-site/view.py` timeline_page() draws each build's patch notes (the same counts under Items / Spells / Quests) and the server patch log | `timeline-page` | `/timeline` | shipped |
 | the talent trees, and what a talent point buys — all nine classes, at any level | wow-talents | `wow-talents/build.py` reads the client's `Talent`, `TalentTab`, `NumTalentsAtLevel`, `Spell` and `SpellEffect` tables at one build into `wow-talents/data/talents-<build>.json`; `wow-site/server.py` reads the newest document read-only and `wow-site/view.py` talents_page() draws it, selecting a class and a level | `talents-page` | `/talents/{class}?level={level}` | shipped |
 | who runs this, and why | wow-site | `wow-site/view.py` about_page() shows `wow-site/content/about.toml` verbatim beside the cached armory render; `wow-site/renders.py` reads that cache and `wow-sync/router/scripts/character_render.py` fills it from the URL `wow-sync/router/scripts/armory_parse.py` records | `about-page` | `/about` | shipped |
@@ -179,10 +179,10 @@ Three lines carry the Data rule from `CONTRIBUTING.md` onto the page itself:
   and the seven refusal codes; `site_gates.py` holds both.
 - The install page answers the one ask that is support for our own tool rather
   than a fact about the game. Its text is a copy of
-  `wow-character/router/hermes-addon/README.md`, not a second procedure: the
+  `wow-character/router/notthott/README.md`, not a second procedure: the
   module boundary forbids reading a neighbour's `router/` on a request, so the
   words live in `view.py` and `site_gates.py` (`ask-addon`) holds the copy to
-  the README's facts — the folder name `HermesAddon`, the
+  the README's facts — the folder name `Notthott`, the
   `_forever_/Interface/AddOns` path, the `/notthott` command. No archive is
   published yet, so the page says so and names the README's own release command
   instead of inventing a download URL; when a zip is published, that paragraph

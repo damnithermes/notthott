@@ -7,7 +7,7 @@ drafter, and checks it with Polestar's own playtest. No forge build, no model ca
 
 `~/wow-character/<char>/`, written by `wow-sync/router/scripts/wow_character_sync.py`:
 
-- `--dump HermesAddon.lua` — quest log + armory from an in-game pull
+- `--dump Notthott.lua` — quest log + armory from an in-game pull
 - `--armory "<name>"` — identity only (no quest log; the guide runner refuses it)
 
 Field-level guarantees for that folder: `wow-character/STATE-CONTRACT.md`. This

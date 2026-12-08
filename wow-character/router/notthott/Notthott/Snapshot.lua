@@ -227,7 +227,7 @@ local function appendEventErrors(snapshot)
     end
 end
 
--- Collects all enabled sections and saves the character's dump in HermesAddonDB.
+-- Collects all enabled sections and saves the character's dump in NotthottDB.
 -- A logout dump from an empty client does not overwrite the previous one: that one stays (with window data,
 -- loot and XP collected since then) and only gets the lastSkippedLogoutAt marker.
 -- Returns the saved dump and true when the new one was skipped.

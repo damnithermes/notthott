@@ -10,7 +10,7 @@ emit the sections requested. Slices are byte-identical to parse_dump.py --slice
 
 Usage:
   snapshot.py [--dump PATH] [--character NAME] [--all] [--slices s1,s2] [--json]
-    --dump      HermesAddon.lua path (default: scratch cache copy)
+    --dump      Notthott.lua path (default: scratch cache copy)
     --character character key or prefix (default: Douglas)
     --all       emit every captured section plus the completed-quests artifact
     --slices    comma list, e.g. "character,quests,dungeons,flightPaths,xpGains"
@@ -32,7 +32,7 @@ if PARSER_DIR not in sys.path:
     sys.path.insert(0, PARSER_DIR)
 from parse_dump import load_root  # same parser + cache as parse_dump.py
 
-DUMP_DEFAULT = os.path.expanduser('~/.hermes/cache/scratch/hermesaddon/HermesAddon.lua')
+DUMP_DEFAULT = os.path.expanduser('~/.hermes/cache/scratch/hermesaddon/Notthott.lua')
 # Character state lives in wow-character/<slug>/ (STATE-CONTRACT.md), resolved
 # from NOTTHOTT_HOME or the tree (gps -> scripts -> router -> wow-sync -> repo).
 REPO_ROOT = Path(os.environ.get('NOTTHOTT_HOME') or Path(__file__).resolve().parents[4])
@@ -65,7 +65,7 @@ def main():
     args = ap.parse_args()
 
     if not os.path.exists(args.dump):
-        sys.exit(f'dump not found: {args.dump} (run ~/.hermes/scripts/fetch-hermesaddon.sh first)')
+        sys.exit(f'dump not found: {args.dump} (run wow-sync/router/scripts/fetch-notthott.sh first)')
     t0 = time.time()
     root = load_root(Path(args.dump), cache=not args.no_cache)
     key, char = resolve_char(root, args.character)
