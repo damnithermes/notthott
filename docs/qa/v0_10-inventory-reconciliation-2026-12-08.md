@@ -28,22 +28,34 @@ is two documentation files).
 
 - manifest parses, module coverage, entry points, not-yet cards, shipped coverage,
   shipped-row answers, schema orphans — all pass;
-- eleven consuming gates pass, including `repair_cost_gate` (10 vendor windows: 5
-  repair-capable, 3 with a bill, 2 with no damage at capture) and
-  `item_repair_cost_gate` (4 priced items, 2 named refusals);
-- the served checkout answers its example rows: **2 of 2**, on a commit that is neither
-  `main` nor this branch.
+- seven consuming gates pass, not eleven: the run prints 14 `PASS consuming-gate:` lines
+  because each gate runs a self-test plus a real pass. `repair_cost_gate` reads 10 vendor
+  windows (5 repair-capable, 3 with a bill, 2 with no damage at capture) from the committed
+  hand-read capture; `item_repair_cost_gate` reads 4 priced items and 2 named refusals from
+  the committed pricing table. Both run real readers; deploy copies are byte-identical.
+- A route sweep at the deploy gives 33/33 route rows HTTP 200 with a schema, 31 with no
+  host-state refusal, 2 refusing on absent state, and 8 that are CLI-first. The 2 "example
+  rows answered" is the example-probe count, not coverage — my earlier reading was wrong.
 
-So the 2026-12-07 ledger is stale on repair cost and on price/supply with history and
-refusals. The manifest is closer to right than the ledger.
+So the 2026-12-07 ledger is not simply stale. It is **behind on the CLI and still current
+on the page**: `/item/868` and `/item/19019` both print
+`Repair cost unknown: repair cost not in this read-model snapshot (built_at
+2026-12-05T18:03:37Z); the durability extraction landed (#271), rebuild pending.`
+The gates and the CLIs compute repair cost. The HTTP page does not. "Shipped" is true at
+the capability level and false at the page level for that row, and the manifest does not
+distinguish the two.
 
-Two caveats, both real:
+Caveats, corrected against an independent re-run:
 
-- **Scale, not existence.** 2 rows answered at deploy out of 41 shipped. The rest are
-  manifest claims until the shipped-row sweep runs.
-- **Client data absent here.** This checkout has no `ItemSparse.csv` and no usable
-  `client_items.sqlite3`, so repair cost resolved from vendor capture windows; anything
-  client-table-backed is unverified in this environment.
+- **Client data exists as fixtures.** "This checkout has no `ItemSparse.csv`" was wrong.
+  `testing/fixtures/client-build/` carries both; `wow-site/` and the polestar source
+  directory carry only `source.json`, and `capability_gate` prints `client_table_unavailable`.
+  `repair_cost.py` and `item_repair_cost.py` read neither, which is why those gates pass.
+  `wow-site/repair.py` does read client tables — that is the pending path, not a blocker
+  for the two gates.
+- **The 11:30 latch is unevidenced.** Pin mtime is 11:12 and the lane commit is 10:54.
+  Provenance is confirmed (the pin names lane `aced508`, not main); the latch story is not.
+- **`ruleset: null`.** The canary is blind to ruleset changes unless a token is available.
 
 ## Gate report
 
