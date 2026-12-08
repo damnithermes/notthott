@@ -68,6 +68,7 @@ PINNED = (
                             # lane that can weaken its own filter is a lane
                             # nobody is actually constraining
     "testing/trust_root.py",
+    "testing/repin_trust_root.py",
     ".github/workflows/ci.yml",
 )
 
@@ -232,31 +233,54 @@ def replay(fixture_path: Path, *, runner=subprocess.run) -> int:
     return 1
 
 
-def check_bindings(manifest_path: Path) -> int:
+def check_bindings(manifest_path: Path, root: Path) -> int:
     """Prove a varying read actually reaches the logic.
 
     The manifest path is this tool's only request parameter. If it were frozen —
     read from a constant while the flag was accepted — every later run would
     answer for the wrong manifest, which is the exact failure a green self-test
     cannot see.
+
+    The probe flips one pinned digest and demands the comparison's answer change
+    at exactly that file and only there. A constant manifest, a count that no
+    content reaches, or a comparison wired to anything but the manifest cannot
+    produce that delta. Comparing finding *counts* was the defect this replaces:
+    two different manifests can produce the same count, which made the probe
+    blind to both frozen reads and intact ones.
     """
-    with tempfile.TemporaryDirectory(prefix="trust-root-bindings-") as tmp:
-        alt = Path(tmp) / "manifest.json"
-        alt.write_text(json.dumps({"files": {}, "ruleset": None}), encoding="utf-8")
-        try:
-            with_alt = compare(read_manifest(alt), Path("/nonexistent-a"), "x/y",
-                               runner=lambda *a, **k: _no_gh())
-            with_real = compare(read_manifest(manifest_path), Path("/nonexistent-b"),
-                                "x/y", runner=lambda *a, **k: _no_gh())
-        except (OSError, ValueError) as exc:
-            print(f"check-bindings: could not read a manifest ({exc})", file=sys.stderr)
-            return 2
-    if len(with_alt) == len(with_real):
+    try:
+        manifest = read_manifest(manifest_path)
+    except (OSError, ValueError) as exc:
+        print(f"check-bindings: could not read the manifest ({exc})", file=sys.stderr)
+        return 2
+    pinned = manifest.get("files") or {}
+    target = next((rel for rel in PINNED if rel in pinned), None)
+    if target is None:
+        print("check-bindings: the manifest pins no file this tool knows; "
+              "nothing to vary", file=sys.stderr)
+        return 2
+    # The ruleset is exercised by the self-test's own fixtures; this probe is
+    # about the manifest's file pins reaching `compare`.
+    base = {"files": dict(pinned), "ruleset": None}
+    probe = {"files": dict(pinned, **{target: "0" * 64}), "ruleset": None}
+    runner = lambda *a, **k: _no_gh()
+    with_base = compare(base, root, "x/y", runner=runner)
+    with_probe = compare(probe, root, "x/y", runner=runner)
+    delta = [f for f in with_probe if f not in with_base]
+    if with_base == with_probe or not any(
+            f["name"] == "trust-root-drift" and f["path"] == target
+            for f in delta):
         print("check-bindings: the manifest path does not reach the comparison — "
-              "two different manifests produced the same finding count", file=sys.stderr)
+              "flipping a pinned digest changed nothing", file=sys.stderr)
         return 1
-    print(f"check-bindings: PASS — {len(with_alt)} finding(s) from the empty manifest "
-          f"vs {len(with_real)} from the real one")
+    surplus = [f for f in delta
+               if not (f["name"] == "trust-root-drift" and f["path"] == target)]
+    if surplus:
+        print(f"check-bindings: flipping one pin changed other findings too: "
+              f"{surplus}", file=sys.stderr)
+        return 1
+    print(f"check-bindings: PASS — flipping the pin for {target} changed the "
+          f"findings at exactly that file")
     return 0
 
 
@@ -337,40 +361,6 @@ def _gh_json(*payloads):
     return runner
 
 
-DESIGN_PERMIT = Path("/etc/notthott/design-permit")
-
-
-def write_design_permit(pr: str, head: str) -> int:
-    """Record one PR at one head as permitted to touch the design surface.
-
-    Root only, deliberately: this is the single act an unattended process cannot
-    perform, which is what makes the fence mean something. An entry for an older
-    head stays in the file and does not carry over to a new one.
-    """
-    if os.geteuid() != 0:
-        print("trust_root: --permit-design needs root; a permit a worker can write "
-              "is not a boundary", file=sys.stderr)
-        return 2
-    try:
-        int(pr)
-        if len(head) < 7:
-            raise ValueError
-    except ValueError:
-        print(f"trust_root: --permit-design needs a PR number and a head sha, "
-              f"got {pr!r} {head!r}", file=sys.stderr)
-        return 2
-    DESIGN_PERMIT.parent.mkdir(parents=True, exist_ok=True)
-    existing = DESIGN_PERMIT.read_text(encoding="utf-8") if DESIGN_PERMIT.exists() else ""
-    if f"{pr} {head}" in existing:
-        print(f"trust_root: permit for #{pr} at {head[:9]} already recorded")
-        return 0
-    with DESIGN_PERMIT.open("a", encoding="utf-8") as handle:
-        handle.write(f"{pr} {head}\n")
-    os.chmod(DESIGN_PERMIT, 0o444)
-    print(f"trust_root: permitted #{pr} at {head[:9]} to touch the design surface")
-    return 0
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -386,9 +376,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--check-bindings", action="store_true",
                         help="prove the manifest path reaches the comparison")
     parser.add_argument("--header", action="store_true", help="print provenance as JSON")
-    parser.add_argument("--permit-design", nargs=2, metavar=("PR", "HEAD_SHA"),
-                        help="(root) permit one pull request at one head to merge "
-                             "design-surface files")
     return parser
 
 
@@ -420,11 +407,8 @@ def main(argv: list[str] | None = None) -> int:
               f"not armed; nothing verified", file=sys.stderr)
         return 2
 
-    if args.permit_design:
-        return write_design_permit(args.permit_design[0], args.permit_design[1])
-
     if args.check_bindings:
-        return check_bindings(manifest_path)
+        return check_bindings(manifest_path, root)
 
     drift = compare(read_manifest(manifest_path), root, repo)
     if args.json:
