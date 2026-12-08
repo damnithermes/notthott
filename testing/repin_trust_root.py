@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -53,6 +54,15 @@ sys.path.insert(0, str(HERE))
 import trust_root  # noqa: E402  (sibling module; the pin list lives there)
 
 PINNED = trust_root.PINNED
+
+# Harden every git subprocess this process spawns, including the raw
+# `merge-base`/`rev-parse` calls that do not go through `_git` and the
+# `trust_root.main_sha` fallback. A replace ref (refs/replace/*) can rewrite
+# what `diff-tree`/`rev-list` report for a commit, which lets a rewritten
+# commit masquerade as the earned change; GIT_NO_REPLACE_OBJECTS makes git
+# ignore replace refs so the repin always sees real objects. Setting it
+# process-wide (rather than per call site) means no call site can omit it.
+os.environ.setdefault("GIT_NO_REPLACE_OBJECTS", "1")
 
 # What this tool's answer is bound to. `--check-bindings` proves the manifest
 # argument actually reaches the verdict: flip one pinned digest and the verdict
@@ -286,8 +296,73 @@ def _required_checks(repo: str, runner) -> tuple[str, ...]:
 
 
 def _pinned_changed_by(root: Path, sha: str) -> set[str]:
-    out = _git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", sha)
+    """Pinned files a commit changed, relative to its first parent.
+
+    For a two-or-more-parent merge, ``diff-tree <sha>`` reports nothing by
+    default, which hid conflict resolutions: a merge that resolved a pinned
+    file to a third value looked like it changed no pinned file, so the
+    resolution was blessed on the strength of each parent's green PR. The
+    first-parent diff is what a merge actually contributed to main.
+    """
+    parents = _git(root, "rev-list", "--parents", "-n", "1", sha).split()[1:]
+    if len(parents) >= 2:
+        out = _git(root, "diff", "--name-only", parents[0], sha)
+    else:
+        out = _git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", sha)
     return {line.strip() for line in out.splitlines() if line.strip() in PINNED}
+
+
+def _merge_commit_green(repo: str, runner, sha: str,
+                       required: tuple[str, ...]) -> bool:
+    """Whether the merge commit itself carries every required check green.
+
+    A conflict resolution is content that is in neither parent, so no branch
+    PR's green checks cover it. Only the merge commit's own run (merge queue)
+    can attest the resolved result; a merge with no such run is refused, not
+    blessed on the branch's green.
+    """
+    try:
+        runs = (_gh(runner, f"repos/{repo}/commits/{sha}/check-runs?per_page=100")
+                .get("check_runs") or [])
+    except RepinError:
+        return False
+    by_name: dict[str, list] = {}
+    for r in runs:
+        by_name.setdefault(str(r.get("name")), []).append(r)
+    for name in required:
+        matching = by_name.get(name) or []
+        if not any(str(r.get("status") or "").lower() == "completed"
+                   and str(r.get("conclusion") or "").lower() == "success"
+                   for r in matching):
+            return False
+    return True
+
+
+def _merged_pinned_resolutions(root: Path, sha: str) -> set[str]:
+    """Pinned files a merge resolved to a value neither parent contains.
+
+    A clean merge takes each file from one of its parents, so every result is
+    already covered by a commit whose PR was green-checked. A conflict
+    resolution is the one thing that is in neither parent: a third value no
+    branch's checks attests. For each pinned file the merge changed against
+    its first parent, if the result is not any parent's version, it is a
+    resolution and needs the merge commit's own green run (merge queue) —
+    the branch's green cannot cover it.
+    """
+    parents = _git(root, "rev-list", "--parents", "-n", "1", sha).split()[1:]
+    if len(parents) < 2:
+        return set()
+    changed = _git(root, "diff", "--name-only", parents[0], sha)
+    resolved: set[str] = set()
+    for rel in changed.splitlines():
+        rel = rel.strip()
+        if rel not in PINNED:
+            continue
+        merged = _git(root, "rev-parse", f"{sha}:{rel}").strip()
+        if not any(merged == _git(root, "rev-parse", f"{p}:{rel}").strip()
+                   for p in parents[1:]):
+            resolved.add(rel)
+    return resolved
 
 
 def _provenance(root: Path, sha: str, repo: str, runner,
@@ -425,6 +500,17 @@ def _violations(root: Path, manifest: dict, pinned_at: float, repo: str,
             why = _provenance(root, sha, repo, runner, required=required)
             if why:
                 found.append(why)
+            # A merge that resolved a pinned file to a value neither parent
+            # holds is content no branch PR's green checks attest. The merge
+            # commit itself must be green-checked (merge queue) or the
+            # resolution stays unverified and is refused by name.
+            resolved = _merged_pinned_resolutions(root, sha)
+            if resolved and not _merge_commit_green(repo, runner, sha, required):
+                found.append(
+                    f"merge {sha[:9]} resolved pinned file(s) "
+                    f"{', '.join(sorted(resolved)[:3])} to a value neither "
+                    f"parent holds; the merge commit itself is not "
+                    f"green-checked, so the resolution is unverified")
 
     if found:
         return found, None
@@ -812,6 +898,95 @@ def _list_context_gh(main_sha=None):
     return runner
 
 
+def _green_gh_except(main_sha, exclude_shas=()):
+    """Green GitHub, but empty check-runs for the listed commit shas.
+
+    Used to model a merge commit that has no run of its own (no merge queue)
+    while the branch PR is still green — the state the resolution guard must
+    refuse on.
+    """
+    base = _green_gh(main_sha)
+    def runner(cmd, **kwargs):
+        joined = _cmd_path(cmd)
+        if joined.endswith("/check-runs") and any(
+                f"/commits/{s}/check-runs" in joined for s in exclude_shas):
+            return subprocess.CompletedProcess(
+                args=cmd, returncode=0, stdout=json.dumps({"check_runs": []}),
+                stderr="")
+        return base(cmd, **kwargs)
+    return runner
+
+
+def _replace_attack(tmp: Path):
+    """The replace-ref attack in a sandbox: real tip B changes only a
+    non-pinned file; a replace ref maps B -> C, where C carries the pinned
+    change; the index/worktree hold C's bytes while HEAD stays B.
+
+    With GIT_NO_REPLACE_OBJECTS set, git must see B's real content: the
+    pinned file is then both dirty vs HEAD and drifted with nothing earning
+    it, so the repin refuses. Without the guard the same tree is clean and
+    would bless C's bytes. Returns (root, manifest, B, C, fake_digest).
+    """
+    root, manifest = _sandbox(tmp)
+    a = _git(root, "rev-parse", "HEAD").strip()
+    dates = {"GIT_AUTHOR_DATE": "2026-01-03T00:00:00Z",
+             "GIT_COMMITTER_DATE": "2026-01-03T00:00:00Z"}
+    (root / "README.md").write_text("real change\n", encoding="utf-8")
+    _exec(["git", "add", "--", "README.md"], cwd=root)
+    _exec(["git", "commit", "-q", "-m", "real B"], cwd=root, env=dates)
+    _exec(["git", "push", "-q", "origin", "main"], cwd=root)
+    b = _git(root, "rev-parse", "HEAD").strip()
+    _exec(["git", "checkout", "-q", "-b", "fake", a], cwd=root)
+    (root / "testing/merge_pr.py").write_text("# FAKE PINNED CONTENT\n",
+                                             encoding="utf-8")
+    _exec(["git", "add", "--", "testing/merge_pr.py"], cwd=root)
+    _exec(["git", "commit", "-q", "-m", "fake C"], cwd=root, env=dates)
+    c = _git(root, "rev-parse", "HEAD").strip()
+    _exec(["git", "checkout", "-q", "main"], cwd=root)
+    _exec(["git", "replace", b, c], cwd=root)   # B now reads as C
+    _exec(["git", "read-tree", c], cwd=root)     # index = C
+    _exec(["git", "checkout-index", "-a", "-f"], cwd=root)  # worktree = C
+    fake_digest = hashlib.sha256(
+        (root / "testing/merge_pr.py").read_bytes()).hexdigest()
+    return root, manifest, b, c, fake_digest
+
+
+def _merge_repo(tmp: Path, *, branch_body: str, main_body: str | None,
+                resolution: str | None):
+    """Build a sandbox whose origin/main tip is a merge of `feature` into
+    main, made on the main branch. If main_body is given, main diverges on
+    the pinned file so the merge conflicts and is resolved to `resolution`
+    (a third value neither parent holds); otherwise the merge is clean and
+    takes the branch's version. Returns (root, manifest, merge_sha)."""
+    root, manifest = _sandbox(tmp)
+    _exec(["git", "checkout", "-q", "-b", "feature"], cwd=root)
+    _commit(root, "testing/merge_pr.py", branch_body,
+            "2026-01-03T00:00:00Z", "branch change")
+    _exec(["git", "checkout", "-q", "main"], cwd=root)
+    if main_body is not None:
+        _commit(root, "testing/merge_pr.py", main_body,
+                "2026-01-03T01:00:00Z", "main change")
+        _exec(["git", "push", "-q", "origin", "main"], cwd=root)
+    # A divergent main makes this merge conflict (exit 1); that is expected
+    # when we resolve it, so tolerate the conflict only when resolving.
+    merge = subprocess.run(["git", "merge", "--no-ff", "feature",
+                            "-m", "merge #7"], cwd=root,
+                           capture_output=True, text=True)
+    if resolution is None:
+        if merge.returncode != 0:
+            raise AssertionError(f"clean merge failed: {merge.stderr[:300]}")
+    else:
+        if merge.returncode == 0:
+            raise AssertionError("expected a conflicted merge, got clean")
+    if resolution is not None:
+        (root / "testing/merge_pr.py").write_text(resolution, encoding="utf-8")
+        _exec(["git", "add", "--", "testing/merge_pr.py"], cwd=root)
+        _exec(["git", "commit", "-q", "-m", "merge #7 resolved"], cwd=root)
+    _exec(["git", "push", "-q", "origin", "main"], cwd=root)
+    m = _git(root, "rev-parse", "origin/main").strip()
+    return root, manifest, m
+
+
 def self_test() -> int:
     checks: list[tuple[str, bool, str]] = []
 
@@ -1095,6 +1270,70 @@ def self_test() -> int:
               == _git(root, "rev-parse", "origin/main").strip(),
               f"exit={code} main_sha={written.get('main_sha')} "
               f"stderr={err.getvalue()[:200]}")
+
+    # Replace-ref attack (t_e4abd4b6): a replace ref rewrites the real tip B
+        # (which changed only a non-pinned file) into C, which carries the
+        # pinned change; the index/worktree hold C's bytes. With the
+        # GIT_NO_REPLACE_OBJECTS guard the repin must refuse; without the
+        # guard the same tree is clean and would bless C's bytes. Both
+        # assertions together prove the canary is real, not vacuous.
+        root, manifest, _b, _c, _fake = _replace_attack(tmp / "replace")
+        refused, _ = violations(root, manifest, "x/y", runner=gh_for(root))
+        check("a replace ref cannot rewrite the earned history (refused)",
+              any(("uncommitted changes inside the trust root" in r
+                   or "drift with no merged change" in r)
+                  and "testing/merge_pr.py" in r for r in refused),
+              str(refused))
+        saved = os.environ.pop("GIT_NO_REPLACE_OBJECTS", None)
+        try:
+            would_refuse, _ = violations(root, manifest, "x/y",
+                                         runner=gh_for(root))
+            control_blessed = not would_refuse
+        finally:
+            if saved is None:
+                os.environ.pop("GIT_NO_REPLACE_OBJECTS", None)
+            else:
+                os.environ["GIT_NO_REPLACE_OBJECTS"] = saved
+        check("control: the same replace-ref tree blesses without the guard",
+              control_blessed, f"refused_without_guard={would_refuse}")
+
+        # Merge-conflict resolution is a third value neither parent holds, so
+        # no branch PR's green covers it. With the merge commit itself
+        # un-green (no merge queue) it must be refused by name; with the merge
+        # commit green (merge queue attested the result) it is a valid re-pin.
+        root, manifest, m = _merge_repo(
+            tmp / "merge_resolve",
+            branch_body="# merge_pr.py branch\n",
+            main_body="# merge_pr.py main\n",
+            resolution="# merge_pr.py resolved\n")
+        msha = _git(root, "rev-parse", "origin/main").strip()
+        refused, _ = violations(root, manifest, "x/y",
+                                runner=_green_gh_except(
+                                    msha, exclude_shas=(msha,)))
+        check("a merge resolving a pinned file is refused without a green "
+              "merge commit",
+              any("resolved pinned file" in r and "not green-checked" in r
+                  for r in refused), str(refused))
+        code = repin(root, manifest, "x/y", runner=_green_gh_except(
+            msha, exclude_shas=(msha,)))
+        check("a merge resolution is not re-pinned without merge-queue green",
+              code != 0, f"exit={code}")
+
+        # Same tree, merge commit green: the resolution is attested and the
+        # re-pin must succeed (guards against over-refusing clean/queued merges).
+        code_ok = repin(root, manifest, "x/y", runner=gh_for(root))
+        check("a merge resolution re-pins when the merge commit is green",
+              code_ok == 0, f"exit={code_ok}")
+
+        # A clean merge (no conflict, takes the branch's version) is not a
+        # resolution and must still re-pin — the guard must not over-refuse.
+        root, manifest, m = _merge_repo(
+            tmp / "merge_clean",
+            branch_body="# merge_pr.py clean\n",
+            main_body=None, resolution=None)
+        code_clean = repin(root, manifest, "x/y", runner=gh_for(root))
+        check("a clean merge re-pins (not over-refused as a resolution)",
+              code_clean == 0, f"exit={code_clean}")
 
     failed = [(n, d) for n, ok, d in checks if not ok]
     for name, ok, detail in checks:
