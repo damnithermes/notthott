@@ -67,7 +67,7 @@ if [ -z "${SUDO_USER:-}" ] || [ "$SUDO_USER" = "root" ]; then
     exit 2
 fi
 
-REPO="/home/ian/notthott"
+REPO="/home/ian/notthott-main"
 MANIFEST="/etc/notthott/trust-root.sha256"
 REPIN_SRC="$REPO/testing/repin_trust_root.py"
 TRUST_SRC="$REPO/testing/trust_root.py"
@@ -101,8 +101,8 @@ OWNED_RUN=1
 
 # Trust anchors: fill these at install time from merged main (see header).
 # The wrapper refuses while either placeholder remains.
-EXPECTED_REPIN_SHA256="REPLACE_AT_INSTALL_FROM_MERGED_MAIN"
-EXPECTED_TRUST_ROOT_SHA256="REPLACE_AT_INSTALL_FROM_MERGED_MAIN"
+EXPECTED_REPIN_SHA256="493f9bba66a622e30a27ddb4aae4fdae94e06c93c2110f0560443d21da1884be"
+EXPECTED_TRUST_ROOT_SHA256="14eb4543383031654903311158a88f5be33744f267904350e3afe48263094277"
 case "$EXPECTED_REPIN_SHA256 $EXPECTED_TRUST_ROOT_SHA256" in
     *REPLACE_AT_INSTALL*) echo "notthott-repin: embedded digests not filled at install; refusing" >&2; exit 2 ;;
 esac
