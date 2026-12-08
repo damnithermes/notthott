@@ -1373,6 +1373,132 @@ def roadmap_response():
                  _render("roadmap-page", {"snapshot": document, "doc": doc_text}))
 
 
+# --------------------------------------------------------------- stats page
+
+# The read-model tables `/stats` counts, in the order the page draws them:
+# the search kinds, on the tables that hold them. A table name is a literal
+# here and nowhere else a visitor can reach, so the count queries below are
+# fixed strings, never built from request input.
+STATS_TABLES = (("items", "r_items", "Items"),
+                ("quests", "r_quests", "Quests"),
+                ("npcs", "r_npcs", "NPCs"),
+                ("spells", "r_spells", "Spells"),
+                ("sets", "r_sets", "Sets"))
+
+
+def _stats_rows(conn, sql, kind, label):
+    """(rows, present) for one GROUP BY: count desc, then label asc.
+
+    `label(value)` names a group value, or None when the value is one the
+    read model did not record — drawn as its own named row, never dropped
+    into a neighbour. A missing table answers ([], False) so the page can
+    name the absence instead of the route failing on it.
+    """
+    try:
+        found = conn.execute(sql).fetchall()
+    except sqlite3.Error:
+        return [], False
+    rows = []
+    for value, count in found:
+        text, facet = label(value)
+        rows.append({"label": text, "facet": facet, "kind": kind,
+                     "count": int(count)})
+    rows.sort(key=lambda row: (-row["count"], row["label"].casefold(),
+                               row["label"]))
+    return rows, True
+
+
+def stats_document(read_conn):
+    """`/stats`: every figure counted live from the read model, at its stamp.
+
+    The counts are the tables' own rows at the snapshot
+    `read_model_meta.built_at` names — counted here, read-only, never copied
+    from the meta `counts` stamp (the gate reconciles the two from the
+    fixture independently). Distributions are count-desc then label-asc, so
+    two renders of one snapshot are the same bytes. A table the model does
+    not carry is named in `absent` and counts as the empty state, never as
+    an omission: an all-zero model draws its 0-records state at the stamp.
+    """
+    totals = []
+    absent = []
+    for kind, table, label in STATS_TABLES:
+        try:
+            count = read_conn.execute(
+                f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        except sqlite3.Error:
+            count, present = 0, False
+        else:
+            present = True
+        if not present:
+            absent.append(table)
+        totals.append({"label": label, "facet": None, "kind": kind,
+                       "count": int(count)})
+    quality, _ = _stats_rows(
+        read_conn,
+        "SELECT quality, COUNT(*) FROM r_items GROUP BY quality", "items",
+        lambda value: ((search.QUALITY_NAMES.get(value, f"quality {value}"),
+                        search.QUALITY_NAMES.get(value))
+                       if value is not None
+                       else ("quality not recorded", None)))
+    item_classes, _ = _stats_rows(
+        read_conn,
+        "SELECT item_class, COUNT(*) FROM r_items GROUP BY item_class",
+        "items",
+        lambda value: ((value, value) if value
+                       else ("item class not recorded", None)))
+    professions, _ = _stats_rows(
+        read_conn,
+        "SELECT profession, COUNT(*) FROM r_sets GROUP BY profession",
+        "sets",
+        lambda value: ((value, value) if value
+                       else ("profession not recorded", None)))
+    coverage = []
+    try:
+        priced, started = read_conn.execute(
+            "SELECT COUNT(sell_price_copper), COUNT(starts_quest)"
+            " FROM r_items").fetchone()
+        item_total = next(row["count"] for row in totals
+                          if row["kind"] == "items")
+    except sqlite3.Error:
+        priced = started = item_total = 0
+    coverage = [
+        {"label": "Items with a recorded sell price", "facet": None,
+         "kind": "items", "count": int(priced)},
+        {"label": "Items with no recorded sell price", "facet": None,
+         "kind": "items", "count": int(item_total - priced)},
+        {"label": "Items that start a quest", "facet": None,
+         "kind": "items", "count": int(started)},
+    ]
+    return {
+        "totals": totals,
+        "quality": quality,
+        "item_classes": item_classes,
+        "coverage": coverage,
+        "sets_by_profession": professions,
+        "empty": sum(row["count"] for row in totals) == 0,
+        "absent": absent,
+        "counts": search.counts(read_conn),
+        "built_at": search.built_at(read_conn),
+        "build": search.build(read_conn),
+    }
+
+
+def stats_response(read_db):
+    """`/stats`: the read model's own census, every figure linked onward.
+
+    No visitor input and no write: the route counts the tables the search
+    pages read, at the snapshot stamp the page prints, so a figure and the
+    pages behind it cannot come from different builds. A missing database
+    file is the site's named unavailable page; a present but empty model is
+    the page's own 0-records state.
+    """
+    if _missing(read_db):
+        return unavailable_response("database")
+    with closing(search.connect(read_db)) as read_conn:
+        document = stats_document(read_conn)
+    return _html(HTTPStatus.OK, _render("stats-dashboard/1", document))
+
+
 def _talents_path():
     """The newest committed talent document, by version tuple then build id."""
     if not TALENTS_DIR.is_dir():
@@ -2042,6 +2168,10 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         # torture ledger, the run files and the board. No database is opened
         # here, and an artefact that is not there answers a named 503.
         return pulse_response()
+    if path == "/stats":
+        # The read model's census: counts taken live from the same tables
+        # the search pages read, at the snapshot stamp the page prints.
+        return stats_response(read_db)
     if path == "/talents" or path == "/talents/":
         # The client's talent trees, by class and level: wow-talents' document.
         return talents_response(query)

@@ -568,6 +568,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "ask-menu", "chat-page", "addon-install", "about-page",
                     "thanks-page", "how-page", "gaps-page", "timeline-page",
                     "roadmap-page",
+                    "stats-dashboard/1",
                     "pulse-page",
                     "npc-map-page",
                     "not-found", "unavailable")
@@ -7424,6 +7425,168 @@ def case_roadmap_page(ctx):
         _fail("roadmap-page", "the same bytes twice", "the page moved between reads")
 
 
+def case_stats_dashboard(ctx):
+    """`/stats`: every figure recomputed from the fixture DB, independently.
+
+    The expectation is counted here with raw SQL over the fixture read
+    model — never through `search.counts`, the meta stamp, or the view —
+    and each figure is then required on the page as its exact row bytes:
+    label linked to its proving search page, count in the next cell.
+    Distributions must arrive in count-desc, label-asc order; the printed
+    snapshot stamp must be the fixture's `read_model_meta.built_at`; and
+    the recomputed totals must reconcile with the meta `counts` the model
+    recorded for itself. An emptied copy of the fixture must draw the
+    explicit 0-records state at that stamp, with no facet section dressed
+    up over nothing. Determinism: the same bytes twice.
+    """
+    from urllib.parse import parse_qs, quote as url_quote, urlsplit
+
+    conn = sqlite3.connect(f"file:{ctx.read_db}?mode=ro", uri=True)
+    try:
+        meta = dict(conn.execute(
+            "SELECT key, value FROM read_model_meta").fetchall())
+        totals = {}
+        for kind, table in (("items", "r_items"), ("quests", "r_quests"),
+                            ("npcs", "r_npcs"), ("spells", "r_spells"),
+                            ("sets", "r_sets")):
+            totals[kind] = conn.execute(
+                f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        quality_names = {0: "Poor", 1: "Common", 2: "Uncommon", 3: "Rare",
+                         4: "Epic", 5: "Legendary", 6: "Artifact",
+                         7: "Heirloom"}
+
+        def ordered(rows):
+            return sorted(rows, key=lambda row: (-row[2], row[0].casefold(),
+                                                 row[0]))
+
+        quality = ordered([
+            ((quality_names.get(value, f"quality {value}")
+              if value is not None else "quality not recorded"),
+             quality_names.get(value), count)
+            for value, count in conn.execute(
+                "SELECT quality, COUNT(*) FROM r_items GROUP BY quality")])
+        classes = ordered([
+            ((value or "item class not recorded"), value or None, count)
+            for value, count in conn.execute(
+                "SELECT item_class, COUNT(*) FROM r_items"
+                " GROUP BY item_class")])
+        professions = ordered([
+            ((value or "profession not recorded"), value or None, count)
+            for value, count in conn.execute(
+                "SELECT profession, COUNT(*) FROM r_sets"
+                " GROUP BY profession")])
+        priced, started = conn.execute(
+            "SELECT COUNT(sell_price_copper), COUNT(starts_quest)"
+            " FROM r_items").fetchone()
+    finally:
+        conn.close()
+    recorded = json.loads(meta.get("counts") or "{}")
+    for kind, count in totals.items():
+        if recorded.get(kind) != count:
+            _fail("stats-dashboard",
+                  f"meta counts[{kind!r}] reconciles with a live count",
+                  f"meta {recorded.get(kind)!r} vs counted {count!r}")
+
+    def href(kind, facet):
+        link = f"/search?kind={kind}"
+        if facet:
+            link += f"&q={url_quote(str(facet), safe='')}"
+        return link
+
+    def needle(label, facet, kind, count):
+        return (f'<a href="{escape_text(href(kind, facet))}" '
+                f'class="item-link">{escape_text(label)}</a></td>'
+                f"<td>{count}</td>")
+
+    coverage = [("Items with a recorded sell price", None, priced),
+                ("Items with no recorded sell price", None,
+                 totals["items"] - priced),
+                ("Items that start a quest", None, started)]
+    sections = [
+        (("Items", "items"), ("Quests", "quests"), ("NPCs", "npcs"),
+         ("Spells", "spells"), ("Sets", "sets")),
+        tuple(quality), tuple(classes), tuple(coverage), tuple(professions),
+    ]
+    # Totals rows carry labels, not facets.
+    section_rows = [
+        [(label, None, kind, totals[kind]) for label, kind in sections[0]],
+        [(label, facet, "items", count) for label, facet, count in quality],
+        [(label, facet, "items", count) for label, facet, count in classes],
+        [(label, facet, "items", count) for label, facet, count in coverage],
+        [(label, facet, "sets", count)
+         for label, facet, count in professions],
+    ]
+
+    status, content_type, body, _ = ctx.server.respond(
+        "/stats", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("stats-dashboard", "200 for /stats", f"{status} {body[:200]!r}")
+    if content_type != "text/html; charset=utf-8":
+        _fail("stats-dashboard", "text/html; charset=utf-8", content_type)
+    text = body.decode("utf-8")
+    stamp = meta.get("built_at") or ""
+    if not stamp or stamp not in text:
+        _fail("stats-dashboard", f"the snapshot stamp {stamp!r} printed",
+              "not on the page")
+    for rows in section_rows:
+        last = -1
+        for label, facet, kind, count in rows:
+            row_text = needle(label, facet, kind, count)
+            position = text.find(row_text)
+            if position < 0:
+                _fail("stats-dashboard",
+                      f"row {label!r} ({count}) linked to "
+                      f"{href(kind, facet)!r}", "not on the page")
+            if position < last:
+                _fail("stats-dashboard",
+                      f"row {label!r} in count-desc, label-asc order",
+                      "out of order")
+            last = position
+            split = urlsplit(href(kind, facet))
+            probe, _, _, _ = ctx.server.respond(
+                split.path, parse_qs(split.query), ctx.read_db, ctx.read_db)
+            if probe != 200:
+                _fail("stats-dashboard",
+                      f"proving page {href(kind, facet)!r} answers 200",
+                      str(probe))
+
+    again_status, _, again, _ = ctx.server.respond(
+        "/stats", {}, ctx.read_db, ctx.read_db)
+    if again_status != status or again != body:
+        _fail("stats-dashboard", "the same bytes twice",
+              "the page moved between reads")
+
+    # The empty model: every r_* table emptied in a copy of the fixture.
+    with tempfile.TemporaryDirectory() as tmp:
+        empty_db = Path(tmp) / "read.db"
+        shutil.copyfile(ctx.read_db, empty_db)
+        econn = sqlite3.connect(str(empty_db))
+        try:
+            for table in ("r_items", "r_quests", "r_npcs", "r_spells",
+                          "r_sets"):
+                econn.execute(f"DELETE FROM {table}")
+            econn.commit()
+        finally:
+            econn.close()
+        status, _, body, _ = ctx.server.respond(
+            "/stats", {}, empty_db, empty_db)
+        if status != 200:
+            _fail("stats-dashboard", "200 for /stats over an empty model",
+                  f"{status} {body[:200]!r}")
+        text = body.decode("utf-8")
+        if "0 records" not in text:
+            _fail("stats-dashboard", "the explicit 0-records state",
+                  "not on the page")
+        if stamp not in text:
+            _fail("stats-dashboard",
+                  f"the 0-records state at snapshot {stamp!r}",
+                  "the stamp is absent")
+        if "Item quality" in text or "Item classes" in text:
+            _fail("stats-dashboard",
+                  "no facet sections over an empty model",
+                  "a facet section is drawn")
+
+
 def case_view_completeness(ctx):
     for schema in EXPECTED_SCHEMAS:
         if schema not in ctx.view.SCHEMAS:
@@ -7497,6 +7660,14 @@ def case_view_completeness(ctx):
             "snapshot": json.loads(
                 _roadmap_files(ctx)[1].read_text(encoding="utf-8")),
             "doc": _roadmap_files(ctx)[0].read_text(encoding="utf-8"),
+        },
+        "stats-dashboard/1": {
+            "totals": [{"label": "Items", "facet": None, "kind": "items",
+                        "count": 15}],
+            "quality": [{"label": "Rare", "facet": "Rare", "kind": "items",
+                         "count": 5}],
+            "item_classes": [], "coverage": [], "sets_by_profession": [],
+            "empty": False, "absent": [], "counts": counts, "built_at": "",
         },
         "chat-page": {"turns": [{"line": "item 868",
                                  "blocks": [{"kind": "notice", "text": "gone"}]}],
@@ -8921,6 +9092,10 @@ EXPECTED_MENU_ROWS = (
     ("how does this site answer a question", "how an answer is made", "/how"),
     ("what can't this site answer", "what this site cannot answer, and why",
      "/gaps"),
+    ("stats dashboard",
+     "a stats dashboard over the read model \u2014 quality mix, item "
+     "distribution, class and profession coverage, each number linked to "
+     "the page that proves it", "/stats"),
     ("what are you building next",
      "what is being built next, and where each item stands", "/roadmap"),
     ("the pulse",
@@ -11612,6 +11787,7 @@ CASES = (
     ("quality-colours", case_quality_colours),
     ("quality-paint", case_quality_paint),
     ("roadmap-page", case_roadmap_page),
+    ("stats-dashboard", case_stats_dashboard),
     ("pulse-page", case_pulse_page),
     ("talents-page", case_talents_page),
     ("view-completeness", case_view_completeness),

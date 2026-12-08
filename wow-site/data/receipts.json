@@ -1,8 +1,8 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "be9d7c871114a2c02ce3976d54ab9e30e75d6168c4a724cc84c8994ec29d79f9",
-    "docs/design-system.md": "ee339f14751b502b70dd5b2eccac61d4e39d0fcad12b013d6193c32324ee2958"
+    "wow-site/CAPABILITIES.md": "30b4a2e6ca4da42471edbb08c2b6e77345e679f2d7f3dd5949135c336a994e9c",
+    "docs/design-system.md": "b2ae8ca06312bf7dead223a5fcdaccaa0fa9d2e592dc162332aed00843315cd3"
   },
   "pages": {
     "about-page": {
@@ -432,6 +432,26 @@
       ],
       "entry_points": [
         "wow-site/search.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/map_gate.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "stats-dashboard/1": {
+      "schema": "stats-dashboard/1",
+      "capabilities": [
+        "a stats dashboard over the read model — quality mix, item distribution, class and profession coverage, each number linked to the page that proves it"
+      ],
+      "routes": [
+        "/stats"
+      ],
+      "entry_points": [
+        "wow-site/server.py"
       ],
       "module": "wow-site",
       "gates": [

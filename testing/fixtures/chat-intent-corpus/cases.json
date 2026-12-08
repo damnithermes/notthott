@@ -1138,6 +1138,28 @@
       "why": "The page's own name for itself, which is how a visitor who has seen it once asks for it again. A bare noun phrase must reach the route, not the ambiguity between an item and a quest."
     },
     {
+      "id": "stats-dashboard-page",
+      "q": "stats dashboard",
+      "group": "stats",
+      "expect": {
+        "status": "matched",
+        "intent": "stats",
+        "slots": {}
+      },
+      "why": "The page's own name. The route takes no value, so the whole line is the answer; an item's own stats stay the item page's question."
+    },
+    {
+      "id": "stats-how-many-items",
+      "q": "how many items are there",
+      "group": "stats",
+      "expect": {
+        "status": "matched",
+        "intent": "stats",
+        "slots": {}
+      },
+      "why": "The census question itself: the dashboard counts the kinds, so 'how many items' names the holding, not an item to look up."
+    },
+    {
       "id": "route-talents-class-and-level",
       "q": "talents for a mage at 40",
       "group": "route",
