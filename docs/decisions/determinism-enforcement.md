@@ -93,6 +93,42 @@ primary. `worker_env_gate.py` is a `live-reader` that already has a
 snapshot format, then retiring its `bindings`/`header`, is a follow-up card,
 not part of declaring kinds.
 
+## What determinism proves, and what it does not
+
+Every capability answer is byte-reproducible, fixture-backed and
+binding-proven. The oracle is named with each capability — its derivation
+from committed inputs — and a stamp and a scope travel with every number,
+so the player can judge fit at the point of use.
+
+Determinism is the precondition that makes correctness checkable, and it
+is not a proof of correctness. When the clock is injected and the inputs
+are frozen, a mismatch between two runs is a real semantic disagreement
+rather than clock weather: there is no residual variation left to blame,
+so a differing byte points at a differing judgement or a differing input.
+Correctness in this contract means a named judgement — which median,
+which cut, which house rule — mechanically executed over stated inputs
+and checkable by the player at the point of use, against the stamp and
+scope carried with the number.
+
+Which oracle carries weight depends on the cost of the live check in that
+domain. Where the live check is a short walk — stand at a vendor and read
+the bill — the live observation outranks the fixture, because a fixture
+is a recorded copy of an earlier observation and the bill is the thing
+itself. Where the live check costs gold and moves the market, as an
+auction experiment does, the ranking inverts: a canary fixture plus an
+independent recomputation carry the weight first, and the live experiment
+is supporting evidence rather than the foundation.
+
+Input-corruption tests alone prove reader sensitivity, not arithmetic: a
+corrupted input shows that the reader notices bad data, and says nothing
+about whether the formula was applied rightly. The sensitivity leg of a
+retirement is therefore a formula-mutation probe: copy the tool to a
+temporary location, mutate the formula there, and require the replay or
+the self-test to fail. Mutations are prioritised by the gold cost to a
+player of letting one through — drop the `(1-cut)` factor, take a minimum
+where a median belongs, divide by a wrong divisor, or substitute a dump
+time for a capture time (`dumpedAt` for `capturedAt`).
+
 ## Receipts: a separate boundary, already owned
 
 The autonomy loop's merge receipts are validated against a source the receipt
