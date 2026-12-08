@@ -68,11 +68,12 @@ SCHEMA = "notthott-roadmap/1"
 BOARD_SLUG = "notthott"
 NO_ROUTE = "\u2014"
 BLOCKED_NOTE = "waiting on data or a decision"
-STATES = ("shipped", "building", "next", "considering")
-# The only board-status mapping. `done` and `archived` are deliberately absent:
-# a `done` card under a `not-yet` row is an unedited matrix, and an `archived`
-# card is a capability the doc still names but the board no longer holds. Both
-# are refused by name rather than guessed at.
+STATES = ("shipped", "building", "next", "considering", "shelved")
+# The only board-status mapping. `done` is deliberately absent: a `done` card
+# under a `not-yet` row is an unedited matrix, refused by name in `build()`
+# rather than guessed at. `archived` maps explicitly to `shelved`: a public,
+# explicit non-shipped state for a capability the doc still names but the
+# board no longer holds live — never silently folded into a live state.
 STATUS_STATE = {
     "running": "building",
     "review": "building",
@@ -81,6 +82,7 @@ STATUS_STATE = {
     "scheduled": "next",
     "blocked": "next",
     "triage": "considering",
+    "archived": "shelved",
 }
 THEME = re.compile(r"^## Theme: (?P<key>[a-z][a-z0-9-]*) \u2014 (?P<title>.+)$")
 THEME_KEY = re.compile(r"^[a-z][a-z0-9-]*$")
@@ -513,7 +515,7 @@ CANARY_LABELS = (
     "deterministic-canary", "check-clean-canary", "fingerprint-canary", "stale-doc-canary",
     "matrix-drift-canary", "bad-theme-canary", "foreign-bullet-canary",
     "no-board-canary", "missing-card-canary", "done-card-canary",
-    "empty-doc-canary",
+    "archived-card-canary", "empty-doc-canary",
 )
 
 SELF_DOC = """# The roadmap
@@ -705,6 +707,35 @@ def self_test():
         expect("done-card-canary", done,
                ["--write", "--now", FIXED_NOW, "--board-db", str(done / "board.db")],
                2, "but that card is done")
+
+        # An archived matrix card projects explicitly to `shelved` — never a
+        # guessed live state, never a refusal. The unrelated archived row in
+        # SELF_BOARD (t_55556666) stays fingerprint-only; this canary puts
+        # `archived` on a card the matrix actually names.
+        archived = _plant_tree(tmp / "archived", board=(
+            ("t_11112222", "archived", "repair cost, shelved"),
+            ("t_33334444", "triage", "talent trees, parked"),
+            SELF_BOARD[2],
+        ))
+        code, output = _run_child(archived, "--write", "--now", FIXED_NOW,
+                                  "--board-db", str(archived / "board.db"))
+        canaries.append("archived-card-canary")
+        projected = None
+        if code == 0:
+            written = json.loads((archived / "wow-site" / "data" /
+                                  "roadmap.json").read_text(encoding="utf-8"))
+            projected = written["items"][2]
+        check_code, _check_output = _run_child(archived, "--check")
+        if (projected is not None and projected.get("state") == "shelved"
+                and projected.get("card") == "t_11112222"
+                and projected.get("route") is None
+                and "note" not in projected and check_code == 0):
+            print("PASS archived-card-canary: an archived card projects to "
+                  "'shelved' and checks clean")
+        else:
+            print(f"FAIL archived-card-canary: exit {code}, item "
+                  f"{projected!r}, check exit {check_code}: {output[-300:]}")
+            failures += 1
 
         empty = _plant_tree(tmp / "empty", doc="# Empty\n\nNo themes here.\n")
         expect("empty-doc-canary", empty, ["--check"], 2, "names no '## Theme:' section")
