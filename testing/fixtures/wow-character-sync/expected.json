@@ -1,0 +1,31 @@
+{
+ "source": "Hand-written 2026-12-08 for t_ee7497ce from build_quest_doc's documented behaviour in wow_character_sync.py (completed ids are the usable ints in completedQuests, sorted and deduped, malformed values counted in ignored_values and never coerced; resolved quests take name/level/zone from the quest DB's title/level/zone; unresolved ids are named; the open log keeps id/title/level/zone/complete/objectives with int have/need preserved; captured_from names the block's _source file). Block below: _source Notthott.lua, completedQuests [5142, 999999, 'oops', 5142] -> usable {5142, 999999}, ignored 1, 5142 resolves to the Test Quest row, 999999 unresolved; one held quest 5149 (Little Pamela) with one objective. Expected document computed by hand, not captured from the tool.",
+ "key": "Douglas-6796",
+ "block": {
+  "_source": "Notthott.lua",
+  "completedQuests": [5142, 999999, "oops", 5142],
+  "quests": [
+   {"id": 5149, "title": "Little Pamela", "level": 50, "zone": "Western Plaguelands", "complete": false,
+    "objectives": [{"text": "Find Pamela's doll", "done": false}]}
+  ]
+ },
+ "quest_db": {
+  "5142": {"title": "Test Quest", "level": 44, "zone": "Elwynn Forest"}
+ },
+ "expected_doc": {
+  "character": "Douglas-6796",
+  "captured_from": "Notthott.lua dump",
+  "completed_count": 2,
+  "ignored_values": 1,
+  "resolved": 1,
+  "unresolved_ids": [999999],
+  "quests": [
+   {"id": 5142, "name": "Test Quest", "level": 44, "zone": "Elwynn Forest", "route_note": ""}
+  ],
+  "log": [
+   {"id": 5149, "name": "Little Pamela", "level": 50, "zone": "Western Plaguelands", "complete": false,
+    "objectives": [{"text": "Find Pamela's doll", "done": false}]}
+  ],
+  "log_dropped": 0
+ }
+}

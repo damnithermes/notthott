@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""wow_character_sync.py — import/refresh character state from a HermesAddon.lua
+"""wow_character_sync.py — import/refresh character state from a Notthott.lua
 dump or from the WoW Forever armory.
 
 One deterministic run replaces the manual chain:
@@ -17,14 +17,26 @@ stats only. The armory has no quest log, so such a folder is marked
 import fills it in.
 
 Usage:
-    wow_character_sync.py --dump HermesAddon-23.lua
-    wow_character_sync.py --dump HermesAddon-23.lua --dry-run
-    wow_character_sync.py --dump HermesAddon-23.lua --char money-bananastand
-    wow_character_sync.py --dump HermesAddon-23.lua --force
+    wow_character_sync.py --dump Notthott-23.lua
+    wow_character_sync.py --dump Notthott-23.lua --dry-run
+    wow_character_sync.py --dump Notthott-23.lua --char money-bananastand
+    wow_character_sync.py --dump Notthott-23.lua --force
     wow_character_sync.py --armory "Saint Durgen"
     wow_character_sync.py --armory saint-durgen --dry-run
 
 Exit codes: 0 ok, 1 verification failure, 2 usage/parse error.
+
+Deterministic proof (t_ee7497ce): the rename-touched core is
+build_quest_doc — quest-id resolution against the quest DB plus
+captured_from naming the file actually read. --self-test / --replay /
+--check-bindings / --header exercise that core hermetically and write
+nothing; a full import (writes, manifests, hash cache) is covered by
+testing/import_stress.py, not by these modes.
+
+    wow_character_sync.py --self-test
+    wow_character_sync.py --replay testing/fixtures/wow-character-sync/expected.json
+    wow_character_sync.py --check-bindings
+    wow_character_sync.py --header
 """
 
 import argparse
@@ -58,10 +70,33 @@ RENDER = CHARACTERS / "router/render-recipe.py"
 ET = armory_parse.ET
 
 # wow-character/ holds character state folders, plus router/ (module tooling:
-# render recipe, templates, and the hermes-addon/ addon-source fork). Import is
+# render recipe, templates, and the notthott/ addon-source fork). Import is
 # dump-driven and never scans the folder, so these are inert; this set stops a
 # slug collision from writing into them if a character ever shares the name.
-RESERVED_DIRS = {"router", "hermes-addon", "templates"}
+RESERVED_DIRS = {"router", "notthott", "templates"}
+
+SCHEMA = "wow-character-sync/1"
+# Hand-check date of the committed replay fixture, not a clock read. A real
+# import timestamps reports from the block's dumpedAt (capture_datetime);
+# --header reads no dump, so the capture age there is unrecorded.
+CHECKED_AT = "2026-12-08T00:00:00Z"
+
+# The proof contract covers build_quest_doc: `block` supplies the completed
+# ids, the open log and the source filename; `quest_db` resolves ids to
+# title/level/zone; `key` is the character key written into the document.
+BINDINGS = {
+    "reads": {
+        "block": {"kind": "source", "varies": True,
+                  "why": "one character's dump block: completedQuests, quests (open log), _source"},
+        "quest_db": {"kind": "source", "varies": True,
+                     "why": "quest id -> title/level/zone resolution table"},
+        "key": {"kind": "request", "varies": True,
+                "why": "the character key the quest document is built for"},
+    },
+    "writes": ["character", "captured_from", "completed_count", "ignored_values",
+               "resolved", "unresolved_ids", "quests", "log", "log_dropped"],
+}
+QUEST_DOC_QUEST_FIELDS = ["id", "name", "level", "zone", "route_note"]
 
 # ---------------------------------------------------------------- dump limits
 
@@ -743,9 +778,13 @@ def build_quest_doc(key, block, quest_db):
             "route_note": "",
         })
     log_rows, log_dropped = open_log_from_block(block)
+    # Name the file this capture actually came from. A pre-0.26 dump is still
+    # called HermesAddon.lua and its report must say so; Notthott.lua is the
+    # default for a block that carries no source at all.
+    source_name = Path(block.get("_source", "Notthott.lua")).name
     return {
         "character": key,
-        "captured_from": "HermesAddon.lua dump",
+        "captured_from": f"{source_name} dump",
         "completed_count": len(ids),
         "ignored_values": ignored,
         "resolved": len(resolved),
@@ -1014,7 +1053,7 @@ def build_state_report(key, block, full_name, slug, quest_doc, now, captured, re
     log_rows = quest_doc.get("log") or []
     log_ready = sum(1 for row in log_rows if isinstance(row, dict) and row.get("complete"))
     talents = block.get("talents") or {}
-    dump_name = Path(block.get("_source", "HermesAddon.lua")).name
+    dump_name = Path(block.get("_source", "Notthott.lua")).name
     realm = key.rsplit("-", 1)[-1]
     rep_file = (f"`{slug.split('-')[0]}-reputations.json`, " if rep_lines else "")
 
@@ -1025,7 +1064,7 @@ Retrieved {now.strftime('%Y-%m-%d')} from `{dump_name}` (dump block `{key}`), ca
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
 |---|---|---|---|
-| Identity | {full_name}, id {realm}, level {ch.get('level')}, {ch.get('class')}, {ch.get('faction')}, guild {guild.get('name')} | HermesAddon.lua dump | {ts} |
+| Identity | {full_name}, id {realm}, level {ch.get('level')}, {ch.get('class')}, {ch.get('faction')}, guild {guild.get('name')} | {dump_name} | {ts} |
 | Zone / bind | {ch.get('zone') or 'unknown at capture'} ({ch.get('subZone') or ''}); bind {ch.get('bindLocation')}; map {ch.get('mapID')} | Dump `character` table | {ts} |
 | Money | {money_txt} | Dump `character` table | {ts} |
 | XP | {ch.get('xp')}/{ch.get('xpMax')} | Dump `character` table | {ts} |
@@ -1330,7 +1369,7 @@ def build_armory_report(snapshot, slug, now, has_quests):
     ts = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     arm = snapshot.get("armory") or {}
     quest_line = (
-        "present (imported separately from a HermesAddon.lua dump)"
+        "present (imported separately from a Notthott.lua dump)"
         if has_quests else
         "absent — the armory page carries no quest log; run `--dump` to fill it"
     )
@@ -1638,9 +1677,148 @@ def existing_owner(folder):
     return None
 
 
+# --- deterministic proof (t_ee7497ce) ---------------------------------------
+# Covers build_quest_doc only: it is pure over (key, block, quest_db) and is
+# the function the addon rename touches (captured_from). A full import writes
+# state, manifests and the hash cache; testing/import_stress.py owns that
+# path and is excluded from capability proof by name in process_watchdog.
+
+def _check_quest_doc(doc):
+    if list(doc) != BINDINGS["writes"]:
+        raise ValueError(f"quest doc fields drifted from BINDINGS: {list(doc)}")
+    for row in doc["quests"]:
+        if list(row) != QUEST_DOC_QUEST_FIELDS:
+            raise ValueError(f"quest row fields drifted from BINDINGS: {list(row)}")
+    return doc
+
+
+def _proof_header():
+    return {"header": {
+        "source": ("Notthott.lua dump (--dump) parsed by this module's own Lua "
+                   "reader, or Forever armory page (--armory) via armory_parse; "
+                   "proof modes cover build_quest_doc (full imports: "
+                   "testing/import_stress.py)"),
+        "build": SCHEMA,
+        "generated_at": CHECKED_AT,
+        "content_checked_at": CHECKED_AT,
+        "capture_age": "unrecorded-without-a-dump",
+        "age_basis": ("a real import timestamps state reports from the block's "
+                      "dumpedAt via capture_datetime; --header reads no dump"),
+        "bindings": {"reads": {k: v["varies"] for k, v in BINDINGS["reads"].items()},
+                     "writes": list(BINDINGS["writes"])},
+    }}
+
+
+def _synthetic_block():
+    return {
+        "_source": "HermesAddon.lua",
+        "completedQuests": [7, "oops", 7, 999999],
+        "quests": [
+            {"id": 8, "title": "Held Quest", "level": 9, "zone": "Test Zone",
+             "complete": False,
+             "objectives": [{"text": "Do the thing", "done": False,
+                             "have": 0, "need": 1}]},
+            {"title": "No usable id"},
+        ],
+    }
+
+
+def _synthetic_quest_db():
+    return {"7": {"title": "Done Quest", "level": 5, "zone": "Home Zone"}}
+
+
+def proof_self_test():
+    checks = 0
+    assert "notthott" in RESERVED_DIRS and "hermes-addon" not in RESERVED_DIRS, \
+        f"RESERVED_DIRS does not guard the renamed addon folder: {sorted(RESERVED_DIRS)}"
+    checks += 1
+    assert slugify("Saint Durgen") == "saint-durgen"
+    assert slugify("Douglas Falcon") == "douglas-falcon"
+    checks += 2
+    doc = _check_quest_doc(build_quest_doc(
+        "Douglas-6796", _synthetic_block(), _synthetic_quest_db()))
+    # completedQuests [7, "oops", 7, 999999]: usable ids {7, 999999} sorted,
+    # "oops" ignored and counted, 7 resolved, 999999 unresolved and named.
+    assert (doc["completed_count"], doc["ignored_values"], doc["resolved"],
+            doc["unresolved_ids"]) == (2, 1, 1, [999999]), doc
+    checks += 1
+    assert doc["captured_from"] == "HermesAddon.lua dump", doc
+    checks += 1
+    assert doc["quests"] == [{"id": 7, "name": "Done Quest", "level": 5,
+                              "zone": "Home Zone", "route_note": ""}], doc
+    checks += 1
+    assert doc["log"] == [{"id": 8, "name": "Held Quest", "level": 9,
+                           "zone": "Test Zone", "complete": False,
+                           "objectives": [{"text": "Do the thing", "done": False,
+                                           "have": 0, "need": 1}]}], doc
+    assert doc["log_dropped"] == 1, doc
+    checks += 2
+    no_source = _synthetic_block()
+    del no_source["_source"]
+    assert build_quest_doc("Douglas-6796", no_source,
+                           _synthetic_quest_db())["captured_from"] == \
+        "Notthott.lua dump", "source-less block did not default to Notthott.lua"
+    checks += 1
+    # Planted defect: retitle the quest in the DB copy. Resolution must move.
+    moved_db = _synthetic_quest_db()
+    moved_db["7"] = {**moved_db["7"], "title": "WRONG TITLE"}
+    moved = build_quest_doc("Douglas-6796", _synthetic_block(), moved_db)
+    assert moved["quests"][0]["name"] == "WRONG TITLE", \
+        "planted defect did not reach the answer (blinded resolution)"
+    checks += 1
+    print(f"self-test: {checks} checks passed; 1 planted defect died "
+          f"(quest-db title corruption reached the quest doc)")
+    return 0
+
+
+def proof_replay(path):
+    try:
+        exp = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"replay: cannot read expectation {path}: {exc}", file=sys.stderr)
+        return 2
+    if not str(exp.get("source") or "").strip():
+        print("replay: expectation carries no source", file=sys.stderr)
+        return 2
+    got = _check_quest_doc(build_quest_doc(exp["key"], exp["block"], exp["quest_db"]))
+    want = exp["expected_doc"]
+    if got != want:
+        for key in sorted(set(got) | set(want)):
+            if got.get(key) != want.get(key):
+                print(f"replay: field {key!r} differs:\n got {got.get(key)!r}\n"
+                      f"want {want.get(key)!r}", file=sys.stderr)
+        return 1
+    print(f"replay: PASS 1 hand-checked quest doc ({want['resolved']} resolved, "
+          f"{len(want['unresolved_ids'])} unresolved, captured_from "
+          f"{want['captured_from']!r})")
+    return 0
+
+
+def proof_check_bindings():
+    block = _synthetic_block()
+    db = _synthetic_quest_db()
+    base = build_quest_doc("Douglas-6796", block, db)
+    # Payload fields per read, never a whole-document echo.
+    more_ids = {**block, "completedQuests": [7, 8]}
+    moved_block = build_quest_doc("Douglas-6796", more_ids, db)
+    assert (base["completed_count"], base["unresolved_ids"]) != \
+        (moved_block["completed_count"], moved_block["unresolved_ids"]), \
+        "block (source) is bound to a constant"
+    retitled = {"7": {**db["7"], "title": "Other Title"}}
+    moved_db = build_quest_doc("Douglas-6796", block, retitled)
+    assert base["quests"][0]["name"] != moved_db["quests"][0]["name"], \
+        "quest_db (source) is bound to a constant"
+    moved_key = build_quest_doc("Other-1111", block, db)
+    assert moved_key["character"] == "Other-1111" and \
+        moved_key["quests"] == base["quests"], \
+        "key (request) is bound to a constant"
+    print("check-bindings: PASS 3 varying read(s) reach the answer")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--dump", help="HermesAddon.lua dump path")
+    ap.add_argument("--dump", help="Notthott.lua dump path")
     ap.add_argument("--armory", help="armory character name, slug, or page URL")
     ap.add_argument("--char", help="limit to one character (slug, key, or name)")
     ap.add_argument("--dry-run", action="store_true", help="plan only, no writes")
@@ -1650,7 +1828,25 @@ def main():
                     help="skip the per-character router render (sandboxes)")
     ap.add_argument("--roster", action="store_true",
                     help="rebuild wow-sync/router/characters.json from disk and exit (no dump needed)")
+    ap.add_argument("--self-test", action="store_true",
+                    help="deterministic proof over build_quest_doc; writes nothing")
+    ap.add_argument("--replay", metavar="EXPECTED",
+                    help="compare build_quest_doc against a hand-checked expectation JSON")
+    ap.add_argument("--check-bindings", action="store_true",
+                    help="prove the declared BINDINGS reads reach build_quest_doc")
+    ap.add_argument("--header", action="store_true",
+                    help="print the provenance header as JSON")
     args = ap.parse_args()
+
+    if args.self_test:
+        return proof_self_test()
+    if args.check_bindings:
+        return proof_check_bindings()
+    if args.replay:
+        return proof_replay(args.replay)
+    if args.header:
+        print(json.dumps(_proof_header(), sort_keys=True))
+        return 0
 
     global ROOT, CHARACTERS, STATE, ROSTER, RENDER, NO_RENDER
     if args.root:
