@@ -1,0 +1,20 @@
+{
+ "source": "Hand-written 2026-12-08 for t_ee7497ce from the artifact schema in refresh_completed_quests.py's docstring (character, captured_from, completed_count, resolved, unresolved_ids, quests[] with id/name/level/zone/route_note; name/level/zone resolved from quest.jsonl title/level/zone_area). Input ids [999999, 5142] sort to [5142, 999999]; 5142 resolves to the Test Quest row, 999999 is unresolved and named. captured_from is 'Notthott-23.lua dump' because the fixture names a Lua capture called Notthott-23.lua. Expected document computed by hand, not captured from the tool.",
+ "dump_name": "Notthott-23.lua",
+ "dump_kind": "lua",
+ "slice_ids": [999999, 5142],
+ "quest_db": [
+  {"id": 5142, "title": "Test Quest", "level": 44, "zone_area": "Elwynn Forest"},
+  {"id": 7, "title": "Other Quest", "level": 2, "zone_area": "Northshire Valley"}
+ ],
+ "expected_doc": {
+  "character": "Douglas-6796",
+  "captured_from": "Notthott-23.lua dump",
+  "completed_count": 2,
+  "resolved": 1,
+  "unresolved_ids": [999999],
+  "quests": [
+   {"id": 5142, "name": "Test Quest", "level": 44, "zone": "Elwynn Forest", "route_note": ""}
+  ]
+ }
+}

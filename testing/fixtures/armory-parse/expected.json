@@ -1,0 +1,49 @@
+{
+ "source": "Hand-written 2026-12-08 for t_ee7497ce. The html below is an invented armory page carrying one characterProfileInitialState object (Test Falcon, level 50 Mage, Fire 30 / Frost 10 specs, Test Staff main hand, Alchemy 300, intellect overview 200, lastUpdated 2026-12-01). expected_snapshot was derived by hand from build_snapshot's documented mapping in armory_parse.py (identity name joins name+surname; specsByPoints sorts spentPoints descending; armory-wrapped stat values unwrap to .value; render.main reads render.foreground.url; captured_at_et renders the injected now 2026-12-08T00:00:00Z in US Eastern as 2026-12-07T19:00:00-05:00). Not captured from the tool and not a fetched page.",
+ "slug": "test-falcon",
+ "now": "2026-12-08T00:00:00Z",
+ "html": "<html><script>var characterProfileInitialState = {\"character\": {\"name\": \"Test\", \"surname\": \"Falcon\", \"slug\": \"test-falcon\", \"level\": 50, \"class\": {\"name\": \"Mage\"}, \"race\": {\"name\": \"Human\"}, \"faction\": {\"name\": \"Alliance\"}, \"guild\": {\"name\": \"Test Guild\"}, \"region\": \"us\", \"ruleset\": {\"name\": \"Normal\"}, \"url\": \"https://example.invalid/test-falcon\", \"lastUpdatedTimestamp\": {\"iso8601\": \"2026-12-01T00:00:00Z\"}, \"isOutdated\": false, \"specs\": [{\"name\": \"Fire\", \"spentPoints\": 30, \"active\": true, \"talents\": [{\"name\": \"Fireball\"}]}, {\"name\": \"Frost\", \"spentPoints\": 10, \"talents\": []}], \"gear\": {\"mainHand\": {\"id\": 123, \"name\": \"Test Staff\", \"quality\": {\"name\": \"Epic\"}, \"slot\": {\"name\": \"Main Hand\"}}}, \"professions\": {\"primaries\": [{\"id\": 164, \"name\": \"Alchemy\", \"tiers\": [{\"skillPoints\": 300, \"maxSkillPoints\": 300}]}], \"secondaries\": []}, \"stats\": {\"overview\": [{\"slug\": \"intellect\", \"value\": {\"type\": \"number\", \"value\": 200}}], \"basic\": {}}, \"render\": {\"foreground\": {\"url\": \"https://example.invalid/img.png\"}}, \"avatar\": {\"url\": \"https://example.invalid/av.png\"}}};</script></html>",
+ "expected_snapshot": {
+  "captured_at_et": "2026-12-07T19:00:00-05:00",
+  "source": "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/test-falcon",
+  "source_kind": "armory-page",
+  "armory": {
+   "url": "https://example.invalid/test-falcon",
+   "lastUpdated": "2026-12-01T00:00:00Z",
+   "isOutdated": false,
+   "ruleset": "Normal",
+   "region": "us",
+   "avatar": "https://example.invalid/av.png"
+  },
+  "identity": {
+   "name": "Test Falcon",
+   "slug": "test-falcon",
+   "level": 50,
+   "class": "Mage",
+   "race": "Human",
+   "faction": "Alliance",
+   "guild": "Test Guild",
+   "region": "us",
+   "ruleset": "Normal",
+   "specsByPoints": [{"name": "Fire", "points": 30}, {"name": "Frost", "points": 10}],
+   "isOutdated": false,
+   "lastUpdated": "2026-12-01T00:00:00Z"
+  },
+  "specs": [
+   {"name": "Fire", "points": 30, "blizzardActiveFlag": true, "talents": ["Fireball"]},
+   {"name": "Frost", "points": 10, "blizzardActiveFlag": false, "talents": []}
+  ],
+  "gear": {
+   "mainHand": {"id": 123, "name": "Test Staff", "quality": "Epic", "slotName": "Main Hand"}
+  },
+  "professions": {
+   "Alchemy": {"skillID": 164, "rank": 300, "maxRank": 300, "group": "primaries"}
+  },
+  "stats": {"overview": {"intellect": 200}, "basic": {}},
+  "render": {
+   "main": "https://example.invalid/img.png",
+   "small": null,
+   "avatar": "https://example.invalid/av.png"
+  }
+ }
+}

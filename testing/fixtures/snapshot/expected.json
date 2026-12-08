@@ -1,0 +1,30 @@
+{
+ "source": "Hand-written 2026-12-08 for t_ee7497ce from snapshot.py's documented selection rules (resolve --character by exact key or unique case-insensitive substring; emit the requested slices that the block carries, omit absent ones; capturedAt is the block's dumpedAt). Input root has Douglas-6796 with character/quests/dungeons/xpGains sections and Other-1111 with different character/quests. Request is character 'Douglas' (unique prefix -> Douglas-6796) with slices character,quests,dungeons. Expected sections are exactly those three blocks copied by hand from the input; xpGains is present in the input but not requested, so it is absent from the expectation. Not captured from the tool; the normal-mode load_ms timing field is deliberately not part of this document.",
+ "character": "Douglas",
+ "slices": "character,quests,dungeons",
+ "root": {
+  "characters": {
+   "Douglas-6796": {
+    "dumpedAt": "2026-12-01T00:00:00Z",
+    "character": {"name": "Douglas", "level": 50},
+    "quests": [{"id": 5149}],
+    "dungeons": [{"name": "Alcaz Prison"}],
+    "xpGains": [100]
+   },
+   "Other-1111": {
+    "dumpedAt": "2026-11-01T00:00:00Z",
+    "character": {"name": "Other", "level": 12},
+    "quests": [{"id": 7}]
+   }
+  }
+ },
+ "expected_doc": {
+  "character": "Douglas-6796",
+  "capturedAt": "2026-12-01T00:00:00Z",
+  "sections": {
+   "character": {"name": "Douglas", "level": 50},
+   "quests": [{"id": 5149}],
+   "dungeons": [{"name": "Alcaz Prison"}]
+  }
+ }
+}
