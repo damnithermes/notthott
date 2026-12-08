@@ -46,6 +46,15 @@ What it refuses:
     resolved path it should have been. A canonical file that is empty is left
     to `read_model_status.py`, which reports its rows and age.
 
+  * a canonical workflow sentence living outside its home file. WORKFLOW.md is
+    the single authoritative workflow source; `testing/canonical-sentences.json`
+    registers each canonical sentence and its home, matched after
+    normalisation, so a full restatement in a derived rule file fails here
+    instead of drifting. The same registry names the pointer each derived file
+    must carry for a topic it abbreviates: a one-line summary without its
+    `WORKFLOW.md <section>` pointer is refused, because a bare summary drifts
+    and a bare pointer says nothing.
+
 Why this is a separate file and not an extra check in `portability.py`: that
 gate scans Python source for home paths, line endings and cross-module imports.
 These are prose assertions over a different file set with their own allowlist,
@@ -551,7 +560,79 @@ def check_zero_byte_databases(violations, root):
             f"rows', so it reads as a data gap instead of a wrong path")
 
 
+# The canonical-sentence registry: WORKFLOW.md sentences that live in exactly
+# one rule file, and the pointer each abbreviating file must carry. Data, not
+# code, because a sentence edit and its registry entry are one change.
+CANONICAL_REGISTRY = "testing/canonical-sentences.json"
+
 CHANGELOG_TOOL = "testing/changelog.py"
+
+
+def _normalise(text):
+    """Lowercase, alphanumeric-token match: a bullet, a backtick or a line
+    wrap must not be the difference between a restatement and a citation."""
+    return " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+
+
+def check_canonical_sentences(violations, root):
+    """A canonical workflow sentence has exactly one residence: its home.
+
+    Two checks over `testing/canonical-sentences.json`:
+
+      * each registered sentence appears in exactly one rule file — its home —
+        so a restatement of WORKFLOW.md in a derived file is red here, not the
+        seed of a divergent copy;
+      * each derived file that abbreviates a topic carries the pointer the
+        registry requires, so the one-line summary points at its owner instead
+        of reading as the rule.
+
+    A missing registry or unreadable JSON is refused rather than skipped: a
+    gate that cannot find its own registry passes by finding nothing.
+    """
+    raw = read(root, CANONICAL_REGISTRY)
+    if raw is None:
+        violations.append(
+            f"{CANONICAL_REGISTRY}: canonical-registry-missing: the single-home "
+            f"registry is gone; the gate cannot check sentence residence")
+        return
+    try:
+        registry = json.loads(raw)
+    except ValueError as exc:
+        violations.append(
+            f"{CANONICAL_REGISTRY}: canonical-registry-json: not JSON ({exc})")
+        return
+    rule_files = registry.get("rule_files") or []
+    texts = {}
+    for rel in rule_files:
+        text = read(root, rel)
+        texts[rel] = _normalise(text if text is not None else "")
+    for topic in registry.get("topics") or []:
+        tid = topic.get("id", "?")
+        home = topic.get("home", "?")
+        where = topic.get("where", "?")
+        for sentence in topic.get("sentences") or []:
+            needle = _normalise(sentence)
+            found = sorted(rel for rel in rule_files if needle in texts[rel])
+            if home not in found:
+                violations.append(
+                    f"{home}: canonical-missing: the {tid!r} sentence is no "
+                    f"longer in its home file ({home} {where}); restore it there "
+                    f"or move the registry entry in the same change")
+            for extra in found:
+                if extra != home:
+                    violations.append(
+                        f"{extra}: canonical-duplicated: the {tid!r} sentence "
+                        f"lives in {home} ({where}); a derived file keeps one "
+                        f"line plus a pointer, never a restatement")
+        for rel, pointer in sorted((topic.get("pointers") or {}).items()):
+            text = read(root, rel)
+            if text is None:
+                continue
+            if pointer not in text:
+                violations.append(
+                    f"{rel}: pointer-missing: abbreviates {tid!r} without the "
+                    f"required pointer {pointer!r}; a one-line summary must "
+                    f"point at its home ({home} {where})")
 
 
 def check_changelog(violations, root):
@@ -589,6 +670,7 @@ def run_checks(root):
     check_attribution_terms(violations, root)
     check_named_files(violations, root, texts)
     check_changelog(violations, root)
+    check_canonical_sentences(violations, root)
     check_zero_byte_databases(violations, root)
     check_public_name(violations, root)
     check_reveal(violations, root)
@@ -646,7 +728,26 @@ CLEAN = {
     }, indent=2) + "\n",
     ".hermes.md": (
         "# Hermes operating rules — fixture\n\n"
-        "- **Gates.** Quote `testing/docs_gate.py` after touching a rule.\n"),
+        "- **Gates.** Quote `testing/docs_gate.py` after touching a rule.\n"
+        "- The pin rule lives over there (WORKFLOW.md P5).\n"),
+    "WORKFLOW.md": (
+        "# Workflow — fixture\n\n"
+        "P5. The fixture pin is written by one script and nothing else.\n"),
+    "CONTRIBUTING.md": (
+        "# Contributing — fixture\n\n"
+        "The pin rule is one line here and lives over there (WORKFLOW.md P5).\n"),
+    CANONICAL_REGISTRY: json.dumps({
+        "rule_files": ["WORKFLOW.md", ".hermes.md", "CONTRIBUTING.md"],
+        "topics": [{
+            "id": "fixture-pin",
+            "home": "WORKFLOW.md",
+            "where": "P5",
+            "sentences": [
+                "The fixture pin is written by one script and nothing else."],
+            "pointers": {".hermes.md": "WORKFLOW.md P5",
+                         "CONTRIBUTING.md": "WORKFLOW.md P5"},
+        }],
+    }, indent=2) + "\n",
     "RUNNING.md": (
         "# Running the site — fixture\n\n"
         "The local runner is `testing/docs_gate.py`.\n"),
@@ -800,6 +901,13 @@ def self_test():
              "| pfQuest | https://github.com/shagu/pfQuest | MIT | the LICENSE beside it |",
              "| quest data | https://example.com/questdata | MIT | the LICENSE beside it |"),
          "attribution-vendor"),
+        ("a canonical workflow sentence restated in a derived rule file",
+         ".hermes.md",
+         lambda t: t + "\nThe fixture pin is written by one script and nothing else.\n",
+         "canonical-duplicated"),
+        ("a derived rule file drops its workflow pointer", "CONTRIBUTING.md",
+         lambda t: t.replace("(WORKFLOW.md P5)", "(see the contract)"),
+         "pointer-missing"),
     ]
 
     with tempfile.TemporaryDirectory(prefix="docs-gate-selftest-") as tmp:

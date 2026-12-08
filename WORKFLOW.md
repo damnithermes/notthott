@@ -191,6 +191,8 @@ machinery:
  - `python3 testing/card_contract.py --board` PASS
  - `python3 testing/promote.py --check` PASS
  - Every claim above traces to a file/line or a gate output in this tree.
+ - The full exam detail — every gate and what it refuses — is the Gates
+   table in CONTRIBUTING.md; the six above are the done bar itself.
 ## 8. The executor (existing, not new)
 
 The loop that runs this workflow already exists; this document sets its

@@ -3,65 +3,48 @@
 Repository policy for `notthott`. `AGENTS.md` covers how the toolchain is
 used; this file covers how the repository is run — and how it runs is
 `WORKFLOW.md`'s to say. This file executes that contract for contributors: it
-is derived context, rewritten around the workflow rather than pointing at it,
+is derived context that points back at the workflow rather than restating it,
 and where the two disagree, WORKFLOW.md is the authority.
 
 ## How work runs: the WORKFLOW.md contract
 
 `WORKFLOW.md` at the repo root is the single authoritative workflow source. The
-rules below restate its operative spine in this file's own voice, so a
-contributor reading only this file still knows how a change ships.
+lines below state its operative spine in one line each and point at the section
+that owns it; the home text wins any drift.
 
-**The destination (v1.0 / v1.1).** The ship is the whole product, not a PR:
-v0.9.1 ("Planet Alpha") is a beta. v1.0 is Wowhead parity — every `not-yet`
-row in `wow-site/CAPABILITIES.md` either shipped or explicitly out of scope
-with a card id (`testing/capability_gate.py` refuses a bare `not-yet` row);
-every website answer a deterministic capability, no model in the loop
-(`testing/no_model_gate.py`); every number carrying source and age. v1.1 is
-polish of "the ask" — `/ask` and `/chat` — which polishes never replaces. The
-ask's invariants hold under shine: three outcomes only (matched / ambiguous /
-menu), slots from route placeholders, and `wow-site/CAPABILITIES.md` as the
-source of truth for INTENTS and RULES, enforced by `wow-site/ask.py`'s
-audit_manifest.
+**The destination (v1.0 / v1.1).** The ship is the whole product, not a PR —
+v1.0 is Wowhead parity, v1.1 polishes "the ask" without replacing it; the
+version map, scope statements and bars are owned by WORKFLOW.md's plan
+(WORKFLOW.md P2).
 
-**Decision routing.** Conformance, code-behaviour, proceed/continue, scope and
-acceptance go to the named adjudicators (Cubert decides and proceeds; Scruffy
-rules on cold documented rule-application and a FALSE verdict is final — file a
-dated receipt, never re-ask). Only product intent, portfolio priority,
-irreversible operations, final judgment and signatures go to the owner, batched
-into one radio message at a meaningful checkpoint. The owner's one required
-contact is the v1.0 sign-off.
+**Decision routing.** Conformance and acceptance go to the named adjudicators,
+cold documented rule-application to Scruffy (agy), and only a short list
+reaches the owner, batched into one radio message — the split itself is owned
+by WORKFLOW.md P5 (WORKFLOW.md P5).
 
-**Dispatch.** Work enters as kanban cards, dispatched from the plan: an idea
-is intake, not dispatch — a new idea parked in triage via
-`hermes kanban create --triage`, never an inline build in the turn it arrives;
-triage is specified by hand, and `python3 testing/card_contract.py --card <id>`
-must pass before promotion. The card template below is the contract every card
-carries; `python3 testing/card_contract.py --board` audits the live board.
+**Dispatch.** Work enters as kanban cards dispatched from the plan; an idea is
+intake, not dispatch — WORKFLOW.md §6 owns the intake rule and the card
+machinery it feeds; the card template and its audit below are the repo-local
+half (WORKFLOW.md §6).
 
-**The freeze and the deploy.** `testing/promote.py --tip` pins the served
-commit from a clean tree where `python3 testing/import_stress.py` exits 0, and
-it is the sole writer of that pin; the 15-minute deploy tick serves
-`git archive` of it. No pin means the demo serves `origin/bleeding-edge` — the
-branch the land tick keeps at (or ahead of) main, which is also where Dwight's
-testing runs — so a green merge is live within about fifteen minutes and
-observed behavior from bleeding-edge builds is the feedback loop. Deploys are
-agent-authorized when green.
+**The freeze and the deploy.** The served pin's sole writer, the clean tree it
+runs from, and the unpinned host's demo ref: WORKFLOW.md §3 (WORKFLOW.md §3).
+The ~15-minute deploy tick and the no-status-pings feedback loop: WORKFLOW.md
+P4 (WORKFLOW.md P4).
 
-**Shipping.** Continuous shipping stays: one `changelog.d/<card>-<slug>.md`
-fragment plus a merge to `main`; `:8080` serves it within 15 minutes. A
-release is a gated milestone, not a unit of work (`testing/changelog.py`).
-Workers merge through `testing/merge_pr.py <pr>` only — the `main protection`
-ruleset requires a pull request and the three checks regardless, and the
-script is still the way because it refuses earlier, with a better reason, and
-prints the one evidence line a card quotes.
+**Shipping.** The continuous-shipping rule — a release is a gated milestone,
+not a unit of work — is WORKFLOW.md §6's. The repo-local mechanics: one
+`changelog.d/<card>-<slug>.md` fragment plus a merge to `main`;
+`testing/changelog.py` folds the fragments at release. Workers merge through
+`testing/merge_pr.py <pr>` only — the `main protection` ruleset requires a
+pull request and the three checks regardless, and the script is still the way
+because it refuses earlier, with a better reason, and prints the one evidence
+line a card quotes.
 
-**The done bar.** A change is done when the gates in the table below pass from
-a clean clone — `testing/docs_gate.py`, `testing/capability_gate.py`,
-`testing/claims.py --check-debt`, `testing/roadmap_gate.py --check-board`,
-`testing/card_contract.py --board`, `testing/promote.py --check` — and every
-claim in its handoff traces to a file/line or a gate output in the tree. A
-claim of done without pasted gate output is not done.
+**The done bar.** Which gates define done and the evidence a handoff must
+show are owned by WORKFLOW.md §7; `testing/docs_gate.py` keeps this file
+pointing at it, and the table below is the full exam list of every gate and
+what it refuses (WORKFLOW.md §7).
 
 ## The issue tracker is the backlog of record
 
@@ -243,7 +226,7 @@ gates do not run there, so a change that breaks them is not caught.
 | Auction report + stress | `testing/auction_stress.py` | a report that contradicts its own prices, a refusal that tracebacks, or an identity literal back in module code |
 | Chat read model | `testing/site_gates.py` | a search that returns NULL names, a view schema with no blocks, or a drifting golden item page |
 | Chat intent corpus | `testing/ask_eval.py --self-test` and `testing/ask_eval.py --strict` | a phrasing that no longer reaches the capability it names, an import that is a dependency rather than a module living beside `ask.py`, or a corpus that stops covering an intent |
-| Docs: intent and db paths | `testing/docs_gate.py --self-test` and `testing/docs_gate.py` | a rule doc that stops naming the visitor or names a file nobody can open, a credit row without a link or terms, or a 0-byte `.db` at a path `db_paths.py` does not resolve |
+| Docs: intent and db paths | `testing/docs_gate.py --self-test` and `testing/docs_gate.py` | a rule doc that stops naming the visitor or names a file nobody can open, a credit row without a link or terms, a 0-byte `.db` at a path `db_paths.py` does not resolve, or a canonical workflow sentence living outside its `WORKFLOW.md` home (or an abbreviation missing its pointer, per `testing/canonical-sentences.json`) |
 | Claims: falsifiers present | `testing/claims.py --self-test` and `testing/claims.py` | a claim with no falsifier — a lineage with no reference artefact, a comparative number with no source, a route the capability manifest does not carry, or a prose rule with no gate — and a debt row dropped while its finding remains |
 | Design system | `testing/design_gate.py --self-test` and `testing/design_gate.py` | a `--bs-` name the pinned release does not have, a colour pair under its AA floor, a component with no implementation, a surface the router draws but the map lacks, or a bare `!important` in the site's CSS |
 | Timeline ledger | `python3 wow-timeline/tests/test_ledger.py` | a ledger that is not the bytes its inputs produce |
