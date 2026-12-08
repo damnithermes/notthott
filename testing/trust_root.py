@@ -80,7 +80,7 @@ PINNED = (
     "testing/gates_parity.py",
     "testing/ci_steps.py",
     ".github/workflows/ci.yml",
-    "/CODEOWNERS",
+    "CODEOWNERS",
 )
 
 RULESET_NOTE = (
