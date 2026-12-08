@@ -70,3 +70,30 @@ the one that decides whether a signature is valid.
 3. Coverage: when the owner is away, who else is in the loop, for how long, and what
    happens if Morgan is also unavailable. The lane stays red in that case; there is no
    third fallback that the agent can invoke itself.
+
+## Decisions since drafting
+
+- **Cubert adjudicated the original drift** (run `tm_a0cf7ca8f266`) as **LEGITIMATE, with
+  the fault in the pin's provenance, not in commit `ea4696e`**. The pinned blob
+  `9e764a9a` is `.determinism.toml` from the unmerged lane
+  `lane/ask-eval-retire-t_f837d8ba` (parent `a62b91b`), not from main. The lane
+  worktree passes `--check` ("intact — 16 files"); main fails. The only pinned-file
+  difference between `a62b91b` and that lane is this file. So this was a missed
+  alignment, not tampering — and the earlier framing of it as either was wrong.
+- **Role split, because a second agent is not a second control.** Cubert adjudicates and
+  rules; it does not sign. Cubert runs on this box with the same tools I do, and I can
+  assign it work, so its sign-off would be my sign-off with extra steps. This matches the
+  earlier rejection of a standing Cubert veto as a second control plane. The signature
+  stays with a human or a mechanism neither agent can trigger.
+- **Re-pinning automatically on gate-file change is unsafe by construction.** The pin is
+  the only out-of-repo expectation; if a gate change triggers its own update, the change
+  controls the expectation. No general safe reading.
+- **The re-pin is a root-owned trust act.** Cubert's ruling: not now from the lane, and
+  not from main either — the manifest is not a valid sha-window baseline. Merge the lane
+  and let the guarded repin bless the window containing its `.determinism.toml` change,
+  or re-pin main deliberately with a recorded reason. Align `origin/main` first; it is
+  stale at `a62b91b`. The ruleset is currently null, so the canary is blind to ruleset
+  changes unless a token is available.
+- **Consequence for scope:** the pinned lane retires `ask_eval`. `/ask` is in v1.0 as the
+  honest-failure contract. Retiring the harness that measures the honest-failure
+  contract needs a decision, not a default.
