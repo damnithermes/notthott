@@ -4,12 +4,19 @@
 -- Notthott.bot Addon: dumps character state to SavedVariables.
 --
 -- The addon ONLY reads data through the official API and writes it to the file
--- WTF/Account/<account>/SavedVariables/HermesAddon.lua. It clicks nothing,
+-- WTF/Account/<account>/SavedVariables/Notthott.lua. It clicks nothing,
 -- sends nothing and automates nothing. The game writes SavedVariables to disk on
 -- /reload and on logout, so the data is as fresh as the last /reload.
 --
--- The SavedVariables root keeps its fork-time name, HermesAddonDB, on purpose:
--- the importer and every capture already taken key on it. See README.md.
+-- The SavedVariables root is NotthottDB, and the file the client writes from it
+-- is Notthott.lua. Through 0.25.0 the root was HermesAddonDB: 0.26.0 renamed the
+-- folder, the TOC and this root together, so one install says one name on every
+-- surface. Readers do not key on the global's name — both dump readers take the
+-- first top-level table whatever it is called — so an old HermesAddon.lua keeps
+-- importing and keeps uploading; testing/fixtures/dumps/HermesAddon-fixture.lua
+-- is the committed proof. The old in-game table is not migrated: an upgraded
+-- install starts with an empty NotthottDB and one /reload refills it. See
+-- README.md, "SavedVariables: NotthottDB".
 --
 -- Commands (Commands.lua); /mcp, /wmcp and /hermes answer the same:
 --   /notthott          dump state (saved on the next /reload or logout)
@@ -28,7 +35,7 @@
 -- only when the player clicks. Autosave (on by default) dumps and flushes to
 -- disk when a loading screen finishes; /notthott autosave off stops it.
 --
--- File layout (load order in HermesAddon.toc, dependencies only point down the list):
+-- File layout (load order in Notthott.toc, dependencies only point down the list):
 --   Core, Compat, Maps, QuestDb, Items, QuestRewards, TalentGrid, TraitTree, Store, Events, Timing,
 --   LogoutGuard, Snapshot, AutoSave, Periods, LegacyDiscovery - shared foundations
 --   Sections/*                                    - one file per dump section;

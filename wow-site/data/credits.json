@@ -1,7 +1,7 @@
 {
   "schema": "notthott-credits/1",
   "source": "ATTRIBUTION.md",
-  "source_sha256": "a7bda5b62d69f03b129ae327c07e41d692501a3a39f46586d2dc2c2ba4ce541c",
+  "source_sha256": "a2a6b457febaff7c6d90bb37cbcfe4ddf78108bbd435051f496d309698459612",
   "sections": {
     "data": [
       {
@@ -124,11 +124,11 @@
     ],
     "tools": [
       {
-        "name": "HermesAddon upstream (Piekario/wow-mcp)",
+        "name": "wow-mcp upstream, forked as the Notthott.bot Addon (Piekario/wow-mcp)",
         "href": "https://github.com/Piekario/wow-mcp",
         "link_text": "",
         "note": "GPL-3.0-or-later, kept by the fork",
-        "where": "wow-character/router/hermes-addon/NOTICE",
+        "where": "wow-character/router/notthott/NOTICE",
         "list": "uses",
         "section": "tools"
       },

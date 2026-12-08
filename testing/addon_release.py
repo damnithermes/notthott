@@ -14,7 +14,7 @@ Two jobs, one source of truth:
    The client rejects an addon archive with loose files at the root, so the
    addon folder is the only directory in the zip.
 
-Why the "exactly" is spelled out in two sets: inside `HermesAddon/` the payload
+Why the "exactly" is spelled out in two sets: inside `Notthott/` the payload
 is the TOC and the files it lists, and nothing else — that is the check that
 catches a section file added to the tree but never registered. At the archive
 root sit `NOTICE`, `LICENSE`, `README.md` and `DUMP-FORMAT.md`, because GPL
@@ -41,10 +41,10 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FORK = ROOT / "wow-character" / "router" / "hermes-addon"
-ADDON_DIR = FORK / "HermesAddon"
-TOC_NAME = "HermesAddon.toc"
-SAVEDVARS = "HermesAddonDB"
+FORK = ROOT / "wow-character" / "router" / "notthott"
+ADDON_DIR = FORK / "Notthott"
+TOC_NAME = "Notthott.toc"
+SAVEDVARS = "NotthottDB"
 
 # Documents at the archive root, beside the addon folder. GPL distribution
 # requires the licence and notice to travel with the payload.
@@ -244,7 +244,7 @@ def payload_files(addon_dir: Path):
 
 def check(root: Path, fork: Path, require_lua=True):
     """Return a list of human-readable failures. Empty means the release is sound."""
-    addon_dir = fork / "HermesAddon"
+    addon_dir = fork / "Notthott"
     fails = []
     toc = addon_dir / TOC_NAME
 
@@ -389,15 +389,15 @@ def check_contract(root: Path, fork: Path, keep: bool = False):
         return ["contract check needs DUMP-FORMAT.md"]
 
     blocks = lua_blocks(doc.read_text(encoding="utf-8"))
-    example = next((b for b in blocks if "HermesAddonDB" in b), None)
+    example = next((b for b in blocks if "NotthottDB" in b), None)
     if example is None:
-        return ["DUMP-FORMAT.md has no HermesAddonDB example block for a stranger to follow"]
+        return ["DUMP-FORMAT.md has no NotthottDB example block for a stranger to follow"]
 
     sandbox = Path(tempfile.mkdtemp(prefix="addon-contract-"))
     try:
         state = sandbox / "wow-sync" / "state"
         state.mkdir(parents=True)
-        dump = sandbox / "HermesAddon.lua"
+        dump = sandbox / "Notthott.lua"
         dump.write_text(example + "\n", encoding="utf-8")
         proc = subprocess.run(
             [sys.executable, str(importer), "--dump", str(dump),
@@ -428,16 +428,16 @@ def check_contract(root: Path, fork: Path, keep: bool = False):
 # ----------------------------------------------------------------------- build
 
 def expected_members(toc_files):
-    members = {f"HermesAddon/{TOC_NAME}"}
-    members |= {f"HermesAddon/{rel}" for rel in toc_files}
-    members |= {f"HermesAddon/{rel}" for rel in IMPLICIT_FILES}
+    members = {f"Notthott/{TOC_NAME}"}
+    members |= {f"Notthott/{rel}" for rel in toc_files}
+    members |= {f"Notthott/{rel}" for rel in IMPLICIT_FILES}
     members |= set(ROOT_DOCS)
     return members
 
 
 def build(root: Path, fork: Path, out_dir: Path):
     """Write the release zip and return its path, after verifying its members."""
-    toc = fork / "HermesAddon" / TOC_NAME
+    toc = fork / "Notthott" / TOC_NAME
     directives, files = read_toc(toc)
     version = directives["Version"]
     target = out_dir / f"Notthott.bot-Addon-{version}.zip"
@@ -446,8 +446,8 @@ def build(root: Path, fork: Path, out_dir: Path):
     wanted = expected_members(files)
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
         for rel in sorted(files) + sorted(IMPLICIT_FILES) + [TOC_NAME]:
-            src = fork / "HermesAddon" / rel
-            zf.write(src, f"HermesAddon/{rel}")
+            src = fork / "Notthott" / rel
+            zf.write(src, f"Notthott/{rel}")
         for name in ROOT_DOCS:
             zf.write(doc_path(root, fork, name), name)
 
@@ -487,13 +487,13 @@ def self_test():
             shutil.rmtree(dst.parent, ignore_errors=True)
 
     def drop_a_listed_file(dst):
-        (dst / "HermesAddon" / "Waypoints.lua").unlink()
+        (dst / "Notthott" / "Waypoints.lua").unlink()
 
     def add_an_unlisted_file(dst):
-        (dst / "HermesAddon" / "Extra.lua").write_text("-- stray\n", encoding="utf-8")
+        (dst / "Notthott" / "Extra.lua").write_text("-- stray\n", encoding="utf-8")
 
     def strip_a_header(dst):
-        p = dst / "HermesAddon" / "Items.lua"
+        p = dst / "Notthott" / "Items.lua"
         lines = p.read_text(encoding="utf-8").splitlines()
         p.write_text("\n".join(lines[2:]) + "\n", encoding="utf-8")
 
@@ -503,7 +503,7 @@ def self_test():
                      encoding="utf-8")
 
     def break_author(dst):
-        p = dst / "HermesAddon" / TOC_NAME
+        p = dst / "Notthott" / TOC_NAME
         p.write_text(p.read_text(encoding="utf-8").replace(
             "## Author: Piekasz (GitHub: Piekario)", "## Author: Notthott.bot"),
             encoding="utf-8")
@@ -512,7 +512,7 @@ def self_test():
         # Read the version the file actually declares instead of pinning a
         # literal: a release bump used to make this mutation a no-op, so the
         # canary silently stopped testing anything.
-        p = dst / "HermesAddon" / "Core.lua"
+        p = dst / "Notthott" / "Core.lua"
         text = p.read_text(encoding="utf-8")
         current = re.search(r'ADDON_VERSION = "([^"]+)"', text)
         if not current:
@@ -526,18 +526,18 @@ def self_test():
         (dst / "DUMP-FORMAT.md").write_text("# todo\n", encoding="utf-8")
 
     def break_syntax(dst):
-        p = dst / "HermesAddon" / "Timing.lua"
+        p = dst / "Notthott" / "Timing.lua"
         p.write_text(p.read_text(encoding="utf-8") + "\nlocal broken = {\n", encoding="utf-8")
 
     def regenerate_every_call(dst):
-        p = dst / "HermesAddon" / "Store.lua"
+        p = dst / "Notthott" / "Store.lua"
         p.write_text(p.read_text(encoding="utf-8").replace(
             "if isInstallId(saved) then", "if false then"), encoding="utf-8")
 
     def transpose_the_zone_map(dst):
         # The pins read their fractions off the data; flipping u is the defect that
         # puts every zone pin in the wrong place while still drawing something.
-        p = dst / "HermesAddon" / "SpawnPins.lua"
+        p = dst / "Notthott" / "SpawnPins.lua"
         text = p.read_text(encoding="utf-8")
         needle = "return function(u, v) return u, v end"
         if needle not in text:
@@ -548,7 +548,7 @@ def self_test():
     def drop_the_ancestor_walk(dst):
         # A zone pin must follow the map to its continent; without the common
         # ancestor the layer draws nothing rather than something misplaced.
-        p = dst / "HermesAddon" / "SpawnPins.lua"
+        p = dst / "Notthott" / "SpawnPins.lua"
         text = p.read_text(encoding="utf-8")
         needle = "local common = commonAncestor(frameMap, displayMap)"
         if needle not in text:
@@ -558,7 +558,7 @@ def self_test():
     def guess_a_pin_without_data(dst):
         # A creature the dump never placed must answer "no recorded spawn", never a
         # pin at a guessed spot.
-        p = dst / "HermesAddon" / "SpawnPins.lua"
+        p = dst / "Notthott" / "SpawnPins.lua"
         text = p.read_text(encoding="utf-8")
         needle = "if not counts then"
         if needle not in text:
@@ -568,8 +568,8 @@ def self_test():
     def ship_map_art(dst):
         # Plant a BLP listed in the TOC: the only rule that can catch it is the one
         # that looks at what a shipped file is made of.
-        (dst / "HermesAddon" / "MapArt.blp").write_bytes(b"BLP2" + b"\x00" * 64)
-        p = dst / "HermesAddon" / TOC_NAME
+        (dst / "Notthott" / "MapArt.blp").write_bytes(b"BLP2" + b"\x00" * 64)
+        p = dst / "Notthott" / TOC_NAME
         p.write_text(p.read_text(encoding="utf-8").replace(
             "SpawnPins.lua\n", "SpawnPins.lua\nMapArt.blp\n", 1), encoding="utf-8")
 

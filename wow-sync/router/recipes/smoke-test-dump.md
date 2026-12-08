@@ -1,4 +1,4 @@
-# recipe: smoke-test a new HermesAddon.lua dump
+# recipe: smoke-test a new Notthott.lua dump
 
 Use before importing any new dump, especially one with a character never seen
 before. The smoke test runs the importer in `--dry-run` mode and checks the

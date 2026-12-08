@@ -2743,7 +2743,7 @@ def _character_footer(document):
     if document.get("armory_url"):
         lines.append("Capture source: " + document["armory_url"])
     lines.append(
-        "Data from the WoW Forever armory and the HermesAddon dump. Not "
+        "Data from the WoW Forever armory and the Notthott dump. Not "
         "affiliated with Blizzard Entertainment."
     )
     return _footer_block(lines)
@@ -2827,7 +2827,7 @@ POSSESSION_YOURS = (
 POSSESSION_PUBLIC_RECORDED = (
     "Public profile. This folder records the installation that wrote it, and "
     "your browser holds no matching claim. Prove possession: upload one of your "
-    "own HermesAddon.lua files at /upload and the folders it wrote are shown as "
+    "own Notthott.lua files at /upload and the folders it wrote are shown as "
     "yours."
 )
 POSSESSION_PUBLIC_UNRECORDED = (
@@ -2983,7 +2983,7 @@ def _dump_form():
         "kind": "upload-form",
         "action": "/upload",
         "name": "dump",
-        "label": "HermesAddon.lua from your game folder",
+        "label": "Notthott.lua from your game folder",
         "submit": "Read my dump",
         "accept": ".lua,text/plain",
     }
@@ -3935,10 +3935,11 @@ ADDON_STEPS = (
                   "/reload after a fresh copy is not enough.",
     },
     {
-        "text": "Copy the HermesAddon folder into this path:",
-        "code": "World of Warcraft/_forever_/Interface/AddOns/HermesAddon",
-        "detail": "The folder you copy is the one that holds the TOC file, and "
-                  "it must keep the name HermesAddon.",
+        "text": "Copy the Notthott folder into this path:",
+        "code": "World of Warcraft/_forever_/Interface/AddOns/Notthott",
+        "detail": "The folder you copy is the one that holds Notthott.toc, and "
+                  "the folder name has to match it: a folder whose name and "
+                  "TOC differ is not loaded at all.",
     },
     {
         "text": "Start the game and enable Notthott.bot Addon in the addon "
@@ -3956,9 +3957,9 @@ ADDON_STEPS = (
     {
         "text": "Then take this file from your game folder:",
         "code": "World of Warcraft/_forever_/WTF/Account/<YOUR ACCOUNT>/"
-                "SavedVariables/HermesAddon.lua",
+                "SavedVariables/Notthott.lua",
         "detail": "One account-wide file, keyed by character. Each dump also "
-                  "writes a lean HermesAddonDB.export beside it.",
+                  "writes a lean NotthottDB.export beside it.",
     },
 )
 
@@ -3970,9 +3971,9 @@ ADDON_SOURCE = (
 ADDON_SOURCE_RESULT = (
     "It writes dist/Notthott.bot-Addon-<version>.zip and refuses to write it "
     "until the addon's file list, attribution and archive layout all check "
-    "out. The archive holds the HermesAddon folder plus NOTICE, LICENSE, "
+    "out. The archive holds the Notthott folder plus NOTICE, LICENSE, "
     "README.md and DUMP-FORMAT.md; unzip it and the folder to copy is "
-    "HermesAddon."
+    "Notthott."
 )
 
 ADDON_FAILURES = (
@@ -3981,11 +3982,10 @@ ADDON_FAILURES = (
      "the game is open is not loaded, and /reload does not pick it up: close "
      "the game, copy, then start it again."),
     ("The folder ended up nested",
-     "If the path reads .../Interface/AddOns/HermesAddon/HermesAddon, the "
-     "client does not see the addon. The folder holding the TOC has to sit "
-     "directly in Interface/AddOns under the name HermesAddon — the name is "
-     "kept on purpose, because the importer and every capture already on disk "
-     "key on it."),
+     "If the path reads .../Interface/AddOns/Notthott/Notthott, the client "
+     "does not see the addon. The folder holding Notthott.toc has to sit "
+     "directly in Interface/AddOns and be named Notthott — a folder name that "
+     "does not match the TOC stem is not loaded."),
 )
 
 ADDON_FOOTER = (
@@ -4510,7 +4510,7 @@ def addon_install(document):
                      for what, what_to_do in ADDON_FAILURES],
         },
         {"kind": "notice", "href": "/upload",
-         "text": "When you have HermesAddon.lua, upload it here."},
+         "text": "When you have Notthott.lua, upload it here."},
         _footer_block(ADDON_FOOTER),
     ]
     return blocks

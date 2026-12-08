@@ -1,6 +1,6 @@
 """dump.py — a visitor's dump, read as data, summarised, and thrown away.
 
-The route is `/upload`: a file input posts the `HermesAddon.lua` the game wrote,
+The route is `/upload`: a file input posts the `Notthott.lua` the game wrote,
 this module reads it in memory and returns a plan — who is in the file, at what
 level, with how many completed quests. Nothing is written: no `wow-character/`
 folder, no temp file, no cache, no log of the contents. Persistence is a
@@ -71,7 +71,7 @@ TEXT = {
         "addon writes, or it is damaged. Nothing was kept."
     ),
     lua.NOT_A_TABLE: (
-        "The file's top level is not the HermesAddonDB table a dump is, so "
+        "The file's top level is not the NotthottDB table a dump is, so "
         "there is no character data in it to read."
     ),
     lua.NO_CHARACTERS: (

@@ -16,7 +16,7 @@ question is a menu, never a paragraph.
 | "what is Thunderfury" | one search over items, quests and NPCs — `/search?q=` |
 | "where does it drop, who sells it" | the item page: quality, slot, damage, stats, effects, sell price, and every recorded source — drops, vendors, quest reward, objects, containers, the profession that crafts it — `/item/{id}` |
 | "what's that item on hover" | the same card as a fragment, fetched on hover or focus — `/item/{id}/tooltip` |
-| "here is my addon dump" | `/upload` reads the `HermesAddon.lua` the **Notthott.bot Addon** wrote and lists every character inside it: level, race and class, realm, completed quests, capture time. Read in memory, persisted nowhere |
+| "here is my addon dump" | `/upload` reads the `Notthott.lua` the **Notthott.bot Addon** wrote and lists every character inside it: level, race and class, realm, completed quests, capture time. Read in memory, persisted nowhere |
 | "what has my character done" | `/character/{slug}`: professions and skills with their tier, reputations, and the quest log, each labelled with the source that wrote it and the time it was captured |
 
 **Also served today.** Leveling plans (`/plan/leveling`), purse plans (`/plan`),
@@ -70,7 +70,7 @@ recipes and its tests.
 Module boundaries are a contract, not a convention: `testing/portability.py`
 fails when a module reaches into a neighbour's `router/`.
 
-The addon fork lives at `wow-character/router/hermes-addon` — TOC title
+The addon fork lives at `wow-character/router/notthott` — TOC title
 "Notthott.bot Addon", `/notthott` in game. It derives from GPL-3.0 upstream;
 attribution is in the `NOTICE` beside it.
 
@@ -91,7 +91,7 @@ To put a character in front of the site, import a dump — one file can hold
 several characters:
 
 ```bash
-python3 wow-sync/router/scripts/wow_character_sync.py --dump HermesAddon.lua
+python3 wow-sync/router/scripts/wow_character_sync.py --dump Notthott.lua
 ```
 
 ### The CLI harness
@@ -231,7 +231,7 @@ site would otherwise be legal and would never send improvements back.
 
 Two parts carry their own upstream licences and keep them:
 
-- `wow-character/router/hermes-addon` derives from a GPL-3.0-or-later addon;
+- `wow-character/router/notthott` derives from a GPL-3.0-or-later addon;
   see `NOTICE` there for attribution. Combining it with AGPL code is permitted
   by GPLv3 §13, and the addon is still distributed under its own terms.
 - The polestar quest/NPC tables behind the leveling fixtures are GPL-3.0, with

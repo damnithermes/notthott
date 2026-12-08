@@ -466,7 +466,10 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODULE = ROOT / "wow-site"
 DEFAULT_FIXTURE = ROOT / "testing" / "fixtures" / "chat-read-model"
 DEFAULT_CHARACTER_FIXTURE = ROOT / "testing" / "fixtures" / "character-state"
-DEFAULT_DUMP_FIXTURE = ROOT / "testing" / "fixtures" / "dumps" / "HermesAddon-fixture.lua"
+DEFAULT_DUMP_FIXTURE = ROOT / "testing" / "fixtures" / "dumps" / "Notthott-fixture.lua"
+# The same capture as the addon wrote it before the rename, root `HermesAddonDB`.
+# Committed so the upload's back-compat is a case in this gate, not a claim.
+LEGACY_DUMP_FIXTURE = ROOT / "testing" / "fixtures" / "dumps" / "HermesAddon-fixture.lua"
 GPS_CANARY = ROOT / "testing" / "fixtures" / "gps-canary"
 QUEST_PACK_CANARY = ROOT / "testing" / "fixtures" / "quest-pack-canary"
 # The client build the axis, armour and item cases are answered from. It is a
@@ -4326,7 +4329,7 @@ def case_character_reputation(ctx):
 # The fixture dump names this installation, and the character fixture's
 # `ada-lovelace/.install-id` carries the same value, so a gate can follow one
 # upload all the way to "Your character" without inventing state.
-INSTALL_FIXTURE = ROOT / "testing" / "fixtures" / "dumps" / "HermesAddon-install.lua"
+INSTALL_FIXTURE = ROOT / "testing" / "fixtures" / "dumps" / "Notthott-install.lua"
 INSTALL_ID = "6b1d0f4a92ce73b58d10af6e2c4b9a07"
 INSTALL_CLAIM = sha256(INSTALL_ID)
 CLAIM_COOKIE = "notthott_claim"
@@ -4476,7 +4479,7 @@ def case_possession_no_leak(ctx):
 def _multipart(payload, boundary="chatgate"):
     body = (f"--{boundary}\r\n"
             f'Content-Disposition: form-data; name="dump"; '
-            f'filename="HermesAddon.lua"\r\n'
+            f'filename="Notthott.lua"\r\n'
             f"Content-Type: application/octet-stream\r\n\r\n").encode() \
         + payload + f"\r\n--{boundary}--\r\n".encode()
     return body, f"multipart/form-data; boundary={boundary}"
@@ -4533,6 +4536,15 @@ def case_upload_plan(ctx):
         _fail("upload-plan", "the form path and the plain path agree",
               "the same dump rendered two different pages")
 
+    # Back-compat, and the reason a reader may never key on the global's name:
+    # the pre-rename capture says `HermesAddonDB = {` and must render the exact
+    # same plan. testing/fixtures/dumps/README.md explains the pair.
+    legacy = LEGACY_DUMP_FIXTURE.read_bytes()
+    status, legacy_text = _upload(ctx, legacy)
+    if status != 200 or legacy_text != text:
+        _fail("upload-plan", "a pre-rename capture renders the same plan",
+              f"{status} {legacy_text[:300]!r}")
+
 
 def _hostile_fixtures(ctx):
     """The adversarial set, each with the code it must be refused under."""
@@ -4542,41 +4554,41 @@ def _hostile_fixtures(ctx):
         ("truncated mid-table", fixture[: len(fixture) // 2], "text/plain",
          lua.UNPARSEABLE, 400),
         ("braces in an unterminated string",
-         b'HermesAddonDB = {["characters"] = {["A-1"] = {["character"] = '
+         b'NotthottDB = {["characters"] = {["A-1"] = {["character"] = '
          b'{["name"] = "Dou{glas}}}}', "text/plain", lua.UNPARSEABLE, 400),
         ("50 MB of repeated keys",
-         b'HermesAddonDB = {["characters"] = {' + b'["k"]=1,' * 6_500_000,
+         b'NotthottDB = {["characters"] = {' + b'["k"]=1,' * 6_500_000,
          "text/plain", lua.TOO_LARGE, 413),
         ("10,000-deep nesting",
-         b"HermesAddonDB = " + b"{" * 10000 + b"}" * 10000 + b"\n",
+         b"NotthottDB = " + b"{" * 10000 + b"}" * 10000 + b"\n",
          "text/plain", lua.TOO_DEEP, 422),
         ("non-UTF8 bytes",
-         b'HermesAddonDB = {["characters"] = {["B\xff-1"] = {}}}\n',
+         b'NotthottDB = {["characters"] = {["B\xff-1"] = {}}}\n',
          "text/plain", lua.UNPARSEABLE, 400),
         ("zero characters",
-         b'HermesAddonDB = {["characters"] = {}}\n', "text/plain",
+         b'NotthottDB = {["characters"] = {}}\n', "text/plain",
          lua.NO_CHARACTERS, 400),
         ("a million characters",
-         b'HermesAddonDB = {["characters"] = {'
+         b'NotthottDB = {["characters"] = {'
          + b",".join(b'["c%d"]={}' % index for index in range(1_000_000))
          + b"}}", "text/plain", lua.TOO_LARGE, 413),
         ("a table with more entries than the reader takes",
-         b'HermesAddonDB = {["characters"] = {["c-1"] = {["list"] = {'
+         b'NotthottDB = {["characters"] = {["c-1"] = {["list"] = {'
          + b",".join(b"1" for _ in range(150_000)) + b"}}}}", "text/plain",
          lua.TOO_LARGE, 413),
-        ("HermesAddonDB that is not a table", b'HermesAddonDB = 42\n',
+        ("NotthottDB that is not a table", b'NotthottDB = 42\n',
          "text/plain", lua.NOT_A_TABLE, 400),
         ("a positional list of characters",
-         b'HermesAddonDB = {["characters"] = {{["character"] = {["name"] = "A"}}}}\n',
+         b'NotthottDB = {["characters"] = {{["character"] = {["name"] = "A"}}}}\n',
          "text/plain", lua.NOT_A_TABLE, 400),
-        ("no characters key", b'HermesAddonDB = {["last"] = "Douglas-6796"}\n',
+        ("no characters key", b'NotthottDB = {["last"] = "Douglas-6796"}\n',
          "text/plain", lua.NO_CHARACTERS, 400),
         ("an empty body", b"", "text/plain", lua.UNPARSEABLE, 400),
         ("a form with no dump part",
          b'--B\r\nContent-Disposition: form-data; name="other"\r\n\r\nx'
          b'\r\n--B--\r\n', "multipart/form-data; boundary=B",
          lua.UNPARSEABLE, 400),
-        ("a content type that is not an upload", b'HermesAddonDB = {}\n',
+        ("a content type that is not an upload", b'NotthottDB = {}\n',
          "application/json", lua.UNPARSEABLE, 400),
     ]
 
@@ -4597,7 +4609,7 @@ def case_upload_refusals(ctx):
         if seconds > 5.0:
             _fail("upload-refusals", f"{label} refused within 5s", f"{seconds:.1f}s")
     # Braces and tags inside a string are data: escaped, never markup.
-    body = (b'HermesAddonDB = {["characters"] = {["A-1"] = {["character"] = '
+    body = (b'NotthottDB = {["characters"] = {["A-1"] = {["character"] = '
             b'{["name"] = "<b>Dou{glas}</b>", ["level"] = 5}}}}\n')
     status, text = _upload(ctx, body)
     if status != 200 or "&lt;b&gt;Dou{glas}&lt;/b&gt;" not in text:
@@ -4621,7 +4633,7 @@ def case_upload_bounds(ctx):
               f"{status} {text[:200]!r}")
 
     over = ctx.dump.MAX_CHARACTERS + 50
-    body = (b'HermesAddonDB = {["characters"] = {'
+    body = (b'NotthottDB = {["characters"] = {'
             + b",".join(b'["c%d-1"]={}' % index for index in range(over)) + b"}}")
     status, text = _upload(ctx, body)
     if status != 422 or f'data-refusal="{lua.TOO_MANY_CHARACTERS}"' not in text:
@@ -4629,7 +4641,7 @@ def case_upload_bounds(ctx):
               f"422 dump_too_many_characters for {over} characters",
               f"{status} {text[:200]!r}")
 
-    body = b"HermesAddonDB = " + b"{" * 10000 + b"}" * 10000 + b"\n"
+    body = b"NotthottDB = " + b"{" * 10000 + b"}" * 10000 + b"\n"
     status, text = _upload(ctx, body)
     if status != 422 or f'data-refusal="{lua.TOO_DEEP}"' not in text:
         _fail("upload-bounds", "422 dump_too_deep for 10,000 levels",
@@ -4662,7 +4674,7 @@ def case_upload_bounds(ctx):
                                  wall_seconds=-1.0)
     try:
         status, text = _upload(
-            ctx, b'HermesAddonDB = {["a"] = {'
+            ctx, b'NotthottDB = {["a"] = {'
                  + b",".join(b"%d" % index for index in range(8000)) + b"}}")
     finally:
         ctx.dump.LIMITS = original
@@ -4712,7 +4724,7 @@ def case_upload_no_writes(ctx):
         before = {name: _tree_digest(root) for name, root in watched.items()}
         body = ctx.dump_fixture.read_bytes()
         ctx.server.upload_response(body, "text/plain")
-        ctx.server.upload_response(b'HermesAddonDB = {["characters"] = {}}\n')
+        ctx.server.upload_response(b'NotthottDB = {["characters"] = {}}\n')
         ctx.server.upload_response(b"x" * (ctx.dump.MAX_UPLOAD_BYTES + 1))
         ctx.server.respond("/upload", {}, ctx.read_db, ctx.read_db, state)
         ctx.server.respond("/upload", {}, ctx.read_db, ctx.read_db, state,
@@ -9518,17 +9530,17 @@ def case_ask_missing(ctx):
 # duplicated in `view.py` deliberately, and this case is what keeps the copy
 # honest — every fact below has to be on the page and in the README, and the
 # steps have to appear in the README's order.
-ADDON_README = ROOT / "wow-character/router/hermes-addon/README.md"
+ADDON_README = ROOT / "wow-character/router/notthott/README.md"
 # In the README's own order. The display name is checked apart from these: it
 # appears in the page's title, so it cannot also be a position in the procedure.
 ADDON_NAME = "Notthott.bot Addon"
 ADDON_FACTS = (
     "Close the game",
-    "World of Warcraft/_forever_/Interface/AddOns/HermesAddon",
+    "World of Warcraft/_forever_/Interface/AddOns/Notthott",
     "in the addon list at character select",
     "/notthott",
     "World of Warcraft/_forever_/WTF/Account/<YOUR ACCOUNT>/SavedVariables/"
-    "HermesAddon.lua",
+    "Notthott.lua",
     "python3 testing/addon_release.py --build",
     "dist/Notthott.bot-Addon-<version>.zip",
 )
@@ -9788,7 +9800,7 @@ ASK_ROWS = (
     {"intent": "addon_install", "line": "how do i install the addon",
      "schema": "addon-install",
      "needles": ("Install the Notthott.bot Addon",
-                 "World of Warcraft/_forever_/Interface/AddOns/HermesAddon",
+                 "World of Warcraft/_forever_/Interface/AddOns/Notthott",
                  "/notthott"),
      "same": ("/addon", {})},
     {"intent": "timeline", "line": "what changed in the patch",
@@ -11675,6 +11687,14 @@ def _golden_timeline(ctx):
     return content_type, body
 
 
+ADDON_RENAME_CREDIT_LINE = (
+    r'<dt><a href="https://github\.com/Piekario/wow-mcp" rel="noopener noreferrer">'
+    r'(HermesAddon upstream|wow-mcp upstream, forked as the Notthott\.bot Addon)'
+    r' \(Piekario/wow-mcp\)</a></dt>')
+ADDON_RENAME_WHERE_LINE = (
+    r'<span class="credits__where">wow-character/router/'
+    r'(hermes-addon|notthott)/NOTICE</span>')
+
 GOLDEN_CASES = {spec.case: spec for spec in (
     Golden("search-golden", SEARCH_GOLDEN, _golden_search,
            allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)),
@@ -11731,7 +11751,10 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                "with its unverified both-values note on the card"),
     Golden("thanks-golden", THANKS_GOLDEN, _golden_thanks,
            allows=(RELEASE_FOOTER_LINE, RECEIPT_MAP_GATE_LINE, SEAM_LINK_LINE,
-                   RECEIPT_PLAIN_LINE)),
+                   RECEIPT_PLAIN_LINE, ADDON_RENAME_CREDIT_LINE,
+                   ADDON_RENAME_WHERE_LINE),
+           why="t_612b39d3 renames the addon credit row and its NOTICE path "
+               "with the package rename"),
     Golden("timeline-page", TIMELINE_GOLDEN, _golden_timeline,
            allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)),
 )}
@@ -12660,8 +12683,8 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-addonpath"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
-               '"World of Warcraft/_forever_/Interface/AddOns/HermesAddon"',
-               '"World of Warcraft/_retail_/Interface/AddOns/HermesAddon"')
+               '"World of Warcraft/_forever_/Interface/AddOns/Notthott"',
+               '"World of Warcraft/_retail_/Interface/AddOns/Notthott"')
         code, output = _run_child(module_copy, fixture, "ask-addon")
         failures += expect_red("ask-addon canary", code, output, "ask-addon")
 

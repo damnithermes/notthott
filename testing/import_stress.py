@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mutation stress harness for wow_character_sync.py.
 
-Every case builds a HermesAddon-shaped dump, runs the *real* importer inside a
+Every case builds a Notthott-shaped dump, runs the *real* importer inside a
 throwaway --root sandbox with --no-render, and asserts the contract:
 
   * exit code and manifest.ok match what that input deserves
@@ -13,7 +13,8 @@ throwaway --root sandbox with --no-render, and asserts the contract:
 
 Run:  python3 testing/import_stress.py [--with-real] [--keep] [--verbose] [--self-test]
 
---with-real also imports every HermesAddon*.lua in ~/.hermes/attachments in
+--with-real also imports every Notthott*.lua and legacy HermesAddon*.lua in
+~/.hermes/attachments in
 dry-run mode and asserts ok. --keep leaves the sandbox tree for inspection.
 --self-test plants the defects this harness exists to report (a sandbox that
 cannot accept an import, two runs sharing one sandbox) and requires each to
@@ -40,6 +41,10 @@ IMPORTER = (Path(__file__).resolve().parent.parent
             / "wow-sync/router/scripts/wow_character_sync.py")
 SCRATCH = Path.home() / ".hermes/cache/scratch/import-stress"
 REAL_DUMPS = Path.home() / ".hermes/attachments"
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "dumps"
+# The pre-0.26 capture, still written as `HermesAddonDB = {`. Committed so
+# "an old dump still imports" is a case, not a promise.
+LEGACY_FIXTURE = FIXTURES / "HermesAddon-fixture.lua"
 
 # ----------------------------------------------------------------- lua emitter
 def lua(value, indent=0):
@@ -67,7 +72,7 @@ def dump(chars, install=None):
     payload = {"characters": chars}
     if install is not None:
         payload["NotthottInstall"] = install
-    return "HermesAddonDB = " + lua(payload) + "\n"
+    return "NotthottDB = " + lua(payload) + "\n"
 
 
 def char(name, members=None, quests=(), gear=(), profs=(), level=49,
@@ -261,7 +266,8 @@ def self_test():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--with-real", action="store_true",
-                    help="also dry-run every HermesAddon*.lua in ~/.hermes/attachments")
+                    help="also dry-run every Notthott*.lua and legacy HermesAddon*.lua "
+                         "in ~/.hermes/attachments")
     ap.add_argument("--keep", action="store_true", help="keep the sandbox tree")
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--self-test", action="store_true",
@@ -290,6 +296,15 @@ def main():
             and r["folders"] == ["douglas-falcon"]
             and (r["roster"] or {}).get("count") == 1, f"rc={r['rc']} folders={r['folders']}")
     h.assert_no_traceback("happy", r)
+
+    # 1b. A dump written before the rename adopts the reader, not the other way
+    #     round: `HermesAddonDB = {` is the real pre-0.26 capture and it must
+    #     import with no rewrite, both characters and all.
+    r = h.run("legacy_root", LEGACY_FIXTURE.read_text(encoding="utf-8"))
+    h.check("legacy_root", r["rc"] == 0 and r["manifest"]["ok"]
+            and r["folders"] == ["douglas-falcon", "elan-sleazebagano"],
+            f"rc={r['rc']} ok={(r['manifest'] or {}).get('ok')} folders={r['folders']}")
+    h.assert_no_traceback("legacy_root", r)
 
     # 2. Empty character: no guild, quests, gear or professions
     r = h.run("empty_char", dump({"Elan-6796": char("Elan")}))
@@ -456,7 +471,7 @@ def main():
             f"entries={list(ents.values())}")
 
     # 9. Non-table character block is a manifest failure, not an AttributeError
-    r = h.run("string_block", 'HermesAddonDB = {["characters"] = {["Str-6796"] = "oops"}}\n')
+    r = h.run("string_block", 'NotthottDB = {["characters"] = {["Str-6796"] = "oops"}}\n')
     ents = entries_by_key(r["manifest"])
     h.check("string_block",
             r["rc"] == 1 and "not a table" in (ents.get("Str-6796", {}).get("error") or ""),
@@ -479,9 +494,9 @@ def main():
     full = dump({"Trunc-6796": char("Trunc", ["Trunc Hero"], good * 20)})
     for case, payload, code in (
             ("truncated", full[: len(full) // 2].encode(), "dump_unparseable"),
-            ("empty_table", b'HermesAddonDB = {["characters"] = {}}\n',
+            ("empty_table", b'NotthottDB = {["characters"] = {}}\n',
              "dump_no_characters"),
-            ("array_chars", ('HermesAddonDB = {["characters"] = {'
+            ("array_chars", ('NotthottDB = {["characters"] = {'
                              + lua(char("Arr", ["Arr Hero"], [1])) + '}}\n').encode(),
              "dump_not_a_table")):
         r = h.run(case, None, raw_bytes=payload)
@@ -514,24 +529,24 @@ def main():
                 f"{r['seconds']}s {r['stderr'].strip().splitlines()[-1:]}")
 
     refuses("deep_nesting_10k",
-            b"HermesAddonDB = " + b"{" * 10000 + b"}" * 10000 + b"\n",
+            b"NotthottDB = " + b"{" * 10000 + b"}" * 10000 + b"\n",
             "dump_too_deep")
     refuses("unbalanced_string",
-            b'HermesAddonDB = {["characters"] = {["A-1"] = {["character"] = '
+            b'NotthottDB = {["characters"] = {["A-1"] = {["character"] = '
             b'{["name"] = "Dou{glas}}}}', "dump_unparseable")
     refuses("repeated_keys_50mb",
-            b'HermesAddonDB = {["characters"] = {' + b'["k"]=1,' * 6_500_000,
+            b'NotthottDB = {["characters"] = {' + b'["k"]=1,' * 6_500_000,
             "dump_too_large")
     refuses("million_characters",
-            b'HermesAddonDB = {["characters"] = {'
+            b'NotthottDB = {["characters"] = {'
             + b",".join(b'["c%d"]={}' % index for index in range(1_000_000))
             + b"}}", "dump_too_large")
     refuses("characters_over_cap",
-            b'HermesAddonDB = {["characters"] = {'
+            b'NotthottDB = {["characters"] = {'
             + b",".join(b'["c%d-1"]={}' % index for index in range(500)) + b"}}",
             "dump_too_many_characters")
-    refuses("not_a_table", b"HermesAddonDB = 42\n", "dump_not_a_table")
-    refuses("zero_characters", b'HermesAddonDB = {["characters"] = {}}\n',
+    refuses("not_a_table", b"NotthottDB = 42\n", "dump_not_a_table")
+    refuses("zero_characters", b'NotthottDB = {["characters"] = {}}\n',
             "dump_no_characters")
 
     # 13c. Braces inside a string are data, not structure.
@@ -578,9 +593,11 @@ def main():
             f"rc={r['rc']} folders={r['folders']} ok={(r['manifest'] or {}).get('ok')} "
             f"{r['seconds']}s")
 
-    # 18. Real dumps, dry-run only (never writes: no hash, no folders)
+    # 18. Real dumps, dry-run only (never writes: no hash, no folders).
+    #     Both names: the operator's captures predate the rename.
     if args.with_real:
-        for path in sorted(REAL_DUMPS.glob("HermesAddon*.lua")):
+        for path in sorted(set(REAL_DUMPS.glob("Notthott*.lua"))
+                           | set(REAL_DUMPS.glob("HermesAddon*.lua"))):
             base = h.root / f"real_{path.stem}"
             if base.exists():
                 shutil.rmtree(base)

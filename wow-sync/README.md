@@ -8,7 +8,7 @@ scripts/recipes/jobs that keep all of it current.
 - `router/` — module tooling (recipes, scripts, cookbooks):
   - `recipes/` — sync recipes (character-state update, WoW-data refresh,
     database updates, scheduling).
-  - `scripts/` — sync tools: `wow_character_sync.py --dump <HermesAddon.lua>`
+  - `scripts/` — sync tools: `wow_character_sync.py --dump <Notthott.lua>`
     (parses every character in the dump, reflectance-checks, gates completed
     quests vs polestar, names login-seed gear ids from the client's ItemSparse
     table, writes `wow-character/<char>/`, renders the router recipe, manifests
