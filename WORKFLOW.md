@@ -158,6 +158,22 @@ change:
  - the change is committed immediately: .hermes.md says "Uncommitted rules are
    not rules" (R3).
 
+### Brainrot cleanup
+
+Brainrot is a line in a rule or context file that unintentionally handcuffs
+the agent: a stale instruction still treated as load-bearing after its reason
+went. The deletion is Ian's. Hermes spots it and cites it; Hermes does not
+defend the line and does not work around it.
+
+1. Spot a candidate line and report the exact `file:line` to Ian.
+2. Ian deletes the line himself. Hermes neither deletes it nor rewords it.
+3. The same change updates every derived context source (R9) and doc-lints
+   the rule files before committing (`python3 testing/docs_gate.py`).
+4. The change is committed immediately (R3): uncommitted rules are not rules.
+5. A second occurrence of the same finding is a mechanism fix, not a second
+   deletion: fix the process that produced the line, so the class stops
+   recurring instead of being cited one line at a time.
+
 ## 6. Dispatch (R1, R2, R4-R6, R8, R10 - the clause A4 omitted)
 
 "Dispatch from that" means the fresh top-level doc defines the lanes, the
