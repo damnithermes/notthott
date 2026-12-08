@@ -101,7 +101,7 @@ OWNED_RUN=1
 
 # Trust anchors: fill these at install time from merged main (see header).
 # The wrapper refuses while either placeholder remains.
-EXPECTED_REPIN_SHA256="493f9bba66a622e30a27ddb4aae4fdae94e06c93c2110f0560443d21da1884be"
+EXPECTED_REPIN_SHA256="abe665417158f626b8278a4ea2f328b3f974aa873cde9c8323ea16106853a1e8"
 EXPECTED_TRUST_ROOT_SHA256="14eb4543383031654903311158a88f5be33744f267904350e3afe48263094277"
 case "$EXPECTED_REPIN_SHA256 $EXPECTED_TRUST_ROOT_SHA256" in
     *REPLACE_AT_INSTALL*) echo "notthott-repin: embedded digests not filled at install; refusing" >&2; exit 2 ;;
