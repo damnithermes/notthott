@@ -1,0 +1,30 @@
+# Trust root — changes to these paths require a human review.
+#
+# This list is the earning condition for a re-pin. GitHub enforces the review
+# at merge time (once the ruleset requires code-owner review), so a change to
+# the trust root cannot merge without an approving review from someone who is
+# not the author. The agent cannot self-approve, which is what stops drift to
+# the trust root from being self-earned.
+#
+# The paths below are exactly the pin set in
+# /etc/notthott/trust-root.sha256 — the files whose bytes the pin records.
+# CODEOWNERS is itself listed so that editing this file cannot drop the
+# requirement: a PR that touches this file is still a trust-root change.
+
+/.determinism.toml                 @damnithermes
+/.github/workflows/ci.yml          @damnithermes
+/testing/ci_steps.py               @damnithermes
+/testing/determinism.py            @damnithermes
+/testing/gates.py                  @damnithermes
+/testing/gates_parity.py           @damnithermes
+/testing/highway.py                @damnithermes
+/testing/land.py                   @damnithermes
+/testing/merge_pr.py               @damnithermes
+/testing/portability.py            @damnithermes
+/testing/pr_preflight.py           @damnithermes
+/testing/process_watchdog.py       @damnithermes
+/testing/repin_trust_root.py       @damnithermes
+/testing/triage.py                 @damnithermes
+/testing/trust_root.py             @damnithermes
+/testing/vendor_gate.py            @damnithermes
+/CODEOWNERS                        @damnithermes
