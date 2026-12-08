@@ -341,7 +341,7 @@ DESIGN_PERMIT = Path("/etc/notthott/design-permit")
 
 
 def write_design_permit(pr: str, head: str) -> int:
-    """Record one PR at one head as permitted to touch the design surface.
+    """Record one PR at one head as permitted to move a golden fixture.
 
     Root only, deliberately: this is the single act an unattended process cannot
     perform, which is what makes the fence mean something. An entry for an older
@@ -367,7 +367,7 @@ def write_design_permit(pr: str, head: str) -> int:
     with DESIGN_PERMIT.open("a", encoding="utf-8") as handle:
         handle.write(f"{pr} {head}\n")
     os.chmod(DESIGN_PERMIT, 0o444)
-    print(f"trust_root: permitted #{pr} at {head[:9]} to touch the design surface")
+    print(f"trust_root: permitted #{pr} at {head[:9]} to move a golden fixture")
     return 0
 
 
@@ -388,7 +388,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--header", action="store_true", help="print provenance as JSON")
     parser.add_argument("--permit-design", nargs=2, metavar=("PR", "HEAD_SHA"),
                         help="(root) permit one pull request at one head to merge "
-                             "design-surface files")
+                             "a diff that moves a golden fixture")
     return parser
 
 

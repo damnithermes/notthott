@@ -130,6 +130,15 @@ The runner checks all four before every step, and each is in the receipts:
   repository, the permits, `.pinned-commit` and `docs/qa/autonomy/` are refused
   by name. A cycle cannot edit the thing that would re-run it.
 
+One boundary is the merge gate's, not the runner's. **Golden moves:**
+`testing/merge_pr.py`'s lane fence needs the root design permit
+(`/etc/notthott/design-permit`, written by `testing/trust_root.py
+--permit-design`) only when a diff touches a golden fixture path
+(`GOLDEN_FENCE` in `testing/merge_pr.py`); routine served-surface edits are
+not fenced and merge on green checks, with `site_gates.py` as the red gate
+over render drift. A scoped sudoers grant was considered and not adopted
+(2026-12-07).
+
 ## 7. Scoring
 
 Per cycle: minutes per hop (the gap between consecutive receipt timestamps),

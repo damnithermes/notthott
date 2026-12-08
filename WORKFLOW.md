@@ -199,7 +199,11 @@ plane. `docs/qa/autonomy/PROTOCOL.md` names the six hops - detect, card, fix,
 gate, verify, close - and the pieces that own them: `testing/census.py`,
 `testing/autonomy_runner.py`, `testing/merge_pr.py`, the
 `~/.hermes/scripts/notthott-deploy.sh` tick, and the permits in
-`docs/qa/autonomy/permits/`. `docs/qa/autonomy/CLOSED-LOOP.md` is the partition
+`docs/qa/autonomy/permits/`. Separately, `testing/merge_pr.py`'s lane fence
+needs a root design permit only when a diff moves a stored golden fixture
+(`GOLDEN_FENCE` in `testing/merge_pr.py`); routine served-surface edits merge
+on green checks, and a scoped sudoers grant was considered and not adopted
+(Ian, 2026-12-07). `docs/qa/autonomy/CLOSED-LOOP.md` is the partition
 of what may fix and merge itself; `CEILING.md` and `ITERATIONS.md` are the
 honest record of where the loop stopped.
 

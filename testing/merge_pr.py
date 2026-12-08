@@ -88,6 +88,7 @@ outcome the read-back could not confirm.
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 import subprocess
 import sys
@@ -629,31 +630,85 @@ def preflight_refusals(pr: int, gh, root: Path) -> list[Refusal]:
 
 
 
-# The lane fence. The unattended lane may repair the project; it may not touch
-# the surface where taste lives. A repair PR that edits the shell, the renderer,
-# the stylesheet, the design contract or a golden is refused by name, because
-# those files belong to the design lane and a machine merging into them would
-# land a half-finished skin at three in the morning.
+# The lane fence. The unattended lane may repair the project; it may not move
+# a golden unattended. Ian's ruling (2026-12-07) narrows the trigger to actual
+# golden changes only: a root permit is required IFF the diff touches a stored
+# golden fixture path below. Routine served-surface edits — wow-site/view.py,
+# shape.py, server.py, the render, wow-site/data/roadmap.json,
+# docs/design-system.md — are not fenced. site_gates.py fences what those edits
+# do to a frozen page: a render change that moves a golden goes red there, and
+# blessing the move means touching the golden path, which is this fence. A
+# scoped sudoers grant was considered and NOT adopted (Ian, 2026-12-07): the
+# boundary stays the root-owned permit file no worker can write.
 REPAIR_BRANCH = re.compile(r"^lane/repair-")
-UI_FENCE = re.compile(
-    # Deny by default: the whole served surface belongs to the design lane, not
-    # an allow-list of files someone remembered. A path added tomorrow is fenced
-    # without anyone editing this line, which is the difference between a rule
-    # and a list.
-    r"^(wow-site/"
-    r"|docs/design-system\.md$"
-    r"|testing/(design|style|page_gallery)[a-z_]*\.py$"
-    r"|testing/fixtures/[^/]*golden[^/]*/"
-    r"|testing/fixtures/chat-read-model/)"
+
+# Every stored golden in the tree, enumerated (2026-12-07, from
+# site_gates.py's GOLDEN_CASES constants and `git ls-files`):
+#
+# The nine frozen site pages `--check` compares byte-for-byte, stored under
+# testing/fixtures/chat-read-model/golden/ (GOLDEN_DIR in site_gates.py):
+#   SEARCH_GOLDEN   search-thunder.html
+#   item-<GOLDEN_ITEM>.html   item-868.html
+#   SET_GOLDEN      set-1.html
+#   SPELL_GOLDEN    spell-1022.html
+#   PLAN_GOLDEN     plan-canary.html
+#   GOLDEN_LEVELING leveling-48-alliance.html
+#   ASK_GOLDEN      ask-thunderfury.html
+#   THANKS_GOLDEN   thanks.html
+#   TIMELINE_GOLDEN timeline.html
+# plus the module goldens other gates compare against:
+#   wow-leveling/tests/golden/douglas-falcon/ (evidence.json, pack.json,
+#     plan.md and the seven guides under guides/)
+#   wow-timeline/tests/golden/ (fixture-timeline.json,
+#     ledger-1.60.1.1000.json, ledger-1.60.1.1010.json, server.json)
+# The self-test proves every path below matches GOLDEN_FENCE and exists in
+# the tree, so the enumeration cannot quietly rot.
+GOLDEN_PATHS = (
+    "testing/fixtures/chat-read-model/golden/ask-thunderfury.html",
+    "testing/fixtures/chat-read-model/golden/item-868.html",
+    "testing/fixtures/chat-read-model/golden/leveling-48-alliance.html",
+    "testing/fixtures/chat-read-model/golden/plan-canary.html",
+    "testing/fixtures/chat-read-model/golden/search-thunder.html",
+    "testing/fixtures/chat-read-model/golden/set-1.html",
+    "testing/fixtures/chat-read-model/golden/spell-1022.html",
+    "testing/fixtures/chat-read-model/golden/thanks.html",
+    "testing/fixtures/chat-read-model/golden/timeline.html",
+    "wow-leveling/tests/golden/douglas-falcon/evidence.json",
+    "wow-leveling/tests/golden/douglas-falcon/guides/00-07-un-goro-crater.guide",
+    "wow-leveling/tests/golden/douglas-falcon/guides/01-01-burning-steppes.guide",
+    "wow-leveling/tests/golden/douglas-falcon/guides/02-02-felwood.guide",
+    "wow-leveling/tests/golden/douglas-falcon/guides/03-03-winterspring.guide",
+    "wow-leveling/tests/golden/douglas-falcon/guides/04-04-western-plaguelands.guide",
+    "wow-leveling/tests/golden/douglas-falcon/guides/05-mount-hyjal.guide",
+    "wow-leveling/tests/golden/douglas-falcon/guides/06-06-silithus.guide",
+    "wow-leveling/tests/golden/douglas-falcon/pack.json",
+    "wow-leveling/tests/golden/douglas-falcon/plan.md",
+    "wow-timeline/tests/golden/fixture-timeline.json",
+    "wow-timeline/tests/golden/ledger-1.60.1.1000.json",
+    "wow-timeline/tests/golden/ledger-1.60.1.1010.json",
+    "wow-timeline/tests/golden/server.json",
+)
+
+# The dirs above, as a fence: any golden dir under testing/fixtures/ (a
+# `<name>-golden/` today, chat-read-model/golden/ included) and any module's
+# tests/golden/. A golden added tomorrow inside one of those dirs is fenced
+# without anyone editing this line; a golden added in a brand-new shape
+# belongs in GOLDEN_PATHS above and in this regex, in the same change.
+GOLDEN_FENCE = re.compile(
+    r"^testing/fixtures/(?:[^/]+/)*[^/]*golden[^/]*/"
+    r"|^[^/]+/tests/golden/"
 )
 
 
 DESIGN_PERMIT = Path("/etc/notthott/design-permit")
 
-# The standing permit's whole surface: one directory, one extension, no nesting.
-# `wow-site/static/` files are stylesheets only — a nested path or another
-# extension means the diff reaches something a stylesheet cannot.
-CSS_ONLY = re.compile(r"^wow-site/static/[A-Za-z0-9._-]+\.css$")
+# The CSS_ONLY standing permit is folded into the narrower trigger, not kept
+# as a carve-out: a CSS-only diff touches no golden path, so lane_refusals
+# returns [] for it at the touched==[] check below, exactly as the standing
+# permit passed it. The old flat-file restriction (`wow-site/static/*.css`
+# only, no nesting) was the boundary of an exception to the broad wow-site/
+# fence; with the fence narrowed to goldens, a nested stylesheet is still not
+# a golden, and design_gate/site_gates fence what it does to a frozen page.
 
 
 def permit_entries(text: str) -> set[tuple[str, str]]:
@@ -687,32 +742,40 @@ def design_permitted(pr: int, head: str, path: Path | None = None,
 
 
 def lane_refusals(view: dict, gh, root: Path) -> list[Refusal]:
-    """Refuse any PR, on any branch, that reaches into the design surface.
+    """Refuse any PR, on any branch, whose diff moves a stored golden.
 
     Every branch is fenced. A worker opens its PR on whatever branch its card
     implies, so a branch-name rule was a rule about the author's etiquette rather
-    than about the files in the diff. The design lane merges by a root-owned
-    permit naming the exact PR and head, which no unattended process can write.
+    than about the files in the diff. The trigger is the golden path itself
+    (Ian, 2026-12-07): only a diff touching a GOLDEN_FENCE path needs the
+    root-owned permit naming the exact PR and head, which no unattended
+    process can write. A routine view.py/shape.py/server.py/render/
+    roadmap.json edit that leaves every golden byte alone passes here and
+    merges on green checks — site_gates.py is the red gate that fences its
+    render drift, and blessing a moved golden is the touch that needs the
+    permit.
     """
-    changed = list(gh.pr_files(view.get("number") or 0))
-    touched = [path for path in changed if UI_FENCE.match(path)]
+    # Paths are normalized before matching: the fence judges the path git will
+    # write, not the spelling a caller happened to use. Without this,
+    # `wow-site/../testing/fixtures/chat-read-model/golden/item-868.html`, a
+    # leading `./` or a doubled slash all read as not-a-golden while naming
+    # one (adversarial canaries below; attack recorded in the PR body).
+    changed = [posixpath.normpath(path)
+               for path in gh.pr_files(view.get("number") or 0)]
+    touched = [path for path in changed if GOLDEN_FENCE.match(path)]
     if not touched:
         return []
     number = int(view.get("number") or 0)
     head = str(view.get("headRefOid") or "")
     if design_permitted(number, head):
         return []
-    # Standing permit: a change that only edits CSS under wow-site/static/ cannot
-    # reach a template, a view, a renderer or a data file, and the required
-    # checks already run design_gate and style_gate over it. That set lands
-    # unattended by design — otherwise the bleeding edge can never show design
-    # work, because every visual change would wait for a human with sudo.
-    if changed and all(CSS_ONLY.match(path) for path in changed):
-        return []
+    # No CSS-only carve-out below: a stylesheet touches no golden path, so it
+    # returned [] above. The old CSS_ONLY standing permit is folded into the
+    # narrower trigger (see GOLDEN_FENCE).
     listing = ", ".join(sorted(touched)[:4]) + (" ..." if len(touched) > 4 else "")
     return [Refusal("design-permit-missing",
-                    f"#{number} at {head[:9]} touches the design surface ({listing}); "
-                    f"an unattended merge needs a permit naming this exact head: "
+                    f"#{number} at {head[:9]} moves a golden fixture ({listing}); "
+                    f"an unattended merge needs a root permit naming this exact head: "
                     f"sudo python3 testing/trust_root.py --permit-design {number} {head}")]
 
 def merge(pr: int, gh: Gh, git: Git, *, budget: float | None = None,
@@ -1308,32 +1371,67 @@ def self_test() -> int:
     #     in rather than re-implemented here.
     root = Path(__file__).resolve().parents[1]
 
-    # 25a. The lane fence, both directions: a repair head that edits the design
-    #      surface is refused by name, and the same files on a `feat/` head are
-    #      not this function's business at all.
+    # 25a. The lane fence, both directions: a head whose diff moves a golden
+    #      is refused by name on any branch, and a head that edits the served
+    #      surface without touching a golden needs no permit at all (Ian,
+    #      2026-12-07: the trigger is actual golden changes only).
     # Every branch is fenced now, because a worker picks its own branch name.
     for branch in ("lane/repair-x", "feat/design-v2", "wt/t_abc"):
         fenced = lane_refusals({"number": 7, "headRefName": branch, "headRefOid": "a" * 40},
                                LaneStub(branch, ["wow-site/view.py"]), root)
-        check(f"a {branch} head that edits the design surface needs a permit",
-              [r.code for r in fenced] == ["design-permit-missing"]
-              and "wow-site/view.py" in fenced[0].detail,
+        check(f"a {branch} head that edits view.py without moving a golden needs no permit",
+              fenced == [],
               str([r.detail for r in fenced]))
-    # Standing permit: CSS-only lands unattended, and nothing else does.
+    golden_detail = lane_refusals(
+        {"number": 7, "headRefName": "wt/t_abc", "headRefOid": "a" * 40},
+        LaneStub("wt/t_abc",
+                 ["testing/fixtures/chat-read-model/golden/item-868.html"]), root)
+    check("a golden-moving refusal names the golden move and the path",
+          [r.code for r in golden_detail] == ["design-permit-missing"]
+          and "moves a golden fixture" in golden_detail[0].detail
+          and "testing/fixtures/chat-read-model/golden/item-868.html"
+          in golden_detail[0].detail,
+          str([r.detail for r in golden_detail]))
+    # CSS-only lands unattended — the old CSS_ONLY standing permit, folded
+    # into the narrower trigger: a stylesheet touches no golden path. Nested
+    # CSS is allowed too, a deliberate change from the old canary table: the
+    # flat-file restriction bounded an exception to the broad wow-site/
+    # fence, and there is no broad fence any more for nesting to breach.
+    # The chat-read-model fixture builder is not a golden either; site_gates
+    # is the red gate that fences its render drift.
     for files, want in (
+        (["testing/fixtures/chat-read-model/golden/item-868.html"], "design-permit-missing"),
+        (["wow-site/view.py",
+          "testing/fixtures/chat-read-model/golden/plan-canary.html"], "design-permit-missing"),
+        (["wow-leveling/tests/golden/douglas-falcon/plan.md"], "design-permit-missing"),
+        (["wow-timeline/tests/golden/server.json"], "design-permit-missing"),
+        (["wow-site/../testing/fixtures/chat-read-model/golden/item-868.html"], "design-permit-missing"),
+        (["./testing/fixtures/chat-read-model/golden/item-868.html"], "design-permit-missing"),
+        (["testing/fixtures/chat-read-model//golden/item-868.html"], "design-permit-missing"),
         (["wow-site/static/tooltip.css"], "allowed"),
         (["wow-site/static/tooltip.css", "wow-site/static/theme-2006.css"], "allowed"),
-        (["wow-site/static/tooltip.css", "wow-site/static/tooltip.js"], "design-permit-missing"),
-        (["wow-site/static/tooltip.css", "wow-site/view.py"], "design-permit-missing"),
-        (["wow-site/static/nested/tooltip.css"], "design-permit-missing"),
-        (["wow-site/static/style.css", "testing/card_contract.py"], "design-permit-missing"),
+        (["wow-site/static/tooltip.css", "wow-site/static/tooltip.js"], "allowed"),
+        (["wow-site/static/tooltip.css", "wow-site/view.py"], "allowed"),
+        (["wow-site/static/nested/tooltip.css"], "allowed"),
+        (["wow-site/static/style.css", "testing/card_contract.py"], "allowed"),
+        (["testing/fixtures/chat-read-model/build.py"], "allowed"),
+        (["wow-site/shape.py"], "allowed"),
+        (["wow-site/server.py"], "allowed"),
+        (["wow-site/data/roadmap.json"], "allowed"),
+        (["docs/design-system.md"], "allowed"),
     ):
         codes = [r.code for r in lane_refusals(
             {"number": 8, "headRefName": "wt/t_css", "headRefOid": "c" * 40},
             LaneStub("wt/t_css", files), root)] or ["allowed"]
-        check(f"standing permit: {files} -> {want}", codes == [want], str(codes))
+        check(f"golden fence: {files} -> {want}", codes == [want], str(codes))
 
-    check("a head touching no design file passes the fence",
+    check("every enumerated golden matches GOLDEN_FENCE and exists in the tree",
+          all(GOLDEN_FENCE.match(path) and (root / path).is_file()
+              for path in GOLDEN_PATHS),
+          str([path for path in GOLDEN_PATHS
+               if not GOLDEN_FENCE.match(path) or not (root / path).is_file()]))
+
+    check("a head touching no golden passes the fence",
           lane_refusals({"number": 7, "headRefName": "wt/t_abc", "headRefOid": "a" * 40},
                         LaneStub("wt/t_abc", ["testing/card_contract.py"]), root) == [])
 
