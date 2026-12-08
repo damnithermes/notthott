@@ -1,0 +1,3 @@
+### Fixed
+
+- **Four provenance headers completed, and `repin_trust_root.py` frozen.** `testing/claims.py`, `testing/loop_export.py`, `testing/loop_watchdog.py` and `testing/worktree_sweep.py` now emit a complete header (`source`, `build` as the short git HEAD, `generated_at`, `content_checked_at`) — `loop_export.py`'s change is `--header` only, so the `wow-site/data/loop.json` artefact schema is unchanged. Their `.determinism.toml` `header` debt is retired explicitly (`Determinism-Ratchet: retire <file>`), and `repin_trust_root.py`, complete on arrival via t_e4abd4b6/#293, gains its missing frozen identity so a rename cannot pass silently.

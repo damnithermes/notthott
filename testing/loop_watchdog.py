@@ -197,10 +197,14 @@ def check_bindings() -> list[str]:
 
 
 def bindings_document() -> dict:
+    generated_at = iso(utc_now())
     return {
         "header": {
             "source": "testing/loop_watchdog.py",
-            "generated_at": iso(utc_now()),
+            "build": git_build(),
+            "generated_at": generated_at,
+            "content_checked_at": content_checked_at(
+                [ROOT / "testing" / "loop_watchdog.py"], generated_at),
             "bindings": sorted(BINDINGS),
         },
         "bindings": BINDINGS,
@@ -216,6 +220,31 @@ def utc_now() -> datetime:
 
 def iso(at: datetime) -> str:
     return at.isoformat(timespec="seconds")
+
+
+def git_build(root: Path = ROOT) -> str:
+    """Short HEAD of this checkout; `no-git` outside one."""
+    try:
+        build = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        build = ""
+    return build or "no-git"
+
+
+def content_checked_at(paths, fallback: str) -> str:
+    """Newest mtime among paths that exist, UTC; else the run's own stamp."""
+    newest = 0.0
+    for path in paths:
+        try:
+            newest = max(newest, Path(path).stat().st_mtime)
+        except OSError:
+            continue
+    if not newest:
+        return fallback
+    return datetime.fromtimestamp(newest, timezone.utc).isoformat(
+        timespec="seconds")
 
 
 def epoch_of(stamp: str) -> float | None:
@@ -1842,7 +1871,10 @@ def main(argv: list[str] | None = None) -> int:
     document = {
         "header": {
             "source": str(receipts_dir),
+            "build": git_build(),
             "generated_at": iso(now_dt),
+            "content_checked_at": content_checked_at(
+                [ROOT / "testing" / "loop_watchdog.py"], iso(now_dt)),
             "baseline": str(args.baseline),
             "baseline_corpus_sha256": baseline.get("corpus_sha256"),
             "cadence_seconds": args.cadence_seconds,

@@ -123,6 +123,17 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def git_build(root: Path) -> str:
+    """Short HEAD of the tree being audited; `no-git` outside a checkout."""
+    try:
+        build = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        build = ""
+    return build or "no-git"
+
+
 def norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().strip("*_ ").casefold()
 
@@ -618,6 +629,7 @@ def document(root: Path, result: dict, coverage: list[dict] | None = None,
         "source": ("tracked markdown (README.md, AGENTS.md, CONTRIBUTING.md, "
                    "docs/, lab/ minus dated records) and the route table in "
                    + MANIFEST),
+        "build": git_build(root),
         "generated_at": utc_now(),
         "content_checked_at": utc_now(),
         "baseline": baseline or DEBT,

@@ -93,6 +93,24 @@ def git(path: Path, *args: str) -> subprocess.CompletedProcess:
                           capture_output=True, text=True)
 
 
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _content_checked_at(paths, fallback: str) -> str:
+    """Newest mtime among paths that exist, UTC; else the run's own stamp."""
+    newest = 0.0
+    for path in paths:
+        try:
+            newest = max(newest, Path(path).stat().st_mtime)
+        except OSError:
+            continue
+    if not newest:
+        return fallback
+    return datetime.fromtimestamp(newest, timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+
+
 def worktrees(repo: Path) -> list[dict]:
     out = git(repo, "worktree", "list", "--porcelain").stdout
     items, current = [], {}
@@ -374,14 +392,20 @@ def sweep(repo: Path, apply: bool, board_db: Path, as_json: bool = False,
     primary = [row for row in rows if row.get("primary")]
     removable = [row for row in rows if row["removal"] == "remove"]
     guarded = [row for row in rows if row["class"] in REMOVABLE and row["removal"] != "remove"]
+    generated_at = _utc_now()
     document = {
         "header": {
             "tool": "testing/worktree_sweep.py",
+            "source": "git worktree list --porcelain; kanban board status by card id",
+            "build": (git(repo, "rev-parse", "--short", "HEAD").stdout or "").strip() or "no-git",
             "repo": str(repo.resolve()),
             "main": (git(repo, "rev-parse", "origin/main").stdout or "").strip(),
             "board": str(board_db),
             "board_readable": cards is not None,
-            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "generated_at": generated_at,
+            "content_checked_at": _content_checked_at(
+                [repo / "testing" / "worktree_sweep.py",
+                 Path(__file__).resolve()], generated_at),
             "classes": list(CLASSES),
             "removable": sorted(REMOVABLE),
             "primary": primary[0]["path"] if primary else None,
@@ -678,12 +702,17 @@ def check_bindings() -> int:
 
 def header(repo: Path, board_db: Path) -> int:
     """The provenance of any answer this tool prints."""
+    generated_at = _utc_now()
     document = {"header": {
         "source": "git worktree list --porcelain; kanban board status by card id",
+        "build": (git(repo, "rev-parse", "--short", "HEAD").stdout or "").strip() or "no-git",
         "repo": str(repo.resolve()),
         "main": (git(repo, "rev-parse", "origin/main").stdout or "").strip(),
         "board": str(board_db),
-        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at": generated_at,
+        "content_checked_at": _content_checked_at(
+            [repo / "testing" / "worktree_sweep.py",
+             Path(__file__).resolve()], generated_at),
         "classes": list(CLASSES),
         "removable": sorted(REMOVABLE),
         "bindings": BINDINGS,
