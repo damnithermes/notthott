@@ -52,7 +52,7 @@ BINDINGS = {
         "tree": "the repository bytes under --root; varies with the checkout",
         "ruleset": "the repository's ruleset JSON from the API; varies with the repo",
     },
-    "writes": ["files", "ruleset", "name", "path", "detail"],
+    "writes": ["files", "ruleset", "main_sha", "name", "path", "detail"],
 }
 
 DEFAULT_MANIFEST = Path("/etc/notthott/trust-root.sha256")
@@ -69,6 +69,14 @@ PINNED = (
                             # nobody is actually constraining
     "testing/trust_root.py",
     "testing/repin_trust_root.py",
+    # The CI executors added 2026-12-08 (t_e4abd4b6): a lane runner that can be
+    # edited by the PR it judges is part of the trust root, not outside it.
+    "testing/highway.py",
+    "testing/gates.py",
+    "testing/portability.py",
+    "testing/vendor_gate.py",
+    "testing/determinism.py",
+    ".determinism.toml",
     ".github/workflows/ci.yml",
 )
 
@@ -115,6 +123,35 @@ def ruleset_fingerprint(repo: str, runner=subprocess.run) -> str | None:
         return None
 
 
+def main_sha(root: Path, repo: str, *, runner=subprocess.run) -> str | None:
+    """The main head sha to record in the manifest, or None when unreadable.
+
+    The GitHub API is authoritative (`repos/{repo}/commits/main`); the local
+    checkout is only a fallback for a sandbox or an offline pin, and
+    `repin_trust_root.py` refuses whenever the two disagree, so a forged local
+    ref cannot become the recorded window without the API naming the same sha.
+    """
+    try:
+        proc = runner(["gh", "api", f"repos/{repo}/commits/main"],
+                      capture_output=True, text=True, timeout=60)
+        if proc.returncode == 0:
+            payload = json.loads(proc.stdout or "{}")
+            sha = payload.get("sha") or (payload.get("object") or {}).get("sha")
+            if isinstance(sha, str) and sha:
+                return sha
+    except (OSError, ValueError, subprocess.SubprocessError, AttributeError):
+        pass
+    for ref in ("origin/main", "HEAD"):
+        try:
+            proc = subprocess.run(["git", "-C", str(root), "rev-parse", ref],
+                                  capture_output=True, text=True, timeout=30)
+            if proc.returncode == 0 and proc.stdout.strip():
+                return proc.stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return None
+
+
 def build_manifest(root: Path, repo: str, *, runner=subprocess.run) -> dict:
     files = {}
     for rel in PINNED:
@@ -123,6 +160,10 @@ def build_manifest(root: Path, repo: str, *, runner=subprocess.run) -> dict:
     return {
         "files": files,
         "ruleset": ruleset_fingerprint(repo, runner=runner),
+        # The sha window `repin_trust_root.py` derives commits-since from.
+        # Old manifests without this key read safely (compare ignores it);
+        # the repin bootstrap for those is named in repin_trust_root.py.
+        "main_sha": main_sha(root, repo, runner=runner),
     }
 
 
@@ -337,6 +378,34 @@ def self_test(quiet: bool = False) -> int:
         check("a changed ruleset is named",
               any(d["name"] == "trust-root-drift" and d["path"] == "ruleset"
                   for d in drift), str(drift))
+
+        # The recorded main sha (t_e4abd4b6): build_manifest names the API's
+        # main head, and an old manifest without the key still compares clean
+        # (the repin bootstrap reads it safely; compare must not crash on it).
+        def _main_gh(cmd, **kwargs):
+            joined = " ".join(str(p) for p in cmd)
+            if joined.endswith("/commits/main"):
+                payload = {"sha": "a" * 40}
+            elif joined.endswith("/rulesets"):
+                payload = []
+            else:
+                payload = {}
+            return subprocess.CompletedProcess(args=cmd, returncode=0,
+                                               stdout=json.dumps(payload), stderr="")
+        recorded = build_manifest(root, "x/y", runner=_main_gh)
+        check("build_manifest records the main sha",
+              recorded.get("main_sha") == "a" * 40, str(recorded.get("main_sha")))
+        legacy = json.loads(json.dumps(recorded))
+        legacy.pop("main_sha", None)
+        check("an old manifest without main_sha compares clean (bootstrap-safe)",
+              compare(legacy, root, "x/y", runner=_main_gh) == [],
+              str(compare(legacy, root, "x/y", runner=_main_gh)))
+        check("the CI executors are pinned",
+              all(rel in PINNED for rel in (
+                  "testing/highway.py", "testing/gates.py",
+                  "testing/portability.py", "testing/vendor_gate.py",
+                  "testing/determinism.py", ".determinism.toml")),
+              str(PINNED))
 
     failed = [(n, d) for n, ok, d in checks if not ok]
     if not quiet:

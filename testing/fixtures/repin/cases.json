@@ -9,40 +9,105 @@
     "testing/triage.py": "# testing/triage.py\n",
     "testing/trust_root.py": "# testing/trust_root.py\n",
     "testing/repin_trust_root.py": "# testing/repin_trust_root.py\n",
-    ".github/workflows/ci.yml": "# .github/workflows/ci.yml\n"
+    ".github/workflows/ci.yml": "# .github/workflows/ci.yml\n",
+    "testing/highway.py": "# testing/highway.py\n",
+    "testing/gates.py": "# testing/gates.py\n",
+    "testing/portability.py": "# testing/portability.py\n",
+    "testing/vendor_gate.py": "# testing/vendor_gate.py\n",
+    "testing/determinism.py": "# testing/determinism.py\n",
+    ".determinism.toml": "# .determinism.toml\n"
   },
   "cases": [
     {
       "name": "an earned change re-pins",
-      "commit": {"path": "testing/merge_pr.py", "body": "# testing/merge_pr.py v2\n", "at": "2026-01-03T00:00:00Z"},
+      "commit": {
+        "path": "testing/merge_pr.py",
+        "body": "# testing/merge_pr.py v2\n",
+        "at": "2026-01-03T00:00:00Z"
+      },
       "gh": "green",
-      "expect": {"exit": 0}
+      "expect": {
+        "exit": 0
+      }
     },
     {
-      "name": "drift nothing earned is refused",
-      "commit": {"path": "testing/triage.py", "body": "# testing/triage.py tampered\n", "at": "2025-12-01T00:00:00Z"},
+      "name": "a backdated commit on main is in the sha window",
+      "commit": {
+        "path": "testing/triage.py",
+        "body": "# testing/triage.py tampered\n",
+        "at": "2025-12-01T00:00:00Z"
+      },
       "gh": "green",
-      "expect": {"exit": 1, "names": "drift with no merged change earning it"}
+      "expect": {
+        "exit": 0
+      }
     },
     {
       "name": "a merged-but-red change is refused",
-      "commit": {"path": "testing/merge_pr.py", "body": "# testing/merge_pr.py v2\n", "at": "2026-01-03T00:00:00Z"},
+      "commit": {
+        "path": "testing/merge_pr.py",
+        "body": "# testing/merge_pr.py v2\n",
+        "at": "2026-01-03T00:00:00Z"
+      },
       "gh": "failing",
-      "expect": {"exit": 1, "names": "without all-green checks"}
+      "expect": {
+        "exit": 1,
+        "names": "without all-green checks"
+      }
     },
     {
       "name": "a change with no pull request is refused",
-      "commit": {"path": "testing/merge_pr.py", "body": "# testing/merge_pr.py v2\n", "at": "2026-01-03T00:00:00Z"},
+      "commit": {
+        "path": "testing/merge_pr.py",
+        "body": "# testing/merge_pr.py v2\n",
+        "at": "2026-01-03T00:00:00Z"
+      },
       "gh": "prless",
-      "expect": {"exit": 1, "names": "no pull request naming it"}
+      "expect": {
+        "exit": 1,
+        "names": "no pull request naming it"
+      }
     },
     {
       "name": "a payload without a head sha is refused",
-      "commit": {"path": "testing/merge_pr.py", "body": "# testing/merge_pr.py v2\n", "at": "2026-01-03T00:00:00Z"},
+      "commit": {
+        "path": "testing/merge_pr.py",
+        "body": "# testing/merge_pr.py v2\n",
+        "at": "2026-01-03T00:00:00Z"
+      },
       "gh": "headless",
-      "expect": {"exit": 1, "names": "has no head sha to check runs against"}
+      "expect": {
+        "exit": 1,
+        "names": "has no head sha to check runs against"
+      }
+    },
+    {
+      "name": "a scratch-branch pull request is refused",
+      "commit": {
+        "path": "testing/merge_pr.py",
+        "body": "# testing/merge_pr.py v2\n",
+        "at": "2026-01-03T00:00:00Z"
+      },
+      "gh": "scratch",
+      "expect": {
+        "exit": 1,
+        "names": "scratch-branch pull request cannot bless"
+      }
+    },
+    {
+      "name": "a missing required check is refused",
+      "commit": {
+        "path": "testing/merge_pr.py",
+        "body": "# testing/merge_pr.py v2\n",
+        "at": "2026-01-03T00:00:00Z"
+      },
+      "gh": "missingrequired",
+      "expect": {
+        "exit": 1,
+        "names": "without required check 'portability (static)'"
+      }
     }
   ],
-  "source": "hand-written on 2026-12-08 from the three verdict rules: a commit dated before the pin earns nothing, a red pull request cannot bless drift, and a commit with no PR has no provenance to bless; the one exit-0 case is the earned change every gate-touching batch produces. Expect rows were checked against the rules by hand, never dumped from the tool's own output",
-  "_why": "The replay sandbox pins the fixture tree's bytes at 2026-01-02, adds each case's commit, pushes it, and demands the recorded verdict: three named refusals and one intact re-pin. The tree and outcomes are recorded data; only the git mechanics are built fresh, because a recorded repo cannot be trusted to carry its own provenance."
+  "source": "hand-written on 2026-12-08 from the verdict rules, updated for the sha window (t_e4abd4b6): a backdated commit that is a descendant of the recorded main sha is INCLUDED by ancestry however old its committer date, a red pull request and a PR-less commit cannot bless drift, a scratch-branch base.ref cannot bless drift, and a head missing a required check name is not green; the exit-0 cases are the earned changes every gate-touching batch produces. Expect rows were checked against the rules by hand, never dumped from the tool's own output",
+  "_why": "The replay sandbox pins the fixture tree's bytes at 2026-01-02 (recording that commit as the manifest main_sha), adds each case's commit, pushes it, and demands the recorded verdict: named refusals for red, PR-less, headless, scratch-base and missing-required provenance, and intact re-pins for earned and backdated-but-on-main changes. The tree and outcomes are recorded data; only the git mechanics and the fake gh answers (API main sha read from the sandbox itself) are built fresh, because a recorded repo cannot be trusted to carry its own provenance."
 }

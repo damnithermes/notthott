@@ -7,7 +7,13 @@
     "testing/trust_root.py": "# testing/trust_root.py\n",
     "testing/repin_trust_root.py": "# testing/repin_trust_root.py\n",
     ".github/workflows/ci.yml": "# .github/workflows/ci.yml\n",
-    "testing/triage.py": "# testing/triage.py\n"
+    "testing/triage.py": "# testing/triage.py\n",
+    "testing/highway.py": "# testing/highway.py\n",
+    "testing/gates.py": "# testing/gates.py\n",
+    "testing/portability.py": "# testing/portability.py\n",
+    "testing/vendor_gate.py": "# testing/vendor_gate.py\n",
+    "testing/determinism.py": "# testing/determinism.py\n",
+    ".determinism.toml": "# .determinism.toml\n"
   },
   "manifest": {
     "files": {
@@ -18,7 +24,13 @@
       "testing/trust_root.py": "05a7a0d7aa9d99124aee8a6d1f717450949a757517a426b04e62e474cde03a7e",
       "testing/repin_trust_root.py": "82a6a47a85574830eace44c71229e1c2e4e970a0871864a52b35b399c232cc10",
       ".github/workflows/ci.yml": "0f364df6d328c8bb18cf6c18cb61b62a5b82c35d93a54899e07d8ae1357dbe51",
-      "testing/triage.py": "a78c77d86fbd5d5ac2e611fbdf5f1e134407e5539d8da407f9f7405b072612ea"
+      "testing/triage.py": "a78c77d86fbd5d5ac2e611fbdf5f1e134407e5539d8da407f9f7405b072612ea",
+      "testing/highway.py": "a0caa72ca8eb6a3f773291190f7efb92ddfe5d79c9869cd5797493e2fb9d90ad",
+      "testing/gates.py": "f407fa7f9cf540b3a44c2fca4c33b4fe70d4bd8abc3532ff002874ff3bd36041",
+      "testing/portability.py": "d96b965bd96b6ebd5025e1073b5f0f25c925976bda2e66da504a6f83a894e5ed",
+      "testing/vendor_gate.py": "0c9c4ad0c79f9cf31c33828fabe7a31497822fe96327287e982ae2452a4ace76",
+      "testing/determinism.py": "2aa5fea6a8996b9b4784b5b475720440d62c80316afa67ad52ac86601dd458bb",
+      ".determinism.toml": "09e7d05a2399315119bfc3b6a935e19eb734a0310dfb7a0f681ad12facffe831"
     },
     "ruleset": null
   },
@@ -28,6 +40,6 @@
       "testing/land.py"
     ]
   ],
-  "source": "hand-written on 2026-12-06 from the drift rule: eight gate files, seven digests current and land.py's stale, so the only expected finding is one drift on testing/land.py; the pin list gained testing/repin_trust_root.py on 2026-12-08 and the fixture gained its row in the tree and the manifest at the same time",
-  "_why": "Hand-written from the rule, not dumped from the tool: a tree of eight gate files, a manifest that pins the current bytes of seven and the previous bytes of land.py, and the one finding that rule implies."
+  "source": "hand-written on 2026-12-06 from the drift rule: gate files, all digests current except land.py's stale, so the only expected finding is one drift on testing/land.py; the pin list gained testing/repin_trust_root.py on 2026-12-08 and the CI executors (highway, gates, portability, vendor_gate, determinism, .determinism.toml) on 2026-12-08 (t_e4abd4b6), and the fixture gained their rows in the tree and the manifest at the same time, digests computed from the fixture bodies above",
+  "_why": "Hand-written from the rule, not dumped from the tool: a tree of the fourteen pinned gate files, a manifest that pins the current bytes of thirteen and the previous bytes of land.py, and the one finding that rule implies."
 }

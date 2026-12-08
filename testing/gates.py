@@ -568,6 +568,16 @@ LANES = [
         'seal': False,
         'slow': False,
     },
+    {
+        'id': 'trust-root-pinned-gate-bytes-match-the-manifest',
+        'name': 'Trust root: pinned gate bytes match the manifest',
+        'cmd': 'python testing/trust_root.py --self-test\npython testing/trust_root.py --check',
+        'env': {},
+        'cwd': '.',
+        'inputs': ['testing/trust_root.py', 'testing/repin_trust_root.py'],
+        'seal': False,
+        'slow': False,
+    },
 ]
 
 def lane_ids():
