@@ -96,7 +96,7 @@ Capabilities:
 - flip scan
 - vendor watch
 - repair cost on an item (what a vendor charges to repair it)
-- price and supply on an item — what it has sold for and how much is listed, over the window actually captured and no further
+- price and supply on an item — how much is listed and at what asking price, over the window actually captured and no further
 
 ## Theme: know-what-is-true — Know what is true
 

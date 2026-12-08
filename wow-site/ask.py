@@ -146,6 +146,12 @@ INTENTS = (
            capability="a spell — what it does, its ranks, what grants it",
            route="/spell/{id}", slots=("id",), kind="query",
            examples=("spell 1022", "spell #1022", "what does spell 1022 do")),
+    Intent(name="repair_cost",
+           capability="repair cost on an item (what a vendor charges to repair it)",
+           route="/item/{id}", slots=("id",), kind="query",
+           examples=("repair cost for item 868",
+                     "what does it cost to repair item 868",
+                     "repair 868")),
     Intent(name="quest", capability="quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
            route="/quest/{id}", slots=("id",), kind="query",
            examples=("quest 3371", "show quest 3371")),
@@ -342,6 +348,17 @@ RULES = (
                       r"(?:\s+at\s+(?P<level>\d{1,2})\b)?", 40),
     _rule("leveling", r"^(?:level|lvl|lev)\s*[:#]?\s*(?P<level>\d{1,2})$", 60),
     _rule("leveling", r"^at\s+(?P<level>\d{1,2})$", 60),
+    # Repair questions name the bill, so they outrank the bare item template
+    # that would read "item 868" out of "repair cost for item 868" and land
+    # on the same page without the question answered any differently — the
+    # page is the item page either way; the intent exists so the menu names
+    # the capability a visitor asked for.
+    _rule("repair_cost", r"\brepair\s+(?:cost|price|bill)\b.*\b(?:item\s+)?"
+                         r"#?(?P<id>\d{1,7})\b", 90),
+    _rule("repair_cost", r"\bwhat\s+does\s+it\s+cost\s+to\s+repair\b.*"
+                         r"\b(?:item\s+)?#?(?P<id>\d{1,7})\b", 90),
+    _rule("repair_cost", r"\brepair\s+(?:for\s+)?(?:item\s+)?#?"
+                         r"(?P<id>\d{1,7})\b", 88),
     _rule("item_tooltip", r"\btooltip\s+(?:for\s+|of\s+)?(?:item\s+)?#?(?P<id>\d{1,7})\b", 80),
     _rule("item_tooltip", r"\bhover\s*(?:card|text)?\s+(?:for\s+)?(?:item\s+)?"
                           r"#?(?P<id>\d{1,7})\b", 80),

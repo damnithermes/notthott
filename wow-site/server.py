@@ -242,6 +242,9 @@ def _item_document(read_conn, kb_conn, item_id):
         "sources": search.item_sources(kb_conn, item_id, read_conn),
         "counts": search.counts(read_conn),
         "built_at": search.built_at(read_conn),
+        # The durability extract's join, or the fact the model predates it:
+        # the repair line refuses a stale model by name (`repair.py`).
+        "durability": search.max_durability(read_conn, item_id),
         # The KB's own build stamp, so the page can say which build answered
         # "does this index hold a source row" instead of naming a table alone.
         "build": search.build(read_conn),

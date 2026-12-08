@@ -1,7 +1,7 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "30b4a2e6ca4da42471edbb08c2b6e77345e679f2d7f3dd5949135c336a994e9c",
+    "wow-site/CAPABILITIES.md": "636e25549df858fbc08b62b96871ddb0c49713a9c07c8e5dbc4a06974065cf6c",
     "docs/design-system.md": "b2ae8ca06312bf7dead223a5fcdaccaa0fa9d2e592dc162332aed00843315cd3"
   },
   "pages": {
@@ -196,7 +196,8 @@
     "item-page": {
       "schema": "item-page",
       "capabilities": [
-        "item detail — stats, drops, vendors, quests, crafted"
+        "item detail — stats, drops, vendors, quests, crafted",
+        "repair cost on an item (what a vendor charges to repair it)"
       ],
       "routes": [
         "/item/{id}"
@@ -213,7 +214,7 @@
         "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
-      "entry_points_truncated": 0
+      "entry_points_truncated": 1
     },
     "item-tooltip": {
       "schema": "item-tooltip",
@@ -616,9 +617,7 @@
         "testing/capability_gate.py"
       ],
       "entry_points_truncated": 0
-    }
-  },
-  "pending": {
+    },
     "wow-auction-vendor-watch/1": {
       "schema": "wow-auction-vendor-watch/1",
       "capabilities": [
@@ -627,14 +626,17 @@
       "routes": [
         "/vendor-watch"
       ],
-      "state": "not-yet",
-      "card": "t_bf7fd299",
+      "entry_points": [
+        "wow-auction/router/scripts/tsm_vendor.py"
+      ],
       "module": "wow-auction",
       "gates": [
         "testing/money_contract.py",
         "testing/auction_stress.py",
         "testing/capability_gate.py"
-      ]
+      ],
+      "entry_points_truncated": 0
     }
-  }
+  },
+  "pending": {}
 }
