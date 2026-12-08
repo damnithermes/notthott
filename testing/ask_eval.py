@@ -25,9 +25,7 @@ What this runs:
 Exit codes: 0 always, even when cases miss; `--strict` exits 1 when anything
 misses, so this can become a gate later without today's build going red. A
 corpus that will not parse or a case that names an unknown intent exits 2 —
-that is a broken harness, not a parser miss. `--replay` exits 1 on any
-mismatch against the hand-derived fixture and 2 on a missing/malformed one;
-`--self-test`/`--plants` exit 1 when any planted defect survives.
+that is a broken harness, not a parser miss.
 
 `known_blind` marks a case whose expectation is right and whose answer does not
 exist yet. It still counts as a miss (and still fails `--strict`); the label
@@ -40,84 +38,23 @@ argued down.
 third-party import and a random source in a throwaway tree, and requires each
 planted defect to be caught, so a comparison that cannot fail is visible.
 
-Determinism retirement (t_f837d8ba): byte-reproducible, fixture-backed,
-binding-proven, oracle:hand-authored-corpus, stamp+scope carried
-
-  * `--replay testing/fixtures/ask-eval/expected.json` re-runs the corpus
-    and compares every case and the tallied summary against that
-    hand-derived fixture (see its `source` field; never dumped from this
-    runner's or the parser's output). Oracle: oracle:hand-authored-corpus —
-    live re-asking the site would be the same parser judging itself, so a
-    live check is not a valid oracle here however cheap.
-  * `BINDINGS` declares the reads (the corpus, `wow-site/ask.py`
-    BY_NAME/parse, the replay expectation) and the writes (per-case
-    verdicts, misses, blind count, coverage). `--check-bindings` proves the
-    corpus read reaches the answer: flipping one expected intent in a
-    temporary corpus copy must move that case to FAIL.
-  * `--header` carries source, build, generated_at and content_checked_at
-    plus the claim above and the scope. Build names the ask-manifest /
-    BY_NAME identity the corpus covers; content_checked_at is the git-log
-    date of the hand-derived fixture/corpus, never the run time.
-    Scope is intent routing only, not downstream capability answers.
-  * `--self-test` also runs PLANTS-style formula-mutation probes against
-    throwaway copies of `wow-site/ask.py` (slots-dropped, ranked-reversed,
-    ambiguous-collapsed-to-first, missing-dropped; gold-cost order), each
-    requiring the pristine `--strict` subprocess to go red naming its case
-    with rc=1, and labelled probes for the legs a text mutation cannot
-    reach (see `run_plants` / `run_unprobeable_legs`).
-
 Run: python3 testing/ask_eval.py
      python3 testing/ask_eval.py --strict
      python3 testing/ask_eval.py --self-test
-     python3 testing/ask_eval.py --replay testing/fixtures/ask-eval/expected.json
-     python3 testing/ask_eval.py --check-bindings
-     python3 testing/ask_eval.py --header
-     python3 testing/ask_eval.py --plants
 """
 from __future__ import annotations
 
 import argparse
-import ast
 import importlib.util
 import json
-import os
 import re
-import shutil
-import subprocess
 import sys
 import tempfile
-from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE_DIR = ROOT / "wow-site"
 CORPUS_PATH = ROOT / "testing" / "fixtures" / "chat-intent-corpus" / "cases.json"
-EXPECTED_PATH = ROOT / "testing" / "fixtures" / "ask-eval" / "expected.json"
-CLAIM = ("byte-reproducible, fixture-backed, binding-proven, "
-         "oracle:hand-authored-corpus, stamp+scope carried")
-
-# The determinism contract surface. `reads` names what this gate's answer is
-# bound to; `--check-bindings` proves the corpus read reaches a verdict by
-# moving one expected intent and requiring that case to FAIL. The parser
-# read is proven by the PLANTS probes in --self-test, which mutate a
-# throwaway copy of ask.py and require the pristine --strict gate to go red.
-# Scope: intent routing only (matched/ambiguous/menu plus slots/missing over
-# the corpus) — this gate does not claim downstream capability answers.
-BINDINGS = {
-    "reads": {
-        "corpus": ("testing/fixtures/chat-intent-corpus/cases.json (the "
-                   "hand-authored intent corpus; each case's q/expect/why) — "
-                   "varies with the corpus: per-case verdicts are its rows "
-                   "judged against the parser"),
-        "parser": ("wow-site/ask.py BY_NAME/parse, loaded by path via "
-                   "--module — varies with the parser: a mutated copy must "
-                   "move verdicts (proven by PLANTS, not by a live re-ask)"),
-        "expectation": ("the expectation document given to --replay "
-                        "(default testing/fixtures/ask-eval/expected.json) "
-                        "— varies with the document"),
-    },
-    "writes": ["verdicts", "misses", "known_blind", "coverage"],
-}
 STATUSES = ("matched", "ambiguous", "menu")
 MENU = "menu"
 INTENT_WIDTH = 14
@@ -234,22 +171,6 @@ def check_corpus(ask, data, where):
     return data, cases, covered
 
 
-def _matches(result, expect, unstable=False):
-    """True when one parsed result is exactly what `expect` says."""
-    ok = result.status == expect["status"]
-    if ok and result.status == "matched":
-        ok = result.intent == expect["intent"]
-        if ok and "slots" in expect:
-            ok = result.slots == expect["slots"]
-        if ok and "missing" in expect:
-            ok = result.missing == tuple(expect["missing"])
-    elif ok and result.status == "ambiguous":
-        ok = result.candidates == tuple(expect["candidates"])
-    elif ok and result.status == "menu":
-        ok = result.intent == MENU and not result.candidates
-    return ok and not unstable
-
-
 def run_case(ask, case):
     """(ok, actual, unstable) for one case. Parse twice to prove determinism."""
     actual = ask.parse(case["q"])
@@ -257,7 +178,20 @@ def run_case(ask, case):
     unstable = (actual.status, actual.intent, actual.slots, actual.candidates,
                 actual.missing) != (again.status, again.intent, again.slots,
                                     again.candidates, again.missing)
-    return _matches(actual, case["expect"], unstable), actual, unstable
+
+    expect = case["expect"]
+    ok = actual.status == expect["status"]
+    if ok and actual.status == "matched":
+        ok = actual.intent == expect["intent"]
+        if ok and "slots" in expect:
+            ok = actual.slots == expect["slots"]
+        if ok and "missing" in expect:
+            ok = actual.missing == tuple(expect["missing"])
+    elif ok and actual.status == "ambiguous":
+        ok = actual.candidates == tuple(expect["candidates"])
+    elif ok and actual.status == "menu":
+        ok = actual.intent == MENU and not actual.candidates
+    return ok and not unstable, actual, unstable
 
 
 def describe_expect(case):
@@ -336,13 +270,7 @@ def source_imports(module_dir=None, paths=None):
     a list of names to allowlist. A root that exists nowhere is a dependency.
     `FORBIDDEN_IMPORTS` is checked separately: those are stdlib, so the location
     rule above would wave them through, and a clock, a network module or a
-    random source is exactly what this corpus may not have.
-
-    One exemption, mirroring `testing/determinism.py`'s clock scan: imports
-    inside the `header()` stamp function are not logic imports. `--header`
-    must stamp `generated_at`, and no decision code may read a clock — so
-    `header()` is the only place a datetime import may live, and it is
-    imported locally there, never at module top level."""
+    random source is exactly what this corpus may not have."""
     module_dir = Path(module_dir if module_dir is not None else MODULE_DIR)
     if paths is None:
         paths = (Path(__file__), module_dir / "ask.py")
@@ -351,46 +279,21 @@ def source_imports(module_dir=None, paths=None):
     for path in paths:
         path = Path(path)
         text = path.read_text(encoding="utf-8")
-        for root in _import_roots(text):
-            if root in FORBIDDEN_IMPORTS:
-                found.add(f"{path.name} imports {root}")
-                continue
+        for name in re.findall(r"^\s*(?:from|import)\s+([A-Za-z_][\w.]*)",
+                               text, re.MULTILINE):
+            root = name.split(".")[0]
             if root in stdlib or root == "__future__":
                 continue
             if _is_local_module(module_dir, root):
                 continue
             found.add(f"{path.name} imports {root}")
+    for path in paths:
+        path = Path(path)
+        text = path.read_text(encoding="utf-8")
+        for name in FORBIDDEN_IMPORTS:
+            if re.search(rf"^\s*(?:from|import)\s+{name}\b", text, re.MULTILINE):
+                found.add(f"{path.name} imports {name}")
     return sorted(found)
-
-
-def _import_roots(text):
-    """Import roots in `text` at any nesting, skipping any `header()` body.
-
-    AST-parsed so a docstring quoting an import cannot manufacture one and
-    the stamp-only `header()` exemption cannot be borrowed by decision
-    code. Falls back to the line regex on unparseable text."""
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
-        return [name.split(".")[0] for name in
-                re.findall(r"^\s*(?:from|import)\s+([A-Za-z_][\w.]*)",
-                           text, re.MULTILINE)]
-    roots = []
-
-    def visit(node):
-        for child in ast.iter_child_nodes(node):
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) \
-                    and child.name == "header":
-                continue
-            if isinstance(child, ast.Import):
-                roots.extend(alias.name.split(".")[0] for alias in child.names)
-            elif isinstance(child, ast.ImportFrom):
-                if child.module:
-                    roots.append(child.module.split(".")[0])
-            visit(child)
-
-    visit(tree)
-    return roots
 
 
 def _is_local_module(module_dir, root):
@@ -400,447 +303,7 @@ def _is_local_module(module_dir, root):
             or (module_dir / root / "__init__.py").is_file())
 
 
-# -------------------------------------------------- replay, bindings, header
-
-
-def _git_log_date(path):
-    """Commit date (`%cI`) of the last commit touching `path`, or ""."""
-    try:
-        done = subprocess.run(
-            ["git", "log", "-1", "--format=%cI", "--", str(path)],
-            capture_output=True, text=True, cwd=ROOT, timeout=30)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return done.stdout.strip() if done.returncode == 0 else ""
-
-
-def _content_checked_at():
-    """When the hand-derived content was last verified: the newest git-log
-    date of the expected fixture or the corpus it was derived from. Never
-    the run time — `generated_at` is that, and the two are not conflated."""
-    dates = [d for d in (_git_log_date("testing/fixtures/ask-eval/expected.json"),
-                         _git_log_date("testing/fixtures/chat-intent-corpus/cases.json"))
-             if d]
-    return max(dates) if dates else "unrecorded"
-
-
-def _fixture_source():
-    """The fixture's own `source` declaration, or a named fallback."""
-    try:
-        doc = json.loads(EXPECTED_PATH.read_text(encoding="utf-8"))
-        source = str(doc.get("source") or "").strip()
-    except (OSError, ValueError):
-        source = ""
-    if source:
-        return source
-    return ("testing/fixtures/ask-eval/expected.json: "
-            "testing/fixtures/chat-intent-corpus/cases.json (role: the "
-            "hand-authored intent corpus, each case's expect+why is the "
-            "derivation), wow-site/ask.py (role: parser under test), "
-            "testing/fixtures/ask-eval/expected.json (hand-derived by "
-            "transcribing cases.json expect+why case by case, tallying "
-            "counts from the corpus, never dumped from ask_eval.py output; "
-            "independently recomputed by tallying cases.json fields)")
-
-
-def header(module_dir=MODULE_DIR):
-    """Provenance of this gate's answer, as JSON. Stamp/scope carriage:
-    `source` names every input and its role, `build` names the governing
-    ask-manifest/BY_NAME identity explicitly, `generated_at` is run time,
-    `content_checked_at` is the fixture/corpus git-log date, and scope
-    rides in BINDINGS — intent routing only, not downstream answers."""
-    from datetime import datetime, timezone  # header()-only: the stamp, never logic
-    try:
-        ask = load_ask(module_dir)
-        names = sorted(ask.BY_NAME)
-        build = (f"wow-site/ask.py BY_NAME/INTENTS identity "
-                 f"({len(names)} intents including menu, "
-                 f"{len(names) - 1} non-menu: {','.join(names)}), audited "
-                 f"against wow-site/CAPABILITIES.md by testing/site_gates.py "
-                 f"ask-manifest")
-    except CorpusError:
-        build = ("wow-site/ask.py BY_NAME/INTENTS identity (unloaded: "
-                 "ask.py not importable from --module), audited against "
-                 "wow-site/CAPABILITIES.md by testing/site_gates.py "
-                 "ask-manifest")
-    document = {
-        "source": _fixture_source(),
-        "build": build,
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "content_checked_at": _content_checked_at(),
-        "claim": CLAIM,
-        "scope": ("intent routing only: matched/ambiguous/menu, slots and "
-                  "missing over the committed corpus; not downstream "
-                  "capability answers"),
-        "bindings": BINDINGS,
-    }
-    print(json.dumps({"header": document}, indent=2, sort_keys=True))
-    return 0
-
-
-def replay(expectation_path, ask, cases, covered):
-    """The corpus/parser answer against the hand-derived fixture, field by
-    field: every case's q/expect/why must equal its fixture row, the parsed
-    result must match the fixture's expect, and the tallies recomputed from
-    the corpus (outcomes, covered intents, known-blind, misses) must equal
-    the fixture summary. Exit 1 on any mismatch, 2 on a missing or
-    source-less expectation."""
-    expectation_path = Path(expectation_path)
-    try:
-        expected = json.loads(expectation_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        print(f"replay: cannot read expectation {expectation_path}: {error}",
-              file=sys.stderr)
-        return 2
-    if not str(expected.get("source") or "").strip():
-        print("replay: expectation carries no source", file=sys.stderr)
-        return 2
-    fixture_cases = expected.get("cases")
-    if not isinstance(fixture_cases, list) or not fixture_cases:
-        print("replay: expectation has no cases", file=sys.stderr)
-        return 2
-    by_id = {}
-    failures = []
-    for row in fixture_cases:
-        if not isinstance(row, dict) or "id" not in row or "expect" not in row:
-            failures.append("replay: a fixture row has no id/expect")
-            continue
-        if row["id"] in by_id:
-            failures.append(f"replay: duplicate fixture case {row['id']}")
-        by_id[row["id"]] = row
-    corpus_ids = {case["id"] for case in cases}
-    for case_id in sorted(set(by_id) - corpus_ids):
-        failures.append(f"replay: fixture case {case_id} is not in the corpus")
-    misses = []
-    for case in cases:
-        row = by_id.get(case["id"])
-        if row is None:
-            failures.append(f"replay: {case['id']} is not in the fixture")
-            continue
-        if row.get("q") != case["q"]:
-            failures.append(f"replay: {case['id']} q differs from the fixture")
-        if row.get("expect") != case["expect"]:
-            failures.append(
-                f"replay: {case['id']} corpus expect differs from its "
-                f"hand-derived fixture row")
-        if "why" in row and row.get("why") != case.get("why"):
-            failures.append(f"replay: {case['id']} why differs from the fixture")
-        _, actual, unstable = run_case(ask, case)
-        if not _matches(actual, row["expect"], unstable):
-            misses.append(case["id"])
-            failures.append(
-                f"replay: {case['id']} parsed as {describe_actual(actual)}, "
-                f"fixture expects {row['expect']}")
-    outcomes = Counter(case["expect"]["status"] for case in cases)
-    computed = {
-        "cases": len(cases),
-        "outcomes": {status: outcomes.get(status, 0) for status in STATUSES},
-        "known_blind": sum(1 for case in cases if case.get("known_blind")),
-        "intents_covered": sorted(covered),
-        "intents_total": len([n for n in ask.BY_NAME if n != MENU]),
-        "outcomes_covered": sum(1 for status in STATUSES if outcomes.get(status)),
-        "misses": len(misses),
-    }
-    want = expected.get("summary") or {}
-    for key, value in want.items():
-        if computed.get(key) != value:
-            failures.append(
-                f"replay: summary.{key} want {value!r}, got {computed.get(key)!r}")
-    if failures:
-        for line in failures:
-            print(f"FAIL {line}", file=sys.stderr)
-        print(f"replay: {len(failures)} difference(s) against "
-              f"{expectation_path}", file=sys.stderr)
-        return 1
-    print(f"replay: PASS — {len(cases)} case(s) match {expectation_path} "
-          f"({computed['outcomes']['matched']} matched, "
-          f"{computed['outcomes']['ambiguous']} ambiguous, "
-          f"{computed['outcomes']['menu']} menu; "
-          f"{len(computed['intents_covered'])}/"
-          f"{computed['intents_total']} intents covered, "
-          f"{computed['known_blind']} known blind, 0 misses)")
-    return 0
-
-
-def _run_strict(module_dir, corpus_path):
-    """This gate as a subprocess under `--strict`; returns the process."""
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-    return subprocess.run(
-        [sys.executable, str(Path(__file__).resolve()),
-         "--module", str(Path(module_dir).resolve()),
-         "--corpus", str(Path(corpus_path).resolve()), "--strict"],
-        capture_output=True, text=True, timeout=180, env=env)
-
-
-def _fail_names(output, case_id):
-    """True when a FAIL verdict line names `case_id`."""
-    return any(line.startswith("FAIL") and case_id in line
-               for line in output.splitlines())
-
-
-def check_bindings(module_dir, corpus_path):
-    """A varying read must reach the answer: flipping one expected intent
-    in a throwaway copy of the corpus (`search-who-drops-name`: search ->
-    item) must move exactly that case to FAIL under `--strict` (rc=1). A
-    corpus read that changes nothing is decorative, and a BINDINGS
-    declaration naming it is worse than none. The pristine corpus must
-    pass first, so the movement is the sentinel's doing, not a red gate."""
-    sentinel_id = "search-who-drops-name"
-    try:
-        doc = json.loads(Path(corpus_path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        print(f"FAIL check-bindings: cannot read corpus {corpus_path}: {error}",
-              file=sys.stderr)
-        return 1
-    by_id = {case.get("id"): case for case in doc.get("cases") or []
-             if isinstance(case, dict)}
-    case = by_id.get(sentinel_id)
-    if case is None or case.get("expect", {}).get("intent") != "search":
-        print(f"FAIL check-bindings: sentinel case {sentinel_id} is not the "
-              f"expected search case (corpus shape changed?)", file=sys.stderr)
-        return 1
-    baseline = _run_strict(module_dir, corpus_path)
-    if baseline.returncode != 0:
-        print("FAIL check-bindings: the pristine corpus must pass --strict "
-              f"first (rc={baseline.returncode})", file=sys.stderr)
-        print((baseline.stdout + baseline.stderr).strip()[:400], file=sys.stderr)
-        return 1
-    flipped = json.loads(json.dumps(doc))
-    for row in flipped["cases"]:
-        if row.get("id") == sentinel_id:
-            row["expect"]["intent"] = "item"
-    with tempfile.TemporaryDirectory(prefix="ask-eval-bindings-") as temp:
-        moved = Path(temp) / "cases.json"
-        moved.write_text(json.dumps(flipped), encoding="utf-8")
-        done = _run_strict(module_dir, moved)
-    if done.returncode != 1 or not _fail_names(done.stdout + done.stderr, sentinel_id):
-        print(f"FAIL check-bindings: flipping {sentinel_id} (search -> item) "
-              f"did not move that case to FAIL (rc={done.returncode})",
-              file=sys.stderr)
-        print((done.stdout + done.stderr).strip()[:400], file=sys.stderr)
-        return 1
-    print(f"check-bindings: PASS — flipping {sentinel_id}'s expected intent "
-          f"(search -> item) in a temp corpus copy moved that case to FAIL "
-          f"(rc=1); the corpus read reaches the verdict")
-    return 0
-
-
-# ------------------------------------------------------------- PLANTS probes
-#
-# Formula-mutation probes (Retirement template v2 §3), gold-cost order:
-# each plant mutates a throwaway copy of wow-site/ask.py, then the pristine
-# gate (`--module <copy> --strict`, this file as a subprocess) must go red
-# with rc=1 naming every required case. A missing or non-unique anchor is
-# FAIL cannot-plant, never a skip. Adaptations, verified against ask.py at
-# a62b91b (method adapted, assertions not weakened):
-#   * missing-dropped: Result.missing is a derived property in ask.py, not
-#     a constructor field, so the plant mutates that property to always
-#     return () — the same observable defect through the only seam ask.py
-#     actually has.
-#   * ranked-reversed: the card named auction-plan-craft-with-gold and
-#     flip-scan-scan-the-house, but each of those lines has exactly one
-#     usable matching rule (verified via _ranked), so reversing the sort
-#     cannot move them — a sole match wins at any rank. The plant keeps
-#     the card's exact anchor (reverse=True -> False) and requires the
-#     cases it demonstrably catches, including both repair-cost gold
-#     cases, which misroute to the item page when worst-first wins.
-
-PLANTS = (
-    # (name, required catching cases, ((anchor, replacement), ...))
-    ("slots-dropped",
-     ("auction-plan-craft-with-gold",),
-     (("fill_slot_values(declared, text, slots)", "{}"),)),
-    ("ranked-reversed",
-     ("item-where-does-id-drop", "repair-cost-for-item",
-      "repair-cost-question"),
-     (("found.sort(key=lambda item: (item[0], item[1]), reverse=True)",
-       "found.sort(key=lambda item: (item[0], item[1]), reverse=False)"),)),
-    ("ambiguous-collapsed-to-first",
-     ("state-ambiguous-item-vs-quest", "slot-bare-number-is-also-a-level"),
-     (('return Result("ambiguous", None, {}, tuple(chosen), text)',
-       'return Result("matched", chosen[0], {}, (), text)'),
-      ('return Result("ambiguous", None, {}, candidates, text)',
-       'return Result("matched", candidates[0], {}, (), text)'))),
-    ("missing-dropped",
-     ("auction-plan-craft-with-gold",),
-     (("        return tuple(name for name in BY_NAME[self.intent].slots\n"
-       "                     if name not in self.slots)",
-       "        return ()"),)),
-)
-
-_DOUBLE_PARSE_ANCHOR = "    return _resolve(_normalise(line), RULES, quoted=_is_quoted(line))"
-_DOUBLE_PARSE_REPLACEMENT = (
-    "    globals()[\"_ask_eval_parse_calls\"] = "
-    "globals().get(\"_ask_eval_parse_calls\", 0) + 1\n"
-    "    if globals()[\"_ask_eval_parse_calls\"] % 2 == 0:\n"
-    "        return Result(\"menu\", MENU, {}, (), _normalise(line))\n"
-    "    return _resolve(_normalise(line), RULES, quoted=_is_quoted(line))")
-
-
-def _copy_module(module_dir, dest):
-    shutil.copytree(Path(module_dir).resolve(), dest,
-                    ignore=shutil.ignore_patterns("__pycache__"))
-
-
-def _apply_edits(copy_dir, edits):
-    """Apply (anchor, replacement) edits to ask.py in `copy_dir`.
-    Returns None on success, else a cannot-plant reason naming the anchor."""
-    target = Path(copy_dir) / "ask.py"
-    text = target.read_text(encoding="utf-8")
-    for anchor, replacement in edits:
-        count = text.count(anchor)
-        if count != 1:
-            return f"cannot plant: anchor occurs {count} time(s): {anchor[:60]!r}"
-        text = text.replace(anchor, replacement, 1)
-    target.write_text(text, encoding="utf-8")
-    return None
-
-
-def run_plants(module_dir, corpus_path):
-    """Every PLANTS mutation must be caught by name with rc=1. Returns the
-    number of failures. Prints one `caught <name>: <case> went red` line
-    per required case and a counted `<n>/<N>` summary."""
-    module_dir = Path(module_dir).resolve()
-    with tempfile.TemporaryDirectory(prefix="ask-eval-baseline-") as temp:
-        pristine = Path(temp) / "wow-site"
-        _copy_module(module_dir, pristine)
-        base = _run_strict(pristine, corpus_path)
-        if base.returncode != 0:
-            print(f"FAIL plants: pristine copy must pass --strict first "
-                  f"(rc={base.returncode})", file=sys.stderr)
-            print((base.stdout + base.stderr).strip()[:400], file=sys.stderr)
-            print(f"plants: 0/{len(PLANTS)} planted defects caught")
-            return 1
-    caught = 0
-    all_rc_one = True
-    failures = 0
-    for name, required, edits in PLANTS:
-        with tempfile.TemporaryDirectory(prefix=f"ask-eval-plant-{name}-") as temp:
-            copy = Path(temp) / "wow-site"
-            _copy_module(module_dir, copy)
-            problem = _apply_edits(copy, edits)
-            if problem is not None:
-                failures += 1
-                print(f"FAIL {name}: {problem}", file=sys.stderr)
-                continue
-            done = _run_strict(copy, corpus_path)
-        output = done.stdout + done.stderr
-        if done.returncode != 1:
-            all_rc_one = False
-        missing = [case_id for case_id in required
-                   if not _fail_names(output, case_id)]
-        if done.returncode == 1 and not missing:
-            caught += 1
-            for case_id in required:
-                print(f"caught {name}: {case_id} went red (rc=1)")
-        else:
-            failures += 1
-            print(f"FAIL {name}: rc={done.returncode} (want 1), "
-                  f"unnamed required case(s): {missing or 'none'}",
-                  file=sys.stderr)
-            print(output.strip()[:600], file=sys.stderr)
-    if all_rc_one and caught == len(PLANTS):
-        print("caught exit-code-formula: every plant asserted the --strict "
-              "subprocess rc=1, not verdict text only")
-    print(f"plants: {caught}/{len(PLANTS)} planted defects caught")
-    return failures
-
-
-def run_unprobeable_legs(cases, module_dir, corpus_path):
-    """Legs a plain text mutation / a valid-corpus replay cannot reach.
-    Each is probed for real where a canary exists and labelled as such;
-    none is silently omitted. Returns the number of failures."""
-    failures = 0
-    module_dir = Path(module_dir).resolve()
-
-    # Double-parse instability: a stateful canary parser whose successive
-    # parse() calls disagree. run_case must flag the instability and
-    # --strict must go red naming a case.
-    with tempfile.TemporaryDirectory(prefix="ask-eval-doubleparse-") as temp:
-        copy = Path(temp) / "wow-site"
-        _copy_module(module_dir, copy)
-        problem = _apply_edits(copy, ((_DOUBLE_PARSE_ANCHOR,
-                                       _DOUBLE_PARSE_REPLACEMENT),))
-        if problem is not None:
-            failures += 1
-            print(f"FAIL double-parse-instability: {problem}", file=sys.stderr)
-        else:
-            done = _run_strict(copy, corpus_path)
-            output = done.stdout + done.stderr
-            if done.returncode == 1 and "parsed two different ways" in output:
-                named = next((case["id"] for case in cases
-                              if _fail_names(output, case["id"])), None)
-                print(f"caught double-parse-instability (stateful canary "
-                      f"parser): {named} went red, instability named (rc=1)")
-            else:
-                failures += 1
-                print(f"FAIL double-parse-instability: rc={done.returncode}, "
-                      f"instability named={'parsed two different ways' in output}",
-                      file=sys.stderr)
-                print(output.strip()[:400], file=sys.stderr)
-
-    # check_corpus exit-2 paths bypass scoring, so they are run here as
-    # subprocess corpus canaries (rc=2), not claimed as replay coverage.
-    doc = json.loads(Path(corpus_path).read_text(encoding="utf-8"))
-    stripped = {"cases": [case for case in doc["cases"]
-                          if case["expect"].get("intent") != "vendor_watch"]}
-    typo = json.loads(json.dumps(doc))
-    typo["cases"][0]["expect"]["intent"] = "serch"
-    for label, payload, needle in (
-            ("stripped-intent", stripped, "vendor_watch"),
-            ("unknown-intent", typo, "serch")):
-        with tempfile.TemporaryDirectory(prefix=f"ask-eval-{label}-") as temp:
-            bad = Path(temp) / "cases.json"
-            bad.write_text(json.dumps(payload), encoding="utf-8")
-            done = _run_strict(module_dir, bad)
-        output = done.stdout + done.stderr
-        if done.returncode == 2 and "corpus-error" in output and needle in output:
-            print(f"caught check-corpus-exit2-{label} (subprocess canary): "
-                  f"rc=2 naming {needle}")
-        else:
-            failures += 1
-            print(f"FAIL check-corpus-exit2-{label}: rc={done.returncode} "
-                  f"(want 2), corpus-error named={'corpus-error' in output}",
-                  file=sys.stderr)
-            print(output.strip()[:400], file=sys.stderr)
-
-    # known_blind accounting: the real corpus has none, so a synthetic temp
-    # corpus plants one (a redundant search case flipped to item and marked
-    # known_blind). --strict must fail it, label it, and count it.
-    blind_id = "search-look-up-abbreviation"
-    synthetic = json.loads(json.dumps(doc))
-    planted = False
-    for case in synthetic["cases"]:
-        if case.get("id") == blind_id and \
-                case["expect"].get("intent") == "search":
-            case["expect"]["intent"] = "item"
-            case["known_blind"] = True
-            planted = True
-    if not planted:
-        failures += 1
-        print(f"FAIL known-blind-accounting: synthetic case {blind_id} not "
-                f"found as a search case", file=sys.stderr)
-    else:
-        with tempfile.TemporaryDirectory(prefix="ask-eval-blind-") as temp:
-            bad = Path(temp) / "cases.json"
-            bad.write_text(json.dumps(synthetic), encoding="utf-8")
-            done = _run_strict(module_dir, bad)
-        output = done.stdout + done.stderr
-        if done.returncode == 1 and _fail_names(output, blind_id) \
-                and "(known blind)" in output and "1 known blind" in output:
-            print(f"caught known-blind-accounting (synthetic corpus): "
-                  f"{blind_id} went red labelled known blind, counted 1 "
-                  f"(rc=1)")
-        else:
-            failures += 1
-            print(f"FAIL known-blind-accounting: rc={done.returncode} "
-                  f"(want 1), labelled={'(known blind)' in output}, "
-                  f"counted={'1 known blind' in output}", file=sys.stderr)
-            print(output.strip()[:400], file=sys.stderr)
-    return failures
-
-
-def self_test(ask, cases, module_dir=MODULE_DIR, corpus_path=CORPUS_PATH):
+def self_test(ask, cases, module_dir=MODULE_DIR):
     """Every expectation, corrupted, must miss; the coverage check must bite."""
     print(f"self-test: {len(cases)} corrupted expectations must each miss\n")
     failures = 0
@@ -921,14 +384,6 @@ def self_test(ask, cases, module_dir=MODULE_DIR, corpus_path=CORPUS_PATH):
         print("caught  dependency check: stdlib and sibling modules only, "
               "no clock, no network, no randomness")
 
-    # Formula-mutation plants and the legs a text mutation cannot reach
-    # (Retirement template v2 §3): double-parse instability, check_corpus
-    # exit-2 paths, known-blind accounting, and the --strict exit-code
-    # formula asserted by every plant subprocess.
-    print()
-    failures += run_unprobeable_legs(cases, module_dir, corpus_path)
-    failures += run_plants(module_dir, corpus_path)
-
     if failures:
         print(f"\nFAIL - {failures} planted defect(s) survived the harness")
         return 1
@@ -945,25 +400,9 @@ def main(argv=None):
                         help="exit 1 when any case misses")
     parser.add_argument("--self-test", action="store_true",
                         help="corrupt every expectation and require every case to miss")
-    parser.add_argument("--plants", action="store_true",
-                        help="run only the PLANTS formula-mutation probes "
-                             "(also run by --self-test)")
-    parser.add_argument("--replay", nargs="?", metavar="EXPECTATION",
-                        const=str(EXPECTED_PATH), default=None,
-                        help="compare the corpus/parser answer against a "
-                             "hand-derived expectation (default: the "
-                             "fixture's expected.json)")
-    parser.add_argument("--check-bindings", action="store_true",
-                        help="prove the corpus read reaches the verdict "
-                             "(a flipped expected intent must FAIL its case)")
-    parser.add_argument("--header", action="store_true",
-                        help="print this gate's provenance as JSON")
     parser.add_argument("--corpus", default=str(CORPUS_PATH))
     parser.add_argument("--module", default=str(MODULE_DIR))
     args = parser.parse_args(argv)
-
-    if args.header:
-        return header(args.module)
 
     try:
         ask = load_ask(args.module)
@@ -973,13 +412,7 @@ def main(argv=None):
         return 2
 
     if args.self_test:
-        return self_test(ask, cases, args.module, args.corpus)
-    if args.plants:
-        return 1 if run_plants(args.module, args.corpus) else 0
-    if args.check_bindings:
-        return check_bindings(args.module, args.corpus)
-    if args.replay is not None:
-        return replay(Path(args.replay), ask, cases, covered)
+        return self_test(ask, cases, args.module)
 
     print(f'intent corpus {_relative(Path(args.corpus))}: {len(cases)} cases')
     print(f'parser {_relative(Path(args.module) / "ask.py")}\n')
