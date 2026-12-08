@@ -42,9 +42,9 @@ reason = "complete — frozen so a rename cannot pass silently"
 
 [[file]]
 path = "ask_eval.py"
-missing = []
+missing = ["replay", "bindings", "header"]
 kind = "true-capability"
-reason = "complete (t_f837d8ba): --replay over hand-derived testing/fixtures/ask-eval/expected.json (oracle:hand-authored-corpus), --check-bindings sentinel flips a corpus intent, --header carries source/build/generated_at/content_checked_at, PLANTS formula-mutation probes in --self-test"
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "auction_stress.py"
