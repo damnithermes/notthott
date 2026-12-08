@@ -336,5 +336,11 @@
   "run": "python testing/issue_links.py --self-test\npython testing/issue_links.py",
   "env": {},
   "cwd": null
+ },
+ {
+  "name": "Trust root: pinned gate bytes match the manifest",
+  "run": "python testing/trust_root.py --self-test\npython testing/trust_root.py --check",
+  "env": {},
+  "cwd": null
  }
 ]

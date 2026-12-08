@@ -568,6 +568,25 @@ LANES = [
         'seal': False,
         'slow': False,
     },
+    {
+        'id': 'trust-root-pinned-gate-bytes-match-the-manifest',
+        'name': 'Trust root: pinned gate bytes match the manifest',
+        'cmd': 'python testing/trust_root.py --self-test\npython testing/trust_root.py --check',
+        'env': {},
+        'cwd': '.',
+        # `--check` reads every PINNED path plus the manifest, so the cache
+        # key covers all of them (t_e4abd4b6 amend: two-input key was stale).
+        'inputs': ['testing/merge_pr.py', 'testing/pr_preflight.py',
+                   'testing/process_watchdog.py', 'testing/land.py',
+                   'testing/triage.py', 'testing/trust_root.py',
+                   'testing/repin_trust_root.py', 'testing/highway.py',
+                   'testing/gates.py', 'testing/portability.py',
+                   'testing/vendor_gate.py', 'testing/determinism.py',
+                   '.determinism.toml', 'testing/gates_parity.py',
+                   'testing/ci_steps.py', '.github/workflows/ci.yml'],
+        'seal': False,
+        'slow': False,
+    },
 ]
 
 def lane_ids():
