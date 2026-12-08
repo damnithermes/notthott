@@ -39,6 +39,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 import ah_contract
@@ -114,6 +115,25 @@ def _basename(path):
         return str(Path(path).resolve().relative_to(ROOT))
     except (ValueError, OSError):
         return Path(path).name
+
+
+def standalone_header():
+    """Provenance without a read, for --header in a bare checkout.
+
+    The snapshot-stamp header (make_header) needs the staged db_paths tree,
+    which a fresh CI checkout does not have; --header must still answer.
+    Here the stamps are the tool's own: build from git, checked at this
+    file's mtime, generated now. A normal run's header keeps the snapshot
+    stamps, which are the priced content's age, not the tool's.
+    """
+    stamp = datetime.fromtimestamp(Path(__file__).stat().st_mtime, timezone.utc)
+    return {
+        "source": SCRIPT_REL,
+        "build": _git_build(),
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "content_checked_at": stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "age_basis": "tool file mtime (standalone --header; no snapshot read)",
+    }
 
 
 def make_header(snap, plan_doc, allow_cooldown=False):
@@ -659,8 +679,11 @@ def self_test():
     import tempfile
 
     failures = []
+    count = 0
 
     def check(label, condition, detail=""):
+        nonlocal count
+        count += 1
         if condition:
             print(f"  ok   {label}")
         else:
@@ -828,11 +851,11 @@ def self_test():
                       lambda: run(base, cache, ledger="fresh")))
 
     if failures:
-        print(f"self-test FAILED: {len(failures)}")
+        print(f"self-test FAILED: {len(failures)}/{count} checks failed, planted defects refused by name")
         for line in failures:
             print(f"  - {line}")
         return 2
-    print("self-test ok")
+    print(f"self-test: {count}/{count} checks passed, planted defects refused by name")
     return 0
 
 
@@ -867,6 +890,9 @@ def main(argv=None):
     parser.add_argument("--deopt", action="store_true",
                         help="print the run plan and BINDINGS as JSON")
     args = parser.parse_args(argv)
+    if args.header:
+        print(json.dumps({"header": standalone_header()}, indent=2, sort_keys=True))
+        return 0
     if args.self_test:
         return self_test()
     if args.replay:
@@ -894,9 +920,6 @@ def main(argv=None):
         print(f"auction_report failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
 
-    if args.header:
-        print(json.dumps({"header": doc["header"]}, indent=2, sort_keys=True))
-        return 0
     text = json.dumps(doc, indent=2, sort_keys=True) + "\n"
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

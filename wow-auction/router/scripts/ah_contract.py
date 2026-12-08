@@ -143,6 +143,25 @@ def _iso_stamp(text):
         return str(text)
 
 
+def standalone_header():
+    """Provenance without a read, for --header in a bare checkout.
+
+    The snapshot-stamp header (make_header) needs the staged db_paths tree,
+    which a fresh CI checkout does not have; --header must still answer.
+    Here the stamps are the tool's own: build from git, checked at this
+    file's mtime, generated now. A normal run's header keeps the snapshot
+    stamps, which are the priced content's age, not the tool's.
+    """
+    stamp = datetime.fromtimestamp(Path(__file__).stat().st_mtime, timezone.utc)
+    return {
+        "source": SCRIPT_REL,
+        "build": _git_build(),
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "content_checked_at": stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "age_basis": "tool file mtime (standalone --header; no snapshot read)",
+    }
+
+
 def make_header(db, moment, sources, *, item_ids=None, include_items=False,
                 max_age_minutes=None):
     """Provenance for the snapshot: where it came from and when it was read.
@@ -1341,6 +1360,9 @@ def main(argv=None):
     parser.add_argument("--deopt", action="store_true",
                         help="print the run plan and BINDINGS as JSON")
     args = parser.parse_args(argv)
+    if args.header:
+        print(json.dumps({"header": standalone_header()}, indent=2, sort_keys=True))
+        return 0
     if args.self_test:
         return self_test()
     if args.replay:
@@ -1368,9 +1390,6 @@ def main(argv=None):
     except Exception as exc:  # noqa: BLE001 - cron needs a non-zero exit, not a traceback
         print(f"ah_contract failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
-    if args.header:
-        print(json.dumps({"header": snap["header"]}, indent=2, sort_keys=True))
-        return 0
     sys.stdout.write(snap.as_json())
     return 0
 
