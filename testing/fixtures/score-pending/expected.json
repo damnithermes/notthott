@@ -1,0 +1,20 @@
+{
+ "source": "Hand-written 2026-12-08 for t_ee7497ce from the evidence rules in score_pending.py's docstring (level unlocked when observed level >= state_at_plan.level; a quest id in known_quest_ids or the prediction text is 'completed' when in the completed set and 'in active log' when only in the log; a zone is evidence only when the case names it as first_stop destination without skip/avoid wording). Observation: level 51, zone feralas, log [7701], completed [88]. Expected notes computed by hand per case in fixture order: c-level proves level>=50; c-done proves quest88 completed; c-held proves quest7701 in the active log from the prediction text; c-zone proves the Feralas destination; c-nowhere names Tanaris only to skip it, so no notes; c-multi combines level, both quest states in sorted id order (88 before 7701), then the zone note. Not captured from the tool.",
+ "obs": {"level": 51, "zone": "feralas", "log_ids": [7701], "completed_ids": [88]},
+ "cases": [
+  {"id": "c-level", "state_at_plan": {"level": 50}},
+  {"id": "c-done", "known_quest_ids": [88]},
+  {"id": "c-held", "prediction": "then 7701"},
+  {"id": "c-zone", "first_stop": "Feralas"},
+  {"id": "c-nowhere", "first_stop": "skip Tanaris"},
+  {"id": "c-multi", "state_at_plan": {"level": 40}, "known_quest_ids": [88, 7701], "first_stop": "Feralas"}
+ ],
+ "expected_annotations": [
+  {"case_id": "c-level", "notes": ["level>=50 confirmed (now 51)"]},
+  {"case_id": "c-done", "notes": ["quest88 completed"]},
+  {"case_id": "c-held", "notes": ["quest7701 in active log (pickup proven, not finished)"]},
+  {"case_id": "c-zone", "notes": ["in destination zone feralas"]},
+  {"case_id": "c-nowhere", "notes": []},
+  {"case_id": "c-multi", "notes": ["level>=40 confirmed (now 51)", "quest88 completed", "quest7701 in active log (pickup proven, not finished)", "in destination zone feralas"]}
+ ]
+}

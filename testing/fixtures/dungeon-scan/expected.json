@@ -1,0 +1,21 @@
+{
+ "source": "Hand-written 2026-12-08 for t_ee7497ce from the contract in dungeon_scan.py's docstring (genuine instances are Dungeons-category rows with maxPlayers in {5,10,15,25,40} whose [minLevelSuggestion, maxLevelSuggestion] bracket covers --level; CENTER when the level is within 2 of the bracket midpoint, else edge). The catalog below is invented; expected_rows were computed by hand from it: at level 48, Alcaz Prison (42-52, mid 47) is CENTER and covers, Dire Maul (46-56, mid 51) covers at the edge, Blackfathom Deeps (20-30) and Molten Core (55-60) do not cover and show_all is false, Warsong Gulch is Battlegrounds category, Solo Trial has 2 players, Missing Bracket has no bracket. Ordering is covering first, CENTER before edge, then name. Not captured from the tool.",
+ "level": 48,
+ "show_all": false,
+ "catalog": {
+  "activities": [
+   {"name": "Blackfathom Deeps", "category": "Dungeons", "minLevelSuggestion": 20, "maxLevelSuggestion": 30, "maxPlayers": 5},
+   {"name": "Alcaz Prison", "category": "Dungeons", "minLevelSuggestion": 42, "maxLevelSuggestion": 52, "maxPlayers": 5},
+   {"name": "Dire Maul", "category": "Dungeons", "minLevelSuggestion": 46, "maxLevelSuggestion": 56, "maxPlayers": 5},
+   {"name": "Molten Core", "category": "Dungeons", "minLevelSuggestion": 55, "maxLevelSuggestion": 60, "maxPlayers": 40},
+   {"name": "Warsong Gulch", "category": "Battlegrounds", "minLevelSuggestion": 45, "maxLevelSuggestion": 59, "maxPlayers": 10},
+   {"name": "Solo Trial", "category": "Dungeons", "minLevelSuggestion": 40, "maxLevelSuggestion": 50, "maxPlayers": 2},
+   {"name": "Missing Bracket", "category": "Dungeons", "maxPlayers": 5}
+  ]
+ },
+ "expected_level_note": "level 48 is inside Alcaz Prison 42-52 (mid 47, CENTER) and Dire Maul 46-56 (mid 51, farther than 2 from mid, edge)",
+ "expected_rows": [
+  {"name": "Alcaz Prison", "min": 42, "max": 52, "players": 5, "covers": true, "fit": "CENTER"},
+  {"name": "Dire Maul", "min": 46, "max": 56, "players": 5, "covers": true, "fit": "edge"}
+ ]
+}

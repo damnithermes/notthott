@@ -20,19 +20,25 @@ leaves them at, from primary sources only:
 The rules are the polestar toolset's (tools/lib/game/xp.js, tests/xp.test.js
 and tests/quest-xp.test.js). This is a Python re-implementation for on-demand
 use from the gps workspace; it is validated against those tests and against
-observed XP in the HermesAddon dumps.
+observed XP in the Notthott dumps.
 
 Usage:
   xp_estimate.py --state <LEVEL>[/<XP-into-level>] [--for "GuideBlock title"]
                  [--quest ID[,ID...]] [--kills MOB[:N][,...]... ] [--elite]
                  [--forever] [--db DIR] [--detail]
   xp_estimate.py --self-test     # run the unit checks
+  xp_estimate.py --replay testing/fixtures/xp-estimate/expected.json
+  xp_estimate.py --check-bindings
+  xp_estimate.py --header
 """
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import sys
+import tempfile
 
 # --- the 1.12 level table (polestar tools/lib/game/xp.js) -----------------
 LEVEL_XP = [
@@ -50,6 +56,26 @@ QUEST_XP_ANCHORS = [
 	(1, 100), (5, 400), (10, 800), (15, 1200), (20, 1700), (25, 2200), (30, 2700),
 	(35, 3250), (40, 3800), (45, 4400), (50, 5100), (55, 5800), (60, 6600),
 ]
+
+SCHEMA = "xp-estimate/1"
+# Hand-check date of the committed replay fixture, not a clock read. The
+# LEVEL_XP table is the published 1.12 table and the DB rows carry no epoch,
+# so the header names that and nothing about capture age.
+CHECKED_AT = "2026-12-08T00:00:00Z"
+
+BINDINGS = {
+	"reads": {
+		"state": {"kind": "request", "varies": True,
+		          "why": "--state level/xp-into-level the estimate starts from"},
+		"quest_ids": {"kind": "request", "varies": True,
+		              "why": "--quest ids whose rewards and kill objectives are counted"},
+		"db_rows": {"kind": "source", "varies": True,
+		            "why": "forever-db quest/npc/objective rows (--db) supplying xp, levels and ranks"},
+		"forever": {"kind": "request", "varies": True,
+		            "why": "--classic off/on switches the below-player mob base (mob level vs player level)"},
+	},
+	"writes": ["estimate_text"],
+}
 
 
 def base_quest_xp(qlvl):
@@ -167,8 +193,8 @@ def parse_state(s):
 	return int(l), 0  # fraction unsupported; caller uses level/xp
 
 
-def run(state_level, state_xp, quest_ids, kills, dbfile=None, forever=True, detail=False):
-	db = DB(dbfile)
+def run(state_level, state_xp, quest_ids, kills, dbfile=None, forever=True, detail=False, db=None):
+	db = db or DB(dbfile)
 	lines = []
 	quest_xp_total = 0
 	kill_xp_total = 0
@@ -253,21 +279,186 @@ def selftest():
 	return 0
 
 
+# --- deterministic proof (t_ee7497ce) ---------------------------------------
+# The legacy selftest() above carries 12 assertions over the pure rules; the
+# proof wrapper counts them, then exercises run() end-to-end over a synthetic
+# forever-db directory so the DB reads are proven bound, not just the maths.
+
+def _write_db(root, quests, npcs, objectives):
+	root = str(root)
+	for name, rows in (("quest.jsonl", quests), ("npc.jsonl", npcs),
+	                   ("quest_objective.jsonl", objectives)):
+		with open(os.path.join(root, name), "w", encoding="utf-8") as fh:
+			for row in rows:
+				fh.write(json.dumps(row) + "\n")
+	return root
+
+
+def _synthetic_db(root, quest_xp=1000):
+	return _write_db(root,
+		[{"id": 5142, "title": "Test Quest", "level": 44, "xp": quest_xp}],
+		[{"id": 999, "level_min": 15, "level_max": 15, "rank": 0}],
+		[{"quest": 5142, "kind": "kill", "target": 999, "count": 2}])
+
+
+# Hand-checked: quest 5142 is level 44 with xp 1000; at player 48 the share is
+# 100% (d=4 <= 5) so quest XP is 1000. Its kill target is level 15, grey at 48
+# (grey_level(48) = 48 - 48//5 - 1 = 38), so kill XP is 0. 0 xp into level 48
+# is below LEVEL_XP[48] = 135100, so no level-up.
+EXPECTED_48 = (
+	"level 48 (+0) -> 48 (+0), 0 level-up(s)\n"
+	"  quest XP total: 1000  (1/1 quests had real xp)\n"
+	"  kill XP total:  0\n"
+	"  combined:       1000")
+
+
+def proof_self_test():
+	with contextlib.redirect_stdout(io.StringIO()):
+		selftest()   # the legacy 12 assertions over mob_xp / quest_share / LEVEL_XP
+	checks = 12
+	assert parse_state("48/135100") == (48, 135100)
+	assert parse_state("48") == (48, 0)
+	checks += 2
+	with tempfile.TemporaryDirectory() as tmp:
+		dbdir = _synthetic_db(tmp)
+		got = run(48, 0, [5142], [], dbdir)
+		assert got == EXPECTED_48, got
+		checks += 1
+		# Planted defect: halve the quest's recorded xp in the DB copy. The
+		# estimate must halve with it; a frozen reward would not move.
+		_write_db(tmp,
+			[{"id": 5142, "title": "Test Quest", "level": 44, "xp": 500}],
+			[{"id": 999, "level_min": 15, "level_max": 15, "rank": 0}],
+			[{"quest": 5142, "kind": "kill", "target": 999, "count": 2}])
+		moved = run(48, 0, [5142], [], tmp)
+		assert "quest XP total: 500" in moved, moved
+		checks += 1
+		# forever vs classic on a below-player, non-grey mob (player 20, mob 15,
+		# quest xp 100 at share 100%): forever kill = round((45+75)*(1-5/11)) =
+		# 65, combined 165; classic kill = round((45+100)*(1-5/11)) = 79,
+		# combined 179. zero_diff(20) = 11.
+		_write_db(tmp,
+			[{"id": 1, "title": "Low Quest", "level": 20, "xp": 100}],
+			[{"id": 2, "level_min": 15, "level_max": 15, "rank": 0}],
+			[{"quest": 1, "kind": "kill", "target": 2, "count": 1}])
+		assert "combined:       165" in run(20, 0, [1], [], tmp, forever=True)
+		assert "combined:       179" in run(20, 0, [1], [], tmp, forever=False)
+		checks += 2
+	print(f"self-test: {checks} checks passed; 1 planted defect died "
+	      f"(halved DB quest xp halved the estimate)")
+	return 0
+
+
+def replay(path):
+	try:
+		exp = json.loads(open(path, encoding="utf-8").read())
+	except (OSError, ValueError) as exc:
+		print(f"replay: cannot read expectation {path}: {exc}", file=sys.stderr)
+		return 2
+	if not str(exp.get("source") or "").strip():
+		print("replay: expectation carries no source", file=sys.stderr)
+		return 2
+	n = 0
+	for case in exp.get("mob_cases") or []:
+		got = mob_xp(case["player"], case["mob"], case["elite"], case["forever"])
+		if got != case["expected"]:
+			print(f"replay: mob_xp{case} = {got}, want {case['expected']}", file=sys.stderr)
+			return 1
+		n += 1
+	for case in exp.get("share_cases") or []:
+		got = quest_share(case["player"], case["quest"])
+		if got != case["expected"]:
+			print(f"replay: quest_share{case} = {got}, want {case['expected']}", file=sys.stderr)
+			return 1
+		n += 1
+	with tempfile.TemporaryDirectory() as tmp:
+		dbrows = exp["db"]
+		_write_db(tmp, dbrows["quests"], dbrows["npcs"], dbrows["objectives"])
+		st = exp["state"]
+		got = run(st["level"], st.get("xp", 0), exp["quest_ids"], [], tmp,
+		          forever=exp.get("forever", True),
+		          detail=exp.get("detail", False))
+		if got != exp["expected_text"]:
+			print(f"replay: estimate differs:\n got {got!r}\nwant {exp['expected_text']!r}",
+			      file=sys.stderr)
+			return 1
+		n += 1
+	print(f"replay: PASS {n} hand-checked case(s)")
+	return 0
+
+
+def check_bindings():
+	with tempfile.TemporaryDirectory() as tmp:
+		dbdir = _synthetic_db(tmp)
+		base = run(48, 0, [5142], [], dbdir)
+		# The estimate text is the payload; there is no header echo to hide behind.
+		assert base != run(20, 0, [5142], [], dbdir), "state (request) is bound to a constant"
+		assert base != run(48, 0, [], [], dbdir), "quest_ids (request) is bound to a constant"
+		_write_db(tmp,
+			[{"id": 5142, "title": "Test Quest", "level": 44, "xp": 500}],
+			[{"id": 999, "level_min": 15, "level_max": 15, "rank": 0}],
+			[{"quest": 5142, "kind": "kill", "target": 999, "count": 2}])
+		assert base != run(48, 0, [5142], [], tmp), "db_rows (source) is bound to a constant"
+		_write_db(tmp,
+			[{"id": 1, "title": "Low Quest", "level": 20, "xp": 100}],
+			[{"id": 2, "level_min": 15, "level_max": 15, "rank": 0}],
+			[{"quest": 1, "kind": "kill", "target": 2, "count": 1}])
+		assert run(20, 0, [1], [], tmp, forever=True) != \
+			run(20, 0, [1], [], tmp, forever=False), \
+			"forever (request) is bound to a constant"
+	print("check-bindings: PASS 4 varying read(s) reach the answer")
+	return 0
+
+
+def header(source=None):
+	return {"header": {
+		"source": source or ("LEVEL_XP 1.12 table (polestar tools/lib/game/xp.js "
+		                     "rules) + forever-db quest/npc/quest_objective rows "
+		                     "via --db (default: polestar data dir)"),
+		"build": SCHEMA,
+		"generated_at": CHECKED_AT,
+		"content_checked_at": CHECKED_AT,
+		"capture_age": "unrecorded-no-epoch-in-source-rows",
+		"age_basis": ("the level table carries no date and the DB rows carry no "
+		              "timestamps; content_checked_at is the fixture hand-check "
+		              "date, not a capture age"),
+		"bindings": {"reads": {k: v["varies"] for k, v in BINDINGS["reads"].items()},
+		             "writes": list(BINDINGS["writes"])},
+	}}
+
+
 def main(argv):
 	p = argparse.ArgumentParser()
 	p.add_argument('--state', default='48')
 	p.add_argument('--quest', default=None, help='comma-separated quest ids')
 	p.add_argument('--self-test', action='store_true')
+	p.add_argument('--replay', metavar='EXPECTED',
+	               help='compare against a hand-checked expectation JSON')
+	p.add_argument('--check-bindings', action='store_true')
+	p.add_argument('--header', action='store_true', help='print the provenance header as JSON')
 	p.add_argument('--detail', action='store_true')
 	p.add_argument('--db', default=None)
 	p.add_argument('--classic', action='store_true', help='use classic (player-level) base for below-mobs')
 	a = p.parse_args(argv)
 	if a.self_test:
-		return selftest()
+		return proof_self_test()
+	if a.check_bindings:
+		return check_bindings()
+	if a.replay:
+		return replay(a.replay)
+	if a.header:
+		print(json.dumps(header(), sort_keys=True))
+		return 0
 	pl, xp = parse_state(a.state)
 	qids = [int(x) for x in a.quest.split(',')] if a.quest else []
 	kills = []
-	print(run(pl, xp, qids, kills, a.db, forever=not a.classic, detail=a.detail))
+	try:
+		print(run(pl, xp, qids, kills, a.db, forever=not a.classic, detail=a.detail))
+	except OSError as exc:
+		print(f"xp_estimate: named_gap: forever-db data unreadable ({exc}); "
+		      f"pass --db DIR with quest.jsonl/npc.jsonl/quest_objective.jsonl",
+		      file=sys.stderr)
+		return 2
 	return 0
 
 

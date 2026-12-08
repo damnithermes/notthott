@@ -13,9 +13,19 @@ Public API:
 
 Notes:
 - The armory carries identity, gear, professions, specs and stats. It does NOT
-  carry a completed-quest log; quest state only comes from a HermesAddon.lua dump.
+  carry a completed-quest log; quest state only comes from a Notthott.lua dump.
 - Two-word names must be requested by slug ("saint-durgen"), not by name with a
   space; the site 404s on the encoded space.
+
+Deterministic proof (t_ee7497ce): extraction and snapshot mapping are pure
+over a recorded page, so --self-test / --replay / --check-bindings run offline
+over a hand-written page fixture and never fetch. The live fetch path
+(snapshot_for) still needs the network and names its failures ArmoryError.
+
+  python3 armory_parse.py --self-test
+  python3 armory_parse.py --replay testing/fixtures/armory-parse/expected.json
+  python3 armory_parse.py --check-bindings
+  python3 armory_parse.py --header
 """
 
 import hashlib
@@ -48,6 +58,25 @@ ARMORY_ROOT = "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/char
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
 MARKER = "var characterProfileInitialState"
+
+SCHEMA = "armory-parse/1"
+# Hand-check date of the committed replay fixture, not a clock read. A real
+# snapshot's age is its armory lastUpdated plus captured_at_et at fetch time;
+# --header fetches nothing, so the capture age there is unrecorded.
+CHECKED_AT = "2026-12-08T00:00:00Z"
+
+BINDINGS = {
+    "reads": {
+        "page_state": {"kind": "source", "varies": True,
+                       "why": "the characterProfileInitialState object extracted from the armory page"},
+        "slug": {"kind": "request", "varies": True,
+                 "why": "the requested character slug the page must match"},
+        "now": {"kind": "request", "varies": True,
+                "why": "the injected capture instant rendered as captured_at_et (never an ambient clock in proof modes)"},
+    },
+    "writes": ["captured_at_et", "source", "source_kind", "armory", "identity",
+               "specs", "gear", "professions", "stats", "render"],
+}
 
 
 class ArmoryError(Exception):
@@ -232,7 +261,7 @@ def build_snapshot(state, slug, now=None):
     guild = character.get("guild") or {}
     last_updated = (character.get("lastUpdatedTimestamp") or {}).get("iso8601")
 
-    return {
+    snapshot = {
         "captured_at_et": now.astimezone(ET).isoformat(timespec="seconds"),
         "source": f"{ARMORY_ROOT}/{slug}",
         "source_kind": "armory-page",
@@ -272,6 +301,9 @@ def build_snapshot(state, slug, now=None):
         "stats": _stats(character),
         "render": _render(character),
     }
+    if list(snapshot) != BINDINGS["writes"]:
+        raise ArmoryError(f"snapshot fields drifted from BINDINGS: {list(snapshot)}")
+    return snapshot
 
 
 def snapshot_for(name_or_url, now=None):
@@ -283,8 +315,192 @@ def snapshot_for(name_or_url, now=None):
     return snapshot, url, sha
 
 
-if __name__ == "__main__":  # tiny manual check
+# --- deterministic proof (t_ee7497ce) ---------------------------------------
+# Offline over a hand-written page. The fixed instant is injected, never read
+# from a clock: 2026-12-08T00:00:00Z is 2026-12-07T19:00:00-05:00 in ET (EST).
+
+FIXED_NOW = datetime(2026, 12, 8, tzinfo=timezone.utc)
+
+
+def _synthetic_state():
+    return {"character": {
+        "name": "Test", "surname": "Falcon", "slug": "test-falcon", "level": 50,
+        "class": {"name": "Mage"}, "race": {"name": "Human"},
+        "faction": {"name": "Alliance"}, "guild": {"name": "Test Guild"},
+        "region": "us", "ruleset": {"name": "Normal"},
+        "url": "https://example.invalid/test-falcon",
+        "lastUpdatedTimestamp": {"iso8601": "2026-12-01T00:00:00Z"},
+        "isOutdated": False,
+        "specs": [
+            {"name": "Fire", "spentPoints": 30, "active": True,
+             "talents": [{"name": "Fireball"}]},
+            {"name": "Frost", "spentPoints": 10, "talents": []},
+        ],
+        "gear": {"mainHand": {"id": 123, "name": "Test Staff",
+                              "quality": {"name": "Epic"},
+                              "slot": {"name": "Main Hand"}}},
+        "professions": {"primaries": [
+            {"id": 164, "name": "Alchemy",
+             "tiers": [{"skillPoints": 300, "maxSkillPoints": 300}]}],
+            "secondaries": []},
+        "stats": {"overview": [{"slug": "intellect",
+                                "value": {"type": "number", "value": 200}}],
+                  "basic": {}},
+        "render": {"foreground": {"url": "https://example.invalid/img.png"}},
+        "avatar": {"url": "https://example.invalid/av.png"},
+    }}
+
+
+def _synthetic_html(state=None):
+    state = state if state is not None else _synthetic_state()
+    return ("<html><script>var characterProfileInitialState = "
+            + json.dumps(state) + ";</script></html>")
+
+
+def header():
+    return {"header": {
+        "source": ARMORY_ROOT,
+        "build": SCHEMA,
+        "generated_at": CHECKED_AT,
+        "content_checked_at": CHECKED_AT,
+        "capture_age": "unrecorded-without-a-page",
+        "age_basis": ("a fetched snapshot carries armory lastUpdatedTimestamp as "
+                      "lastUpdated and captured_at_et as the fetch instant; "
+                      "--header fetches nothing and invents no age"),
+        "bindings": {"reads": {k: v["varies"] for k, v in BINDINGS["reads"].items()},
+                     "writes": list(BINDINGS["writes"])},
+    }}
+
+
+def self_test():
+    import copy
+    checks = 0
+    state = extract_initial_state(_synthetic_html())
+    assert state == _synthetic_state(), "extraction did not return the page object"
+    checks += 1
+    snap = build_snapshot(state, "test-falcon", FIXED_NOW)
+    ident = snap["identity"]
+    assert (ident["name"], ident["level"], ident["class"], ident["faction"]) == \
+        ("Test Falcon", 50, "Mage", "Alliance"), ident
+    assert ident["specsByPoints"] == [{"name": "Fire", "points": 30},
+                                      {"name": "Frost", "points": 10}], ident
+    assert snap["gear"]["mainHand"] == {"id": 123, "name": "Test Staff",
+                                        "quality": "Epic", "slotName": "Main Hand"}, snap["gear"]
+    assert snap["professions"]["Alchemy"] == {"skillID": 164, "rank": 300,
+                                              "maxRank": 300, "group": "primaries"}, snap["professions"]
+    assert snap["stats"]["overview"] == {"intellect": 200}, snap["stats"]
+    assert snap["render"]["main"] == "https://example.invalid/img.png", snap["render"]
+    assert snap["captured_at_et"] == "2026-12-07T19:00:00-05:00", snap["captured_at_et"]
+    checks += 7
+    # Refusals name themselves: slug mismatch and a page with no marker.
+    try:
+        build_snapshot(state, "other-slug", FIXED_NOW)
+        raise AssertionError("slug mismatch did not refuse")
+    except ArmoryError:
+        pass
+    try:
+        extract_initial_state("<html>no marker here</html>")
+        raise AssertionError("markerless page did not refuse")
+    except ArmoryError:
+        pass
+    checks += 2
+    # Planted defect: change the level in the page state. The snapshot must
+    # follow; a frozen identity would keep answering 50.
+    moved = copy.deepcopy(state)
+    moved["character"]["level"] = 51
+    assert build_snapshot(moved, "test-falcon", FIXED_NOW)["identity"]["level"] == 51, \
+        "planted defect did not reach the answer (frozen identity)"
+    checks += 1
+    print(f"self-test: {checks} checks passed; 1 planted defect died "
+          f"(page level change reached the snapshot)")
+    return 0
+
+
+def replay(path):
+    try:
+        exp = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"replay: cannot read expectation {path}: {exc}", file=sys.stderr)
+        return 2
+    if not str(exp.get("source") or "").strip():
+        print("replay: expectation carries no source", file=sys.stderr)
+        return 2
+    now = datetime.fromisoformat(exp["now"].replace("Z", "+00:00"))
+    try:
+        got = build_snapshot(extract_initial_state(exp["html"]), exp["slug"], now)
+    except ArmoryError as exc:
+        print(f"replay: {exc}", file=sys.stderr)
+        return 1
+    want = exp["expected_snapshot"]
+    if got != want:
+        for key in sorted(set(got) | set(want)):
+            if got.get(key) != want.get(key):
+                print(f"replay: field {key!r} differs:\n got {got.get(key)!r}\n"
+                      f"want {want.get(key)!r}", file=sys.stderr)
+        return 1
+    print(f"replay: PASS 1 hand-checked snapshot ({len(want)} fields) for {exp['slug']}")
+    return 0
+
+
+def check_bindings():
+    import copy
+    state = _synthetic_state()
+    base = build_snapshot(state, "test-falcon", FIXED_NOW)
+    # Payload fields only, per read: a whole-document compare could pass on an
+    # unrelated frozen field moving.
+    other = copy.deepcopy(state)
+    other["character"]["slug"] = "other-falcon"
+    moved_slug = build_snapshot(other, "other-falcon", FIXED_NOW)
+    assert (base["source"], base["identity"]["slug"]) != \
+        (moved_slug["source"], moved_slug["identity"]["slug"]), \
+        "slug (request) is bound to a constant"
+    leveled = copy.deepcopy(state)
+    leveled["character"]["level"] = 51
+    assert base["identity"]["level"] != \
+        build_snapshot(leveled, "test-falcon", FIXED_NOW)["identity"]["level"], \
+        "page_state (source) is bound to a constant"
+    later = datetime(2026, 12, 9, tzinfo=timezone.utc)
+    assert base["captured_at_et"] != \
+        build_snapshot(state, "test-falcon", later)["captured_at_et"], \
+        "now (request) is bound to a constant"
+    print("check-bindings: PASS 3 varying read(s) reach the answer")
+    return 0
+
+
+def main(argv=None):
+    import argparse
     import sys
-    snap, url, sha = snapshot_for(sys.argv[1])
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("name_or_url", nargs="?",
+                    help="armory character name, slug, or page URL (fetches; proof modes are offline)")
+    ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--replay", metavar="EXPECTED",
+                    help="compare against a hand-checked recorded-page expectation JSON")
+    ap.add_argument("--check-bindings", action="store_true")
+    ap.add_argument("--header", action="store_true", help="print the provenance header as JSON")
+    args = ap.parse_args(argv)
+
+    if args.self_test:
+        return self_test()
+    if args.check_bindings:
+        return check_bindings()
+    if args.replay:
+        return replay(args.replay)
+    if args.header:
+        print(json.dumps(header(), sort_keys=True))
+        return 0
+    if not args.name_or_url:
+        ap.error("NAME_OR_URL is required (or a proof mode)")
+    try:
+        snap, url, sha = snapshot_for(args.name_or_url)
+    except ArmoryError as exc:
+        print(f"armory_parse: {exc}", file=sys.stderr)
+        return 1
     print(json.dumps({"url": url, "sha256": sha, "identity": snap["identity"],
                       "gear": len(snap["gear"]), "professions": list(snap["professions"])}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main())

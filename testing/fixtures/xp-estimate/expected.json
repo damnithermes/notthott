@@ -1,0 +1,25 @@
+{
+ "source": "Hand-written 2026-12-08 for t_ee7497ce from the rules in xp_estimate.py's docstring and code comments (polestar xp.js: mob below player in forever mode uses the mob's own level base (45 + 5*mobLevel) scaled by (1 - diff/zeroDiff), classic uses the player-level base; zero_diff(20)=11, grey_level(20)=13; quest share 100% to +5 over, 80% at +6, 60% at +7, 50% at +8+). Hand arithmetic: mob_xp(20,15,forever)=round(120*6/11)=65; classic=round(145*6/11)=79; mob_xp(20,23)=round(145*1.15)=167; mob_xp(20,13)=0 grey; elite doubles 65 to 130. End-to-end: quest 5142 (level 44, xp 1000) at player 48 pays 1000 at 100% share; its level-15 kill target is grey at 48 (grey_level=38) so kill XP is 0; 0 into level 48 is below LEVEL_XP[48]=135100 so no level-up. Expected text computed by hand, not captured from the tool.",
+ "mob_cases": [
+  {"player": 20, "mob": 15, "elite": false, "forever": true, "expected": 65},
+  {"player": 20, "mob": 15, "elite": false, "forever": false, "expected": 79},
+  {"player": 20, "mob": 23, "elite": false, "forever": true, "expected": 167},
+  {"player": 20, "mob": 13, "elite": false, "forever": true, "expected": 0},
+  {"player": 20, "mob": 15, "elite": true, "forever": true, "expected": 130}
+ ],
+ "share_cases": [
+  {"player": 48, "quest": 44, "expected": 1},
+  {"player": 48, "quest": 42, "expected": 0.8},
+  {"player": 48, "quest": 41, "expected": 0.6},
+  {"player": 48, "quest": 40, "expected": 0.5}
+ ],
+ "db": {
+  "quests": [{"id": 5142, "title": "Test Quest", "level": 44, "xp": 1000}],
+  "npcs": [{"id": 999, "level_min": 15, "level_max": 15, "rank": 0}],
+  "objectives": [{"quest": 5142, "kind": "kill", "target": 999, "count": 2}]
+ },
+ "state": {"level": 48, "xp": 0},
+ "quest_ids": [5142],
+ "forever": true,
+ "expected_text": "level 48 (+0) -> 48 (+0), 0 level-up(s)\n  quest XP total: 1000  (1/1 quests had real xp)\n  kill XP total:  0\n  combined:       1000"
+}
