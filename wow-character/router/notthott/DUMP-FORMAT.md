@@ -3,7 +3,7 @@
 The file Notthott.bot Addon writes, documented so that anyone can read it, or
 write a compatible exporter without touching this addon.
 
-This is a **data contract**. It describes the shape of `HermesAddonDB` after the
+This is a **data contract**. It describes the shape of `NotthottDB` after the
 game flushes `SavedVariables`. It says nothing about how the addon collects the
 data, and nothing about what the importer writes into `wow-character/` — that
 is a different contract (`wow-character/STATE-CONTRACT.md`).
@@ -15,7 +15,7 @@ absent, the reason is stated; an absent field is **never** a zero.
 ## Where the file is
 
 ```
-World of Warcraft/_forever_/WTF/Account/<ACCOUNT>/SavedVariables/HermesAddon.lua
+World of Warcraft/_forever_/WTF/Account/<ACCOUNT>/SavedVariables/Notthott.lua
 ```
 
 One file for the whole account. The client writes it on `/reload`, on logout,
@@ -29,21 +29,27 @@ ever appeared.
 
 ## File name
 
-The name comes from the TOC's `## SavedVariables:` key, so it is `HermesAddon.lua`
-and stays that way: the addon's display name changed to Notthott.bot Addon, the
-SavedVariables key did not. Do not rename the key or the file to match the brand.
-Consumers look for `HermesAddon*.lua` and read `HermesAddonDB` inside.
+The name comes from the TOC's `## SavedVariables:` key, so it is `Notthott.lua`.
+Through 0.25.0 the key — and therefore the file — were called `HermesAddon`;
+0.26.0 renamed the folder, the TOC, the key and the file together.
 
-Copies that people make get derived names — `HermesAddon-39.lua`,
-`HermesAddon (1).lua`, `hermesaddon-copy.lua`. A dump's identity is its
-**content**, not its filename; the importer accepts any `HermesAddon*.lua`.
+A file written before that keeps the old name and still imports. The readers
+look at the table, never at the assignment in front of it: whatever the global is
+called, the first top-level table is the dump. Consumers accept `Notthott*.lua`
+and the older `HermesAddon*.lua` alike, which is what keeps a visitor's existing
+capture working; `testing/fixtures/dumps/` holds one of each and the gates read
+both.
+
+Copies that people make get derived names — `Notthott-39.lua`,
+`Notthott (1).lua`, `hermesaddon-copy.lua`. A dump's identity is its
+**content**, not its filename.
 
 ## Top level
 
 The file is one Lua global assignment:
 
 ```text
-HermesAddonDB = {
+NotthottDB = {
   ["schema"] = 2,
   ["characters"] = {
     ["Douglas-6796"] = { ...one character... },
@@ -185,7 +191,7 @@ holding empty tables.
 
 ## Writing a compatible exporter
 
-The minimum a reader needs is a `HermesAddonDB` with a non-empty `characters`
+The minimum a reader needs is a `NotthottDB` with a non-empty `characters`
 map whose keys are `"<Name>-<realmId>"` and whose blocks are tables. Everything
 else degrades: a block with only `character.name` and `character.level` imports
 as a character with a level and no captured sections.
@@ -193,7 +199,7 @@ as a character with a level and no captured sections.
 A minimal, honest exporter:
 
 ```lua
-HermesAddonDB = {
+NotthottDB = {
   ["schema"] = 2,
   ["characters"] = {
     ["Elan-6796"] = {
@@ -230,7 +236,7 @@ HermesAddonDB = {
 
 Rules that follow from the format itself:
 
-1. Write the whole `HermesAddonDB` global; SavedVariables are flushed as one
+1. Write the whole `NotthottDB` global; SavedVariables are flushed as one
    chunk, so a partial write replaces the previous capture.
 2. Key characters `"<Name>-<realmId>"`. The name is the given name; the id comes
    from the player GUID (`Player-<id>-…`) when the client exposes no realm name.
@@ -250,8 +256,8 @@ Rules that follow from the format itself:
 `wow-sync/router/scripts/wow_character_sync.py --dump <file>`:
 
 ```bash
-python3 wow-sync/router/scripts/wow_character_sync.py --dump HermesAddon.lua --dry-run   # plan only
-python3 wow-sync/router/scripts/wow_character_sync.py --dump HermesAddon.lua             # import
+python3 wow-sync/router/scripts/wow_character_sync.py --dump Notthott.lua --dry-run   # plan only
+python3 wow-sync/router/scripts/wow_character_sync.py --dump Notthott.lua             # import
 ```
 
 It parses the file with a stdlib Lua-table reader (no `eval`, no `loadstring`,

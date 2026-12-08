@@ -190,8 +190,8 @@ menu, as a form with a label and an answer region.
   page a visit can choose, not only a place a miss lands.
 - `/addon` — `server.addon_install_response()`. The one ask that is support for
   our own tool rather than a fact about the game: the page is the addon's README
-  install steps — close the game, copy `HermesAddon` to
-  `_forever_/Interface/AddOns/HermesAddon`, enable it at character select, run
+  install steps — close the game, copy `Notthott` to
+  `_forever_/Interface/AddOns/Notthott`, enable it at character select, run
   `/notthott`, upload the SavedVariables file — copied into `view.py` because
   the boundary forbids reading a neighbour's `router/` on a request.
   `site_gates.py` (`ask-addon`) holds the copy to the README's facts and their

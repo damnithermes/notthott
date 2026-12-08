@@ -21,7 +21,7 @@ plan.md                              the human summary
 ## What it consumes
 
 `wow-character/<slug>/` — written by `wow-sync/router/scripts/wow_character_sync.py`
-(`--dump` for a HermesAddon.lua pull, `--armory` for identity only). Field-level
+(`--dump` for a Notthott.lua pull, `--armory` for identity only). Field-level
 guarantees are in `wow-character/STATE-CONTRACT.md`; this table is the subset the
 runner reads:
 

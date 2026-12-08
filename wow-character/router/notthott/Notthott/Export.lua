@@ -9,7 +9,7 @@
 -- are views rather than facts. This export keeps the facts: ids, ranks, counts,
 -- coordinates. Reference data is joined back from the importer's tables.
 --
--- It is written next to the full dump (`HermesAddonDB.export`) and is additive:
+-- It is written next to the full dump (`NotthottDB.export`) and is additive:
 -- nothing reads it yet, so a fault here cannot break a dump.
 
 local addonName, ns = ...
@@ -352,12 +352,12 @@ end
 -- Called from Snapshot.dump once the full dump is stored, so both shapes always
 -- describe the same capture.
 function Export.remember(key, snapshot)
-    if type(HermesAddonDB) ~= "table" or type(key) ~= "string" then return end
+    if type(NotthottDB) ~= "table" or type(key) ~= "string" then return end
     local lean = Export.fromSnapshot(snapshot)
     if lean == nil then return end
-    if type(HermesAddonDB.export) ~= "table" then HermesAddonDB.export = {} end
-    HermesAddonDB.export[key] = lean
-    HermesAddonDB.export.schema = Export.SCHEMA
+    if type(NotthottDB.export) ~= "table" then NotthottDB.export = {} end
+    NotthottDB.export[key] = lean
+    NotthottDB.export.schema = Export.SCHEMA
 end
 
 -- ---------------------------------------------------------------- Lua writer

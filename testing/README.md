@@ -287,8 +287,8 @@ python3 testing/live_read.py --base http://127.0.0.1:8080 --root ~/notthott-live
 # Stress testing the importer
 
 `python3 testing/import_stress.py` (from `/home/ian/notthott`) builds
-mutated HermesAddon dumps and runs the real importer in a throwaway `--root`
-sandbox. `--with-real` adds a dry-run of every `HermesAddon*.lua` in
+mutated Notthott dumps and runs the real importer in a throwaway `--root`
+sandbox. `--with-real` adds a dry-run of every `Notthott*.lua` in
 `~/.hermes/attachments`. Exit 0 = all checks pass; failures print the case and
 what it observed.
 
@@ -304,7 +304,7 @@ Contracted behavior it guards:
 - a dump is a public input now, so the adversarial set is a contract: truncated
   mid-table, an unbalanced brace in an unterminated string, 50 MB of repeated
   keys, 10,000-deep nesting, non-UTF8 bytes, zero characters, a million
-  characters, a table past the entry cap, and a `HermesAddonDB` that is not a
+  characters, a table past the entry cap, and a `NotthottDB` that is not a
   table each exit 2 with its code, no traceback, no OOM and no folder
 - a failed run leaves no hash, so the next run retries
 - a hash-matching dump with a missing character folder re-imports that folder

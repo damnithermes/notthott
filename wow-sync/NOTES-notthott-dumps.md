@@ -1,26 +1,29 @@
-# HermesAddon.lua dumps can contain multiple characters
+# Notthott.lua dumps can contain multiple characters
 
 The format itself is documented for readers and exporters in
-`wow-character/router/hermes-addon/DUMP-FORMAT.md`. This note is the
+`wow-character/router/notthott/DUMP-FORMAT.md`. This note is the
 **importer-side** companion: what the pipeline must do when a dump lands.
 
 ## Shape, in one line
 
 ```
-HermesAddonDB = { ["schema"] = 2, ["characters"] = { ["<Name>-<realmId>"] = {...}, ... }, ["last"] = "<Name>-<realmId>" }
+NotthottDB = { ["schema"] = 2, ["characters"] = { ["<Name>-<realmId>"] = {...}, ... }, ["last"] = "<Name>-<realmId>" }
 ```
 
-A single `HermesAddon.lua` capture (including numbered copies like
-`HermesAddon-23.lua`) may contain **more than one character**: every character
+A single `Notthott.lua` capture (including numbered copies like
+`Notthott-2.lua`) may contain **more than one character**: every character
 that ran the addon and dumped on that account lands under `characters`.
 
 The trailing `["last"]` key names only the most recent character — it is **not**
 the only entry, so never treat a dump as one-character input.
 
-The addon is now called **Notthott.bot Addon** in game. The SavedVariables root
-`HermesAddonDB` and the file `HermesAddon.lua` keep their fork-time names on
-purpose, so nothing downstream of the file name changed; do not "fix" the key to
-match the brand.
+From 0.26.0 the global is `NotthottDB` and the file `Notthott.lua`; before that
+both were called `HermesAddon`, the fork's name. **The assignment's name is not
+part of the contract.** `parse_dump` reads the first top-level table whatever it
+is called, so a capture a visitor already has — `HermesAddon.lua`,
+`HermesAddon-23.lua`, `hermesaddon-copy.lua` — imports unchanged. Every capture
+in this note predates the rename and keeps its old filename because that is
+what the file was called when it was taken.
 
 ## Pipeline rule
 
@@ -60,7 +63,7 @@ import (`--roster` rebuilds it from disk).
 Use the importer instead of hand-assembling folders:
 
 ```bash
-wow-sync/router/scripts/wow_character_sync.py --dump <path>/HermesAddon.lua
+wow-sync/router/scripts/wow_character_sync.py --dump <path>/Notthott.lua
 ```
 
 It iterates every character, reflectance-checks the extraction, gates completed

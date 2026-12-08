@@ -25,13 +25,14 @@ site page it serves or a bug it fixes does not touch this addon.
 
 1. Close the game. The client reads the TOC at startup only, so `/reload` after
    a fresh copy is not enough.
-2. Copy the `HermesAddon` folder into:
+2. Copy the `Notthott` folder into:
 
    ```
-   World of Warcraft/_forever_/Interface/AddOns/HermesAddon
+   World of Warcraft/_forever_/Interface/AddOns/Notthott
    ```
 
-   The folder must keep the name `HermesAddon` (see *Why the folder name* below).
+   The folder name must match the TOC (`Notthott.toc`): a folder whose name and
+   TOC stem differ is not loaded at all.
 3. Start the game and enable **Notthott.bot Addon** in the addon list at
    character select.
 
@@ -59,7 +60,7 @@ you have captured, not just the last one.
 Then copy this file to Notthott.bot:
 
 ```
-World of Warcraft/_forever_/WTF/Account/<YOUR ACCOUNT>/SavedVariables/HermesAddon.lua
+World of Warcraft/_forever_/WTF/Account/<YOUR ACCOUNT>/SavedVariables/Notthott.lua
 ```
 
 ## Commands
@@ -102,27 +103,38 @@ templates, have no recorded spawn at all.
 
 ## What it saves
 
-One account-wide file: `WTF/Account/<ACCOUNT>/SavedVariables/HermesAddon.lua`.
+One account-wide file: `WTF/Account/<ACCOUNT>/SavedVariables/Notthott.lua`.
 It grows with alts — around 1 MB after a few days of play — which is why each
-dump also writes a lean `HermesAddonDB.export` beside the full capture.
+dump also writes a lean `NotthottDB.export` beside the full capture.
 
-The file is a plain Lua table, `HermesAddonDB`, keyed by character
+The file is a plain Lua table, `NotthottDB`, keyed by character
 (`<Name>-<realmId>`). It is documented field by field in
 [DUMP-FORMAT.md](DUMP-FORMAT.md) — shipped in this archive beside this README —
 which is written for anyone who needs to write a compatible exporter. The
-importer-side notes are `wow-sync/NOTES-hermesaddon-dumps.md` in the project
+importer-side notes are `wow-sync/NOTES-notthott-dumps.md` in the project
 repository.
 
 Anything you tell the game in a note (`/notthott note`) goes into the dump, so
 do not put anything there you would not hand to a website.
 
-## Why the folder name is still `HermesAddon`
+## SavedVariables: `NotthottDB`
 
-The addon's display name is Notthott.bot Addon. The folder, the SavedVariables
-root `HermesAddonDB` and the file `HermesAddon.lua` keep their fork-time names
-on purpose: the importer and every capture already on disk key on them.
-Renaming them would invalidate existing dumps for zero user benefit. The public
-contract is the **file**, not the key.
+The folder, the TOC stem, the SavedVariables root and the dump file are all
+`Notthott` from 0.26.0; before that they carried the fork's name, `HermesAddon`.
+The old names are gone from every surface a person reads.
+
+An **old dump still works**. Both readers — the importer behind
+`wow_character_sync.py --dump` and the `/upload` page — read the first top-level
+table in the file whatever the assignment is called, so a `HermesAddon.lua` a
+visitor already has imports and uploads unchanged. `testing/fixtures/dumps/`
+keeps a pre-rename capture beside the current one, and the gates import and
+upload both.
+
+One thing is **not** migrated: the game's saved table. Upgrading from 0.25.0
+starts with an empty `NotthottDB`, so `/notthott status` reports no dump until
+the first `/reload` writes one, and the addon's own switches go back to their
+defaults. The captures already on disk are untouched and stay importable; the
+addon never reads them back.
 
 ## Build a release
 
@@ -142,8 +154,8 @@ The archive layout matters — the client rejects a zip whose files sit loose at
 the root:
 
 ```
-Notthott.bot-Addon-0.24.0.zip
-├── HermesAddon/          (the TOC and every file it lists, nothing else)
+Notthott.bot-Addon-0.26.0.zip
+├── Notthott/          (the TOC and every file it lists, nothing else)
 ├── NOTICE
 ├── LICENSE
 ├── README.md

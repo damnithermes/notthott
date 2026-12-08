@@ -20,8 +20,8 @@ sys.path.insert(0, str(LAB))
 
 from wowlab import codec, dumpio  # noqa: E402
 
-EXPORT_LUA = (LAB.parent.parent / "wow-character" / "router" / "hermes-addon"
-              / "HermesAddon" / "Export.lua")
+EXPORT_LUA = (LAB.parent.parent / "wow-character" / "router" / "notthott"
+              / "Notthott" / "Export.lua")
 
 DRIVER = '''
 local exportPath, srcPath, outPath = ...
@@ -35,7 +35,7 @@ snapshot.key = nil
 local okBuild, payload = pcall(Export.build, { [key] = snapshot })
 if not okBuild then error("build threw: " .. tostring(payload)) end
 local file = assert(io.open(outPath, "w"))
-file:write("HermesAddonDB = " .. Export.toLua(payload))
+file:write("NotthottDB = " .. Export.toLua(payload))
 file:close()
 '''
 
@@ -225,7 +225,7 @@ def remember_is_guarded(assert_):
     guard = '''
     dofile(...)
     local Export = assert(_G.HermesExport)
-    HermesAddonDB = {}
+    NotthottDB = {}
     local ok = pcall(Export.remember, "Key-1", nil)
     local ok2 = pcall(Export.remember, nil, {})
     local ok3 = pcall(Export.remember, "Key-2", { character = "not a table" })

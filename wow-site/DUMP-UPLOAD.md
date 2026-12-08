@@ -1,10 +1,10 @@
 # The dump upload (`/upload`)
 
-A visitor's `HermesAddon.lua` is the first input this site takes from a stranger.
+A visitor's `Notthott.lua` is the first input this site takes from a stranger.
 This file is the contract for that route: what is read, what is refused, what is
 never done.
 
-The format itself is the addon's (`wow-character/router/hermes-addon/DUMP-FORMAT.md`).
+The format itself is the addon's (`wow-character/router/notthott/DUMP-FORMAT.md`).
 This page is about the *reader*: limits, refusal codes, and the properties the
 gate holds it to.
 

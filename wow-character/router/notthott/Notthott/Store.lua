@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 Piekasz (GitHub: Piekario). Author attribution must be kept: see NOTICE.
 
--- SavedVariables (HermesAddonDB): character dumps and settings.
--- The game replaces HermesAddonDB after the addon files load, so every
+-- SavedVariables (NotthottDB): character dumps and settings.
+-- The game replaces NotthottDB after the addon files load, so every
 -- function reads the global at call time and never caches it.
 
 local _, ns = ...
 
-HermesAddonDB = HermesAddonDB or {}
+NotthottDB = NotthottDB or {}
 
 local Store = {}
 ns.Store = Store
@@ -46,7 +46,7 @@ end
 -- it. Returns the one saved "Name-Realm" key whose dump has the player's class and race, or nil when there is
 -- none or more than one.
 local function savedRealmKey(name)
-    local characters = HermesAddonDB.characters
+    local characters = NotthottDB.characters
     if type(characters) ~= "table" then return nil end
     local classToken, raceToken = playerTokens()
     if not classToken then return nil end
@@ -62,7 +62,7 @@ local function savedRealmKey(name)
     return found
 end
 
--- Character key in HermesAddonDB.characters: "Name-Realm"; when the client gives no realm name, the saved
+-- Character key in NotthottDB.characters: "Name-Realm"; when the client gives no realm name, the saved
 -- key of this character (savedRealmKey), then "Name-<realm number>" from the GUID, and only then just the name.
 function Store.characterKey()
     if sessionKey then return sessionKey end
@@ -80,7 +80,7 @@ end
 -- newer of the two dumps stays under that key and the bare entry is removed. Does nothing for another
 -- character with the same name (class or race differs). Returns the key that received the dump, or nil.
 function Store.adoptRealmlessDump()
-    local characters = HermesAddonDB.characters
+    local characters = NotthottDB.characters
     local name = UnitName("player")
     if type(characters) ~= "table" or type(name) ~= "string" then return nil end
     local key, bare = Store.characterKey(), characters[name]
@@ -95,45 +95,45 @@ function Store.adoptRealmlessDump()
     local keptAt = type(kept) == "table" and type(kept.dumpedAt) == "number" and kept.dumpedAt or 0
     if type(kept) ~= "table" or bareAt > keptAt then characters[key] = bare end
     characters[name] = nil
-    if HermesAddonDB.last == name then HermesAddonDB.last = key end
+    if NotthottDB.last == name then NotthottDB.last = key end
     return key
 end
 
 -- Dump of the character being played; creates an empty one if none exists yet.
 function Store.currentCharacter()
     local key = Store.characterKey()
-    HermesAddonDB.characters = HermesAddonDB.characters or {}
-    HermesAddonDB.characters[key] = HermesAddonDB.characters[key] or {}
-    return HermesAddonDB.characters[key]
+    NotthottDB.characters = NotthottDB.characters or {}
+    NotthottDB.characters[key] = NotthottDB.characters[key] or {}
+    return NotthottDB.characters[key]
 end
 
--- Prepares HermesAddonDB for a new dump; returns the character key -> dump map.
+-- Prepares NotthottDB for a new dump; returns the character key -> dump map.
 function Store.openCharacters()
-    HermesAddonDB.schema = ns.SCHEMA_VERSION
-    HermesAddonDB.characters = HermesAddonDB.characters or {}
-    return HermesAddonDB.characters
+    NotthottDB.schema = ns.SCHEMA_VERSION
+    NotthottDB.characters = NotthottDB.characters or {}
+    return NotthottDB.characters
 end
 
 function Store.saveCharacter(key, snapshot)
-    HermesAddonDB.characters[key] = snapshot
-    HermesAddonDB.last = key
+    NotthottDB.characters[key] = snapshot
+    NotthottDB.last = key
 end
 
 -- Saved dump of the character being played, or nil; creates nothing.
 function Store.savedCurrentCharacter()
-    return HermesAddonDB.characters and HermesAddonDB.characters[Store.characterKey()]
+    return NotthottDB.characters and NotthottDB.characters[Store.characterKey()]
 end
 
 -- Key and dump of the character from the last dump on this account.
 function Store.lastSaved()
-    local key = HermesAddonDB.last
-    return key, key and HermesAddonDB.characters and HermesAddonDB.characters[key]
+    local key = NotthottDB.last
+    return key, key and NotthottDB.characters and NotthottDB.characters[key]
 end
 
 -- Settings for the panel, played time and disabled sections (panelHidden, panelPoint, played, disabledSections).
 function Store.settings()
-    if type(HermesAddonDB.settings) ~= "table" then HermesAddonDB.settings = {} end
-    return HermesAddonDB.settings
+    if type(NotthottDB.settings) ~= "table" then NotthottDB.settings = {} end
+    return NotthottDB.settings
 end
 
 -- One random 128-bit id per installation, written on the first login this account runs the addon and never
@@ -146,11 +146,11 @@ local function isInstallId(value)
 end
 
 function Store.installId()
-    local saved = HermesAddonDB.NotthottInstall
+    local saved = NotthottDB.NotthottInstall
     if isInstallId(saved) then
         local lower = saved:lower()
         -- Canonical lowercase only; the value itself is never rewritten.
-        if lower ~= saved then HermesAddonDB.NotthottInstall = lower end
+        if lower ~= saved then NotthottDB.NotthottInstall = lower end
         return lower
     end
     -- Seeded once, from the wall clock and the client's uptime, so two installations that first run at
@@ -161,7 +161,7 @@ function Store.installId()
     local id = string.format("%04x%04x%04x%04x%04x%04x%04x%04x",
         math.random(0, 0xffff), math.random(0, 0xffff), math.random(0, 0xffff), math.random(0, 0xffff),
         math.random(0, 0xffff), math.random(0, 0xffff), math.random(0, 0xffff), math.random(0, 0xffff))
-    HermesAddonDB.NotthottInstall = id
+    NotthottDB.NotthottInstall = id
     return id
 end
 

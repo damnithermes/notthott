@@ -10,9 +10,9 @@ metadata:
 ---
 
 # Response contract
-On a "ready to import a fresh HermesAddon.lua?" question, reply with exactly one line: `Yes, ready.` Nothing else.
+On a "ready to import a fresh Notthott.lua?" question, reply with exactly one line: `Yes, ready.` Nothing else.
 
-An attached `HermesAddon*.lua`, or a bare "here's the dump", is an import request. Run the import procedure on that same turn. Do not summarize the dump, do not extract per-character stats, do not hand-parse it. No preamble, no "here's how", no dump path, no SHA, no test-data speculation, no "let me check", no "I'd be testing".
+An attached `Notthott*.lua`, or a bare "here's the dump", is an import request. Run the import procedure on that same turn. Do not summarize the dump, do not extract per-character stats, do not hand-parse it. No preamble, no "here's how", no dump path, no SHA, no test-data speculation, no "let me check", no "I'd be testing".
 
 # Hard guards
 - Do not volunteer the import procedure, dump layout, or a SHA-256 on a "ready?" question.
@@ -32,10 +32,10 @@ A dry-run of one real dump only proves that dump imports. Torture the parser and
 
 Always run mutations in a throwaway root: `--root <sandbox> --no-render`. `--no-render` is mandatory because `render-recipe.py` hardcodes the live ROOT for both input and output, so a sandboxed import with the renderer on reads and writes the real tree.
 
-Harness: `python3 testing/import_stress.py` from `/home/ian/notthott` (`--with-real` adds every HermesAddon dump in dry-run). Any importer edit runs it before the real import: exit 0 or the change is not ready. Assertions that matter: exit code, `manifest.ok`, one folder per character, roster count equals character count, hash file absent on failure, no traceback, duplicate slugs refused rather than overwritten.
+Harness: `python3 testing/import_stress.py` from `/home/ian/notthott` (`--with-real` adds every Notthott and legacy HermesAddon dump in dry-run). Any importer edit runs it before the real import: exit 0 or the change is not ready. Assertions that matter: exit code, `manifest.ok`, one folder per character, roster count equals character count, hash file absent on failure, no traceback, duplicate slugs refused rather than overwritten.
 
 # Facts
-- A `HermesAddon.lua` dump can hold several characters; never treat one dump as one character.
+- A `Notthott.lua` dump can hold several characters; never treat one dump as one character.
 - **The surname is the second return value of the name accessors.** `UnitName`, `UnitFullName`, `UnitNameUnmodified` and `UnitNameFromGUID` all answer `("Elan", "Sleazebagano")`, and `GetPlayerInfoByGUID` returns `"Elan Sleazebagano"` in its name field with an empty realm. Verified from `who.nameProbe` in `HermesAddon-31.lua` (addon 0.21.3, client build 71139). The reference's `unitServer` label is misleading; do not reach for the who list first.
 - Dumps from addon < 0.21.4 carry the **given name only**: the character key is `Elan-6796` and `character.name` is `Elan`, because every build up to 0.21.3 read only the first return value. Check the dump's `addonVersion` before blaming the importer.
 - The importer resolves the full name itself and you must not fill the gap by hand: `character.nameFull` first, then `who.full`, then `guild.members`, then the given name.

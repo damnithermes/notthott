@@ -7,7 +7,7 @@
 ## X-License: GPL-3.0-or-later, author attribution must be kept (see NOTICE)
 ## Version: 0.28.0
 ## OptionalDeps: QuestieDB, Questie, Guidelime, TomTom
-## SavedVariables: HermesAddonDB
+## SavedVariables: NotthottDB
 
 # Foundations: each file depends only on the files above it.
 Core.lua

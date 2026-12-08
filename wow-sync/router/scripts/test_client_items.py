@@ -322,6 +322,7 @@ class RealTable(unittest.TestCase):
         self.assertTrue(self.resolver.encrypted_notes)
 
 
+# A capture taken before the 0.26 rename; the filename is history, not a bug.
 DUMP = Path.home() / ".hermes/attachments/HermesAddon-41.lua"
 
 

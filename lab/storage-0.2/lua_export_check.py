@@ -20,17 +20,17 @@ sys.path.insert(0, str(LAB))
 from wowlab import codec, dumpio  # noqa: E402
 from run_lab import dump_order  # noqa: E402
 
-EXPORT_LUA = (LAB.parent.parent / "wow-character" / "router" / "hermes-addon"
-              / "HermesAddon" / "Export.lua")
+EXPORT_LUA = (LAB.parent.parent / "wow-character" / "router" / "notthott"
+              / "Notthott" / "Export.lua")
 
 DRIVER = '''
 local dumpPath, exportPath, outPath = ...
 dofile(exportPath)
 local Export = assert(_G.HermesExport, "Export.lua did not expose HermesExport")
 dofile(dumpPath)
-local payload = Export.build(HermesAddonDB.characters or {})
+local payload = Export.build(NotthottDB.characters or {})
 local file = assert(io.open(outPath, "w"))
-file:write("HermesAddonDB = " .. Export.toLua(payload))
+file:write("NotthottDB = " .. Export.toLua(payload))
 file:close()
 '''
 
