@@ -23,6 +23,7 @@ how an unfalsifiable cost sink starts. This table is the whole registry.
 | served sha | response header **and** `.served-commit` | `live_read` | `live:stale-site` |
 | absence literal text | a fact cell whose whole text is `None`/`N/A`/… | `live_read` | `live:absence-words` |
 | deploy event | the deploy tick | `loop_watchdog` | `dead-worker` when ticks stop, `dead-scheduler` when the ticker stops |
+| `item-repair-cost/1` rows + header | `wow-auction/router/scripts/item_repair_cost.py --json` over the pinned pricing table | `item_repair_cost_gate` (from `testing/capability_gate.py` CONSUMING_GATES) | `item-repair-cost:<assertion>` — copper drift from its named inputs or hand-check, dropped input/header field, fabricated bill on a refused item |
 
 ## What is deliberately not collected
 
