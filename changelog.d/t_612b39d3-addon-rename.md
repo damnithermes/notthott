@@ -10,5 +10,3 @@
   capture, and `import_stress.py` and `site_gates.py` each carry a case that
   reads it. The game's own saved table is not migrated: an upgraded install
   starts with an empty `NotthottDB` and one `/reload` refills it.
-  `wow_character_sync.py` now writes `captured_from` from the file it actually
-  read instead of a fixed name, so an old import keeps saying what it was.

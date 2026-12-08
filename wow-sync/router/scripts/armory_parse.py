@@ -13,7 +13,7 @@ Public API:
 
 Notes:
 - The armory carries identity, gear, professions, specs and stats. It does NOT
-  carry a completed-quest log; quest state only comes from a Notthott.lua dump.
+  carry a completed-quest log; quest state only comes from a HermesAddon.lua dump.
 - Two-word names must be requested by slug ("saint-durgen"), not by name with a
   space; the site 404s on the encoded space.
 """

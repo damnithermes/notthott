@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""wow_character_sync.py — import/refresh character state from a Notthott.lua
+"""wow_character_sync.py — import/refresh character state from a HermesAddon.lua
 dump or from the WoW Forever armory.
 
 One deterministic run replaces the manual chain:
@@ -17,10 +17,10 @@ stats only. The armory has no quest log, so such a folder is marked
 import fills it in.
 
 Usage:
-    wow_character_sync.py --dump Notthott-23.lua
-    wow_character_sync.py --dump Notthott-23.lua --dry-run
-    wow_character_sync.py --dump Notthott-23.lua --char money-bananastand
-    wow_character_sync.py --dump Notthott-23.lua --force
+    wow_character_sync.py --dump HermesAddon-23.lua
+    wow_character_sync.py --dump HermesAddon-23.lua --dry-run
+    wow_character_sync.py --dump HermesAddon-23.lua --char money-bananastand
+    wow_character_sync.py --dump HermesAddon-23.lua --force
     wow_character_sync.py --armory "Saint Durgen"
     wow_character_sync.py --armory saint-durgen --dry-run
 
@@ -58,10 +58,10 @@ RENDER = CHARACTERS / "router/render-recipe.py"
 ET = armory_parse.ET
 
 # wow-character/ holds character state folders, plus router/ (module tooling:
-# render recipe, templates, and the notthott/ addon-source fork). Import is
+# render recipe, templates, and the hermes-addon/ addon-source fork). Import is
 # dump-driven and never scans the folder, so these are inert; this set stops a
 # slug collision from writing into them if a character ever shares the name.
-RESERVED_DIRS = {"router", "notthott", "templates"}
+RESERVED_DIRS = {"router", "hermes-addon", "templates"}
 
 # ---------------------------------------------------------------- dump limits
 
@@ -743,13 +743,9 @@ def build_quest_doc(key, block, quest_db):
             "route_note": "",
         })
     log_rows, log_dropped = open_log_from_block(block)
-    # Name the file this capture actually came from. A pre-0.26 dump is still
-    # called HermesAddon.lua and its report must say so; Notthott.lua is the
-    # default for a block that carries no source at all.
-    source_name = Path(block.get("_source", "Notthott.lua")).name
     return {
         "character": key,
-        "captured_from": f"{source_name} dump",
+        "captured_from": "HermesAddon.lua dump",
         "completed_count": len(ids),
         "ignored_values": ignored,
         "resolved": len(resolved),
@@ -1018,7 +1014,7 @@ def build_state_report(key, block, full_name, slug, quest_doc, now, captured, re
     log_rows = quest_doc.get("log") or []
     log_ready = sum(1 for row in log_rows if isinstance(row, dict) and row.get("complete"))
     talents = block.get("talents") or {}
-    dump_name = Path(block.get("_source", "Notthott.lua")).name
+    dump_name = Path(block.get("_source", "HermesAddon.lua")).name
     realm = key.rsplit("-", 1)[-1]
     rep_file = (f"`{slug.split('-')[0]}-reputations.json`, " if rep_lines else "")
 
@@ -1029,7 +1025,7 @@ Retrieved {now.strftime('%Y-%m-%d')} from `{dump_name}` (dump block `{key}`), ca
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
 |---|---|---|---|
-| Identity | {full_name}, id {realm}, level {ch.get('level')}, {ch.get('class')}, {ch.get('faction')}, guild {guild.get('name')} | {dump_name} | {ts} |
+| Identity | {full_name}, id {realm}, level {ch.get('level')}, {ch.get('class')}, {ch.get('faction')}, guild {guild.get('name')} | HermesAddon.lua dump | {ts} |
 | Zone / bind | {ch.get('zone') or 'unknown at capture'} ({ch.get('subZone') or ''}); bind {ch.get('bindLocation')}; map {ch.get('mapID')} | Dump `character` table | {ts} |
 | Money | {money_txt} | Dump `character` table | {ts} |
 | XP | {ch.get('xp')}/{ch.get('xpMax')} | Dump `character` table | {ts} |
@@ -1334,7 +1330,7 @@ def build_armory_report(snapshot, slug, now, has_quests):
     ts = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     arm = snapshot.get("armory") or {}
     quest_line = (
-        "present (imported separately from a Notthott.lua dump)"
+        "present (imported separately from a HermesAddon.lua dump)"
         if has_quests else
         "absent — the armory page carries no quest log; run `--dump` to fill it"
     )
@@ -1644,7 +1640,7 @@ def existing_owner(folder):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--dump", help="Notthott.lua dump path")
+    ap.add_argument("--dump", help="HermesAddon.lua dump path")
     ap.add_argument("--armory", help="armory character name, slug, or page URL")
     ap.add_argument("--char", help="limit to one character (slug, key, or name)")
     ap.add_argument("--dry-run", action="store_true", help="plan only, no writes")

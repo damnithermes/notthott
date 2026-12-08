@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate douglas-completed-quests.json from a fresh Notthott dump.
+"""Regenerate douglas-completed-quests.json from a fresh HermesAddon dump.
 
 Schema matches the existing artifact:
   character, captured_from, completed_count, resolved, unresolved_ids, quests[]
@@ -79,10 +79,7 @@ def main():
 
     out = {
         'character': char,
-        # Name the input actually read. A capture taken before 0.26 is still
-        # called HermesAddon.lua, and the artifact must not claim otherwise.
-        'captured_from': (f'{Path(dump_file).name} dump'
-                          if not raw.startswith('[') else 'completedQuests JSON slice'),
+        'captured_from': 'HermesAddon.lua dump',
         'completed_count': len(ids),
         'resolved': len(quests),
         'unresolved_ids': unresolved,

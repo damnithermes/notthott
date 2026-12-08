@@ -20,7 +20,7 @@ leaves them at, from primary sources only:
 The rules are the polestar toolset's (tools/lib/game/xp.js, tests/xp.test.js
 and tests/quest-xp.test.js). This is a Python re-implementation for on-demand
 use from the gps workspace; it is validated against those tests and against
-observed XP in the Notthott dumps.
+observed XP in the HermesAddon dumps.
 
 Usage:
   xp_estimate.py --state <LEVEL>[/<XP-into-level>] [--for "GuideBlock title"]
