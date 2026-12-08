@@ -349,3 +349,8 @@ reason = "frozen baseline 2026-12-07: the toll's proof is --prove (executor self
 path = "price_supply_gate.py"
 missing = ["replay", "bindings", "header"]
 reason = "consumer gate, not a data-answering capability (t_53b51eee): it runs the reader by subprocess over the ah_contract canary and asserts every printed field, with its own --self-test planting a corrupted cheapest price and a dropped listings field; the reader owns --replay, BINDINGS and the --json header"
+
+[[file]]
+path = "corpus_intake.py"
+missing = ["replay", "bindings", "header"]
+reason = "frozen on arrival (t_89404c0f): miner of session history, not an answer-over-data capability; --self-test plants its own fixture, no --replay expectation, no BINDINGS, no provenance header yet"
