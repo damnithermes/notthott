@@ -5,6 +5,14 @@ beside this file: 62 questions, each with its source URL, the verbatim quote,
 the family it belongs to, the intent and slots it implies, and the path an
 answer would have to travel.
 
+Since 2026-12-07 the corpus also grows from the operator's own sessions:
+`testing/corpus_intake.py` mines question-shaped user lines weekly into
+`candidates.jsonl` beside this file, and a reviewed batch promotes the keepers
+into the fixture (first batch: I01–I09, 9 of 39 candidates, 2026-W50). Those
+rows carry the session id as provenance instead of a URL. The analysis below
+still describes the original 62; the family counts there are a point-in-time
+sample, not a live census.
+
 ## Why this exists
 
 Notthott answers questions. The only way to know whether it does that well is
