@@ -23,6 +23,17 @@ preference.
 | 4 | **computed** — joins and arithmetic over tiers 1–3, reproducible from the recipe | DPS from delay and damage, armor and stat curves, difficulty bands, classifications, eligibility arithmetic, source summaries | anything whose input is missing; an estimate carries `dps_approx`-style evidence or it is not a computed value |
 | 5 | **unverified / void** — an explicit value | a field the site has decided not to draw, and every field a disagreement left unresolved | silence. A page prints the absence by name; it never omits the row and lets the reader assume zero |
 
+The Blizzard Forever API is an additional source, not a general authority tier
+in this ladder. For item economics, the Forever item API exposes the same
+item-level `purchase_price` and `sell_price` fields as client
+`ItemSparse.BuyPrice` and `SellPrice`; neither identifies which NPC stocks an
+item. Its static namespace reports build `1.60.1_70399`, older than the pinned
+local client build `1.60.1.71139`, so use API-derived static rows only as
+cross-checks until the build relationship is reconciled. Preserve each response's
+namespace/build and retrieval timestamp. Judge dynamic auction and profile
+responses by their scope and freshness contracts. An API miss, older namespace,
+or stale cache does not prove Forever lacks the underlying fact.
+
 The client's own census, measured with `forge gamedata list` on build `1.60.1.71139`
 (2026-12-04): **1,161 tables**, of which **2** match `loot` (`ItemDisenchantLoot`,
 `ItemSalvageLoot`), **0** are classic NPC vendor stock (`PerksVendor*` and
