@@ -114,8 +114,11 @@ def _provenance(root: Path, sha: str, repo: str, runner) -> str | None:
             .get("check_runs") or [])
     if not runs:
         return f"#{number} merged at {head[:9]} with no check runs recorded"
+    # The API answers lowercase ("completed"/"success"); compare lowercase so
+    # a green run is green — a case-anchored check would refuse every re-pin.
     bad = [r for r in runs
-           if r.get("status") != "COMPLETED" or r.get("conclusion") != "SUCCESS"]
+           if str(r.get("status") or "").lower() != "completed"
+           or str(r.get("conclusion") or "").lower() != "success"]
     if bad:
         names = ", ".join(f"{r.get('name')}={r.get('conclusion') or r.get('status')}"
                           for r in bad[:3])
@@ -399,7 +402,7 @@ def _green_gh():
                        "head": {"sha": "h" * 40}}
         elif joined.endswith("/check-runs"):
             payload = {"check_runs": [
-                {"name": "pipeline", "status": "COMPLETED", "conclusion": "SUCCESS"}]}
+                {"name": "pipeline", "status": "completed", "conclusion": "success"}]}
         elif joined.endswith("/rulesets"):
             payload = []
         else:
@@ -416,8 +419,8 @@ def _failing_gh():
             return subprocess.CompletedProcess(
                 args=cmd, returncode=0,
                 stdout=json.dumps({"check_runs": [
-                    {"name": "pipeline", "status": "COMPLETED",
-                     "conclusion": "FAILURE"}]}), stderr="")
+                    {"name": "pipeline", "status": "completed",
+                     "conclusion": "failure"}]}), stderr="")
         return _green_gh()(cmd, **kwargs)
     return runner
 
