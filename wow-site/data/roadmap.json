@@ -1,10 +1,10 @@
 {
   "board": {
     "board": "notthott",
-    "fingerprint": "8f658b0e0c008a2089756e3961a025ca99ee6acbc4350d0492b7e0b2b581e617"
+    "fingerprint": "c66591e96db64056cc88c3b0925a6c0d69826d0b8ad64dbf6699f9fda21d321e"
   },
   "doc_sha256": "392be430528be1ac53c77ef56fb7e91fa4b5f6aa0421e834a174f852bc302bbc",
-  "generated_at": "2026-12-07T18:51:48-05:00",
+  "generated_at": "2026-12-07T19:18:29-05:00",
   "items": [
     {
       "capability": "what changed between two client builds, and when",
@@ -239,9 +239,9 @@
     },
     {
       "capability": "a stats dashboard over the read model — quality mix, item distribution, class and profession coverage, each number linked to the page that proves it",
-      "card": "t_a323f301",
-      "route": null,
-      "state": "shelved",
+      "card": null,
+      "route": "/stats",
+      "state": "shipped",
       "theme": "know-what-is-true"
     },
     {
@@ -253,5 +253,5 @@
     }
   ],
   "schema": "notthott-roadmap/1",
-  "source_sha": "ad965425084e95192d4a4b46c3603b6c0fedcdc1"
+  "source_sha": "177aee53d439f17bcfc323013cac7523bb2c3cbf"
 }

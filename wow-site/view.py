@@ -249,6 +249,11 @@ def _source_context(schema_id, document):
             "Read model",
             f"read model built {built}" if built
             else "read-model build stamp unrecorded")}
+    if schema_id == "stats-dashboard/1":
+        return {"default": _descriptor(
+            "Read model",
+            f"read model built {built}" if built
+            else "read-model build stamp unrecorded")}
     if schema_id in ("item-page", "item-tooltip"):
         client = document.get("client") or {}
         datasets = {}
@@ -6796,6 +6801,93 @@ def talents_page(document):
     return blocks
 
 
+STATS_FOOTER = (
+    "Every count is taken live from the read model's own tables, read-only, "
+    "at the snapshot stamp above; `testing/site_gates.py` (`stats-dashboard`) "
+    "recomputes each figure from the fixture database independently and "
+    "refuses a page that disagrees.",
+    "A number with no recorded value is drawn as its own row — quality, "
+    "item class and profession not recorded are counts of the absence, "
+    "never folded into a neighbour.",
+)
+
+
+def _stats_href(row):
+    """The proving page for one figure: the search page for its kind.
+
+    A named facet travels as the search term (`q=Armor`, kind items); a row
+    with no recorded facet links the kind's search page alone. The link
+    proves the figure the way this site can prove it — the same tables,
+    searched — and the page's prose says exactly that and no more.
+    """
+    href = f"/search?kind={row.get('kind') or 'items'}"
+    facet = row.get("facet")
+    if facet:
+        href += f"&q={quote(str(facet), safe='')}"
+    return href
+
+
+def _stats_section(title, rows):
+    return {"kind": "section", "title": title,
+            "columns": ["Figure", "Records"],
+            "rows": [[{"text": row.get("label") or "",
+                       "href": _stats_href(row)},
+                      {"text": str(int(row.get("count") or 0))}]
+                     for row in rows]}
+
+
+def stats_page(document):
+    """`/stats`: the read model's census, each figure linked to its proving page.
+
+    The document is counted by `server.stats_document` from the `r_*`
+    tables at the snapshot `built_at` names; this function maps it and
+    counts nothing. An empty model (every total zero, or a table absent)
+    draws the totals at zero and one explicit 0-records notice at the
+    stamp — never a placeholder, never an omission dressed as a page with
+    nothing on it. The read model carries no `required_skill` column, so
+    no per-skill figure is drawn, and the intro says so by name.
+    """
+    document = document or {}
+    built_at = str(document.get("built_at") or "").strip()
+    stamp = built_at or "unrecorded"
+    blocks: list[dict] = [{
+        "kind": "page",
+        "title": "Stats — Notthott",
+        "heading": "Stats",
+        "subhead": (f"Counts over the read model built {built_at}."
+                    if built_at else
+                    "Counts over the read model, whose snapshot stamp is "
+                    "unrecorded."),
+    }, {
+        "kind": "prose",
+        "text": ("Every figure below is counted from the same read-model "
+                 "tables the search and detail pages read, at this "
+                 "snapshot, and links to the search page for its kind — "
+                 "with the facet's name as the search term where the row "
+                 "names one. The read model records no required_skill for "
+                 "items or sets, so this page draws no per-skill count."),
+    }]
+    totals = document.get("totals") or []
+    blocks.append(_stats_section("Records", totals))
+    if document.get("empty"):
+        notice = (f"0 records: this read model holds no items, quests, "
+                  f"NPCs, spells or sets at snapshot {stamp}.")
+        absent = document.get("absent") or []
+        if absent:
+            notice += f" Tables absent from the model: {', '.join(absent)}."
+        blocks.append({"kind": "notice", "text": notice})
+    else:
+        for title, key in (("Item quality", "quality"),
+                           ("Item classes", "item_classes"),
+                           ("Coverage", "coverage"),
+                           ("Sets by profession", "sets_by_profession")):
+            rows = document.get(key) or []
+            if rows:
+                blocks.append(_stats_section(title, rows))
+    blocks.append(_footer_block(STATS_FOOTER))
+    return blocks
+
+
 def _pulse_run_label(stamp):
     """A column head short enough to fit: `12-06 03:00` from an ISO stamp."""
     text = str(stamp or "")
@@ -6982,6 +7074,7 @@ SCHEMAS = {
     "about-page": about_page,
     "timeline-page": timeline_page,
     "roadmap-page": roadmap_page,
+    "stats-dashboard/1": stats_page,
     "talents-page": talents_page,
     "not-found": not_found,
     "unavailable": unavailable,
