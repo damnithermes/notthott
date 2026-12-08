@@ -1,0 +1,50 @@
+{
+  "source": "Hand-derived 2026-12-08 from testing/fixtures/ah-contract/snapshot-canary.json (listings/meta/players) read by hand, plus testing/fixtures/auction-settings/settings-canary.json (region us, Horde, ruleset 2, house 113, player canary-player). Freshness: every meta stamp is 20261203T000000Z and the pinned now is 2026-12-03T00:10:00Z, so every source age is 600s, the bound is the default 180min=10800s, and the oldest-source tie breaks to houses (first in SOURCE_ORDER). Listings by hand: houses rows are 1000x2 + 1002x1 + 1003x5 = 8 listings / 8 units / 3 items, min 300, max 500000; commodities rows are 1000x2 + 1001x4 = 6 listings / 38 units (18+20) / 2 items, min 100, max 600; market totals 14 listings / 46 units / 4 items, min 100, max 500000. Item 1000 offers (300,1),(400,1),(500,9),(600,9): 4 listings, 20 units, median (400+500)//2=450, market_unit = cheapest ceil(20*15/100)=3 units (300+400+500)//3=400. Item 1001 offers 100/110/120/130 x5 each: median (110+120)//2=115, market = 3 units at 100 = 100. Item 1002 is one 5000 listing, so every unit stat is 5000. Item 1003 offers 5000x1 + 500000x4: median of [5000,500000,500000,500000,500000] is 500000, market = cheapest ceil(5*15/100)=1 unit = 5000. Player payload: Alchemy tier0 knows Canary Potion id101 with skill 300/300, Tailoring knows Canary Flask id100 with skill 150/225, sorted Alchemy then Tailoring, 2 known recipes, known map {canary flask: 100, canary potion: 101} (casefolded names). Scope market_key is meta us:horde:2:113. Header: generated_at is the pinned now; content_checked_at is the newest (only) source stamp converted to ISO; header.build is this checkout's short HEAD and is asserted present/non-unknown by the replay, never pinned to an exact sha. Vendor fields are not pinned: items 1000-1003 are canary ids the client table does not hold.",
+  "now": "2026-12-03T00:10:00Z",
+  "item_ids": [1000, 1001, 1002, 1003],
+  "expected": {
+    "schema": "wow-auction-snapshot/1",
+    "market": {"listings": 14, "units": 46, "items": 4, "min_unit": 100, "max_unit": 500000},
+    "freshness": {
+      "age_seconds": 600,
+      "max_age_seconds": 10800,
+      "now": "2026-12-03T00:10:00Z",
+      "oldest_source": "houses",
+      "retrieved_at": "20261203T000000Z"
+    },
+    "scope": {"market_key": "us:horde:2:113"},
+    "sources": {
+      "houses": {
+        "listings": 8, "units": 8, "items": 3, "min_unit": 300, "max_unit": 500000,
+        "retrieved_at": "20261203T000000Z", "age_seconds": 600, "inherited": false
+      },
+      "commodities": {
+        "listings": 6, "units": 38, "items": 2, "min_unit": 100, "max_unit": 600,
+        "retrieved_at": "20261203T000000Z", "age_seconds": 600, "inherited": false
+      },
+      "professions": {
+        "character": "canary-player",
+        "known_recipes": 2,
+        "known_state": "recorded",
+        "retrieved_at": "20261203T000000Z",
+        "age_seconds": 600,
+        "professions": [
+          {"name": "Alchemy", "skill": 300, "max_skill": 300, "known_recipes": 1},
+          {"name": "Tailoring", "skill": 150, "max_skill": 225, "known_recipes": 1}
+        ]
+      }
+    },
+    "known": {"canary flask": 100, "canary potion": 101},
+    "items": [
+      {"item_id": 1000, "listings": 4, "units": 20, "min_unit": 300, "median_unit": 450, "market_unit": 400, "max_unit": 600},
+      {"item_id": 1001, "listings": 4, "units": 20, "min_unit": 100, "median_unit": 115, "market_unit": 100, "max_unit": 130},
+      {"item_id": 1002, "listings": 1, "units": 1, "min_unit": 5000, "median_unit": 5000, "market_unit": 5000, "max_unit": 5000},
+      {"item_id": 1003, "listings": 5, "units": 5, "min_unit": 5000, "median_unit": 500000, "market_unit": 5000, "max_unit": 500000}
+    ],
+    "header": {
+      "source": "wow-auction/router/scripts/ah_contract.py",
+      "generated_at": "2026-12-03T00:10:00Z",
+      "content_checked_at": "2026-12-03T00:00:00Z"
+    }
+  }
+}

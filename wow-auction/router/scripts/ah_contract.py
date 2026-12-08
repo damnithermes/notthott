@@ -32,6 +32,10 @@ Usage:
   python3 ah_contract.py --now 2026-12-03T05:00:00Z   # replay freshness
   python3 ah_contract.py --fixture-db /tmp/canary.db  # materialise the canary
   python3 ah_contract.py --self-test
+  python3 ah_contract.py --replay testing/fixtures/auction-readers/ah-contract-expected.json
+  python3 ah_contract.py --check-bindings
+  python3 ah_contract.py --header
+  python3 ah_contract.py --deopt
 
 Output is deterministic JSON (sorted keys, integer copper); two reads of the
 same cache at the same --now are byte-identical. Exit codes: 0 ok, 2 usage,
@@ -44,6 +48,7 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -68,6 +73,149 @@ REQUIRED_META = ("retrieved_at", "market_key", "character",
                  "houses_url", "commodities_url")
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = ROOT / "testing/fixtures/ah-contract/snapshot-canary.json"
+SCRIPT_REL = "wow-auction/router/scripts/ah_contract.py"
+
+# The reads and writes of the answer, mirroring ah_history.py's shape. Every
+# `varies: True` read is proved by --check-bindings: a sentinel value on that
+# read must move the snapshot, at exactly the expected field. `scope`, `now`,
+# `max_age_minutes` and `item_filter` are request reads (settings/flags);
+# `cache_db` and `client_tables` are source reads. check_writes() fails when
+# the emitted snapshot's fields drift from this table.
+BINDINGS = {
+    "reads": {
+        "cache_db": {"kind": "source", "varies": True,
+                     "why": "the named cache's listing/meta/profession rows are the snapshot; another cache answers another market and depth"},
+        "scope": {"kind": "request", "varies": True,
+                  "why": "resolved settings pick market_key and character; another scope refuses by name or reads that player"},
+        "now": {"kind": "request", "varies": True,
+                "why": "--now is the instant every freshness age is measured at"},
+        "max_age_minutes": {"kind": "request", "varies": True,
+                            "why": "the freshness bound gates stale_snapshot and is recorded in freshness.max_age_seconds"},
+        "item_filter": {"kind": "request", "varies": True,
+                        "why": "--item/--items selects which depth blocks (and vendor lookups) the snapshot carries"},
+        "client_tables": {"kind": "source", "varies": True,
+                          "why": "the client table build behind vendor blocks and the client_table provenance block"},
+    },
+    "writes": {
+        "snapshot": ["cache", "freshness", "header", "market", "schema", "scope", "sources"],
+        "snapshot_with_items": ["cache", "client_table", "freshness", "header", "items",
+                                "market", "schema", "scope", "sources"],
+        "freshness": ["age_seconds", "max_age_seconds", "now", "oldest_source", "retrieved_at"],
+        "market": ["items", "listings", "max_unit", "min_unit", "units"],
+        "market_source_rows": ["age_seconds", "inherited", "items", "listings", "max_unit",
+                               "min_unit", "retrieved_at", "units", "url"],
+        "profession_source": ["age_seconds", "character", "inherited", "known_recipes",
+                              "known_state", "professions", "retrieved_at", "url"],
+        "item_rows": ["item_id", "listings", "units", "min_unit", "median_unit",
+                      "market_unit", "max_unit"],
+    },
+}
+
+_BUILD_CACHE = {}
+
+
+def _git_build():
+    """Short HEAD of this checkout, cached for the run; \"unknown\" off-tree."""
+    if "build" not in _BUILD_CACHE:
+        try:
+            got = subprocess.run(
+                ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+                capture_output=True, text=True, timeout=30).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            got = ""
+        _BUILD_CACHE["build"] = got or "unknown"
+    return _BUILD_CACHE["build"]
+
+
+def _rel(path):
+    """A repo-relative path for the header, never a literal home path."""
+    try:
+        return str(Path(path).resolve().relative_to(ROOT))
+    except (ValueError, OSError):
+        return Path(path).name
+
+
+def _iso_stamp(text):
+    """ISO instant for a cache STAMP; the stamp itself when it does not parse."""
+    try:
+        return parse_stamp(text, "meta stamp").strftime("%Y-%m-%dT%H:%M:%SZ")
+    except ah_settings.Refusal:
+        return str(text)
+
+
+def standalone_header():
+    """Provenance without a read, for --header in a bare checkout.
+
+    The snapshot-stamp header (make_header) needs the staged db_paths tree,
+    which a fresh CI checkout does not have; --header must still answer.
+    Here the stamps are the tool's own: build from git, checked at this
+    file's mtime, generated now. A normal run's header keeps the snapshot
+    stamps, which are the priced content's age, not the tool's.
+    """
+    stamp = datetime.fromtimestamp(Path(__file__).stat().st_mtime, timezone.utc)
+    return {
+        "source": SCRIPT_REL,
+        "build": _git_build(),
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "content_checked_at": stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "age_basis": "tool file mtime (standalone --header; no snapshot read)",
+    }
+
+
+def make_header(db, moment, sources, *, item_ids=None, include_items=False,
+                max_age_minutes=None):
+    """Provenance for the snapshot: where it came from and when it was read.
+
+    `generated_at` is the read's own instant (the --now freshness is measured
+    at), never a second clock read; `content_checked_at` is the newest source
+    stamp in the cache, converted from the writer's STAMP encoding.
+    """
+    stamps = [block.get("retrieved_at") for block in (sources or {}).values()]
+    checked = max(stamps) if stamps else None
+    return {
+        "source": SCRIPT_REL,
+        "build": _git_build(),
+        "generated_at": moment.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "content_checked_at": _iso_stamp(checked) if checked else "unrecorded",
+        "cache": _rel(db),
+        "bindings": {
+            "db": _rel(db),
+            "item_ids": sorted({int(i) for i in item_ids}) if item_ids else None,
+            "include_items": bool(include_items),
+            "max_age_minutes": max_age_minutes,
+            "now": moment.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        },
+    }
+
+
+def check_writes(data):
+    """Named problems when the snapshot's fields drift from BINDINGS."""
+    problems = []
+    top = tuple(data.keys())
+    if set(top) == set(BINDINGS["writes"]["snapshot"]):
+        pass
+    elif set(top) == set(BINDINGS["writes"]["snapshot_with_items"]):
+        pass
+    else:
+        problems.append(f"snapshot keys {sorted(top)} drifted from BINDINGS")
+        return problems
+    for block, fields in (("freshness", BINDINGS["writes"]["freshness"]),
+                          ("market", BINDINGS["writes"]["market"])):
+        if set((data.get(block) or {}).keys()) != set(fields):
+            problems.append(f"{block} fields drifted from BINDINGS: "
+                            f"{sorted((data.get(block) or {}).keys())}")
+    sources = data.get("sources") or {}
+    for kind in ("houses", "commodities"):
+        if set((sources.get(kind) or {}).keys()) != set(BINDINGS["writes"]["market_source_rows"]):
+            problems.append(f"sources.{kind} fields drifted from BINDINGS")
+    if set((sources.get("professions") or {}).keys()) != set(BINDINGS["writes"]["profession_source"]):
+        problems.append("sources.professions fields drifted from BINDINGS")
+    core = set(BINDINGS["writes"]["item_rows"])
+    for row in data.get("items") or []:
+        if not core <= set(row.keys()) or set(row.keys()) - core - {"vendor"}:
+            problems.append(f"item row fields drifted from BINDINGS: {sorted(row.keys())}")
+            break
+    return problems
 
 # The client's item table is reference data wow-sync exports by build. This
 # module reads it by running wow-sync's own resolver as its documented CLI
@@ -562,8 +710,11 @@ def read(cfg, db_path=None, now=None, max_age_minutes=None, with_offers=False,
     finally:
         con.close()
 
+    header = make_header(db, moment, sources, item_ids=item_ids,
+                         include_items=include_items, max_age_minutes=max_age)
     data = {
         "cache": {"path": str(db), "meta": {key: meta[key] for key in sorted(meta)}},
+        "header": header,
         "freshness": {
             "age_seconds": oldest_age,
             "max_age_seconds": int(max_age * 60),
@@ -598,6 +749,9 @@ def read(cfg, db_path=None, now=None, max_age_minutes=None, with_offers=False,
         client_table = vendor_table_state()
         if client_table is not None:
             data["client_table"] = client_table
+    problems = check_writes(data)
+    if problems:
+        raise RuntimeError("snapshot fields drifted from BINDINGS: " + "; ".join(problems))
     return Snapshot(data, offers=offers, known=known,
                     known_state="recorded" if recorded else "absent")
 
@@ -675,6 +829,194 @@ def build_fixture(doc, path):
     finally:
         con.close()
     return path
+
+
+# ---------------------------------------------------------------------- gates
+def _subset_problems(got, want, path=""):
+    """Problems where a hand-derived expectation is not a subset of the answer."""
+    problems = []
+    if isinstance(want, dict):
+        if not isinstance(got, dict):
+            return [f"{path or 'root'}: want object, got {type(got).__name__}"]
+        for key, sub in want.items():
+            where = f"{path}.{key}" if path else str(key)
+            if key not in got:
+                problems.append(f"{where}: missing (want {sub!r})")
+            else:
+                problems.extend(_subset_problems(got[key], sub, where))
+    elif isinstance(want, list):
+        if not isinstance(got, list) or len(got) != len(want):
+            return [f"{path}: want list of {len(want)}, got {got!r}"]
+        for index, sub in enumerate(want):
+            problems.extend(_subset_problems(got[index], sub, f"{path}[{index}]"))
+    elif got != want:
+        problems.append(f"{path}: got {got!r}, want {want!r}")
+    return problems
+
+
+def replay(expectation_path):
+    """Replay the committed canary cache against a hand-derived expectation.
+
+    The fixture holds rows a human computed from
+    `testing/fixtures/ah-contract/snapshot-canary.json` (see its `source`
+    text); it never holds this reader's own output. The cache is materialised
+    in a temp dir and read at the fixture's pinned `--now`, with the committed
+    client-table fixture build, exactly as `--self-test` does.
+    """
+    expectation_path = Path(expectation_path)
+    if not expectation_path.is_file():
+        print(f"replay: cannot open expectation {expectation_path}", file=sys.stderr)
+        return 2
+    try:
+        exp = json.loads(expectation_path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        print(f"replay: expectation is not JSON: {exc}", file=sys.stderr)
+        return 2
+    if not str(exp.get("source") or "").strip():
+        print("replay: expectation carries no source", file=sys.stderr)
+        return 2
+    want = exp.get("expected") or {}
+    moment = parse_now(exp.get("now") or "2026-12-03T00:10:00Z")
+    cfg = ah_settings.resolve(settings_path=ah_settings.CANARY_SETTINGS, env={})
+    global CLIENT_TABLES
+    original_tables = CLIENT_TABLES
+    CLIENT_TABLES = ROOT / "testing/fixtures/client-build/read"
+    reset_vendor_cache()
+    try:
+        with tempfile.TemporaryDirectory(prefix="ah-contract-replay-") as tmp:
+            db = build_fixture(load_fixture(), Path(tmp) / "replay.db")
+            snap = read(cfg, db_path=db, now=moment,
+                        item_ids=exp.get("item_ids") or [1000, 1001, 1002, 1003])
+    except ah_settings.Refusal as exc:
+        print(f"replay: read refused {exc.code}: {exc.detail}", file=sys.stderr)
+        return 1
+    finally:
+        CLIENT_TABLES = original_tables
+        reset_vendor_cache()
+    problems = []
+    got = dict(snap.data)
+    got["known"] = dict(snap.known)
+    for key, sub in want.items():
+        if key == "items":
+            by_id = {row["item_id"]: row for row in got.get("items") or []}
+            for row in sub:
+                problems.extend(_subset_problems(by_id.get(row["item_id"]), row,
+                                                 f"items[{row['item_id']}]"))
+        else:
+            problems.extend(_subset_problems(got.get(key), sub, key))
+    # build is provenance (this checkout's short HEAD), not a hand-derived
+    # value: it must be present and non-empty, and its exact sha is never pinned.
+    header = got.get("header") or {}
+    if not header.get("build") or header.get("build") == "unknown":
+        problems.append("header.build: missing or unknown in a git checkout")
+    if problems:
+        print("replay: hand-derived expectation not reproduced:", file=sys.stderr)
+        for problem in problems[:10]:
+            print(f"  {problem}", file=sys.stderr)
+        return 1
+    cases = sum(1 for _ in want) + len(want.get("items") or [])
+    print(f"replay: PASS {cases} hand-derived case(s) over {got['market']['listings']} listing(s)")
+    return 0
+
+
+def check_bindings():
+    """Prove each `varies: True` read actually moves the answer, at its field.
+
+    A sentinel is applied to one read at a time and the delta must land on
+    exactly the field that read owns. A read frozen to a constant — the
+    failure a green self-test cannot see — leaves the delta empty and this
+    probe red. Returns 1 naming every read that did not move.
+    """
+    doc = load_fixture()
+    moment = parse_now("2026-12-03T00:10:00Z")
+    cfg = ah_settings.resolve(settings_path=ah_settings.CANARY_SETTINGS, env={})
+    probes = []
+
+    def probe(name, fn):
+        try:
+            probes.append((name, bool(fn()), ""))
+        except Exception as exc:  # noqa: BLE001 - the failure is the finding
+            probes.append((name, False, f"{type(exc).__name__}: {exc}"))
+
+    with tempfile.TemporaryDirectory(prefix="ah-contract-bindings-") as tmp:
+        tmp = Path(tmp)
+        base_db = build_fixture(doc, tmp / "base.db")
+        sentinel_doc = json.loads(json.dumps(doc))
+        for row in sentinel_doc["listings"]:
+            if row[0] == 1002:
+                row[1] = 6000  # the single-listing book: 5000 -> 6000
+        sentinel_db = build_fixture(sentinel_doc, tmp / "sentinel.db")
+
+        def cache_db_moves():
+            a = read(cfg, db_path=base_db, now=moment, item_ids=[1002])["items"][0]
+            b = read(cfg, db_path=sentinel_db, now=moment, item_ids=[1002])["items"][0]
+            return (a["min_unit"], a["max_unit"], a["market_unit"]) == (5000, 5000, 5000) \
+                and (b["min_unit"], b["max_unit"], b["market_unit"]) == (6000, 6000, 6000)
+
+        def scope_moves():
+            wider = ah_settings.resolve(
+                settings_path=ah_settings.CANARY_SETTINGS,
+                cli={"market.house": 999}, env={})
+            try:
+                read(wider, db_path=base_db, now=moment)
+            except ah_settings.Refusal as exc:
+                return exc.code == "market_mismatch"
+            return False
+
+        def now_moves():
+            later = parse_now("2026-12-03T01:10:00Z")
+            return read(cfg, db_path=base_db, now=moment)["freshness"]["age_seconds"] == 600 \
+                and read(cfg, db_path=base_db, now=later)["freshness"]["age_seconds"] == 4200
+
+        def max_age_moves():
+            return read(cfg, db_path=base_db, now=moment)["freshness"]["max_age_seconds"] == 10800 \
+                and read(cfg, db_path=base_db, now=moment,
+                         max_age_minutes=181)["freshness"]["max_age_seconds"] == 10860
+
+        def item_filter_moves():
+            a = read(cfg, db_path=base_db, now=moment, item_ids=[1000])["items"]
+            b = read(cfg, db_path=base_db, now=moment, item_ids=[1001])["items"]
+            return [r["item_id"] for r in a] == [1000] and [r["item_id"] for r in b] == [1001]
+
+        def client_tables_moves():
+            global CLIENT_TABLES
+            original = CLIENT_TABLES
+            try:
+                CLIENT_TABLES = ROOT / "testing/fixtures/client-build/read"
+                reset_vendor_cache()
+                with_tables = vendor_block(2589)
+                empty = tmp / "no-client-tables"
+                empty.mkdir(exist_ok=True)
+                CLIENT_TABLES = empty
+                reset_vendor_cache()
+                without_tables = vendor_block(2589)
+            finally:
+                CLIENT_TABLES = original
+                reset_vendor_cache()
+            return (with_tables or {}).get("sell_copper") == 13 and without_tables is None
+
+        for name, fn in (("cache_db", cache_db_moves), ("scope", scope_moves),
+                         ("now", now_moves), ("max_age_minutes", max_age_moves),
+                         ("item_filter", item_filter_moves),
+                         ("client_tables", client_tables_moves)):
+            probe(name, fn)
+
+    failed = [(name, detail) for name, ok, detail in probes if not ok]
+    for name, ok, detail in probes:
+        print(f"{'ok  ' if ok else 'FAIL'} {name}" + (f" ({detail})" if detail and not ok else ""))
+    if failed:
+        print(f"check-bindings: FAIL {len(failed)} varying read(s) did not move the answer: "
+              f"{[name for name, _ in failed]}")
+        return 1
+    print(f"check-bindings: PASS {len(probes)} varying read(s) reach the answer")
+    return 0
+
+
+def plan():
+    return {"schema": SCHEMA, "bindings": BINDINGS,
+            "steps": ["connect", "check_cache_schema", "_cache_meta", "_source_counts",
+                      "_player_professions", "staleness", "items/vendor", "header",
+                      "check_writes"]}
 
 
 # ------------------------------------------------------------------ self-test
@@ -844,6 +1186,20 @@ def self_test():
         check("same cache and --now is byte-identical", priced.as_json() == again.as_json())
         check("json output keeps integer copper",
               '"market_unit": 400' in again.as_json())
+        check("header names source, build and both stamps",
+              priced["header"]["source"] == SCRIPT_REL
+              and bool(priced["header"]["build"]) and priced["header"]["build"] != "unknown"
+              and priced["header"]["generated_at"] == "2026-12-03T00:10:00Z"
+              and priced["header"]["content_checked_at"] == "2026-12-03T00:00:00Z",
+              json.dumps(priced["header"]))
+        check("snapshot fields match the declared BINDINGS writes",
+              check_writes(priced.data) == [],
+              "; ".join(check_writes(priced.data)))
+        drifted = json.loads(json.dumps(priced.data))
+        del drifted["freshness"]["now"]
+        check("a planted field-drop is named by check_writes",
+              any("freshness" in p for p in check_writes(drifted)),
+              str(check_writes(drifted)))
 
         # negative controls -------------------------------------------------
         def stale(payload):
@@ -995,9 +1351,27 @@ def main(argv=None):
                         help="materialise the committed canary fixture at PATH and exit")
     parser.add_argument("--self-test", action="store_true",
                         help="run the reader self-test, negative controls and one-source gate")
+    parser.add_argument("--replay", metavar="PATH",
+                        help="compare the committed canary against a hand-derived expectation")
+    parser.add_argument("--check-bindings", action="store_true",
+                        help="prove every varying BINDINGS read reaches the answer")
+    parser.add_argument("--header", action="store_true",
+                        help="print only the provenance header as JSON")
+    parser.add_argument("--deopt", action="store_true",
+                        help="print the run plan and BINDINGS as JSON")
     args = parser.parse_args(argv)
+    if args.header:
+        print(json.dumps({"header": standalone_header()}, indent=2, sort_keys=True))
+        return 0
     if args.self_test:
         return self_test()
+    if args.replay:
+        return replay(Path(args.replay))
+    if args.check_bindings:
+        return check_bindings()
+    if args.deopt:
+        print(json.dumps(plan(), indent=2, sort_keys=True))
+        return 0
     if args.fixture_db:
         print(f"wrote fixture cache {build_fixture(load_fixture(), args.fixture_db)}")
         return 0
