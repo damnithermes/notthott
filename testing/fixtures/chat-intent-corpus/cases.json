@@ -1081,6 +1081,32 @@
       "why": "A spell is its own page; the cue plus the id reaches /spell/{id} without a search hop. `spell #1022` and `what does spell 1022 do` are the other two phrasings the table declares, and the templates anchor on `spell` as a noun."
     },
     {
+      "id": "repair-cost-for-item",
+      "q": "repair cost for item 868",
+      "group": "repair_cost",
+      "expect": {
+        "status": "matched",
+        "intent": "repair_cost",
+        "slots": {
+          "id": 868
+        }
+      },
+      "why": "The repair cue names the bill, so it outranks the bare item template that would read the same id; both land on /item/{id}, and the intent exists so the menu names the capability asked for."
+    },
+    {
+      "id": "repair-cost-question",
+      "q": "what does it cost to repair item 19019",
+      "group": "repair_cost",
+      "expect": {
+        "status": "matched",
+        "intent": "repair_cost",
+        "slots": {
+          "id": 19019
+        }
+      },
+      "why": "The question spelled out: the cost-to-repair phrasing reaches the same item page, whose repair line computes the bill or names the missing input."
+    },
+    {
       "id": "spell-cue-beats-a-bare-number",
       "q": "what does spell 868 do",
       "group": "spell",

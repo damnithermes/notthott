@@ -103,6 +103,9 @@ FIELD_OF = {
     "item_ref_texts": ("item.effects",),
     "sell_price_copper": ("item.sell_price",),
     "sell_price": ("item.sell_price",),
+    # The item page's repair line: the read model's durability join state is
+    # the one new document key, and the bill it feeds is `item.repair_cost`.
+    "durability": ("item.repair_cost",),
     "buy_price_copper": ("item.buy_price",),
     "source_summary": ("item.source_summary",),
     "wowhead": ("item.wowhead",),

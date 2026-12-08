@@ -26,6 +26,7 @@ import clientdata
 import receipts
 import release
 import renders
+import repair
 import search
 
 import absence
@@ -2041,6 +2042,53 @@ def _zero_source_fields(item, document):
     return " ".join((acquisition, requirement, requirement_reagents, drop))
 
 
+def _repair_multiplier_text(multiplier):
+    """A quality multiplier as the page reads it: `3`, `2.5`, never a fraction."""
+    try:
+        value = float(multiplier)
+    except (TypeError, ValueError):
+        return str(multiplier)
+    return str(int(value)) if value == int(value) else f"{value:g}"
+
+
+def _repair_block(document, item, client):
+    """The item page's repair line, or None when no producer joined durability.
+
+    The server's item document always carries `durability` (the read model's
+    join state); a document built without one — a test fixture, a caller
+    that never read the model — draws no line rather than a refusal about a
+    snapshot nobody queried. When the key is present the line is always
+    drawn: the computed bill at full durability with its sources and build
+    stamps, or the named refusal for the input that is missing. Never a
+    zero bill, never an omission.
+    """
+    if "durability" not in document:
+        return None
+    answer = repair.answer(
+        item.get("id"),
+        durability=document.get("durability"),
+        client_status=(client or {}).get("status"),
+        client_row=(client or {}).get("item"),
+        kb_item=item,
+        built_at=document.get("built_at") or "",
+        client_build=(client or {}).get("build") or "")
+    if not answer.get("priced"):
+        return {"kind": "notice", "text": answer["text"]}
+    built_at = document.get("built_at") or "unrecorded"
+    tables_build = answer.get("tables_build") or "unrecorded"
+    text = (
+        f"Repair cost at full durability: {money(answer['bill_copper'])} "
+        f"({answer['bill_copper']:,} copper; durability "
+        f"{answer['max_durability']}/{answer['max_durability']}) — "
+        f"floor({answer['cost']} x {answer['max_durability']} x "
+        f"{_repair_multiplier_text(answer['quality_multiplier'])}) from "
+        f"the game client build {tables_build}'s durability tables "
+        f"({answer['cost_field']} at item level "
+        f"{answer['item_level']}, quality {answer['quality']}) and the "
+        f"read model's max durability (read model built_at {built_at}).")
+    return {"kind": "notice", "text": text}
+
+
 def item_page(document):
     item = document["item"]
     client = document.get("client")
@@ -2114,6 +2162,9 @@ def item_page(document):
         for block in _client_blocks(item, client):
             block["tier"] = "client"
             blocks.append(block)
+    repair_block = _repair_block(document, item, client)
+    if repair_block is not None:
+        blocks.append(repair_block)
     # The summary is already suppressed at the top of the page, so the KB
     # prose here is the kept kind: another source, or a quest with no
     # structured row.
@@ -4393,7 +4444,7 @@ def gaps_page(document):
     if rows is None:
         blocks.append({"kind": "notice", "text": GAPS_MISSING})
     elif not rows:
-        blocks.append({"kind": "notice", "text": GAPS_EMPTY})
+        blocks.extend(_prose_blocks(content["not_yet_title"], [GAPS_EMPTY]))
     else:
         blocks.append({
             "kind": "section",

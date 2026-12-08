@@ -42,9 +42,9 @@ sources = [
 
 [[sections]]
 id = "durability"
-title = "Per-item repair cost cannot be computed yet"
+title = "Per-item repair cost is computed, or refused by name"
 paragraphs = [
-  "The client's durability cost tables export cleanly, but this build carries no per-item maximum durability, so a repair price cannot be computed from what is on this host. The capability matrix records it as not-yet with its card, and no page prints an estimated repair bill in the meantime.",
+  "The bill is the client's own arithmetic: its durability cost row for the item's level and subclass, times the item's maximum durability, times its durability quality multiplier. The maximum durability is the one input the client build does not carry, so it comes from the server extract joined onto the read model. Where any input is missing — no extract row for the item, no client row to name its class and subclass, a read model built before the durability column — the item page prints the refusal beside the sell price instead of a number, and never a zero bill.",
 ]
 sources = [
   "wow-site/CAPABILITIES.md",
