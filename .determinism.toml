@@ -13,354 +13,425 @@
 [[file]]
 path = "absence_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "map_gate.py"
 missing = []
+kind = "true-capability"
 reason = "complete on arrival (t_0396ed2d): --replay over the fixture's hand-derived expected.json, --check-bindings moves a sentinel spawn, --header names the fixture, build and check date"
 
 [[file]]
 path = "addon_release.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "agy_packet.py"
 missing = []
+kind = "true-capability"
 reason = "complete — frozen so a rename cannot pass silently"
 
 [[file]]
 path = "agy_verdict.py"
 missing = []
+kind = "true-capability"
 reason = "complete — frozen so a rename cannot pass silently"
 
 [[file]]
 path = "ask_eval.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "auction_stress.py"
 missing = ["replay", "bindings", "header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+kind = "consumer-gate"
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet; kind consumer-gate (primary) — subprocess --json consumption of auction_report.py and ah_contract.py; secondary surface: in-process fixture-DB building from the same reader modules, and those readers are incomplete (no --replay/--check-bindings/--header)"
 
 [[file]]
 path = "autonomy_check.py"
 missing = ["replay", "bindings", "header"]
+kind = "live-reader"
 reason = "receipts checked against cron records via cron_run.run_id; replay/bindings pending"
 
 [[file]]
 path = "autonomy_permit.py"
 missing = ["replay", "bindings"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet"
+kind = "transport-or-driver"
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet; kind transport-or-driver (primary) — the --run cycle detects, fixes, branches and waits on merges; secondary surface: --detect/--fix/--rate modes answer over the committed repo"
 
 [[file]]
 path = "autonomy_runner.py"
 missing = ["replay", "bindings", "header"]
+kind = "transport-or-driver"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "avatar_geoset.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "capability_gate.py"
 missing = ["replay", "bindings", "header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+kind = "true-capability"
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet; kind true-capability (primary); secondary surface: subprocess orchestration — probe_cli runs the --self-test of every shipped CLI row"
 
 [[file]]
 path = "card_contract.py"
 missing = ["replay", "bindings", "header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+kind = "live-reader"
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet; kind live-reader (primary) — --board/--card read the live board sqlite (the documented audit mode); secondary surface: the default file-body mode audits card-body files over committed inputs"
 
 [[file]]
 path = "census.py"
 missing = ["replay", "bindings", "header"]
+kind = "live-reader"
 reason = "live reader (server → findings); no --record mode yet, so no replay expectation is possible; BINDINGS/header pending"
 
 [[file]]
 path = "changelog.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "claims.py"
 missing = []
+kind = "true-capability"
 reason = "complete — header completed 2026-12-08 (t_749fe77e): source, build, generated_at and content_checked_at in the --header/--json document"
 
 [[file]]
 path = "coverage_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "data_census.py"
 missing = ["replay", "bindings", "header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+kind = "live-reader"
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet; kind live-reader (primary) — reports freshness over host-built DBs at now; secondary surface: --check-doc compares committed docs/data.md against those live counts"
 
 [[file]]
 path = "design_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "design_reference.py"
 missing = []
+kind = "true-capability"
 reason = "complete — frozen so a rename cannot pass silently"
 
 [[file]]
 path = "determinism.py"
 missing = []
+kind = "true-capability"
 reason = "this gate; complete — frozen so a rename cannot pass silently"
 
 [[file]]
 path = "docs_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "import_stress.py"
 missing = ["replay", "bindings", "header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+kind = "transport-or-driver"
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet; kind transport-or-driver (primary) — drives the importer over generated dumps; secondary surface: consumer-gate of the importer (asserts its manifest/exit codes; the importer carries --replay/--check-bindings/--header outside this audit)"
 
 [[file]]
 path = "issue_links.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "land.py"
 missing = ["replay", "bindings", "header"]
+kind = "transport-or-driver"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "layout_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "learning_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "link_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "live_read.py"
 missing = []
-reason = "live reader (server → findings); no --record mode yet, so no replay expectation is possible; BINDINGS/header pending"
+kind = "live-reader"
+reason = "live reader (server → findings); no --record mode yet, so no replay expectation is possible; BINDINGS/header pending; kind live-reader — non-default call: this reason and the module docstring declare a live server reader"
 
 [[file]]
 path = "loop_export.py"
 missing = []
+kind = "true-capability"
 reason = "complete — header completed 2026-12-08 (t_749fe77e): source, build, generated_at and content_checked_at in --header (artefact schema unchanged)"
 
 [[file]]
 path = "loop_watchdog.py"
 missing = []
+kind = "true-capability"
 reason = "complete — header completed 2026-12-08 (t_749fe77e): source, build, generated_at and content_checked_at in --header/--check-bindings and the assess document"
 
 [[file]]
 path = "mapping_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "merge_pr.py"
 missing = ["replay", "bindings", "header"]
-reason = "reads API state, no recorded fixture; self-test green; replay/bindings/header pending"
+kind = "live-reader"
+reason = "reads API state, no recorded fixture; self-test green; replay/bindings/header pending; kind live-reader (primary verdict over live gh API state); secondary surface: merge-performing transport-or-driver consuming the complete pr_preflight.py"
 
 [[file]]
 path = "money_contract.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "no_model_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "numbers_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "page_gallery.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "portability.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "pr_preflight.py"
 missing = []
+kind = "true-capability"
 reason = "complete — frozen so a rename cannot pass silently"
 
 [[file]]
 path = "pr_triage.py"
 missing = []
+kind = "true-capability"
 reason = "complete — frozen so a rename cannot pass silently"
 
 [[file]]
 path = "precedence_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "process_watchdog.py"
 missing = []
+kind = "true-capability"
 reason = "complete — frozen so a rename cannot pass silently"
 
 [[file]]
 path = "project_digest.py"
 missing = []
+kind = "true-capability"
 reason = "complete — frozen so a rename cannot pass silently"
 
 [[file]]
 path = "promote.py"
 missing = ["replay", "bindings", "header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+kind = "transport-or-driver"
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet; kind transport-or-driver (primary) — sole writer of the served pin in the live deploy checkout; secondary surface: --show/--check answer over live deploy and git state"
 
 [[file]]
 path = "provenance_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "question_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "refusal_census.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "roadmap_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "roadmap_snapshot.py"
 missing = ["replay", "bindings", "header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+kind = "live-reader"
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet; kind live-reader (primary) — board rows are a required build input with a live default path; secondary surface: committed doc/matrix are co-primary inputs"
 
 [[file]]
 path = "search_eval.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "serve.py"
 missing = ["selftest", "replay", "bindings", "header"]
+kind = "transport-or-driver"
 reason = "serve tool exercised by serve_gate; no --self-test/--replay/--check-bindings/--header of its own yet"
 
 [[file]]
 path = "serve_gate.py"
 missing = ["replay", "bindings", "header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+kind = "true-capability"
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet; kind true-capability (primary); secondary surface: ephemeral loopback server mechanism (in-process make_server/serve_forever over committed fixture DBs); timing assertions are not recordable"
 
 [[file]]
 path = "site_gates.py"
 missing = ["replay", "bindings", "header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
+kind = "true-capability"
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet; kind true-capability (primary); secondary surface: producer subprocesses (client_icons --stats, importer producer checks) and an opt-in --live probe over committed fixtures"
 
 [[file]]
 path = "style_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "torture_loop.py"
 missing = ["selftest", "replay", "bindings", "header"]
+kind = "transport-or-driver"
 reason = "driven by torture_probe; no --self-test/--replay/--check-bindings/--header of its own yet"
 
 [[file]]
 path = "torture_probe.py"
 missing = ["replay", "bindings", "header"]
+kind = "live-reader"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "triage.py"
 missing = []
+kind = "true-capability"
 reason = "complete — frozen so a rename cannot pass silently"
 
 [[file]]
 path = "trust_root.py"
 missing = []
+kind = "true-capability"
 reason = "complete — frozen so a rename cannot pass silently"
 
 [[file]]
 path = "repin_trust_root.py"
 missing = []
+kind = "true-capability"
 reason = "complete on arrival via t_e4abd4b6/#293, frozen so a rename cannot pass silently"
 
 [[file]]
 path = "vendor_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "true-capability"
 reason = "frozen baseline 2026-12-06 (t_f22c3981): no --replay expectation yet, no BINDINGS declared yet, no provenance header in its output yet"
 
 [[file]]
 path = "worker_env_gate.py"
 missing = ["bindings", "header"]
-reason = "frozen baseline 2026-12-06 (t_f22c3981): no BINDINGS declared yet, no provenance header in its output yet"
+kind = "live-reader"
+reason = "frozen baseline 2026-12-06 (t_f22c3981): no BINDINGS declared yet, no provenance header in its output yet; kind live-reader; already has a --replay surface over recorded rows for a recorded card (missing only bindings/header) — snapshot-format confirmation, then retire bindings/header in a follow-up card"
 
 [[file]]
 path = "worktree_sweep.py"
 missing = []
+kind = "true-capability"
 reason = "complete — header completed 2026-12-08 (t_749fe77e): source, build, generated_at and content_checked_at in --header and the sweep document"
 
 [[file]]
 path = "price_history_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "consumer-gate"
 reason = "consumer gate, not a data-answering capability (t_cfcd2b05): it runs the reader by subprocess and asserts the consumed fields, with its own --self-test planting a corrupted price; the reader owns --replay, BINDINGS and the --json header"
 
 [[file]]
 path = "trainer_services_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "consumer-gate"
 reason = "consumer gate, not a data-answering capability (t_d66004db): it runs the reader by subprocess and asserts the consumed fields, with its own --self-test planting a corrupted price and a near-miss NPC; the reader owns --replay, BINDINGS and the --json header"
 
 [[file]]
 path = "repair_cost_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "consumer-gate"
 reason = "consumer gate, not a data-answering capability (t_be147934): it runs the reader by subprocess and asserts every printed field, with its own --self-test planting a corrupted bill and a dropped field; the reader owns --replay, BINDINGS and the --json header"
 
 [[file]]
 path = "item_repair_cost_gate.py"
 missing = ["replay", "bindings"]
+kind = "consumer-gate"
 reason = "consumer gate, not a data-answering capability (t_f660d3ff): it runs the reader by subprocess and asserts every printed field, with its own --self-test planting a corrupted cost, a dropped field and an invented bill on a refused item; the reader owns --replay, BINDINGS and its own header"
 
 [[file]]
 path = "quest_log_coverage_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "consumer-gate"
 reason = "consumer gate, not a data-answering capability (t_c9af0937): it runs the reader by subprocess and asserts every printed field, with its own --self-test planting a dropped unresolved row, a dropped field, a wrong build and an invented age; the reader owns --replay, BINDINGS and the --json header"
 
 [[file]]
 path = "reputation_standing_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "consumer-gate"
 reason = "consumer gate, not a data-answering capability (t_d0a6b61d): it runs the reader by subprocess and asserts every printed field and every derived value against its basis, with its own --self-test planting a dropped field, a fabricated standing, a wrong derivation, a tier escape and an invented age; the reader owns --replay, BINDINGS and the --json header"
 
 [[file]]
 path = "highway.py"
 missing = ["replay", "bindings"]
+kind = "transport-or-driver"
 reason = "frozen baseline 2026-12-07: the toll's proof is --prove (executor self-test, cache/source-change, seal, 52/56 lane self-tests); no --replay expectation or BINDINGS yet; the module docstring is its header"
 
 [[file]]
 path = "price_supply_gate.py"
 missing = ["replay", "bindings", "header"]
+kind = "consumer-gate"
 reason = "consumer gate, not a data-answering capability (t_53b51eee): it runs the reader by subprocess over the ah_contract canary and asserts every printed field, with its own --self-test planting a corrupted cheapest price and a dropped listings field; the reader owns --replay, BINDINGS and the --json header"
 
 [[file]]
 path = "corpus_intake.py"
 missing = ["replay", "bindings", "header"]
+kind = "live-reader"
 reason = "frozen on arrival (t_89404c0f): miner of session history, not an answer-over-data capability; --self-test plants its own fixture, no --replay expectation, no BINDINGS, no provenance header yet"
