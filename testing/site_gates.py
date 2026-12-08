@@ -401,6 +401,14 @@ What this refuses:
                      the number their tool plants today when they quote one at
                      all, so the prose cannot age in silence when a canary is
                      added
+  wow-site-capability-census the frozen wow-site capability registry
+                     (`WOW_SITE_CAPABILITIES` in `testing/process_watchdog.py`)
+                     is exactly the set of `wow-site/*.py` files declaring a
+                     top-level `BINDINGS` (AST-scanned, by Cubert verdict C,
+                     t_60f733ed): an unregistered-BINDINGS file and a
+                     registered-but-gone/BINDINGS-less path each fail by name,
+                     so a wow-site capability gains or sheds classification
+                     only through the registry on a wow-site PR
 
 The leveling cases run the real `wow-leveling` CLIs against the committed
 `gps-canary` and `quest-pack-canary` slices, with `NOTTHOTT_HOME` and
@@ -10176,6 +10184,8 @@ CANARY_LABELS = (
     "suggest-rank canary",
     "suggest-ghost canary",
     "pulse-stale canary",
+    "wow-site-capability-unregistered canary",
+    "wow-site-capability-registered-missing canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -10269,6 +10279,47 @@ def case_doc_canary_count(ctx):
     if violations:
         _fail("doc-canary-count", "every quoted self-test count matches its tool",
               "; ".join(violations))
+
+
+
+def _wow_site_census(module_dir):
+    """`(drifts, registry)` from process_watchdog, imported not re-stated.
+
+    The census definition lives with the registry it checks
+    (`testing/process_watchdog.py`); re-implementing the AST scan here would
+    let the two drift apart — the same reason pr_preflight calls
+    `process_watchdog.assess` instead of restating it.
+    """
+    testing_dir = str(ROOT / "testing")
+    added = testing_dir not in sys.path
+    if added:
+        sys.path.insert(0, testing_dir)
+    try:
+        import process_watchdog  # noqa: E402
+    finally:
+        if added:
+            sys.path.remove(testing_dir)
+    return (process_watchdog.wow_site_census_drifts(site_dir=Path(module_dir)),
+            process_watchdog.WOW_SITE_CAPABILITIES)
+
+
+def case_wow_site_capability_census(ctx):
+    """The wow-site BINDINGS set is the frozen registry, or the drift is named.
+
+    Cubert verdict C (t_60f733ed): `testing/process_watchdog.py` qualifies a
+    `wow-site/*.py` as a capability only through `WOW_SITE_CAPABILITIES`, so
+    this case — running in this gate on every wow-site PR, not in a
+    self-test alone — AST-scans the module for top-level `BINDINGS`
+    declarations and requires the set to equal the registry. A file that
+    gains `BINDINGS` without registering, and a registered path that is gone
+    or BINDINGS-less, each fail by name.
+    """
+    drifts, registry = _wow_site_census(ctx.module_dir)
+    if drifts:
+        _fail("wow-site-capability-census",
+              f"wow-site BINDINGS set == WOW_SITE_CAPABILITIES "
+              f"{sorted(registry)}",
+              "; ".join(drifts))
 
 
 
@@ -11603,6 +11654,7 @@ CASES = (
     ("chat-media", case_chat_media),
     ("shell-landmarks", case_shell_landmarks),
     ("doc-canary-count", case_doc_canary_count),
+    ("wow-site-capability-census", case_wow_site_capability_census),
 )
 
 
@@ -13236,6 +13288,46 @@ def self_test(module_dir, fixture, character_fixture=None):
         pulse_path.write_text(json.dumps(stale, indent=1), encoding="utf-8")
         code, output = _run_child(module_copy, fixture, "pulse-page")
         failures += expect_red("pulse-stale canary", code, output, "pulse-page")
+
+        # 23. Give an unregistered wow-site module a top-level BINDINGS: the
+        #     census must go red naming the unregistered-BINDINGS drift, or a
+        #     capability could declare itself into the proof regime (or dodge
+        #     the frozen registry) on a wow-site PR with no gate noticing.
+        module_copy = tmp / "module-unregistered-bindings"
+        shutil.copytree(module_dir, module_copy)
+        view_path = module_copy / "view.py"
+        # Appended, not prepended: a module-level assignment anywhere at top
+        # level is the declaration, and prepending would break view.py's
+        # `from __future__` and go red for the wrong reason.
+        view_path.write_text(view_path.read_text(encoding="utf-8")
+                             + "\nBINDINGS = {}\n", encoding="utf-8")
+        code, output = _run_child(module_copy, fixture,
+                                  "wow-site-capability-census")
+        failures += expect_red("wow-site-capability-unregistered canary",
+                               code, output, "wow-site-capability-census")
+        if "unregistered-BINDINGS wow-site/view.py" not in output:
+            print("FAIL wow-site-capability-unregistered canary: red without "
+                  "naming the unregistered-BINDINGS drift")
+            failures += 1
+
+        # 24. Strip BINDINGS from the registered script: the census must go
+        #     red naming the registered-but-gone/BINDINGS-less drift, or
+        #     removing the declaration could quietly unregister a capability
+        #     the frozen registry still demands proof for.
+        module_copy = tmp / "module-registered-no-bindings"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "drop_heatmap.py", "BINDINGS = {",
+               "NOT_BINDINGS = {")
+        code, output = _run_child(module_copy, fixture,
+                                  "wow-site-capability-census")
+        failures += expect_red(
+            "wow-site-capability-registered-missing canary", code, output,
+            "wow-site-capability-census")
+        if ("registered-but-gone/BINDINGS-less "
+                "wow-site/drop_heatmap.py") not in output:
+            print("FAIL wow-site-capability-registered-missing canary: red "
+                  "without naming the registered-but-gone/BINDINGS-less drift")
+            failures += 1
 
     # The declared list is the doc contract's count, so compare after every
     # plant has run. It sat before the plants above once, which silently made

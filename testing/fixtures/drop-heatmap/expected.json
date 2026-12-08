@@ -1,0 +1,64 @@
+{
+  "source": "Live wow_forever.db at wow-sync/databases/recipes/wow-forever-db/wow_forever.db (build 1.60.1.71139), rows read by hand with sqlite3 on 2026-12-07 independent of drop_heatmap.py output: meta build=1.60.1.71139, reference_index_generated_at=2026-12-01T17:00:21+00:00 and recipe_index_generated_at=2026-12-01T17:00:21+00:00; items 11815 = Hand of Justice; item_sources has exactly one drop row for 11815: (kind drop, source_id 9019, name Emperor Dagran Thaurissan, min_level 59, max_level 59, zone Blackrock Depths, extra elite, chance 19.8); npcs 9019 = Emperor Dagran Thaurissan with zone NULL, so the zone comes from item_sources.zone. The expected answer below is derived by hand from those rows (zone rate = max chance = 19.8, npc_template_count = COUNT DISTINCT source_id = 1, snapshot stamp = meta.reference_index_generated_at), not dumped from the tool. No pinned dump is held for the fixture, so spawn_count is null (not recorded), never zero.",
+  "item_id": 11815,
+  "input_rows": {
+    "meta": [
+      {"key": "build", "value": "1.60.1.71139"},
+      {"key": "reference_index_generated_at", "value": "2026-12-01T17:00:21+00:00"},
+      {"key": "recipe_index_generated_at", "value": "2026-12-01T17:00:21+00:00"}
+    ],
+    "items": [
+      {"id": 11815, "name": "Hand of Justice"}
+    ],
+    "npcs": [
+      {"id": 9019, "name": "Emperor Dagran Thaurissan", "zone": null}
+    ],
+    "item_sources": [
+      {
+        "item_id": 11815,
+        "kind": "drop",
+        "source_id": 9019,
+        "name": "Emperor Dagran Thaurissan",
+        "min_level": 59,
+        "max_level": 59,
+        "zone": "Blackrock Depths",
+        "extra": "elite",
+        "chance": 19.8
+      }
+    ]
+  },
+  "expected": {
+    "schema": "drop-heatmap/1",
+    "header": {
+      "source": "wow_forever.db",
+      "build": "1.60.1.71139",
+      "generated_at": "2026-12-01T17:00:21+00:00",
+      "generated_at_key": "reference_index_generated_at",
+      "content_checked_at": ""
+    },
+    "item": {"id": 11815, "name": "Hand of Justice"},
+    "zones": [
+      {
+        "zone": "Blackrock Depths",
+        "rate_percent": 19.8,
+        "rate_kind": "loot-table probability (`item_sources.chance`, best source in zone); not an observed kill rate — no kill denominator exists",
+        "npc_template_count": 1,
+        "spawn_count": null,
+        "source_ids": [9019],
+        "sources": [
+          {
+            "source_id": 9019,
+            "name": "Emperor Dagran Thaurissan",
+            "level_range": "59",
+            "zone": "Blackrock Depths",
+            "npc_zone": "",
+            "extra": "elite",
+            "chance_percent": 19.8
+          }
+        ]
+      }
+    ],
+    "unzoned": null,
+    "error": ""
+  }
+}

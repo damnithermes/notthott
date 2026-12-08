@@ -344,3 +344,8 @@ reason = "consumer gate, not a data-answering capability (t_d0a6b61d): it runs t
 path = "highway.py"
 missing = ["replay", "bindings"]
 reason = "frozen baseline 2026-12-07: the toll's proof is --prove (executor self-test, cache/source-change, seal, 52/56 lane self-tests); no --replay expectation or BINDINGS yet; the module docstring is its header"
+
+[[file]]
+path = "price_supply_gate.py"
+missing = ["replay", "bindings", "header"]
+reason = "consumer gate, not a data-answering capability (t_53b51eee): it runs the reader by subprocess over the ah_contract canary and asserts every printed field, with its own --self-test planting a corrupted cheapest price and a dropped listings field; the reader owns --replay, BINDINGS and the --json header"

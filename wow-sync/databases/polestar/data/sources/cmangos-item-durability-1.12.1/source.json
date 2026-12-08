@@ -1,0 +1,27 @@
+{
+  "source": "CMaNGOS classic-db",
+  "upstream": "https://github.com/cmangos/classic-db",
+  "commit": "22b51464f1625f6ef6275771de1f5466c6f5d19e",
+  "file": "Full_DB/ClassicDB_1_12_1_z2815.sql.gz",
+  "file_sha256": "4f92db520868ab4e566726f68b5b2e380ae781209beaf22237b4f7f04600d0c0",
+  "table": "item_template",
+  "columns": [
+    "entry",
+    "name",
+    "class",
+    "subclass",
+    "InventoryType",
+    "ItemLevel",
+    "RequiredLevel",
+    "MaxDurability"
+  ],
+  "rows": 8163,
+  "sha256": "5909e7d5f04ba7ed58fc86eda3a277356a02a72162704f6b2d039ac6802e9be7",
+  "licence": "GPL-3.0",
+  "terms": "wow-leveling/terms/cmangos/NOTICE.md",
+  "notes": [
+    "Column subset only, rows with MaxDurability > 0, sorted by entry.",
+    "Forever is Classic-based and keeps the 1.x item ids, so the join is item id to item id with no mapping table.",
+    "A Forever-added item (for example 258882) has no row here; the page draws no repair line for it rather than guess a durability."
+  ]
+}
