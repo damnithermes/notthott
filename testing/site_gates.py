@@ -12778,9 +12778,15 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-nodesc"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
-               '    description = (item.get("description") or "").strip()\n'
+               '    description = _item_effects_text(\n'
+               '        {"effects": (item.get("description") or "").strip(),\n'
+               '         "spell_ref_texts": item.get("spell_ref_texts") or {},\n'
+               '         "item_ref_texts": item.get("item_ref_texts") or {}})\n'
                "    if description:\n",
-               '    description = (item.get("description") or "").strip()\n'
+               '    description = _item_effects_text(\n'
+               '        {"effects": (item.get("description") or "").strip(),\n'
+               '         "spell_ref_texts": item.get("spell_ref_texts") or {},\n'
+               '         "item_ref_texts": item.get("item_ref_texts") or {}})\n'
                "    if False:\n")
         code, output = _run_child(module_copy, fixture, "item-description")
         failures += expect_red("item-description canary", code, output,
@@ -13340,6 +13346,18 @@ def self_test(module_dir, fixture, character_fixture=None):
         # a gap list that quietly lost a row still reads as the whole list.
         module_copy = tmp / "module-gapsdrop"
         shutil.copytree(module_dir, module_copy)
+        # The defect constructs its own fixture (done-means-verified): with zero
+        # live `not-yet` rows, emptying the list is a no-op and the canary is a
+        # green run over nothing, so plant a synthetic row in this copy's matrix
+        # first. The page draws exactly the matrix's rows, so the live render
+        # then carries it and the emptied one must go red.
+        _plant(module_copy, "CAPABILITIES.md",
+               "|---|---|---|---|---|---|\n",
+               "|---|---|---|---|---|---|\n"
+               "| a synthetic gap row the self-test plants and the copy "
+               "deletes | wow-site | nothing answers this class; the row "
+               "exists only for the self-test's planted defect | — | — | "
+               "not-yet owned by t_gapsrow |\n")
         _plant(module_copy, "view.py",
                "        rows = not_yet_rows()\n",
                "        rows = not_yet_rows()[:0]\n")
@@ -13429,8 +13447,13 @@ def self_test(module_dir, fixture, character_fixture=None):
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
                '        if gaps:\n'
-               '            blocks.append({"kind": "notice",\n'
-               '                           "text": _spell_template_notice(gaps)})',
+               '            # The description field exists on this page either way: rendered\n'
+               '            # when every construct the template asks for is a row this page\n'
+               '            # holds, and withheld by name when it is not — never a bare\n'
+               '            # notice that leaves the field itself missing.\n'
+               '            blocks.append({"kind": "prose", "title": "What it does",\n'
+               '                           "text": "Template withheld. "\n'
+               '                                   + _spell_template_notice(gaps)})',
                '        if gaps:\n'
                '            blocks.append({"kind": "prose", "title": "What it does",\n'
                '                           "text": description})')

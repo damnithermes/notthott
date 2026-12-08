@@ -1,10 +1,10 @@
 {
   "board": {
     "board": "notthott",
-    "fingerprint": "6fa076184be9835b1a4ec6bf9c72e5e4c95fccab4f5d66e8ae2d45bddfaa5d13"
+    "fingerprint": "26435aad8647795130d3e21375498b8642d90d61c005816278f162bfc54cec10"
   },
-  "doc_sha256": "392be430528be1ac53c77ef56fb7e91fa4b5f6aa0421e834a174f852bc302bbc",
-  "generated_at": "2026-12-07T20:12:29-05:00",
+  "doc_sha256": "d59b07f0b8c098ee384794dfebeaa52f122c3b1071ccbea8e16c80831a14fdbf",
+  "generated_at": "2026-12-07T21:17:31-05:00",
   "items": [
     {
       "capability": "what changed between two client builds, and when",
@@ -189,7 +189,7 @@
       "theme": "know-what-it-is-worth"
     },
     {
-      "capability": "price and supply on an item — what it has sold for and how much is listed, over the window actually captured and no further",
+      "capability": "price and supply on an item — how much is listed and at what asking price, over the window actually captured and no further",
       "card": null,
       "route": "—",
       "state": "shipped",
@@ -253,5 +253,5 @@
     }
   ],
   "schema": "notthott-roadmap/1",
-  "source_sha": "8ebde610aa276cc05ed36a872c2024b9ac3de7d7"
+  "source_sha": "827da2c8d406a681c96c6d1377fa01d6b7844890"
 }
