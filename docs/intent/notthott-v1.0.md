@@ -49,6 +49,24 @@ the same information, better presented. Not a nastier version of the same page.
    cookies. The published-privacy-policy option with a stated retention is the
    fallback if cookie-only ever proves impossible.
 
+## v1.0 scope: `/ask`
+
+`/ask` ships in v1.0, as the honest-failure contract: every question the bar cannot
+answer still returns a served answer that says what is missing, names the route that
+would answer it, and says what to do next. The refusals already on the page are the
+shape of that, not the feature.
+
+The answer engine is not a v1.0 promise. If the honest-failure surface carries the
+63-probe set and the top probes by player value, the answer engine is v1.1 and does
+not gate v1.0. Nothing in v1.0 may depend on a model.
+
+## Versions
+
+Version numbers organize the work. They are not a calendar promise and not a handcuff:
+scope can move between versions, and a moved item keeps its card and its exit test.
+`v1.0.0` still means what the direction doc says — the stability milestone, two release
+candidates and owner sign-off.
+
 ## Out of scope for v1.0
 
 - Other flavors of WoW.

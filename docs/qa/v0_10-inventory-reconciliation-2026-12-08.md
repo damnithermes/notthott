@@ -17,11 +17,33 @@ is two documentation files).
 - The direction doc cites 42 rows, 39 shipped, 11 not-yet. The tree reads 41, 41, 0.
 - The five gap cards the direction doc still lists as not-yet (`t_91222e2b` repair,
   `t_17e3c92d` price/supply, `t_9672a1db` heatmap, `t_bf7fd299` vendor watch,
-  `t_a323f301` stats) no longer appear as not-yet rows. This file does not decide
-  whether that work landed or the manifest was re-marked.
-- The 2026-12-07 QA ledger still records repair cost as missing on served pages and
-  price/supply as a single window with no history. The manifest says shipped. That
-  contradiction is the first thing to test, not a footnote.
+  `t_a323f301` stats) no longer appear as not-yet rows. That is not a mystery this
+  document leaves open: the deploy probe resolves the two the QA ledger called gaps
+  (below). The other three remain unprobed here.
+
+## What the deploy probe found
+
+`python3 testing/capability_gate.py --deploy ~/notthott-live` passes at deploy commit
+`7ccf19ebd`:
+
+- manifest parses, module coverage, entry points, not-yet cards, shipped coverage,
+  shipped-row answers, schema orphans — all pass;
+- eleven consuming gates pass, including `repair_cost_gate` (10 vendor windows: 5
+  repair-capable, 3 with a bill, 2 with no damage at capture) and
+  `item_repair_cost_gate` (4 priced items, 2 named refusals);
+- the served checkout answers its example rows: **2 of 2**, on a commit that is neither
+  `main` nor this branch.
+
+So the 2026-12-07 ledger is stale on repair cost and on price/supply with history and
+refusals. The manifest is closer to right than the ledger.
+
+Two caveats, both real:
+
+- **Scale, not existence.** 2 rows answered at deploy out of 41 shipped. The rest are
+  manifest claims until the shipped-row sweep runs.
+- **Client data absent here.** This checkout has no `ItemSparse.csv` and no usable
+  `client_items.sqlite3`, so repair cost resolved from vendor capture windows; anything
+  client-table-backed is unverified in this environment.
 
 ## Gate report
 
@@ -37,16 +59,21 @@ re-executed and should not be read as re-verified.
 
 ## Not verified by this document
 
-- Whether "shipped" is true on the host rather than on `main`. `capability_gate --deploy`
-  separates the two; it was not run here (it defaults to `~/notthott-live`).
-- The 63-probe torture set is a 2026-12-05 measurement. It is stale as a statement about
-  today, and the four answers it records are unscored, not correct.
-- No capability was exercised end-to-end. This is manifest-level reconciliation, not a
-  behavior-level inventory; AGENTS.md's v0.10.0 wording still requires probing every
-  capability marked shipped.
+- Whether the other 39 shipped rows answer correctly at deploy. One row was exercised as
+  an example; the sweep is outstanding.
+- Whether the 58 refusals are still current. The 2026-12-05 torture set is three days old
+  and its four answers are unscored, not correct.
+- No capability was exercised by hand. This is manifest and gate evidence, not a
+  behavior-level inventory.
 
 ## Consequence for the spec
 
-The spec cannot treat the 41-row matrix as a baseline while the QA ledger says the
-opposite on two rows. Resolve that first. It is the cheapest test that decides whether
-the tree is a baseline or a claim.
+Two rows are a baseline: built, gated, consumed on the served checkout. The other 39 are
+unprobed until the sweep runs, and the missing client tables are an environment constraint,
+not a code bug.
+
+## For the v1.0 scope decision
+
+`/ask` is in v1.0 as the honest-failure contract. The measure is the 63-probe set: every
+one returns a served answer with a route and a next step. The claim is not that the bar
+answers more of them today — 58 refusals is the starting point, not the finish.
