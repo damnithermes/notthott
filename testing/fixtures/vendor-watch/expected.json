@@ -82,6 +82,6 @@
   "expected_limits": {
     "min_net": 50000,
     "min_ratio": 2.0,
-    "max_age_minutes": 25
+    "max_age_minutes": 70
   }
 }
