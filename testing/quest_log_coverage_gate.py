@@ -42,19 +42,21 @@ ON_HAND_FIELDS = ("dataset", "id", "name", "level", "zone", "complete",
 UNRESOLVED_FIELDS = ("dataset", "id", "reason")
 
 # Pinned against the five committed <given>-completed-quests.json captures,
-# hand-read on 2026-12-07 (see the fixture's own `source` line).
+# re-pinned 2026-12-09 from the current raw dump (character progress: 782
+# completed, 48 on hand, 45 incomplete; the three spot rows below are current
+# on-hand quests, including a multi-objective and a complete row).
 PINNED_COUNTS = {
-    "on_hand": 43, "completed": 707, "resolved": 702, "unresolved": 5,
-    "ignored_values": 0, "log_dropped": 0, "complete": 2, "incomplete": 41,
-    "with_objectives": 42, "total_objectives": 64,
+    "on_hand": 48, "completed": 782, "resolved": 777, "unresolved": 5,
+    "ignored_values": 0, "log_dropped": 0, "complete": 3, "incomplete": 45,
+    "with_objectives": 46, "total_objectives": 60,
 }
 PINNED_UNRESOLVED_IDS = [93463, 98289, 99582]
-# (id, dataset, name, level, zone, objective_progress) hand-read from the log.
+# (id, dataset, name, level, zone, objective_progress) hand-read from the raw dump.
 SPOT_CHECKS = (
     (7, "internal-cooldown", "Kobold Camp Cleanup", 2, "Northshire Valley", "0/10"),
-    (3372, "douglas-falcon", "Release Them", 52, "Searing Gorge", "0/1"),
-    (3449, "douglas-falcon", "Arcane Runes", 52, "Ironforge", "0/1,0/1,0/1,0/1"),
-    (4241, "douglas-falcon", "Marshal Windsor", 54, "Blackrock Depths", ""),
+    (3701, "douglas-falcon", "The Smoldering Ruins of Thaurissan", 54, "Ironforge", "0/12"),
+    (4201, "douglas-falcon", "The Love Potion", 54, "Blackrock Depths", "0/1,0/10,0/4"),
+    (5538, "douglas-falcon", "Mold Rhymes With...", 57, "Western Plaguelands", "1/1"),
     (97970, "money-bananastand", "Camping 101: Mining", 6, "Camping", "1/1"),
 )
 
