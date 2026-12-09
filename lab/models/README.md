@@ -275,6 +275,45 @@ type costs a table name and an id column (`models` for items,
 `spike.py` are 35 lines each and differ only in which table names the M2 and
 which one fills texture slot 0.
 
+## The manifest a run leaves behind
+
+One cache serves both pages and every run writes one section per kind, so the
+manifest has to survive a run that does not cover the whole kind. Two rules do
+that, and both are planted defects in `--self-test`:
+
+- **A run merges into its kind's section; it never replaces it.** The rows it
+  did not look at survive. A `--limit` probe, a sweep that died halfway, or a
+  named `--display` run therefore cannot delete a finished sweep: an id the run
+  *did* derive is replaced by what this run found — absence included, because
+  the run's own measurement outranks a stale row — and `run.kept` / `run.covers`
+  say how many rows survived and how much of the kind the section now holds.
+- **A file no row names is a finding.** `--check-manifest` compares the section
+  to the `*.webp` files in the output directory and refuses each orphan by name
+  (`orphaned-file: creature-6841.webp has no row in manifest.json`); a run prints
+  the same list at the end. The page asks this manifest before it points at the
+  model route, so an orphan is a silent 404 rather than a visible one.
+- **One display id gets one answer.** A row and an absence for the same id is a
+  manifest contradicting itself (`duplicate-row: item:10166 is both a render and
+  an absence`), which is what the 2026-12-09 recovery left behind when it rebuilt
+  rows from bytes while the old absences stayed. A run that re-derives the id
+  keeps one of them.
+
+```
+python3 lab/models/backfill.py --self-test
+python3 lab/models/backfill.py --check-manifest --out wow-site/static/render
+```
+
+An orphan's repair is a full run, which re-derives its provenance. It is never a
+row borrowed from a sibling display id: `check_row` refuses a row with no
+`m2_fdid`, `texture_fdids` or `renderer`, and inventing those is fabrication.
+
+Measured on this host 2026-12-09, after the manual recovery that rebuilt 1,863
+item rows from bytes on disk without provenance: the cache held 12,338 images,
+12,331 named by a row, 7 orphaned creature images, 1,863 rows `--check-manifest`
+refuses as unprovenanced, and the same 1,863 item ids listed as both a render
+and an absence. Those three findings are what a full item run re-derives and
+resolves; until it runs, `--check-manifest` is red and says why.
+
 ## Licence
 
 The owner ruled on 2026-12-05: **the libre rule governs assets we author, not
