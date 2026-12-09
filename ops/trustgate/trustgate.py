@@ -519,6 +519,9 @@ def build_manifest(root: Path, repo: str, *, api: Api, version: int,
     Callers pass the verified sha; the explicit --reseed migration passes the
     live head with its own refusal when the API is silent.
     """
+    if not main_sha:
+        raise Refusal("trust-root-main-unreadable",
+                      "GitHub did not name main; refusing to build a manifest")
     if not isinstance(main_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", main_sha):
         raise Refusal("trust-root-main-unrecorded",
                       f"refusing to pin a malformed main sha {main_sha!r}")
