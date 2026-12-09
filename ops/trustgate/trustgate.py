@@ -653,6 +653,25 @@ def guard(root: Path, manifest_path: Path, state: Path, *, api: Api) -> dict:
             halt(state, exc.detail, exc.code, actor="trustgate/guard")
             result = {"action": "halt", "code": exc.code, "detail": exc.detail}
 
+    # A latch must not outlive the condition it names. The guard halts fail-closed
+    # on a refusal, and a transient one (an unreadable advance range, a checkout
+    # left on a lane branch) is exactly what a later run disproves. Before this
+    # path existed the latch's lifetime was "until a human notices": on 2026-12-09
+    # one halt at 07:45Z froze landing while three later runs pinned and verified
+    # intact. A run that still refuses returns "halt" and clears nothing, so
+    # fail-closed is unchanged, and the code being superseded stays in the audit
+    # row. Proved by self-test G20 (cleared) and G21 (a refusal keeps its latch).
+    if result.get("action") in ("intact", "pinned", "refreshed"):
+        was = latch_state(state)
+        if was.get("present"):
+            try:
+                superseded = json.loads(was["body"]).get("code")
+            except (ValueError, TypeError):
+                superseded = None
+            clear(state, f"a guard run reached {result.get('action')}; the halt it "
+                         f"inherited is superseded (was {superseded})",
+                  actor="trustgate/guard")
+
     beat.write_text(json.dumps({"ts": utcnow(), "action": result.get("action")},
                                sort_keys=True) + "\n", encoding="utf-8")
     return result
@@ -974,6 +993,90 @@ def self_test() -> int:
                                           api=api_ok, check_timer=False))
         checks.append(("a rolled-back version refuses", hit and
                        code == "trust-root-version", code))
+
+        # G20: a halt is not permanent. A latch written by an earlier refusal is
+        # cleared by the next run that reaches a green verdict, and the audit row
+        # names the code it superseded. Without this path one transient refusal
+        # froze landing until a human cleared the latch (issue #346, 2026-12-09).
+        _git(root, "reset", "-q", "--hard", sha)
+        halt(state, "cannot enumerate deadbeef..cafebabe",
+             "trust-root-advance-unreadable", actor="trustgate/0")
+        green = guard(root, write(manifest()), state, api=api_ok)
+        rows = audit_verify(state)
+        superseded = [r for r in rows if r.get("action") == "clear"
+                      and "trust-root-advance-unreadable" in json.dumps(r.get("detail"))]
+        checks.append(("a superseded latch is cleared by a green run",
+                       green.get("action") == "intact"
+                       and not latch_path(state).exists() and bool(superseded),
+                       f"{green.get('action')} latch={latch_path(state).exists()} "
+                       f"named={len(superseded)}"))
+
+        # G21: recovery is not a bypass. A run that still refuses keeps a latch,
+        # so a clear placed above the halt (or made unconditional) turns this red
+        # while a correct guard leaves the refusal's own code in place.
+        halt(state, "stale latch from an earlier tick",
+             "trust-root-worktree-drift", actor="trustgate/0")
+        _git(root, "reset", "-q", "--hard", sha)
+        lone = _commit(root, "docs/lone.md", "lone\n", "a commit that skipped the gate")
+        lone_runs = {lone: [{"name": n, "conclusion": "success"} for n in REQUIRED_CHECKS]}
+        red = guard(root, write(manifest()), state,
+                    api=FakeApi(main=lone, ruleset=fp, pulls={}, runs=lone_runs))
+        kept = latch_state(state)
+        kept_code = json.loads(kept["body"]).get("code") if kept.get("present") else None
+        checks.append(("a latch survives a run that still refuses",
+                       red.get("action") == "halt"
+                       and kept_code == "trust-root-direct-push",
+                       f"{red.get('action')} latch={kept.get('present')} code={kept_code}"))
+
+        # G22: the installer resolves origin/main's bytes, never the checkout's
+        # working tree, and its preview needs no root. On 2026-12-09 the primary
+        # checkout sat on a lane branch cut before the latch-recovery fix, the
+        # installer copied that older file, and the guard then ran a gatekeeper
+        # that could not clear its own halt while land refused every tick.
+        inst_repo = tmp / "install-repo"
+        inst_repo.mkdir()
+        _git(inst_repo, "init", "-q", "-b", "main")
+        _git(inst_repo, "config", "user.email", "probe@example.invalid")
+        _git(inst_repo, "config", "user.name", "probe")
+        reviewed = inst_repo / "ops" / "trustgate" / "trustgate.py"
+        reviewed.parent.mkdir(parents=True)
+        reviewed.write_text("reviewed gatekeeper\n", encoding="utf-8")
+        _git(inst_repo, "add", "-A")
+        _git(inst_repo, "commit", "-q", "-m", "the reviewed gatekeeper")
+        reviewed_sha = git(inst_repo, "rev-parse", "HEAD").stdout.strip()
+        _git(inst_repo, "update-ref", "refs/remotes/origin/main", reviewed_sha)
+        reviewed.write_text("stale lane-branch copy\n", encoding="utf-8")
+        installer = Path(__file__).resolve().parent / "install.sh"
+        inst_env = dict(os.environ, TRUSTGATE_REPO=str(inst_repo),
+                        TRUSTGATE_SLUG="x/y", TRUSTGATE_OWNER_HOME=str(tmp))
+        preview = subprocess.run(
+            ["bash", str(installer), "--dry-run", "--repo", str(inst_repo)],
+            capture_output=True, text=True, env=inst_env, timeout=120)
+        want = sha256_bytes(b"reviewed gatekeeper\n")
+        stale = sha256_bytes(b"stale lane-branch copy\n")
+        source_line = f"source: origin/main:ops/trustgate/trustgate.py sha256={want}"
+        checks.append(("the installer previews origin/main's bytes, not the checkout's",
+                       preview.returncode == 0
+                       and source_line in preview.stdout
+                       and stale in preview.stdout  # named only in the WARNING line
+                       and "differs from origin/main" in preview.stdout,
+                       f"rc={preview.returncode} source_line={source_line in preview.stdout} "
+                       f"warn={'differs from origin/main' in preview.stdout} "
+                       f"{(preview.stderr or preview.stdout).strip()[-80:]}"))
+
+        # G23: --source is the deliberate override, and the transcript says the
+        # bytes are not origin/main's so nobody installs a local build by accident.
+        override = tmp / "local-gatekeeper.py"
+        override.write_text("local build\n", encoding="utf-8")
+        picked = subprocess.run(
+            ["bash", str(installer), "--dry-run", "--repo", str(inst_repo),
+             "--source", str(override)],
+            capture_output=True, text=True, env=inst_env, timeout=120)
+        picked_line = ("source: " + str(override) + " (--source; not origin/main) sha256="
+                       + sha256_bytes(b"local build\n"))
+        checks.append(("--source installs the named file and says it is not origin/main",
+                       picked.returncode == 0 and picked_line in picked.stdout,
+                       f"rc={picked.returncode} {(picked.stderr or picked.stdout).strip()[-80:]}"))
 
     except Exception as exc:  # a self-test that cannot run is a failure
         checks.append(("self-test ran to completion", False,

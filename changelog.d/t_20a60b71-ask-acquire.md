@@ -1,0 +1,3 @@
+### Added
+
+- **"Where do I get it?" now answers.** `/ask` sent the commonest acquisition question — `where do i get linen cloth` — to the refusal menu while `who drops linen cloth`, `where does linen cloth drop` and `what is linen cloth` all reached `/search`. Three templates were missing from the `search` intent: `where do i get|find|farm|buy <name>`, `where to farm <name>`, and `where does <name> come from`. All three now land on the name→id search, and `/ask?q=where+do+i+get+thunderfury` draws the same blocks as `/search?q=thunderfury` (new gate case `ask-acquire`). A guard keeps `where do i get to 60` out of a name search.

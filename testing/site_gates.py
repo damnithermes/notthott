@@ -316,6 +316,10 @@ What this refuses:
                      blocks identical to what the intent's own route draws;
                      the three auction screens answer with the menu that names
                      the fields no phrasing carries
+  ask-acquire        the acquisition question — "where do I get <name>" — is
+                     the search intent's, not the menu's: it draws the results
+                     page with the item's name and href, and its blocks are
+                     byte-identical to /search?q= for the same name
   ask-golden         the page /ask draws for itself is byte-identical to the
                      frozen copy, and two renders agree
   chat-page          /chat with nothing asked draws the quoted column and one
@@ -10240,6 +10244,16 @@ ASK_ROWS = (
      "needles": ("Thunderfury, Blessed Blade of the Windseeker",
                  'href="/item/19019"'),
      "same": ("/search", {"q": ["thunderfury"]})},
+    # The acquisition question is the search row's question in the verbs a
+    # player actually types, and it is its own case because the template can be
+    # lost two ways: drop it and the line falls to the menu, point it at another
+    # route and the bytes stop matching /search. The comparison against that
+    # route is what keeps /ask a dispatcher rather than a second renderer.
+    {"intent": "search", "case": "ask-acquire",
+     "line": "where do i get thunderfury", "schema": "search-results",
+     "needles": ("Thunderfury, Blessed Blade of the Windseeker",
+                 'href="/item/19019"'),
+     "same": ("/search", {"q": ["thunderfury"]})},
     {"intent": "item", "line": "item 19019", "schema": "item-page",
      "needles": ("Thunderfury, Blessed Blade of the Windseeker",
                  "One-Handed Sword"),
@@ -10371,7 +10385,7 @@ def _first_difference(left, right):
 
 def _ask_intent_case(row):
     """One case per intent: question in, schema out, and the page's own proof."""
-    case = f"ask-intent:{row['intent']}"
+    case = row.get("case") or f"ask-intent:{row['intent']}"
 
     def check(ctx):
         env = row.get("env") or {}
@@ -10416,7 +10430,9 @@ def _ask_intent_case(row):
                           _block_diff(want["blocks"], got["blocks"]),
                           _artifact(body))
 
-    check.__name__ = "case_ask_intent_" + row["intent"].replace("_", "")
+    check.__name__ = ("case_" + case.replace("-", "_").replace(":", "_")
+                      if row.get("case")
+                      else "case_ask_intent_" + row["intent"].replace("_", ""))
     return case, check
 
 
@@ -12042,10 +12058,12 @@ RECEIPT_PLAIN_LINE = (
 # The one line every frozen page gains when the footer starts naming the tree's
 # release identity. `re.escape` keeps the versions and lore names literal: a
 # VERSION bump changes this sentence, and the blessing then refuses until a
-# person declares and reads the new diff.
+# person declares and reads the new diff. The previous sentence (v0.9.1
+# Chronormu → v0.10.0 Norgannon) was declared only long enough to read the
+# blessing's removal side; it is gone now, so a page cannot move back to it.
 RELEASE_FOOTER_LINE = re.escape(
-    '<p class="release">Notthott v0.9.1 — Chronormu (last tag)'
-    ' · next v0.10.0 — Norgannon</p>')
+    '<p class="release">Notthott v0.10.0 — Norgannon (last tag)'
+    ' · next v0.11.0 — Deeprun Tram</p>')
 # The item page names the model render it could not draw, for the fixture
 # display id #191 backfills. One sentence, no number of its own.
 MODEL_FIGURE_LINE = 'class="model-render"'
@@ -13752,11 +13770,15 @@ def self_test(module_dir, fixture, character_fixture=None):
 
         # 36b. Hand-write a lore name into the committed projection: the footer
         #      would name a release the two sources do not, so release-line must
-        #      go red rather than bless a stale projection.
+        #      go red rather than bless a stale projection. The name is read
+        #      from the file, so a release bump renames what the canary plants;
+        #      a literal here would blind the self-test the moment the tag moves.
         module_copy = tmp / "module-releasehand"
         shutil.copytree(module_dir, module_copy)
-        _plant(module_copy, "data/release.json",
-               '"Chronormu"', '"Wrongname"')
+        projection = json.loads(
+            (module_copy / "data" / "release.json").read_text(encoding="utf-8"))
+        current_name = '"{}"'.format(projection["current"]["name"])
+        _plant(module_copy, "data/release.json", current_name, '"Wrongname"')
         code, output = _run_child(module_copy, fixture, "release-line")
         failures += expect_red("release-line canary", code, output, "release-line")
 
