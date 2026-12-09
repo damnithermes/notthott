@@ -83,7 +83,7 @@ TRUSTGATE="/usr/local/lib/notthott/trustgate.py"
 # installed together by the owner's single install; the repin self-test asserts
 # this constant still equals that file, so a gatekeeper change without a wrapper
 # refresh fails CI instead of shipping a stale pair. Keep the two in lockstep.
-EXPECTED_GATEKEEPER_SHA256="37b17f20cd0a09204a9f26528d7482706dbea08eb689532f51f6a803e8678282"
+EXPECTED_GATEKEEPER_SHA256="62f2172435bd03cd3d668af9dec533436cb5a2d1f25b1572009bc8f71e34f147"
 GH_DIR="/usr/local/lib/notthott-repin-gh"
 LOCK_FILE="/usr/local/lib/notthott-repin.lock"
 # Cleanup ownership (t_e4abd4b6 micro-amend): only the process that holds
