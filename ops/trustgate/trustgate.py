@@ -212,8 +212,13 @@ class GitHub:
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess:
+    # `refs/replace/*` rewrites what cat-file and rev-list report, and it lives in
+    # the agent-writable repository. Without this, a replace ref can steer the
+    # digests this gatekeeper believes main contains — the hole PR #305 found in
+    # the old repin path, here where it actually decides. Proved by self-test G18.
+    env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1")
     return subprocess.run(["git", "-C", str(root), *args],
-                          capture_output=True, text=True, timeout=120)
+                          capture_output=True, text=True, timeout=120, env=env)
 
 
 def resolve(root: Path, ref: str) -> str | None:
@@ -225,8 +230,9 @@ def resolve(root: Path, ref: str) -> str | None:
 
 
 def blob_at(root: Path, sha: str, rel: str) -> bytes | None:
+    env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1")
     proc = subprocess.run(["git", "-C", str(root), "cat-file", "blob", f"{sha}:{rel}"],
-                          capture_output=True, timeout=120)
+                          capture_output=True, timeout=120, env=env)
     return proc.stdout if proc.returncode == 0 else None
 
 
@@ -425,6 +431,21 @@ def verify(root: Path, manifest_path: Path, state: Path, *,
         if lacking:
             raise Refusal("trust-root-merge-unproved",
                           f"{sha[:12]} merged from {head[:12]} without {lacking}")
+        # A merge commit's tree is not the PR head's tree when the merge resolved a
+        # conflict. The head's green says nothing about bytes that exist only in the
+        # resolution, so the gate bytes at the merge must equal the gate bytes at the
+        # head that was proved. A squash merge changes no pinned bytes and passes;
+        # a resolution that rewrites a gate refuses. Proved by self-test G19.
+        if head != sha:
+            head_pins = tree_digests(root, head)
+            merge_pins = tree_digests(root, sha)
+            differing = [rel for rel in PINNED
+                         if head_pins.get(rel) != merge_pins.get(rel)]
+            if differing:
+                raise Refusal("trust-root-merge-resolution",
+                              f"{sha[:12]} resolved {len(differing)} verdict-core "
+                              f"path(s) differently from its proved head "
+                              f"{head[:12]}: {differing[:4]}")
 
     findings.append({"name": "trust-root-repin-needed", "path": "main",
                      "detail": f"main advanced {len(advance)} commit(s); the root timer "
@@ -650,6 +671,9 @@ class FakeApi:
     def check_runs(self, ref):
         return self._runs.get(ref, [])
 
+    def reviews(self, number):
+        return []
+
 
 def _git(root: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(root), *args], check=True,
@@ -658,7 +682,7 @@ def _git(root: Path, *args: str) -> None:
 
 def _make_repo(tmp: Path, bodies: dict[str, str] | None = None) -> Path:
     root = tmp / "tree"
-    root.mkdir()
+    root.mkdir(parents=True)
     _git(root, "init", "-q", "-b", "main")
     _git(root, "config", "user.email", "probe@example.invalid")
     _git(root, "config", "user.name", "probe")
@@ -877,6 +901,54 @@ def self_test() -> int:
                                           api=FakeApi(main=sha, ruleset=fp),
                                           check_timer=False))
         checks.append(("the known set is complete", not hit, code))
+
+        # G18: a replace ref must not rewrite what the gatekeeper reads. The repo
+        # is agent-writable, so `refs/replace/*` is one command away from making
+        # every digest and every commit window tell a different story.
+        r2 = _make_repo(tmp / "replace")
+        base2 = git(r2, "rev-parse", "HEAD").stdout.strip()
+        _commit(r2, "testing/land.py", "# replaced-away\n", "rewrite land")
+        fake = git(r2, "rev-parse", "HEAD").stdout.strip()
+        subprocess.run(["git", "-C", str(r2), "replace", fake, base2],
+                       check=True, capture_output=True, timeout=60)
+        plain = subprocess.run(["git", "-C", str(r2), "cat-file", "blob",
+                                f"{fake}:testing/land.py"],
+                               capture_output=True, timeout=60).stdout
+        got = blob_at(r2, fake, "testing/land.py")
+        # The replace ref really is active (plain reads the other commit), and the
+        # guarded read still reports the commit's own bytes.
+        checks.append(("a replace ref cannot steer the digests",
+                       plain == b"# testing/land.py\n" and got == b"# replaced-away\n",
+                       f"plain={plain[:20]!r} guarded={got[:20]!r}"))
+
+        # G19: a merge that resolves a gate file differently from its proved head
+        # refuses. The head's green says nothing about bytes that exist only in
+        # the resolution.
+        r3 = _make_repo(tmp / "merge")
+        _git(r3, "checkout", "-q", "-b", "feat")
+        _commit(r3, "docs/x.md", "feat\n", "feat side")
+        head3 = git(r3, "rev-parse", "HEAD").stdout.strip()
+        _git(r3, "checkout", "-q", "main")
+        _commit(r3, "docs/x.md", "main\n", "main side")
+        merge_base = git(r3, "rev-parse", "HEAD").stdout.strip()
+        _git(r3, "merge", "-s", "ours", "--no-commit", "feat")
+        (r3 / "testing" / "land.py").write_text("# resolved differently\n", encoding="utf-8")
+        _git(r3, "add", "-A")
+        _git(r3, "commit", "-q", "-m", "merge feat with a gate edit")
+        merged = git(r3, "rev-parse", "HEAD").stdout.strip()
+        doc3 = {"schema": SCHEMA, "version": 2, "generated_at": utcnow(), "repo": "x/y",
+                "main_sha": merge_base, "ruleset": fp,
+                "files": tree_digests(r3, merge_base), "gatekeeper_sha256": None}
+        p3 = write(doc3, "merge-manifest.json")
+        runs3 = {head3: [{"name": n, "conclusion": "success"} for n in REQUIRED_CHECKS]}
+        pulls3 = {merged: [{"merged_at": "2026-12-09T00:00:00Z", "number": 1,
+                            "head": {"sha": head3}}]}
+        hit, code = caught(lambda: verify(r3, p3, state,
+                                          api=FakeApi(main=merged, ruleset=fp,
+                                                      pulls=pulls3, runs=runs3),
+                                          check_timer=False))
+        checks.append(("a conflicted gate resolution refuses", hit and
+                       code == "trust-root-merge-resolution", code))
 
         # G16: pin() writes a manifest that then verifies intact.
         pinned = build_manifest(root, "x/y", api=FakeApi(main=new_sha, ruleset=fp),
