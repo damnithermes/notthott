@@ -1,0 +1,4 @@
+### Added
+
+- **The item page draws the item's own client model.** `lab/models/backfill.py` renders one WebP per item display id from the client install into the gitignored render cache, keyed by model so a shared display renders once, with the manifest carrying the build, the renderer's digest and the model's file data id. `wow-site/model_renders.py` reads that cache, `/item/{id}/model` serves it, and the page draws the figure with its attribution line — client files, build, file data id. A row the cache cannot serve draws the named absence; nothing renders at request time.
+- **The NPC page draws the creature's own client model.** The same cache, one hop further: the pinned world dump's `creature_template_model` rows give the NPC's display id, and the page draws the creature render with the same attribution or the sentence naming which hop is missing.
