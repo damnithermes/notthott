@@ -131,7 +131,9 @@ INTENTS = (
            capability="search everything the database knows — items, quests, NPCs, spells, sets — and filter by kind",
            route="/search?q={q}", slots=("q",), kind="query",
            examples=("search for thunderfury", "look up arcanite",
-                     "who drops thunderfury")),
+                     "who drops thunderfury", "where do i get thunderfury",
+                     "where does thunderfury come from",
+                     "where to farm arcanite")),
     Intent(name="item", capability="item detail — stats, drops, vendors, quests, crafted",
            route="/item/{id}", slots=("id",), kind="query",
            examples=("item 19019", "who drops 19019", "where does 19019 drop")),
@@ -569,6 +571,17 @@ RULES = (
     # name into an id. The question's answer is one hop away, never invented.
     _rule("search", r"\b(?:who|what)\s+(?:drops|sells)\s+(?P<q>.+)$", 50),
     _rule("search", r"\bwhere\s+does\s+(?P<q>.+?)\s+drop\b", 50),
+    # The acquisition verbs. A player asks where a thing comes from far more
+    # often than "who drops <name>", and every one of these names an entity the
+    # search intent already maps to an id. `(?!to\s+\d)` keeps "where do i get
+    # to 60" out of a name search: the rest of that line is a destination, not
+    # a thing, and the leveling templates own it.
+    _rule("search", r"\bwhere\s+(?:do|can|could|would|should)\s+i\s+"
+                    r"(?:get|find|farm|buy|obtain|pick\s+up)\s+(?!to\s+\d{1,2}\b)"
+                    r"(?P<q>.+)$", 52),
+    _rule("search", r"\bwhere\s+to\s+(?:get|find|farm|buy|obtain)\s+"
+                    r"(?P<q>.+)$", 52),
+    _rule("search", r"\bwhere\s+does\s+(?P<q>.+?)\s+come\s+from\b", 52),
     _rule("search", r"^(?:please\s+)?(?:search|look\s*up|lookup|find)\s+(?:for\s+)?"
                     r"(?P<q>\S.*)$", 50),
     _rule("search", r"\btell\s+me\s+about\s+(?P<q>.+)$", 50),
@@ -1103,6 +1116,17 @@ SLOT_CASES = (
     # a class the nine do not include is not a class: the level survives and the
     # page asks for the class instead of accepting a name the client does not have
     ("talents for a bard at 40", "matched", "talents", {"level": 40}),
+    # the acquisition question, in the four shapes a player types. Each names an
+    # entity, so each is the search intent's — the capability that turns a name
+    # into an id — and never the menu the bare sentence used to land on.
+    ("where do i get linen cloth", "matched", "search", {"q": "linen cloth"}),
+    ("where do i find arcanite bar", "matched", "search", {"q": "arcanite bar"}),
+    ("where to farm arcanite", "matched", "search", {"q": "arcanite"}),
+    ("where does thunderfury come from", "matched", "search",
+     {"q": "thunderfury"}),
+    # the acquisition verb in front of a destination is still a level question
+    # with no level said, and never a name: "to 60" is not a thing to search for
+    ("where do i get to 60", "menu", "menu", {}),
 )
 
 
