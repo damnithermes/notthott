@@ -950,6 +950,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--state", default=str(DEFAULT_STATE))
     parser.add_argument("--repo", default="ianweedlun/notthott")
     parser.add_argument("--reason", default="")
+    parser.add_argument("--reseed", action="store_true",
+                        help="replace a legacy or unreadable manifest instead of "
+                             "refusing; a named, audited migration, never silent")
     parser.add_argument("--actor", default=f"uid:{os.getuid()}")
     parser.add_argument("--tail", type=int, default=10)
     parser.add_argument("--json", action="store_true")
@@ -1007,14 +1010,28 @@ def main(argv: list[str] | None = None) -> int:
             require_root("pin")
             if not args.reason:
                 raise Refusal("trust-root-no-reason", "a pin carries its why")
-            old = load_manifest(manifest_path)
-            fresh = build_manifest(root, args.repo, api=api,
-                                   version=int(old["version"]) + 1,
+            if args.reseed:
+                # A schema-1 manifest cannot be verified by this gatekeeper, so
+                # there is no honest version to continue from. Reseeding is a
+                # deliberate, audited migration of an unsound pin, not a silent
+                # upgrade: the row records the reason and the old main sha.
+                version = SCHEMA
+                try:
+                    old_version, old_main = (load_manifest(manifest_path)["version"],
+                                            load_manifest(manifest_path)["main_sha"])
+                except Refusal:
+                    old_version, old_main = None, None
+            else:
+                old = load_manifest(manifest_path)
+                version = int(old["version"]) + 1
+                old_version, old_main = old["version"], old["main_sha"]
+            fresh = build_manifest(root, args.repo, api=api, version=version,
                                    gatekeeper_sha=sha256_file(Path(__file__)))
             write_manifest_atomic(manifest_path, fresh)
-            audit_append(state, "pin", args.actor,
-                         {"from": old["version"], "to": fresh["version"],
-                          "reason": args.reason, "main_sha": fresh["main_sha"]})
+            audit_append(state, "reseed" if args.reseed else "pin", args.actor,
+                         {"from": old_version, "to": fresh["version"],
+                          "from_main": old_main, "reason": args.reason,
+                          "main_sha": fresh["main_sha"]})
             return emit({"action": "pinned", "version": fresh["version"],
                          "main_sha": fresh["main_sha"]}, args.json, 0)
 

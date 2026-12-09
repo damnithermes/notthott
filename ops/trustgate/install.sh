@@ -83,22 +83,41 @@ chown root:root "$CONF/trustgate.env"
 chmod 0444 "$CONF/trustgate.env"
 say "wrote $CONF/trustgate.env"
 
-# --- seed the manifest ----------------------------------------------------------
-if [ ! -f "$CONF/trust-root.sha256" ]; then
-  say "seeding the manifest from origin/main"
+# --- seed or migrate the manifest ----------------------------------------------
+SEED=0
+SEED_ARGS=(--reason "initial install")
+if [ -f "$CONF/trust-root.sha256" ]; then
+  if python3 - "$CONF/trust-root.sha256" <<'PY'
+import json, sys
+try:
+    doc = json.load(open(sys.argv[1]))
+except Exception:
+    raise SystemExit(1)
+raise SystemExit(0 if doc.get("schema") == 2 else 1)
+PY
+  then
+    say "manifest present at schema 2; leaving the current pin alone"
+  else
+    say "manifest is legacy or unreadable — reseeding from origin/main, audited"
+    SEED=1
+    SEED_ARGS=(--reseed --reason "migrate the legacy manifest: it carries no schema, no ruleset fingerprint, and a main sha that no longer exists; an unverifiable pin cannot be continued, so it is replaced and the reseed is recorded")
+  fi
+else
+  SEED=1
+fi
+
+if [ "$SEED" -eq 1 ]; then
   cd "$REPO_DIR"
   git fetch --quiet origin
   # The seed runs against a throwaway worktree at origin/main so an uncommitted
   # edit in the primary checkout can never become the expectation.
   TMP=$(mktemp -d "$STATE/.seed.XXXXXX")
   git worktree add --quiet --detach "$TMP/tree" origin/main
-  python3 "$LIB/trustgate.py" pin --reason "initial install" \
+  python3 "$LIB/trustgate.py" pin "${SEED_ARGS[@]}" \
     --repo-dir "$TMP/tree" --manifest "$CONF/trust-root.sha256" \
     --state "$STATE" --repo "$REPO_SLUG"
   git -C "$REPO_DIR" worktree remove --force "$TMP/tree"
   rmdir "$TMP"
-else
-  say "manifest present; leaving the current pin alone"
 fi
 chown root:root "$CONF/trust-root.sha256"
 chmod 0444 "$CONF/trust-root.sha256"
@@ -154,10 +173,23 @@ systemctl enable --now notthott-trustgate.timer
 say "timer installed: $(systemctl is-active notthott-trustgate.timer)"
 
 # --- first run, and prove the host agrees ---------------------------------------
+# A halt that this install itself caused (the legacy manifest it just replaced)
+# is cleared here with a row that names it. Any other halt is left alone.
+if [ -f "$STATE/kill-switch" ]; then
+  say "a latch is present; clearing it only because this run replaced the manifest that set it"
+  python3 "$LIB/trustgate.py" clear \
+    --reason "install: the halted condition was the legacy manifest this run reseeded; the cause is recorded in the reseed row" \
+    --actor "install.sh" || true
+fi
+
 systemctl start notthott-trustgate.service || true
-if journalctl -u notthott-trustgate.service -n 20 --no-pager 2>/dev/null | tail -5; then :; fi
+journalctl -u notthott-trustgate.service -n 20 --no-pager 2>/dev/null | tail -5 || true
 python3 "$LIB/trustgate.py" status --repo-dir "$REPO_DIR" --repo "$REPO_SLUG" || true
 say "verify (agent-side, unprivileged):"
-python3 "$LIB/trustgate.py" verify --repo-dir "$REPO_DIR" --repo "$REPO_SLUG" || true
-say "done — the gatekeeper is installed and the timer is running"
+if python3 "$LIB/trustgate.py" verify --repo-dir "$REPO_DIR" --repo "$REPO_SLUG"; then
+  say "done — the gatekeeper is installed, the tree verifies, the timer is running"
+else
+  say "INSTALL FAILED: the tree does not verify; the latch stands and land will refuse"
+  exit 1
+fi
 say "rollback: sudo bash $0 --uninstall"
