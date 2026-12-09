@@ -31,12 +31,12 @@ This document describes what the v1.0 candidate promises to visitors and operato
 - **Honest failures:** every refusal names a code and what is missing. A "not found" is not a fabricated answer, and an empty result is not a guess.
 - **Version control:** no client art in version control; the vendor check runs on every required build.
 
-## Known limits and reds at this candidate
+## Known limits and state at this candidate
 
-- **`site_gates` item-description — 83 of 4875.** 83 described live items do not draw their own text. Reproduced at the base `f735c2a`, RC1 `83f4196`, and RC2 `5469941` with the same item IDs. It is pre-existing data drift, not a candidate regression, but it is a release-blocking defect until the owner resolves or accepts it.
-- **Roadmap snapshot:** the committed snapshot is a point-in-time projection of a live board. It passes at the gate time; it must be regenerated again at the tag because the board keeps moving.
-- **Capability oracle scores:** the scored oracle reports low hit rates (realism 23/72, adversarial 2/7, truth 5/21 answered / 46 unscored). The question gate's pass criterion is provenance and a classified path; the scores are honest failures on the current corpus, not a gate regression. They are recorded, not smoothed.
-- **PR #306** is open at RC2 `5469941` with all three required checks SUCCESS, but `mergeStateStatus` is BLOCKED on a required review and it is not merged. No production promotion has happened.
+- **Item descriptions (was the RC1 red).** The earlier sweep demanded the description text anywhere on the page and reported 83 of 4875 items missing it; PR #311/#312 scoped the sweep to the `Description` block with fragment containment. The corrected check draws all 4875 described live rows and its self-test still kills 111 planted defects. Item 3682, one of the previously-reported ids, renders its own description. Treated as a defect of the sweep, not of the item data.
+- **Roadmap snapshot:** the committed snapshot is a point-in-time projection of a live board. It passes at the gate time; it must be regenerated once more at the tag because the board keeps moving.
+- **Capability oracle scores:** realism probes=72 answered=10 right=23 wrong=49 (pass 0.319); adversarial probes=7 answered=2 right=2 wrong=5 (pass 0.286); truth probes=72 answered=1 right=5 wrong=21 unscored=46 (pass 0.192). The question gate's pass criterion is provenance and a classified path; the scores are honest failures on the current corpus, not a gate regression. They are recorded, not smoothed.
+- **Production deploy record:** production carries no `.pinned-commit` since 2026-12-09 01:22 ET and follows the edge (`b33c5ef`), while its generated notes page still names the last pin `dac824f5c`; `testing/promote.py --check` fails on that drift. Host record state, not a site defect; the owner re-pins or removes the stale page.
 - **v1.0.0 is not tagged.** The release tag and the shipped production pin are the owner's decision, after signature.
 
 ## What would change this document

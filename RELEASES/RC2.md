@@ -1,48 +1,57 @@
-# Release candidate 2 — 5469941
+# Release candidate 2 — 977400d
 
-Date: 2026-12-08 (ET)
-RC2 head: `54699419330d8391e687f86fc28399fd67a941da` (`5469941`) — RC1 `83f4196` plus `RELEASES/RC1.md`.
-Diff vs RC1: one file, `RELEASES/RC1.md`; code identical to `83f4196`.
-PR: #306, head `5469941`; all three required checks SUCCESS at the exact head.
-Preview: `/home/ian/notthott-preview-83f4196` (`83f4196`) — same code; production untouched.
+Date: 2026-12-09 (ET). Gates run 01:33–01:45 ET.
 
-## The three required checks at the exact head
+Candidate: `977400da33df8c09f3c7708440bfacd0669e01ac` (`977400d`), the `origin/main` head at gate time.
 
-Run `48196310831` on `5469941`:
+This record lands on top of `977400d` and changes no code. The delta against RC1 `dc56cce30` is the sixteen merges in between (`git log --oneline dc56cce..977400d`) plus this record's own files: `wow-site/data/roadmap.json` (regenerated projection), the four `RELEASES/` documents and one `changelog.d/` fragment.
 
-| Check | Result | Time |
-|---|---|---|
-| `pipeline` | SUCCESS | 2m52s |
-| `portability (static)` | SUCCESS | 4s |
-| `vendor (no client art in version control)` | SUCCESS | 5s |
+## The candidate preview
+
+A separate deployment, not production:
+
+- `/home/ian/notthott-preview-977400d`, served at `http://127.0.0.1:8766/`, extracted from `git archive 977400d` with the gitignored data trees symlinked from `/home/ian/notthott`.
+- `.pinned-commit` was written by `testing/promote.py` (pin `d1c9ef1` → `977400d`, 1 PR added, 0 dropped), not by hand; `.served-commit` is `977400da33df8c09f3c7708440bfacd0669e01ac`; `docs/beta-notes.md` on the preview names that pin. `PREVIEW.txt` states the deployed commit and that it is not production.
+- Production `/home/ian/notthott-live` was not touched by this preview and carries no `.pinned-commit` (see the `promote --check` row below).
+
+## The three required checks at the record head
+
+Recorded on the pull request that lands this file; the merge evidence line quoting all three checks is in the card and in `testing/merge_pr.py`'s output.
 
 ## Local gate set at the exact head
+
+Run from a clean worktree at `977400d`, with the gitignored data trees linked from `/home/ian/notthott`.
 
 | Gate | Exit | Result |
 |---|---|---|
 | `testing/import_stress.py` | 0 | `0 failure(s) across 52 check(s)` |
-| `testing/docs_gate.py` | 0 | `0 failure(s) across 52 check(s)` |
-| `testing/capability_gate.py --deploy /home/ian/notthott-preview-83f4196` | 0 | shipped-row-answers 2/2 on the preview at `83f4196e3`; objective-coverage 896/2829, baseline 896/2829; all consuming gates pass |
-| `testing/question_gate.py` | 0 | every corpus case has provenance and a classified path; scored oracle realism 23/72, adversarial 2/7, truth 5/21 answered / 46 unscored |
-| `testing/site_gates.py` | 1 | `item-description` — 83 of 4875 described items do not draw their own text, e.g. `[3682, 9297, 10301, 10325, 10713]` |
+| `testing/docs_gate.py` | 0 | PASS |
 | `testing/learning_gate.py` | 0 | `PASS — the snapshot is a valid ledger` |
 | `testing/portability.py` | 0 | `PASS - no literal home paths, no CRLF artifacts, no cross-module router/ reaches` |
-| `testing/promote.py --check` | 0 | `promote check: branch mode — no pin, no page, nothing drifting` |
-| `testing/roadmap_gate.py --check-board` | 0 | `PASS - the snapshot agrees with the doc, the matrix and the board (35 items, board .../kanban.db)` at board fingerprint `4fb74b4aa8a7` |
 | `testing/claims.py --check-debt` | 0 | `PASS - 32 finding(s), every one in docs/qa/CLAIMS-DEBT.md and every row live` |
+| `testing/question_gate.py` | 0 | `PASS — every corpus case has provenance and a classified path`; scored oracle ran with the live tables, zero model calls |
+| `testing/capability_gate.py --deploy /home/ian/notthott-preview-977400d` | 0 | `PASS shipped-row-answers — 2 example row(s) answered on the deploy at /home/ian/notthott-preview-977400d, served 977400da3`; `PASS objective-coverage — 896 of 2829 … baseline 896 of 2829`; every consuming gate passes |
+| `testing/roadmap_gate.py --check-board` | 0 | `PASS - the snapshot agrees with the doc, the matrix and the board (35 items)`; snapshot board fingerprint `464986acbaba…`, source `977400da3` |
+| `testing/site_gates.py --self-test` | 0 | `PASS self-test: every planted defect failed its case (111)` |
+| `testing/site_gates.py` | 0 | `item-description: 4875 described live rows drawn, 232454 served over the route`; `PASS — all chat gates green` |
+| `testing/site_gates.py --live` | 0 | `item-description: 4875 described live rows drawn`; `PASS — all chat gates green` |
+| `testing/promote.py --check` | 1 | `notes-drift: the host is on the bleeding edge (no pin) but the notes page still describes pin dac824f5c` |
 
-The capability gate points at the preview deploy, so the shipped-row-answers check probed the candidate code (`served 83f4196e3`), not production. The roadmap gate passes against the refreshed snapshot at the current board; the snapshot is a point-in-time projection and must be regenerated at the tag.
+## The one red, and what it is
+
+`testing/promote.py --check` fails because production changed shape at 01:22 ET: `.pinned-commit` was removed and the deploy tick now serves the edge (`b33c5ef`), while the generated notes page on the production host still names the old pin `dac824f5c`. The check is right — a page that describes a pin the host does not have is drift. The candidate did not cause it: the preview pin was written with `NOTTHOTT_LIVE` pointed at the preview directory, and production's `.served-commit` moved before this card wrote anything.
+
+The repair is one of two owner-side acts on the production host: re-pin deliberately (`python3 testing/promote.py <sha>`), or remove the stale page. This card does not write to production, so it reports the red and leaves the choice.
 
 ## Comparison with RC1
 
-- Code: identical. The only delta is `RELEASES/RC1.md`.
-- The three required checks: both SUCCESS; this run at `5469941` is the record.
-- Local gates: the same 8/9 result. The `site_gates` red is the same case, the same 83 of 4875, and the same item IDs.
-- Capability: the preview is still `83f4196`; the RC2 head is docs-only, so the deploy matches the code.
-- Roadmap: the board has not drifted between the two runs at `4fb74b4aa8a7`; the refreshed snapshot passes.
+- `site_gates` item-description: red at RC1 (83/4875, both modes), green at RC2 (4875/4875, both modes) after PR #311/#312 scoped the sweep to the `Description` block. The self-test still kills 111 planted defects, so the green is not a silent pass.
+- `roadmap_gate` board fingerprint: red at RC1 (snapshot `4fb74b4aa8a7` vs board `a58626cb3462`), green at RC2 with the snapshot regenerated at this head.
+- `capability_gate`: RC1 skipped `shipped-row-answers` (production served `dac824f5c`, no preview existed); RC2 probes the candidate preview and answers both example rows at `977400da3`.
+- Everything else: unchanged, green in both.
 
 ## Verdict on release-blocking regressions
 
-**No new release-blocking regression in RC2.** The only red remains the pre-existing `site_gates` item-description data drift (83/4875), reproduced at RC1, RC2, and the base `f735c2a`. No candidate-introduced regression. RC2 is stable relative to RC1.
+**No new release-blocking regression in RC2.** Eleven of twelve gate runs exit 0 at `977400d`; the one red is host record drift on production, named above with its repair, not a candidate property. RC1's `site_gates` red is withdrawn with the corrected check recorded here, not softened.
 
-RC2 is not a clean v1.0 candidate for the same reason as RC1: the `site_gates` red must be resolved or explicitly accepted by the owner, and the roadmap snapshot must be regenerated at the tag. The owner's sign-off is still required before v1.0 ships; this record is prepared, not shipped.
+RC2 is a stable candidate for the owner's decision. It is not shipped: `VERSION` stays `0.9.1`, no `v1.0` tag exists, and `RELEASES/SIGN-OFF-v1.0.md` is unsigned. The roadmap snapshot must be regenerated once more at the tag, because a live board keeps moving.
