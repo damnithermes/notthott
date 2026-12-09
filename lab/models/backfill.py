@@ -8,7 +8,7 @@ needs from a cache: a row per display id, provenance on every row, and a
 named absence for the display ids that have no model to draw.
 
     python3 lab/models/backfill.py --check-sources          # columns vs the recipe
-    python3 lab/models/backfill.py --self-test              # three planted defects
+    python3 lab/models/backfill.py --self-test              # six planted defects
     python3 lab/models/backfill.py --check                  # byte-identical re-render
     python3 lab/models/backfill.py                          # the item backfill
 
@@ -464,6 +464,56 @@ def check_row(row: dict, out: Path, model_exists: bool = True) -> list[str]:
     return problems
 
 
+def merge_section(previous: dict, current: dict, derived: set[int]) -> dict:
+    """This run's section merged into the kind's previous one.
+
+    A run re-derives only the display ids it looked at. A full sweep with
+    `--limit`, a sweep that died halfway, or any run whose `wanted` set is
+    smaller than the kind's whole set must not delete the rows it never looked
+    at: that is how a three-id probe orphaned 1,863 rendered files (issue
+    #339). An id this run *did* derive is replaced by what this run found,
+    absence included — the run's own measurement outranks a stale row.
+    """
+    covered = {str(int(value)) for value in derived}
+    renders = {key: row for key, row in (previous.get("renders") or {}).items()
+               if key not in covered}
+    absences = {key: row for key, row in (previous.get("absences") or {}).items()
+                if key not in covered}
+    kept = len(renders) + len(absences)
+    renders.update(current["renders"])
+    absences.update(current["absences"])
+    merged = dict(current)
+    merged["renders"] = dict(sorted(renders.items(), key=lambda pair: int(pair[0])))
+    merged["absences"] = dict(sorted(absences.items(), key=lambda pair: int(pair[0])))
+    run = dict(current.get("run") or {})
+    run["kept"] = kept
+    run["covers"] = len(renders) + len(absences)
+    merged["run"] = run
+    return merged
+
+
+def orphaned_files(manifest: dict, out: Path) -> list[str]:
+    """Every image in the cache directory that no row names.
+
+    A file without a row is served by nobody: the page asks this manifest
+    before it points at the model route, so an orphaned file is a silent 404
+    rather than a visible one. Only a run that derives a file's provenance can
+    repair it, so the answer is a full run, never a row borrowed from a
+    sibling display id.
+    """
+    named: set[str] = set()
+    kinds = manifest.get("kinds") if isinstance(manifest, dict) else None
+    if isinstance(kinds, dict):
+        for section in kinds.values():
+            if not isinstance(section, dict):
+                continue
+            for row in (section.get("renders") or {}).values():
+                if isinstance(row, dict) and row.get("file"):
+                    named.add(str(row["file"]))
+    return sorted(path.name for path in out.glob("*.webp")
+                  if path.name not in named)
+
+
 def check_manifest(manifest: dict, out: Path) -> list[str]:
     problems: list[str] = []
     kinds = manifest.get("kinds")
@@ -471,7 +521,8 @@ def check_manifest(manifest: dict, out: Path) -> list[str]:
         return ["provenance-incomplete: manifest carries no kinds section"]
     for kind, section in sorted(kinds.items()):
         section = section if isinstance(section, dict) else {}
-        renders = section.get("renders") if isinstance(section.get("renders"), dict) else {}
+        raw_renders = section.get("renders")
+        renders: dict = raw_renders if isinstance(raw_renders, dict) else {}
         for key, row in sorted(renders.items()):
             if str(row.get("display_id")) != str(key):
                 problems.append(
@@ -482,10 +533,19 @@ def check_manifest(manifest: dict, out: Path) -> list[str]:
                     f"provenance-incomplete: manifest key {kind}:{key} is a "
                     f"{row.get('kind')!r} row")
             problems.extend(check_row(row, out))
-        absences = section.get("absences") if isinstance(section.get("absences"), dict) else {}
+        raw_absences = section.get("absences")
+        absences: dict = raw_absences if isinstance(raw_absences, dict) else {}
         for key, entry in sorted(absences.items()):
             if entry.get("value", 1) is not None:
                 problems.append(f"model-missing: absence {kind}:{key} carries a value")
+        # One display id, one answer. A row and an absence for the same id is a
+        # manifest contradicting itself; a run that re-derives the id resolves
+        # it, so the finding names what the next run repairs.
+        for key in sorted(set(renders) & set(absences)):
+            problems.append(f"duplicate-row: {kind}:{key} is both a render and "
+                            "an absence")
+    for name in orphaned_files(manifest, out):
+        problems.append(f"orphaned-file: {name} has no row in manifest.json")
     return problems
 
 
@@ -532,7 +592,13 @@ def _fixture_row(out: Path) -> dict:
 
 
 def self_test() -> int:
-    """Three planted defects, each refused by name, and a clean row that passes."""
+    """Six planted defects, each refused by name, and a clean row that passes.
+
+    Three are provenance rules for one row (`check_row`); three are the
+    cache-wide rules this file grew after #339 — a subset run keeps the rows it
+    never looked at, a file no row names is a finding rather than an invisible
+    orphan, and one display id gets one answer.
+    """
     root = Path(tempfile.mkdtemp(prefix="backfill-self-"))
     try:
         out = root / "render"
@@ -561,6 +627,70 @@ def self_test() -> int:
         if not hits:
             raise SystemExit("self-test: a display id with no model survived as a render")
         print(f"PASS display-with-no-model -> {hits[0]}")
+
+        # Issue #339: a run derives only the display ids it looked at, so it
+        # must merge into the kind's section instead of replacing it. The test
+        # drives `publish_section`, the only writer of the manifest, because a
+        # merge helper proved in isolation stays green with the call unhooked.
+        twin_file = out / "item-30607.webp"
+        twin_file.write_bytes(b"RIFF\x1a\x00\x00\x00WEBPVP8 " + b"\x00" * 40)
+        twin = dict(clean, display_id=30607, file=twin_file.name,
+                    bytes=twin_file.stat().st_size,
+                    sha256=hashlib.sha256(twin_file.read_bytes()).hexdigest())
+        renderer = {"name": "render_object.js", "version": "0" * 16}
+        publish_section(out, "item", {"run": {"display_ids": 2}, "renders":
+                                      {"30606": clean, "30607": twin},
+                                      "absences": {}}, [30606, 30607],
+                        renderer=renderer)
+        manifest = publish_section(out, "item", {"run": {"display_ids": 1},
+                                                "renders": {"30606": clean},
+                                                "absences": {}}, [30606],
+                                   renderer=renderer)
+        section = manifest["kinds"]["item"]
+        if sorted(section["renders"]) != ["30606", "30607"]:
+            raise SystemExit("self-test: a one-id run deleted the row it never "
+                             f"looked at: {sorted(section['renders'])}")
+        if section["run"].get("kept") != 1:
+            raise SystemExit(f"self-test: the merge kept {section['run'].get('kept')} "
+                             "rows, expected 1")
+        print("PASS limited-run-merge -> a one-id run kept the other row (kept=1)")
+
+        absence = {"30607": {"value": None, "reason": "not_recorded",
+                             "source": "ItemDisplayInfo.30607",
+                             "text": "the build has no ItemDisplayInfo row for "
+                                     "display 30607"}}
+        manifest = publish_section(out, "item", {"run": {"display_ids": 1},
+                                                "renders": {}, "absences": absence},
+                                   [30607], renderer=renderer)
+        section = manifest["kinds"]["item"]
+        if "30607" in section["renders"] or "30607" not in section["absences"]:
+            raise SystemExit("self-test: a re-derived absence kept the stale render row")
+        print("PASS re-derived-absence -> the stale render for 30607 is gone")
+
+        # The blindness half: a file no row names used to pass --check-manifest.
+        short = {"kinds": {"item": {"renders": {"30606": clean}, "absences": {}}}}
+        hits = [p for p in check_manifest(short, out) if p.startswith("orphaned-file")]
+        if not any("item-30607.webp" in hit for hit in hits):
+            raise SystemExit("self-test: a file no row names survived --check-manifest")
+        print(f"PASS orphaned-file -> {next(h for h in hits if '30607' in h)}")
+
+        complete = {"kinds": {"item": {"renders": {"30606": clean, "30607": twin},
+                                       "absences": {}}}}
+        stray = [p for p in check_manifest(complete, out)
+                 if p.startswith(("orphaned-file", "duplicate-row"))]
+        if stray:
+            raise SystemExit(f"self-test: a complete manifest was refused as "
+                             f"orphaned or duplicated: {stray[0]}")
+        print("PASS complete-manifest -> every file named by a row, one answer per id")
+
+        both = {"kinds": {"item": {"renders": {"30606": clean},
+                                   "absences": {"30606": absence["30607"]}}}}
+        hits = [p for p in check_manifest(both, out)
+                if p.startswith("duplicate-row")]
+        if not any("item:30606" in hit for hit in hits):
+            raise SystemExit("self-test: an id listed as a render and an absence "
+                             "survived --check-manifest")
+        print(f"PASS duplicate-row -> {hits[0]}")
 
         source = Path(__file__).read_text(encoding="utf-8")
         recipe_ok = RECIPE.read_text(encoding="utf-8") if RECIPE.is_file() else ""
@@ -654,6 +784,59 @@ def _spike():
 
 
 # ---------------------------------------------------------------- the run
+
+def publish_section(out: Path, kind: str, section: dict, derived: list[int],
+                    displays: list[int] | None = None,
+                    renderer: dict | None = None) -> dict:
+    """Merge one kind's run section into the cache's manifest and write it.
+
+    This is the only writer of `manifest.json`, so the merge rule lives here
+    rather than in `run()`: a self-test that proved `merge_section` alone would
+    stay green with the call site unhooked, which is the defect it exists to
+    catch. One cache serves both pages, so a second kind's run merges into the
+    manifest instead of replacing it, and each kind keeps its own run report —
+    a creature run must not look like it drew the items.
+    """
+    target = out / "manifest.json"
+    previous: dict = {}
+    if target.is_file():
+        try:
+            previous = json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            previous = {}
+    kinds = previous.get("kinds") if isinstance(previous, dict) else None
+    if not isinstance(kinds, dict):
+        # A one-kind cache written before this shape kept its rows at the top.
+        kinds = {}
+        old_kind = previous.get("kind") if isinstance(previous, dict) else None
+        if isinstance(old_kind, str) and isinstance(previous.get("renders"), dict):
+            kinds[old_kind] = {key: previous.get(key) for key in
+                               ("run", "renders", "absences", "failures")}
+    if displays:
+        # A named display id is a spot-check or a page pin, not a sweep: the
+        # run draws exactly these and merges into the manifest as usual, so a
+        # two-model check never has to wait for the whole backfill.
+        section["run"]["patched"] = len(derived)
+    if isinstance(kinds.get(kind), dict):
+        # Every run merges, not only a named-display one: a `--limit` probe or
+        # a sweep that died halfway derives a subset, and replacing the section
+        # with that subset deletes every row the run never looked at (#339).
+        section = merge_section(kinds[kind], section, set(derived))
+    kinds[kind] = section
+    manifest = {
+        "build": BUILD,
+        "producer": "lab/models/backfill.py",
+        "renderer": renderer or {},
+        "render_px": SIZE,
+        "out_px": FINAL,
+        "kinds": dict(sorted(kinds.items())),
+    }
+    staged = target.with_suffix(".json.part")
+    staged.write_text(json.dumps(manifest, indent=2, sort_keys=False) + "\n",
+                      encoding="utf-8")
+    staged.replace(target)
+    return manifest
+
 
 def run(kind: str, cache: Path, out: Path, database: Path, jobs: int,
         limit: int, displays: list[int] | None = None) -> int:
@@ -771,56 +954,18 @@ def run(kind: str, cache: Path, out: Path, database: Path, jobs: int,
     # One cache serves both pages, so a second kind's run merges into the
     # manifest instead of replacing it. Each kind keeps its own run report: a
     # creature run must not look like it drew the items.
-    target = out / "manifest.json"
-    previous: dict = {}
-    if target.is_file():
-        try:
-            previous = json.loads(target.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            previous = {}
-    kinds = previous.get("kinds") if isinstance(previous, dict) else None
-    if not isinstance(kinds, dict):
-        # A one-kind cache written before this shape kept its rows at the top.
-        kinds = {}
-        old_kind = previous.get("kind") if isinstance(previous, dict) else None
-        if isinstance(old_kind, str) and isinstance(previous.get("renders"), dict):
-            kinds[old_kind] = {key: previous.get(key) for key in
-                               ("run", "renders", "absences", "failures")}
-    if displays and isinstance(kinds.get(kind), dict):
-        # A named-display run draws one or two models; letting it replace the
-        # kind's section would throw away a finished sweep of 8,000 display
-        # ids. Merge the new rows over the old ones, and report the union so
-        # the manifest still says how much of the kind the cache covers.
-        before = kinds[kind]
-        merged = dict(before.get("renders") or {})
-        merged.update(section["renders"])
-        merged_absences = dict(before.get("absences") or {})
-        merged_absences.update(section["absences"])
-        section["renders"] = dict(sorted(merged.items(), key=lambda pair: int(pair[0])))
-        section["absences"] = dict(sorted(merged_absences.items(),
-                                         key=lambda pair: int(pair[0])))
-        section["run"]["display_ids"] = (len(section["renders"])
-                                         + len(section["absences"]))
-        section["run"]["rendered"] = len(section["renders"])
-        section["run"]["patched"] = len(wanted)
-    kinds[kind] = section
-    manifest = {
-        "build": BUILD,
-        "producer": "lab/models/backfill.py",
-        "renderer": renderer,
-        "render_px": SIZE,
-        "out_px": FINAL,
-        "kinds": dict(sorted(kinds.items())),
-    }
-    staged = target.with_suffix(".json.part")
-    staged.write_text(json.dumps(manifest, indent=2, sort_keys=False) + "\n",
-                      encoding="utf-8")
-    staged.replace(target)
+    manifest = publish_section(out, kind, section, wanted, displays, renderer)
 
     print(f"{kind}: {len(wanted)} display ids, {len(renders)} rendered, "
           f"{len(absences)} absent, {bytes_total / 1e6:.1f} MB, {minutes:.1f} min")
     for code, count in sorted(failed.items()):
         print(f"  failed {code:<14} {count}")
+    orphans = orphaned_files(manifest, out)
+    if orphans:
+        # A file with no row is never served; saying the count out loud is the
+        # only thing that makes a cache with more images than rows visible.
+        print(f"  orphaned       {len(orphans)} image(s) no row names: "
+              + ", ".join(orphans[:8]) + (" …" if len(orphans) > 8 else ""))
     return 0
 
 
