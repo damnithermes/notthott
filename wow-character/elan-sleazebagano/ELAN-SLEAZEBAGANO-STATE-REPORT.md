@@ -1,11 +1,11 @@
 # Elan Sleazebagano — character-state availability report
 
-Retrieved 2026-12-04 from `HermesAddon-43.lua` (dump block `Elan-6796`), captured 2026-12-02 20:54:54Z. All timestamps below are UTC; ET = UTC−5. Character slug: `elan-sleazebagano`, US Forever, Normal ruleset.
+Retrieved 2026-12-09 from `HermesAddon-53.lua` (dump block `Elan-6796`), captured 2026-12-02 20:54:54Z. All timestamps below are UTC; ET = UTC−5. Character slug: `elan-sleazebagano`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
 |---|---|---|---|
-| Identity | Elan Sleazebagano, id 6796, level 1, Rogue, Horde, guild None | HermesAddon.lua dump | 2026-12-02T20:54:54Z |
+| Identity | Elan Sleazebagano, id 6796, level 1, Rogue, Horde, guild None | HermesAddon-53.lua | 2026-12-02T20:54:54Z |
 | Zone / bind | Tirisfal Glades (Shadow Grave); bind Shadow Grave; map 1420 | Dump `character` table | 2026-12-02T20:54:54Z |
 | Money | 0g 0s 0c (0 copper) | Dump `character` table | 2026-12-02T20:54:54Z |
 | XP | 0/400 | Dump `character` table | 2026-12-02T20:54:54Z |

@@ -1,15 +1,16 @@
 {
- "captured_at_et": "2026-12-04T10:34:52-05:00",
+ "captured_at_et": "2026-12-09T09:04:50-05:00",
  "gear": {
   "head": {
-   "name": "Magister Cowl",
-   "quality": 3,
-   "id": 270099,
+   "name": "Bonecaster's Crown of the Elder",
+   "quality": 2,
+   "id": 14307,
    "subType": "Cloth",
    "stats": {
-    "Armor": 57,
-    "Spell Power": 18,
-    "Mana Regeneration per 5 sec": 8
+    "Intellect": 19,
+    "Spirit": 11,
+    "Spell Power": 10,
+    "Armor": 62
    }
   },
   "neck": {
@@ -25,15 +26,16 @@
    }
   },
   "shoulder": {
-   "name": "Inquisitor's Shawl",
+   "name": "Kentic Amice",
    "quality": 3,
-   "id": 19507,
+   "id": 11624,
    "subType": "Cloth",
    "stats": {
-    "Armor": 46,
-    "Spell Healing": 22,
-    "Spell Damage": 7,
-    "Intellect": 13
+    "Intellect": 13,
+    "Stamina": 6,
+    "Armor": 56,
+    "Spell Power": 14,
+    "Spirit": 6
    }
   },
   "shirt": {
@@ -43,92 +45,97 @@
    "subType": "Miscellaneous"
   },
   "chest": {
-   "name": "Earth Warder's Vest",
-   "quality": 2,
-   "id": 21311,
+   "name": "Vestments of the Atal'ai Prophet",
+   "quality": 3,
+   "id": 10806,
    "subType": "Cloth",
    "stats": {
-    "Intellect": 13,
-    "Mana Regeneration per 5 sec": 6,
-    "Armor": 63
+    "Armor": 78,
+    "Spell Piercing": 3,
+    "Spell Power": 13,
+    "Spirit": 22
    }
   },
   "waist": {
-   "name": "Violet Sash",
+   "name": "Elegant Belt of the Elder",
    "quality": 2,
-   "id": 251962,
+   "id": 10216,
    "subType": "Cloth",
    "stats": {
-    "Intellect": 9,
-    "Spell Power": 6,
-    "Armor": 27
+    "Intellect": 14,
+    "Spirit": 8,
+    "Spell Power": 7,
+    "Armor": 42
    }
   },
   "leg": {
-   "name": "Marshdweller's Pants",
-   "quality": 2,
-   "id": 279826,
+   "name": "Senior Designer's Pantaloons",
+   "quality": 3,
+   "id": 11841,
    "subType": "Cloth",
    "stats": {
-    "Intellect": 8,
-    "Stamina": 13,
-    "Armor": 62,
-    "Spell Power": 11,
-    "Spirit": 10
+    "Intellect": 7,
+    "Spell Damage": 12,
+    "Armor": 69,
+    "Stamina": 8,
+    "Spirit": 18,
+    "Spell Healing": 37
    }
   },
   "foot": {
-   "name": "Glinteye Slippers",
-   "quality": 3,
-   "id": 273024,
+   "name": "Elunarian Boots",
+   "quality": 2,
+   "id": 14458,
    "subType": "Cloth",
    "stats": {
-    "Armor": 33,
-    "Spirit": 6,
-    "Spell Power": 7,
-    "Stamina": 9
+    "Armor": 53,
+    "Spirit": 17,
+    "Intellect": 6
    }
   },
   "wrist": {
-   "name": "Spidertank Oilrag",
-   "quality": 3,
-   "id": 9448,
+   "name": "Elegant Bracers of the Elder",
+   "quality": 2,
+   "id": 10213,
    "subType": "Cloth",
    "stats": {
-    "Armor": 22,
-    "Spell Power": 9,
-    "Mana Regeneration per 5 sec": 3
+    "Intellect": 10,
+    "Spirit": 6,
+    "Spell Power": 5,
+    "Armor": 33
    }
   },
   "hand": {
-   "name": "Prisoner Handwraps",
-   "quality": 3,
-   "id": 275021,
+   "name": "Arcane Gloves",
+   "quality": 2,
+   "id": 8287,
    "subType": "Cloth",
    "stats": {
-    "Armor": 40,
-    "Spell Power": 15,
-    "Spirit": 12
+    "Armor": 46,
+    "Stamina": 13,
+    "Intellect": 12
    }
   },
   "rightFinger": {
-   "name": "Snake Hoop",
+   "name": "Obsidian Band of the Elder",
    "quality": 2,
-   "id": 6750,
+   "id": 12004,
    "subType": "Miscellaneous",
    "stats": {
-    "Intellect": 5,
-    "Spell Power": 6
+    "Intellect": 10,
+    "Spell Power": 5,
+    "Spirit": 6
    }
   },
   "finger2": {
-   "name": "Ladimore Heirloom Ring",
+   "name": "Quicksilver Ring of the Elder",
    "quality": 2,
-   "id": 270051,
+   "id": 11991,
    "subType": "Miscellaneous",
    "stats": {
-    "Intellect": 6,
-    "Spell Power": 5
+    "Intellect": 10,
+    "Spell Power": 5,
+    "Spirit": 6
    }
   },
   "rightTrinket": {
@@ -150,39 +157,49 @@
    }
   },
   "back": {
-   "name": "Torn Cultist Cloak",
+   "name": "Elegant Cloak of the Elder",
    "quality": 2,
-   "id": 279855,
+   "id": 10212,
    "subType": "Cloth",
    "stats": {
-    "Intellect": 7,
-    "Mana Regeneration per 5 sec": 3,
-    "Armor": 30
+    "Intellect": 10,
+    "Spirit": 6,
+    "Spell Power": 5,
+    "Armor": 37
    }
   },
   "weapon": {
-   "name": "Zum'rah's Vexing Cane",
-   "quality": 3,
-   "id": 18082,
-   "subType": "Staves",
+   "name": "Valiant Shortsword",
+   "quality": 2,
+   "id": 15801,
+   "subType": "One-Handed Swords",
    "stats": {
-    "Intellect": 10,
-    "Stamina": 10,
-    "Spell Power": 54,
-    "damage per second": 31.1
+    "Intellect": 11,
+    "Spell Power": 50,
+    "damage per second": 22.9
+   }
+  },
+  "offHand": {
+   "name": "Lapidis Tankard of Tidesippe",
+   "quality": 3,
+   "id": 4696,
+   "subType": "Miscellaneous",
+   "stats": {
+    "Intellect": 5,
+    "Agility": -15,
+    "Spirit": 16
    }
   },
   "ranged": {
-   "name": "Noxious Shooter",
-   "quality": 3,
-   "id": 17745,
+   "name": "Glowstar Rod of the Elder",
+   "quality": 2,
+   "id": 15281,
    "subType": "Wands",
    "stats": {
-    "damage per second": 50,
-    "Stamina": 5,
-    "ITEM_MOD_NATURE_RESISTANCE_SHORT": 5,
-    "Spell Power": 5,
-    "Nature Resistance": 5
+    "Intellect": 6,
+    "Spirit": 3,
+    "Spell Power": 3,
+    "damage per second": 50
    }
   },
   "tabard": {
@@ -197,8 +214,8 @@
   "faction": "Alliance",
   "guild": "Chosen",
   "isOutdated": false,
-  "lastUpdated": "2026-12-04T15:34:52Z",
-  "level": 51,
+  "lastUpdated": "2026-12-09T14:04:50Z",
+  "level": 55,
   "name": "Douglas Falcon",
   "givenName": "Douglas",
   "surname": "Falcon",
@@ -210,11 +227,11 @@
   "specsByPoints": [
    {
     "name": "Arcane",
-    "points": 31
+    "points": 32
    },
    {
     "name": "Fire",
-    "points": 12
+    "points": 16
    },
    {
     "name": "Frost",
@@ -237,7 +254,7 @@
   },
   "First Aid": {
    "skillID": 129,
-   "rank": 277,
+   "rank": 300,
    "maxRank": 300,
    "group": "secondaries"
   },
@@ -256,31 +273,31 @@
   "Swords": {
    "skillID": 43,
    "rank": 1,
-   "maxRank": 255,
+   "maxRank": 275,
    "group": "weapon"
   },
   "Daggers": {
    "skillID": 173,
-   "rank": 113,
-   "maxRank": 255,
+   "rank": 120,
+   "maxRank": 275,
    "group": "weapon"
   },
   "Staves": {
    "skillID": 136,
-   "rank": 142,
-   "maxRank": 255,
+   "rank": 153,
+   "maxRank": 275,
    "group": "weapon"
   },
   "Unarmed": {
    "skillID": 162,
    "rank": 1,
-   "maxRank": 255,
+   "maxRank": 275,
    "group": "weapon"
   },
   "Defense": {
    "skillID": 95,
-   "rank": 241,
-   "maxRank": 255,
+   "rank": 260,
+   "maxRank": 275,
    "group": "weapon"
   }
  },
@@ -289,13 +306,13 @@
   {
    "blizzardActiveFlag": true,
    "name": "Arcane",
-   "points": 31,
+   "points": 32,
    "talents": []
   },
   {
    "blizzardActiveFlag": true,
    "name": "Fire",
-   "points": 12,
+   "points": 16,
    "talents": []
   },
   {

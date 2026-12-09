@@ -5,5 +5,7 @@
  "ignored_values": 0,
  "resolved": 0,
  "unresolved_ids": [],
- "quests": []
+ "quests": [],
+ "log": [],
+ "log_dropped": 0
 }

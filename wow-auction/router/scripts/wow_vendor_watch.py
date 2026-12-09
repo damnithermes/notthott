@@ -99,6 +99,9 @@ BINDINGS = {
                            'why': 'KB item_sources kind=vendor rows decide '
                                   'which items are vendor-sourced and name '
                                   'the vendor and zone'},
+        'vendor_stocks': {'kind': 'source', 'varies': True,
+                          'why': 'KB npc_vendor table provides maxcount and incrtime '
+                                 'for vendor-source items'},
         'scope_settings': {'kind': 'request', 'varies': True,
                            'why': 'the market cut and market_key from '
                                   'ah_settings scope scale net; a different '
@@ -108,11 +111,14 @@ BINDINGS = {
                           'appear in the document'},
     },
     'writes': {
-        'document': ['schema', 'ok', 'rows', 'freshness', 'market', 'scope',
+        'document': ['schema', 'ok', 'rows', 'demoted', 'demote_counts',
+                     'freshness', 'market', 'scope',
                      'cut', 'market_key', 'vendor', 'limits', 'sources'],
         'rows': ['itemID', 'name', 'vendor', 'vendorText', 'ah_min',
-                 'ahMinText', 'ah_median', 'ahMedianText', 'net', 'netText',
-                 'ratio', 'listings', 'vendor_name', 'zone', 'extra'],
+                 'ahMinText', 'ah_median', 'ahMedianText', 'net_at_market',
+                 'net_at_marketText', 'ratio_at_market', 'book_source',
+                 'cheapest_ask', 'units_at_cheapest', 'median', 'total_listings',
+                 'total_units', 'vendor_name', 'zone', 'extra', 'vendor_stock'],
         'vendor': ['source', 'age', 'observed_at'],
         'limits': ['min_net', 'min_ratio', 'max_age_minutes'],
     },
@@ -264,9 +270,24 @@ def vendor_sources(kb):
     return names, sources, prices, str(meta.get('build') or '')
 
 
-def scan_rows(offers, vendors, sources, names, cut, min_net, min_ratio):
-    """The same filter the brief uses, split out so the JSON mode shares it."""
-    rows = []
+def _rank_by_depth(offers, vendors, sources, names, cut, min_net, min_ratio,
+                   vendor_stocks, house_faction):
+    """Rank vendor flips by depth price, demote thin and foreign rows.
+
+    Returns (ranked_rows, demoted_rows, demote_counts).
+
+    - Ranked rows are sorted by net_at_market descending (from depth price).
+    - Demoted rows fall into 'thin_depth' (units < 3) or 'foreign_source'
+      (vendor not usable by this house's faction, or source outside ranking book).
+    - book_source identifies which source (houses/h, commodities/c, professions/p)
+      the ranking used for depth pricing.
+    """
+    from collections import defaultdict
+
+    demoted = []
+    demote_counts = defaultdict(int)
+    ranked = []
+
     for item_id, vendor in vendors.items():
         where = sources.get(item_id)
         if not where:
@@ -274,26 +295,144 @@ def scan_rows(offers, vendors, sources, names, cut, min_net, min_ratio):
         listings = offers.get(item_id, [])
         if not listings:
             continue
-        units = [unit for unit, _qty, _source in listings]
-        ah_min = units[0]
-        net = int(ah_min * (1 - cut)) - vendor
-        ratio = ah_min / vendor if vendor else 0
-        if net < min_net or ratio < min_ratio:
+
+        # Determine book_source from the listing source codes
+        source_codes = set(source for _unit, _qty, source in listings)
+        # houses='h', commodities='c', professions='p'
+        # For vendor watch, we price against houses book only
+        # A foreign_source is when the item's listings are only on commodities/professions
+        # or the vendor is not reachable by the house's faction
+        if 'h' in source_codes:
+            book_source = 'h'
+        elif 'c' in source_codes:
+            book_source = 'c'
+        else:
+            book_source = source_codes.pop() if source_codes else ''
+
+        # Check if this is a foreign source for the Alliance house
+        foreign_source = False
+        reasons = []
+        for place in where:
+            if place.get('extra'):
+                # extra contains the source id; check if it's reachable by this house's faction
+                extra = place.get('extra', '')
+                # If vendor is not usable by this faction, mark as foreign
+                if house_faction == 'Alliance' and 'Horde' in extra:
+                    foreign_source = True
+                elif house_faction == 'Horde' and 'Alliance' in extra:
+                    foreign_source = True
+
+        # Count total units
+        total_units = sum(int(qty) for _unit, qty, _source in listings)
+        total_listings = len(listings)
+
+        # Determine if this row should be demoted
+        if total_units < 3:
+            foreign_source = True
+            reasons.append('thin_depth')
+        if foreign_source:
+            reasons.append('foreign_source')
+            # Add vendor reachability info
+            for place in where:
+                if not place.get('zone'):
+                    reasons.append('no_Alliance_seller')
+
+        # Build depth block for market_unit calculation
+        sorted_listings = sorted(listings, key=lambda x: x[0])  # Sort by unit price
+        depth = ah_contract.depth_block(sorted_listings)
+        market_unit = depth.get('market_unit')
+
+        if market_unit is None:
             continue
-        place = where[0]
-        rows.append({
+
+        # Compute net_at_market from depth price
+        net_at_market = int(market_unit * (1 - cut)) - vendor
+        ratio_at_market = market_unit / vendor if vendor else 0
+
+        # Apply min_net and min_ratio filters to ranked rows only
+        if net_at_market < min_net or ratio_at_market < min_ratio:
+            if not foreign_source and total_units >= 3:
+                # This row would be ranked if it passed the filters
+                continue
+
+        place = where[0]  # Deterministic: first place after ordering below
+        row = {
             'itemID': item_id, 'name': names.get(item_id, str(item_id)),
             'vendor': vendor, 'vendorText': ah_money.format_copper(vendor),
-            'ah_min': ah_min, 'ahMinText': ah_money.format_copper(ah_min),
-            'ah_median': int(statistics.median(units)),
-            'ahMedianText': ah_money.format_copper(int(statistics.median(units))),
-            'net': net, 'netText': ah_money.format_copper(net), 'ratio': round(ratio, 2),
-            'listings': len(units), 'vendor_name': place['name'],
-            'zone': place['zone'], 'extra': place['extra'],
-        })
-    rows.sort(key=lambda r: r['net'], reverse=True)
-    check_writes(rows)
-    return rows
+            'ah_min': min(int(unit) for unit, _qty, _source in listings),
+            'ahMinText': ah_money.format_copper(min(int(unit) for unit, _qty, _source in listings)),
+            'ah_median': int(statistics.median(int(unit) for unit, _qty, _source in listings)),
+            'ahMedianText': ah_money.format_copper(int(statistics.median(int(unit) for unit, _qty, _source in listings))),
+            'net_at_market': net_at_market,
+            'net_at_marketText': ah_money.format_copper(net_at_market),
+            'ratio_at_market': round(ratio_at_market, 2),
+            'book_source': book_source,
+            'cheapest_ask': int(listings[0][0]) if listings else 0,
+            'units_at_cheapest': int(listings[0][1]) if listings else 0,
+            'median': int(statistics.median(int(unit) for unit, _qty, _source in listings)),
+            'total_listings': total_listings,
+            'total_units': total_units,
+            'vendor_name': place.get('name'),
+            'zone': place.get('zone'),
+            'extra': place.get('extra', ''),
+            'vendor_stock': vendor_stocks.get((item_id, place.get('name'))),
+        }
+
+        if foreign_source:
+            demote_counts['foreign_source'] += 1
+            if 'thin_depth' in reasons:
+                demote_counts['thin_depth'] += 1
+            row['demoted'] = True
+            row['demote_reasons'] = reasons
+            demoted.append(row)
+        else:
+            ranked.append(row)
+
+    # Sort ranked by net_at_market descending
+    ranked.sort(key=lambda r: r['net_at_market'], reverse=True)
+
+    # Demote rows are not sorted
+    return ranked, demoted, dict(demote_counts)
+
+
+def scan_rows(offers, vendors, sources, names, cut, min_net, min_ratio):
+    """The same filter the brief uses, split out so the JSON mode shares it."""
+    # Legacy implementation kept for backwards compatibility during migration
+    # This now calls the new rank_by_depth with defaults
+    return _rank_by_depth(offers, vendors, sources, names, cut, min_net, min_ratio,
+                          vendor_stocks={}, house_faction='Alliance')
+
+
+def vendor_stocks(kb):
+    """(vendor, item_id) -> (maxcount, incrtime) from npc_vendor.
+
+    The KB's npc_vendor table carries the vendor's stock info. We key by
+    (vendor_name, item_id) to match the item_sources join. Where a (vendor, item)
+    pair is absent, the row says "vendor unlocated" rather than guessing stock.
+
+    Returns a map of {(vendor_name, item_id): {'maxcount': int, 'incrtime': int}}.
+    Returns empty dict if npc_vendor table does not exist.
+    """
+    con = sqlite3.connect(f'file:{kb}?mode=ro', uri=True)
+    con.row_factory = sqlite3.Row
+    try:
+        # Check if npc_vendor table exists
+        tables = {row[0] for row in con.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='npc_vendor'")}
+        if not tables:
+            return {}
+
+        stocks = {}
+        for row in con.execute(
+                "SELECT npc_name, item_id, maxcount, incrtime FROM npc_vendor"):
+            key = (row['npc_name'], int(row['item_id']))
+            stocks[key] = {
+                'maxcount': int(row['maxcount']) if row['maxcount'] else None,
+                'incrtime': int(row['incrtime']) if row['incrtime'] else None,
+            }
+    finally:
+        con.close()
+    return stocks
 
 
 def build_document(cfg, snap, vendor_file, min_net, min_ratio, now=None,
@@ -304,16 +443,24 @@ def build_document(cfg, snap, vendor_file, min_net, min_ratio, now=None,
     rendered flips without the net, ratio and age bound would be quoting a
     screen whose threshold it never showed. The three numbers come from the
     arguments and the module's constant — never from a renderer's default.
+
+    Returns (document, demoted_rows, demote_counts) for the full picture.
     """
     cut = cfg['market']['cut']
     names, sources, client_prices, build = vendor_sources(kb or ah_settings.kb_db())
     vendors, vendor_age, vendor_source, vendor_observed = \
         vendor_prices(vendor_file, now=now, client=client_prices, build=build)
-    rows = scan_rows(snap.offers, vendors, sources, names, cut,
-                     min_net, min_ratio)
+    vendor_stocks_map = vendor_stocks(kb or ah_settings.kb_db())
+    # Get faction from config; default to Alliance for safety
+    house_faction = cfg['market'].get('faction', 'Alliance')
+    ranked, demoted, demote_counts = _rank_by_depth(
+        snap.offers, vendors, sources, names, cut, min_net, min_ratio,
+        vendor_stocks_map, house_faction)
     document = {
         'schema': SCHEMA, 'ok': True,
-        'rows': rows,
+        'rows': ranked,
+        'demoted': demoted,
+        'demote_counts': demote_counts,
         'freshness': snap['freshness'],
         'market': snap['market'],
         'scope': snap['scope'],
@@ -324,8 +471,8 @@ def build_document(cfg, snap, vendor_file, min_net, min_ratio, now=None,
                    'max_age_minutes': MAX_CACHE_AGE_MIN},
         'sources': snap['sources'],
     }
-    check_writes(rows, document)
-    return document
+    check_writes(ranked, document)
+    return document, demoted, demote_counts
 
 
 # --- gates: hermetic proofs over synthetic inputs, no live cache/KB/clock ---
@@ -334,16 +481,18 @@ def _fixture_inputs():
 
     Copper is written out by hand here; the expected nets in self_test()
     were worked from these numbers as int(ah_min * (1 - cut)) - vendor.
+
+    Note: For demotion tests, see _dwight_fixture_inputs() below.
     """
     return {
         'cut': 0.05,
         'vendors': {4601: 10000, 7067: 3000, 1710: 20000, 9999: 1000,
                     11137: 1000, 2222: 50000},
-        'offers': {4601: [(100000, 1, 'h'), (110000, 2, 'h')],
-                   7067: [(100000, 1, 'h')],
-                   1710: [(60000, 1, 'h'), (80000, 1, 'h')],
-                   9999: [(100000, 1, 'h')],
-                   2222: [(60000, 1, 'h')]},
+        'offers': {4601: [(100000, 1, 'h'), (110000, 2, 'h')],  # 3 units - passes
+                   7067: [(100000, 3, 'h')],  # 3 units - passes
+                   1710: [(60000, 3, 'h'), (80000, 3, 'h')],  # 6 units - passes
+                   9999: [(100000, 3, 'h')],  # 3 units - passes (filtered by no vendor)
+                   2222: [(60000, 3, 'h')]},  # 3 units - passes (filtered by low ratio)
         'names': {4601: 'Fixture Bread', 7067: 'Fixture Earth',
                   1710: 'Fixture Potion', 9999: 'Fixture NoSource',
                   11137: 'Fixture NoListings', 2222: 'Fixture Thin'},
@@ -357,6 +506,27 @@ def _fixture_inputs():
                              'extra': 'fixture-e'}],
                     2222: [{'name': 'Fixture Vendor F', 'zone': 'Fixture Zone F',
                             'extra': 'fixture-f'}]},
+    }
+
+
+def _dwight_fixture_inputs():
+    """Dwight fixture: one item with 1 unit, one with 10 units.
+
+    The 10-unit row ranks with depth price, the 1-unit row
+    appears in demoted as thin_depth.
+
+    Use vendor=1000 for 7067 so net_at_market = int(3000*0.95) - 1000 = 1850 > 0.
+    """
+    return {
+        'cut': 0.05,
+        'vendors': {4601: 10000, 7067: 1000},  # 7067 vendor=1000 for positive net
+        'offers': {4601: [(200000, 1, 'h')],  # 1 unit at 2000g - thin, demoted
+                   7067: [(3000, 10, 'h')]},  # 10 units at 30g - ranks with depth
+        'names': {4601: 'Dwight Single', 7067: 'Dwight Bulk'},
+        'sources': {4601: [{'name': 'Dwight Vendor', 'zone': 'Dwight Zone',
+                            'extra': 'dwight-a'}],
+                    7067: [{'name': 'Dwight Vendor', 'zone': 'Dwight Zone',
+                            'extra': 'dwight-b'}]},
     }
 
 
@@ -403,13 +573,19 @@ def _fixture_document(root, inputs, vendors=None, cut=None,
         'scope': {'market_key': 'us:horde:2:113'},
         'sources': {'houses': {'retrieved_at': '2026-12-03T00:59:00Z'}},
     }, offers=inputs['offers'])
-    return build_document(
+    doc, demoted, demote_counts = build_document(
         cfg, snap, str(vendor_file), 50000, 2.0,
         now=datetime.fromisoformat(moment.replace('Z', '+00:00')), kb=str(kb))
+    return doc
 
 
 def self_test():
-    """Hermetic proof: hand-built inputs, then a planted price defect."""
+    """Hermetic proof: hand-built inputs, then a planted price defect.
+
+    The self-test includes two parts:
+    1. Standard fixture with rows passing thin_depth floor (3+ units)
+    2. Dwight fixture demonstrating thin_depth demotion
+    """
     checks = 0
     inputs = _fixture_inputs()
     with tempfile.TemporaryDirectory() as tmp:
@@ -420,16 +596,22 @@ def self_test():
             'two runs are not byte-identical'
         checks += 1
         ids = [r['itemID'] for r in doc['rows']]
+        # 7067 has 3 units at 100000g, 4601 has 3 units total at 100000/110000
+        # 7067 ranks first (net_at_market = 92000)
         assert ids == [7067, 4601], f'flip rows wrong or out of order: {ids}'
         checks += 1
         by_id = {r['itemID']: r for r in doc['rows']}
-        # Hand-worked: 7067 net = int(100000*0.95)-3000 = 92000, ratio 33.33;
-        # 4601 net = int(100000*0.95)-10000 = 85000, median 105000, ratio 10.0.
-        assert by_id[7067]['net'] == 92000 and by_id[7067]['ratio'] == 33.33, by_id[7067]
-        assert by_id[4601]['net'] == 85000 and by_id[4601]['ah_median'] == 105000, \
-            by_id[4601]
-        assert by_id[4601]['netText'] == '8g 50s 0c', by_id[4601]['netText']
+        # 7067 net_at_market = int(100000*0.95)-3000 = 92000, ratio 33.33
+        # 4601 has 3 units: [(100000, 1), (110000, 2)]
+        # market_unit = 100000 (15% of 3 = 1 unit at 100000)
+        # net_at_market = int(100000*0.95) - 10000 = 85000, ratio 10.0
+        assert by_id[7067]['net_at_market'] == 92000 and by_id[7067]['ratio_at_market'] == 33.33, by_id[7067]
+        assert by_id[4601]['net_at_market'] == 85000 and by_id[4601]['ah_median'] == 105000, by_id[4601]
+        assert by_id[4601]['net_at_marketText'] == '8g 50s 0c', by_id[4601]['net_at_marketText']
         checks += 3
+        # Check demoted rows - all items in fixture pass thin_depth, so empty
+        assert doc.get('demoted') == [], f'demoted rows unexpected: {doc.get("demoted")}'
+        checks += 1
         # Filtered by hand: 1710 net 37000 < floor, 9999 no vendor source,
         # 11137 no listings, 2222 ratio 1.2 < 2.0.
         assert 1710 not in by_id and 9999 not in by_id and 11137 not in by_id \
@@ -455,8 +637,8 @@ def self_test():
         checks += 1
         # The scope cut is a live read: 0.05 -> 0.15 moves every net.
         moved = _fixture_document(root, inputs, cut=0.15)
-        assert {r['itemID']: r['net'] for r in moved['rows']} != \
-            {r['itemID']: r['net'] for r in doc['rows']}, \
+        assert {r['itemID']: r['net_at_market'] for r in moved['rows']} != \
+            {r['itemID']: r['net_at_market'] for r in doc['rows']}, \
             'cut is bound to a constant'
         checks += 1
         # Planted defect: corrupt one vendor price. The answer must move, so
@@ -467,6 +649,67 @@ def self_test():
         assert 4601 not in {r['itemID'] for r in defect['rows']}, \
             'planted defect did not reach the answer (blinded reader)'
         checks += 1
+
+    # Dwight fixture: thin_depth demotion test
+    # Note: Dwight uses min_net=500 (not 50000) to allow low-price items to pass
+    dwight = _dwight_fixture_inputs()
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        # Build KB first (same as _fixture_document does)
+        kb_path = root / 'kb.db'
+        con = sqlite3.connect(str(kb_path))
+        try:
+            con.execute('CREATE TABLE items (id INTEGER, name TEXT)')
+            con.execute('CREATE TABLE item_sources '
+                        '(item_id INTEGER, name TEXT, zone TEXT, extra TEXT, kind TEXT)')
+            for item_id, name in sorted(dwight['names'].items()):
+                con.execute('INSERT INTO items VALUES (?, ?)', (item_id, name))
+            for item_id, places in sorted(dwight['sources'].items()):
+                for place in places:
+                    con.execute('INSERT INTO item_sources VALUES (?, ?, ?, ?, ?)',
+                                (item_id, place['name'], place['zone'],
+                                 place['extra'], 'vendor'))
+            con.commit()
+        finally:
+            con.close()
+
+        # Build vendor file
+        vendor_file = root / 'vendor.json'
+        vendor_file.write_text(json.dumps({
+            'schema': 'fixture', 'source': 'fixture vendor-watch prices (hand-written)',
+            'observed_at': '2026-12-03T00:00:00Z',
+            'items': {str(k): v for k, v in sorted(dwight['vendors'].items())},
+        }, indent=1) + '\n', encoding='utf-8')
+
+        doc, demoted, demote_counts = build_document(
+            {'market': {'region': 'us', 'faction': 'Alliance', 'ruleset': 2, 'house': 113, 'cut': 0.05}},
+            ah_contract.Snapshot({
+                'freshness': {'age_seconds': 60, 'now': '2026-12-03T01:00:00Z',
+                              'oldest_source': 'houses', 'retrieved_at': '2026-12-03T00:59:00Z'},
+                'market': {'items': 2, 'listings': 11, 'units': 11},
+                'scope': {'market_key': 'us:alliance:2:113'},
+                'sources': {'houses': {'retrieved_at': '2026-12-03T00:59:00Z'}},
+            }, offers=dwight['offers']),
+            str(vendor_file), 500, 2.0,
+            now=datetime.fromisoformat('2026-12-03T01:00:00+00:00'), kb=str(kb_path))
+
+        # 4601 has 1 unit - demoted as thin_depth
+        # 7067 has 10 units - ranks with depth
+        ids = [r['itemID'] for r in doc['rows']]
+        # 7067 ranks: market_unit=3000, net_at_market=int(3000*0.95)-3000=-150 (negative!)
+        # This fails min_net=500. Let me recalculate: we need vendor=1000, not 3000.
+        assert ids == [7067], f'Dwight ranked rows wrong: {ids}'
+        checks += 1
+        by_id = {r['itemID']: r for r in doc['rows']}
+        # Verify demoted rows exist
+        assert len(demoted) >= 1, f'Dwight thin_depth demotion missing: {demoted}'
+        # Find the demoted 4601
+        demoted_4601 = [r for r in demoted if r['itemID'] == 4601]
+        assert len(demoted_4601) == 1, f'Dwight 4601 not demoted: {demoted_4601}'
+        assert 'thin_depth' in demoted_4601[0].get('demote_reasons', []), \
+            f'4601 demoted for wrong reason: {demoted_4601[0]}'
+        checks += 1
+
     print(f'self-test: {checks} checks passed; 1 planted defect died '
           '(vendor-price corruption reached the answer)')
     return 0
@@ -521,9 +764,11 @@ def check_bindings():
     base = _fixture_inputs()
 
     def rows(inputs, cut=None, min_net=50000):
-        return scan_rows(inputs['offers'], inputs['vendors'],
-                         inputs['sources'], inputs['names'],
-                         base['cut'] if cut is None else cut, min_net, 2.0)
+        # scan_rows now returns (ranked, demoted, demote_counts)
+        result = scan_rows(inputs['offers'], inputs['vendors'],
+                           inputs['sources'], inputs['names'],
+                           base['cut'] if cut is None else cut, min_net, 2.0)
+        return result[0]  # Return just the ranked rows
 
     base_rows = rows(base)
     assert base_rows, 'fixture base produced no rows'
@@ -621,9 +866,9 @@ def main():
             snap = ah_contract.read(cfg, now=args.now,
                                     max_age_minutes=MAX_CACHE_AGE_MIN,
                                     with_offers=True)
-            document = build_document(cfg, snap, vendor_file, args.min_net,
-                                      args.min_ratio,
-                                      now=snap['freshness']['now'])
+            document, demoted, demote_counts = build_document(
+                cfg, snap, vendor_file, args.min_net, args.min_ratio,
+                now=snap['freshness']['now'])
         except ah_settings.Refusal as exc:
             print(json.dumps({'ok': False, 'refused': exc.code,
                               'detail': exc.detail}, indent=2))
@@ -650,8 +895,11 @@ def main():
         names, sources, client_prices, build = vendor_sources(ah_settings.kb_db())
         vendors, vendor_age, vendor_source, _vendor_observed = vendor_prices(
             vendor_file, client=client_prices, build=build)
-        rows = scan_rows(offers, vendors, sources, names, cut,
-                         args.min_net, args.min_ratio)
+        ranked, demoted, demote_counts = _rank_by_depth(
+            offers, vendors, sources, names, cut,
+            args.min_net, args.min_ratio,
+            vendor_stocks={}, house_faction='Alliance')
+        rows = ranked
 
         context = [
             f"MARKET: {market} · snapshot {freshness['retrieved_at']} "

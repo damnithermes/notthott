@@ -1,11 +1,11 @@
 # Internal Cooldown — character-state availability report
 
-Retrieved 2026-12-04 from `HermesAddon-43.lua` (dump block `Internal-6796`), captured 2026-12-02 20:57:38Z. All timestamps below are UTC; ET = UTC−5. Character slug: `internal-cooldown`, US Forever, Normal ruleset.
+Retrieved 2026-12-09 from `HermesAddon-53.lua` (dump block `Internal-6796`), captured 2026-12-02 20:57:38Z. All timestamps below are UTC; ET = UTC−5. Character slug: `internal-cooldown`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
 |---|---|---|---|
-| Identity | Internal Cooldown, id 6796, level 2, Shaman, Alliance, guild Chosen | HermesAddon.lua dump | 2026-12-02T20:57:38Z |
+| Identity | Internal Cooldown, id 6796, level 2, Shaman, Alliance, guild Chosen | HermesAddon-53.lua | 2026-12-02T20:57:38Z |
 | Zone / bind | Elwynn Forest (Northshire Valley); bind Coldridge Valley; map 1429 | Dump `character` table | 2026-12-02T20:57:38Z |
 | Money | 0g 0s 0c (0 copper) | Dump `character` table | 2026-12-02T20:57:38Z |
 | XP | 180/900 | Dump `character` table | 2026-12-02T20:57:38Z |

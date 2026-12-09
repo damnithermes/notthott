@@ -304,5 +304,131 @@
    "zone": 1412,
    "route_note": ""
   }
- ]
+ ],
+ "log": [
+  {
+   "id": 92517,
+   "name": "The Criminal Element",
+   "level": 7,
+   "zone": "Zephras Isle",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "0/10 Highlands Bandit slain",
+     "done": false,
+     "have": 0,
+     "need": 10
+    },
+    {
+     "text": "0/1 \"Badwind\" Bennic slain",
+     "done": false,
+     "have": 0,
+     "need": 1
+    }
+   ]
+  },
+  {
+   "id": 92544,
+   "name": "Al'Aketh Thugs",
+   "level": 5,
+   "zone": "Zephras Isle",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "0/6 Al'Aketh Brute slain",
+     "done": false,
+     "have": 0,
+     "need": 6
+    },
+    {
+     "text": "0/4 Al'Aketh Neophyte slain",
+     "done": false,
+     "have": 0,
+     "need": 4
+    },
+    {
+     "text": "0/1 Malduko Cloudcrush slain",
+     "done": false,
+     "have": 0,
+     "need": 1
+    }
+   ]
+  },
+  {
+   "id": 94413,
+   "name": "A Magical Affront",
+   "level": 6,
+   "zone": "Zephras Isle",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "0/6 Windshaper Novice Seer defeated",
+     "done": false,
+     "have": 0,
+     "need": 6
+    }
+   ]
+  },
+  {
+   "id": 97965,
+   "name": "Camping 101: First Aid",
+   "level": 6,
+   "zone": "Camping",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "Raise your first aid skill to 20",
+     "done": false,
+     "have": 1,
+     "need": 1
+    }
+   ]
+  },
+  {
+   "id": 97967,
+   "name": "Camping 101: Fishing",
+   "level": 6,
+   "zone": "Camping",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "Raise your fishing skill to 20",
+     "done": false,
+     "have": 1,
+     "need": 1
+    }
+   ]
+  },
+  {
+   "id": 97968,
+   "name": "Camping 101: Herbalism",
+   "level": 6,
+   "zone": "Camping",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "Raise your herbalism skill to 20",
+     "done": false,
+     "have": 1,
+     "need": 1
+    }
+   ]
+  },
+  {
+   "id": 97970,
+   "name": "Camping 101: Mining",
+   "level": 6,
+   "zone": "Camping",
+   "complete": false,
+   "objectives": [
+    {
+     "text": "Raise your mining skill to 20",
+     "done": false,
+     "have": 1,
+     "need": 1
+    }
+   ]
+  }
+ ],
+ "log_dropped": 0
 }

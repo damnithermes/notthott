@@ -6115,8 +6115,13 @@ def case_quest_zone_membership(ctx):
     and a value that is not a member is drawn under its own label.
 
     The page set is the fixture's: quest 7787 (a QuestSort with a real place in
-    `end_where`), quest 868 (a QuestSort that is an area), and the items and
-    creatures their rows name.
+    `end_where`), quest 868 (a QuestSort that is an area), quest 5538 (turn-in
+    zone differs from quest zone), quest 92842 (no `end_where`), and the items
+    and creatures their rows name.
+
+    Turn-in location is never sourced from the quest's `zone` field:
+    - Quest 5538: turn-in zone is Tanaris (end_where), not Western Plaguelands (zone).
+    - Quest 92842: end_where is NULL, so the page must not draw any zone.
     """
     conn = ctx.search.connect(ctx.read_db)
     try:
@@ -6197,6 +6202,22 @@ def case_quest_zone_membership(ctx):
         _fail("quest-zone-membership",
               "structured quest sources replace the malformed KB summary",
               reward[:1200])
+
+    # Turn-in zone is never drawn from the quest's zone field:
+    # Quest 5538: turn-in zone is Tanaris (end_where), not Western Plaguelands (zone).
+    # Quest 92842: turn-in NPC exists but end_where is NULL, so no zone should be drawn.
+    # If a resolver incorrectly uses zone as a fallback, both cases must fail.
+    for qid, expected_zone, wrong_zone in ((5538, "Tanaris", "Western Plaguelands"),
+                                            (92842, None, "Western Plaguelands")):
+        subhead_text = subhead(f"/quest/{qid}")
+        if expected_zone and expected_zone not in subhead_text:
+            _fail("quest-zone-membership",
+                  f"quest {qid} header names its turn-in zone {expected_zone!r}",
+                  subhead_text)
+        if wrong_zone in subhead_text:
+            _fail("quest-zone-membership",
+                  f"quest {qid} header does not draw {wrong_zone!r} (it's the grant zone, not turn-in)",
+                  subhead_text)
 
 
 def case_npc_page(ctx):
@@ -13679,6 +13700,28 @@ def self_test(module_dir, fixture, character_fixture=None):
                'f"in {entry[\'zone\']}"')
         code, output = _run_child(module_copy, fixture, "quest-zone-membership")
         failures += expect_red("quest-zone-column canary", code, output,
+                               "quest-zone-membership")
+
+        # Quest 5538: zone is "Western Plaguelands" (a QuestSort that happens to
+        # be an area name), end_where is "Tanaris". The page must draw Tanaris,
+        # not Western Plaguelands. Planting zone in place makes it go red.
+        module_copy = tmp / "module-quest5538-zone"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py", 'core.get("place") or "",',
+               'core.get("zone") or "",')
+        code, output = _run_child(module_copy, fixture, "quest-zone-membership")
+        failures += expect_red("quest-5538-zone canary", code, output,
+                               "quest-zone-membership")
+
+        # Quest 92842: zone is "Western Plaguelands", end_where is NULL.
+        # The page must draw no zone at all. Planting zone when there's no place
+        # would draw Western Plaguelands incorrectly.
+        module_copy = tmp / "module-quest92842-zone"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py", 'core.get("place") or "",',
+               'core.get("zone") or "",')
+        code, output = _run_child(module_copy, fixture, "quest-zone-membership")
+        failures += expect_red("quest-92842-zone canary", code, output,
                                "quest-zone-membership")
         # 31. Never believe the claim: every character would read as a public
         #     profile and the owned/claim branch would never draw. The case must
