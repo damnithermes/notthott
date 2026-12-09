@@ -20,6 +20,10 @@ whole-job pseudo lanes.
     diff        run two gate revisions over the same corpus trees and compare
     self-test   planted defects each command must catch
 
+    --replay FIXTURE   recorded corpus rows against a hand-written expectation
+    --check-bindings   the corpus and the candidate revision both move the diff
+    --header           the provenance of this tool's answer, as JSON
+
 The corpus is an input, not a cache: `collect` never runs the gate, and
 `reproduce` never edits the corpus. A mismatch is noise until the environment
 that produced the recorded verdict is named; the report does that per row.
@@ -43,8 +47,36 @@ from pathlib import Path
 
 SCHEMA = "notthott-gate-corpus/1"
 REPORT_SCHEMA = "notthott-gate-equivalence/1"
+REPLAY_SCHEMA = "notthott-gate-equivalence-replay/1"
 DEFAULT_REPO = "ianweedlun/notthott"
 DEFAULT_CORPUS = "ops/trustgate/lane-corpus.json"
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = ROOT / "testing" / "fixtures" / "gate-equivalence" / "cases.json"
+
+# A replay fixture that names its own output as the expectation is refused, not
+# compared: the whole point of a recorded corpus is that a human read the CI log.
+DUMP_SOURCE = re.compile(r"(?i)^(?:tool|self|own)?\s*(?:output|dump|generated)\b|"
+                         r"^(?:n/?a|none|tbd|todo)$")
+
+# The determinism contract surface. `reads` names what the answer is bound to;
+# `--check-bindings` moves each varying read and requires the emitted diff to
+# move with it, so a report hard-coded to "identical" cannot pass.
+BINDINGS = {
+    "reads": {
+        "corpus": {"kind": "source", "varies": True,
+                   "why": "the rows under test are the corpus; a different row set is a different diff"},
+        "pinned": {"kind": "revision", "varies": True,
+                   "why": "the blessed gate revision decides the left-hand verdicts"},
+        "candidate": {"kind": "revision", "varies": True,
+                      "why": "the proposed gate revision decides the right-hand verdicts"},
+        "tree": {"kind": "input", "varies": False,
+                 "why": "the tree each row ran on; the merge/head choice is recorded, not judged"},
+        "timeout": {"kind": "bound", "varies": False,
+                    "why": "a lane that outruns it is a named timeout, never a pass"},
+    },
+    "writes": ["mode", "repo", "corpus", "corpus_digest", "pinned", "candidate",
+               "tree", "generated_at", "summary", "rows"],
+}
 
 # The gate surface a candidate revision may move. `reproduce` overlays these
 # paths from the gate revision onto the corpus tree; `diff` refuses a candidate
@@ -364,25 +396,25 @@ def load_corpus(path: Path) -> dict:
     return corpus
 
 
-def select_rows(corpus: dict, args) -> list:
+def select_rows(corpus: dict, *, lanes=None, shas=None) -> list:
     rows = corpus["rows"]
-    if args.lanes:
-        wanted = {part.strip() for part in args.lanes.split(",") if part.strip()}
+    if lanes:
+        wanted = {part.strip() for part in lanes.split(",") if part.strip()}
         unknown = wanted - {r["lane"] for r in rows}
         if unknown:
             raise SystemExit(f"--lanes names lane(s) not in the corpus: {sorted(unknown)}")
         rows = [r for r in rows if r["lane"] in wanted]
-    shas = []
+    order = []
     for row in rows:
-        if row["head_sha"] not in shas:
-            shas.append(row["head_sha"])
-    if args.shas is not None:
-        keep = set(shas[:args.shas])
+        if row["head_sha"] not in order:
+            order.append(row["head_sha"])
+    if shas is not None:
+        keep = set(order[:shas])
         rows = [r for r in rows if r["head_sha"] in keep]
     return rows
 
 
-def _run_rows(tree: Path, rows: list, args) -> list:
+def _run_rows(tree: Path, rows: list, timeout: float) -> list:
     results = []
     for row in rows:
         lane_id = row["lane"]
@@ -394,7 +426,7 @@ def _run_rows(tree: Path, rows: list, args) -> list:
                             "reason": "lane absent from the gate revision", "digest": None})
             continue
         started = time.time()
-        run = run_lane(tree, lane, args.timeout)
+        run = run_lane(tree, lane, timeout)
         expected = GH_CONCLUSION.get(row["conclusion"], row["conclusion"])
         klass = classify(expected, run["status"])
         results.append({**row, "expected": expected, "actual": run["status"],
@@ -411,11 +443,11 @@ def _pseudo_cmd(tree: Path, root: Path, lane_id: str) -> str:
     raise SystemExit(f"unknown pseudo lane {lane_id}")
 
 
-def _run_pseudo(tree: Path, root: Path, row: dict, args) -> dict:
+def _run_pseudo(tree: Path, root: Path, row: dict, timeout: float) -> dict:
     lane_id = row["lane"]
     cmd = _pseudo_cmd(tree, root, lane_id)
     fake = {"id": lane_id, "cmd": cmd, "cwd": ".", "env": {}}
-    run = run_lane(tree, fake, args.timeout)
+    run = run_lane(tree, fake, timeout)
     expected = GH_CONCLUSION.get(row["conclusion"], row["conclusion"])
     return {**row, "expected": expected, "actual": run["status"],
             "class": classify(expected, run["status"]), "rc": run["rc"],
@@ -448,7 +480,7 @@ def _write_report(path: str, payload: dict) -> None:
 def cmd_reproduce(args) -> int:
     root = Path(args.root).resolve()
     corpus = load_corpus(Path(args.corpus))
-    rows = select_rows(corpus, args)
+    rows = select_rows(corpus, lanes=args.lanes, shas=args.shas)
     gate_ref = args.gate_ref
     if gate_ref != "historical":
         if subprocess.run(["git", "-C", str(root), "cat-file", "-e",
@@ -469,10 +501,10 @@ def cmd_reproduce(args) -> int:
                 normal = [r for r in group if r["lane"] not in pseudo_ids]
                 if normal:
                     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
-                        results.extend(pool.map(lambda r: _run_rows(tree, [r], args)[0],
+                        results.extend(pool.map(lambda r: _run_rows(tree, [r], args.timeout)[0],
                                                 normal))
                 for row in constant:
-                    results.append(_run_pseudo(tree, root, row, args))
+                    results.append(_run_pseudo(tree, root, row, args.timeout))
             finally:
                 remove_tree(root, tree)
     finally:
@@ -517,39 +549,51 @@ def outside_gate(root: Path, pinned: str, candidate: str) -> list:
             and not p.endswith(".md") and not p.startswith("changelog.d/")]
 
 
-def cmd_diff(args) -> int:
-    root = Path(args.root).resolve()
-    corpus = load_corpus(Path(args.corpus))
-    outside = outside_gate(root, args.pinned, args.candidate)
+def _diff_class(pinned_status: str, candidate_status: str,
+                pinned_digest=None, candidate_digest=None) -> str:
+    klass = classify(pinned_status, candidate_status,
+                     expected_digest=pinned_digest, actual_digest=candidate_digest)
+    return "identical" if klass == "reproduced" else klass
+
+
+def diff_report(*, root: Path, corpus_path, pinned: str, candidate: str,
+                lanes=None, shas=None, tree: str = "merge",
+                timeout: float = 900.0) -> dict | None:
+    """The diff payload, or None when the candidate moves the input.
+
+    Split out of the CLI so `--check-bindings` can ask the same question twice
+    with one read moved, and read the answer back instead of scraping stdout.
+    """
+    corpus = load_corpus(Path(corpus_path))
+    outside = outside_gate(root, pinned, candidate)
     if outside:
-        print(f"refused: the candidate changes {len(outside)} path(s) outside the gate surface:",
-              file=sys.stderr)
+        print(f"refused: the candidate changes {len(outside)} path(s) outside "
+              f"the gate surface:", file=sys.stderr)
         for path in outside[:20]:
             print(f"  {path}", file=sys.stderr)
-        return 2
-    rows = select_rows(corpus, args)
+        return None
+    rows = select_rows(corpus, lanes=lanes, shas=shas)
     base = Path(tempfile.mkdtemp(prefix="gate-eq-diff-"))
     results = []
     try:
         for sha in list(dict.fromkeys(r["head_sha"] for r in rows)):
             group = [r for r in rows if r["head_sha"] == sha]
             left = ensure_tree(root, sha, group[0]["pr"], group[0].get("merge_sha"),
-                               base / "pinned", args.tree)
+                               base / "pinned", tree)
             right = ensure_tree(root, sha, group[0]["pr"], group[0].get("merge_sha"),
-                                base / "candidate", args.tree)
+                                base / "candidate", tree)
             try:
-                overlay_gate(root, left, args.pinned)
-                overlay_gate(root, right, args.candidate)
+                overlay_gate(root, left, pinned)
+                overlay_gate(root, right, candidate)
                 for row in group:
                     if row["lane"] in {pid for pid, _ in PSEUDO_JOBS.values()}:
-                        a = _run_pseudo(left, root, row, args)
-                        b = _run_pseudo(right, root, row, args)
+                        a = _run_pseudo(left, root, row, timeout)
+                        b = _run_pseudo(right, root, row, timeout)
                     else:
-                        a = _run_rows(left, [row], args)[0]
-                        b = _run_rows(right, [row], args)[0]
-                    klass = classify(a["actual"], b["actual"],
-                                     expected_digest=a["digest"], actual_digest=b["digest"])
-                    klass = "identical" if klass == "reproduced" else klass
+                        a = _run_rows(left, [row], timeout)[0]
+                        b = _run_rows(right, [row], timeout)[0]
+                    klass = _diff_class(a["actual"], b["actual"],
+                                        a["digest"], b["digest"])
                     results.append({**row, "pinned": a["actual"], "candidate": b["actual"],
                                     "pinned_digest": a["digest"], "candidate_digest": b["digest"],
                                     "class": klass, "tail": b.get("tail", "")})
@@ -559,18 +603,235 @@ def cmd_diff(args) -> int:
     finally:
         shutil.rmtree(base, ignore_errors=True)
 
-    summary = summarize(results)
-    payload = {"schema": REPORT_SCHEMA, "mode": "diff", "repo": corpus["repo"],
-               "corpus": str(Path(args.corpus).resolve()), "corpus_digest": corpus["digest"],
-               "pinned": args.pinned, "candidate": args.candidate, "tree": args.tree,
-               "generated_at": utcnow(), "summary": summary, "rows": results}
+    return {"schema": REPORT_SCHEMA, "mode": "diff", "repo": corpus.get("repo", ""),
+            "corpus": str(Path(corpus_path).resolve()), "corpus_digest": corpus["digest"],
+            "pinned": pinned, "candidate": candidate, "tree": tree,
+            "generated_at": utcnow(), "summary": summarize(results), "rows": results}
+
+
+def cmd_diff(args) -> int:
+    root = Path(args.root).resolve()
+    payload = diff_report(root=root, corpus_path=args.corpus, pinned=args.pinned,
+                          candidate=args.candidate, lanes=args.lanes, shas=args.shas,
+                          tree=args.tree, timeout=args.timeout)
+    if payload is None:
+        return 2
+    summary = payload["summary"]
     if args.out:
         _write_report(args.out, payload)
     print(f"diff {args.pinned} -> {args.candidate}: "
           f"{summary['by_class'].get('identical', 0)}/{summary['rows']} identical")
     for klass, count in summary["by_class"].items():
         print(f"  {klass}: {count}")
-    return 0 if set(summary["by_class"]) <= {"identical"} or not results else 1
+    return 0 if set(summary["by_class"]) <= {"identical"} or not payload["rows"] else 1
+
+
+# ------------------------------------------------- replay, bindings, header
+
+def replay(path: Path) -> int:
+    """Recorded corpus rows through the comparator, against a hand-written
+    expectation.
+
+    The expectation in the fixture is the *answer* a human derived from the CI
+    log (every recorded conclusion normalized to a verdict, and the class each
+    row must fall into when a gate revision moves) — never the tool's own output
+    dumped back in. A fixture whose `source` names a dump is refused outright.
+    """
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"cannot read {path}: {exc}", file=sys.stderr)
+        return 2
+    if doc.get("schema") != REPLAY_SCHEMA:
+        print(f"replay: {path.name} schema {doc.get('schema')!r}, expected "
+              f"{REPLAY_SCHEMA!r}", file=sys.stderr)
+        return 2
+    source = str(doc.get("source") or "").strip()
+    if not source or DUMP_SOURCE.match(source):
+        print(f"replay: {path.name} names {source!r} as its source; a dumped or "
+              f"unnamed expectation is not an expectation", file=sys.stderr)
+        return 2
+    corpus = doc.get("corpus") or {}
+    rows = corpus.get("rows") or []
+    if not rows or sha256_bytes(canonical(rows)) != corpus.get("digest"):
+        print(f"replay: {path.name} rows do not match their recorded digest",
+              file=sys.stderr)
+        return 2
+    failures = 0
+    for case in doc.get("cases") or []:
+        want = case.get("expect") or {}
+        selected = select_rows({"rows": rows}, lanes=case.get("lanes"),
+                               shas=case.get("shas"))
+        problems = []
+        selected_keys = sorted(f"{r['head_sha']}|{r['lane']}" for r in selected)
+        if selected_keys != sorted(want.get("selected") or selected_keys):
+            problems.append(f"selected {len(selected_keys)} row(s), expected "
+                            f"{len(want.get('selected') or [])}")
+        outcomes = case.get("outcomes") or {}
+        results, missing = [], []
+        for row in selected:
+            key = f"{row['head_sha']}|{row['lane']}"
+            recorded = outcomes.get(key)
+            if recorded is None:
+                missing.append(key)
+                continue
+            results.append({**row, "pinned": recorded["pinned"],
+                            "candidate": recorded["candidate"],
+                            "pinned_digest": recorded.get("pinned_digest"),
+                            "candidate_digest": recorded.get("candidate_digest"),
+                            "class": _diff_class(recorded["pinned"], recorded["candidate"],
+                                                 recorded.get("pinned_digest"),
+                                                 recorded.get("candidate_digest"))})
+        if missing:
+            problems.append(f"no recorded outcome for {len(missing)} row(s): {missing[:3]}")
+        summary = summarize(results)
+        if summary["rows"] != want.get("rows"):
+            problems.append(f"{summary['rows']} row(s), expected {want.get('rows')}")
+        if summary["by_class"] != (want.get("by_class") or {}):
+            problems.append(f"classes {summary['by_class']}, expected {want.get('by_class')}")
+        got_mismatch = sorted(f"{r['head_sha']}|{r['lane']}" for r in results
+                              if r["class"] != "identical")
+        if got_mismatch != sorted(want.get("mismatches") or []):
+            problems.append(f"mismatches {got_mismatch}, expected {want.get('mismatches')}")
+        for row in selected:
+            verdict = GH_CONCLUSION.get(row["conclusion"], row["conclusion"])
+            if verdict != want.get("recorded_verdict"):
+                problems.append(f"{row['head_sha'][:8]}|{row['lane'][:40]}: recorded "
+                                f"{verdict}, expected {want.get('recorded_verdict')}")
+                break
+        failures += 1 if problems else 0
+        print(f"{'PASS' if not problems else 'FAIL'} replay {case.get('name')}: "
+              f"{summary['by_class']}")
+        for problem in problems:
+            print(f"  {problem}", file=sys.stderr)
+    if failures:
+        print(f"replay: {failures} case(s) differ from {Path(path).name}", file=sys.stderr)
+        return 1
+    print(f"replay: {len(doc.get('cases') or [])} case(s) from {Path(path).name}")
+    return 0
+
+
+BINDINGS_LANES = (("docs", "testing/docs.sh", 'echo "docs ok 3/3"\nexit 0\n'),
+                  ("provenance", "testing/provenance.sh", 'echo "prov ok 1/1"\nexit 0\n'),
+                  ("vendor", "testing/vendor.sh", 'echo "vendor ok 2/2"\nexit 0\n'))
+BINDINGS_LOOSENED = 'echo "vendor loosened: nothing checked"\nexit 1\n'
+
+
+def _throwaway_gate_repo(tmp: Path):
+    """A three-commit repo with a real lane surface, so `diff` can be asked the
+    same question under two corpora and three revisions without the network."""
+    repo = tmp / "repo"
+    repo.mkdir()
+    env = {**os.environ, "GIT_AUTHOR_NAME": "eq", "GIT_AUTHOR_EMAIL": "eq@localhost",
+           "GIT_COMMITTER_NAME": "eq", "GIT_COMMITTER_EMAIL": "eq@localhost"}
+
+    def g(*argv: str) -> str:
+        subprocess.run(["git", "-C", str(repo), *argv], check=True,
+                       capture_output=True, env=env)
+        return subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"],
+                              capture_output=True, text=True, env=env).stdout.strip()
+
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True,
+                   capture_output=True, env=env)
+    (repo / "base.txt").write_text("input\n")
+
+    def write_surface(vendor_body: str) -> None:
+        testing = repo / "testing"
+        testing.mkdir(exist_ok=True)
+        registry = [{"name": name, "id": name, "cmd": f"bash {script}",
+                     "cwd": ".", "env": {}}
+                    for name, script, _ in BINDINGS_LANES]
+        (testing / "gates.py").write_text("ALL = " + repr(registry) + "\n")
+        for _, script, body in BINDINGS_LANES:
+            (repo / script).write_text(body)
+        (testing / "vendor.sh").write_text(vendor_body)
+
+    write_surface(BINDINGS_LANES[2][2])
+    g("add", "-A")
+    tree = g("commit", "-qm", "tree")
+    write_surface(BINDINGS_LOOSENED)
+    g("add", "-A")
+    candidate = g("commit", "-qm", "candidate")
+    return repo, tree, candidate
+
+
+def _write_corpus(path: Path, rows: list) -> None:
+    path.write_text(json.dumps({"schema": SCHEMA, "repo": "throwaway/check-bindings",
+                                "collected_at": utcnow(), "rows": rows,
+                                "digest": sha256_bytes(canonical(rows))},
+                               indent=1, sort_keys=True) + "\n")
+
+
+def check_bindings() -> int:
+    """Every declared varying read must move the emitted diff: the corpus, the
+    pinned revision and the candidate revision each get one read moved, and the
+    report must change with it. A report hard-coded to `identical` fails here."""
+    failures = 0
+    with tempfile.TemporaryDirectory(prefix="eq-bindings-") as td:
+        tmp = Path(td)
+        repo, tree, candidate = _throwaway_gate_repo(tmp)
+        rows = [{"pr": 1, "head_sha": tree, "merge_sha": None, "run_id": 1,
+                 "job": "pipeline", "step": name, "step_number": 1,
+                 "lane": name, "merged_at": "2026-12-09T00:00:00Z",
+                 "conclusion": "success"} for name, _, _ in BINDINGS_LANES]
+        all_corpus = tmp / "corpus-all.json"
+        two_corpus = tmp / "corpus-two.json"
+        _write_corpus(all_corpus, rows)
+        _write_corpus(two_corpus, [r for r in rows if r["lane"] != "vendor"])
+
+        same = diff_report(root=repo, corpus_path=all_corpus, pinned=tree,
+                           candidate=tree, tree="head", timeout=120)
+        moved = diff_report(root=repo, corpus_path=all_corpus, pinned=tree,
+                            candidate=candidate, tree="head", timeout=120)
+        smaller = diff_report(root=repo, corpus_path=two_corpus, pinned=tree,
+                              candidate=candidate, tree="head", timeout=120)
+        swapped = diff_report(root=repo, corpus_path=all_corpus, pinned=candidate,
+                              candidate=tree, tree="head", timeout=120)
+
+    def classes(payload):
+        return (payload or {}).get("summary", {}).get("by_class")
+
+    baseline = classes(same)
+    candidate_moved = classes(moved)
+    corpus_moved = classes(smaller)
+    pinned_moved = classes(swapped)
+
+    checks = [
+        ("baseline", baseline == {"identical": 3},
+         f"a candidate identical to the pin must report 3 identical; got {baseline}"),
+        ("candidate", candidate_moved != baseline
+         and candidate_moved == {"identical": 2, "verdict-mismatch": 1},
+         f"the loosened candidate must flip exactly the vendor lane; got {candidate_moved}"),
+        ("pinned", pinned_moved == {"identical": 2, "verdict-mismatch": 1},
+         f"swapping pinned and candidate must move the verdict too; got {pinned_moved}"),
+        ("corpus", corpus_moved == {"identical": 2} and corpus_moved != candidate_moved,
+         f"dropping the vendor row must shrink the diff; got {corpus_moved}"),
+    ]
+    for name, ok, detail in checks:
+        failures += 0 if ok else 1
+        print(f"{'PASS' if ok else 'FAIL'} binding {name}: "
+              f"{'moves the emitted diff' if ok else detail}")
+    print(f"check-bindings: {len(checks) - failures}/{len(checks)} read(s) reach the diff")
+    return 0 if not failures else 1
+
+
+def header() -> dict:
+    """The provenance of this tool's answer, as a JSON document."""
+    def git(*argv: str) -> str:
+        try:
+            done = subprocess.run(["git", "-C", str(ROOT), *argv],
+                                  capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        return done.stdout.strip() if done.returncode == 0 else ""
+
+    checked = git("log", "-1", "--format=%cI", "--",
+                  str(FIXTURE.relative_to(ROOT)))
+    return {"source": "testing/gate_equivalence.py",
+            "build": git("rev-parse", "--short", "HEAD") or "unknown",
+            "generated_at": utcnow(),
+            "content_checked_at": checked or "unrecorded",
+            "bindings": BINDINGS}
 
 
 # ------------------------------------------------------------------- self-test
@@ -628,6 +889,16 @@ def cmd_self_test(args) -> int:
         checks.append(("the pseudo-job commands still match ci.yml",
                        all(cmd.split(" && ")[0] in ci and cmd.split(" && ")[1] in ci
                            for _, cmd in PSEUDO_JOBS.values())))
+        fixture_ok = FIXTURE.is_file()
+        if fixture_ok:
+            try:
+                record = json.loads(FIXTURE.read_text(encoding="utf-8"))
+                fixture_ok = (record.get("schema") == REPLAY_SCHEMA
+                              and sha256_bytes(canonical(record["corpus"]["rows"]))
+                              == record["corpus"].get("digest"))
+            except (OSError, ValueError, KeyError):
+                fixture_ok = False
+        checks.append(("the replay fixture is present and self-consistent", fixture_ok))
 
         scratch = tmp / "repo"
         scratch.mkdir()
@@ -670,7 +941,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="differential gate equivalence: corpus, calibration, and diff")
     parser.add_argument("--root", default=".", help="repository root (default: cwd)")
-    sub = parser.add_subparsers(dest="command", required=True)
+    parser.add_argument("--self-test", action="store_true",
+                        help="planted defects the comparator must catch")
+    parser.add_argument("--replay", metavar="FIXTURE",
+                        help="recorded corpus rows against a hand-written expectation")
+    parser.add_argument("--check-bindings", action="store_true",
+                        help="move each varying read and require the emitted diff to move")
+    parser.add_argument("--header", action="store_true",
+                        help="print the provenance header and exit")
+    sub = parser.add_subparsers(dest="command")
 
     collect = sub.add_parser("collect", help="record merged PRs' CI step verdicts")
     collect.add_argument("--repo", default=DEFAULT_REPO)
@@ -709,8 +988,21 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
-    args = build_parser().parse_args(argv)
-    return args.func(args)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.replay:
+        return replay(Path(args.replay))
+    if args.check_bindings:
+        return check_bindings()
+    if args.header:
+        print(json.dumps(header(), indent=1, sort_keys=True))
+        return 0
+    if getattr(args, "self_test", False):
+        return cmd_self_test(args)
+    if getattr(args, "command", None) and hasattr(args, "func"):
+        return args.func(args)
+    parser.print_help()
+    return 2
 
 
 if __name__ == "__main__":

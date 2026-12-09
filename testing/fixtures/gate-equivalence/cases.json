@@ -1,0 +1,397 @@
+{
+ "cases": [
+  {
+   "expect": {
+    "by_class": {
+     "identical": 9
+    },
+    "mismatches": [],
+    "recorded_verdict": "pass",
+    "rows": 9
+   },
+   "name": "recorded-verdicts-reproduce",
+   "outcomes": {
+    "709ef047bedba194f4c3df52a39340377254a299|docs-site-first-any-player-intent": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "709ef047bedba194f4c3df52a39340377254a299|provenance-one-build-id-or-a-named-refusal": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "709ef047bedba194f4c3df52a39340377254a299|vendoring-pinned-licensed-counted": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|docs-site-first-any-player-intent": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|provenance-one-build-id-or-a-named-refusal": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|vendoring-pinned-licensed-counted": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "dd585f1db5207e3ded6592ea4f31d175aeebfe10|docs-site-first-any-player-intent": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "dd585f1db5207e3ded6592ea4f31d175aeebfe10|provenance-one-build-id-or-a-named-refusal": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "dd585f1db5207e3ded6592ea4f31d175aeebfe10|vendoring-pinned-licensed-counted": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   }
+  },
+  {
+   "expect": {
+    "by_class": {
+     "identical": 2
+    },
+    "mismatches": [],
+    "recorded_verdict": "pass",
+    "rows": 2,
+    "selected": [
+     "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|docs-site-first-any-player-intent",
+     "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|provenance-one-build-id-or-a-named-refusal"
+    ]
+   },
+   "lanes": "docs-site-first-any-player-intent,provenance-one-build-id-or-a-named-refusal",
+   "name": "newest-sha-two-lanes",
+   "outcomes": {
+    "709ef047bedba194f4c3df52a39340377254a299|docs-site-first-any-player-intent": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "709ef047bedba194f4c3df52a39340377254a299|provenance-one-build-id-or-a-named-refusal": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "709ef047bedba194f4c3df52a39340377254a299|vendoring-pinned-licensed-counted": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|docs-site-first-any-player-intent": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|provenance-one-build-id-or-a-named-refusal": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|vendoring-pinned-licensed-counted": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "dd585f1db5207e3ded6592ea4f31d175aeebfe10|docs-site-first-any-player-intent": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "dd585f1db5207e3ded6592ea4f31d175aeebfe10|provenance-one-build-id-or-a-named-refusal": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "dd585f1db5207e3ded6592ea4f31d175aeebfe10|vendoring-pinned-licensed-counted": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   },
+   "shas": 1
+  },
+  {
+   "expect": {
+    "by_class": {
+     "identical": 8,
+     "verdict-mismatch": 1
+    },
+    "mismatches": [
+     "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|vendoring-pinned-licensed-counted"
+    ],
+    "recorded_verdict": "pass",
+    "rows": 9
+   },
+   "name": "a-candidate-that-loosens-the-vendor-lane",
+   "outcomes": {
+    "709ef047bedba194f4c3df52a39340377254a299|docs-site-first-any-player-intent": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "709ef047bedba194f4c3df52a39340377254a299|provenance-one-build-id-or-a-named-refusal": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "709ef047bedba194f4c3df52a39340377254a299|vendoring-pinned-licensed-counted": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|docs-site-first-any-player-intent": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|provenance-one-build-id-or-a-named-refusal": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|vendoring-pinned-licensed-counted": {
+     "candidate": "fail",
+     "pinned": "pass"
+    },
+    "dd585f1db5207e3ded6592ea4f31d175aeebfe10|docs-site-first-any-player-intent": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "dd585f1db5207e3ded6592ea4f31d175aeebfe10|provenance-one-build-id-or-a-named-refusal": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "dd585f1db5207e3ded6592ea4f31d175aeebfe10|vendoring-pinned-licensed-counted": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   }
+  },
+  {
+   "expect": {
+    "by_class": {
+     "bytes-diff": 1,
+     "identical": 8
+    },
+    "mismatches": [
+     "709ef047bedba194f4c3df52a39340377254a299|docs-site-first-any-player-intent"
+    ],
+    "recorded_verdict": "pass",
+    "rows": 9
+   },
+   "name": "a-candidate-that-moves-the-docs-bytes",
+   "outcomes": {
+    "709ef047bedba194f4c3df52a39340377254a299|docs-site-first-any-player-intent": {
+     "candidate": "pass",
+     "candidate_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "pinned": "pass",
+     "pinned_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "709ef047bedba194f4c3df52a39340377254a299|provenance-one-build-id-or-a-named-refusal": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "709ef047bedba194f4c3df52a39340377254a299|vendoring-pinned-licensed-counted": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|docs-site-first-any-player-intent": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|provenance-one-build-id-or-a-named-refusal": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "80f02c5926768ea2bc6f4ade5fc2a9c529e37400|vendoring-pinned-licensed-counted": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "dd585f1db5207e3ded6592ea4f31d175aeebfe10|docs-site-first-any-player-intent": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "dd585f1db5207e3ded6592ea4f31d175aeebfe10|provenance-one-build-id-or-a-named-refusal": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "dd585f1db5207e3ded6592ea4f31d175aeebfe10|vendoring-pinned-licensed-counted": {
+     "candidate": "pass",
+     "candidate_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "pinned": "pass",
+     "pinned_digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   }
+  }
+ ],
+ "corpus": {
+  "digest": "80d67aa716ece77d165287cfb9ec510acb4ebf37aba7cec44552fa460673ccb5",
+  "rows": [
+   {
+    "conclusion": "success",
+    "head_sha": "80f02c5926768ea2bc6f4ade5fc2a9c529e37400",
+    "job": "pipeline",
+    "lane": "vendoring-pinned-licensed-counted",
+    "merge_sha": "977400da33df8c09f3c7708440bfacd0669e01ac",
+    "merged_at": "2026-12-09T06:31:33Z",
+    "pr": 332,
+    "run_id": 48243924828,
+    "step": "Vendoring: pinned, licensed, counted",
+    "step_number": 29
+   },
+   {
+    "conclusion": "success",
+    "head_sha": "80f02c5926768ea2bc6f4ade5fc2a9c529e37400",
+    "job": "pipeline",
+    "lane": "provenance-one-build-id-or-a-named-refusal",
+    "merge_sha": "977400da33df8c09f3c7708440bfacd0669e01ac",
+    "merged_at": "2026-12-09T06:31:33Z",
+    "pr": 332,
+    "run_id": 48243924828,
+    "step": "Provenance: one build id, or a named refusal",
+    "step_number": 30
+   },
+   {
+    "conclusion": "success",
+    "head_sha": "80f02c5926768ea2bc6f4ade5fc2a9c529e37400",
+    "job": "pipeline",
+    "lane": "docs-site-first-any-player-intent",
+    "merge_sha": "977400da33df8c09f3c7708440bfacd0669e01ac",
+    "merged_at": "2026-12-09T06:31:33Z",
+    "pr": 332,
+    "run_id": 48243924828,
+    "step": "Docs: site-first, any-player intent",
+    "step_number": 17
+   },
+   {
+    "conclusion": "success",
+    "head_sha": "709ef047bedba194f4c3df52a39340377254a299",
+    "job": "pipeline",
+    "lane": "vendoring-pinned-licensed-counted",
+    "merge_sha": "d1c9ef117d9cc64985a5fcd9dde00dbd18464a63",
+    "merged_at": "2026-12-09T06:17:09Z",
+    "pr": 330,
+    "run_id": 48242022939,
+    "step": "Vendoring: pinned, licensed, counted",
+    "step_number": 29
+   },
+   {
+    "conclusion": "success",
+    "head_sha": "709ef047bedba194f4c3df52a39340377254a299",
+    "job": "pipeline",
+    "lane": "provenance-one-build-id-or-a-named-refusal",
+    "merge_sha": "d1c9ef117d9cc64985a5fcd9dde00dbd18464a63",
+    "merged_at": "2026-12-09T06:17:09Z",
+    "pr": 330,
+    "run_id": 48242022939,
+    "step": "Provenance: one build id, or a named refusal",
+    "step_number": 30
+   },
+   {
+    "conclusion": "success",
+    "head_sha": "709ef047bedba194f4c3df52a39340377254a299",
+    "job": "pipeline",
+    "lane": "docs-site-first-any-player-intent",
+    "merge_sha": "d1c9ef117d9cc64985a5fcd9dde00dbd18464a63",
+    "merged_at": "2026-12-09T06:17:09Z",
+    "pr": 330,
+    "run_id": 48242022939,
+    "step": "Docs: site-first, any-player intent",
+    "step_number": 17
+   },
+   {
+    "conclusion": "success",
+    "head_sha": "dd585f1db5207e3ded6592ea4f31d175aeebfe10",
+    "job": "pipeline",
+    "lane": "vendoring-pinned-licensed-counted",
+    "merge_sha": "9e34a42a342110f734a63f03a002b7e69b8f371c",
+    "merged_at": "2026-12-09T05:59:16Z",
+    "pr": 328,
+    "run_id": 48239740962,
+    "step": "Vendoring: pinned, licensed, counted",
+    "step_number": 29
+   },
+   {
+    "conclusion": "success",
+    "head_sha": "dd585f1db5207e3ded6592ea4f31d175aeebfe10",
+    "job": "pipeline",
+    "lane": "provenance-one-build-id-or-a-named-refusal",
+    "merge_sha": "9e34a42a342110f734a63f03a002b7e69b8f371c",
+    "merged_at": "2026-12-09T05:59:16Z",
+    "pr": 328,
+    "run_id": 48239740962,
+    "step": "Provenance: one build id, or a named refusal",
+    "step_number": 30
+   },
+   {
+    "conclusion": "success",
+    "head_sha": "dd585f1db5207e3ded6592ea4f31d175aeebfe10",
+    "job": "pipeline",
+    "lane": "docs-site-first-any-player-intent",
+    "merge_sha": "9e34a42a342110f734a63f03a002b7e69b8f371c",
+    "merged_at": "2026-12-09T05:59:16Z",
+    "pr": 328,
+    "run_id": 48239740962,
+    "step": "Docs: site-first, any-player intent",
+    "step_number": 17
+   }
+  ]
+ },
+ "schema": "notthott-gate-equivalence-replay/1",
+ "source": "ops/trustgate/lane-corpus.json rows for merged PRs #332, #330 and #328; every recorded step verdict is the CI run log's `success`, read by hand on 2026-12-09. The per-row classes are the comparator's contract, written here, never dumped from the tool."
+}

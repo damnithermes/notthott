@@ -444,6 +444,6 @@ reason = "complete on arrival (t_e4abd4b6, 2026-12-09): --self-test proves the v
 
 [[file]]
 path = "gate_equivalence.py"
-missing = ["replay", "bindings", "header"]
+missing = []
 kind = "transport-or-driver"
-reason = "frozen on arrival (t_9279e109): a harness that runs the lane registry by subprocess over a corpus of historical trees, not an answer-over-data capability; --self-test plants fifteen comparator defects (flipped verdict, byte drift, unreproducible skip, refused out-of-surface candidate), the corpus digest is the provenance it reports, and no --replay expectation, BINDINGS or --header exists yet"
+reason = "complete (t_fa905365, 2026-12-09): --replay replays nine hand-derived verdicts and classes from the corpus rows of merged PRs #332/#330/#328 (a dumped fixture is refused by its source), --check-bindings moves the corpus, the pinned revision and the candidate revision and requires the emitted diff to move with each, --header names the fixture, build, generation and content-check times, and --self-test plants sixteen comparator defects (flipped verdict, byte drift, unreproducible skip, refused out-of-surface candidate)"
