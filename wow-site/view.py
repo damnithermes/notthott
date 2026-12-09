@@ -34,8 +34,10 @@ import quest as quest_data
 
 # The AGPL source offer lives in every footer, so it cannot drift from the
 # licence: §13 wants a visitor to be able to reach the Corresponding Source.
-SOURCE_URL = "https://github.com/damnithermes/notthott"
-SOURCE_TEXT = "Source, issues and suggestions: github.com/damnithermes/notthott"
+# One constant, one owner: the repository moved to ianweedlun/notthott on
+# 2026-12-08, and every footer link follows this pair rather than repeating it.
+SOURCE_URL = "https://github.com/ianweedlun/notthott"
+SOURCE_TEXT = "Source, issues and suggestions: github.com/ianweedlun/notthott"
 # The provenance layer: every block names the tier its numbers came from, the
 # availability chip names where an item can be got, and every footer carries the
 # receipt `receipts.py` projects from CAPABILITIES.md and docs/design-system.md.
