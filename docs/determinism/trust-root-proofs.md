@@ -197,3 +197,28 @@ The receipt is the instrument's own output, so a green receipt proves the
 mechanism ran, not that the tree is honest — the tree's honesty is the manifest's
 claim, and the manifest is root-owned. Compare `host_commit` to the commit you
 checked out; a receipt from another commit is a receipt for another tree.
+
+## 7. Two holes the crew found in the gatekeeper itself (2026-12-09)
+
+The crew's independent pass on #305 asked the right question — does the fix reach
+the code that actually decides? — and the answer was no. Both holes #305 was
+written to close were live in the root gatekeeper:
+
+1. **Replace refs.** `git()` and `blob_at()` ran with the inherited environment,
+   so `refs/replace/*` in the agent-writable repo could rewrite what `cat-file`
+   and `rev-list` reported. Reproduced by hand: with a replace ref in place the
+   gatekeeper read `REAL` where the commit said `FAKE`; only
+   `GIT_NO_REPLACE_OBJECTS=1` returned the true bytes. That steered every digest,
+   including the ones `build_manifest` would write into the root-owned pin.
+2. **Merge resolution.** The advance gate proved the PR *head*'s three checks and
+   never compared the merge commit's tree to that head. A conflict resolution
+   that rewrote a verdict-core file produced bytes nobody's CI ever saw.
+
+Both are closed in the gatekeeper now, each with a planted-defect self-test
+(G18, G19): the guarded read ignores the replace ref, and a merge whose gate
+bytes differ from its proved head refuses with `trust-root-merge-resolution`.
+A squash merge changes no pinned bytes and still passes.
+
+The lesson is the one this page already states: a fix is not in place until it is
+in the file that runs. #305 hardened `repin_trust_root.py`, which nothing
+schedules; the gatekeeper is what runs.
