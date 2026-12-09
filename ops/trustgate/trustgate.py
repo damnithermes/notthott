@@ -211,18 +211,26 @@ class GitHub:
 # ------------------------------------------------------------------------ tree
 
 
+def _git_env() -> dict[str, str]:
+    """Environment every git read in the gatekeeper runs under.
+
+    `refs/replace/*` rewrites what cat-file and rev-list report, and it lives
+    in the agent-writable repository. Without this, a replace ref can steer
+    the digests and the first-parent window this gatekeeper believes main
+    has — the hole PR #305 found in the old repin path, here where it
+    actually decides. Proved by self-test G18.
+    """
+    return dict(os.environ, GIT_NO_REPLACE_OBJECTS="1")
+
+
 def git(root: Path, *args: str) -> subprocess.CompletedProcess:
-    # `refs/replace/*` rewrites what cat-file and rev-list report, and it lives in
-    # the agent-writable repository. Without this, a replace ref can steer the
-    # digests this gatekeeper believes main contains — the hole PR #305 found in
-    # the old repin path, here where it actually decides. Proved by self-test G18.
-    env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1")
     # Root reading a repository owned by the service user trips git's ownership
     # check, and every digest then reads "absent" — which looks exactly like a
     # tampered tree. Name the one directory this gatekeeper is allowed to read.
     return subprocess.run(["git", "-C", str(root), "-c", f"safe.directory={root}",
                            *args],
-                          capture_output=True, text=True, timeout=120, env=env)
+                          capture_output=True, text=True, timeout=120,
+                          env=_git_env())
 
 
 def resolve(root: Path, ref: str) -> str | None:
@@ -234,10 +242,9 @@ def resolve(root: Path, ref: str) -> str | None:
 
 
 def blob_at(root: Path, sha: str, rel: str) -> bytes | None:
-    env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1")
     proc = subprocess.run(["git", "-C", str(root), "-c", f"safe.directory={root}",
                            "cat-file", "blob", f"{sha}:{rel}"],
-                          capture_output=True, timeout=120, env=env)
+                          capture_output=True, timeout=120, env=_git_env())
     return proc.stdout if proc.returncode == 0 else None
 
 
@@ -336,12 +343,36 @@ def validate_manifest(manifest: dict, path: Path) -> None:
 # --------------------------------------------------------------------- verify
 
 
+def check_gatekeeper_digest(manifest: dict) -> None:
+    """Refuse a manifest that does not name the gatekeeper bytes running.
+
+    The manifest pins the served tree, not the tool that reads it. Without
+    this, a swapped or updated gatekeeper could be run against an old manifest
+    and report "intact" for bytes it did not pin. The digest is of the file
+    currently executing (__file__), so the installed root-owned copy and a
+    repo-copy self-test are each checked against themselves.
+    """
+    recorded = manifest.get("gatekeeper_sha256")
+    actual = sha256_file(Path(__file__))
+    if not isinstance(recorded, str) or not re.fullmatch(r"[0-9a-f]{64}", recorded):
+        raise Refusal("trust-root-gatekeeper-unpinned",
+                      "the manifest records no gatekeeper sha256; a pin that "
+                      "does not name its own gatekeeper cannot be checked")
+    if recorded != actual:
+        raise Refusal("trust-root-gatekeeper-changed",
+                      f"the manifest pins {recorded[:12]} but this gatekeeper "
+                      f"is {actual[:12]}; a gate-byte change was not re-pinned")
+
+
 def verify(root: Path, manifest_path: Path, state: Path, *,
            api: Api, check_timer: bool = True,
            check_worktree: bool = False) -> dict:
     findings: list[dict] = []
     manifest = load_manifest(manifest_path)
     validate_manifest(manifest, manifest_path)
+    # H5: the pin must name the gatekeeper that is reading it. A missing or
+    # stale digest is a halt, not an implicit "whatever is installed".
+    check_gatekeeper_digest(manifest)
 
     main = api.main_sha()
     if not main:
@@ -433,6 +464,14 @@ def verify(root: Path, manifest_path: Path, state: Path, *,
             raise Refusal("trust-root-direct-push",
                           f"{sha[:12]} is on main with no merged pull request")
         head = merged[0].get("head", {}).get("sha") or sha
+        # H2: a merged PR that targeted a branch other than main did not bring
+        # this commit to main through the protected branch. Refuse by name
+        # rather than accepting the head's green as proof about main.
+        base = (merged[0].get("base") or {}).get("ref")
+        if base != "main":
+            raise Refusal("trust-root-provenance-base",
+                          f"{sha[:12]} merged from {head[:12]} into {base!r}, "
+                          f"not main; the advance did not arrive through main")
         runs = api.check_runs(head)
         passed = {r.get("name") for r in runs
                   if isinstance(r, dict) and r.get("conclusion") == "success"}
@@ -467,7 +506,7 @@ def verify(root: Path, manifest_path: Path, state: Path, *,
 
 
 def build_manifest(root: Path, repo: str, *, api: Api, version: int,
-                   gatekeeper_sha: str | None) -> dict:
+                   gatekeeper_sha: str | None = None) -> dict:
     main = api.main_sha()
     if not main:
         raise Refusal("trust-root-main-unreadable", "GitHub did not name main")
@@ -480,6 +519,13 @@ def build_manifest(root: Path, repo: str, *, api: Api, version: int,
     if absent:
         raise Refusal("trust-root-manifest-absent-bytes",
                       f"main {main[:12]} has no bytes for {absent[:3]}")
+    if gatekeeper_sha is None:
+        # The manifest must name the exact gatekeeper bytes that wrote it, or
+        # verify() cannot tell a re-pin from a swapped gatekeeper (H5). The
+        # guard and the CLI run the installed root-owned file, so this is the
+        # installed digest in production; a sandbox running the repo copy
+        # records that copy so the self-test stays self-consistent.
+        gatekeeper_sha = sha256_file(Path(__file__))
     return {
         "schema": SCHEMA,
         "version": version,
@@ -505,6 +551,40 @@ def write_manifest_atomic(path: Path, manifest: dict) -> None:
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+def pin_manifest(root: Path, manifest_path: Path, state: Path, *, api: Api,
+                 repo: str, actor: str, reason: str) -> dict:
+    """Verify the advance, then write the manifest.
+
+    The repin wrapper's whole job is to move the pin forward after a merge.
+    Writing the manifest before verifying would let any writer bless an advance
+    that skipped the gate, so the verdict comes first: only intact or
+    repin-needed proceeds. check_timer/check_worktree are off because the pin
+    act is what refreshes the heartbeat and the working tree need not equal
+    main at this instant. There is deliberately no bypass here: an explicit
+    reseed is a separate CLI branch, never this function.
+    """
+    result = verify(root, manifest_path, state, api=api,
+                    check_timer=False, check_worktree=False)
+    if result.get("action") not in ("intact", "repin-needed"):
+        raise Refusal("trust-root-pin-not-verified",
+                      f"refusing to pin after a {result.get('action')} verdict")
+    old = load_manifest(manifest_path)
+    old_version = int(old["version"])
+    old_main = old["main_sha"]
+    fresh = build_manifest(root, repo, api=api, version=old_version + 1,
+                           gatekeeper_sha=sha256_file(Path(__file__)))
+    write_manifest_atomic(manifest_path, fresh)
+    audit_append(state, "pin", actor,
+                 {"from": old_version, "to": fresh["version"],
+                  "from_main": old_main, "reason": reason,
+                  "main_sha": fresh["main_sha"],
+                  "policy_change": [f for f in result.get("findings", [])
+                                    if f.get("name") == "trust-root-policy-change"],
+                  "advance": result.get("advance", [])[:MAX_ADVANCE_COMMITS]})
+    return {"action": "pinned", "version": fresh["version"],
+            "main_sha": fresh["main_sha"]}
 
 
 # ---------------------------------------------------------------------- audit
@@ -704,8 +784,10 @@ class FakeApi:
 
 
 def _git(root: Path, *args: str) -> None:
+    # Test fixtures build repos, but the same replacement hazard applies to
+    # any git read a future fixture performs; keep one env for every git call.
     subprocess.run(["git", "-C", str(root), *args], check=True,
-                   capture_output=True, timeout=120)
+                   capture_output=True, timeout=120, env=_git_env())
 
 
 def _make_repo(tmp: Path, bodies: dict[str, str] | None = None) -> Path:
@@ -747,7 +829,7 @@ def self_test() -> int:
         def manifest(**over):
             body = {"schema": SCHEMA, "version": 2, "generated_at": utcnow(),
                     "repo": "x/y", "main_sha": sha, "ruleset": fp, "files": files,
-                    "gatekeeper_sha256": None}
+                    "gatekeeper_sha256": sha256_file(Path(__file__))}
             body.update(over)
             return body
 
@@ -774,7 +856,21 @@ def self_test() -> int:
             ok = clean()["action"] == "intact"
         except Refusal as exc:
             ok, why = False, exc.code
-        checks.append(("a clean tree verifies intact", ok, why))
+        # H5: a manifest that does not name the gatekeeper is refused, and a
+        # stale digest is refused by name rather than read as "current".
+        missing_hit, missing_code = caught(lambda: verify(
+            root, write(manifest(gatekeeper_sha256=None)), state, api=api_ok,
+            check_timer=False))
+        stale_hit, stale_code = caught(lambda: verify(
+            root, write(manifest(gatekeeper_sha256="0" * 64)), state,
+            api=api_ok, check_timer=False))
+        checks.append(("a clean tree verifies intact and a manifest without its "
+                       "gatekeeper digest refuses",
+                       ok and missing_hit
+                       and missing_code == "trust-root-gatekeeper-unpinned"
+                       and stale_hit
+                       and stale_code == "trust-root-gatekeeper-changed",
+                       why or f"missing={missing_code} stale={stale_code}"))
 
         # G1: an agent-writable edit to a pinned file is named, not tolerated.
         target = root / "testing" / "merge_pr.py"
@@ -825,7 +921,8 @@ def self_test() -> int:
         new_sha = _commit(root, "testing/merge_pr.py", "# v2\n", "gate change")
         gate_runs = {new_sha: [{"name": n, "conclusion": "success"} for n in REQUIRED_CHECKS]}
         gate_pulls = {new_sha: [{"merged_at": "2026-12-09T00:00:00Z",
-                                 "number": 999, "head": {"sha": new_sha}}]}
+                                 "number": 999, "head": {"sha": new_sha},
+                                 "base": {"ref": "main"}}]}
         gate_doc = write(manifest())
         result = verify(root, gate_doc, state,
                         api=FakeApi(main=new_sha, ruleset=fp,
@@ -837,20 +934,27 @@ def self_test() -> int:
                        result["action"] == "repin-needed" and bool(named),
                        f"{result['action']} findings={len(named)}"))
 
-        # G7b: the same advance without a merged PR refuses. Change is fine;
-        #      arriving around the gate is not.
+        # G7b: the same advance is not acceptable if it skipped the gate or
+        # merged into another base. Change is fine; arriving around the gate,
+        # or into another base, is not. G9 covers the no-PR case.
+        wrong_base = {new_sha: [{"merged_at": "2026-12-09T00:00:00Z",
+                                 "number": 999, "head": {"sha": new_sha},
+                                 "base": {"ref": "develop"}}]}
         hit, code = caught(lambda: verify(root, gate_doc, state,
                                           api=FakeApi(main=new_sha, ruleset=fp,
-                                                      pulls={}, runs=gate_runs),
+                                                      pulls=wrong_base,
+                                                      runs=gate_runs),
                                           check_timer=False))
-        checks.append(("a gate change that skipped the gate refuses", hit and
-                       code == "trust-root-direct-push", code))
+        checks.append(("a gate change merged into another base refuses", hit and
+                       code == "trust-root-provenance-base", code))
 
         # G8: an advance that did not touch gate bytes is repin-needed, no policy row.
         _git(root, "reset", "-q", "--hard", sha)
         new_sha = _commit(root, "docs/notes.md", "note\n", "docs change")
         runs = {new_sha: [{"name": n, "conclusion": "success"} for n in REQUIRED_CHECKS]}
-        pulls = {new_sha: [{"merged_at": "2026-12-09T00:00:00Z", "head": {"sha": new_sha}}]}
+        pulls = {new_sha: [{"merged_at": "2026-12-09T00:00:00Z",
+                           "head": {"sha": new_sha},
+                           "base": {"ref": "main"}}]}
         doc = write(manifest())
         result = verify(root, doc, state,
                         api=FakeApi(main=new_sha, ruleset=fp, pulls=pulls, runs=runs),
@@ -858,13 +962,23 @@ def self_test() -> int:
         checks.append(("a clean advance is repin-needed", result["action"] == "repin-needed",
                        result["action"]))
 
-        # G9: an advance with no merged PR is a direct push and halts.
+        # G9: an advance with no merged PR is a direct push and halts. The
+        # write path must refuse too: a pin that skipped verify would bless it.
         hit, code = caught(lambda: verify(root, doc, state,
                                           api=FakeApi(main=new_sha, ruleset=fp,
                                                       pulls={}, runs=runs),
                                           check_timer=False))
-        checks.append(("a direct push refuses", hit and
-                       code == "trust-root-direct-push", code))
+        before = doc.read_text(encoding="utf-8")
+        pin_hit, pin_code = caught(lambda: pin_manifest(
+            root, doc, state,
+            api=FakeApi(main=new_sha, ruleset=fp, pulls={}, runs=runs),
+            repo="x/y", actor="probe", reason="probe"))
+        pin_wrote = doc.read_text(encoding="utf-8") != before
+        checks.append(("a direct push refuses by verify and by pin",
+                       hit and code == "trust-root-direct-push"
+                       and pin_hit and pin_code == "trust-root-direct-push"
+                       and not pin_wrote,
+                       f"verify={code} pin={pin_code} wrote={pin_wrote}"))
 
         # G10: a merge whose head lacked a required check halts.
         short = {new_sha: [{"name": REQUIRED_CHECKS[0], "conclusion": "success"}]}
@@ -944,11 +1058,16 @@ def self_test() -> int:
                                 f"{fake}:testing/land.py"],
                                capture_output=True, timeout=60).stdout
         got = blob_at(r2, fake, "testing/land.py")
-        # The replace ref really is active (plain reads the other commit), and the
-        # guarded read still reports the commit's own bytes.
-        checks.append(("a replace ref cannot steer the digests",
-                       plain == b"# testing/land.py\n" and got == b"# replaced-away\n",
-                       f"plain={plain[:20]!r} guarded={got[:20]!r}"))
+        chain = first_parent_chain(r2, base2, fake)
+        touched = touched_pinned(r2, fake)
+        # The replace ref really is active (plain reads the other commit), and
+        # the guarded reads still report the commit's own bytes and window.
+        checks.append(("a replace ref cannot steer the digests or the "
+                       "first-parent window",
+                       plain == b"# testing/land.py\n" and got == b"# replaced-away\n"
+                       and chain == [fake] and touched,
+                       f"plain={plain[:20]!r} guarded={(got or b'')[:20]!r} "
+                       f"chain={chain} touched={touched}"))
 
         # G19: a merge that resolves a gate file differently from its proved head
         # refuses. The head's green says nothing about bytes that exist only in
@@ -967,11 +1086,13 @@ def self_test() -> int:
         merged = git(r3, "rev-parse", "HEAD").stdout.strip()
         doc3 = {"schema": SCHEMA, "version": 2, "generated_at": utcnow(), "repo": "x/y",
                 "main_sha": merge_base, "ruleset": fp,
-                "files": tree_digests(r3, merge_base), "gatekeeper_sha256": None}
+                "files": tree_digests(r3, merge_base),
+                "gatekeeper_sha256": sha256_file(Path(__file__))}
         p3 = write(doc3, "merge-manifest.json")
         runs3 = {head3: [{"name": n, "conclusion": "success"} for n in REQUIRED_CHECKS]}
         pulls3 = {merged: [{"merged_at": "2026-12-09T00:00:00Z", "number": 1,
-                            "head": {"sha": head3}}]}
+                            "head": {"sha": head3},
+                            "base": {"ref": "main"}}]}
         hit, code = caught(lambda: verify(r3, p3, state,
                                           api=FakeApi(main=merged, ruleset=fp,
                                                       pulls=pulls3, runs=runs3),
@@ -1204,29 +1325,31 @@ def main(argv: list[str] | None = None) -> int:
             if not args.reason:
                 raise Refusal("trust-root-no-reason", "a pin carries its why")
             if args.reseed:
-                # A schema-1 manifest cannot be verified by this gatekeeper, so
-                # there is no honest version to continue from. Reseeding is a
-                # deliberate, audited migration of an unsound pin, not a silent
-                # upgrade: the row records the reason and the old main sha.
-                version = SCHEMA
+                # A schema-1 or unreadable manifest cannot be verified by this
+                # gatekeeper, so there is no honest version to continue from.
+                # This is a deliberate, audited migration of an unsound pin,
+                # not a silent upgrade; the wrapper never passes --reseed and
+                # plain `pin` goes through pin_manifest's verify-first path.
                 try:
-                    old_version, old_main = (load_manifest(manifest_path)["version"],
-                                            load_manifest(manifest_path)["main_sha"])
+                    old_version = int(load_manifest(manifest_path)["version"])
+                    old_main = load_manifest(manifest_path)["main_sha"]
                 except Refusal:
                     old_version, old_main = None, None
-            else:
-                old = load_manifest(manifest_path)
-                version = int(old["version"]) + 1
-                old_version, old_main = old["version"], old["main_sha"]
-            fresh = build_manifest(root, args.repo, api=api, version=version,
-                                   gatekeeper_sha=sha256_file(Path(__file__)))
-            write_manifest_atomic(manifest_path, fresh)
-            audit_append(state, "reseed" if args.reseed else "pin", args.actor,
-                         {"from": old_version, "to": fresh["version"],
-                          "from_main": old_main, "reason": args.reason,
-                          "main_sha": fresh["main_sha"]})
-            return emit({"action": "pinned", "version": fresh["version"],
-                         "main_sha": fresh["main_sha"]}, args.json, 0)
+                fresh = build_manifest(root, args.repo, api=api, version=SCHEMA,
+                                       gatekeeper_sha=sha256_file(Path(__file__)))
+                write_manifest_atomic(manifest_path, fresh)
+                audit_append(state, "reseed", args.actor,
+                             {"from": old_version, "to": fresh["version"],
+                              "from_main": old_main, "reason": args.reason,
+                              "main_sha": fresh["main_sha"]})
+                return emit({"action": "pinned", "version": fresh["version"],
+                             "main_sha": fresh["main_sha"]}, args.json, 0)
+            # H6: the write path is the verify path. The wrapper's plain `pin`
+            # must never write a manifest for an advance that skipped the gate.
+            result = pin_manifest(root, manifest_path, state, api=api,
+                                  repo=args.repo, actor=args.actor,
+                                  reason=args.reason)
+            return emit(result, args.json, 0)
 
         if args.verb == "halt":
             require_root("halt")

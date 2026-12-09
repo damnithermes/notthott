@@ -50,7 +50,10 @@
 #     child included.
 #   * The gatekeeper runs as a child, not an exec: the wrapper captures its
 #     exit code, the EXIT trap removes the GH config copy, and the wrapper
-#     exits with the child's code.
+#     exits with the child's code. The child's `pin` verifies the advance
+#     first (timer and worktree checks off) and refuses on a halt; it never
+#     writes a manifest for an unproved change. The owner-only --reseed
+#     migration is not passed by this wrapper.
 set -eu
 
 if [ "$#" -ne 0 ]; then
