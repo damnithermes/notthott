@@ -58,6 +58,10 @@ fi
 
 say "repo: $REPO_DIR ($REPO_SLUG)"
 [ -d "$REPO_DIR/.git" ] || die "$REPO_DIR is not a git checkout"
+OWNER_USER="${SUDO_USER:-ian}"
+say "fetching origin as $OWNER_USER (verify needs main's commit object, not just its sha)"
+runuser -u "$OWNER_USER" -- git -C "$REPO_DIR" fetch --quiet origin \
+  || die "cannot fetch origin; refusing to install a gate that cannot read main"
 
 if [ "$DRY" -eq 1 ]; then
   say "would install $SRC -> $LIB/trustgate.py (0555 root:root)"
@@ -113,16 +117,17 @@ OWNER_HOME="${TRUSTGATE_OWNER_HOME:-$(getent passwd "${SUDO_USER:-ian}" | cut -d
 
 if [ "$SEED" -eq 1 ]; then
   cd "$REPO_DIR"
-  git fetch --quiet origin
   # The seed runs against a throwaway worktree at origin/main so an uncommitted
   # edit in the primary checkout can never become the expectation.
   TMP=$(mktemp -d "$STATE/.seed.XXXXXX")
-  git worktree add --quiet --detach "$TMP/tree" origin/main
+  # git worktree add runs as the owner, so the owner must be able to write here.
+  chown "$OWNER_USER" "$TMP"
+  runuser -u "$OWNER_USER" -- git -C "$REPO_DIR" worktree add --quiet --detach "$TMP/tree" origin/main
   env HOME="$OWNER_HOME" GH_CONFIG_DIR="$OWNER_HOME/.config/gh" \
     python3 "$LIB/trustgate.py" pin "${SEED_ARGS[@]}" \
     --repo-dir "$TMP/tree" --manifest "$CONF/trust-root.sha256" \
     --state "$STATE" --repo "$REPO_SLUG"
-  git -C "$REPO_DIR" worktree remove --force "$TMP/tree"
+  runuser -u "$OWNER_USER" -- git -C "$REPO_DIR" worktree remove --force "$TMP/tree"
   rmdir "$TMP"
 fi
 chown root:root "$CONF/trust-root.sha256"
@@ -192,8 +197,9 @@ if [ "$result" != "success" ]; then
 fi
 
 python3 "$LIB/trustgate.py" status --repo-dir "$REPO_DIR" --repo "$REPO_SLUG" || true
-say "verify (agent-side, unprivileged):"
-if python3 "$LIB/trustgate.py" verify --repo-dir "$REPO_DIR" --repo "$REPO_SLUG"; then
+say "verify (as root, with the owner's gh credentials):"
+if env HOME="$OWNER_HOME" GH_CONFIG_DIR="$OWNER_HOME/.config/gh" \
+     python3 "$LIB/trustgate.py" verify --repo-dir "$REPO_DIR" --repo "$REPO_SLUG"; then
   # The latch goes only once the tree verifies, so a failed install never leaves
   # a host that looks unhalted and is not.
   if [ -f "$STATE/kill-switch" ]; then

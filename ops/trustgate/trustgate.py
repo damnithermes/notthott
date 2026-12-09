@@ -217,7 +217,11 @@ def git(root: Path, *args: str) -> subprocess.CompletedProcess:
     # digests this gatekeeper believes main contains — the hole PR #305 found in
     # the old repin path, here where it actually decides. Proved by self-test G18.
     env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1")
-    return subprocess.run(["git", "-C", str(root), *args],
+    # Root reading a repository owned by the service user trips git's ownership
+    # check, and every digest then reads "absent" — which looks exactly like a
+    # tampered tree. Name the one directory this gatekeeper is allowed to read.
+    return subprocess.run(["git", "-C", str(root), "-c", f"safe.directory={root}",
+                           *args],
                           capture_output=True, text=True, timeout=120, env=env)
 
 
@@ -231,7 +235,8 @@ def resolve(root: Path, ref: str) -> str | None:
 
 def blob_at(root: Path, sha: str, rel: str) -> bytes | None:
     env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1")
-    proc = subprocess.run(["git", "-C", str(root), "cat-file", "blob", f"{sha}:{rel}"],
+    proc = subprocess.run(["git", "-C", str(root), "-c", f"safe.directory={root}",
+                           "cat-file", "blob", f"{sha}:{rel}"],
                           capture_output=True, timeout=120, env=env)
     return proc.stdout if proc.returncode == 0 else None
 
@@ -1085,7 +1090,11 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.verb == "guard":
             require_root("guard")
-            return emit(guard(root, manifest_path, state, api=api), args.json, 0)
+            result = guard(root, manifest_path, state, api=api)
+            # A halt is a failure of this run, not a successful run that happened
+            # to stop. Exiting 0 here made the installer's own assertion vacuous
+            # and let systemd report success over a halted host.
+            return emit(result, args.json, 1 if result.get("action") == "halt" else 0)
 
         if args.verb == "pin":
             require_root("pin")
