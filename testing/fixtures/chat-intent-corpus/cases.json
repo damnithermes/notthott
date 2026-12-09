@@ -51,6 +51,32 @@
       }
     },
     {
+      "id": "search-where-do-i-buy-name",
+      "q": "where do i buy arcane dust",
+      "group": "search",
+      "expect": {
+        "status": "matched",
+        "intent": "search",
+        "slots": {
+          "q": "arcane dust"
+        }
+      },
+      "why": "Where to buy is still a name lookup: the line carries no id, so search is the only hop that resolves it. The item page it lands on is the surface that answers — its `Sold by` section names each vendor and its zone from the server's item_sources rows, and an item with no vendor row shows the sources the build does record instead of inventing a seller."
+    },
+    {
+      "id": "search-who-sells-name",
+      "q": "who sells linen cloth",
+      "group": "search",
+      "expect": {
+        "status": "matched",
+        "intent": "search",
+        "slots": {
+          "q": "linen cloth"
+        }
+      },
+      "why": "The sell-side wording of the same lookup, and it must not be read as a request for the market-wide vendor screen: a name with no id belongs to search, whose item page holds the vendor rows. Linen Cloth has no vendor row in this build, so the page states the drop and object sources it does have, which is the honest answer to the question as worded."
+    },
+    {
       "id": "item-pasted-id",
       "q": "item 19019",
       "group": "item",
