@@ -1,6 +1,6 @@
 {
  "schema": "notthott-pulse/1",
- "generated_at": "2026-12-08T08:06:36Z",
+ "generated_at": "2026-12-09T07:00:53Z",
  "sources": {
   "ledger": {
    "path": "docs/qa/torture/ledger.json",
@@ -10,7 +10,7 @@
   },
   "runs": {
    "count": 60,
-   "files_seen": 65,
+   "files_seen": 77,
    "refused": [
     {
      "file": "run-20261208T040038Z.json",
@@ -31,19 +31,67 @@
     {
      "file": "run-20261208T080052Z.json",
      "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T100052Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T110052Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T120052Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T130052Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T140052Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T150051Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T160052Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T042859Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T042955Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T050056Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T060049Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T070049Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
     }
    ],
    "digest_recorded": 1
   },
   "board": {
-   "done_cards": 198,
-   "attempts": 359,
-   "attempts_per_card": "1.81",
-   "as_of": "2026-12-08T07:56:06Z"
+   "done_cards": 212,
+   "attempts": 408,
+   "attempts_per_card": "1.92",
+   "as_of": "2026-12-09T06:59:57Z"
   },
   "last_receipt": {
-   "run_at": "2026-12-08T08:00:52+00:00",
-   "finished_at": "2026-12-08T08:00:54+00:00",
+   "run_at": "2026-12-09T07:00:50+00:00",
+   "finished_at": "2026-12-09T07:00:51+00:00",
    "probes_attempted": 72,
    "probes_expected": 72,
    "outcomes": {
@@ -5439,5 +5487,5 @@
   "fixed": 0,
   "verified": 0
  },
- "sha256": "926fd30ef9df7fc71e61659b607baa24713a3b305c457ca376906affecefef74"
+ "sha256": "cc1338580ac1555f7ca61ba98fd44787e957ed0dacc1895f66b00146ad9b760f"
 }
