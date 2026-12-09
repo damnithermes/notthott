@@ -1,4 +1,4 @@
-loop_watchdog: clock-free alert identity + paused-producer rule
+### Changed
 
 - The de-dupe signature for `dead-worker` and `job-failed` findings now strips elapsed time
   so the same condition pages at most once per ALERT_COOLDOWN_SECONDS even when the elapsed
