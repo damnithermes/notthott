@@ -82,6 +82,11 @@ SITE = {
     "ids_required": "At least one quest id is required: /plan/turnins?ids=1,2.",
     "ids_invalid": "Quest ids are whole numbers, comma separated.",
     "ids_too_many": f"At most {MAX_QUEST_IDS} quest ids per request.",
+    "quest_name_ambiguous":
+        "More than one quest carries that name; name one quest id to get its "
+        "turn-in location.",
+    "quest_name_unresolved":
+        "No quest in this pack carries that name; check the title and ask again.",
     # The leveling CLIs name this host's files, folders and environment in
     # their own refusals, which is right for an operator at a terminal and
     # wrong for a page. Each code a visitor can reach gets a sentence here.
@@ -230,23 +235,29 @@ def route_section(level, faction):
     }
 
 
-def quests_section(level, faction, slug):
-    """Open quest work, from `next_open_quests.py` over one character's log."""
+def quests_section(level, faction, slug, zone=""):
+    """Open quest work, from `next_open_quests.py` over one character's log.
+
+    A zone, when the line names one, narrows the open list to quests granted
+    in that zone. The tool refuses by name when the zone is not a zone of the
+    build or the character has no state; the refusal is recorded, not guessed.
+    """
     if slug is None:
         raise Refusal("quest_state_required",
                       "no completed-quests file was supplied for this request")
     if not character.valid_slug(slug):
-        raise Refusal("character_invalid", f"character {slug!r} is not a slug")
-    data = payload(run("next_open_quests", ["--level", str(level),
-                                            "--faction", faction,
-                                            "--char", slug, "--json"]),
-                   "next_open_quests")
+        raise Refusal("character_invalid", f"character is not a lowercase first-last slug")
+    argv = ["--level", str(level), "--faction", faction, "--char", slug, "--json"]
+    if zone:
+        argv += ["--zone", zone]
+    data = payload(run("next_open_quests", argv), "next_open_quests")
     guides = data.get("guides")
     if not isinstance(guides, list):
         raise Refusal("leveling_tool_output", "next_open_quests returned no guides list")
     return {
         "status": "ok",
         "tool": data.get("tool") or "next_open_quests",
+        "zone": zone or "",
         "guides": [
             {"guide": row.get("guide") or "",
              "arrival": row.get("arrival"),
@@ -283,10 +294,10 @@ def _section(builder, *args):
 
 # ---------------------------------------------------------------- documents
 
-def plan(level, faction, slug=None):
+def plan(level, faction, slug=None, zone=""):
     """`leveling-plan`: the forward route, plus open quest work when it can be read."""
     route, route_refusal = _section(route_section, level, faction)
-    quests, quest_refusal = _section(quests_section, level, faction, slug)
+    quests, quest_refusal = _section(quests_section, level, faction, slug, zone)
     refusals = [refusal for refusal in (route_refusal, quest_refusal) if refusal]
     return {
         "level": level,
@@ -315,8 +326,63 @@ def leveling_refusal(code, detail="", level=None, faction=None, slug=None):
     }
 
 
-def turnins(ids):
-    """`quest-endpoints`: where each quest is accepted and handed in."""
+def turnins(ids=None, names=None):
+    """`quest-endpoints`: where each quest is accepted and handed in.
+
+    Ids go to the tool directly. Names go through the tool's own `--names`,
+    which resolves a title against the pack: one match becomes that id and takes
+    the id path, several matches are every candidate with none picked, and no
+    match is a named refusal. The parser never turns a title into an id, and
+    this function does not guess one either.
+    """
+    if names:
+        endpoints, picked, refusals = [], [], []
+        for name in names:
+            done = run("quest_endpoints", ["--names", name, "--json"])
+            try:
+                row = json.loads(done.stdout)
+            except (TypeError, ValueError):
+                row = None
+            if not isinstance(row, dict):
+                first = (done.stderr or "").strip().splitlines()
+                raise Refusal("quest_pack_unavailable",
+                              f"quest_endpoints exited {done.returncode}: "
+                              f"{first[0] if first else 'no JSON'}")
+            status = row.get("status")
+            if status == "unique":
+                found = (row.get("quests") or [None])[0]
+                if not isinstance(found, dict):
+                    raise Refusal("quest_pack_unavailable",
+                                  f"quest_endpoints gave no quest for {name!r}")
+                picked.append(found.get("id"))
+                endpoints.append(_endpoint_row(found))
+            elif status == "ambiguous":
+                for found in row.get("quests") or []:
+                    if isinstance(found, dict):
+                        endpoints.append(_endpoint_row(found))
+                refusals.append(Refusal(
+                    "quest_name_ambiguous",
+                    f"More than one quest is named {name!r}: "
+                    + ", ".join(str(q.get("id")) for q in row.get("quests") or [])
+                    + ". Name one id to get that quest's turn-in location."))
+            elif status == "not_found":
+                refusals.append(Refusal(
+                    "quest_name_unresolved",
+                    f"No quest in this pack is named {name!r}."))
+            else:
+                raise Refusal("quest_pack_unavailable",
+                              f"quest_endpoints returned no status for {name!r}")
+        return {
+            "ids": picked,
+            "names": list(names),
+            "endpoints": endpoints,
+            "unresolved": [],
+            "refusals": [refusal.block() for refusal in refusals],
+            "counts": {},
+            "built_at": "",
+        }
+    if not ids:
+        raise Refusal("ids_required", "At least one quest id is required.")
     done = run("quest_endpoints", ["--ids", ",".join(str(value) for value in ids),
                                    "--json"])
     try:
@@ -335,26 +401,33 @@ def turnins(ids):
         if row.get("error"):
             unresolved.append({"id": row.get("id"), "error": str(row["error"])})
             continue
-        resolved.append({
-            "id": row.get("id"),
-            "title": (row.get("title") if row.get("title") not in (None, "")
-                      else absence.missing("not_recorded", "quest_endpoints",
-                                           text=absence.QUEST_ENDPOINTS_UNRECORDED)),
-            "level": row.get("level"),
-            "accept": _endpoint(row.get("accept")),
-            "turnin": _endpoint(row.get("turnin")),
-            "granted_in": row.get("granted_in"),
-            "zone_differs": (row.get("turnin_zone_differs_from_grant")
-                             if row.get("turnin_zone_differs_from_grant") is not None
-                             else absence.missing("not_recorded", "quest_endpoints",
-                                                  text=absence.QUEST_ENDPOINTS_UNRECORDED)),
-        })
+        resolved.append(_endpoint_row(row))
     return {
         "ids": list(ids),
         "endpoints": resolved,
         "unresolved": unresolved,
+        "refusals": [],
         "counts": {},
         "built_at": "",
+    }
+
+
+def _endpoint_row(row):
+    """The page's row for one quest_endpoints.describe() result."""
+    title = row.get("title") if row.get("title") not in (None, "") else \
+        absence.missing("not_recorded", "quest_endpoints",
+                        text=absence.QUEST_ENDPOINTS_UNRECORDED)
+    return {
+        "id": row.get("id"),
+        "title": title,
+        "level": row.get("level"),
+        "accept": _endpoint(row.get("accept")),
+        "turnin": _endpoint(row.get("turnin")),
+        "granted_in": row.get("granted_in"),
+        "zone_differs": (row.get("turnin_zone_differs_from_grant")
+                         if row.get("turnin_zone_differs_from_grant") is not None
+                         else absence.missing("not_recorded", "quest_endpoints",
+                                              text=absence.QUEST_ENDPOINTS_UNRECORDED)),
     }
 
 

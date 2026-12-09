@@ -1,6 +1,6 @@
 {
  "schema": "notthott-pulse/1",
- "generated_at": "2026-12-08T08:06:36Z",
+ "generated_at": "2026-12-09T17:29:47Z",
  "sources": {
   "ledger": {
    "path": "docs/qa/torture/ledger.json",
@@ -10,7 +10,7 @@
   },
   "runs": {
    "count": 60,
-   "files_seen": 65,
+   "files_seen": 87,
    "refused": [
     {
      "file": "run-20261208T040038Z.json",
@@ -31,19 +31,107 @@
     {
      "file": "run-20261208T080052Z.json",
      "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T100052Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T110052Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T120052Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T130052Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T140052Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T150051Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261208T160052Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T042859Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T042955Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T050056Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T060049Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T070049Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T080049Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T090049Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T100049Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T110049Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T120049Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T130049Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T140049Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T150049Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T160042Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
+    },
+    {
+     "file": "run-20261209T170017Z.json",
+     "why": "a different corpus (72 probe(s) vs 63)"
     }
    ],
    "digest_recorded": 1
   },
   "board": {
-   "done_cards": 198,
-   "attempts": 359,
-   "attempts_per_card": "1.81",
-   "as_of": "2026-12-08T07:56:06Z"
+   "done_cards": 224,
+   "attempts": 457,
+   "attempts_per_card": "2.04",
+   "as_of": "2026-12-09T16:43:11Z"
   },
   "last_receipt": {
-   "run_at": "2026-12-08T08:00:52+00:00",
-   "finished_at": "2026-12-08T08:00:54+00:00",
+   "run_at": "2026-12-09T17:00:17+00:00",
+   "finished_at": "2026-12-09T17:00:18+00:00",
    "probes_attempted": 72,
    "probes_expected": 72,
    "outcomes": {
@@ -5439,5 +5527,5 @@
   "fixed": 0,
   "verified": 0
  },
- "sha256": "926fd30ef9df7fc71e61659b607baa24713a3b305c457ca376906affecefef74"
+ "sha256": "397b36ef83e1cd28136673299aa450ca4cc56ea12b0411087ce84e2778ed5ed3"
 }

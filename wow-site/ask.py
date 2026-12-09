@@ -173,10 +173,26 @@ INTENTS = (
            route="/plan/turnins?ids={ids}", slots=("ids",), kind="query",
            examples=("turn in 3371", "where do i turn in 3371, 3372",
                      "turn-ins for 3371 and 3372")),
+    Intent(name="turnins_by_name", capability="turn-in locations by quest name",
+           route="/plan/turnins?names={names}", slots=("names",), kind="query",
+           examples=("turn in mold rhymes with",
+                     "where do i turn in mold rhymes with",
+                     "where does mold rhymes with turn in",
+                     "turn in a cousin abroad")),
     Intent(name="open_quests", capability="route and open quests by level",
            route="/plan/leveling?level={level}&character={slug}",
            slots=("level", "character"), kind="query",
            examples=("open quests at 43 for ada-lovelace",)),
+    Intent(name="open_quests_in_zone", capability="route and open quests by level in a zone",
+           route="/plan/leveling?level={level}&character={slug}&zone={zone}",
+           slots=("level", "character", "zone"), kind="query",
+           examples=("what can i pick up in western plaguelands at 43 for ada-lovelace",
+                     "open quests in western plaguelands at 43 for ada-lovelace")),
+    Intent(name="open_quests_zone", capability="what can i pick up in a zone",
+           route="/plan/leveling?zone={zone}",
+           slots=("zone",), kind="query",
+           examples=("what can i pick up in western plaguelands",
+                     "what quests can i pick up in eastern plaguelands")),
     Intent(name="drafted_guide", capability="a drafted guide from a character's state",
            route="/plan/guide/{slug}", slots=("slug",), kind="query",
            examples=("draft my guide for ada-lovelace",)),
@@ -303,6 +319,33 @@ RULES = (
                       r"#?(?P<ids>\d{1,7}(?:\s*(?:,|and|&)\s*#?\d{1,7})*)", 90),
     _rule("turnins", r"\bhand[\s-]*ins?\b\s+(?:for\s+)?(?:quests?\s+)?"
                       r"#?(?P<ids>\d{1,7}(?:\s*(?:,|and|&)\s*#?\d{1,7})*)", 90),
+    # A quest title after a turn-in cue. The id rules above win when the line
+    # carries a number; a title is not an id, so this captures the words and
+    # leaves the resolution to the resolver. An ambiguous title is the
+    # resolver's answer — every candidate listed, none picked — not a guess
+    # made here, so the slot carries the words, never an id.
+    _rule("turnins_by_name", r"\bturn[\s-]*ins?\b\s+(?:locations?\s+)?(?:for\s+|of\s+)?(?:quests?\s+)?"
+                      r"(?P<names>.+)$", 70),
+    _rule("turnins_by_name", r"^(?:where\s+(?:does|do|did|can|could|would|should)\s+)?(?P<names>.+?)\s+\bturn[\s-]*ins?\b$", 68),
+    _rule("turnins_by_name", r"\bhand[\s-]*ins?\b\s+(?:for\s+)?(?:quests?\s+)?"
+                      r"(?P<names>.+)$", 70),
+    _rule("turnins_by_name", r"^(?:where\s+(?:does|do|did|can|could|would|should)\s+)?(?P<names>.+?)\s+\bhand[\s-]*ins?\b$", 68),
+    # A zone-scoped pickup. The zone is the slot the line names; the level and
+    # the character are captured when they are said. A line with only a zone
+    # still matches, and the page refuses by name rather than inventing a level
+    # or a character: the zone-only intent carries one slot and says so.
+    _rule("open_quests_in_zone", r"\bopen\s+quests?\b.*\bat\s+(?P<level>\d{1,2})\b.*"
+                      r"\b(?:for|character)\s+(?P<character>" + _SLUG + r")\b"
+                      r".*?\bin\s+(?P<zone>.+?)\s*$", 90),
+    _rule("open_quests_in_zone", r"\bquest\s+log\b.*\b(?:at|level)\s*(?P<level>\d{1,2})\b.*"
+                      r"\b(?:for|character)\s+(?P<character>" + _SLUG + r")\b"
+                      r".*?\bin\s+(?P<zone>.+?)\s*$", 90),
+    _rule("open_quests_in_zone", r"\bopen\s+quests?\s+in\s+(?P<zone>.+?)\s+at\s+(?P<level>\d{1,2})\b.*"
+                      r"\bfor\s+(?P<character>" + _SLUG + r")\s*$", 90),
+    _rule("open_quests_in_zone", r"\bwhat\s+can\s+i\s+pick\s+up\s+in\s+(?P<zone>.+?)\s+at\s+(?P<level>\d{1,2})\b.*"
+                      r"\bfor\s+(?P<character>" + _SLUG + r")\s*$", 90),
+    _rule("open_quests_zone", r"\b(?:what\s+can\s+i\s+pick\s+up|what\s+quests?\s+can\s+i\s+pick\s+up|"
+                      r"open\s+quests?)\b.*\bin\s+(?P<zone>.+?)\s*$", 60),
     _rule("drafted_guide", r"\b(?:draft|drafted)\s+(?:my\s+|a\s+|the\s+)?guide\s+"
                            r"(?:for|of)\s+(?P<slug>" + _SLUG + r")\b", 90),
     _rule("drafted_guide", r"\b(?:my|the)\s+drafted\s+guide\s+(?:for\s+)?"
@@ -832,8 +875,8 @@ def _resolve(text, rules, quoted=False):
         _, _, rule, slots = top[0]
         intent = BY_NAME.get(rule.intent)
         declared = (intent.slots + intent.optional) if intent is not None else ()
-        return Result("matched", rule.intent,
-                      fill_slot_values(declared, text, slots), (), text)
+        slots = fill_slot_values(declared, text, slots)
+        return Result("matched", rule.intent, slots, (), text)
     candidates = _bare_candidates(text, quoted=quoted)
     if candidates:
         return Result("ambiguous", None, {}, candidates, text)

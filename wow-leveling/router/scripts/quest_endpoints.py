@@ -375,10 +375,60 @@ def render(rows: list[dict]) -> None:
         print(f"{row['id']:<7} {row['title'][:34]:<34} hand in: {turn.get('name') or '?'} — {where}{flag}")
 
 
+def resolve_names(pack: "Pack", query: str) -> dict:
+    """Resolve one quest title to its quests, without picking among them.
+
+    Exact on the normalised title: case, whitespace and surrounding punctuation
+    differ, a different wording does not. One match is that quest; several is
+    the normal case (two quests can share a title and hand in to the same
+    NPC), and the caller lists every candidate rather than choosing. No match
+    is a refusal by name, never a fuzzy guess at a similar title.
+    """
+    def key(title):
+        return " ".join(str(title or "").casefold().split()).strip(" .!?,;:")
+
+    want = key(query)
+    matches = sorted(int(qid) for qid, rec in pack.quests.items()
+                     if key(rec.get("title")) == want)
+    if not matches:
+        return {"query": query, "status": "not_found", "quests": []}
+    if len(matches) == 1:
+        return {"query": query, "status": "unique",
+                "quests": [pack.describe(matches[0])]}
+    return {"query": query, "status": "ambiguous",
+            "quests": [pack.describe(qid) for qid in matches]}
+
+
+def render_names(row: dict) -> None:
+    query = row.get("query")
+    if row.get("status") == "unique":
+        found = row["quests"][0]
+        turn = found.get("turnin") or {}
+        where = turn.get("zone") or "zone unknown"
+        if turn.get("point"):
+            where += f" {turn['point'][0]}, {turn['point'][1]}"
+        print(f"{query!r} -> {found['id']}: {found.get('title')} "
+              f"(hand in: {turn.get('name') or '?'} — {where})")
+        return
+    if row.get("status") == "ambiguous":
+        print(f"{query!r} -> ambiguous: {len(row['quests'])} quests match; "
+              f"name one id:")
+        for found in row["quests"]:
+            turn = found.get("turnin") or {}
+            print(f"  {found['id']:<7} {found.get('title')[:40]:<40} "
+                  f"hand in: {turn.get('name') or '?'} — "
+                  f"{turn.get('zone') or 'zone unknown'}")
+        return
+    print(f"{query!r} -> not found: no quest in this pack carries that title")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description="Resolve where a quest is accepted and handed in, from end.npc spawns.")
     ap.add_argument("--ids", help="comma-separated quest ids")
+    ap.add_argument("--names", metavar="TITLE",
+                    help="resolve one quest title; unique, ambiguous (lists every "
+                         "candidate), or not found, and never picks among matches")
     ap.add_argument("--from-state", metavar="SLUG", help="use a character's completed quests")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--sweep", action="store_true",
@@ -412,7 +462,7 @@ def main() -> int:
                               "end_nospawn": rows["end_nospawn"],
                               "no_end": rows["no_end"]}, indent=1))
         else:
-            share = (len(rows["disagreements"]) / rows["resolvable"] * 100) if rows["resolvable"] else 0.0
+            share = (len(rows["disagreements"]) / rows["resolvable"] * 100) if rows["resolvable"] else 0
             print(f"quests {rows['quests']}, resolvable {rows['resolvable']}")
             print(f"turn-in zone differs from the quest's zone: {len(rows['disagreements'])} "
                   f"({share:.1f}% of resolvable)")
@@ -420,6 +470,14 @@ def main() -> int:
             print(f"end npc with no spawn: {len(rows['end_nospawn'])}")
             print(f"quests with no end node: {len(rows['no_end'])}")
             print(f"digest {digest}")
+        return 0
+
+    if args.names:
+        row = resolve_names(pack, args.names)
+        if args.json:
+            print(json.dumps(row, indent=1))
+        else:
+            render_names(row)
         return 0
 
     ids: list[int] = []

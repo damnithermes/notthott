@@ -1,10 +1,10 @@
 {
-  "source": "testing/fixtures/ask-eval/expected.json: testing/fixtures/chat-intent-corpus/cases.json (role: the hand-authored intent corpus — each case's expect plus its argued why is the derivation for that case's expected row; the corpus about/notes fields state that slot names are the routes' own and a name is not an id), wow-site/ask.py (role: the parser under test — its BY_NAME/INTENTS table, 33 names including menu and 32 non-menu, is the identity the corpus covers, audited against wow-site/CAPABILITIES.md by testing/site_gates.py ask-manifest; testing/ask_eval.py loads it by path via --module and judges BY_NAME/parse output against the corpus), testing/fixtures/ask-eval/expected.json (hand-derived by transcribing each case's id, q, expect and why from cases.json case by case and tallying the summary counts by counting cases.json's expect.status, expect.intent/candidates and known_blind fields, never dumped from testing/ask_eval.py or wow-site/ask.py output — no run of either produced any value here; independently recomputed by a separate tally of those same corpus fields: 99 cases = 84 matched + 6 ambiguous + 9 menu, covered intents are the union of matched intents and ambiguous candidates (32 names listed in summary.intents_covered), 0 known_blind). Oracle: oracle:hand-authored-corpus — live re-asking the site would be the same parser judging itself, so it is not a valid oracle.",
+  "source": "testing/fixtures/ask-eval/expected.json: testing/fixtures/chat-intent-corpus/cases.json (role: the hand-authored intent corpus — each case's expect plus its argued why is the derivation for that case's expected row; the corpus about/notes fields state that slot names are the routes' own and a name is not an id), wow-site/ask.py (role: the parser under test — its BY_NAME/INTENTS table, 36 names including menu and 35 non-menu, is the identity the corpus covers, audited against wow-site/CAPABILITIES.md by testing/site_gates.py ask-manifest; testing/ask_eval.py loads it by path via --module and judges BY_NAME/parse output against the corpus), testing/fixtures/ask-eval/expected.json (hand-derived by transcribing each case's id, q, expect and why from cases.json case by case and tallying the summary counts by counting cases.json's expect.status, expect.intent/candidates and known_blind fields, never dumped from testing/ask_eval.py or wow-site/ask.py output — no run of either produced any value here; independently recomputed by a separate tally of those same corpus fields: 104 cases = 89 matched + 6 ambiguous + 9 menu, covered intents are the union of matched intents and ambiguous candidates (32 names listed in summary.intents_covered), 0 known_blind). Oracle: oracle:hand-authored-corpus — live re-asking the site would be the same parser judging itself, so it is not a valid oracle.",
   "oracle": "oracle:hand-authored-corpus",
   "summary": {
-    "cases": 99,
+    "cases": 104,
     "outcomes": {
-      "matched": 84,
+      "matched": 89,
       "ambiguous": 6,
       "menu": 9
     },
@@ -28,6 +28,8 @@
       "npc",
       "npc_map",
       "open_quests",
+      "open_quests_in_zone",
+      "open_quests_zone",
       "profession_gold",
       "pulse",
       "quest",
@@ -41,9 +43,10 @@
       "thanks",
       "timeline",
       "turnins",
+      "turnins_by_name",
       "vendor_watch"
     ],
-    "intents_total": 32,
+    "intents_total": 35,
     "outcomes_covered": 3,
     "misses": 0
   },
@@ -1155,6 +1158,68 @@
         "slots": {}
       },
       "why": "The loop is this site's own scheduler and /pulse is its record. The question names the loop, so it cannot be an entity lookup for an item, a quest or a spell."
+    },
+    {
+      "id": "turnin-by-name-unique",
+      "q": "where do i turn in mold rhymes with",
+      "expect": {
+        "status": "matched",
+        "intent": "turnins_by_name",
+        "slots": {
+          "names": "mold rhymes with"
+        }
+      },
+      "why": "A title is not an id, so the line must not become one in the parser. The name slot is what the resolver takes; an ambiguous title is its own answer, listed and unpicked."
+    },
+    {
+      "id": "turnin-by-name-suffix",
+      "q": "where does mold rhymes with turn in",
+      "expect": {
+        "status": "matched",
+        "intent": "turnins_by_name",
+        "slots": {
+          "names": "mold rhymes with"
+        }
+      },
+      "why": "The turn-in cue trails the title here. Anchoring only on the front would leave the words after the cue unread, so the rule must accept the cue at either end."
+    },
+    {
+      "id": "turnin-by-name-bare",
+      "q": "turn in a cousin abroad",
+      "expect": {
+        "status": "matched",
+        "intent": "turnins_by_name",
+        "slots": {
+          "names": "a cousin abroad"
+        }
+      },
+      "why": "No question word and no id. The bare cue still names the capability, and the resolver, not the parser, decides that the title is ambiguous."
+    },
+    {
+      "id": "open-quests-zone-only",
+      "q": "what can i pick up in western plaguelands",
+      "expect": {
+        "status": "matched",
+        "intent": "open_quests_zone",
+        "slots": {
+          "zone": "western plaguelands"
+        }
+      },
+      "why": "A zone and nothing else. The route takes the zone alone; the page refuses for the missing level and character by name rather than inventing either."
+    },
+    {
+      "id": "open-quests-zone-full",
+      "q": "what can i pick up in western plaguelands at 43 for ada-lovelace",
+      "expect": {
+        "status": "matched",
+        "intent": "open_quests_in_zone",
+        "slots": {
+          "zone": "western plaguelands",
+          "level": 43,
+          "character": "ada-lovelace"
+        }
+      },
+      "why": "Zone plus the level and character the route also takes. All three slots are the line's own; the zone filter narrows the open list and no other zone leaks in."
     }
   ]
 }

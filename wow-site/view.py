@@ -4817,9 +4817,13 @@ def _quest_blocks(document):
     blocks = []
     guides = quests.get("guides") or []
     if not guides:
+        zone = quests.get("zone") or ""
         blocks.append({"kind": "notice",
-                       "text": "No open quest work in the forward chain for this "
-                               "character: every startable quest is already done."})
+                       "text": (f"No open quest work in {zone} for this character: "
+                                "every quest in the forward chain is already done there."
+                                if zone else
+                                "No open quest work in the forward chain for this "
+                                "character: every startable quest is already done.")})
     for guide in guides:
         rows = [
             [_value_cell(row.get("title")), _cell(row.get("id")),

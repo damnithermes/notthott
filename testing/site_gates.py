@@ -8882,6 +8882,132 @@ def case_leveling_quests(ctx):
               "the completed quest reached the open list")
 
 
+def _zone_home(tmp):
+    """The gps-canary build with a zone list and grant zones per quest."""
+    home = Path(tmp)
+    polestar = home / "wow-leveling/router/polestar/polestar"
+    shutil.copytree(GPS_CANARY / "wow-leveling/router/polestar/polestar", polestar)
+    shutil.copytree(GPS_CANARY / "wow-character", home / "wow-character")
+    (polestar / "data/forever").mkdir(parents=True, exist_ok=True)
+    (polestar / "data/forever/zones.json").write_text(json.dumps({
+        "1412": {"id": 1412, "name": "Mulgore", "areaId": 215, "parent": 1414, "type": 3},
+        "1413": {"id": 1413, "name": "The Barrens", "areaId": 17, "parent": 1414, "type": 3},
+        "1414": {"id": 1414, "name": "Kalimdor", "areaId": None, "parent": 947, "type": 2},
+    }), encoding="utf-8")
+    quest = polestar / "forever-db/data/quest.jsonl"
+    rows = [json.loads(line) for line in quest.read_text(encoding="utf-8").splitlines()
+            if line.strip()]
+    for row in rows:
+        row["zone_area"] = 1412 if row["id"] in (900001, 900003) else 1413
+    quest.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return home
+
+
+def _names_home(tmp):
+    """The canary pack plus two quests that share a title.
+
+    The canary carries one quest per title, so ambiguity is not representable
+    without inventing data. These two copies keep the canary's own NPC and zone
+    records — one hands in to the Searing Gorge archaeologist, one to the
+    Burning Steppes steamboat — and differ only in id, title and level, which is
+    the ambiguity the resolver must refuse to choose between.
+    """
+    home = Path(tmp)
+    source = QUEST_PACK_CANARY / "quests.json"
+    data = json.loads(source.read_text(encoding="utf-8"))
+    templates = {}
+    for qid in ("3371", "4726"):
+        templates[qid] = json.loads(json.dumps(data[qid]))
+    for qid, template, zone in (("6001", "3371", 1455), ("6002", "4726", 1428)):
+        row = json.loads(json.dumps(templates[template]))
+        row["id"] = int(qid)
+        row["title"] = "Mold Rhymes With..."
+        row["level"] = 55 if qid == "6001" else 52
+        row["minLevel"] = row["level"] - 10
+        row["next"] = None
+        row["pre"] = []
+        row["preAny"] = []
+        row["zone"] = zone
+        data[qid] = row
+    pack = home / "quests.json"
+    pack.write_text(json.dumps(data), encoding="utf-8")
+    for name in ("npcs.json", "zones.json", "objects.json"):
+        shutil.copy2(QUEST_PACK_CANARY / name, home / name)
+    return home
+
+
+def case_leveling_turnins_names(ctx):
+    """A title resolves to its id; an ambiguous title lists every candidate and picks none."""
+    status, text = _turnins_page(
+        ctx, {"names": ["Dwarven Justice"]},
+        NOTTHOTT_HOME=GPS_CANARY, WOW_FOREVER_POLESTAR_DATA=QUEST_PACK_CANARY)
+    if status != 200:
+        _fail("leveling-turnins-names", "200 for a unique title", f"{status} {text[:300]}")
+    # The turn-in is the end NPC, not the accept NPC: 3371 is taken at the
+    # Searing Gorge archaeologist, not awarded at Curator Thorius.
+    for needle in ("Dwarven Justice", "Dying Archaeologist", "Searing Gorge",
+                   "41.14, 25.56"):
+        if needle not in text:
+            _fail("leveling-turnins-names", f"{needle!r} for a unique title", text[:600])
+    if "6001" in text or "6002" in text:
+        _fail("leveling-turnins-names", "no candidate leaks for a unique title", text[:400])
+
+    # Both ids carry the same title, so the page must list both and pick neither.
+    with tempfile.TemporaryDirectory(prefix="chat-gate-names-") as tmp:
+        pack = _names_home(tmp)
+        status, text = _turnins_page(
+            ctx, {"names": ["Mold Rhymes With..."]},
+            NOTTHOTT_HOME=GPS_CANARY, WOW_FOREVER_POLESTAR_DATA=pack)
+    if status != 200:
+        _fail("leveling-turnins-names", "200 for an ambiguous title", f"{status} {text[:300]}")
+    for needle in ("6001", "6002", "Mold Rhymes With...", "quest_name_ambiguous",
+                   "Dying Archaeologist", "Tinkee Steamboil"):
+        if needle not in text:
+            _fail("leveling-turnins-names", f"{needle!r} on the ambiguity page", text[:800])
+    if 'data-refusal="quest_name_ambiguous"' not in text:
+        _fail("leveling-turnins-names", "an ambiguous title refuses by name",
+              text[:400])
+    # Both candidates are listed; neither is presented as the chosen answer.
+    if text.count("Mold Rhymes With...") < 2:
+        _fail("leveling-turnins-names", "both candidates are named",
+              text[:800])
+
+    status, text = _turnins_page(
+        ctx, {"names": ["No Such Quest"]},
+        NOTTHOTT_HOME=GPS_CANARY, WOW_FOREVER_POLESTAR_DATA=QUEST_PACK_CANARY)
+    if status != 200 or 'data-refusal="quest_name_unresolved"' not in text:
+        _fail("leveling-turnins-names", "an unknown title is a named refusal",
+              f"{status} {text[:400]}")
+    if "Traceback" in text:
+        _fail("leveling-turnins-names", "no traceback for an unknown title", text[:400])
+
+
+def case_leveling_zone_pickups(ctx):
+    """A zone narrows the open list to the quests granted there; an unknown zone refuses by name."""
+    with tempfile.TemporaryDirectory(prefix="chat-gate-zone-") as tmp:
+        home = _zone_home(tmp)
+        status, text = _leveling_page(
+            ctx, {"level": ["48"], "character": ["canary"], "zone": ["Mulgore"]},
+            NOTTHOTT_HOME=home)
+        if status != 200:
+            _fail("leveling-zone-pickups", "200 for a zone-scoped plan", f"{status} {text[:300]}")
+        for needle in ("Canary Seeds", "900001"):
+            if needle not in text:
+                _fail("leveling-zone-pickups", f"{needle!r} in the zone answer", text[:600])
+        if "900002" in text or "Canary Watch" in text:
+            _fail("leveling-zone-pickups", "a quest from another zone is not listed",
+                  text[:600])
+
+        status, text = _leveling_page(
+            ctx, {"level": ["48"], "character": ["canary"], "zone": ["Nowhere"]},
+            NOTTHOTT_HOME=home)
+        if status != 200 or 'data-refusal="unknown_zone"' not in text:
+            _fail("leveling-zone-pickups", "an unknown zone is a named refusal",
+                  f"{status} {text[:400]}")
+        if "Traceback" in text:
+            _fail("leveling-zone-pickups", "no traceback for an unknown zone", text[:400])
+
+
 def case_leveling_refusals(ctx):
     """Every refusal is a named code on a page, never a traceback."""
     cases = [
@@ -9258,7 +9384,12 @@ EXPECTED_MENU_ROWS = (
     ("map for 5827", "where this NPC stands, on the map", None),
     ("what should i quest next at 43", "leveling chain, \"what next at 43\"", None),
     ("turn in 3371", "turn-in locations", None),
+    ("turn in mold rhymes with", "turn-in locations by quest name", None),
     ("open quests at 43 for ada-lovelace", "route and open quests by level", None),
+    ("what can i pick up in western plaguelands at 43 for ada-lovelace",
+     "route and open quests by level in a zone", None),
+    ("what can i pick up in western plaguelands", "what can i pick up in a zone",
+     None),
     ("draft my guide for ada-lovelace", "a drafted guide from a character's state",
      None),
     ("what should i craft with 500g",
@@ -10552,6 +10683,8 @@ CANARY_LABELS = (
     "pulse-stale canary",
     "wow-site-capability-unregistered canary",
     "wow-site-capability-registered-missing canary",
+    "turnin-name canary",
+    "zone-filter canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -11990,6 +12123,8 @@ CASES = (
     ("leveling-quests", case_leveling_quests),
     ("leveling-refusals", case_leveling_refusals),
     ("leveling-turnins", case_leveling_turnins),
+    ("leveling-turnins-names", case_leveling_turnins_names),
+    ("leveling-zone-pickups", case_leveling_zone_pickups),
     ("leveling-drafted", case_leveling_drafted),
     ("leveling-golden", case_leveling_golden),
     ("timeline-page", case_timeline_page),
@@ -13734,9 +13869,36 @@ def self_test(module_dir, fixture, character_fixture=None):
             "wow-site-capability-census")
         if ("registered-but-gone/BINDINGS-less "
                 "wow-site/drop_heatmap.py") not in output:
-            print("FAIL wow-site-capability-registered-missing canary: red "
-                  "without naming the registered-but-gone/BINDINGS-less drift")
+            print("FAIL wow-site-capability-registered-missing canary: red without "
+                  "naming the registered-but-gone/BINDINGS-less drift")
             failures += 1
+
+        # 25. Make an ambiguous title resolve to one quest: the turn-in name
+        #     case must go red, or the resolver could pick the first match and
+        #     the page would show one location as the answer.
+        module_copy = tmp / "module-namefirst"
+        shutil.copytree(module_dir, module_copy)
+        (module_copy / "wow-leveling").symlink_to(ROOT / "wow-leveling",
+                                                  target_is_directory=True)
+        _plant(module_copy, "leveling.py",
+               '            elif status == "ambiguous":',
+               '            elif status == "ambiguous" and False:')
+        code, output = _run_child(module_copy, fixture, "leveling-turnins-names",
+                                  character_fixture)
+        failures += expect_red("turnin-name canary", code, output,
+                               "leveling-turnins-names")
+
+        # 26. Drop the zone filter: the zone pickup case must go red, or the
+        #     page would list another zone's quests under the named one.
+        module_copy = tmp / "module-nozone"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "leveling.py",
+               '    if zone:\n        argv += ["--zone", zone]',
+               '    if False:\n        argv += ["--zone", zone]')
+        code, output = _run_child(module_copy, fixture, "leveling-zone-pickups",
+                                  character_fixture)
+        failures += expect_red("zone-filter canary", code, output,
+                               "leveling-zone-pickups")
 
     # The declared list is the doc contract's count, so compare after every
     # plant has run. It sat before the plants above once, which silently made

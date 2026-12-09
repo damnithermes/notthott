@@ -1147,6 +1147,70 @@
       "slots": {},
       "note": "Gear-upgrade buying advice against stat weights from spells/talents — purse-plan territory, demand recorded verbatim.",
       "quote_scope": "body"
+    },
+    {
+      "id": "J01",
+      "src": "wowhead",
+      "url": "https://www.wowhead.com/forever/quest=5538",
+      "date": "2026-12-09",
+      "family": "quest-chain",
+      "path": "quest-start",
+      "title": "Mold Rhymes With...",
+      "quote": "where do i turn in mold rhymes with",
+      "intent": "turn-in locations",
+      "slots": {
+        "names": "mold rhymes with"
+      },
+      "note": "Synthetic phrasing from card t_09c60ce1, not a verbatim quote; the title is the quest's. The parser must turn the title into a name slot and the resolver must resolve it, not the parser.",
+      "quote_scope": "body"
+    },
+    {
+      "id": "J02",
+      "src": "wowhead",
+      "url": "https://www.wowhead.com/forever/quest=5538",
+      "date": "2026-12-09",
+      "family": "quest-chain",
+      "path": "quest-start",
+      "title": "Mold Rhymes With...",
+      "quote": "where does mold rhymes with turn in",
+      "intent": "turn-in locations",
+      "slots": {
+        "names": "mold rhymes with"
+      },
+      "note": "Synthetic phrasing from card t_09c60ce1, not a verbatim quote; the title is the quest's. The cue trails the title, so the rule must anchor on the cue, not the front.",
+      "quote_scope": "body"
+    },
+    {
+      "id": "J03",
+      "src": "wowhead",
+      "url": "https://www.wowhead.com/forever/quest=92842",
+      "date": "2026-12-09",
+      "family": "quest-chain",
+      "path": "quest-start",
+      "title": "A Cousin Abroad",
+      "quote": "turn in a cousin abroad",
+      "intent": "turn-in locations",
+      "slots": {
+        "names": "a cousin abroad"
+      },
+      "note": "Synthetic phrasing from card t_09c60ce1, not a verbatim quote; the title is the quest's. Two quests carry this title, so the resolver must list both and pick neither.",
+      "quote_scope": "body"
+    },
+    {
+      "id": "J04",
+      "src": "wowhead",
+      "url": "https://www.wowhead.com/forever/zone=1412",
+      "date": "2026-12-09",
+      "family": "route",
+      "path": "route",
+      "title": "What can I pick up in Western Plaguelands",
+      "quote": "what can i pick up in western plaguelands",
+      "intent": "route and open quests by level",
+      "slots": {
+        "zone": "western plaguelands"
+      },
+      "note": "Synthetic phrasing from card t_09c60ce1, not a verbatim quote. Names a zone and nothing else, so the answer must come from the zone filter or a named refusal, never a list synthesised from quests.json.",
+      "quote_scope": "body"
     }
   ],
   "fixture": "testing/fixtures/question-corpus/questions.json — the corpus as a test input. Provenance per case (url, date, quote) is the contract: a case with no source cannot ship.",
