@@ -106,6 +106,12 @@ wow-sync/databases/polestar/data/sources/client-tables/**/avatars/
 # line here turns the gate red instead of permitting the next `git add`.
 lab/models/cache/
 
+# A detached backfill's own record (`detached-long-jobs`): the launcher, its
+# heartbeat, log and exit code. Host state for one card, not a deliverable, and
+# it names an absolute workspace path that a checkout does not have.
+lab/models/runs/
+lab/models/run-backfill*.sh
+
 
 # wow-timeline's inputs are per-build client-table exports fetched from a
 # mirror, and the hotfix sweep's snapshots. Both are caches: the committed

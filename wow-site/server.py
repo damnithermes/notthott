@@ -123,8 +123,9 @@ STALE_DETAIL = re.compile(
 # One icon per request, named by the client's own file data id. No listing, no
 # archive: the cache is display material, not a distribution channel.
 ICON_PATH = re.compile(r"^(\d{1,10})\.png$")
-# A model render is one display id and the WebP suffix, nothing else.
-MODEL_RENDER_PATH = re.compile(r"^(\d{1,10})\.webp$")
+# A model render is one kind and one display id, nothing else: the two display
+# id spaces are different tables, so the kind is part of the address.
+MODEL_RENDER_PATH = re.compile(r"^(item|creature)/(\d{1,10})\.webp$")
 # A chart is one UiMapID and the PNG suffix; a pin document is one creature id
 # and the JSON suffix. The patterns are the whole request: no directory is
 # ever listed, and a name that is not exactly one id is a 404, not a lookup.
@@ -271,6 +272,18 @@ def _same_model_document(kb_conn, item_id, client):
     this site can show.
     """
     answer = (client or {}).get("same_model") or {}
+    # The client document's own state comes first: a table this host could not
+    # read is not the client saying "no appearance", and the two must not share
+    # a sentence on the page.
+    if (client or {}).get("status") == "unavailable":
+        return {"status": "unavailable",
+                "detail": str((client or {}).get("detail") or
+                              (client or {}).get("refused") or "")[:200]}
+    if answer.get("refused") == "no_display_id":
+        # A definite answer, not a table this host could not read: the client's
+        # appearance tables hold no display id for this item, so there is no
+        # model to draw. `unavailable` would borrow the cold-table sentence.
+        return {"status": "unknown"}
     if answer.get("refused"):
         return {"status": "unavailable",
                 "detail": str(answer.get("detail") or answer.get("refused"))[:200]}
@@ -493,6 +506,9 @@ def npc_response(npc_id, read_db, kb_db):
             _render("not-found", {"what": "NPC", "id": npc_id,
                                   "counts": counts, "built_at": built_at}),
         )
+    # The creature's own model, or the named absence that says which hop is
+    # missing (no index here, no display in the dump, no cached render).
+    document["render"] = model_renders.npc_answer(npc_id)
     return _html(HTTPStatus.OK,
                  _render_page("npc-page", document,
                               comment_block=comments.for_npc(document)))
@@ -1061,7 +1077,7 @@ def item_response(item_id, read_db, kb_db):
         # named absence that says which half of the answer is missing. Read from
         # the cache only; nothing renders at request time.
         models = document["models"] or {}
-        document["render"] = model_renders.answer(models.get("display_id"),
+        document["render"] = model_renders.answer("item", models.get("display_id"),
                                                   models.get("status") or "")
         return _html(HTTPStatus.OK,
                      _render_page("item-page", document,
@@ -1604,25 +1620,115 @@ def about_portrait_response():
 
 
 def model_render_response(name):
-    """One cached model render, keyed by display id.
+    """One cached model render, keyed by kind and display id.
 
-    The route is `/render/<display-id>.webp` and reads the cache only. The page
-    asks `model_renders.answer()` before it points here, so a cold cache draws
-    the named absence and never requests a missing file. The bytes are not
-    immutable the way client art is: a renderer bump re-draws them, so the
-    browser revalidates on the same five-minute rule the avatar cache uses.
+    The route is `/render/<kind>/<display-id>.webp` and reads the cache only.
+    The page asks `model_renders.answer()` before it points here, so a cold
+    cache draws the named absence and never requests a missing file. The bytes
+    are not immutable the way client art is: a renderer bump re-draws them, so
+    the browser revalidates on the same five-minute rule the avatar cache uses.
     """
     match = MODEL_RENDER_PATH.match(name)
-    display_id = int(match.group(1)) if match else 0
-    if display_id <= 0:
+    kind = match.group(1) if match else ""
+    display_id = int(match.group(2)) if match else 0
+    if display_id <= 0 or kind not in model_renders.KINDS:
         return _plain(HTTPStatus.NOT_FOUND, "not found\n")
-    data = model_renders.webp(display_id)
+    data = model_renders.webp(kind, display_id)
     if data is None:
         return _plain(HTTPStatus.NOT_FOUND,
-                      f"no cached model render for display {display_id}\n")
+                      f"no cached model render for {kind} display {display_id}\n")
     return Response(HTTPStatus.OK, "image/webp", data,
                     {"Cache-Control": "public, max-age=300",
                      "X-Render-Status": "served"})
+
+
+def model_tile(kind, render):
+    """A labelled tile for a render this host cannot serve.
+
+    It is a label, not art, on the same rule as the icon and chart placeholders:
+    a page that names an item and has no model draws a square that says so,
+    never a broken image and never a silhouette standing in for the real model.
+    """
+    reason = str((render or {}).get("reason") or "not_computed")
+    label = ("model not cached" if reason != "not_recorded"
+             else "no model recorded")
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" '
+        'viewBox="0 0 256 256" role="img" '
+        f'aria-label="{label}: {kind}">'
+        '<rect x="0.5" y="0.5" width="255" height="255" rx="4" fill="#0b1030" '
+        'stroke="#37479f"/>'
+        '<text x="128" y="122" text-anchor="middle" font-family="sans-serif" '
+        f'font-size="20" fill="#8f9bc9">{label}</text>'
+        '<text x="128" y="148" text-anchor="middle" font-family="sans-serif" '
+        f'font-size="16" fill="#5d6ba8">{kind}</text>'
+        "</svg>"
+    ).encode("utf-8")
+
+
+def _model_bytes(render, kind):
+    """Served bytes for a render document: the cache, or the named tile."""
+    if isinstance(render, dict) and render.get("status") == "rendered":
+        data = model_renders.webp(kind, render.get("display_id"))
+        if data is not None:
+            return Response(HTTPStatus.OK, "image/webp", data,
+                            {"Cache-Control": "public, max-age=300",
+                             "X-Render-Status": "served"})
+    # A 200 with a labelled tile: the row exists, the render does not, and a 404
+    # here would read as a missing item. `no-store` lets the tile upgrade the
+    # moment the backfill fills the cache.
+    return Response(HTTPStatus.OK, "image/svg+xml", model_tile(kind, render),
+                    {"Cache-Control": "no-store", "X-Render-Status": "missing"})
+
+
+def item_model_response(item_id, read_db, kb_db):
+    """`/item/{id}/model`: the item's own cached render, or a named tile.
+
+    An id the read model cannot name is the page's 404, because there is no
+    item there to have a model. A named item with no cached render is a 200
+    tile and the page's absence line, never a 404 that reads as a missing item.
+    """
+    if _missing(read_db):
+        return unavailable_response("database")
+    try:
+        with closing(search.connect(read_db)) as read_conn:
+            # The read model's own `r_items` row is the existence test. Asking
+            # `search.item` would need the KB's `items` table, which the read
+            # model does not carry: on a live host that answered 503 for every
+            # item, because the route was reading the wrong database.
+            known = search.read_item(read_conn, item_id) is not None
+    except sqlite3.Error:
+        return unavailable_response("read model")
+    if not known:
+        return _html(HTTPStatus.NOT_FOUND,
+                     _render("not-found", {"what": "item", "id": item_id,
+                                           "counts": {}, "built_at": ""}))
+    facts = clientdata.facts(item_id)
+    same = facts.get("same_model") if isinstance(facts, dict) else {}
+    same = same if isinstance(same, dict) else {}
+    render = model_renders.answer("item", same.get("display_id"),
+                                  (facts or {}).get("status") or "")
+    return _model_bytes(render, "item")
+
+
+def npc_model_response(npc_id, read_db, kb_db):
+    """`/npc/{id}/model`: the creature's cached render, or a named tile.
+
+    Same contract as `/item/{id}/model`: the 404 belongs to an id the read
+    model cannot name, and a named creature without a render is a labelled 200.
+    """
+    if _missing(read_db, kb_db):
+        return unavailable_response("database")
+    try:
+        with closing(search.connect(read_db)) as read_conn:
+            known = search.npc(read_conn, npc_id) is not None
+    except sqlite3.Error:
+        return unavailable_response("read model")
+    if not known:
+        return _html(HTTPStatus.NOT_FOUND,
+                     _render("not-found", {"what": "NPC", "id": npc_id,
+                                           "counts": {}, "built_at": ""}))
+    return _model_bytes(model_renders.npc_answer(npc_id), "creature")
 
 
 def avatar_response(name):
@@ -2243,6 +2349,8 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
                     return item_response(item_id, read_db, kb_db)
                 if parts[2] == "tooltip":
                     return tooltip_response(item_id, read_db, kb_db)
+                if parts[2] == "model":
+                    return item_model_response(item_id, read_db, kb_db)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "page", "id": None,
@@ -2279,6 +2387,10 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
             npc_id = _parse_id(parts[1])
             if npc_id is not None:
                 return npc_map_response(npc_id, read_db, kb_db)
+        if len(parts) == 3 and parts[2] == "model":
+            npc_id = _parse_id(parts[1])
+            if npc_id is not None:
+                return npc_model_response(npc_id, read_db, kb_db)
         return _html(
             HTTPStatus.NOT_FOUND,
             _render("not-found", {"what": "NPC", "id": None,
