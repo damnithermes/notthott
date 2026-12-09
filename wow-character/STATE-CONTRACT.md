@@ -165,6 +165,23 @@ Requiring the file would turn those folders into contract violations when they
 are something else: state the producer does not have. A consumer treats absence
 as unknown and says so.
 
+## Legacy points (not exported yet)
+
+No file in `wow-character/<slug>/` carries Legacy state today. The dump does carry it
+(`DUMP-FORMAT.md`, the `legacy` section), so a future document is a new file, not a shape change.
+
+When one is written, these are the contract, because they are the numbers a reader will get
+wrong:
+
+- **balance** is the client's unspent total, taken from the dump's currency entry. It is never
+  computed from `level`, from node ranks, or from a guide.
+- **spent** carries its label: `client` when the capture carried the client's own counter,
+  `ranks` when it was summed from `Σ nodes[].rank` (exact — every Legacy rank costs 1 point).
+  Both are usable; an unlabelled spent is not.
+- **earned** is always derived (`balance + spent`) and is always labelled derived.
+- Absent is unknown. A capture with no `legacy` section is not a character with zero points, and
+  a character's `level` says nothing about another character's class plate.
+
 ## Armory document
 
 Two producers write `wow-armory-<slug>.json`, and they do not guarantee the same
