@@ -753,7 +753,7 @@ def stale_after(cadence_s: int, duration_s: float = 0.0,
     return max(cadence_s * 1.5, cadence_s + duration_s + grace_s)
 
 
-def job_findings(jobs_state: dict, grace_s: int, skip_job_ids: list[str] | None = None) -> list[dict]:
+def job_findings(jobs_state: dict, grace_s: int) -> list[dict]:
     """One named finding per job that is not running cleanly.
 
     Two faults, two names, because the fixes are different:
@@ -767,18 +767,11 @@ def job_findings(jobs_state: dict, grace_s: int, skip_job_ids: list[str] | None 
                 is missing or old.
     job-silent  the job did not run: absent from the scheduler's list,
                 disabled, no readable last-run stamp, or older than its limit.
-
-    `skip_job_ids` is a list of job IDs to skip (e.g., the loop producer when
-    it's disabled, so we don't emit duplicate job-silent).
     """
-    skip_ids = set(skip_job_ids or [])
     found: list[dict] = []
     for job in jobs_state.get("jobs") or []:
         name = job.get("name") or job.get("key") or "a job"
         job_id = job.get("job_id") or "no id"
-        # Skip jobs in the skip list (e.g., the loop producer when disabled)
-        if job_id in skip_ids:
-            continue
         cadence = int(job.get("cadence_s") or 0)
         limit = stale_after(cadence, 0.0, grace_s) if cadence else None
         if not job.get("present"):
@@ -865,20 +858,9 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
 
     # 2. the worker / the loop's own silence. Nothing here fires while a dead
     # scheduler already names the cause: one cause gets one name.
-    # If the loop's producer is disabled (enabled=false), emit job-silent instead.
-    is_loop_producer_disabled = False
-    if jobs_state:
-        for job in jobs_state.get("jobs", []):
-            if job.get("job_id") == "8eb71b4fee13" and job.get("enabled") is False:
-                is_loop_producer_disabled = True
-                break
-
     if receipt is None:
         if "dead-scheduler" not in found:
-            if is_loop_producer_disabled:
-                found["job-silent"] = "notthott torture tick (8eb71b4fee13) is disabled (enabled=false), last run never"
-            else:
-                found["dead-worker"] = "no receipt has ever been written"
+            found["dead-worker"] = "no receipt has ever been written"
     elif not complete:
         found["dead-worker"] = (f"receipt for run {receipt.get('run_at')} "
                                 "never finished")
@@ -891,14 +873,10 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
             # A stale receipt is the worker's fault only when the scheduler is
             # alive to have fired it.
             if "dead-scheduler" not in found:
-                if is_loop_producer_disabled:
-                    job_last_run = next((job.get("last_run_at") for job in (jobs_state or {}).get("jobs", []) if job.get("job_id") == "8eb71b4fee13"), "never")
-                    found["job-silent"] = f"notthott torture tick (8eb71b4fee13) is disabled (enabled=false), last run {job_last_run}"
-                else:
-                    found["dead-worker"] = (
-                        f"last receipt started {(now - began) / 60:.0f} min ago "
-                        f"(cadence {cadence_s // 60} min, "
-                        f"limit {limit / 60:.0f} min)")
+                found["dead-worker"] = (
+                    f"last receipt started {(now - began) / 60:.0f} min ago "
+                    f"(cadence {cadence_s // 60} min, "
+                    f"limit {limit / 60:.0f} min)")
         elif declined:
             # A tick the ledger's own cadence declined: the probe read next_due,
             # wrote nothing and exited 0. There is no measurement here, only a
@@ -997,12 +975,8 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
     # 6. the jobs that are not the torture tick. One cause, one name: a dead
     # scheduler has already explained every stale job stamp, so this stays quiet
     # while `dead-scheduler` is named.
-    # Skip the loop producer job if it's disabled (already named job-silent above)
-    skip_job_ids = None
-    if is_loop_producer_disabled:
-        skip_job_ids = ["8eb71b4fee13"]
     if jobs_state is not None and "dead-scheduler" not in found:
-        result += job_findings(jobs_state, grace_s, skip_job_ids)
+        result += job_findings(jobs_state, grace_s)
     return result
 
 
@@ -1135,44 +1109,18 @@ def _undelivered(state_dir: Path, message: str, code: int, detail: str,
         handle.write(json.dumps(row, sort_keys=True) + "\n")
 
 
-def _finding_signature(item: dict) -> str:
-    """Return a clock-free signature for de-duplication.
-
-    For findings whose detail embeds elapsed time (dead-worker, job-failed),
-    the signature must exclude the timestamp so the same condition pages
-    at most once per ALERT_COOLDOWN_SECONDS even when the elapsed minutes
-    change.
-
-    All other findings keep their full name|detail signature.
-    """
-    name = item["name"]
-    detail = item["detail"]
-    # dead-worker: keep only the condition key, strip elapsed minutes
-    if name == "dead-worker":
-        # Extract just the condition part: "last receipt started N min ago"
-        # becomes "last receipt started" (the pattern before the number)
-        # We need to strip the "(cadence X min, limit Y min)" part too
-        # The pattern is: "last receipt started N min ago (cadence X min, limit Y min)"
-        # Or: "receipt for run X never finished"
-        # Or: "the run attempted N of M probes and stopped"
-        # We'll use regex to strip time-based phrases
-        import re
-        # Strip "N min ago", "N min", time-based patterns
-        sig = re.sub(r"\\d+\\.?\\d*\\s*min\\s*(?:ago|ago,?)", "X min", detail, flags=re.IGNORECASE)
-        sig = re.sub(r"\\d+\\.?\\d*\\s*hours?\\s*(?:ago|ago,?)", "X hours", detail, flags=re.IGNORECASE)
-        sig = re.sub(r"\\d+\\.?\\d*\\s*days?\\s*(?:ago|ago,?)", "X days", detail, flags=re.IGNORECASE)
-        # Strip cadence/limit lines that include time
-        sig = re.sub(r"\\(cadence\\s+\\d+\\s+min(?:,\\s*limit\\s+\\d+\\s+min)?\\)", "(cadence X min)", sig)
-        sig = re.sub(r"\\(limit\\s+\\d+\\s+min\\)", "(limit X min)", sig)
-        return f"{name}|{sig.strip()}"
-    # job-failed: same issue - "N min ago"
-    if name == "job-failed":
-        import re
-        sig = re.sub(r"\\d+\\.?\\d*\\s*min\\s*ago", "X min ago", detail, flags=re.IGNORECASE)
-        return f"{name}|{sig.strip()}"
-    # job-silent: its detail is already clock-free (uses absolute "last run" stamp)
-    # All others keep full signature
-    return f"{name}|{detail}"
+def filter_fresh(state_dir: Path, findings: list[dict], now: float) -> list[dict]:
+    """The findings not already delivered inside the cooldown."""
+    state = read_json(Path(state_dir) / "state.json") or {}
+    sent = state.get("sent") or {}
+    fresh = []
+    for item in findings:
+        signature = f"{item['name']}|{item['detail']}"
+        when = epoch_of(str(sent.get(signature) or ""))
+        if when is not None and now - when < ALERT_COOLDOWN_SECONDS:
+            continue
+        fresh.append(item)
+    return fresh
 
 
 def mark_sent(state_dir: Path, findings: list[dict], now: float) -> None:
@@ -1186,24 +1134,10 @@ def mark_sent(state_dir: Path, findings: list[dict], now: float) -> None:
     sent = state.get("sent") or {}
     stamp = iso(datetime.fromtimestamp(now, timezone.utc))
     for item in findings:
-        sent[_finding_signature(item)] = stamp
-
-
-def filter_fresh(state_dir: Path, findings: list[dict], now: float) -> list[dict]:
-    """The findings not already delivered inside the cooldown."""
-    state = read_json(Path(state_dir) / "state.json") or {}
-    sent = state.get("sent") or {}
-    fresh = []
-    for item in findings:
-        signature = _finding_signature(item)
-        when = epoch_of(str(sent.get(signature) or ""))
-        if when is not None and now - when < ALERT_COOLDOWN_SECONDS:
-            continue
-        fresh.append(item)
-    return fresh
-
-
-
+        sent[f"{item['name']}|{item['detail']}"] = stamp
+    state["sent"] = dict(sorted(sent.items())[-200:])
+    state["last_assess_at"] = stamp
+    write_json(path, state)
 
 
 def channel_test(state_dir: Path, receipt: dict | None, now: float,
@@ -1485,62 +1419,6 @@ def self_test(quiet: bool = False) -> int:
             jobs_state=_jobs(ages={"ah-snapshot": 7200.0,
                                    "deploy": 3600.0, "census": 7200.0})),
          ["dead-scheduler"]),
-        # New scenarios for clock-free identity and paused-producer rule
-        # (a) Two ticks ten minutes apart whose only difference is elapsed-minutes
-        #     text produce exactly one send (dead-worker scenario)
-        # Using fresh jobs so only the stale receipt triggers dead-worker
-        ("clock-free de-dupe: two ticks 10 min apart", dict(
-            receipt=_receipt(run_at="2026-12-05T20:00:00+00:00",
-                             finished_at="2026-12-05T20:00:20+00:00"),
-            scheduler=_scheduler(), channel_tests=_channel(),
-            jobs_state=_jobs()),  # Fresh jobs, only receipt age triggers dead-worker
-         ["dead-worker"]),
-        # (b) A producer with enabled:false yields no dead-worker (job-silent instead)
-        # The disabled producer should produce job-silent, not dead-worker
-        ("disabled producer yields job-silent, not dead-worker", dict(
-            receipt=_receipt(run_at="2026-12-05T20:00:00+00:00",
-                             finished_at="2026-12-05T20:00:20+00:00"),
-            scheduler=_scheduler(), channel_tests=_channel(),
-            # Include the torture tick with enabled=false so dead-worker is suppressed
-            # Jobs are all fresh (300s ago), well within their limits
-            jobs_state={"source": str(JOBS_FILE), "jobs": [
-                # The torture tick with enabled=false - this should suppress dead-worker
-                {"key": "torture-tick", "name": "notthott torture tick",
-                 "job_id": "8eb71b4fee13", "cadence_s": 3600, "present": True,
-                 "matched_by": "id", "enabled": False,
-                 "last_run_at": "2026-12-05T20:00:00+00:00",
-                 "last_run_age": 7200.0, "last_status": "ok"},
-                # Other jobs fresh - 300s ago is within their limits
-                {"key": "ah-snapshot", "name": "AH snapshot sync",
-                 "job_id": "36842666d39d", "cadence_s": 3600, "present": True,
-                 "matched_by": "id", "enabled": True,
-                 "last_run_at": "2026-12-05T22:00:00+00:00",
-                 "last_run_age": 300.0, "last_status": "ok"},
-                {"key": "deploy", "name": "notthott deploy",
-                 "job_id": "d0dc1935c1c3", "cadence_s": 900, "present": True,
-                 "matched_by": "id", "enabled": True,
-                 "last_run_at": "2026-12-05T22:00:00+00:00",
-                 "last_run_age": 300.0, "last_status": "ok"},
-                {"key": "census", "name": "notthott census",
-                 "job_id": "765a64c8705c", "cadence_s": 3600, "present": True,
-                 "matched_by": "id", "enabled": True,
-                 "last_run_at": "2026-12-05T22:00:00+00:00",
-                 "last_run_age": 300.0, "last_status": "ok"},
-                {"key": "land", "name": "notthott land",
-                 "script": "testing/land.py", "cadence_s": 900, "present": True,
-                 "matched_by": "id", "enabled": True,
-                 "last_run_at": "2026-12-05T22:00:00+00:00",
-                 "last_run_age": 300.0, "last_status": "ok"},
-            ], "problems": []}),
-         ["job-silent"]),
-        # (c) An enabled producer with a two-hour-old receipt still fires dead-worker
-        # cadence=3600s, limit = max(5400, 4200) = 5400s; 7200s exceeds limit
-        ("enabled producer with 2-hour-old receipt fires dead-worker", dict(
-            receipt=_receipt(run_at="2026-12-05T18:00:00+00:00",
-                             finished_at="2026-12-05T18:00:20+00:00"),
-            scheduler=_scheduler(), channel_tests=_channel(),
-            jobs_state=_jobs()),  # Fresh jobs, only receipt age triggers dead-worker
-         ["dead-worker"]),
     ]
     failures = 0
     for name, planted, expected in scenarios:
