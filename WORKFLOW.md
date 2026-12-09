@@ -224,3 +224,28 @@ crew roles by tier: Fry/fast recon, Leela/balanced acceptance, Bender/coder
 implementation, Amy/balanced independent verification, Cubert/balanced
 proceed-and-continue and deploy conformance. Nothing between `ready` and a green
 merge waits on the owner; the owner's only required contact is the v1.0 sign-off.
+
+## 9. Optional aids and the no-critical-path rule (R14)
+
+A NotebookLM-style research aid is an optional second pass, not a dependency.
+
+- No card, ticket, release step or owner decision may wait on an aid
+  answer. If it is unavailable, slow, quota-exhausted, or inconclusive,
+  proceed with the repo-only path and record the use as "not used".
+- A task that cannot be finished without the aid is a plan defect, not a
+  blocker: replan it, or drop the aid requirement.
+- The aid never feeds `/ask`, `/chat`, golden pages, capability rows, or
+  the deploy path. It is a separate Hermes/CLI tool with its own egress
+  and account consent.
+- Every aid use is snapshotted (HEAD, git status, per-file size/SHA-256,
+  ingest time) and verified at `file:line`; unmapped claims are excluded,
+  and local code/tests win. No aid output reaches a commit without a diff
+  and the normal card/gate path.
+- The first use is one notebook per authority, one smoke, one real question,
+  then archive. No cron or recurring pipeline until it earns its keep.
+- A card that cannot proceed without the aid is not ready; the aid is not
+  on the critical path.
+
+The pilot card carries the acceptance criteria and the owner decisions:
+Google account/egress consent, confidentiality of `docs/qa/SIGNALS.md` and
+`docs/qa/torture/LEDGER.md`, and who signs off `file:line` verification.
