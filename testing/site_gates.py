@@ -316,6 +316,10 @@ What this refuses:
                      blocks identical to what the intent's own route draws;
                      the three auction screens answer with the menu that names
                      the fields no phrasing carries
+  ask-acquire        the acquisition question — "where do I get <name>" — is
+                     the search intent's, not the menu's: it draws the results
+                     page with the item's name and href, and its blocks are
+                     byte-identical to /search?q= for the same name
   ask-golden         the page /ask draws for itself is byte-identical to the
                      frozen copy, and two renders agree
   chat-page          /chat with nothing asked draws the quoted column and one
@@ -10240,6 +10244,16 @@ ASK_ROWS = (
      "needles": ("Thunderfury, Blessed Blade of the Windseeker",
                  'href="/item/19019"'),
      "same": ("/search", {"q": ["thunderfury"]})},
+    # The acquisition question is the search row's question in the verbs a
+    # player actually types, and it is its own case because the template can be
+    # lost two ways: drop it and the line falls to the menu, point it at another
+    # route and the bytes stop matching /search. The comparison against that
+    # route is what keeps /ask a dispatcher rather than a second renderer.
+    {"intent": "search", "case": "ask-acquire",
+     "line": "where do i get thunderfury", "schema": "search-results",
+     "needles": ("Thunderfury, Blessed Blade of the Windseeker",
+                 'href="/item/19019"'),
+     "same": ("/search", {"q": ["thunderfury"]})},
     {"intent": "item", "line": "item 19019", "schema": "item-page",
      "needles": ("Thunderfury, Blessed Blade of the Windseeker",
                  "One-Handed Sword"),
@@ -10371,7 +10385,7 @@ def _first_difference(left, right):
 
 def _ask_intent_case(row):
     """One case per intent: question in, schema out, and the page's own proof."""
-    case = f"ask-intent:{row['intent']}"
+    case = row.get("case") or f"ask-intent:{row['intent']}"
 
     def check(ctx):
         env = row.get("env") or {}
@@ -10416,7 +10430,9 @@ def _ask_intent_case(row):
                           _block_diff(want["blocks"], got["blocks"]),
                           _artifact(body))
 
-    check.__name__ = "case_ask_intent_" + row["intent"].replace("_", "")
+    check.__name__ = ("case_" + case.replace("-", "_").replace(":", "_")
+                      if row.get("case")
+                      else "case_ask_intent_" + row["intent"].replace("_", ""))
     return case, check
 
 
