@@ -441,3 +441,9 @@ path = "trustprobes.py"
 missing = []
 kind = "true-capability"
 reason = "complete on arrival (t_e4abd4b6, 2026-12-09): --self-test proves the validator is red on three planted defects, --replay reproduces eight hand-derived manifest refusals, --check-bindings flips one manifest field and requires the verdict to change, and the --json header names the build and the content check"
+
+[[file]]
+path = "gate_equivalence.py"
+missing = ["replay", "bindings", "header"]
+kind = "transport-or-driver"
+reason = "frozen on arrival (t_9279e109): a harness that runs the lane registry by subprocess over a corpus of historical trees, not an answer-over-data capability; --self-test plants fifteen comparator defects (flipped verdict, byte drift, unreproducible skip, refused out-of-surface candidate), the corpus digest is the provenance it reports, and no --replay expectation, BINDINGS or --header exists yet"
