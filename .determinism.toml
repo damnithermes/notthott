@@ -435,3 +435,9 @@ path = "corpus_intake.py"
 missing = ["replay", "bindings", "header"]
 kind = "live-reader"
 reason = "frozen on arrival (t_89404c0f): miner of session history, not an answer-over-data capability; --self-test plants its own fixture, no --replay expectation, no BINDINGS, no provenance header yet"
+
+[[file]]
+path = "trustprobes.py"
+missing = []
+kind = "true-capability"
+reason = "complete on arrival (t_e4abd4b6, 2026-12-09): --self-test proves the validator is red on three planted defects, --replay reproduces eight hand-derived manifest refusals, --check-bindings flips one manifest field and requires the verdict to change, and the --json header names the build and the content check"

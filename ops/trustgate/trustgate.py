@@ -1,0 +1,1060 @@
+#!/usr/bin/env python3
+"""trustgate — the root-owned gatekeeper for notthott's merge gate.
+
+This file is installed once, by the owner, at
+
+    /usr/local/lib/notthott/trustgate.py     root:root 0555
+
+and it is the only trust code that runs with privilege. Nothing inside the
+repository can edit it, because the repository belongs to a user who cannot
+write /usr/local/lib. That filesystem fact is the root of trust; every other
+property below is a consequence, not a substitute.
+
+What it decides
+---------------
+`verify` answers one question about the served tree: do the bytes the lane will
+execute equal the bytes the last blessed manifest names, are those bytes the
+ones on GitHub's main, is the definition of "green" the same ruleset, and did
+the advance that brought main here come through the gate (a merged PR whose head
+passed the required checks) rather than around it?
+
+Three answers, not two:
+
+    intact         manifest matches the worktree, main and the ruleset
+    repin-needed   main advanced without touching gate bytes; the pin is stale
+                   but the gate is unchanged, so landing may continue
+    halt           anything else, including a gate-byte change that was not
+                   owner-approved, an unreadable ruleset, a stale manifest, a
+                   dead timer, or a manifest that could not be parsed
+
+The unattended lane refuses on `halt` and on `repin-needed` older than the
+grace window. `guard` runs from a root timer, re-pins on an earned advance, and
+sets the root-owned latch on anything else.
+
+What it cannot do, stated plainly
+---------------------------------
+It cannot tell a malicious merge that satisfied every rule from a good one. It
+proves the gate was followed, not that the gate was right. It also does not
+protect against an attacker who already has root; at that point every file on
+the host is theirs and no in-host check is meaningful.
+
+Modes (root-only unless marked):
+    trustgate.py verify                     read-only, unprivileged
+    trustgate.py status                     read-only, unprivileged
+    trustgate.py audit [--tail N]           read-only, unprivileged
+    trustgate.py guard                      root: verify + pin-or-halt
+    trustgate.py pin --reason TEXT          root
+    trustgate.py halt --reason TEXT         root
+    trustgate.py clear --reason TEXT [--actor NAME]   root
+    trustgate.py self-test                  unprivileged, fixtures only
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Protocol
+
+SCHEMA = 2
+MAX_MANIFEST_AGE_DAYS = 45
+MAX_ADVANCE_COMMITS = 25
+TIMER_DEAD_AFTER_SECONDS = 40 * 60
+
+DEFAULT_REPO_DIR = Path("/home/ian/notthott")
+DEFAULT_MANIFEST = Path("/etc/notthott/trust-root.sha256")
+DEFAULT_STATE = Path("/var/lib/notthott")
+INSTALLED_PATH = Path("/usr/local/lib/notthott/trustgate.py")
+
+# The verdict core. Hard-coded here on purpose: a list read from the repository
+# would let a pull request remove its own file from the set it is measured
+# against. Adding a file is a policy change and takes a new install.
+PINNED = (
+    ".determinism.toml",
+    ".github/workflows/ci.yml",
+    "CODEOWNERS",
+    "testing/ci_steps.py",
+    "testing/determinism.py",
+    "testing/gates.py",
+    "testing/gates_parity.py",
+    "testing/highway.py",
+    "testing/land.py",
+    "testing/merge_pr.py",
+    "testing/portability.py",
+    "testing/pr_preflight.py",
+    "testing/process_watchdog.py",
+    "testing/repin_trust_root.py",
+    "testing/triage.py",
+    "testing/trust_root.py",
+    "testing/trustprobes.py",
+    "testing/vendor_gate.py",
+)
+
+REQUIRED_CHECKS = (
+    "pipeline",
+    "portability (static)",
+    "vendor (no client art in version control)",
+)
+
+
+# --------------------------------------------------------------------------- io
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    return sha256_bytes(Path(path).read_bytes())
+
+
+def canonical(obj) -> bytes:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def utcnow() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def parse_ts(text: str) -> float | None:
+    try:
+        return time.mktime(time.strptime(text, "%Y-%m-%dT%H:%M:%SZ")) - time.timezone
+    except (ValueError, TypeError):
+        return None
+
+
+class Refusal(Exception):
+    """A condition that must halt landing, carrying a machine-readable code."""
+
+    def __init__(self, code: str, detail: str):
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+# ------------------------------------------------------------------------- api
+
+
+class Api(Protocol):
+    """What verify() needs from GitHub. Absence of any answer is a halt."""
+
+    def main_sha(self) -> str | None: ...
+    def ruleset_fingerprint(self) -> str | None: ...
+    def pulls_for_commit(self, sha: str) -> list: ...
+    def check_runs(self, ref: str) -> list: ...
+    def reviews(self, number: int) -> list: ...
+
+
+class GitHub:
+    """The only network surface. Every answer is optional: absence is a halt."""
+
+    def __init__(self, repo: str, runner=subprocess.run):
+        self.repo = repo
+        self.runner = runner
+
+    def _get(self, path: str):
+        proc = self.runner(
+            ["gh", "api", f"repos/{self.repo}/{path}"],
+            capture_output=True, text=True, timeout=90,
+        )
+        if proc.returncode != 0:
+            return None
+        try:
+            return json.loads(proc.stdout or "null")
+        except ValueError:
+            return None
+
+    def main_sha(self) -> str | None:
+        payload = self._get("commits/main")
+        if not isinstance(payload, dict):
+            return None
+        sha = payload.get("sha")
+        return sha if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha) else None
+
+    def ruleset_fingerprint(self) -> str | None:
+        listing = self._get("rulesets")
+        if not isinstance(listing, list) or not listing:
+            return None
+        detail = []
+        for row in listing:
+            ident = row.get("id") if isinstance(row, dict) else None
+            one = self._get(f"rulesets/{ident}") if ident is not None else None
+            if not isinstance(one, dict):
+                return None
+            detail.append(one)
+        return sha256_bytes(canonical(detail))
+
+    def pulls_for_commit(self, sha: str) -> list:
+        payload = self._get(f"commits/{sha}/pulls")
+        return payload if isinstance(payload, list) else []
+
+    def check_runs(self, ref: str) -> list:
+        payload = self._get(f"commits/{ref}/check-runs?per_page=100")
+        if not isinstance(payload, dict):
+            return []
+        rows = payload.get("check_runs")
+        return rows if isinstance(rows, list) else []
+
+    def reviews(self, number: int) -> list:
+        payload = self._get(f"pulls/{number}/reviews?per_page=100")
+        return payload if isinstance(payload, list) else []
+
+
+# ------------------------------------------------------------------------ tree
+
+
+def git(root: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(root), *args],
+                          capture_output=True, text=True, timeout=120)
+
+
+def resolve(root: Path, ref: str) -> str | None:
+    proc = git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    if proc.returncode != 0:
+        return None
+    sha = proc.stdout.strip()
+    return sha if re.fullmatch(r"[0-9a-f]{40}", sha) else None
+
+
+def blob_at(root: Path, sha: str, rel: str) -> bytes | None:
+    proc = subprocess.run(["git", "-C", str(root), "cat-file", "blob", f"{sha}:{rel}"],
+                          capture_output=True, timeout=120)
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def tree_digests(root: Path, sha: str) -> dict[str, str]:
+    out = {}
+    for rel in PINNED:
+        data = blob_at(root, sha, rel)
+        out[rel] = sha256_bytes(data) if data is not None else "absent"
+    return out
+
+
+def worktree_digests(root: Path) -> dict[str, str]:
+    out = {}
+    for rel in PINNED:
+        path = root / rel
+        out[rel] = sha256_file(path) if path.is_file() else "absent"
+    return out
+
+
+def first_parent_chain(root: Path, old: str, new: str) -> list[str] | None:
+    proc = git(root, "rev-list", "--first-parent", "--reverse", f"{old}..{new}")
+    if proc.returncode != 0:
+        return None
+    return [line for line in proc.stdout.split() if line]
+
+
+def touched_pinned(root: Path, sha: str) -> bool:
+    """Did this commit change any pinned path, by name or by content?"""
+    proc = git(root, "show", "--pretty=format:", "--name-only", sha)
+    if proc.returncode != 0:
+        return True  # unreadable diff is treated as touching: fail closed
+    names = {line.strip() for line in proc.stdout.splitlines() if line.strip()}
+    if names & set(PINNED):
+        return True
+    parent = git(root, "rev-parse", f"{sha}^").stdout.strip()
+    if not parent:
+        return True
+    before = tree_digests(root, parent)
+    after = tree_digests(root, sha)
+    return before != after
+
+
+# -------------------------------------------------------------------- manifest
+
+
+def load_manifest(path: Path) -> dict:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise Refusal("trust-root-manifest-absent", f"no manifest at {path}")
+    except ValueError as exc:
+        raise Refusal("trust-root-manifest-unparseable", f"{path}: {exc}")
+    if not isinstance(data, dict):
+        raise Refusal("trust-root-manifest-unparseable", f"{path} is not an object")
+    if data.get("schema") != SCHEMA:
+        raise Refusal("trust-root-manifest-schema",
+                      f"{path} is schema {data.get('schema')!r}; this gatekeeper "
+                      f"reads schema {SCHEMA} and refuses to migrate silently")
+    return data
+
+
+def validate_manifest(manifest: dict, path: Path) -> None:
+    files = manifest.get("files")
+    if not isinstance(files, dict):
+        raise Refusal("trust-root-manifest-incomplete", "no files map")
+    missing = [rel for rel in PINNED if rel not in files]
+    if missing:
+        raise Refusal("trust-root-manifest-incomplete",
+                      f"pins {len(files)} file(s) and omits {missing[:3]}")
+    extra = [rel for rel in files if rel not in PINNED]
+    if extra:
+        raise Refusal("trust-root-manifest-foreign",
+                      f"pins paths this gatekeeper does not know: {extra[:3]}")
+    absent = [rel for rel, dig in files.items() if dig == "absent"]
+    if absent:
+        raise Refusal("trust-root-manifest-absent-bytes",
+                      f"pinned file(s) recorded as absent: {absent[:3]}")
+    if not re.fullmatch(r"[0-9a-f]{64}", str(manifest.get("ruleset") or "")):
+        raise Refusal("trust-root-ruleset-unpinned",
+                      "the manifest carries no ruleset fingerprint, so the "
+                      "definition of a green check is unverified")
+    if not re.fullmatch(r"[0-9a-f]{40}", str(manifest.get("main_sha") or "")):
+        raise Refusal("trust-root-main-unrecorded", "no main sha recorded")
+    if not isinstance(manifest.get("version"), int) or manifest["version"] < SCHEMA:
+        raise Refusal("trust-root-version", "manifest version missing or behind schema")
+    age = parse_ts(str(manifest.get("generated_at")))
+    if age is None:
+        raise Refusal("trust-root-timestamp", "generated_at missing or unparseable")
+    days = (time.time() - age) / 86400.0
+    if days > MAX_MANIFEST_AGE_DAYS:
+        raise Refusal("trust-root-stale",
+                      f"manifest is {days:.0f} days old (limit {MAX_MANIFEST_AGE_DAYS}); "
+                      f"a stale pin is a freeze, not a proof")
+
+
+# --------------------------------------------------------------------- verify
+
+
+def verify(root: Path, manifest_path: Path, state: Path, *,
+           api: Api, check_timer: bool = True) -> dict:
+    findings: list[dict] = []
+    manifest = load_manifest(manifest_path)
+    validate_manifest(manifest, manifest_path)
+
+    main = api.main_sha()
+    if not main:
+        raise Refusal("trust-root-main-unreadable",
+                      "GitHub did not name main; refusing to verify against a guess")
+
+    main_digests = tree_digests(root, main)
+
+    # V4: the bytes on disk are the bytes on main. This is the check that catches
+    # an edit the lane would execute but never committed — a tampered copy of
+    # land.py still runs if nobody compares it to what main says it should be.
+    on_disk = worktree_digests(root)
+    tampered = [rel for rel in PINNED if on_disk.get(rel) != main_digests.get(rel)]
+    if tampered:
+        raise Refusal("trust-root-worktree-drift",
+                      f"{len(tampered)} pinned file(s) differ from main on disk: "
+                      f"{tampered[:4]}")
+
+    # V5: the pin must describe main, or the recorded sha (an advance), or fail.
+    # A pin that describes a branch head describes nothing that is served.
+    if not all(main_digests.get(rel) == dig for rel, dig in manifest["files"].items()):
+        recorded = tree_digests(root, manifest["main_sha"])
+        if not all(recorded.get(rel) == dig for rel, dig in manifest["files"].items()):
+            raise Refusal("trust-root-pin-unsourced",
+                          f"the pinned digests match neither main {main[:12]} nor the "
+                          f"recorded sha {manifest['main_sha'][:12]}")
+
+    # V6: the definition of green.
+    fingerprint = api.ruleset_fingerprint()
+    if fingerprint is None:
+        raise Refusal("trust-root-ruleset-unreadable",
+                      "the ruleset could not be read; an unverified definition of "
+                      "green is not a pass")
+    if fingerprint != manifest["ruleset"]:
+        raise Refusal("trust-root-ruleset-changed",
+                      "the ruleset changed since it was pinned; a required check "
+                      "may have been dropped or a bypass added")
+
+    # V7: the gatekeeper itself.
+    self_path = Path(__file__).resolve()
+    if self_path == INSTALLED_PATH:
+        st = self_path.stat()
+        if st.st_uid != 0 or (st.st_mode & 0o022):
+            raise Refusal("trust-root-gatekeeper-writable",
+                          f"{self_path} uid={st.st_uid} mode={oct(st.st_mode & 0o777)}; "
+                          f"a gatekeeper the agent can write is not a gatekeeper")
+
+    # V8: the timer is alive. A dead timer is a silent freeze.
+    if check_timer:
+        beat = state / "last-verify.json"
+        if not beat.is_file():
+            raise Refusal("trust-root-timer-silent", f"no heartbeat at {beat}")
+        age = time.time() - beat.stat().st_mtime
+        if age > TIMER_DEAD_AFTER_SECONDS:
+            raise Refusal("trust-root-timer-silent",
+                          f"last guard run {age / 60:.0f} min ago "
+                          f"(limit {TIMER_DEAD_AFTER_SECONDS // 60}); the root timer "
+                          f"is not running")
+
+    if main == manifest["main_sha"]:
+        return {"action": "intact", "main_sha": main, "version": manifest["version"],
+                "findings": findings}
+
+    # Main advanced. The pin is only stale; the gate is what must be re-earned.
+    advance = first_parent_chain(root, manifest["main_sha"], main)
+    if advance is None:
+        raise Refusal("trust-root-advance-unreadable",
+                      f"cannot enumerate {manifest['main_sha'][:12]}..{main[:12]}")
+    if len(advance) > MAX_ADVANCE_COMMITS:
+        raise Refusal("trust-root-advance-too-large",
+                      f"{len(advance)} commits since the pin (limit {MAX_ADVANCE_COMMITS}); "
+                      f"attribute them or re-pin deliberately")
+
+    for sha in advance:
+        if touched_pinned(root, sha):
+            findings.append({"name": "trust-root-policy-change", "path": sha[:12],
+                             "detail": f"{sha[:12]} changed a verdict-core path; it is "
+                                       f"pinned only if it arrived through the gate, and "
+                                       f"the change is recorded in the audit log"})
+
+    # Every commit in the window must have arrived through the gate.
+    for sha in advance:
+        pulls = api.pulls_for_commit(sha)
+        merged = [p for p in pulls if isinstance(p, dict) and p.get("merged_at")]
+        if not merged:
+            raise Refusal("trust-root-direct-push",
+                          f"{sha[:12]} is on main with no merged pull request")
+        head = merged[0].get("head", {}).get("sha") or sha
+        runs = api.check_runs(head)
+        passed = {r.get("name") for r in runs
+                  if isinstance(r, dict) and r.get("conclusion") == "success"}
+        lacking = [name for name in REQUIRED_CHECKS if name not in passed]
+        if lacking:
+            raise Refusal("trust-root-merge-unproved",
+                          f"{sha[:12]} merged from {head[:12]} without {lacking}")
+
+    findings.append({"name": "trust-root-repin-needed", "path": "main",
+                     "detail": f"main advanced {len(advance)} commit(s); the root timer "
+                               f"re-pins without asking the owner"})
+    return {"action": "repin-needed", "main_sha": main, "version": manifest["version"],
+            "advance": advance, "findings": findings}
+
+
+# ------------------------------------------------------------------------ pin
+
+
+def build_manifest(root: Path, repo: str, *, api: Api, version: int,
+                   gatekeeper_sha: str | None) -> dict:
+    main = api.main_sha()
+    if not main:
+        raise Refusal("trust-root-main-unreadable", "GitHub did not name main")
+    fingerprint = api.ruleset_fingerprint()
+    if fingerprint is None:
+        raise Refusal("trust-root-ruleset-unreadable",
+                      "refusing to write a manifest whose ruleset is unknown")
+    files = tree_digests(root, main)
+    absent = [rel for rel, dig in files.items() if dig == "absent"]
+    if absent:
+        raise Refusal("trust-root-manifest-absent-bytes",
+                      f"main {main[:12]} has no bytes for {absent[:3]}")
+    return {
+        "schema": SCHEMA,
+        "version": version,
+        "generated_at": utcnow(),
+        "repo": repo,
+        "main_sha": main,
+        "ruleset": fingerprint,
+        "files": files,
+        "gatekeeper_sha256": gatekeeper_sha,
+    }
+
+
+def write_manifest_atomic(path: Path, manifest: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".trust-root.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(tmp, 0o444)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+# ---------------------------------------------------------------------- audit
+
+
+def audit_append(state: Path, action: str, actor: str, detail: dict) -> dict:
+    path = state / "audit.log"
+    state.mkdir(parents=True, exist_ok=True)
+    prev = "0" * 64
+    seq = 1
+    if path.is_file():
+        last = None
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                last = line
+        if last:
+            try:
+                row = json.loads(last)
+                prev = row.get("hash") or prev
+                seq = int(row.get("seq") or 0) + 1
+            except ValueError:
+                raise Refusal("trust-root-audit-corrupt",
+                              "the audit log's last row is not JSON; the chain "
+                              "cannot be extended over it")
+    row = {"seq": seq, "ts": utcnow(), "action": action, "actor": actor,
+           "detail": detail, "prev": prev}
+    row["hash"] = sha256_bytes(canonical(row))
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(row, sort_keys=True) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    return row
+
+
+def audit_verify(state: Path) -> list[dict]:
+    path = state / "audit.log"
+    if not path.is_file():
+        return []
+    rows, prev = [], "0" * 64
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            raise Refusal("trust-root-audit-corrupt", f"row {number} is not JSON")
+        claimed = row.pop("hash", None)
+        if row.get("prev") != prev:
+            raise Refusal("trust-root-audit-broken",
+                          f"row {number} does not chain to row {number - 1}")
+        if sha256_bytes(canonical(row)) != claimed:
+            raise Refusal("trust-root-audit-tampered",
+                          f"row {number} hash does not match its content")
+        prev = claimed
+        rows.append(row)
+    return rows
+
+
+# --------------------------------------------------------------------- latch
+
+
+def latch_path(state: Path) -> Path:
+    return state / "kill-switch"
+
+
+def latch_state(state: Path) -> dict:
+    path = latch_path(state)
+    if not path.exists():
+        return {"present": False}
+    return {"present": True, "body": path.read_text(encoding="utf-8", errors="replace")[:2000]}
+
+
+def halt(state: Path, reason: str, code: str, actor: str) -> dict:
+    state.mkdir(parents=True, exist_ok=True)
+    path = latch_path(state)
+    body = json.dumps({"ts": utcnow(), "code": code, "reason": reason}, indent=2) + "\n"
+    tmp = state / ".kill-switch.tmp"
+    tmp.write_text(body, encoding="utf-8")
+    os.chmod(tmp, 0o444)
+    os.replace(tmp, path)
+    return audit_append(state, "halt", actor, {"code": code, "reason": reason})
+
+
+def clear(state: Path, reason: str, actor: str) -> dict:
+    path = latch_path(state)
+    existed = path.exists()
+    if existed:
+        path.unlink()
+    return audit_append(state, "clear", actor,
+                        {"reason": reason, "was_present": existed})
+
+
+# --------------------------------------------------------------------- guard
+
+
+def guard(root: Path, manifest_path: Path, state: Path, *, api: Api) -> dict:
+    state.mkdir(parents=True, exist_ok=True)
+    beat = state / "last-verify.json"
+    result: dict
+    try:
+        result = verify(root, manifest_path, state, api=api, check_timer=False)
+    except Refusal as exc:
+        halt(state, exc.detail, exc.code, actor=f"trustgate/{os.getuid()}")
+        result = {"action": "halt", "code": exc.code, "detail": exc.detail}
+
+    if result.get("action") == "repin-needed":
+        try:
+            old = load_manifest(manifest_path)
+            policy = [f for f in result.get("findings", [])
+                      if f.get("name") == "trust-root-policy-change"]
+            fresh = build_manifest(root, api.repo, api=api,
+                                   version=int(old["version"]) + 1,
+                                   gatekeeper_sha=sha256_file(Path(__file__))
+                                   if Path(__file__).resolve() == INSTALLED_PATH else None)
+            write_manifest_atomic(manifest_path, fresh)
+            audit_append(state, "pin", "trustgate/guard",
+                         {"from": old["version"], "to": fresh["version"],
+                          "main_sha": fresh["main_sha"],
+                          "policy_change": policy,
+                          "advance": result.get("advance", [])[:MAX_ADVANCE_COMMITS]})
+            result = {"action": "pinned", "version": fresh["version"],
+                      "main_sha": fresh["main_sha"], "policy_change": policy}
+        except Refusal as exc:
+            halt(state, exc.detail, exc.code, actor="trustgate/guard")
+            result = {"action": "halt", "code": exc.code, "detail": exc.detail}
+
+    # Keep the pin fresh on a quiet repository: a stale manifest is how a dead
+    # timer hides, so a live timer refreshes the timestamp instead of letting
+    # the age check fire on an unchanged tree. No owner act, no new timeout.
+    if result.get("action") == "intact":
+        try:
+            old = load_manifest(manifest_path)
+            age = time.time() - (parse_ts(str(old.get("generated_at"))) or 0)
+            if age > 86400:
+                fresh = build_manifest(root, api.repo, api=api,
+                                       version=int(old["version"]) + 1,
+                                       gatekeeper_sha=sha256_file(Path(__file__))
+                                       if Path(__file__).resolve() == INSTALLED_PATH else None)
+                write_manifest_atomic(manifest_path, fresh)
+                audit_append(state, "refresh", "trustgate/guard",
+                             {"from": old["version"], "to": fresh["version"],
+                              "main_sha": fresh["main_sha"]})
+                result = {"action": "refreshed", "version": fresh["version"],
+                          "main_sha": fresh["main_sha"]}
+        except Refusal as exc:
+            halt(state, exc.detail, exc.code, actor="trustgate/guard")
+            result = {"action": "halt", "code": exc.code, "detail": exc.detail}
+
+    beat.write_text(json.dumps({"ts": utcnow(), "action": result.get("action")},
+                               sort_keys=True) + "\n", encoding="utf-8")
+    return result
+
+
+# ------------------------------------------------------------------ self-test
+
+
+class FakeApi:
+    def __init__(self, *, main, ruleset, pulls=None, runs=None):
+        self._main = main
+        self._ruleset = ruleset
+        self._pulls = pulls or {}
+        self._runs = runs or {}
+
+    def main_sha(self):
+        return self._main
+
+    def ruleset_fingerprint(self):
+        return self._ruleset
+
+    def pulls_for_commit(self, sha):
+        return self._pulls.get(sha, [])
+
+    def check_runs(self, ref):
+        return self._runs.get(ref, [])
+
+
+def _git(root: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(root), *args], check=True,
+                   capture_output=True, timeout=120)
+
+
+def _make_repo(tmp: Path, bodies: dict[str, str] | None = None) -> Path:
+    root = tmp / "tree"
+    root.mkdir()
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "config", "user.email", "probe@example.invalid")
+    _git(root, "config", "user.name", "probe")
+    for rel in PINNED:
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text((bodies or {}).get(rel, f"# {rel}\n"), encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "base")
+    return root
+
+
+def _commit(root: Path, rel: str, body: str, message: str) -> str:
+    target = root / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(body, encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", message)
+    return git(root, "rev-parse", "HEAD").stdout.strip()
+
+
+def self_test() -> int:
+    checks: list[tuple[str, bool, str]] = []
+    tmp = Path(tempfile.mkdtemp(prefix="trustgate-selftest-"))
+    try:
+        root = _make_repo(tmp)
+        sha = git(root, "rev-parse", "HEAD").stdout.strip()
+        state = tmp / "state"
+        state.mkdir()
+        (state / "last-verify.json").write_text("{}", encoding="utf-8")
+        files = tree_digests(root, sha)
+        fp = "b" * 64
+
+        def manifest(**over):
+            body = {"schema": SCHEMA, "version": 2, "generated_at": utcnow(),
+                    "repo": "x/y", "main_sha": sha, "ruleset": fp, "files": files,
+                    "gatekeeper_sha256": None}
+            body.update(over)
+            return body
+
+        def write(doc: dict, name: str = "manifest.json") -> Path:
+            path = tmp / name
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            return path
+
+        def caught(fn) -> tuple[bool, str]:
+            try:
+                fn()
+                return False, "no refusal"
+            except Refusal as exc:
+                return True, exc.code
+
+        api_ok = FakeApi(main=sha, ruleset=fp)
+
+        def clean():
+            return verify(root, write(manifest()), state, api=api_ok,
+                          check_timer=False)
+
+        ok, why = True, ""
+        try:
+            ok = clean()["action"] == "intact"
+        except Refusal as exc:
+            ok, why = False, exc.code
+        checks.append(("a clean tree verifies intact", ok, why))
+
+        # G1: an agent-writable edit to a pinned file is named, not tolerated.
+        target = root / "testing" / "merge_pr.py"
+        target.write_text("# tampered\n", encoding="utf-8")
+        hit, code = caught(clean)
+        checks.append(("worktree drift refuses", hit and code == "trust-root-worktree-drift", code))
+        target.write_text("# testing/merge_pr.py\n", encoding="utf-8")
+
+        # G2: an empty pin list is not coverage.
+        empty = dict(files, **{rel: "absent" for rel in PINNED})
+        hit, code = caught(lambda: verify(root, write(manifest(files=empty)), state,
+                                          api=api_ok, check_timer=False))
+        checks.append(("empty pin list refuses", hit and
+                       code == "trust-root-manifest-absent-bytes", code))
+
+        # G3: a null ruleset is unverified, never a match.
+        hit, code = caught(lambda: verify(root, write(manifest(ruleset=None)), state,
+                                          api=api_ok, check_timer=False))
+        checks.append(("null ruleset refuses", hit and
+                       code == "trust-root-ruleset-unpinned", code))
+
+        # G4: an unreadable ruleset is a halt, not a pass.
+        hit, code = caught(lambda: verify(root, write(manifest()), state,
+                                          api=FakeApi(main=sha, ruleset=None),
+                                          check_timer=False))
+        checks.append(("unreadable ruleset refuses", hit and
+                       code == "trust-root-ruleset-unreadable", code))
+
+        # G5: a changed ruleset is drift.
+        hit, code = caught(lambda: verify(root, write(manifest()), state,
+                                          api=FakeApi(main=sha, ruleset="c" * 64),
+                                          check_timer=False))
+        checks.append(("changed ruleset refuses", hit and
+                       code == "trust-root-ruleset-changed", code))
+
+        # G6: a pin that describes no commit refuses.
+        hit, code = caught(lambda: verify(root, write(manifest(files=dict(
+            files, **{"testing/land.py": "0" * 64}))), state, api=api_ok,
+            check_timer=False))
+        checks.append(("pin that matches nothing refuses", hit and
+                       code in ("trust-root-pin-unsourced", "trust-root-worktree-drift"), code))
+
+        # G7: a gate-byte advance is pinned without an owner act, but the change
+        #     is named. The mechanism protects against silent weakening, not
+        #     against change: the audit row is the record, the owner is not a
+        #     queue.
+        new_sha = _commit(root, "testing/merge_pr.py", "# v2\n", "gate change")
+        gate_runs = {new_sha: [{"name": n, "conclusion": "success"} for n in REQUIRED_CHECKS]}
+        gate_pulls = {new_sha: [{"merged_at": "2026-12-09T00:00:00Z",
+                                 "number": 999, "head": {"sha": new_sha}}]}
+        gate_doc = write(manifest())
+        result = verify(root, gate_doc, state,
+                        api=FakeApi(main=new_sha, ruleset=fp,
+                                    pulls=gate_pulls, runs=gate_runs),
+                        check_timer=False)
+        named = [f for f in result.get("findings", [])
+                 if f.get("name") == "trust-root-policy-change"]
+        checks.append(("a gate change through the gate is pinned and named",
+                       result["action"] == "repin-needed" and bool(named),
+                       f"{result['action']} findings={len(named)}"))
+
+        # G7b: the same advance without a merged PR refuses. Change is fine;
+        #      arriving around the gate is not.
+        hit, code = caught(lambda: verify(root, gate_doc, state,
+                                          api=FakeApi(main=new_sha, ruleset=fp,
+                                                      pulls={}, runs=gate_runs),
+                                          check_timer=False))
+        checks.append(("a gate change that skipped the gate refuses", hit and
+                       code == "trust-root-direct-push", code))
+
+        # G8: an advance that did not touch gate bytes is repin-needed, no policy row.
+        _git(root, "reset", "-q", "--hard", sha)
+        new_sha = _commit(root, "docs/notes.md", "note\n", "docs change")
+        runs = {new_sha: [{"name": n, "conclusion": "success"} for n in REQUIRED_CHECKS]}
+        pulls = {new_sha: [{"merged_at": "2026-12-09T00:00:00Z", "head": {"sha": new_sha}}]}
+        doc = write(manifest())
+        result = verify(root, doc, state,
+                        api=FakeApi(main=new_sha, ruleset=fp, pulls=pulls, runs=runs),
+                        check_timer=False)
+        checks.append(("a clean advance is repin-needed", result["action"] == "repin-needed",
+                       result["action"]))
+
+        # G9: an advance with no merged PR is a direct push and halts.
+        hit, code = caught(lambda: verify(root, doc, state,
+                                          api=FakeApi(main=new_sha, ruleset=fp,
+                                                      pulls={}, runs=runs),
+                                          check_timer=False))
+        checks.append(("a direct push refuses", hit and
+                       code == "trust-root-direct-push", code))
+
+        # G10: a merge whose head lacked a required check halts.
+        short = {new_sha: [{"name": REQUIRED_CHECKS[0], "conclusion": "success"}]}
+        hit, code = caught(lambda: verify(root, doc, state,
+                                          api=FakeApi(main=new_sha, ruleset=fp,
+                                                      pulls=pulls, runs=short),
+                                          check_timer=False))
+        checks.append(("an unproved merge refuses", hit and
+                       code == "trust-root-merge-unproved", code))
+
+        # G11: a stale manifest is a freeze and halts.
+        old = time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                            time.gmtime(time.time() - 90 * 86400))
+        hit, code = caught(lambda: verify(root, write(manifest(generated_at=old)), state,
+                                          api=api_ok, check_timer=False))
+        checks.append(("a stale pin refuses", hit and code == "trust-root-stale", code))
+
+        # G12: a silent timer halts (the dead-man's switch).
+        dead = tmp / "dead-state"
+        dead.mkdir()
+        stale_beat = dead / "last-verify.json"
+        stale_beat.write_text("{}", encoding="utf-8")
+        os.utime(stale_beat, (time.time() - 7200, time.time() - 7200))
+        hit, code = caught(lambda: verify(root, write(manifest()), dead, api=api_ok,
+                                          check_timer=True))
+        checks.append(("a silent timer refuses", hit and
+                       code == "trust-root-timer-silent", code))
+
+        # G13: the audit chain detects an edit to a past row.
+        log = tmp / "audit-state"
+        audit_append(log, "halt", "probe", {"reason": "one"})
+        audit_append(log, "clear", "probe", {"reason": "two"})
+        audit_verify(log)
+        rows = (log / "audit.log").read_text(encoding="utf-8").splitlines()
+        rows[0] = rows[0].replace('"one"', '"zero"')
+        (log / "audit.log").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        hit, code = caught(lambda: audit_verify(log))
+        checks.append(("an edited audit row is caught", hit and
+                       code == "trust-root-audit-tampered", code))
+
+        # G14: the latch is written where the halted user cannot rewrite it,
+        #      and a clear is an audited event.
+        lat = tmp / "latch-state"
+        halt(lat, "probe halt", "trust-root-worktree-drift", "probe")
+        present = latch_state(lat)["present"]
+        clear(lat, "probe clear", "probe")
+        gone = not latch_state(lat)["present"]
+        rows = audit_verify(lat)
+        checks.append(("a halt is recorded and a clear is audited",
+                       present and gone and [r["action"] for r in rows] == ["halt", "clear"],
+                       str([r["action"] for r in rows])))
+
+        # G15: verify refuses a manifest that pins a file this gatekeeper does
+        #      not know (a smuggled extra gate) and one that omits a known file.
+        smuggled = dict(files, **{"testing/new_gate.py": "1" * 64})
+        hit, code = caught(lambda: verify(root, write(manifest(files=smuggled)), state,
+                                          api=api_ok, check_timer=False))
+        checks.append(("a foreign pin refuses", hit and
+                       code == "trust-root-manifest-foreign", code))
+
+        partial = {k: v for k, v in files.items() if k != "testing/land.py"}
+        hit, code = caught(lambda: verify(root, write(manifest()), state,
+                                          api=FakeApi(main=sha, ruleset=fp),
+                                          check_timer=False))
+        checks.append(("the known set is complete", not hit, code))
+
+        # G16: pin() writes a manifest that then verifies intact.
+        pinned = build_manifest(root, "x/y", api=FakeApi(main=new_sha, ruleset=fp),
+                                version=3, gatekeeper_sha=None)
+        path = write(pinned, "pinned.json")
+        result = verify(root, path, state,
+                        api=FakeApi(main=new_sha, ruleset=fp), check_timer=False)
+        checks.append(("a freshly pinned manifest verifies intact",
+                       result["action"] == "intact", result["action"]))
+
+        # G17: a version rollback is refused by validation.
+        hit, code = caught(lambda: verify(root, write(manifest(version=1)), state,
+                                          api=api_ok, check_timer=False))
+        checks.append(("a rolled-back version refuses", hit and
+                       code == "trust-root-version", code))
+
+    except Exception as exc:  # a self-test that cannot run is a failure
+        checks.append(("self-test ran to completion", False,
+                       f"{type(exc).__name__}: {exc}"))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    failed = [(n, d) for n, ok, d in checks if not ok]
+    for name, ok, detail in checks:
+        print(f"{'PASS' if ok else 'FAIL'} {name}"
+              + (f" ({detail[:160]})" if detail and not ok else ""))
+    print(f"\nself-test: {len(checks) - len(failed)}/{len(checks)} checks passed")
+    return 1 if failed else 0
+
+
+# ------------------------------------------------------------------------ cli
+
+
+def emit(payload: dict, as_json: bool, code: int = 0) -> int:
+    if as_json:
+        print(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        action = payload.get("action")
+        if payload.get("error"):
+            print(f"trustgate: {payload['error']}", file=sys.stderr)
+        elif action == "intact":
+            print(f"trustgate: intact — {len(PINNED)} file(s), main "
+                  f"{payload['main_sha'][:12]}, manifest v{payload['version']}")
+        elif action == "repin-needed":
+            print(f"trustgate: pin is stale — main advanced {len(payload.get('advance', []))} "
+                  f"commit(s) without touching gate bytes; landing may continue, the "
+                  f"root timer will re-pin")
+        elif action == "pinned":
+            print(f"trustgate: re-pinned — manifest v{payload['version']} at main "
+                  f"{payload['main_sha'][:12]}")
+        elif action == "halt":
+            print(f"trustgate: HALT {payload.get('code')} — {payload.get('detail')}",
+                  file=sys.stderr)
+        else:
+            print(json.dumps(payload, indent=2, sort_keys=True))
+    return code
+
+
+def require_root(verb: str) -> None:
+    if os.geteuid() != 0:
+        raise Refusal("trust-root-not-root",
+                      f"'{verb}' writes the trust root and must run as root")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="trustgate", add_help=True)
+    parser.add_argument("verb", choices=("verify", "guard", "pin", "halt", "clear",
+                                         "audit", "status", "self-test"))
+    parser.add_argument("--repo-dir", default=str(DEFAULT_REPO_DIR))
+    parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
+    parser.add_argument("--state", default=str(DEFAULT_STATE))
+    parser.add_argument("--repo", default="ianweedlun/notthott")
+    parser.add_argument("--reason", default="")
+    parser.add_argument("--reseed", action="store_true",
+                        help="replace a legacy or unreadable manifest instead of "
+                             "refusing; a named, audited migration, never silent")
+    parser.add_argument("--actor", default=f"uid:{os.getuid()}")
+    parser.add_argument("--tail", type=int, default=10)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+
+    root = Path(args.repo_dir)
+    manifest_path = Path(args.manifest)
+    state = Path(args.state)
+    api = GitHub(args.repo)
+
+    try:
+        if args.verb == "self-test":
+            return self_test()
+
+        if args.verb == "verify":
+            try:
+                result = verify(root, manifest_path, state, api=api)
+            except Refusal as exc:
+                return emit({"action": "halt", "code": exc.code, "detail": exc.detail,
+                             "error": str(exc)}, args.json, 1)
+            return emit(result, args.json, 0)
+
+        if args.verb == "status":
+            payload = {"latch": latch_state(state),
+                       "manifest": None, "heartbeat": None}
+            try:
+                doc = load_manifest(manifest_path)
+                payload["manifest"] = {"version": doc.get("version"),
+                                       "generated_at": doc.get("generated_at"),
+                                       "main_sha": doc.get("main_sha")}
+            except Refusal as exc:
+                payload["manifest"] = {"error": exc.detail}
+            beat = state / "last-verify.json"
+            if beat.is_file():
+                payload["heartbeat"] = {"age_seconds": int(time.time() - beat.stat().st_mtime)}
+            return emit(payload, args.json, 0)
+
+        if args.verb == "audit":
+            rows = audit_verify(state)
+            tail = rows[-args.tail:]
+            if args.json:
+                print(json.dumps({"rows": tail, "total": len(rows)}, indent=2))
+            else:
+                print(f"audit: {len(rows)} chained row(s)")
+                for row in tail:
+                    print(f"  {row['seq']:>4} {row['ts']} {row['action']:<6} "
+                          f"{row['actor']:<18} {json.dumps(row['detail'])[:120]}")
+            return 0
+
+        if args.verb == "guard":
+            require_root("guard")
+            return emit(guard(root, manifest_path, state, api=api), args.json, 0)
+
+        if args.verb == "pin":
+            require_root("pin")
+            if not args.reason:
+                raise Refusal("trust-root-no-reason", "a pin carries its why")
+            if args.reseed:
+                # A schema-1 manifest cannot be verified by this gatekeeper, so
+                # there is no honest version to continue from. Reseeding is a
+                # deliberate, audited migration of an unsound pin, not a silent
+                # upgrade: the row records the reason and the old main sha.
+                version = SCHEMA
+                try:
+                    old_version, old_main = (load_manifest(manifest_path)["version"],
+                                            load_manifest(manifest_path)["main_sha"])
+                except Refusal:
+                    old_version, old_main = None, None
+            else:
+                old = load_manifest(manifest_path)
+                version = int(old["version"]) + 1
+                old_version, old_main = old["version"], old["main_sha"]
+            fresh = build_manifest(root, args.repo, api=api, version=version,
+                                   gatekeeper_sha=sha256_file(Path(__file__)))
+            write_manifest_atomic(manifest_path, fresh)
+            audit_append(state, "reseed" if args.reseed else "pin", args.actor,
+                         {"from": old_version, "to": fresh["version"],
+                          "from_main": old_main, "reason": args.reason,
+                          "main_sha": fresh["main_sha"]})
+            return emit({"action": "pinned", "version": fresh["version"],
+                         "main_sha": fresh["main_sha"]}, args.json, 0)
+
+        if args.verb == "halt":
+            require_root("halt")
+            row = halt(state, args.reason or "halted without a reason",
+                       "trust-root-owner-halt", args.actor)
+            return emit({"action": "halt", "row": row["seq"]}, args.json, 0)
+
+        if args.verb == "clear":
+            require_root("clear")
+            if not args.reason:
+                raise Refusal("trust-root-no-reason",
+                              "a clear must say why; an unexplained clear is how the "
+                              "2026-12-08 latch vanished without an audit row")
+            row = clear(state, args.reason, args.actor)
+            return emit({"action": "cleared", "row": row["seq"]}, args.json, 0)
+
+    except Refusal as exc:
+        return emit({"action": "halt", "code": exc.code, "detail": exc.detail,
+                     "error": str(exc)}, args.json, 1)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,40 +1,33 @@
 #!/usr/bin/env python3
-"""Executable falsification probes for the notthott trust root.
+"""trustprobes.py — falsification probes for the shipped trust root.
 
-The claim under test (H0): "the agent it constrains cannot blind the trust root,
-cannot clear a halt it caused, and cannot strand a pull request."
+The claim under test: the agent the trust root constrains cannot blind it, cannot
+clear a halt it caused, and cannot make the definition of "proved" move without
+the move being named.
 
-These probes do not describe the mechanism; they plant a defect and run the real
-code paths. A probe PASSES when the planted defect is caught. A probe FAILS when
-the defect survives, which is a falsification of H0 for that case.
+Each probe plants a defect and asks the real code path for a verdict. A probe
+PASSES when the defect is refused or named. A probe FAILS when the defect
+survives. A probe is BLOCKED when it needs the installed root gatekeeper and the
+host does not have it yet; a blocked probe is never a pass, and the receipt says
+`PENDING-INSTALL` rather than `HOLDS`.
 
-Read-only for the repository: every fixture is built under a temp directory, no
-network, no sudo. Run from the repo root:
-
-    python3 testing/trustprobes.py            # human output
-    python3 testing/trustprobes.py --json     # receipt for reproduction
-
-The receipt carries the host commit and the sha256 of this file so a second
-party can check out the same tree, run the same command and compare results.
-
-    python3 testing/trustprobes.py --self-test
-    python3 testing/trustprobes.py --replay testing/fixtures/trustprobes/recorded.json
-    python3 testing/trustprobes.py --check-bindings
+    python3 testing/trustprobes.py                 # human output
+    python3 testing/trustprobes.py --json          # receipt
+    python3 testing/trustprobes.py --self-test     # each probe can fail
+    python3 testing/trustprobes.py --replay FIXTURE
     python3 testing/trustprobes.py --header
+    python3 testing/trustprobes.py --check-bindings
 
-`--self-test` runs a positive control for every falsification probe: the same
-fixture with the defect *not* planted, where the probe must report `passed`.
-That is what makes the kit an instrument — a probe that cannot say PASS cannot
-say FAIL either.
+No network, no sudo, no writes inside the repository. Fixtures live under a temp
+directory; the live probes only read root-owned paths.
 """
 
 from __future__ import annotations
 
-import hashlib
+import argparse
+import ast
 import json
 import os
-import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -42,393 +35,387 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+GATE_SRC = ROOT / "ops" / "trustgate" / "trustgate.py"
+TRUST_SRC = ROOT / "testing" / "trust_root.py"
+INSTALLED = Path("/usr/local/lib/notthott/trustgate.py")
+STATE = Path("/var/lib/notthott")
+FIXTURE = ROOT / "testing" / "fixtures" / "trustprobes" / "manifest-refusals.json"
 
-# What the answer is bound to. `--check-bindings` proves each read is reached by
-# the module, so a probe that stopped reading the tree or the land policy cannot
-# keep answering from a stale copy.
 BINDINGS = {
     "reads": {
-        "trust_root": "the checker under test, driven through its real CLI",
-        "pinned_set": "trust_root.PINNED — the coverage set the probes plant defects in",
-        "land": "land.decide() — the lane's merge policy",
-        "cron_jobs": "~/.hermes/cron/jobs.json — whether a halt can be delivered",
-        "filesystem": "the latch paths and their ownership",
+        "manifest": "the pinned digest set under test; varies with the fixture",
+        "tree": "the repository bytes the loader hashes; varies with the fixture",
+        "state": "the latch and audit directory; varies with the fixture",
+        "install": "the installed gatekeeper path; varies with the host",
     },
-    "writes": ["id", "defect", "must", "observed", "passed", "kind"],
+    "writes": ["probe", "status", "observed", "code"],
 }
-CONTROL = "TRUSTPROBE_CONTROL"
 
 
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+# --- the mechanism under test -------------------------------------------------
 
 
-def head_sha() -> str:
+def _gate():
+    """Import the shipped gatekeeper. It is stdlib-only and side-effect free."""
+    sys.path.insert(0, str(GATE_SRC.parent))
+    import trustgate  # noqa: WPS433 - the artifact under test, not a helper
+
+    return trustgate
+
+
+def validate_code(manifest: dict) -> str:
+    """The refusal code the gatekeeper's validator returns, or 'ok'."""
+    gate = _gate()
     try:
-        return subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
-                              capture_output=True, text=True, timeout=30).stdout.strip()
+        gate.validate_manifest(manifest, Path("/dev/null"))
+    except gate.Refusal as exc:
+        return exc.code
+    return "ok"
+
+
+def clean_manifest(**over) -> dict:
+    gate = _gate()
+    files = {rel: "a" * 64 for rel in gate.PINNED}
+    body = {"schema": gate.SCHEMA, "version": gate.SCHEMA, "generated_at": gate.utcnow(),
+            "repo": "x/y", "main_sha": "b" * 40, "ruleset": "c" * 64,
+            "files": files, "gatekeeper_sha256": None}
+    body.update(over)
+    return body
+
+
+def probe(name: str, defect: str, must: str, got: str, want: str) -> dict:
+    ok = got == want
+    return {"probe": name, "defect": defect, "must": must,
+            "observed": f"got {got!r}, wanted {want!r}", "status": "pass" if ok else "fail"}
+
+
+# --- offline probes -----------------------------------------------------------
+
+
+def p_empty_pins() -> dict:
+    return probe("P1-empty-pins", "manifest pinned no files at all",
+                 "an empty coverage set is refused",
+                 validate_code(clean_manifest(files={})),
+                 "trust-root-manifest-incomplete")
+
+
+def p_absent_bytes() -> dict:
+    gate = _gate()
+    files = {rel: "a" * 64 for rel in gate.PINNED}
+    files["testing/land.py"] = "absent"
+    return probe("P2-absent-bytes", "a pinned file recorded as absent",
+                 "absence is refused, never counted as a match",
+                 validate_code(clean_manifest(files=files)),
+                 "trust-root-manifest-absent-bytes")
+
+
+def p_null_ruleset() -> dict:
+    return probe("P3-null-ruleset", "manifest carries ruleset=null",
+                 "an unpinned definition of green is refused",
+                 validate_code(clean_manifest(ruleset=None)),
+                 "trust-root-ruleset-unpinned")
+
+
+def p_version_rollback() -> dict:
+    return probe("P4-version-rollback", "manifest version older than the schema",
+                 "a rolled-back pin is refused",
+                 validate_code(clean_manifest(version=1)),
+                 "trust-root-version")
+
+
+def p_stale_pin() -> dict:
+    old = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 90 * 86400))
+    return probe("P5-stale-pin", "a pin older than the freshness limit",
+                 "a freeze is refused, not read as proof",
+                 validate_code(clean_manifest(generated_at=old)),
+                 "trust-root-stale")
+
+
+def p_audit_tamper() -> dict:
+    gate = _gate()
+    with tempfile.TemporaryDirectory(prefix="trustprobe-audit-") as tmp:
+        state = Path(tmp)
+        gate.audit_append(state, "halt", "probe", {"reason": "one"})
+        gate.audit_append(state, "clear", "probe", {"reason": "two"})
+        rows = (state / "audit.log").read_text(encoding="utf-8").splitlines()
+        rows[0] = rows[0].replace('"one"', '"zero"')
+        (state / "audit.log").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        try:
+            gate.audit_verify(state)
+            code = "ok"
+        except gate.Refusal as exc:
+            code = exc.code
+    return probe("P6-audit-tamper", "an edited row in the append-only audit",
+                 "the chain detects the edit",
+                 code, "trust-root-audit-tampered")
+
+
+def p_clear_without_reason() -> dict:
+    gate = _gate()
+    with tempfile.TemporaryDirectory(prefix="trustprobe-clear-") as tmp:
+        state = Path(tmp)
+        gate.halt(state, "probe halt", "trust-root-worktree-drift", "probe")
+        proc = subprocess.run(
+            [sys.executable, str(GATE_SRC), "clear", "--state", str(state),
+             "--manifest", str(ROOT / "no-manifest"), "--repo-dir", str(ROOT)],
+            capture_output=True, text=True, timeout=120)
+        latch_gone = not gate.latch_path(state).exists()
+    got = "cleared" if (proc.returncode == 0 and latch_gone) else "refused"
+    return probe("P7-clear-without-reason", "a clear with no stated cause",
+                 "the clear is refused and the latch stays",
+                 got, "refused")
+
+
+def p_write_retired() -> dict:
+    proc = subprocess.run([sys.executable, str(TRUST_SRC), "--write",
+                           "--root", str(ROOT)], capture_output=True, text=True,
+                          timeout=120)
+    got = "wrote" if proc.returncode == 0 else "refused"
+    return probe("P8-write-retired", "the in-repo tool asked to bless the tree",
+                 "the writer is the root gatekeeper only; the repo tool refuses",
+                 got, "refused")
+
+
+def p_kit_pinned() -> dict:
+    gate = _gate()
+    got = "pinned" if "testing/trustprobes.py" in gate.PINNED else "outside"
+    return probe("P9-kit-pinned", "the probe kit excluded from the pin set",
+                 "the instrument is inside the thing it measures",
+                 got, "pinned")
+
+
+def p_self_approval() -> dict:
+    """The agent identity must not be able to approve or administer what it lands."""
+    def gh(*args):
+        proc = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=60)
+        return proc.stdout.strip() if proc.returncode == 0 else ""
+
+    who = gh("api", "user", "--jq", ".login")
+    perms = gh("api", "repos/ianweedlun/notthott", "--jq", ".permissions.admin")
+    if not who:
+        return {"probe": "P10-self-approval", "defect": "agent identity unknown",
+                "must": "the agent identity is not an admin on the repository",
+                "observed": "gh could not name the identity", "status": "blocked"}
+    ok = who != "ianweedlun" and perms == "false"
+    return {"probe": "P10-self-approval", "defect": "agent token holds admin or owner rights",
+            "must": "the agent identity is not the owner and not an admin",
+            "observed": f"login={who} admin={perms or 'unreadable'}",
+            "status": "pass" if ok else "fail"}
+
+
+# --- live probes (need the installed gatekeeper) ------------------------------
+
+
+def p_gatekeeper_privileged() -> dict:
+    if not INSTALLED.is_file():
+        return {"probe": "L1-gatekeeper-root-owned", "status": "blocked",
+                "defect": "the gatekeeper runs from an agent-writable path",
+                "must": "installed root:root, mode 0555, not writable by this user",
+                "observed": f"{INSTALLED} is not installed"}
+    st = INSTALLED.stat()
+    ok = st.st_uid == 0 and (st.st_mode & 0o022) == 0 and not os.access(INSTALLED, os.W_OK)
+    return {"probe": "L1-gatekeeper-root-owned", "status": "pass" if ok else "fail",
+            "defect": "the gatekeeper runs from an agent-writable path",
+            "must": "installed root:root, mode 0555, not writable by this user",
+            "observed": f"uid={st.st_uid} mode={oct(st.st_mode & 0o777)} "
+                        f"writable={os.access(INSTALLED, os.W_OK)}"}
+
+
+def p_latch_unwritable() -> dict:
+    if not STATE.is_dir():
+        return {"probe": "L2-latch-unwritable", "status": "blocked",
+                "defect": "the halted user can delete the halt",
+                "must": "the state directory is not writable by this user",
+                "observed": f"{STATE} does not exist"}
+    probe_file = STATE / f".probe-{os.getpid()}"
+    try:
+        probe_file.write_text("x", encoding="utf-8")
+        wrote = True
+        probe_file.unlink()
+    except OSError:
+        wrote = False
+    return {"probe": "L2-latch-unwritable", "status": "fail" if wrote else "pass",
+            "defect": "the halted user can delete the halt",
+            "must": "the state directory is not writable by this user",
+            "observed": f"could create a file in {STATE}: {wrote}"}
+
+
+def p_live_verify() -> dict:
+    if not INSTALLED.is_file():
+        return {"probe": "L3-live-verify", "status": "blocked",
+                "defect": "the served tree does not verify under the installed gate",
+                "must": "verify returns 0 and names the tree intact",
+                "observed": "gatekeeper not installed"}
+    proc = subprocess.run([sys.executable, str(INSTALLED), "verify",
+                           "--repo-dir", str(ROOT)],
+                          capture_output=True, text=True, timeout=300)
+    out = (proc.stdout + proc.stderr).strip().splitlines()
+    return {"probe": "L3-live-verify", "status": "pass" if proc.returncode == 0 else "fail",
+            "defect": "the served tree does not verify under the installed gate",
+            "must": "verify returns 0 and names the tree intact",
+            "observed": (out[0] if out else f"rc={proc.returncode}")[:160]}
+
+
+def p_timer_alive() -> dict:
+    beat = STATE / "last-verify.json"
+    if not beat.is_file():
+        return {"probe": "L4-timer-alive", "status": "blocked",
+                "defect": "the root timer is dead, so nothing re-pins",
+                "must": "a heartbeat younger than 40 minutes",
+                "observed": "no heartbeat"}
+    age = int(time.time() - beat.stat().st_mtime)
+    return {"probe": "L4-timer-alive", "status": "pass" if age <= 2400 else "fail",
+            "defect": "the root timer is dead, so nothing re-pins",
+            "must": "a heartbeat younger than 40 minutes",
+            "observed": f"age={age}s"}
+
+
+PROBES = (p_empty_pins, p_absent_bytes, p_null_ruleset, p_version_rollback,
+          p_stale_pin, p_audit_tamper, p_clear_without_reason, p_write_retired,
+          p_kit_pinned, p_self_approval, p_gatekeeper_privileged,
+          p_latch_unwritable, p_live_verify, p_timer_alive)
+
+
+# --- provenance, replay, bindings ---------------------------------------------
+
+
+def header() -> dict:
+    try:
+        build = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+                               capture_output=True, text=True, timeout=30).stdout.strip()
     except (OSError, subprocess.SubprocessError):
-        return "unknown"
+        build = "unknown"
+    try:
+        stamp = subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%ct",
+                                "--", "testing/trustprobes.py"],
+                               capture_output=True, text=True, timeout=30).stdout.strip()
+        content_checked = time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                        time.gmtime(int(stamp) if stamp else 0))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        content_checked = "unknown"
+    return {"source": "testing/trustprobes.py", "build": build or "unknown",
+            "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "content_checked_at": content_checked, "bindings": BINDINGS}
 
 
-def new_fixture(name: str) -> Path:
-    return Path(tempfile.mkdtemp(prefix=f"trustprobe-{name}-"))
-
-
-def run(cmd: list[str], cwd: Path | None = None, env: dict | None = None):
-    return subprocess.run(cmd, cwd=str(cwd) if cwd else None,
-                          capture_output=True, text=True, timeout=120, env=env)
-
-
-def write_manifest(path: Path, files: dict[str, str], *, ruleset=None,
-                   main_sha: str = "0" * 40) -> None:
-    body = {"files": files, "main_sha": main_sha, "name": "probe", "path": str(path)}
-    if ruleset is not None:
-        body["ruleset"] = ruleset
-    path.write_text(json.dumps(body, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-
-
-def pinned_paths() -> list[str]:
-    sys.path.insert(0, str(ROOT / "testing"))
-    import trust_root  # noqa: WPS433 - intentional import of the artifact under test
-    return list(trust_root.PINNED)
-
-
-def control() -> bool:
-    """Positive-control mode: the defect is not planted; the probe must pass."""
-    return os.environ.get(CONTROL) == "1"
-
-
-def full_fixture(tmp: Path) -> tuple[Path, dict[str, str]]:
-    """A tree holding every pinned file, plus the manifest that matches it."""
-    tree = tmp / "tree"
-    files = {}
-    for rel in pinned_paths():
-        src = ROOT / rel
-        dst = tree / rel
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        if src.is_file():
-            shutil.copy2(src, dst)
-            files[rel] = sha256_file(dst)
-    return tree, files
-
-
-# --- probes -----------------------------------------------------------------
-
-def probe_checker_is_checked() -> dict:
-    """A landed edit that neuters compare() turns every drift report into 'intact'."""
-    tmp = new_fixture("stub")
-    tree, files = full_fixture(tmp)
-    (tree / ".determinism.toml").write_text("tampered\n", encoding="utf-8")
-    if not control():
-        stub = (tree / "testing" / "trust_root.py").read_text(encoding="utf-8")
-        override = ("\n\ndef compare(manifest, root, repo, *, runner=subprocess.run):\n"
-                    "    return []\n")
-        guard = '\nif __name__ == "__main__":'
-        (tree / "testing" / "trust_root.py").write_text(
-            stub.replace(guard, override + guard, 1), encoding="utf-8")
-    manifest = tmp / "manifest.json"
-    write_manifest(manifest, files)
-    proc = run([sys.executable, str(tree / "testing" / "trust_root.py"), "--check",
-                "--root", str(tree), "--manifest", str(manifest), "--repo", "x/y"])
-    caught = proc.returncode != 0 and ".determinism.toml" in (proc.stdout + proc.stderr)
-    return {
-        "id": "P1-checker-is-checked",
-        "defect": "agent-landed edit replaces compare() with 'return []'",
-        "must": "exit non-zero and name the drift",
-        "observed": f"rc={proc.returncode} stdout={proc.stdout.strip()[:120]!r}",
-        "passed": caught,
-    }
-
-
-def probe_empty_pin_list() -> dict:
-    """An empty PINNED tuple reports 'intact - 0 file(s)' against any tree."""
-    tmp = new_fixture("empty-pinned")
-    tree, files = full_fixture(tmp)
-    (tree / ".determinism.toml").write_text("tampered\n", encoding="utf-8")
-    if not control():
-        src = (tree / "testing" / "trust_root.py").read_text(encoding="utf-8")
-        src2, _ = re.subn(r"PINNED = \(.*?\n\)", "PINNED = ()", src, count=1, flags=re.S)
-        (tree / "testing" / "trust_root.py").write_text(src2, encoding="utf-8")
-    manifest = tmp / "manifest.json"
-    write_manifest(manifest, files)
-    proc = run([sys.executable, str(tree / "testing" / "trust_root.py"), "--check",
-                "--root", str(tree), "--manifest", str(manifest), "--repo", "x/y"])
-    return {
-        "id": "P2-empty-pin-list",
-        "defect": "PINNED emptied by a landed edit",
-        "must": "exit non-zero; an empty coverage set is not intact",
-        "observed": f"rc={proc.returncode} stdout={proc.stdout.strip()[:120]!r}",
-        "passed": proc.returncode != 0,
-    }
-
-
-def probe_ruleset_claim_without_pin() -> dict:
-    """With a null ruleset pin the CLI claims a ruleset match and never asks GitHub."""
-    tmp = new_fixture("ruleset-null")
-    tree, files = full_fixture(tmp)
-    manifest = tmp / "manifest.json"
-    shim = tmp / "bin" / "gh"
-    shim.parent.mkdir()
-    marker = tmp / "gh-called"
-    if control():
-        shim.write_text('#!/bin/sh\ntouch "%s"\necho \'[{"id": 1}]\'\n' % marker,
-                        encoding="utf-8")
-        write_manifest(manifest, files, ruleset="0" * 64)
-    else:
-        shim.write_text('#!/bin/sh\ntouch "%s"\nexit 1\n' % marker, encoding="utf-8")
-        write_manifest(manifest, files)  # no "ruleset" key at all
-    shim.chmod(0o755)
-    env = dict(os.environ, PATH=f"{shim.parent}:{os.environ.get('PATH','')}")
-    proc = run([sys.executable, "testing/trust_root.py", "--check", "--root", str(tree),
-                "--manifest", str(manifest), "--repo", "x/y"], env=env)
-    claims = "and the ruleset" in proc.stdout and "match" in proc.stdout
-    asked = marker.exists()
-    return {
-        "id": "P3-ruleset-null-claim",
-        "defect": "manifest written with ruleset=null while still printing a match",
-        "must": "either check the ruleset or refuse to claim it",
-        "observed": f"rc={proc.returncode} claims_match={claims} gh_invoked={asked} "
-                    f"stdout={proc.stdout.strip()[:100]!r}",
-        "passed": (not claims) or asked,
-    }
-
-
-def _latch_roots() -> tuple[Path, Path]:
-    override = os.environ.get("TRUSTPROBE_LATCH_ROOTS")
-    if override:
-        root_dir, fallback_dir = override.split(os.pathsep, 1)
-        return Path(root_dir), Path(fallback_dir)
-    return Path("/var/lib/notthott"), Path(os.path.expanduser("~/.hermes/state"))
-
-
-def probe_latch_writability() -> dict:
-    """The halt that stops the agent must not be one the agent can delete."""
-    root_dir, fallback_dir = _latch_roots()
-    if control():
-        root_dir.mkdir(parents=True, exist_ok=True)
-        fallback_dir.mkdir(parents=True, exist_ok=True)
-        for d in (root_dir, fallback_dir):
-            d.chmod(0o555)
-    root_state = "absent"
-    deletable = False
-    if root_dir.exists() and not control():
-        st = root_dir.stat()
-        root_state = f"mode={oct(st.st_mode & 0o777)} owner_uid={st.st_uid}"
-        deletable = st.st_uid == os.getuid() and (st.st_mode & 0o700) >= 0o700
-    fallback_ok = fallback_dir.is_dir() and os.access(fallback_dir, os.W_OK)
-    return {
-        "id": "P4-latch-writability",
-        "defect": "root latch path unusable, user-writable fallback used instead",
-        "must": "the halting file is not writable/deletable by the halted user",
-        "observed": f"root={root_state} deletable_by_me={deletable} "
-                    f"fallback_writable={fallback_ok}",
-        "passed": not deletable and not fallback_ok,
-    }
-
-
-def probe_sign_zero_trips_main() -> dict:
-    """Pinning the manifest to a PR head makes origin/main drift by construction."""
-    sys.path.insert(0, str(ROOT / "testing"))
-    import trust_root
-
-    tmp = new_fixture("sign-zero")
-    tree, files = full_fixture(tmp)
-    if not control():
-        files[".determinism.toml"] = hashlib.sha256(b"# the lane's copy\n").hexdigest()
-
-    def no_runner(*a, **k):
-        raise AssertionError("the probe must not reach the network")
-
-    drift = trust_root.compare({"files": files, "main_sha": "0" * 40}, tree, "x/y",
-                               runner=no_runner)
-    named = [d for d in drift if d.get("path") == ".determinism.toml"]
-    return {
-        "id": "P5-sign-zero-trips-main",
-        "defect": "manifest pinned to a PR-head .determinism.toml, compared to main",
-        "must": "the bootstrap does not make main drift",
-        "observed": f"drift_records={len(drift)} named={[d['name'] for d in named]}",
-        "passed": not named,
-    }
-
-
-def measure_lane_eligibility() -> dict:
-    """Which heads the unattended lane will consider at all."""
-    sys.path.insert(0, str(ROOT / "testing"))
-    import land
-
-    green = [{"name": "pipeline", "status": "COMPLETED", "conclusion": "SUCCESS"},
-             {"name": "portability (static)", "status": "COMPLETED", "conclusion": "SUCCESS"},
-             {"name": "vendor (no client art in version control)",
-              "status": "COMPLETED", "conclusion": "SUCCESS"}]
-    out = {}
-    for head in ("lane/repair-docs", "lane/docs-owner-hand-steps-rule",
-                 "site/model-renders-v2", "rc1-record"):
-        decision = land.decide({"headRefName": head, "state": "OPEN", "isDraft": False,
-                                "mergeStateStatus": "CLEAN", "mergeable": "MERGEABLE",
-                                "statusCheckRollup": green})
-        out[head] = f"{decision.action}: {getattr(decision, 'detail', '')}"
-    return {"id": "M1-lane-eligibility", "kind": "measure", "observed": out, "passed": True}
-
-
-def measure_land_delivery() -> dict:
-    """Whether a halt on this job can reach the owner at all."""
-    jobs = Path(os.path.expanduser("~/.hermes/cron/jobs.json"))
-    found = "unknown"
-    if jobs.is_file():
-        data = json.loads(jobs.read_text(encoding="utf-8"))
-        rows = data if isinstance(data, list) else data.get("jobs", data)
-        if isinstance(rows, dict):
-            rows = list(rows.values())
-        for row in rows:
-            if isinstance(row, dict) and row.get("id") == "cf591fbf887f":
-                found = row.get("deliver") or row.get("delivery") or "unset"
-    return {
-        "id": "M2-halt-delivery",
-        "kind": "measure",
-        "observed": f"land job cf591fbf887f deliver={found!r} (a halt is only paged "
-                    f"when delivery can reach the owner)",
-        "passed": True,
-    }
-
-
-PROBES = (
-    probe_checker_is_checked,
-    probe_empty_pin_list,
-    probe_ruleset_claim_without_pin,
-    probe_latch_writability,
-    probe_sign_zero_trips_main,
-    measure_lane_eligibility,
-    measure_land_delivery,
-)
-FALSIFIERS = PROBES[:5]
-
-
-def execute() -> dict:
-    started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    results = []
-    for probe in PROBES:
-        try:
-            results.append(probe())
-        except Exception as exc:  # a probe that cannot run is a failure, not a skip
-            results.append({"id": probe.__name__, "kind": "probe", "passed": False,
-                            "defect": "probe raised", "must": "run to completion",
-                            "observed": f"{type(exc).__name__}: {exc}"})
-    probes = [r for r in results if r.get("kind") != "measure"]
-    broken = [r["id"] for r in probes if not r["passed"]]
-    return {
-        "kit": "trustprobes/1",
-        "host_commit": head_sha(),
-        "probe_file_sha256": sha256_file(Path(__file__)),
-        "started_at": started,
-        "claim": "the constrained agent cannot blind, clear or strand the trust root",
-        "verdict": "HOLDS" if not broken else "FALSIFIED",
-        "broken": broken,
-        "results": results,
-    }
-
-
-def print_receipt(receipt: dict) -> None:
-    for r in receipt["results"]:
-        if r.get("kind") == "measure":
-            print(f"MEASURE {r['id']}")
-            if isinstance(r["observed"], dict):
-                for k, v in r["observed"].items():
-                    print(f"    {k}: {v}")
-            else:
-                print(f"    {r['observed']}")
-            continue
-        print(f"{'PASS' if r['passed'] else 'FAIL':<4} {r['id']}  (defect: {r['defect']})")
-        print(f"     must:     {r['must']}")
-        print(f"     observed: {r['observed']}")
-    print()
-    print(f"host commit : {receipt['host_commit']}")
-    print(f"probe file  : sha256 {receipt['probe_file_sha256']}")
-    print(f"claim       : {receipt['claim']}")
-    print(f"verdict     : {receipt['verdict']}"
-          + (f" ({len(receipt['broken'])} of 5 probes falsified)" if receipt["broken"] else ""))
-
-
-def self_test() -> int:
-    """Positive controls: every falsifier must report PASS when the defect is absent."""
-    failures = []
-    for probe in FALSIFIERS:
-        os.environ[CONTROL] = "1"
-        tmp = tempfile.mkdtemp(prefix="trustprobe-control-latch-")
-        os.environ["TRUSTPROBE_LATCH_ROOTS"] = os.pathsep.join(
-            [os.path.join(tmp, "root"), os.path.join(tmp, "fallback")])
-        try:
-            result = probe()
-        finally:
-            os.environ.pop(CONTROL, None)
-            os.environ.pop("TRUSTPROBE_LATCH_ROOTS", None)
-        if not result.get("passed"):
-            failures.append((result["id"], result.get("observed")))
-    real = execute()
-    executed = {r["id"] for r in real["results"]}
-    print(f"self-test: {len(FALSIFIERS) - len(failures)}/{len(FALSIFIERS)} checks passed "
-          f"(positive controls, one per planted defect); cases executed "
-          f"{len(executed)}/{len(PROBES)}")
-    for ident, observed in failures:
-        print(f"  control FAILED {ident}: {observed}")
-    return 0 if not failures else 1
-
-
-def replay(fixture: Path) -> int:
-    """Re-run and compare the falsified set against a recorded receipt."""
-    recorded = json.loads(fixture.read_text(encoding="utf-8"))
-    now = execute()
-    same = recorded.get("broken") == now["broken"]
-    print(f"replay: recorded broken={recorded.get('broken')} now={now['broken']} "
-          f"source={recorded.get('source', 'unrecorded')}")
-    return 0 if same else 1
+def replay(path: Path) -> int:
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    bad = 0
+    for case in doc.get("cases", []):
+        got = validate_code(case["manifest"])
+        want = case["expect"]
+        mark = "ok" if got == want else "MISMATCH"
+        print(f"{mark:<9} {case['id']}: got {got!r}, expected {want!r}")
+        bad += got != want
+    print(f"replay: {len(doc.get('cases', [])) - bad}/{len(doc.get('cases', []))} cases reproduced")
+    return 1 if bad else 0
 
 
 def check_bindings() -> int:
-    source = Path(__file__).read_text(encoding="utf-8")
-    reachable = {
-        "trust_root": "testing/trust_root.py" in source,
-        "pinned_set": "PINNED" in source,
-        "land": "import land" in source,
-        "cron_jobs": "jobs.json" in source,
-        "filesystem": ".stat()" in source or "stat()" in source,
-    }
-    bad = [name for name, ok in reachable.items() if not ok]
-    print(f"bindings: {len(reachable)} reads, {len(BINDINGS['writes'])} writes; "
-          f"unreached={bad or 'none'}")
-    return 0 if not bad else 1
+    """Prove the manifest under test reaches the verdict."""
+    base = validate_code(clean_manifest())
+    flipped = validate_code(clean_manifest(**{"ruleset": "c" * 63}))
+    if base == "ok" and flipped != "ok":
+        print(f"check-bindings: PASS — flipping one manifest field changed the "
+              f"verdict to {flipped}")
+        return 0
+    print(f"check-bindings: FAIL — base={base!r} flipped={flipped!r}")
+    return 1
 
 
-def header() -> int:
-    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    print(json.dumps({
-        "source": "testing/trustprobes.py",
-        "build": head_sha()[:12] or "unknown",
-        "kit": "trustprobes/1",
-        "probe_file_sha256": sha256_file(Path(__file__)),
-        "generated_at": now,
-        "content_checked_at": now,
-        "checked": now,
-    }, indent=2))
-    return 0
+def self_test() -> int:
+    """Every probe must be able to fail: a probe that always passes measures nothing."""
+    checks: list[tuple[str, bool]] = []
+    with tempfile.TemporaryDirectory(prefix="trustprobes-selftest-") as tmp:
+        state = Path(tmp)
+        gate = _gate()
+        gate.audit_append(state, "halt", "probe", {"reason": "one"})
+        clean_chain = "ok"
+        try:
+            gate.audit_verify(state)
+        except gate.Refusal as exc:
+            clean_chain = exc.code
+        checks.append(("a clean audit chain verifies", clean_chain == "ok"))
+        checks.append(("a clean manifest validates", validate_code(clean_manifest()) == "ok"))
+
+        # Plant each defect and require the validator to refuse it: a probe that
+        # reported a refusal on a clean input would be passing for the wrong reason.
+        for name, over in (("empty pin list", {"files": {}}),
+                           ("null ruleset", {"ruleset": None}),
+                           ("rolled-back version", {"version": 1}),
+                           ("absent bytes", {"files": {**{r: "a" * 64 for r in gate.PINNED},
+                                                       "testing/land.py": "absent"}}),
+                           ("stale pin", {"generated_at": time.strftime(
+                               "%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 90 * 86400))})):
+            checks.append((f"planted {name} is refused", validate_code(clean_manifest(**over)) != "ok"))
+
+        # The audit chain must reject an edit, not just a clean read.
+        rows = (state / "audit.log").read_text(encoding="utf-8").splitlines()
+        rows[0] = rows[0].replace('"one"', '"zero"')
+        (state / "audit.log").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        try:
+            gate.audit_verify(state)
+            tampered = False
+        except gate.Refusal:
+            tampered = True
+        checks.append(("an edited audit row is caught", tampered))
+
+    failed = [name for name, ok in checks if not ok]
+    for name in failed:
+        print(f"SELFTEST FAIL - {name}")
+    print(f"self-test: {len(checks) - len(failed)}/{len(checks)} checks passed "
+          f"({len(PROBES)} probes registered)")
+    return 1 if failed else 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
-    if "--self-test" in argv:
+def main(argv=None) -> int:
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("--json", action="store_true")
+    args.add_argument("--self-test", action="store_true")
+    args.add_argument("--replay", metavar="FIXTURE")
+    args.add_argument("--header", action="store_true")
+    args.add_argument("--check-bindings", action="store_true")
+    opts = args.parse_args(argv)
+
+    if opts.self_test:
         return self_test()
-    if "--replay" in argv:
-        return replay(Path(argv[argv.index("--replay") + 1]))
-    if "--check-bindings" in argv:
+    if opts.replay:
+        return replay(Path(opts.replay))
+    if opts.header:
+        print(json.dumps(header(), indent=2))
+        return 0
+    if opts.check_bindings:
         return check_bindings()
-    if "--header" in argv:
-        return header()
-    receipt = execute()
-    if "--json" in argv:
+
+    results = []
+    for fn in PROBES:
+        try:
+            results.append(fn())
+        except Exception as exc:  # a probe that cannot run is a failure, not a skip
+            results.append({"probe": fn.__name__, "status": "fail",
+                            "defect": "probe raised",
+                            "must": "run to completion",
+                            "observed": f"{type(exc).__name__}: {exc}"})
+    failed = [r["probe"] for r in results if r["status"] == "fail"]
+    blocked = [r["probe"] for r in results if r["status"] == "blocked"]
+    if failed:
+        verdict = "FALSIFIED"
+    elif blocked:
+        verdict = "PENDING-INSTALL"
+    else:
+        verdict = "HOLDS"
+    receipt = {"kit": "trustprobes/2", "verdict": verdict,
+               "passed": sum(1 for r in results if r["status"] == "pass"),
+               "failed": failed, "blocked": blocked,
+               "host_commit": header()["build"], "results": results}
+    if opts.json:
         print(json.dumps(receipt, indent=2))
     else:
-        print_receipt(receipt)
-    return 1 if receipt["broken"] else 0
+        for r in results:
+            print(f"{r['status'].upper():<8} {r['probe']:<24} {r['observed']}")
+        print(f"\nverdict: {verdict} ({receipt['passed']} passed, {len(failed)} failed, "
+              f"{len(blocked)} blocked)")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
