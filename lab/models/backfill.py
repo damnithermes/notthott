@@ -287,9 +287,27 @@ def fetch(spike, fdid: int, suffix: str, raw: Path, provenance: dict):
         return spike.fetch(int(fdid), suffix, raw, provenance)
 
 
+def pick_m2(spike, candidates: list[int], raw: Path, provenance: dict):
+    """The candidate that is actually an M2, fetched through the locked `fetch`.
+
+    `spike.pick_m2` exists, but it calls `spike.fetch` directly. Under
+    `--jobs > 1` two displays sharing one model then race on the same `.part`
+    file: one worker renames while the other is still writing, and a third reads
+    a half-written M2. The batch drew blanks that a serial run of the same ids
+    drew correctly. Every client read in a parallel run goes through `fetch`.
+    """
+    for fdid in candidates:
+        path = fetch(spike, fdid, ".m2", raw, provenance)
+        if path is None:
+            continue
+        if path.read_bytes()[:4] in (b"MD20", b"MD21"):
+            return fdid, path
+    return None
+
+
 def surfaces_for(spike, resolved: dict, raw: Path, provenance: dict) -> tuple:
     """slot -> {"blp"} for every texture the model draws, and the slot -> fdid map."""
-    picked = spike.pick_m2(resolved["model_candidates"], raw, provenance)
+    picked = pick_m2(spike, resolved["model_candidates"], raw, provenance)
     if picked is None:
         raise Failure("not-an-m2",
                       f"none of {resolved['model_candidates']} starts MD20/MD21")

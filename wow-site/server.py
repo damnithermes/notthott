@@ -279,6 +279,11 @@ def _same_model_document(kb_conn, item_id, client):
         return {"status": "unavailable",
                 "detail": str((client or {}).get("detail") or
                               (client or {}).get("refused") or "")[:200]}
+    if answer.get("refused") == "no_display_id":
+        # A definite answer, not a table this host could not read: the client's
+        # appearance tables hold no display id for this item, so there is no
+        # model to draw. `unavailable` would borrow the cold-table sentence.
+        return {"status": "unknown"}
     if answer.get("refused"):
         return {"status": "unavailable",
                 "detail": str(answer.get("detail") or answer.get("refused"))[:200]}
