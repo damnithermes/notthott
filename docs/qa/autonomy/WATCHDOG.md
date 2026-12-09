@@ -27,8 +27,8 @@ caught only by the census's own freshness read, and by nothing at all if the
 census is the thing that died. §4b extends the contract to them.
 
 A fifth, subtler failure is the reason this is not only a liveness check: **a run
-that is too healthy**. The baseline is 4 answered of 63 probes. A run reporting
-63/63 is not good news; it is a corpus or classifier change nobody declared.
+that is too healthy**. The baseline is 4 answered of 72 probes. A run reporting
+72/72 is not good news; it is a corpus or classifier change nobody declared.
 
 ## 2. The receipt is the unit of evidence
 
