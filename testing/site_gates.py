@@ -584,7 +584,7 @@ LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots", "absence",
                  "clientdata", "icons", "renders", "comments", "avatars",
                  "possession", "credits", "receipts", "release", "miss", "shape",
-                 "model_renders", "map_cache", "repair",
+                 "model_renders", "map_cache", "repair", "map_render",
 }
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
@@ -3093,15 +3093,42 @@ def case_npc_model(ctx):
             print("npc-model: no creature display index on this host — live "
                   "sweep skipped")
             return
-        missing = []
+        renderer = ctx.server.model_renders
+        # The cache is filled by a batch that runs for hours, so "every indexed
+        # display has a render" is a statement about the backfill's progress and
+        # not about the page: a cache that has not reached a display yet draws
+        # the named absence, which is exactly the treatment the card asks for.
+        # What holds on any host at any hour is that no indexed display answers
+        # with nothing, that every row the manifest claims is on disk, and that
+        # the page draws whatever the cache answered.
+        states = {"rendered": 0, "recorded": 0, "waiting": 0}
+        blank = []
         for npc_id, display in index.items():
-            if ctx.server.model_renders.answer("creature", display).get("status") == "rendered":
-                continue
-            if ctx.server.model_renders.absence("creature", display) is None:
-                missing.append((npc_id, display))
-        if len(missing) > 200:
-            _fail("npc-model", "every indexed display has a render or a recorded "
-                  "absence", f"{len(missing)} have neither, e.g. {missing[:5]}")
+            render = renderer.answer("creature", display)
+            if render.get("status") == "rendered":
+                states["rendered"] += 1
+            elif renderer.absence("creature", display) is not None:
+                states["recorded"] += 1
+            else:
+                states["waiting"] += 1
+            if render.get("status") != "rendered" \
+                    and not str(render.get("text") or "").strip():
+                blank.append((npc_id, display))
+        if blank:
+            _fail("npc-model",
+                  "every indexed display answers with a render or a named "
+                  "absence", f"{len(blank)} answer with neither, e.g. {blank[:5]}")
+        # A manifest row whose bytes are gone turns the figure into a broken
+        # image; the reader downgrades it to an absence, so check the cache the
+        # manifest describes instead of trusting the row.
+        unbacked = []
+        for display in set(index.values()):
+            if renderer.row("creature", display) is not None \
+                    and renderer.webp("creature", display) is None:
+                unbacked.append(display)
+        if unbacked:
+            _fail("npc-model", "every manifest row has its bytes on disk",
+                  f"{len(unbacked)} rows do not, e.g. {sorted(unbacked)[:5]}")
         read_conn = ctx.search.connect(read_db)
         kb_conn = ctx.search.connect(kb_db)
         try:
@@ -3127,8 +3154,9 @@ def case_npc_model(ctx):
     if dropped:
         _fail("npc-model", f"all {drawn} sampled NPC pages draw their model "
               "block", f"{dropped} did not")
-    print(f"npc-model: {len(index)} indexed displays cover their cache, "
-          f"{drawn} NPC pages drawn")
+    print(f"npc-model: {len(index)} indexed displays — {states['rendered']} "
+          f"rendered, {states['recorded']} recorded absent, "
+          f"{states['waiting']} not yet backfilled; {drawn} NPC pages drawn")
 
 
 def case_item_aggregate_comments(ctx):
@@ -4928,14 +4956,19 @@ def _upload(ctx, body, content_type="text/plain"):
     return response.status, response.body.decode("utf-8")
 
 
-def _tree_digest(root):
+def _tree_digest(root, skip=()):
     entries = {}
     root = Path(root)
     if not root.is_dir():
         return entries
     for path in sorted(root.rglob("*")):
-        if path.is_file():
-            entries[path.relative_to(root).as_posix()] = sha256(path.read_bytes())
+        if not path.is_file():
+            continue
+        relative = path.relative_to(root).as_posix()
+        if any(relative == prefix or relative.startswith(prefix + "/")
+               for prefix in skip):
+            continue
+        entries[relative] = sha256(path.read_bytes())
     return entries
 
 
@@ -5159,7 +5192,13 @@ def case_upload_no_writes(ctx):
             "module": Path(ctx.module_dir),
             "wow-character": ROOT / "wow-character",
         }
-        before = {name: _tree_digest(root) for name, root in watched.items()}
+        # The render cache is a batch output inside the module: the backfill
+        # writes it while a sweep runs, and a cache that lands mid-request is
+        # not the request path writing anything. Everything else the module
+        # holds is still compared byte for byte.
+        before = {name: _tree_digest(root, skip=("static/render",) if name == "module"
+                                     else ())
+                  for name, root in watched.items()}
         body = ctx.dump_fixture.read_bytes()
         ctx.server.upload_response(body, "text/plain")
         ctx.server.upload_response(b'NotthottDB = {["characters"] = {}}\n')
@@ -5168,7 +5207,8 @@ def case_upload_no_writes(ctx):
         ctx.server.respond("/upload", {}, ctx.read_db, ctx.read_db, state,
                            method="POST", body=body, content_type="text/plain")
         for name, root in watched.items():
-            after = _tree_digest(root)
+            after = _tree_digest(root, skip=("static/render",) if name == "module"
+                                 else ())
             if after != before[name]:
                 added = sorted(set(after) - set(before[name]))
                 changed = sorted(path for path in set(after) & set(before[name])
@@ -9650,6 +9690,10 @@ EXPECTED_MENU_ROWS = (
     ("npc 14322", "NPC detail \u2014 level, faction, drops, vendor stock, quests",
      None),
     ("map for 5827", "where this NPC stands, on the map", None),
+    ("show the model for item 19019",
+     "the item's own client model, drawn on its page", None),
+    ("show the model for npc 6",
+     "the NPC's own client model, drawn on its page", None),
     ("what should i quest next at 43", "leveling chain, \"what next at 43\"", None),
     ("turn in 3371", "turn-in locations", None),
     ("open quests at 43 for ada-lovelace", "route and open quests by level", None),

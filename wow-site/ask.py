@@ -163,6 +163,16 @@ INTENTS = (
            route="/npc/{id}/map", slots=("id",), kind="query",
            examples=("map for 5827", "where does npc 5827 stand",
                      "where is 5827 on the map")),
+    Intent(name="item_model",
+           capability="the item's own client model, drawn on its page",
+           route="/item/{id}", slots=("id",), kind="query",
+           examples=("show the model for item 19019",
+                     "what does item 19019 look like")),
+    Intent(name="npc_model",
+           capability="the NPC's own client model, drawn on its page",
+           route="/npc/{id}", slots=("id",), kind="query",
+           examples=("show the model for npc 6",
+                     "what does creature 6 look like")),
     Intent(name="leveling", capability='leveling chain, "what next at 43"',
            route="/plan/leveling?level={level}", slots=("level",), kind="query",
            examples=("what should i quest next at 43", "where do i quest at 43",
@@ -541,6 +551,17 @@ RULES = (
                     r"#?(?P<id>\d{1,7})\s+(?:stand|stand\s+on|located)\b", 75),
     _rule("npc_map", r"\bwhere\s+is\s+#?(?P<id>\d{1,7})\s+on\s+(?:the\s+)?"
                     r"map\b", 75),
+    # The model pages are routes too, and the cue is the drawing: a line that
+    # names the model outranks the bare-entity reading, which would answer with
+    # the page rather than with the render on it.
+    _rule("item_model", r"\b(?:the\s+)?(?:model|render)\s+(?:for|of)\s+(?:the\s+)?"
+                        r"item\s*:?\s*(?:id\s*|#)?(?P<id>\d{1,7})\b", 76),
+    _rule("npc_model", r"\b(?:the\s+)?(?:model|render)\s+(?:for|of)\s+(?:the\s+)?"
+                       r"(?:npc|creature)\s*:?\s*(?:id\s*|#)?(?P<id>\d{1,7})\b", 76),
+    _rule("item_model", r"\bwhat\s+does\s+(?:the\s+)?item\s*:?\s*(?:id\s*|#)?"
+                        r"(?P<id>\d{1,7})\s+look\s+like\b", 76),
+    _rule("npc_model", r"\bwhat\s+does\s+(?:the\s+)?(?:npc|creature)\s*:?\s*"
+                       r"(?:id\s*|#)?(?P<id>\d{1,7})\s+look\s+like\b", 76),
     _rule("item", r"\bitem\s*:?\s*(?:id\s*|#)?(?P<id>\d{1,7})"
                   r"(?!\s*(?:to|through|-)\s*\d)\b", 60),
     _rule("item", r"\bitem\s+(?:id\s*|#)(?P<id>\d{1,7})\b", 60),

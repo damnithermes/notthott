@@ -656,7 +656,7 @@ def _spike():
 # ---------------------------------------------------------------- the run
 
 def run(kind: str, cache: Path, out: Path, database: Path, jobs: int,
-        limit: int) -> int:
+        limit: int, displays: list[int] | None = None) -> int:
     spike = _spike()
     tables = Tables(cache / "tables")
     renderer = renderer_identity(spike)
@@ -670,6 +670,11 @@ def run(kind: str, cache: Path, out: Path, database: Path, jobs: int,
     else:
         wanted = sorted(int(key) for key in tables.displays)
         resolve = lambda value: resolve_creature(value, tables)
+    if displays:
+        # A named display id is a spot-check or a page pin, not a sweep: the
+        # run draws exactly these and merges into the manifest as usual, so a
+        # two-model check never has to wait for the whole backfill.
+        wanted = sorted({int(value) for value in displays})
     if limit:
         wanted = wanted[:limit]
 
@@ -781,6 +786,23 @@ def run(kind: str, cache: Path, out: Path, database: Path, jobs: int,
         if isinstance(old_kind, str) and isinstance(previous.get("renders"), dict):
             kinds[old_kind] = {key: previous.get(key) for key in
                                ("run", "renders", "absences", "failures")}
+    if displays and isinstance(kinds.get(kind), dict):
+        # A named-display run draws one or two models; letting it replace the
+        # kind's section would throw away a finished sweep of 8,000 display
+        # ids. Merge the new rows over the old ones, and report the union so
+        # the manifest still says how much of the kind the cache covers.
+        before = kinds[kind]
+        merged = dict(before.get("renders") or {})
+        merged.update(section["renders"])
+        merged_absences = dict(before.get("absences") or {})
+        merged_absences.update(section["absences"])
+        section["renders"] = dict(sorted(merged.items(), key=lambda pair: int(pair[0])))
+        section["absences"] = dict(sorted(merged_absences.items(),
+                                         key=lambda pair: int(pair[0])))
+        section["run"]["display_ids"] = (len(section["renders"])
+                                         + len(section["absences"]))
+        section["run"]["rendered"] = len(section["renders"])
+        section["run"]["patched"] = len(wanted)
     kinds[kind] = section
     manifest = {
         "build": BUILD,
@@ -810,6 +832,9 @@ def main(argv=None) -> int:
     parser.add_argument("--kind", choices=("item", "creature"), default="item")
     parser.add_argument("--jobs", type=int, default=min(16, (os.cpu_count() or 4)))
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--display", type=int, action="append", default=None,
+                        metavar="DISPLAY_ID",
+                        help="render only this display id (repeatable)")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--check-sources", action="store_true")
     parser.add_argument("--check", action="store_true",
@@ -845,7 +870,8 @@ def main(argv=None) -> int:
             print(f"FAIL {problem}")
         return 0 if not problems else 1
     database = Path(args.db) if args.db else client_db()
-    return run(args.kind, cache, out, database, args.jobs, args.limit)
+    return run(args.kind, cache, out, database, args.jobs, args.limit,
+               args.display)
 
 
 if __name__ == "__main__":
