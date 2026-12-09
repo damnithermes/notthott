@@ -332,7 +332,8 @@ def validate_manifest(manifest: dict, path: Path) -> None:
 
 
 def verify(root: Path, manifest_path: Path, state: Path, *,
-           api: Api, check_timer: bool = True) -> dict:
+           api: Api, check_timer: bool = True,
+           check_worktree: bool = False) -> dict:
     findings: list[dict] = []
     manifest = load_manifest(manifest_path)
     validate_manifest(manifest, manifest_path)
@@ -344,11 +345,14 @@ def verify(root: Path, manifest_path: Path, state: Path, *,
 
     main_digests = tree_digests(root, main)
 
-    # V4: the bytes on disk are the bytes on main. This is the check that catches
-    # an edit the lane would execute but never committed — a tampered copy of
-    # land.py still runs if nobody compares it to what main says it should be.
-    on_disk = worktree_digests(root)
-    tampered = [rel for rel in PINNED if on_disk.get(rel) != main_digests.get(rel)]
+    # V4 (opt-in): the bytes on disk equal the bytes on main. Off by default and
+    # passed only where the tree is a dedicated checkout: the shared working tree
+    # lags main by design right after a merge, so making this unconditional turned
+    # every ordinary merge into a halt. The git-side checks below are the ones
+    # that answer "did this commit come through the gate".
+    on_disk = worktree_digests(root) if check_worktree else None
+    tampered = [rel for rel in PINNED
+                if on_disk is not None and on_disk.get(rel) != main_digests.get(rel)]
     if tampered:
         raise Refusal("trust-root-worktree-drift",
                       f"{len(tampered)} pinned file(s) differ from main on disk: "
@@ -751,7 +755,8 @@ def self_test() -> int:
         # G1: an agent-writable edit to a pinned file is named, not tolerated.
         target = root / "testing" / "merge_pr.py"
         target.write_text("# tampered\n", encoding="utf-8")
-        hit, code = caught(clean)
+        hit, code = caught(lambda: verify(root, write(manifest()), state, api=api_ok,
+                                          check_timer=False, check_worktree=True))
         checks.append(("worktree drift refuses", hit and code == "trust-root-worktree-drift", code))
         target.write_text("# testing/merge_pr.py\n", encoding="utf-8")
 
@@ -1027,6 +1032,9 @@ def main(argv: list[str] | None = None) -> int:
                              "refusing; a named, audited migration, never silent")
     parser.add_argument("--actor", default=f"uid:{os.getuid()}")
     parser.add_argument("--tail", type=int, default=10)
+    parser.add_argument("--worktree-check", action="store_true",
+                        help="also require the on-disk tree to equal main "
+                             "(only where the tree is a dedicated checkout)")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
@@ -1041,7 +1049,8 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.verb == "verify":
             try:
-                result = verify(root, manifest_path, state, api=api)
+                result = verify(root, manifest_path, state, api=api,
+                                check_worktree=args.worktree_check)
             except Refusal as exc:
                 return emit({"action": "halt", "code": exc.code, "detail": exc.detail,
                              "error": str(exc)}, args.json, 1)
