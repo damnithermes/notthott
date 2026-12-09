@@ -156,6 +156,60 @@ locale, realmId, clientVersion, clientBuild, clientInterface, addonVersion
 | `realmId` | numeric realm id, also the suffix of the character key. |
 | `clientVersion`, `clientBuild`, `clientInterface` | what produced the capture. |
 
+## The `legacy` section
+
+The Forever Legacy system: account-wide Legacy Points, the per-tree perk configs and the
+challenge achievements that pay the points out. Collected on every dump
+(`Sections/Legacy.lua`), read from `C_Traits` only — nothing is staged, learned, refunded or
+applied.
+
+The Legacy config is named by **tree id**, not by config type. The three perk trees are
+**1187, 1188, 1189**; every rank in them costs exactly one Legacy Point (`TraitCurrency` 4225,
+`TraitCost` "1 Legacy Point" in the client tables). A config whose `treeIDs` contain one of the
+three is the Legacy config, whatever `type`/`typeName` it reports.
+
+```lua
+["legacy"] = {
+  ["source"] = "traits",          -- "traits" when a config was read, "none" when none was found
+  ["configs"] = { {               -- usually one; more only if the client splits the system
+    ["configID"] = 0, ["type"] = 3, ["typeName"] = "Generic", ["name"] = "…",   -- as the client reports them
+    ["trees"]    = { { ["name"] = "tree 1187", ["treeID"] = 1187, ["points"] = 3, ["nodes"] = 9 } },
+    ["nodes"]    = { { ["nodeID"] = 110284, ["tree"] = "tree 1187", ["name"] = "Dedicated Study",
+                       ["rank"] = 1, ["maxRank"] = 1, ["canPurchase"] = false, ["available"] = true,
+                       ["requires"] = { "Bartering" } } },
+    ["currencies"] = { { ["currencyID"] = 4225, ["treeID"] = 1187,
+                         ["available"] = 7, ["spent"] = 9, ["max"] = 18 } },
+    ["challenges"] = { ["matchedBy"] = "achievement category title contains Legacy", ["list"] = { } },
+  } },
+  ["configErrors"] = { }, ["challengesError"] = "…"
+}
+```
+
+| field | direct or derived | meaning |
+|---|---|---|
+| `currencies[].available` | **direct** | `C_Traits.GetTreeCurrencyInfo(configID, treeID, false)[i].quantity` — unspent points as the client reports them. The points are account-wide, so every tree reports the same balance; a difference is written as captured, not reconciled. |
+| `currencies[].spent` | **direct when present** | `…[i].spent`. When the client does not carry it the field is absent and spent is **derived** from `Σ nodes[].rank`, which is exact here because every Legacy rank costs 1 point. |
+| `currencies[].max` | direct | `…[i].maxQuantity`. |
+| `nodes[].rank`, `nodes[].maxRank` | direct | the character's purchased rank and the node's ceiling. |
+| **earned** | **derived** | `available + Σ spent` across the trees. The client never reports it as a number. |
+
+Rules:
+
+- **Absent is not zero.** The currency carries no `currencyTypesID`, so `C_CurrencyInfo` is not a
+  fallback: a currency entry without `available` means the tree-currency read failed, and the
+  capture says so instead of writing 0.
+- `trees[].name` is `tree <id>` unless the client supplies a display name. The Legacy UI's tab
+  names are UI strings, not client data; do not invent them in the dump.
+- `nodes[]` is the only input a reader needs to recompute `spent`, and the only one that shows
+  which perks were bought.
+- **Not captured yet:** `nodes[].nextRankCost` (`C_Traits.GetNodeCost`) and a top-level `points`
+  rollup (`{currencyID, balance, spent, earned, balanceSource, spentSource, earnedSource}`). An
+  addon build without them writes neither, and their absence means "this capture did not carry
+  it", never zero.
+- `challenges` is matched by achievement category title and **misses the Legacy point sources**
+  (they sit in the Classes, Tradeskills, Player vs. Player, Raids and Adventure categories).
+  Treat it as a partial list, never as the earn list.
+
 ## Envelope fields
 
 | field | meaning |
@@ -183,6 +237,8 @@ Never invent a value, and never read absence as zero:
   surname elsewhere or keep the short name.
 - **absent `export`** → addon older than `0.22.0`. Use the full dump.
 - **absent `disabledSections`** → nothing was disabled.
+- **absent `legacy`** → the capture did not read the Legacy config (`/notthott off legacy`, or an
+  addon build without the section). It is not a character with zero Legacy points.
 - **absent `settings`** → not a character fact; ignore.
 
 A character with an empty quest log, no guild, no bank and no auctions is valid
