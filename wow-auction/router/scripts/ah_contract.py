@@ -1220,10 +1220,10 @@ def self_test():
               str(check_writes(drifted)))
         # The reason channel is metadata, not a field: a nulled value carries a
         # `nulls` entry beside it (absent.null) and that must not read as drift,
-        # while a real extra field must still be named.
+        # while a real extra field must still be named. Planted through
+        # absent.null itself, so the shape under test is the writer's own.
         nulled = json.loads(json.dumps(priced.data))
-        nulled["sources"]["professions"]["known_recipes"] = None
-        nulled["sources"]["professions"]["nulls"] = {"known_recipes": {"code": "no_data"}}
+        absent.null(nulled["sources"]["professions"], "known_recipes", "no_data")
         check("the nulls reason channel is not a drifted field",
               check_writes(nulled) == [], "; ".join(check_writes(nulled)))
         renamed = json.loads(json.dumps(priced.data))

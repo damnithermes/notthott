@@ -98,12 +98,14 @@ def _shell_program(cmd):
     A shell reports a newline-separated list's LAST status, so `X --self-test`
     failing on line 1 and `X` passing on line 2 used to report rc=0 (#336). Run
     under `set -e`, and name the line that failed so the lane's tail says where
-    it stopped rather than only what the final command printed.
+    it stopped rather than only what the final command printed. The line number
+    is the lane's own: the prologue is subtracted, so it matches the registry
+    entry instead of pointing two lines past it.
     """
-    return ("set -e\n"
-            "trap 'rc=$?; printf \"HIGHWAY-LANE-FAILED line %s rc=%s\\n\" "
-            "\"$LINENO\" \"$rc\" >&2' ERR\n"
-            + cmd)
+    prologue = ("set -e\n"
+                "trap 'printf \"HIGHWAY-LANE-FAILED line %s rc=%s: %s\\n\" "
+                "\"$((LINENO - PROLOGUE_LINES))\" \"$?\" \"$BASH_COMMAND\" >&2' ERR\n")
+    return prologue.replace("PROLOGUE_LINES", str(prologue.count("\n"))) + cmd
 
 
 def run_lane(lane, timeout=RUN_TIMEOUT):
@@ -243,7 +245,12 @@ def _planted():
     missing = os.path.join(tmp, "missing.sh"); open(missing, "w").write("exit 127\n")
     # The #336 canary: a command list whose first line fails and whose last line
     # passes. An executor that reports only the last line's status calls this a
-    # pass, which is the bug; under `set -e` it is a fail.
+    # pass, which is the bug; under `set -e` it is a fail, and the marker proves
+    # the lines after the failure never ran.
+    reached = os.path.join(tmp, "reached.txt")
+    # A lane env may carry the Actions workspace token; the executor applies it,
+    # so it must resolve to this checkout or the lane reads a literal path.
+    token_env = {"NOTTHOTT_HOME": ACTIONS_WORKSPACE + "/testing/fixtures/gps-canary"}
     data = os.path.join(tmp, "data.json")
     opt = {"id": "optional-absent", "name": "optional", "cmd": f"test -f {data}",
            "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False,
@@ -255,7 +262,8 @@ def _planted():
         {"id": "rc3", "name": "rc3", "cmd": f"bash {rc3}", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
         {"id": "hang", "name": "hang", "cmd": f"bash {hang}", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
         {"id": "missing", "name": "missing", "cmd": f"bash {missing}", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
-        {"id": "multiline-first-fails", "name": "multi", "cmd": "false\ntrue", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
+        {"id": "multiline-first-fails", "name": "multi", "cmd": f"false\ntrue\ntouch {reached}", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
+        {"id": "workspace-token-env", "name": "token", "cmd": f'test "$NOTTHOTT_HOME" = "{REPO_ROOT}/testing/fixtures/gps-canary"', "env": token_env, "cwd": ".", "inputs": [], "seal": False, "slow": False},
         opt,
         {"id": "seal-skip-attempt", "name": "seal", "cmd": f"bash {ok}", "env": {}, "cwd": ".", "inputs": [],
          "seal": True, "slow": False, "optional": True, "skip_marker": os.path.join(tmp, "absent.json")},
@@ -278,9 +286,13 @@ def cmd_self_test(args):
     checks.append(("seal cannot skip", by["seal-skip-attempt"]["status"] == "pass"))
     checks.append(("a multi-line lane stops at its first failing line",
                    by["multiline-first-fails"]["status"] == "fail"
-                   and by["multiline-first-fails"]["rc"] != 0))
-    checks.append(("a fail-fast lane names the line it stopped on",
-                   "HIGHWAY-LANE-FAILED line 3" in by["multiline-first-fails"]["tail"]))
+                   and by["multiline-first-fails"]["rc"] != 0
+                   and not os.path.exists(os.path.join(tmp, "reached.txt"))))
+    checks.append(("a fail-fast lane names its own line and command",
+                   "HIGHWAY-LANE-FAILED line 1 rc=1: false"
+                   in by["multiline-first-fails"]["tail"]))
+    checks.append(("a lane env resolves the Actions workspace token",
+                   by["workspace-token-env"]["status"] == "pass"))
     ok, failures = verdict(results, lanes)
     checks.append(("verdict red with a failure", not ok and any(f["id"] == "bad" for f in failures)))
     print("SELF-TEST (executor, planted defects)")
