@@ -79,6 +79,10 @@ requires every one to map to a capability, a refusal, or a declared gap. Every
 WoW question here starts by loading the `notthott-capability-bindings` skill;
 `.hermes.md` carries that pointer.
 
+See `docs/data.md` for source discovery and `docs/data-precedence.md` for field
+ownership. Follow the `notthott-capability-bindings` skill before treating an
+apparent data gap as unresolved.
+
 ## Merging
 
 Workers merge only through `testing/merge_pr.py <pr>`. The repository is public
@@ -171,8 +175,7 @@ npm test                                          # live tests fail while WAF-bl
 - Operator defaults for this workspace, not the tool's: realm/faction US Alliance. Douglas Falcon (`douglas-falcon`) is the default main; get its slug from `wow-sync/router/characters.json`, never from recall. The code handles either faction and any realm the armory reports; these are settings.
 - **Operator default, not the product.** Douglas's market is Alliance **Normal, house 111** only. Never merge houses 110/119/123 into his results; Normal and Hardcore are separate economies. Same caveat: this is one operator's economy, not a constraint on the tool.
 - Every number needs its source and age: recipe retrieval timestamp, page retrieval date, Armory `lastUpdated`, TSM CSV age, AppData `downloadTime`. Never call cached data live.
-- **Source order for a field: a hotfix first, then the installed game file.** A hotfix is the server overriding its own shipped table, so it outranks the install the moment it lands — `forge gamedata hotfix` is the read — and a hotfix can make a shipped table suddenly wrong, with effects that land on every page that quoted it. Below the hotfix, the client's own DB2 tables — or a value an addon dump proves from the running game — outrank every other source, because the game is the authority on what the game does. Then Blizzard Forever API → Wowhead via Firecrawl Alexandria (`data_env: 16`) → saved Wowhead text → gBlaku Forever KB → dated local snapshot. Quest XP, item stats, vendor prices and icons have each been corrected from client tables or dumps after the KB disagreed; when they conflict, **the client wins and the other source is recorded as stale**, not quietly kept. Never fill a gap from memory; report conflicts or "unresolved for Forever."
-- **Which tier owns a field is `docs/data-precedence.md`, and it is the authority.** The ladder there says what the client build, server data, the KB, a computation and a void each own; the client is the primary source for the fields it carries and for nothing else (drops, vendor stock and spawns are server data). Where a page and that document disagree, the document wins until a measured migration card changes it.
+- **Source order is field-owned, not global.** `docs/data-precedence.md` decides which source owns each field. Check a current client hotfix then installed DB2 for fields the client owns; server-owned fields such as drops, vendor stock and spawns need server data. The Blizzard Forever API, Alexandria/Wowhead, KB and dated snapshots are additional evidence, with applicability determined by field, build, scope and freshness. Older static API namespaces are cross-checks, not authority. Never fill a gap from memory; report a source-specific miss or "unresolved for Forever."
 - **A new answer surface declares its tiers in the same change.** Add a row per rendered field to the matrix in `docs/data-precedence.md` and map its renderer key in `testing/precedence_gate.py`; `python3 testing/precedence_gate.py` fails on a document key with no tier.
 - **Attribution is a deliverable.** Every third-party artefact — a file, a dataset, a library, a design — gets a row in `ATTRIBUTION.md` with a link and its terms before it lands; code and files also get a `vendor/MANIFEST.json` entry. `testing/vendor_gate.py` checks the manifest's half and `testing/docs_gate.py` checks this one. Inspiration rows are curated by hand and never removed: a design we took and did not name is a debt, not a compliment.
 - `recipes.db` is provenance-backed. `margin` refuses unverified or stale entries; do not compute margins by hand.

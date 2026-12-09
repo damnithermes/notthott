@@ -3757,12 +3757,50 @@ def case_item_description(ctx):
         _fail("item-description",
               f"live item {DESCRIPTION_ITEM} still carries a description "
               "(the pin moved)", "no such row")
+    # The stored description is not what the page draws byte-for-byte: the
+    # view's prose cleaner (view._item_effects_text) strips colour codes and
+    # control characters, folds whitespace runs onto punctuation, re-agrees
+    # articles (a stored "an Draught" ships as "a Draught"), and replaces
+    # placeholders it cannot resolve with explicit not-recorded phrases
+    # ("$439164s1" becomes "(value not recorded in this build)", a bare "X"
+    # becomes "an unknown amount"). Byte-exactness is the fixture half's
+    # contract above; the live half's question is the visitor-facing one the
+    # finding asked — the row's own sentence, under those documented
+    # rewrites, in the row's own Description block. Comparing stored bytes
+    # against the page called 83 correctly-rendered sentences drops.
+    # The needle is therefore fragment-wise: the stored text with markup and
+    # placeholders removed is split into word runs, and every run of four or
+    # more words must appear in the page as drawn, while the block itself
+    # must always be present.
+    def prose_fold(s):
+        s = s.casefold()  # articles are re-agreed at sentence start too
+        s = re.sub(r"\|c[0-9a-f]{8}|\|cn[a-z0-9_]+:|\|r", "", s)
+        s = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", s)
+        s = re.sub(r"\s+", " ", s)
+        s = re.sub(r" ([.,;:!?\)\]])", r"\1", s)
+        s = re.sub(r"\ban?\s+", " ", s)
+        return unescape(s).strip()
+
+    PLACEHOLDER_TOKEN = re.compile(
+        r"\$[^\s]*"                # $<id>s<n>, $@spelldesc<id>, ... client tokens
+        r"|\bx%?\b")               # a bare X (or X%) the cleaner rewrites
+    def fragments(stored):
+        parts = PLACEHOLDER_TOKEN.split(prose_fold(stored))
+        return [p.strip() for p in parts
+                if len(p.strip().split()) >= 4]
+
     dropped = []
     for row in rows:
         rendered = ctx.html.render(ctx.view.item_page({"item": row,
                                                        "sources": []}))
-        if escape_text(str(row["description"]).strip()) not in rendered:
-            dropped.append(row["id"])
+        if "<h2>Description</h2>" not in rendered:
+            dropped.append((row["id"], "no block"))
+            continue
+        page_text = prose_fold(rendered)
+        missing = [f for f in fragments(str(row["description"]).strip())
+                   if f not in page_text]
+        if missing:
+            dropped.append((row["id"], "text dropped"))
     if dropped:
         _fail("item-description",
               f"all {len(rows)} described live items draw their own text",
