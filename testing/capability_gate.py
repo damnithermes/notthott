@@ -652,6 +652,12 @@ OTHER_MODULES = ("wow-sync", "wow-leveling", "wow-auction", "wow-character",
                  "wow-assistant", "wow-client", "wow-learning", "wow-timeline",
                  "wow-talents")
 
+# A row's entry point may name a producer that lives outside the wow-* modules:
+# the model-render cache is drawn by `lab/models/backfill.py`, a tracked file the
+# page reads. The fixture root has to link it or the gate refuses a clean tree
+# for a row that is telling the truth (#329).
+OTHER_ROOTS = ("lab",)
+
 
 def _build_tree(base):
     """A throwaway root: a copy of wow-site and the manifest, neighbours linked."""
@@ -661,7 +667,7 @@ def _build_tree(base):
                     ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copyfile(ROOT / "wow-site" / "CAPABILITIES.md",
                     root / "wow-site" / "CAPABILITIES.md")
-    for name in OTHER_MODULES:
+    for name in OTHER_MODULES + OTHER_ROOTS:
         if (ROOT / name).is_dir():
             (root / name).symlink_to(ROOT / name, target_is_directory=True)
     (root / "testing").symlink_to(ROOT / "testing", target_is_directory=True)
