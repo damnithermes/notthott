@@ -1,7 +1,7 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "a7059510254b16718529bf322539561b2f2d46530d0bcd79a69a73168d8e2ab0",
+    "wow-site/CAPABILITIES.md": "1d63c7d505f5f31da08c2a3bdcd310348952d55eeab98f2374d83707e1308a57",
     "docs/design-system.md": "b2ae8ca06312bf7dead223a5fcdaccaa0fa9d2e592dc162332aed00843315cd3"
   },
   "pages": {
@@ -197,7 +197,8 @@
       "schema": "item-page",
       "capabilities": [
         "item detail — stats, drops, vendors, quests, crafted",
-        "repair cost on an item (what a vendor charges to repair it)"
+        "repair cost on an item (what a vendor charges to repair it)",
+        "the item's own client model, drawn on its page"
       ],
       "routes": [
         "/item/{id}"
@@ -214,7 +215,7 @@
         "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
-      "entry_points_truncated": 1
+      "entry_points_truncated": 4
     },
     "item-tooltip": {
       "schema": "item-tooltip",
@@ -282,13 +283,16 @@
     "npc-page": {
       "schema": "npc-page",
       "capabilities": [
-        "NPC detail — level, faction, drops, vendor stock, quests"
+        "NPC detail — level, faction, drops, vendor stock, quests",
+        "the NPC's own client model, drawn on its page"
       ],
       "routes": [
         "/npc/{id}"
       ],
       "entry_points": [
-        "wow-site/search.py"
+        "wow-site/search.py",
+        "wow-site/model_renders.py",
+        "wow-site/server.py"
       ],
       "module": "wow-site",
       "gates": [

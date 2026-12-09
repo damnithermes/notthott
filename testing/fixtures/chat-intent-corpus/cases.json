@@ -168,6 +168,32 @@
       "why": "The question a visitor asks about a creature behind a drop link resolves to the creature's own page."
     },
     {
+      "id": "item-model-named",
+      "q": "show the model for item 19019",
+      "group": "item_model",
+      "expect": {
+        "status": "matched",
+        "intent": "item_model",
+        "slots": {
+          "id": 19019
+        }
+      },
+      "why": "The line names the drawing rather than the page, so it reaches the item model route; the id travels unchanged and the item page is where the figure is drawn."
+    },
+    {
+      "id": "npc-model-look-like",
+      "q": "what does creature 6 look like",
+      "group": "npc_model",
+      "expect": {
+        "status": "matched",
+        "intent": "npc_model",
+        "slots": {
+          "id": 6
+        }
+      },
+      "why": "A creature cue, an id and a question about its appearance reach the creature render, never the item page the bare number would otherwise pick."
+    },
+    {
       "id": "npc-map-for-id",
       "q": "map for 5827",
       "group": "npc_map",

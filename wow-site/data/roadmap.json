@@ -1,10 +1,10 @@
 {
   "board": {
     "board": "notthott",
-    "fingerprint": "99bd26fcc6088e6d65d43501e42545a585f2d5b2cdd948381a3741ff9bda2267"
+    "fingerprint": "a6f8f5fa70b5eb6436d4b375c690b154f3114a13664c8e51c8b1a559602cce16"
   },
   "doc_sha256": "d59b07f0b8c098ee384794dfebeaa52f122c3b1071ccbea8e16c80831a14fdbf",
-  "generated_at": "2026-12-09T00:05:00-05:00",
+  "generated_at": "2026-12-09T00:25:00-05:00",
   "items": [
     {
       "capability": "what changed between two client builds, and when",
@@ -253,5 +253,5 @@
     }
   ],
   "schema": "notthott-roadmap/1",
-  "source_sha": "48dfeee49af5ba0fad816155fc49bcc0d901a589"
+  "source_sha": "70496b1916b02ab77b58ec21e349e241bcc89468"
 }

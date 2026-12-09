@@ -287,9 +287,27 @@ def fetch(spike, fdid: int, suffix: str, raw: Path, provenance: dict):
         return spike.fetch(int(fdid), suffix, raw, provenance)
 
 
+def pick_m2(spike, candidates: list[int], raw: Path, provenance: dict):
+    """The candidate that is actually an M2, fetched through the locked `fetch`.
+
+    `spike.pick_m2` exists, but it calls `spike.fetch` directly. Under
+    `--jobs > 1` two displays sharing one model then race on the same `.part`
+    file: one worker renames while the other is still writing, and a third reads
+    a half-written M2. The batch drew blanks that a serial run of the same ids
+    drew correctly. Every client read in a parallel run goes through `fetch`.
+    """
+    for fdid in candidates:
+        path = fetch(spike, fdid, ".m2", raw, provenance)
+        if path is None:
+            continue
+        if path.read_bytes()[:4] in (b"MD20", b"MD21"):
+            return fdid, path
+    return None
+
+
 def surfaces_for(spike, resolved: dict, raw: Path, provenance: dict) -> tuple:
     """slot -> {"blp"} for every texture the model draws, and the slot -> fdid map."""
-    picked = spike.pick_m2(resolved["model_candidates"], raw, provenance)
+    picked = pick_m2(spike, resolved["model_candidates"], raw, provenance)
     if picked is None:
         raise Failure("not-an-m2",
                       f"none of {resolved['model_candidates']} starts MD20/MD21")
@@ -354,12 +372,15 @@ def render_display(display_id: int, resolved: dict, spike, raw: Path, work: Path
         stats = spike.render_once(job, png, work)
     except RuntimeError as error:
         raise Failure("render-failed", str(error)[:300]) from None
-    staged = work / f"{display_id}.webp"
+    staged = work / f"{resolved['kind']}-{display_id}.webp"
     try:
         stats.update(spike.to_webp(png, staged))
     except RuntimeError as error:
         raise Failure("blank", str(error)[:200]) from None
-    final = out / f"{display_id}.webp"
+    # The kind is in the file name because the two display id spaces are
+    # different tables: creature display 30606 and item display 30606 are
+    # unrelated objects, and a flat name would let one run overwrite the other.
+    final = out / f"{resolved['kind']}-{display_id}.webp"
     staged.replace(final)
     row = {
         "display_id": int(display_id),
@@ -445,16 +466,26 @@ def check_row(row: dict, out: Path, model_exists: bool = True) -> list[str]:
 
 def check_manifest(manifest: dict, out: Path) -> list[str]:
     problems: list[str] = []
-    renders = manifest.get("renders") if isinstance(manifest.get("renders"), dict) else {}
-    for key, row in sorted(renders.items()):
-        if str(row.get("display_id")) != str(key):
-            problems.append(
-                f"provenance-incomplete: manifest key {key} holds display "
-                f"{row.get('display_id')}")
-        problems.extend(check_row(row, out))
-    for key, entry in sorted((manifest.get("absences") or {}).items()):
-        if entry.get("value", 1) is not None:
-            problems.append(f"model-missing: absence {key} carries a value")
+    kinds = manifest.get("kinds")
+    if not isinstance(kinds, dict) or not kinds:
+        return ["provenance-incomplete: manifest carries no kinds section"]
+    for kind, section in sorted(kinds.items()):
+        section = section if isinstance(section, dict) else {}
+        renders = section.get("renders") if isinstance(section.get("renders"), dict) else {}
+        for key, row in sorted(renders.items()):
+            if str(row.get("display_id")) != str(key):
+                problems.append(
+                    f"provenance-incomplete: manifest key {kind}:{key} holds display "
+                    f"{row.get('display_id')}")
+            if str(row.get("kind")) != str(kind):
+                problems.append(
+                    f"provenance-incomplete: manifest key {kind}:{key} is a "
+                    f"{row.get('kind')!r} row")
+            problems.extend(check_row(row, out))
+        absences = section.get("absences") if isinstance(section.get("absences"), dict) else {}
+        for key, entry in sorted(absences.items()):
+            if entry.get("value", 1) is not None:
+                problems.append(f"model-missing: absence {kind}:{key} carries a value")
     return problems
 
 
@@ -489,14 +520,14 @@ def check_sources(source: str, recipe: str) -> tuple[list[str], list[str]]:
 
 def _fixture_row(out: Path) -> dict:
     payload = b"RIFF\x1a\x00\x00\x00WEBPVP8 " + b"\x00" * 32
-    path = out / "30606.webp"
+    path = out / "item-30606.webp"
     path.write_bytes(payload)
     return {
         "display_id": 30606, "kind": "item", "origin": "client", "build": BUILD,
         "m2_fdid": 148234, "skin_fdid": 491268, "texture_fdids": [148236],
         "renderer": {"name": "render_object.js", "version": "0" * 16},
         "bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest(),
-        "file": "30606.webp",
+        "file": "item-30606.webp",
     }
 
 
@@ -625,7 +656,7 @@ def _spike():
 # ---------------------------------------------------------------- the run
 
 def run(kind: str, cache: Path, out: Path, database: Path, jobs: int,
-        limit: int) -> int:
+        limit: int, displays: list[int] | None = None) -> int:
     spike = _spike()
     tables = Tables(cache / "tables")
     renderer = renderer_identity(spike)
@@ -639,6 +670,11 @@ def run(kind: str, cache: Path, out: Path, database: Path, jobs: int,
     else:
         wanted = sorted(int(key) for key in tables.displays)
         resolve = lambda value: resolve_creature(value, tables)
+    if displays:
+        # A named display id is a spot-check or a page pin, not a sweep: the
+        # run draws exactly these and merges into the manifest as usual, so a
+        # two-model check never has to wait for the whole backfill.
+        wanted = sorted({int(value) for value in displays})
     if limit:
         wanted = wanted[:limit]
 
@@ -719,13 +755,7 @@ def run(kind: str, cache: Path, out: Path, database: Path, jobs: int,
             bytes_total += row["bytes"]
 
     minutes = (time.perf_counter() - started) / 60
-    manifest = {
-        "build": BUILD,
-        "kind": kind,
-        "producer": "lab/models/backfill.py",
-        "renderer": renderer,
-        "render_px": SIZE,
-        "out_px": FINAL,
+    section = {
         "run": {
             "minutes": round(minutes, 2),
             "display_ids": len(wanted),
@@ -738,7 +768,50 @@ def run(kind: str, cache: Path, out: Path, database: Path, jobs: int,
         "absences": dict(sorted(absences.items(), key=lambda pair: int(pair[0]))),
         "failures": failure_detail,
     }
+    # One cache serves both pages, so a second kind's run merges into the
+    # manifest instead of replacing it. Each kind keeps its own run report: a
+    # creature run must not look like it drew the items.
     target = out / "manifest.json"
+    previous: dict = {}
+    if target.is_file():
+        try:
+            previous = json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            previous = {}
+    kinds = previous.get("kinds") if isinstance(previous, dict) else None
+    if not isinstance(kinds, dict):
+        # A one-kind cache written before this shape kept its rows at the top.
+        kinds = {}
+        old_kind = previous.get("kind") if isinstance(previous, dict) else None
+        if isinstance(old_kind, str) and isinstance(previous.get("renders"), dict):
+            kinds[old_kind] = {key: previous.get(key) for key in
+                               ("run", "renders", "absences", "failures")}
+    if displays and isinstance(kinds.get(kind), dict):
+        # A named-display run draws one or two models; letting it replace the
+        # kind's section would throw away a finished sweep of 8,000 display
+        # ids. Merge the new rows over the old ones, and report the union so
+        # the manifest still says how much of the kind the cache covers.
+        before = kinds[kind]
+        merged = dict(before.get("renders") or {})
+        merged.update(section["renders"])
+        merged_absences = dict(before.get("absences") or {})
+        merged_absences.update(section["absences"])
+        section["renders"] = dict(sorted(merged.items(), key=lambda pair: int(pair[0])))
+        section["absences"] = dict(sorted(merged_absences.items(),
+                                         key=lambda pair: int(pair[0])))
+        section["run"]["display_ids"] = (len(section["renders"])
+                                         + len(section["absences"]))
+        section["run"]["rendered"] = len(section["renders"])
+        section["run"]["patched"] = len(wanted)
+    kinds[kind] = section
+    manifest = {
+        "build": BUILD,
+        "producer": "lab/models/backfill.py",
+        "renderer": renderer,
+        "render_px": SIZE,
+        "out_px": FINAL,
+        "kinds": dict(sorted(kinds.items())),
+    }
     staged = target.with_suffix(".json.part")
     staged.write_text(json.dumps(manifest, indent=2, sort_keys=False) + "\n",
                       encoding="utf-8")
@@ -759,6 +832,9 @@ def main(argv=None) -> int:
     parser.add_argument("--kind", choices=("item", "creature"), default="item")
     parser.add_argument("--jobs", type=int, default=min(16, (os.cpu_count() or 4)))
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--display", type=int, action="append", default=None,
+                        metavar="DISPLAY_ID",
+                        help="render only this display id (repeatable)")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--check-sources", action="store_true")
     parser.add_argument("--check", action="store_true",
@@ -794,7 +870,8 @@ def main(argv=None) -> int:
             print(f"FAIL {problem}")
         return 0 if not problems else 1
     database = Path(args.db) if args.db else client_db()
-    return run(args.kind, cache, out, database, args.jobs, args.limit)
+    return run(args.kind, cache, out, database, args.jobs, args.limit,
+               args.display)
 
 
 if __name__ == "__main__":
