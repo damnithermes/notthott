@@ -217,7 +217,11 @@ def git(root: Path, *args: str) -> subprocess.CompletedProcess:
     # digests this gatekeeper believes main contains — the hole PR #305 found in
     # the old repin path, here where it actually decides. Proved by self-test G18.
     env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1")
-    return subprocess.run(["git", "-C", str(root), *args],
+    # Root reading a repository owned by the service user trips git's ownership
+    # check, and every digest then reads "absent" — which looks exactly like a
+    # tampered tree. Name the one directory this gatekeeper is allowed to read.
+    return subprocess.run(["git", "-C", str(root), "-c", f"safe.directory={root}",
+                           *args],
                           capture_output=True, text=True, timeout=120, env=env)
 
 
@@ -231,7 +235,8 @@ def resolve(root: Path, ref: str) -> str | None:
 
 def blob_at(root: Path, sha: str, rel: str) -> bytes | None:
     env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1")
-    proc = subprocess.run(["git", "-C", str(root), "cat-file", "blob", f"{sha}:{rel}"],
+    proc = subprocess.run(["git", "-C", str(root), "-c", f"safe.directory={root}",
+                           "cat-file", "blob", f"{sha}:{rel}"],
                           capture_output=True, timeout=120, env=env)
     return proc.stdout if proc.returncode == 0 else None
 
@@ -332,7 +337,8 @@ def validate_manifest(manifest: dict, path: Path) -> None:
 
 
 def verify(root: Path, manifest_path: Path, state: Path, *,
-           api: Api, check_timer: bool = True) -> dict:
+           api: Api, check_timer: bool = True,
+           check_worktree: bool = False) -> dict:
     findings: list[dict] = []
     manifest = load_manifest(manifest_path)
     validate_manifest(manifest, manifest_path)
@@ -344,11 +350,14 @@ def verify(root: Path, manifest_path: Path, state: Path, *,
 
     main_digests = tree_digests(root, main)
 
-    # V4: the bytes on disk are the bytes on main. This is the check that catches
-    # an edit the lane would execute but never committed — a tampered copy of
-    # land.py still runs if nobody compares it to what main says it should be.
-    on_disk = worktree_digests(root)
-    tampered = [rel for rel in PINNED if on_disk.get(rel) != main_digests.get(rel)]
+    # V4 (opt-in): the bytes on disk equal the bytes on main. Off by default and
+    # passed only where the tree is a dedicated checkout: the shared working tree
+    # lags main by design right after a merge, so making this unconditional turned
+    # every ordinary merge into a halt. The git-side checks below are the ones
+    # that answer "did this commit come through the gate".
+    on_disk = worktree_digests(root) if check_worktree else None
+    tampered = [rel for rel in PINNED
+                if on_disk is not None and on_disk.get(rel) != main_digests.get(rel)]
     if tampered:
         raise Refusal("trust-root-worktree-drift",
                       f"{len(tampered)} pinned file(s) differ from main on disk: "
@@ -751,7 +760,8 @@ def self_test() -> int:
         # G1: an agent-writable edit to a pinned file is named, not tolerated.
         target = root / "testing" / "merge_pr.py"
         target.write_text("# tampered\n", encoding="utf-8")
-        hit, code = caught(clean)
+        hit, code = caught(lambda: verify(root, write(manifest()), state, api=api_ok,
+                                          check_timer=False, check_worktree=True))
         checks.append(("worktree drift refuses", hit and code == "trust-root-worktree-drift", code))
         target.write_text("# testing/merge_pr.py\n", encoding="utf-8")
 
@@ -1027,6 +1037,9 @@ def main(argv: list[str] | None = None) -> int:
                              "refusing; a named, audited migration, never silent")
     parser.add_argument("--actor", default=f"uid:{os.getuid()}")
     parser.add_argument("--tail", type=int, default=10)
+    parser.add_argument("--worktree-check", action="store_true",
+                        help="also require the on-disk tree to equal main "
+                             "(only where the tree is a dedicated checkout)")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
@@ -1041,7 +1054,8 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.verb == "verify":
             try:
-                result = verify(root, manifest_path, state, api=api)
+                result = verify(root, manifest_path, state, api=api,
+                                check_worktree=args.worktree_check)
             except Refusal as exc:
                 return emit({"action": "halt", "code": exc.code, "detail": exc.detail,
                              "error": str(exc)}, args.json, 1)
@@ -1076,7 +1090,11 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.verb == "guard":
             require_root("guard")
-            return emit(guard(root, manifest_path, state, api=api), args.json, 0)
+            result = guard(root, manifest_path, state, api=api)
+            # A halt is a failure of this run, not a successful run that happened
+            # to stop. Exiting 0 here made the installer's own assertion vacuous
+            # and let systemd report success over a halted host.
+            return emit(result, args.json, 1 if result.get("action") == "halt" else 0)
 
         if args.verb == "pin":
             require_root("pin")
