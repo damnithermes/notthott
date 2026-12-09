@@ -1,0 +1,3 @@
+### Added
+
+- **The auction readers now carry the full determinism shape.** `auction_report.py` and `ah_contract.py` declare `BINDINGS` reads/writes (proved by `--check-bindings` sentinels), emit a provenance `header` (source, git build, generated_at, content_checked_at) in their JSON and via `--header`, and replay hand-derived expectations from `testing/fixtures/auction-readers/` via `--replay` — mirroring `ah_history.py`, so `testing/auction_stress.py` rests on complete readers. Existing JSON fields are unchanged apart from the added header. Proved by both readers' `--self-test`/`--replay`/`--check-bindings` and `testing/auction_stress.py`.

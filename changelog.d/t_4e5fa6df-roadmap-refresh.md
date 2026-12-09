@@ -1,0 +1,3 @@
+### Changed
+
+- **The committed roadmap projection tracks the board.** `wow-site/data/roadmap.json` is regenerated from the current board, so `testing/roadmap_gate.py --check-board` passes with the snapshot's board fingerprint matching the board. `STATUS_STATE` already maps every live board status, including `archived` to `shelved`; the deliberate refusal of a `done` card under a `not-yet` row is unchanged. The matrix has no `not-yet` rows, and a done card must never be silently folded into a projection, so no mapping was added for it.

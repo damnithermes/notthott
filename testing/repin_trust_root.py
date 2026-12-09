@@ -86,7 +86,8 @@ def _git(root: Path, *args: str) -> str:
     # Agent gitconfig must never reach this process as code (fsmonitor,
     # hooks): every production git call carries the overrides itself, so the
     # protection holds even without the wrapper's scrubbed environment.
-    proc = subprocess.run(["git", "-c", "core.fsmonitor=false",
+    proc = subprocess.run(["git", "-c", f"safe.directory={root}",
+                           "-c", "core.fsmonitor=false",
                            "-c", "core.hooksPath=/dev/null",
                            "-C", str(root), *args],
                           capture_output=True, text=True, timeout=60)
@@ -132,7 +133,7 @@ def _commits_since_sha(root: Path, base_sha: str) -> list[str]:
     that as a violation) — a rewritten history cannot bless its rewrite.
     """
     proc = subprocess.run(
-        ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", str(root), "merge-base", "--is-ancestor",
+        ["git", "-c", f"safe.directory={root}", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", str(root), "merge-base", "--is-ancestor",
          base_sha, "origin/main"],
         capture_output=True, text=True, timeout=60)
     if proc.returncode != 0:
@@ -161,7 +162,7 @@ def _commits_for_repin(root: Path, manifest: dict,
         return _commits_since(root, pinned_at), None
     commits = _commits_since_sha(root, recorded)
     proc = subprocess.run(
-        ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", str(root), "merge-base", "--is-ancestor",
+        ["git", "-c", f"safe.directory={root}", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", str(root), "merge-base", "--is-ancestor",
          recorded, "origin/main"],
         capture_output=True, text=True, timeout=60)
     if proc.returncode != 0:
@@ -503,7 +504,8 @@ def check_bindings(manifest_path: Path, root: Path, repo: str,
 def header(root: Path, manifest_path: Path) -> dict:
     """Provenance for the JSON header the determinism contract asks for."""
     try:
-        build = subprocess.run(["git", "-C", str(root), "rev-parse", "--short",
+        build = subprocess.run(["git", "-c", f"safe.directory={root}",
+                                "-C", str(root), "rev-parse", "--short",
                                 "HEAD"], capture_output=True, text=True,
                                timeout=30).stdout.strip()
     except (OSError, subprocess.SubprocessError):
