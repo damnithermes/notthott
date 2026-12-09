@@ -598,10 +598,24 @@ def card_row_by_id(task_id: str) -> list[dict]:
     return [dict(row) for row in rows]
 
 
+DEFAULT_BOARD = Path.home() / ".hermes" / "kanban" / "boards" / "notthott" / "kanban.db"
+
+
+def board_path() -> Path:
+    """The board database: $HERMES_KANBAN_DB, else the notthott board.
+
+    `~/.hermes/kanban.db` is a different and usually empty board. Reading it as
+    the live board made `--board` print PASS on zero rows, which is worse than
+    failing, so it is not a fallback here.
+    """
+    env = os.environ.get("HERMES_KANBAN_DB")
+    return Path(env).expanduser() if env else DEFAULT_BOARD
+
+
 def board_rows() -> list[dict]:
-    db = os.environ.get("HERMES_KANBAN_DB") or str(Path.home() / ".hermes" / "kanban.db")
+    db = board_path()
     if not Path(db).exists():
-        raise SystemExit(f"no board at {db}; set HERMES_KANBAN_DB")
+        raise SystemExit(f"no board at {db}; set HERMES_KANBAN_DB to the board you mean")
     placeholders = ",".join("?" for _ in LIVE_STATUSES)
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     try:
@@ -1047,7 +1061,73 @@ def self_test() -> int:
         return 1
     print("ok   canary merge history is not a claim")
 
-    print(f"PASS — {len(cases) + len(data_cases) + 10} canaries")
+    # Board reads: the default must be the notthott board, and an empty or
+    # wrong board must refuse instead of printing PASS on zero rows.
+
+    def _write_board(path: Path, cards: list[dict]) -> None:
+        con = sqlite3.connect(path)
+        con.execute("CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, body TEXT, "
+                    "status TEXT, workspace_kind TEXT, workspace_path TEXT, created_at INTEGER)")
+        con.execute("CREATE TABLE task_runs (id INTEGER PRIMARY KEY, task_id TEXT, summary TEXT)")
+        for c in cards:
+            con.execute("INSERT INTO tasks VALUES (?,?,?,?,?,?,?)",
+                        (c["id"], c["title"], c["body"], c["status"],
+                         c.get("workspace_kind", ""), c.get("workspace_path", ""),
+                         c.get("created_at", 0)))
+            con.execute("INSERT INTO task_runs (task_id, summary) VALUES (?,?)",
+                        (c["id"], c.get("summary", "")))
+        con.commit()
+        con.close()
+
+    saved = os.environ.get("HERMES_KANBAN_DB")
+    try:
+        if saved is not None:
+            os.environ.pop("HERMES_KANBAN_DB", None)
+        if board_path() != DEFAULT_BOARD:
+            print("FAIL canary default board is not the notthott board")
+            return 1
+        print("ok   canary default board is the notthott board")
+
+        with tempfile.TemporaryDirectory() as td:
+            empty = Path(td) / "empty.db"
+            _write_board(empty, [])
+            os.environ["HERMES_KANBAN_DB"] = str(empty)
+            if board_rows() != []:
+                print("FAIL canary empty board returned rows")
+                return 1
+            if main(["--board"]) != 2:
+                print("FAIL canary empty board exited 0 (vacuous PASS), want 2")
+                return 1
+            print("ok   canary empty board refuses instead of passing")
+
+            clean = Path(td) / "clean.db"
+            _write_board(clean, [{"id": "t_clean", "title": "t", "status": "ready",
+                                 "body": GOOD, "workspace_kind": "dir",
+                                 "workspace_path": str(primary / ".worktrees" / "t_clean"),
+                                 "created_at": TEMPLATE_CUTOFF + 60}])
+            os.environ["HERMES_KANBAN_DB"] = str(clean)
+            if main(["--board"]) != 0:
+                print("FAIL canary clean board did not exit 0")
+                return 1
+            print("ok   canary clean board passes")
+
+            bad = Path(td) / "bad.db"
+            _write_board(bad, [{"id": "t_bad", "title": "t", "status": "todo",
+                                "body": "no header here", "workspace_kind": "",
+                                "workspace_path": "",
+                                "created_at": TEMPLATE_CUTOFF + 60}])
+            os.environ["HERMES_KANBAN_DB"] = str(bad)
+            if main(["--board"]) != 1:
+                print("FAIL canary untemplated board did not exit 1")
+                return 1
+            print("ok   canary untemplated board fails")
+    finally:
+        if saved is None:
+            os.environ.pop("HERMES_KANBAN_DB", None)
+        else:
+            os.environ["HERMES_KANBAN_DB"] = saved
+
+    print(f"PASS — {len(cases) + len(data_cases) + 14} canaries")
     return 0
 
 
@@ -1055,7 +1135,16 @@ def main(argv: list[str]) -> int:
     if "--self-test" in argv:
         return self_test()
     if "--board" in argv:
-        return report(audit(board_rows()), "the live board")
+        try:
+            rows = board_rows()
+        except SystemExit as exc:
+            print(f"refusing: {exc}")
+            return 2
+        if not rows:
+            print(f"refusing: no live cards on {board_path()} — an empty or wrong "
+                  f"board is not a clean board")
+            return 2
+        return report(audit(rows), "the live board")
     if "--card" in argv:
         idx = argv.index("--card")
         if idx + 1 >= len(argv):
