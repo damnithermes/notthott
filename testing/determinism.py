@@ -32,6 +32,14 @@ is a ratchet, not a report:
   *correct* pattern — flagging it teaches somebody to delete it. The enforced
   clock test is `--replay`: a tool reading the wall clock cannot reproduce
   bytes, and that is where a clock read fails, for the actual reason.
+- **The readers outside `testing/` owe the same replay.** `wow-*/router/scripts/`
+  and `wow-site/` carry scripts that accept `--replay` and commit an expectation
+  for it, and until this mode existed nothing in CI ran a single one of them:
+  the ratchet above never sees those directories. `--reader-replays` executes
+  every declared pair for real and names any reader that takes the flag without
+  an expectation, so a gap is a line in the lane's output, never a silent skip.
+  The table is data, not discovery: a reader that loses the flag, a fixture that
+  disappears, and a new `--replay` with no expectation each refuse by name.
 
 Receipts for the autonomy loop are a different boundary, owned by
 `autonomy_check.py`: a merge receipt counts only when its `cron_run.run_id`
@@ -43,6 +51,8 @@ appears in the cron records the receipt writer does not control.
     python3 testing/determinism.py --self-test       # the classifier's own cases
     python3 testing/determinism.py --check-bindings  # root and manifest reach the answer
     python3 testing/determinism.py --replay FILE     # against a hand-written expectation
+    python3 testing/determinism.py --reader-replays  # every reader's --replay, for real
+    python3 testing/determinism.py --reader-replays --self-test  # its planted defects
 
 Exit 0 when the ratchet holds, 1 when it refuses, 2 on usage.
 """
@@ -50,12 +60,15 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
+import io
 import json
 import re
 import subprocess
 import sys
 import tempfile
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -630,6 +643,361 @@ def self_test() -> int:
     return 0
 
 
+# --- reader replays: the readers outside testing/ -----------------------------
+#
+# The ratchet above adjudicates `testing/*.py`. The domain readers live in
+# `wow-*/router/scripts/` and `wow-site/`, accept `--replay`, and commit the
+# expectation beside it — and nothing in CI ran one of those pairs. This is that
+# run: reader -> expectation, executed for real, plus a named reason for any
+# reader that takes the flag and has no expectation to run.
+
+READER_GLOBS = ("wow-*/router/scripts/**/*.py", "wow-site/*.py")
+READER_REPLAYS = {
+    "wow-auction/router/scripts/ah_contract.py":
+        "testing/fixtures/auction-readers/ah-contract-expected.json",
+    "wow-auction/router/scripts/ah_history.py":
+        "testing/fixtures/price-history/expected.json",
+    "wow-auction/router/scripts/auction_report.py":
+        "testing/fixtures/auction-readers/auction-report-expected.json",
+    "wow-auction/router/scripts/item_repair_cost.py":
+        "testing/fixtures/item-repair-cost/expected.json",
+    "wow-auction/router/scripts/repair_cost.py":
+        "testing/fixtures/vendor-repair/expected.json",
+    "wow-auction/router/scripts/tsm_vendor.py":
+        "testing/fixtures/tsm-vendor/expected.json",
+    "wow-auction/router/scripts/wow_price_supply.py":
+        "testing/fixtures/price-supply/expected.json",
+    "wow-auction/router/scripts/wow_vendor_watch.py":
+        "testing/fixtures/vendor-watch/expected.json",
+    "wow-leveling/router/scripts/gps/refresh_completed_quests.py":
+        "testing/fixtures/refresh-completed-quests/expected.json",
+    "wow-leveling/router/scripts/quest_log_coverage.py":
+        "testing/fixtures/quest-log-coverage/expected.json",
+    "wow-leveling/router/scripts/reputation_standing.py":
+        "testing/fixtures/reputation-standing/expected.json",
+    "wow-leveling/router/scripts/trainer_services.py":
+        "testing/fixtures/trainer-services/expected.json",
+    "wow-site/drop_heatmap.py":
+        "testing/fixtures/drop-heatmap/expected.json",
+    "wow-sync/router/scripts/armory_parse.py":
+        "testing/fixtures/armory-parse/expected.json",
+    "wow-sync/router/scripts/client_items.py":
+        "testing/fixtures/client-items/expected.json",
+    "wow-sync/router/scripts/client_table_index.py":
+        "testing/fixtures/client-table-index/expected.json",
+    "wow-sync/router/scripts/gps/dungeon_scan.py":
+        "testing/fixtures/dungeon-scan/expected.json",
+    "wow-sync/router/scripts/gps/score_pending.py":
+        "testing/fixtures/score-pending/expected.json",
+    "wow-sync/router/scripts/gps/snapshot.py":
+        "testing/fixtures/snapshot/expected.json",
+    "wow-sync/router/scripts/gps/xp_estimate.py":
+        "testing/fixtures/xp-estimate/expected.json",
+    "wow-sync/router/scripts/loot_vendor_diff.py":
+        "testing/fixtures/loot-vendor/expected.json",
+    "wow-sync/router/scripts/wow_character_sync.py":
+        "testing/fixtures/wow-character-sync/expected.json",
+    "wow-sync/router/scripts/wow_read_build.py":
+        "testing/fixtures/read-build-durability/expected.json",
+}
+# A reader that takes `--replay` and has no committed expectation is listed with
+# its reason, never skipped. Empty at HEAD: every reader that takes the flag has
+# an expectation the lane runs.
+READER_REPLAY_GAPS = {}
+REPLAY_TIMEOUT = 180
+REPLAY_WORKERS = 8
+MIN_GAP_REASON = 12
+
+
+def _docstring_constants(tree: ast.Module) -> set[int]:
+    """The string constants that are docstrings, so a mention is not a flag."""
+    skip: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Module, ast.FunctionDef,
+                                 ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        body = getattr(node, "body", [])
+        if (body and isinstance(body[0], ast.Expr)
+                and isinstance(body[0].value, ast.Constant)
+                and isinstance(body[0].value.value, str)):
+            skip.add(id(body[0].value))
+    return skip
+
+
+def accepts_replay(tree: ast.Module) -> bool:
+    """`--replay` as code: an argparse option or an argv comparison.
+
+    A docstring that documents the flag is not an acceptance — the same
+    string-match evasion the classifier above refuses.
+    """
+    skip = _docstring_constants(tree)
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Constant) and isinstance(node.value, str)
+                and id(node) not in skip
+                and (node.value == "--replay"
+                     or node.value.startswith("--replay="))):
+            return True
+    return False
+
+
+def reader_files(root: Path) -> list[Path]:
+    found: set[Path] = set()
+    for pattern in READER_GLOBS:
+        found.update(root.glob(pattern))
+    return sorted(p for p in found if "__pycache__" not in p.parts)
+
+
+def discover_replays(root: Path) -> dict[str, Path]:
+    """Every reader under the two roots whose code takes `--replay`."""
+    out: dict[str, Path] = {}
+    for path in reader_files(root):
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+        except SyntaxError:
+            continue
+        if accepts_replay(tree):
+            out[str(path.relative_to(root))] = path
+    return out
+
+
+def reader_replay_audit(root: Path, table: dict[str, str],
+                        gaps: dict[str, str]) -> tuple[list[str], list[tuple[str, str]]]:
+    """(problems, unenforced). Every acceptance is tabulated or reasoned."""
+    problems: list[str] = []
+    discovered = discover_replays(root)
+    for reader in sorted(table):
+        if reader not in discovered:
+            problems.append(
+                f"{reader}: declares an expectation but its code does not "
+                f"accept --replay")
+        fixture = root / table[reader]
+        if not fixture.is_file():
+            problems.append(f"{reader}: expectation is missing: {table[reader]}")
+    unenforced: list[tuple[str, str]] = []
+    for reader in sorted(discovered):
+        if reader in table:
+            continue
+        reason = (gaps.get(reader) or "").strip()
+        if not reason:
+            problems.append(
+                f"{reader}: accepts --replay but has no committed expectation "
+                f"and no recorded reason — commit an expectation, or freeze a "
+                f"reason in READER_REPLAY_GAPS")
+        elif len(reason) < MIN_GAP_REASON:
+            problems.append(
+                f"{reader}: the recorded reason is too short to name anything: "
+                f"{reason!r}")
+        else:
+            unenforced.append((reader, reason))
+    for reader in sorted(gaps):
+        if reader in table:
+            problems.append(
+                f"{reader}: both an expectation and a gap reason — the table "
+                f"is the answer; drop the reason")
+        elif reader not in discovered:
+            problems.append(
+                f"{reader}: gap reason names a reader that does not accept "
+                f"--replay")
+    return problems, unenforced
+
+
+def _run_one_replay(root: Path, reader: str, fixture: str) -> dict:
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(root / reader), "--replay", fixture],
+            cwd=str(root), capture_output=True, text=True, timeout=REPLAY_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return {"reader": reader, "fixture": fixture, "rc": None,
+                "tail": f"timeout after {REPLAY_TIMEOUT}s"}
+    except OSError as exc:
+        return {"reader": reader, "fixture": fixture, "rc": None,
+                "tail": str(exc)[:300]}
+    lines = [l for l in ((proc.stdout or "") + (proc.stderr or "")).strip().splitlines()
+             if l.strip()]
+    return {"reader": reader, "fixture": fixture, "rc": proc.returncode,
+            "tail": lines[-1][:300] if lines else ""}
+
+
+def run_reader_replays(root: Path, table: dict[str, str]) -> list[dict]:
+    """Run every declared pair. Read order is the table's, output is sorted."""
+    readers = sorted(table)
+    if not readers:
+        return []
+    with ThreadPoolExecutor(max_workers=min(REPLAY_WORKERS, len(readers))) as pool:
+        return list(pool.map(lambda r: _run_one_replay(root, r, table[r]), readers))
+
+
+def reader_replays(root: Path, as_json: bool = False,
+                   table: dict[str, str] | None = None,
+                   gaps: dict[str, str] | None = None) -> int:
+    table = READER_REPLAYS if table is None else table
+    gaps = READER_REPLAY_GAPS if gaps is None else gaps
+    problems, unenforced = reader_replay_audit(root, table, gaps)
+    rows = run_reader_replays(root, table)
+    failed = [r for r in rows if r["rc"] != 0]
+    enforced = len(rows) - len(failed)
+    verdict = "green" if not problems and not failed else "red"
+    if as_json:
+        print(json.dumps({"header": header(root),
+                          "expectations": rows,
+                          "unenforced": [{"reader": r, "reason": why}
+                                         for r, why in unenforced],
+                          "problems": problems, "verdict": verdict},
+                         indent=2, sort_keys=True))
+        return 0 if verdict == "green" else 1
+    print(f"READER REPLAYS — {enforced} of {len(rows)} "
+          f"expectation(s) enforced, {len(unenforced)} reader(s) without one")
+    for row in rows:
+        mark = "PASS" if row["rc"] == 0 else "FAIL"
+        print(f"  {mark}  {row['reader']}  <-  {row['fixture']}")
+        if row["rc"] != 0:
+            print(f"        rc={row['rc']} {row['tail']}")
+    for reader, reason in unenforced:
+        print(f"  UNENFORCED  {reader} — {reason}")
+    for problem in problems:
+        print(f"  REFUSED  {problem}")
+    print(f"VERDICT: {verdict.upper()}")
+    return 0 if verdict == "green" else 1
+
+
+PLANTED_READER = '''\
+import argparse
+import json
+
+
+def document():
+    return {"item": "cookie", "n": 1}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--replay")
+    args = ap.parse_args(argv)
+    if not args.replay:
+        return 2
+    with open(args.replay, encoding="utf-8") as fh:
+        want = json.load(fh)
+    if document() != want:
+        print("document differs from the expectation")
+        return 1
+    print("matches the expectation")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+'''
+
+DOCSTRING_ONLY_READER = '''\
+"""A reader that documents --replay and never implements it."""
+
+
+def main():
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+'''
+
+
+def reader_replays_self_test() -> int:
+    """The lane's own cases: each way the table can lie must refuse by name."""
+    checks: list[tuple[str, bool]] = []
+    good = json.dumps({"item": "cookie", "n": 1})
+    bad = json.dumps({"item": "cookie", "n": 2})
+    with tempfile.TemporaryDirectory(prefix="reader-replays-") as tmp:
+        counter = {"n": 0}
+
+        def plant(files: dict[str, str]) -> Path:
+            counter["n"] += 1
+            root = Path(tmp) / f"tree{counter['n']}"
+            for rel, body in files.items():
+                path = root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(body, encoding="utf-8")
+            return root
+
+        scripts = "wow-auction/router/scripts"
+        expectation = "testing/fixtures/replay/expected.json"
+        base = {
+            f"{scripts}/ok.py": PLANTED_READER,
+            f"{scripts}/silent.py": PLANTED_READER,
+            f"{scripts}/reasoned.py": PLANTED_READER,
+            f"{scripts}/mentions.py": DOCSTRING_ONLY_READER,
+            expectation: good,
+        }
+
+        def audit(table, gaps):
+            return reader_replay_audit(root, table, gaps)
+
+        root = plant(base)
+        gaps_both = {
+            f"{scripts}/silent.py": "no expectation committed yet: live capture only",
+            f"{scripts}/reasoned.py": "no expectation committed yet: live capture only",
+        }
+
+        # 1. a declared pair runs, and the run is the reader's own comparison.
+        problems, unenforced = audit({f"{scripts}/ok.py": expectation}, gaps_both)
+        rows = run_reader_replays(root, {f"{scripts}/ok.py": expectation})
+        checks.append(("a declared expectation runs and passes",
+                       not problems and rows[0]["rc"] == 0))
+        checks.append(("reasoned readers are listed with their reason",
+                       sorted(r for r, _ in unenforced) ==
+                       [f"{scripts}/reasoned.py", f"{scripts}/silent.py"]))
+
+        # 2. a reader that takes --replay with no expectation and no reason refuses.
+        problems, _ = audit({f"{scripts}/ok.py": expectation},
+                            {f"{scripts}/reasoned.py": gaps_both[f"{scripts}/reasoned.py"]})
+        checks.append(("an untabulated --replay reader refuses by name",
+                       any(f"{scripts}/silent.py" in p and "no recorded reason" in p
+                           for p in problems)))
+
+        # 3. a docstring that mentions the flag is not an acceptance.
+        discovered = discover_replays(root)
+        checks.append(("a docstring mention is not an acceptance",
+                       f"{scripts}/mentions.py" not in discovered))
+        checks.append(("the real acceptances are discovered",
+                       f"{scripts}/ok.py" in discovered
+                       and f"{scripts}/silent.py" in discovered))
+
+        # 4. a declared expectation that is not on disk refuses by name.
+        problems, _ = audit({f"{scripts}/ok.py": "testing/fixtures/replay/absent.json"},
+                            gaps_both)
+        checks.append(("a missing expectation refuses by name",
+                       any("expectation is missing" in p for p in problems)))
+
+        # 5. a table row for a reader that does not take --replay refuses by name.
+        problems, _ = audit({f"{scripts}/ok.py": expectation,
+                             f"{scripts}/mentions.py": expectation}, gaps_both)
+        checks.append(("an expectation for a reader without --replay refuses",
+                       any(f"{scripts}/mentions.py" in p for p in problems)))
+
+        # 6. the comparison bites: a drifted expectation is a red run, not a pass.
+        drift = plant({**base, expectation: bad})
+        rows = run_reader_replays(drift, {f"{scripts}/ok.py": expectation})
+        checks.append(("a drifted expectation fails the run", rows[0]["rc"] == 1))
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = reader_replays(drift, table={f"{scripts}/ok.py": expectation},
+                                gaps=gaps_both)
+        checks.append(("the mode reports red on a failed run", rc == 1))
+
+        # 7. both a table row and a gap reason is a contradiction.
+        problems, _ = audit({f"{scripts}/ok.py": expectation},
+                            {**gaps_both,
+                             f"{scripts}/ok.py": "no expectation committed yet: live capture only"})
+        checks.append(("both an expectation and a reason refuses",
+                       any("both an expectation and a gap reason" in p for p in problems)))
+
+    print("SELF-TEST (reader replays, planted defects)")
+    for name, passed in checks:
+        print(f"  {'PASS' if passed else 'FAIL'}  {name}")
+    passed_n = sum(1 for _, p in checks if p)
+    print(f"VERDICT: {'GREEN' if passed_n == len(checks) else 'RED'} "
+          f"({passed_n}/{len(checks)} checks)")
+    return 0 if passed_n == len(checks) else 1
+
+
 # --- entry --------------------------------------------------------------------
 
 def main(argv=None) -> int:
@@ -640,11 +1008,17 @@ def main(argv=None) -> int:
     parser.add_argument("--check-bindings", action="store_true")
     parser.add_argument("--header", action="store_true")
     parser.add_argument("--replay", metavar="FILE")
+    parser.add_argument("--reader-replays", action="store_true",
+                        help="run every reader's --replay against its expectation")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--root", type=Path, default=CAPABILITY_ROOT)
     parser.add_argument("--manifest", type=Path, default=MANIFEST)
     args = parser.parse_args(argv)
+    if args.reader_replays:
+        if args.self_test:
+            return reader_replays_self_test()
+        return reader_replays(ROOT, args.json)
     if args.self_test:
         return self_test()
     if args.check_bindings:
