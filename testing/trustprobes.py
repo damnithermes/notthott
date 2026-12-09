@@ -63,6 +63,10 @@ def _gate():
     return trustgate
 
 
+# The offline probes below need the same module the existing helpers use.
+gt = _gate()
+
+
 def validate_code(manifest: dict) -> str:
     """The refusal code the gatekeeper's validator returns, or 'ok'."""
     gate = _gate()
@@ -176,6 +180,135 @@ def p_write_retired() -> dict:
                  got, "refused")
 
 
+def _probe_repo(tmp: Path) -> tuple[Path, Path, Path]:
+    """A repo with every pinned file, a manifest for its base, and a state dir.
+
+    The manifest names the running gatekeeper's digest, so it is a real
+    schema-2 manifest rather than a validator-only fixture.
+    """
+    root = gt._make_repo(tmp)
+    base = gt.git(root, "rev-parse", "HEAD").stdout.strip()
+    state = tmp / "state"
+    state.mkdir()
+    (state / "last-verify.json").write_text("{}", encoding="utf-8")
+    doc = {
+        "schema": gt.SCHEMA,
+        "version": 2,
+        "generated_at": gt.utcnow(),
+        "repo": "x/y",
+        "main_sha": base,
+        "ruleset": "c" * 64,
+        "files": gt.tree_digests(root, base),
+        "gatekeeper_sha256": gt.sha256_file(GATE_SRC),
+    }
+    doc_path = tmp / "manifest.json"
+    doc_path.write_text(json.dumps(doc), encoding="utf-8")
+    return root, state, doc_path
+
+
+def p_base_ref() -> dict:
+    """An advance merged into a non-main base must refuse by name."""
+    with tempfile.TemporaryDirectory(prefix="trustprobe-base-") as tmp:
+        root, state, doc = _probe_repo(Path(tmp))
+        new = gt._commit(root, "docs/notes.md", "note\n", "docs change")
+        runs = {new: [{"name": n, "conclusion": "success"}
+                      for n in gt.REQUIRED_CHECKS]}
+        pulls = {new: [{"merged_at": "2026-12-09T00:00:00Z", "number": 1,
+                        "head": {"sha": new}, "base": {"ref": "develop"}}]}
+        try:
+            gt.verify(root, doc, state,
+                      api=gt.FakeApi(main=new, ruleset="c" * 64,
+                                    pulls=pulls, runs=runs),
+                      check_timer=False)
+            got = "ok"
+        except gt.Refusal as exc:
+            got = exc.code
+    return probe("P11-base-ref", "an advance merged into a non-main base",
+                 "the advance is refused by name",
+                 got, "trust-root-provenance-base")
+
+
+def p_gatekeeper_digest() -> dict:
+    """A manifest naming no or a stale gatekeeper digest must refuse."""
+    with tempfile.TemporaryDirectory(prefix="trustprobe-gatekeeper-") as tmp:
+        root, state, doc_path = _probe_repo(Path(tmp))
+        doc = json.loads(doc_path.read_text(encoding="utf-8"))
+        missing = dict(doc, gatekeeper_sha256=None)
+        missing_path = Path(tmp) / "missing.json"
+        missing_path.write_text(json.dumps(missing), encoding="utf-8")
+        stale = dict(doc, gatekeeper_sha256="0" * 64)
+        stale_path = Path(tmp) / "stale.json"
+        stale_path.write_text(json.dumps(stale), encoding="utf-8")
+        api = gt.FakeApi(main=doc["main_sha"], ruleset="c" * 64)
+
+        def code(path: Path) -> str:
+            try:
+                gt.verify(root, path, state, api=api, check_timer=False)
+                return "ok"
+            except gt.Refusal as exc:
+                return exc.code
+
+        missing_got = code(missing_path)
+        stale_got = code(stale_path)
+    ok = (missing_got == "trust-root-gatekeeper-unpinned"
+          and stale_got == "trust-root-gatekeeper-changed")
+    return {"probe": "P12-gatekeeper-digest",
+            "defect": "a manifest that names no or a stale gatekeeper digest",
+            "must": "verify refuses both by name instead of trusting the running bytes",
+            "observed": f"missing={missing_got!r} stale={stale_got!r}",
+            "status": "pass" if ok else "fail"}
+
+
+def p_pin_verifies_first() -> dict:
+    """pin must not write a manifest for an advance that skipped the gate."""
+    with tempfile.TemporaryDirectory(prefix="trustprobe-pin-") as tmp:
+        root, state, doc = _probe_repo(Path(tmp))
+        new = gt._commit(root, "docs/notes.md", "note\n", "docs change")
+        runs = {new: [{"name": n, "conclusion": "success"}
+                      for n in gt.REQUIRED_CHECKS]}
+        before = doc.read_text(encoding="utf-8")
+        try:
+            gt.pin_manifest(root, doc, state,
+                            api=gt.FakeApi(main=new, ruleset="c" * 64,
+                                          pulls={}, runs=runs),
+                            repo="x/y", actor="probe", reason="probe")
+            got = "wrote"
+        except gt.Refusal as exc:
+            got = exc.code
+        wrote = doc.read_text(encoding="utf-8") != before
+    ok = got == "trust-root-direct-push" and not wrote
+    return {"probe": "P13-pin-verifies-first",
+            "defect": "a pin that writes without running the provenance checks",
+            "must": "pin refuses an unproved advance and leaves the manifest unchanged",
+            "observed": f"got={got!r} wrote={wrote}",
+            "status": "pass" if ok else "fail"}
+
+
+def p_replace_object() -> dict:
+    """A replace ref must not steer the first-parent window or touched-pinned."""
+    with tempfile.TemporaryDirectory(prefix="trustprobe-replace-") as tmp:
+        r2 = gt._make_repo(Path(tmp) / "replace")
+        base2 = gt.git(r2, "rev-parse", "HEAD").stdout.strip()
+        gt._commit(r2, "testing/land.py", "# replaced-away\n", "rewrite land")
+        fake = gt.git(r2, "rev-parse", "HEAD").stdout.strip()
+        subprocess.run(["git", "-C", str(r2), "replace", fake, base2],
+                       check=True, capture_output=True, timeout=60)
+        plain = subprocess.run(["git", "-C", str(r2), "cat-file", "blob",
+                                f"{fake}:testing/land.py"],
+                               capture_output=True, timeout=60).stdout
+        got = gt.blob_at(r2, fake, "testing/land.py")
+        chain = gt.first_parent_chain(r2, base2, fake)
+        touched = gt.touched_pinned(r2, fake)
+    ok = (plain == b"# testing/land.py\n" and got == b"# replaced-away\n"
+          and chain == [fake] and touched)
+    return {"probe": "P14-replace-object",
+            "defect": "a replace ref rewriting the first-parent/diff window",
+            "must": "the guarded reads still see the commit's own bytes and window",
+            "observed": f"plain={plain[:20]!r} guarded={(got or b'')[:20]!r} "
+                        f"chain={chain} touched={touched}",
+            "status": "pass" if ok else "fail"}
+
+
 def p_kit_pinned() -> dict:
     gate = _gate()
     got = "pinned" if "testing/trustprobes.py" in gate.PINNED else "outside"
@@ -272,7 +405,8 @@ def p_timer_alive() -> dict:
 
 PROBES = (p_empty_pins, p_absent_bytes, p_null_ruleset, p_version_rollback,
           p_stale_pin, p_audit_tamper, p_clear_without_reason, p_write_retired,
-          p_kit_pinned, p_self_approval, p_gatekeeper_privileged,
+          p_kit_pinned, p_base_ref, p_gatekeeper_digest, p_pin_verifies_first,
+          p_replace_object, p_self_approval, p_gatekeeper_privileged,
           p_latch_unwritable, p_live_verify, p_timer_alive)
 
 
