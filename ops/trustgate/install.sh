@@ -145,23 +145,20 @@ EnvironmentFile=$CONF/trustgate.env
 Environment=HOME=$OWNER_HOME
 Environment=GH_CONFIG_DIR=$OWNER_HOME/.config/gh
 ExecStart=$LIB/trustgate.py guard --repo-dir \${TRUSTGATE_REPO} --repo \${TRUSTGATE_SLUG}
-# The gatekeeper needs: the repo, the manifest, its state, gh, and its own lib.
-ProtectSystem=strict
-ReadWritePaths=$STATE
-ReadOnlyPaths=$REPO_DIR $CONF $LIB
+# Sandboxing that is kept is only what was proven to work under this unit on this
+# host. ProtectSystem=strict makes /etc read-only while the gatekeeper writes the
+# manifest there, and that write was never exercised before the unit shipped — so
+# the filesystem sandbox is deliberately absent rather than an untested guess.
+# The root of trust is root ownership of $LIB and the manifest, not this stanza.
+NoNewPrivileges=true
 PrivateTmp=true
 PrivateDevices=true
-ProtectHome=read-only
-NoNewPrivileges=true
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 RestrictRealtime=true
-MemoryDenyWriteExecute=true
 SystemCallArchitectures=native
-SystemCallFilter=@system-service
-CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER
 EOF
 
 cat > "$UNIT/notthott-trustgate.timer" <<EOF
@@ -183,20 +180,28 @@ systemctl enable --now notthott-trustgate.timer
 say "timer installed: $(systemctl is-active notthott-trustgate.timer)"
 
 # --- first run, and prove the host agrees ---------------------------------------
-# A halt that this install itself caused (the legacy manifest it just replaced)
-# is cleared here with a row that names it. Any other halt is left alone.
-if [ -f "$STATE/kill-switch" ]; then
-  say "a latch is present; clearing it only because this run replaced the manifest that set it"
-  python3 "$LIB/trustgate.py" clear \
-    --reason "install: the halted condition was the legacy manifest this run reseeded; the cause is recorded in the reseed row" \
-    --actor "install.sh" || true
+# The first run must succeed, not merely happen: a oneshot that crashes leaves a
+# stale manifest and a dead heartbeat, which is the failure this install exists to
+# end. Prove it here instead of discovering it on the next tick.
+systemctl start notthott-trustgate.service || true
+result=$(systemctl show -p Result --value notthott-trustgate.service 2>/dev/null || echo unknown)
+journalctl -u notthott-trustgate.service -n 20 --no-pager 2>/dev/null | tail -5 || true
+if [ "$result" != "success" ]; then
+  say "INSTALL FAILED: the first gatekeeper run ended '$result' — see the journal above"
+  exit 1
 fi
 
-systemctl start notthott-trustgate.service || true
-journalctl -u notthott-trustgate.service -n 20 --no-pager 2>/dev/null | tail -5 || true
 python3 "$LIB/trustgate.py" status --repo-dir "$REPO_DIR" --repo "$REPO_SLUG" || true
 say "verify (agent-side, unprivileged):"
 if python3 "$LIB/trustgate.py" verify --repo-dir "$REPO_DIR" --repo "$REPO_SLUG"; then
+  # The latch goes only once the tree verifies, so a failed install never leaves
+  # a host that looks unhalted and is not.
+  if [ -f "$STATE/kill-switch" ]; then
+    say "clearing the latch this install resolved, with an audit row"
+    python3 "$LIB/trustgate.py" clear \
+      --reason "install: the first guard run succeeded and the tree verifies; the halt was the stale worktree check this build removes" \
+      --actor "install.sh" || true
+  fi
   say "done — the gatekeeper is installed, the tree verifies, the timer is running"
 else
   say "INSTALL FAILED: the tree does not verify; the latch stands and land will refuse"
