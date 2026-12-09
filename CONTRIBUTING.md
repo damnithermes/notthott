@@ -139,10 +139,11 @@ after it merged.
   gates, push with `--force-with-lease`, then open the PR. A branch that cannot
   rebase cleanly is re-cut, not patched through conflicts.
 - **One integrator.** Workers open PRs. They do not merge, not even a green one,
-  and they do not push to `main`. Merging is the owner's job, or one named
-  integration card's: a single writer on the trunk. The integrator is
-  `testing/land.py`, and it is serialised on purpose: one PR at a time, oldest
-  first, holding a lock so two ticks cannot race. The ruleset requires an
+  and they do not push to `main`. Merging is agent-executable through the named
+  integration card: `testing/land.py` is the single writer on the trunk, and it
+  is serialised on purpose — one PR at a time, oldest first, holding a lock so
+  two ticks cannot race. The owner is not in the merge path; a merge that needs
+  a human is a defect in the card, not a normal step. The ruleset requires an
   up-to-date head, so two landers each invalidate the other's checks; parallel
   landing is a race by construction, and the file says so.
 - **Before building, find the wheel.** A card that proposes a new module, script,

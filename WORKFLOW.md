@@ -62,10 +62,12 @@ P3. Non-negotiable engineering constraints (both releases).
  - Attribution is a deliverable (ATTRIBUTION.md + vendor/MANIFEST.json).
  - Rules live in files and gates, not chat promises.
 
-P4. "Progress by radio" = Ian using bleeding-edge builds. main is the deploy
-trunk; the deploy tick runs every 15 minutes (`git archive origin/main`), so a
-green merge is live within 15 minutes. Observed behavior from those builds is
-the feedback loop. No status pings to Ian.
+P4. "Progress by radio" = Ian using bleeding-edge builds. `main` is the trunk
+and the release source; the deploy tick runs every 15 minutes and serves the
+pin when one is set, otherwise `origin/bleeding-edge` (the demo ref), so a
+green merge reaches the demo within 15 minutes of the land tick moving the
+edge. Observed behavior from those builds is the feedback loop. No status pings
+to Ian.
 
 P5. Decision routing / no pestering.
  - Conformance, code-behaviour, proceed/continue, work-item scope and priority,
@@ -125,6 +127,13 @@ promotion, not a re-tag — R12's "bump and re-tag only
 from a clean tree where python3 testing/import_stress.py exits 0" governs
 release tags, which this act does not cut.
 
+Who moves the pin. The loop may remove the pin to restore the edge, or re-pin
+the current served sha, when the loop is armed; those are maintenance moves and
+need no owner decision. The owner's pin choice is a release act only when it
+changes what is served — a deliberate freeze to a named sha for a release or a
+halt. A re-pin that leaves the served commit unchanged is not a decision, and
+the loop makes it.
+
 ## 4. Card ids and the manifest (R7 - the clause A2 omitted)
 
 Every `not-yet <card id>` in `wow-site/CAPABILITIES.md` is KEPT, not stripped.
@@ -136,13 +145,14 @@ database. `testing/card_contract.py --board` excludes archived cards by design
 unaffected.
 
 Discovered while checking, and required in the same change (R9):
-`testing/roadmap_gate.py --check-board` is already red on this tree - its
-`STATUS_STATE` has no mapping for `done` (item 9, card t_0396ed2d, "a status
-the mapping does not reach") or for `archived`, and the board fingerprint in
-`wow-site/data/roadmap.json` is stale. The same change MUST extend
-`STATUS_STATE` to cover both, regenerate the snapshot with
-`testing/roadmap_snapshot.py`, and re-run `--check-board` to green. Archiving
-the non-done cards without this would multiply that failure.
+`testing/roadmap_gate.py --check-board` is already red on this tree: the board
+fingerprint in `wow-site/data/roadmap.json` is stale, and a `done` card under a
+`not-yet` row is refused by name rather than mapped — `done` is deliberately
+absent from `STATUS_STATE` because a done card means the matrix was not
+updated. `archived` maps explicitly to the public `shelved` state. The same
+change MUST regenerate the snapshot with `testing/roadmap_snapshot.py` and
+re-run `--check-board` to green. Archiving the non-done cards without this
+would multiply that failure.
 
 ## 5. Rule changes (R3, R9 - the clause A3 omitted)
 
@@ -155,6 +165,17 @@ change:
  - the change is committed immediately: .hermes.md says "Uncommitted rules are
    not rules" (R3).
 
+### Protected files and the AGENTS.md handoff
+
+`AGENTS.md` is the product contract, and the loop does not write it: an
+unattended run that touches it is refused (`testing/autonomy_permit.py`,
+`FORBIDDEN_PATHS`). When a rule change needs a line there, the change drafts the
+exact diff — file, old line, new line, why no loop path can write it — and hands
+it to the owner as one batched hand step, with every other one-off action in the
+same message: a brainrot deletion, a one-time aid consent, a release or
+exception. The hand step is report-first and rationed (.hermes.md); it is not a
+per-line pester.
+
 ### Brainrot cleanup
 
 Brainrot is a line in a rule or context file that unintentionally handcuffs
@@ -162,10 +183,15 @@ the agent: a stale instruction still treated as load-bearing after its reason
 went. The deletion is Ian's. Hermes spots it and cites it; Hermes does not
 defend the line and does not work around it.
 
-1. Spot a candidate line and report the exact `file:line` to Ian.
-2. Ian deletes the line himself. Hermes neither deletes it nor rewords it.
-3. The same change updates every derived context source (R9) and doc-lints
-   the rule files before committing (`python3 testing/docs_gate.py`).
+1. Spot every candidate line in one pass and report each exact `file:line` in a
+   single batched radio message. One message, not one per line.
+2. Ian deletes the exact lines himself. Hermes neither deletes them nor rewords
+   them, and the diff contains those lines and nothing else.
+3. The same change updates every derived context source (R9), doc-lints the rule
+   files before committing (`python3 testing/docs_gate.py`), and runs the
+   detector/diff check: the named lines are gone, no adjacent line changed, and
+   no reworded or substituted line stands in their place. A diff that carries
+   any other change is rejected.
 4. The change is committed immediately (R3): uncommitted rules are not rules.
 5. A second occurrence of the same finding is a mechanism fix, not a second
    deletion: fix the process that produced the line, so the class stops
@@ -182,7 +208,7 @@ machinery:
  - Triage is specified by hand, never with `hermes kanban specify`/`decompose`;
    the `Existing capability:` line is filled by grepping the tree, and
    `python3 testing/card_contract.py --card <id>` must pass before promotion
-   (R2; CONTRIBUTING.md:164-167, R10).
+   (R2; CONTRIBUTING.md:199-211, R10).
  - Every card created since the template landed carries all seven header lines
    (Lane, Base, Owns, Data, Existing capability, Gates, Evidence);
    `python3 testing/card_contract.py --board` audits the live board (R5).
@@ -193,27 +219,46 @@ machinery:
    serves it within 15 minutes. A release is a gated milestone, not a unit of
    work (R8).
  - Deploys are agent-authorized when green; routine and conformance decisions
-   go to Cubert; the owner's only required contact is the v1.0 sign-off.
+   go to Cubert; the owner's only standing decision is the v1.0 sign-off. Any
+   one-off act — a brainrot deletion, a protected-file diff, a one-time aid
+   consent — is batched into that same message when it arises, not a per-card
+   wait.
 
-## 7. Done bar
+## 7. Done bar: handoff, then release/host
 
- - `python3 testing/docs_gate.py` PASS
- - `python3 testing/capability_gate.py` PASS
- - `python3 testing/claims.py --check-debt` PASS
- - `python3 testing/roadmap_gate.py --check-board` PASS
- - `python3 testing/card_contract.py --board` PASS
- - `python3 testing/promote.py --check` PASS
- - Every claim above traces to a file/line or a gate output in this tree.
- - The full exam detail — every gate and what it refuses — is the Gates
-   table in CONTRIBUTING.md; the six above are the done bar itself.
+Done is two bars, not one. A handoff is green when the handoff bar passes; a
+release or host change is done only when the release/host bar passes too. An
+unrelated red is a filing obligation, not a blocker: it gets a card and an issue
+the moment it is seen, and it does not hold this handoff.
+
+### Handoff bar (the six)
+
+The handoff bar is: `python3 testing/docs_gate.py` PASS, `python3 testing/capability_gate.py` PASS, `python3 testing/claims.py --check-debt` PASS, `python3 testing/roadmap_gate.py --check-board` PASS, `python3 testing/card_contract.py --board` PASS, `python3 testing/promote.py --check` PASS.
+
+Every claim above traces to a file/line or a gate output in this tree.
+
+### Release/host bar
+
+The six are the handoff bar, not a substitute for CI. CI runs every gate in the
+Gates table in CONTRIBUTING.md; a red gate in that table is merge-blocking. A
+release or host change also needs the release/host preconditions that table
+names — a clean tree where `python3 testing/import_stress.py` exits 0, two
+consecutive passing release candidates for v1.0.0, the release notes and tag —
+and every gate above green on the tree being released.
+
+The six are the minimum a handoff must show. A handoff that skips a Gates-table
+gate is not a handoff, and a green handoff does not make a red release gate
+green.
+
 ## 8. The executor (existing, not new)
 
 The loop that runs this workflow already exists; this document sets its
 destination and its decision boundaries, it does not build a second control
 plane. `docs/qa/autonomy/PROTOCOL.md` names the six hops - detect, card, fix,
 gate, verify, close - and the pieces that own them: `testing/census.py`,
-`testing/autonomy_runner.py`, `testing/merge_pr.py`, the
-`~/.hermes/scripts/notthott-deploy.sh` tick, and the permits in
+`testing/autonomy_runner.py`, `testing/land.py` (the single writer on the
+trunk), `testing/merge_pr.py`, `testing/promote.py` (the sole writer of the
+pin), the `~/.hermes/scripts/notthott-deploy.sh` tick, and the permits in
 `docs/qa/autonomy/permits/`. `docs/qa/autonomy/CLOSED-LOOP.md` is the partition
 of what may fix and merge itself; `CEILING.md` and `ITERATIONS.md` are the
 honest record of where the loop stopped.
@@ -223,7 +268,10 @@ no card is created straight into `todo` or `ready` (R1, R10). Hermes delegates
 crew roles by tier: Fry/fast recon, Leela/balanced acceptance, Bender/coder
 implementation, Amy/balanced independent verification, Cubert/balanced
 proceed-and-continue and deploy conformance. Nothing between `ready` and a green
-merge waits on the owner; the owner's only required contact is the v1.0 sign-off.
+merge waits on the owner; the owner's only standing decision is the v1.0
+sign-off, and any one-off act is batched into that message. `testing/land.py`
+is the single writer on the trunk and `testing/promote.py` is the sole writer
+of the pin, so landing and promotion do not route through the owner.
 
 ## 9. Optional aids and the no-critical-path rule (R14)
 
@@ -246,6 +294,12 @@ A NotebookLM-style research aid is an optional second pass, not a dependency.
 - A card that cannot proceed without the aid is not ready; the aid is not
   on the critical path.
 
-The pilot card carries the acceptance criteria and the owner decisions:
-Google account/egress consent, confidentiality of `docs/qa/SIGNALS.md` and
-`docs/qa/torture/LEDGER.md`, and who signs off `file:line` verification.
+The pilot card must exist with all seven header lines (Lane, Base, Owns, Data,
+Existing capability, Gates, Evidence) before any aid use; if it cannot be
+created, the aid is not used. Its acceptance criteria carry the owner decisions
+of 2026-12-09: the Google account is already connected to the MCP and is the
+team's resource, so no new egress consent is needed; the project is open
+source, so only secrets (tokens, passwords, credentials) are confidential;
+Amy signs `file:line` verification, Cubert owns conformance, and the owner signs
+only the v1.0.0 release and exceptions. A card that cannot be specified to that
+standard is not ready; the aid is not used.
