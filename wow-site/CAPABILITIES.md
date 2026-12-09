@@ -60,7 +60,7 @@ Columns:
 | per-craft margins | wow-auction | `wow-auction/router/scripts/all_recipe_flips.py --json` prints `wow-auction-flips/1`; `wow-site/server.py` dispatches it | `wow-auction-flips/1` | `/flips?character={player}&race={race}&professions={professions}&realm={realm}` | shipped |
 | which professions pay on this book, and why it is not a tier list | wow-auction | `wow-auction/router/scripts/profession_economics.py --json` projects `wow-auction/router/scripts/all_recipe_flips.py`'s per-craft rows by profession into `wow-auction-professions/1`; `wow-site/server.py` dispatches it market-wide, so no character is read | `wow-auction-professions/1` | `/professions` | shipped |
 | flip scan | wow-auction | `wow-auction/router/scripts/wow_blizzard_flip_scan.py --json` prints `wow-auction-flip-scan/1`; the same dispatch | `wow-auction-flip-scan/1` | `/flip-scan` | shipped |
-| vendor watch | wow-auction | `wow-auction/router/scripts/wow_vendor_watch.py --json` prints `wow-auction-vendor-watch/1` from the vendored `wow-auction/router/scripts/tsm_vendor.py` reader in this tree (#268), so the site's JSON path needs no HUD skill scripts; the executive brief's HUD helpers are lazy-imported in brief mode only and refuse `missing_dependency` by name on a host without them | `wow-auction-vendor-watch/1` | `/vendor-watch` | shipped |
+| vendor watch | wow-auction | `wow-auction/router/scripts/wow_vendor_watch.py --json` prints `wow-auction-vendor-watch/1`, pricing each flip from the client's ItemSparse `BuyPrice` through the KB's `items.buy_price_copper` (no TSM, no addon); a dated `--vendor-json`/`$WOW_AUCTION_VENDOR_JSON` file overrides it, and `wow-auction/router/scripts/tsm_vendor.py` stays the last resort for a KB built before that column existed; the executive brief's HUD helpers are lazy-imported in brief mode only and refuse `missing_dependency` by name on a host without them | `wow-auction-vendor-watch/1` | `/vendor-watch` | shipped |
 | install the Notthott.bot Addon | wow-site | `wow-site/view.py` addon_install() states the addon's README install steps verbatim (close the game, copy the `Notthott` folder, enable it at character select, `/notthott`, upload the SavedVariables file); `wow-site/server.py` serves it with no database behind it | `addon-install` | `/addon` | shipped |
 | what changed between two client builds, and when | wow-timeline | `wow-timeline/build.py` diffs two cached exports table by table into a per-build ledger (`wow-timeline/data/timeline/<build>.json`), projects the world dump's own dated `updates` table into `wow-timeline/data/timeline/server.json`, and assembles the document (`wow-timeline/data/timeline.json`) from the ledgers, the pre-history, the hotfix snapshots and that server log; `wow-site/server.py` reads the document read-only and `wow-site/view.py` timeline_page() draws each build's patch notes (the same counts under Items / Spells / Quests) and the server patch log | `timeline-page` | `/timeline` | shipped |
 | the talent trees, and what a talent point buys — all nine classes, at any level | wow-talents | `wow-talents/build.py` reads the client's `Talent`, `TalentTab`, `NumTalentsAtLevel`, `Spell` and `SpellEffect` tables at one build into `wow-talents/data/talents-<build>.json`; `wow-site/server.py` reads the newest document read-only and `wow-site/view.py` talents_page() draws it, selecting a class and a level | `talents-page` | `/talents/{class}?level={level}` | shipped |
@@ -256,11 +256,14 @@ Three lines carry the Data rule from `CONTRIBUTING.md` onto the page itself:
   `db2_item_set_spells` rows that name the spell: this build's `db2_talents`
   export carries no spell ids, so a talent is not a grant the page can claim.
 - Vendor prices are dated, never aged by the page. The production source is the
-  TSM SavedVariables, whose mtime is the observation; `--vendor-json` (or
-  `$WOW_AUCTION_VENDOR_JSON`) names a dated price file instead, and a file with
+  client's own ItemSparse `BuyPrice`, projected into the KB as
+  `items.buy_price_copper` at build time; `--vendor-json` (or
+  `$WOW_AUCTION_VENDOR_JSON`) names a dated price file instead, TSM SavedVariables
+  are the last resort for a KB built before that column existed, and a file with
   no `observed_at` refuses `vendor_undated`. The vendor watch refuses a book
-  older than 25 minutes and its page renders that bound. Vendor stock is
-  finite, so a flip is a lead to confirm, not a holding.
+  older than its own bound (`limits.max_age_minutes` in the document — 70
+  minutes, one hourly refresh cycle plus slack) and its page renders that bound.
+  Vendor stock is finite, so a flip is a lead to confirm, not a holding.
 - The screens' canary market lives in `testing/auction_plan_fixture.py`: the
   pinned snapshot, a KB with `item_sources`, and a dated vendor-price file in
   the data root. The dispatches run with `PYTHONDONTWRITEBYTECODE=1`, so an
