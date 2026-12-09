@@ -354,12 +354,15 @@ def render_display(display_id: int, resolved: dict, spike, raw: Path, work: Path
         stats = spike.render_once(job, png, work)
     except RuntimeError as error:
         raise Failure("render-failed", str(error)[:300]) from None
-    staged = work / f"{display_id}.webp"
+    staged = work / f"{resolved['kind']}-{display_id}.webp"
     try:
         stats.update(spike.to_webp(png, staged))
     except RuntimeError as error:
         raise Failure("blank", str(error)[:200]) from None
-    final = out / f"{display_id}.webp"
+    # The kind is in the file name because the two display id spaces are
+    # different tables: creature display 30606 and item display 30606 are
+    # unrelated objects, and a flat name would let one run overwrite the other.
+    final = out / f"{resolved['kind']}-{display_id}.webp"
     staged.replace(final)
     row = {
         "display_id": int(display_id),
@@ -445,16 +448,26 @@ def check_row(row: dict, out: Path, model_exists: bool = True) -> list[str]:
 
 def check_manifest(manifest: dict, out: Path) -> list[str]:
     problems: list[str] = []
-    renders = manifest.get("renders") if isinstance(manifest.get("renders"), dict) else {}
-    for key, row in sorted(renders.items()):
-        if str(row.get("display_id")) != str(key):
-            problems.append(
-                f"provenance-incomplete: manifest key {key} holds display "
-                f"{row.get('display_id')}")
-        problems.extend(check_row(row, out))
-    for key, entry in sorted((manifest.get("absences") or {}).items()):
-        if entry.get("value", 1) is not None:
-            problems.append(f"model-missing: absence {key} carries a value")
+    kinds = manifest.get("kinds")
+    if not isinstance(kinds, dict) or not kinds:
+        return ["provenance-incomplete: manifest carries no kinds section"]
+    for kind, section in sorted(kinds.items()):
+        section = section if isinstance(section, dict) else {}
+        renders = section.get("renders") if isinstance(section.get("renders"), dict) else {}
+        for key, row in sorted(renders.items()):
+            if str(row.get("display_id")) != str(key):
+                problems.append(
+                    f"provenance-incomplete: manifest key {kind}:{key} holds display "
+                    f"{row.get('display_id')}")
+            if str(row.get("kind")) != str(kind):
+                problems.append(
+                    f"provenance-incomplete: manifest key {kind}:{key} is a "
+                    f"{row.get('kind')!r} row")
+            problems.extend(check_row(row, out))
+        absences = section.get("absences") if isinstance(section.get("absences"), dict) else {}
+        for key, entry in sorted(absences.items()):
+            if entry.get("value", 1) is not None:
+                problems.append(f"model-missing: absence {kind}:{key} carries a value")
     return problems
 
 
@@ -489,14 +502,14 @@ def check_sources(source: str, recipe: str) -> tuple[list[str], list[str]]:
 
 def _fixture_row(out: Path) -> dict:
     payload = b"RIFF\x1a\x00\x00\x00WEBPVP8 " + b"\x00" * 32
-    path = out / "30606.webp"
+    path = out / "item-30606.webp"
     path.write_bytes(payload)
     return {
         "display_id": 30606, "kind": "item", "origin": "client", "build": BUILD,
         "m2_fdid": 148234, "skin_fdid": 491268, "texture_fdids": [148236],
         "renderer": {"name": "render_object.js", "version": "0" * 16},
         "bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest(),
-        "file": "30606.webp",
+        "file": "item-30606.webp",
     }
 
 
@@ -719,13 +732,7 @@ def run(kind: str, cache: Path, out: Path, database: Path, jobs: int,
             bytes_total += row["bytes"]
 
     minutes = (time.perf_counter() - started) / 60
-    manifest = {
-        "build": BUILD,
-        "kind": kind,
-        "producer": "lab/models/backfill.py",
-        "renderer": renderer,
-        "render_px": SIZE,
-        "out_px": FINAL,
+    section = {
         "run": {
             "minutes": round(minutes, 2),
             "display_ids": len(wanted),
@@ -738,7 +745,33 @@ def run(kind: str, cache: Path, out: Path, database: Path, jobs: int,
         "absences": dict(sorted(absences.items(), key=lambda pair: int(pair[0]))),
         "failures": failure_detail,
     }
+    # One cache serves both pages, so a second kind's run merges into the
+    # manifest instead of replacing it. Each kind keeps its own run report: a
+    # creature run must not look like it drew the items.
     target = out / "manifest.json"
+    previous: dict = {}
+    if target.is_file():
+        try:
+            previous = json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            previous = {}
+    kinds = previous.get("kinds") if isinstance(previous, dict) else None
+    if not isinstance(kinds, dict):
+        # A one-kind cache written before this shape kept its rows at the top.
+        kinds = {}
+        old_kind = previous.get("kind") if isinstance(previous, dict) else None
+        if isinstance(old_kind, str) and isinstance(previous.get("renders"), dict):
+            kinds[old_kind] = {key: previous.get(key) for key in
+                               ("run", "renders", "absences", "failures")}
+    kinds[kind] = section
+    manifest = {
+        "build": BUILD,
+        "producer": "lab/models/backfill.py",
+        "renderer": renderer,
+        "render_px": SIZE,
+        "out_px": FINAL,
+        "kinds": dict(sorted(kinds.items())),
+    }
     staged = target.with_suffix(".json.part")
     staged.write_text(json.dumps(manifest, indent=2, sort_keys=False) + "\n",
                       encoding="utf-8")

@@ -2089,6 +2089,45 @@ def _repair_block(document, item, client):
     return {"kind": "notice", "text": text}
 
 
+# The attribution the `client` origin class requires on every served render.
+# The same ledger row the spike's committed manifest names, because it is the
+# same art: the game's own model files, read from a local install.
+MODEL_CREDIT = "WoW: Forever client files (DB2 tables, DBCache, WDB caches)"
+
+
+def _model_block(render, subject, page):
+    """One drawn model and its attribution, or the sentence that names the hole.
+
+    `render` is the server's document (`model_renders.answer`): the cached
+    WebP and the manifest's provenance fields, or the availability engine's
+    wrapper for a cache that cannot serve the page. The caption carries the
+    ledger row, the build the render was drawn from and the model's file data
+    id — attribution is a deliverable, not a footer. A page whose hand-built
+    document carries no render at all draws nothing; the server always sets it.
+    """
+    if not isinstance(render, dict):
+        return None
+    if render.get("status") != "rendered":
+        text = str(render.get("text") or "").strip()
+        return {"kind": "notice", "text": text} if text else None
+    bits = [MODEL_CREDIT]
+    build = str(render.get("build") or "").strip()
+    if build:
+        bits.append(f"build {build}")
+    fdid = render.get("m2_fdid")
+    if isinstance(fdid, int) and not isinstance(fdid, bool) and fdid > 0:
+        bits.append(f"file data id {fdid}")
+    return {
+        "kind": "figure",
+        "src": f"/{page}/model",
+        "alt": f"{subject}, drawn from the game client's own model files",
+        "width": render.get("width") or 256,
+        "height": render.get("height") or 256,
+        "caption": " · ".join(bit for bit in bits if bit),
+        "tier": "client",
+    }
+
+
 def item_page(document):
     item = document["item"]
     client = document.get("client")
@@ -2162,6 +2201,12 @@ def item_page(document):
         for block in _client_blocks(item, client):
             block["tier"] = "client"
             blocks.append(block)
+    # The item's own model, drawn offline from the client's files. It sits with
+    # the client facts because it is one: the same appearance row the icon and
+    # the "same model as" list come from.
+    model_block = _model_block(document.get("render"), item["name"], f"item/{item['id']}")
+    if model_block is not None:
+        blocks.append(model_block)
     repair_block = _repair_block(document, item, client)
     if repair_block is not None:
         blocks.append(repair_block)
@@ -5288,6 +5333,10 @@ def npc_page(document):
         _search_block(""),
         _npc_facts(npc, detail, level, classification, document),
     ]
+    # The creature's own model, or the sentence naming which hop is missing.
+    model_block = _model_block(document.get("render"), name, f"npc/{npc['id']}")
+    if model_block is not None:
+        blocks.append(model_block)
     if not detail:
         blocks.append({"kind": "notice", "text": (
             "The knowledge base holds no creature row for this id, so its "
