@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 # install.sh — one root act, once. Installs the notthott trust gatekeeper.
 #
+#   bash ops/trustgate/install.sh --dry-run       # unprivileged preview, writes nothing
 #   sudo bash ops/trustgate/install.sh            # install + first pin
-#   sudo bash ops/trustgate/install.sh --dry-run  # print what it would do
+#   sudo bash ops/trustgate/install.sh --source /path/trustgate.py   # deliberate pre-merge build
+#
+# The gatekeeper is installed from origin/main's blob, never from the checkout's
+# working tree. On 2026-12-09 the primary checkout sat on a lane branch cut
+# before the latch-recovery fix; this script copied that older file, the
+# 15-minute guard then ran a gatekeeper that could not clear its own halt, and
+# land refused every tick while the tree verified. origin/main is the reviewed
+# artifact; --source is the deliberate way to install anything else.
 #
 # Idempotent: re-running replaces the binary and the units, and re-pins only
 # when the tree is clean. It is the only command in this mechanism that needs
@@ -27,23 +35,34 @@ LIB=/usr/local/lib/notthott
 CONF=/etc/notthott
 STATE=/var/lib/notthott
 UNIT=/etc/systemd/system
-SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/trustgate.py"
+SRC_REF="origin/main:ops/trustgate/trustgate.py"
+SRC_OVERRIDE=""
 
 say() { printf 'install: %s\n' "$*"; }
 die() { printf 'install: %s\n' "$*" >&2; exit 1; }
 
-[ "$(id -u)" -eq 0 ] || die "must run as root"
-[ -f "$SRC" ] || die "no gatekeeper source at $SRC"
-
 DRY=0
 UNINSTALL=0
-for arg in "$@"; do
-  case "$arg" in
+while [ "$#" -gt 0 ]; do
+  case "$1" in
     --dry-run) DRY=1 ;;
     --uninstall) UNINSTALL=1 ;;
-    *) die "unknown argument: $arg" ;;
+    --source) [ "$#" -ge 2 ] || die "--source needs a path"; SRC_OVERRIDE="$2"; shift ;;
+    --source=*) SRC_OVERRIDE="${1#--source=}" ;;
+    --repo) [ "$#" -ge 2 ] || die "--repo needs a path"; REPO_DIR="$2"; shift ;;
+    --repo=*) REPO_DIR="${1#--repo=}" ;;
+    *) die "unknown argument: $1" ;;
   esac
+  shift
 done
+
+# --dry-run is unprivileged on purpose: an operator should be able to see the
+# exact blob root would install, and its sha256, before granting root.
+if [ "$DRY" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
+  die "must run as root (--dry-run is the unprivileged preview)"
+fi
+git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1 \
+  || die "$REPO_DIR is not a git checkout"
 
 if [ "$UNINSTALL" -eq 1 ]; then
   say "stopping and removing the timer"
@@ -57,17 +76,63 @@ if [ "$UNINSTALL" -eq 1 ]; then
 fi
 
 say "repo: $REPO_DIR ($REPO_SLUG)"
-[ -d "$REPO_DIR/.git" ] || die "$REPO_DIR is not a git checkout"
 OWNER_USER="${SUDO_USER:-ian}"
-say "fetching origin as $OWNER_USER (verify needs main's commit object, not just its sha)"
-runuser -u "$OWNER_USER" -- git -C "$REPO_DIR" fetch --quiet origin \
-  || die "cannot fetch origin; refusing to install a gate that cannot read main"
+
+# --- resolve the source bytes ---------------------------------------------------
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/notthott-install.XXXXXX")
+trap 'rm -rf "$WORK"' EXIT
+SRC="$WORK/trustgate.py"
+
+if [ -n "$SRC_OVERRIDE" ]; then
+  [ -f "$SRC_OVERRIDE" ] || die "no gatekeeper source at $SRC_OVERRIDE"
+  cp "$SRC_OVERRIDE" "$SRC"
+  SOURCE_DESC="$SRC_OVERRIDE (--source; not origin/main)"
+else
+  if [ "$DRY" -eq 1 ]; then
+    git -C "$REPO_DIR" fetch --quiet origin \
+      || say "WARNING: could not fetch origin; resolving from the local origin/main ref as it stands"
+  else
+    say "fetching origin as $OWNER_USER (verify needs main's commit object, not just its sha)"
+    runuser -u "$OWNER_USER" -- git -C "$REPO_DIR" fetch --quiet origin \
+      || die "cannot fetch origin; refusing to install a gate that cannot read main"
+  fi
+  git -C "$REPO_DIR" show "$SRC_REF" > "$SRC" 2>/dev/null \
+    || die "cannot read $SRC_REF in $REPO_DIR; refusing to install an unread version of the gate"
+  SOURCE_DESC="$SRC_REF"
+fi
+
+SRC_SHA=$(sha256sum "$SRC" | cut -d' ' -f1)
+say "source: $SOURCE_DESC sha256=$SRC_SHA"
+
+# The checkout's own copy is what this script used to install. Name the
+# difference, so a stale checkout is visible in the transcript instead of
+# silently deciding what the gate runs.
+WORKTREE_SHA="absent"
+if [ -f "$REPO_DIR/ops/trustgate/trustgate.py" ]; then
+  WORKTREE_SHA=$(sha256sum "$REPO_DIR/ops/trustgate/trustgate.py" | cut -d' ' -f1)
+fi
+if [ -z "$SRC_OVERRIDE" ] && [ "$WORKTREE_SHA" != "$SRC_SHA" ]; then
+  say "WARNING: $REPO_DIR/ops/trustgate/trustgate.py differs from origin/main (sha256=$WORKTREE_SHA); installing origin/main's bytes"
+fi
+
+INSTALLED_SHA="absent"
+if [ -f "$LIB/trustgate.py" ]; then
+  INSTALLED_SHA=$(sha256sum "$LIB/trustgate.py" | cut -d' ' -f1)
+fi
+say "installed: $LIB/trustgate.py sha256=$INSTALLED_SHA"
+
+if [ -f "$STATE/kill-switch" ]; then
+  say "latch: present ($STATE/kill-switch)"
+else
+  say "latch: absent"
+fi
 
 if [ "$DRY" -eq 1 ]; then
-  say "would install $SRC -> $LIB/trustgate.py (0555 root:root)"
+  say "would install $LIB/trustgate.py (0555 root:root) from sha256=$SRC_SHA"
   say "would write $CONF/trustgate.env and create $STATE"
   say "would install notthott-trustgate.timer (every 15 min, root)"
   [ -f "$CONF/trust-root.sha256" ] || say "would seed $CONF/trust-root.sha256 from $REPO_DIR at origin/main"
+  say "dry run: nothing written; run as root to apply"
   exit 0
 fi
 
@@ -79,7 +144,10 @@ install -d -o root -g root -m 0755 "$CONF"
 install -d -o root -g root -m 0755 "$STATE"
 
 install -o root -g root -m 0555 "$SRC" "$LIB/trustgate.py"
-say "installed $LIB/trustgate.py (0555 root:root)"
+GOT_SHA=$(sha256sum "$LIB/trustgate.py" | cut -d' ' -f1)
+[ "$GOT_SHA" = "$SRC_SHA" ] \
+  || die "installed bytes do not match the resolved source ($GOT_SHA != $SRC_SHA); the gate was not installed"
+say "installed $LIB/trustgate.py sha256=$GOT_SHA (0555 root:root)"
 
 printf 'TRUSTGATE_REPO=%s\nTRUSTGATE_SLUG=%s\n' "$REPO_DIR" "$REPO_SLUG" \
   > "$CONF/trustgate.env"
@@ -205,7 +273,7 @@ if env HOME="$OWNER_HOME" GH_CONFIG_DIR="$OWNER_HOME/.config/gh" \
   if [ -f "$STATE/kill-switch" ]; then
     say "clearing the latch this install resolved, with an audit row"
     python3 "$LIB/trustgate.py" clear \
-      --reason "install: the first guard run succeeded and the tree verifies; the halt was the stale worktree check this build removes" \
+      --reason "install: the first guard run succeeded and the tree verifies; the halt was superseded by this install" \
       --actor "install.sh" || true
   fi
   say "done — the gatekeeper is installed, the tree verifies, the timer is running"
