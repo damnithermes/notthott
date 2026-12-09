@@ -325,7 +325,7 @@ def check_bindings() -> int:
 
 def self_test() -> int:
     """Every probe must be able to fail: a probe that always passes measures nothing."""
-    failures = []
+    checks: list[tuple[str, bool]] = []
     with tempfile.TemporaryDirectory(prefix="trustprobes-selftest-") as tmp:
         state = Path(tmp)
         gate = _gate()
@@ -335,28 +335,37 @@ def self_test() -> int:
             gate.audit_verify(state)
         except gate.Refusal as exc:
             clean_chain = exc.code
-        if clean_chain != "ok":
-            failures.append(f"a clean audit chain should verify, got {clean_chain!r}")
+        checks.append(("a clean audit chain verifies", clean_chain == "ok"))
+        checks.append(("a clean manifest validates", validate_code(clean_manifest()) == "ok"))
 
-        # The validator must accept the clean manifest; every refusal probe then
-        # has a counterexample to be red against.
-        if validate_code(clean_manifest()) != "ok":
-            failures.append("a clean manifest should validate")
+        # Plant each defect and require the validator to refuse it: a probe that
+        # reported a refusal on a clean input would be passing for the wrong reason.
+        for name, over in (("empty pin list", {"files": {}}),
+                           ("null ruleset", {"ruleset": None}),
+                           ("rolled-back version", {"version": 1}),
+                           ("absent bytes", {"files": {**{r: "a" * 64 for r in gate.PINNED},
+                                                       "testing/land.py": "absent"}}),
+                           ("stale pin", {"generated_at": time.strftime(
+                               "%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 90 * 86400))})):
+            checks.append((f"planted {name} is refused", validate_code(clean_manifest(**over)) != "ok"))
 
-        # Plant the absence of each defect and require 'ok': if a probe reported
-        # a refusal here it would be passing for the wrong reason.
-        for name, over in (("empty", {"files": {}}),
-                           ("null-ruleset", {"ruleset": None}),
-                           ("version", {"version": 1})):
-            if validate_code(clean_manifest(**over)) == "ok":
-                failures.append(f"planted {name} was not refused")
-    if failures:
-        for line in failures:
-            print(f"SELFTEST FAIL - {line}")
-        return 1
-    print(f"self-test: PASS — {len(PROBES)} probe(s) registered, validator red on "
-          f"three planted defects, audit chain verifies clean")
-    return 0
+        # The audit chain must reject an edit, not just a clean read.
+        rows = (state / "audit.log").read_text(encoding="utf-8").splitlines()
+        rows[0] = rows[0].replace('"one"', '"zero"')
+        (state / "audit.log").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        try:
+            gate.audit_verify(state)
+            tampered = False
+        except gate.Refusal:
+            tampered = True
+        checks.append(("an edited audit row is caught", tampered))
+
+    failed = [name for name, ok in checks if not ok]
+    for name in failed:
+        print(f"SELFTEST FAIL - {name}")
+    print(f"self-test: {len(checks) - len(failed)}/{len(checks)} checks passed "
+          f"({len(PROBES)} probes registered)")
+    return 1 if failed else 0
 
 
 def main(argv=None) -> int:

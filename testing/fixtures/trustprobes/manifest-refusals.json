@@ -256,5 +256,6 @@
       },
       "expect": "trust-root-timestamp"
     }
-  ]
+  ],
+  "source": "hand-derived from the gatekeeper's validator contract on 2026-12-09: each case names one refusal code the manifest rules must produce; no case was dumped from a run"
 }

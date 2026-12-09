@@ -15,7 +15,8 @@
     "testing/determinism.py": "# testing/determinism.py\n",
     ".determinism.toml": "# .determinism.toml\n",
     "testing/gates_parity.py": "# testing/gates_parity.py\n",
-    "testing/ci_steps.py": "# testing/ci_steps.py\n"
+    "testing/ci_steps.py": "# testing/ci_steps.py\n",
+    "CODEOWNERS": "# CODEOWNERS for the fixture tree\n"
   },
   "manifest": {
     "files": {
@@ -34,7 +35,8 @@
       "testing/determinism.py": "2aa5fea6a8996b9b4784b5b475720440d62c80316afa67ad52ac86601dd458bb",
       ".determinism.toml": "09e7d05a2399315119bfc3b6a935e19eb734a0310dfb7a0f681ad12facffe831",
       "testing/gates_parity.py": "d748b84efaefc92c1f2d4f4f090535088cb05288caf427b58df128eb64a24403",
-      "testing/ci_steps.py": "40ab6f63376a42d661af4fb2e055461618003896e473294c784441c75fea4aa2"
+      "testing/ci_steps.py": "40ab6f63376a42d661af4fb2e055461618003896e473294c784441c75fea4aa2",
+      "CODEOWNERS": "b2a1c99874999d0a3c80e6bf2a35ecddf2bf5c5dcd9a63c5a1c0876130fbafce"
     },
     "ruleset": null
   },
@@ -44,6 +46,6 @@
       "testing/land.py"
     ]
   ],
-  "source": "hand-written on 2026-12-06 from the drift rule: gate files, all digests current except land.py's stale, so the only expected finding is one drift on testing/land.py; the pin list gained testing/repin_trust_root.py on 2026-12-08 and the CI executors (highway, gates, portability, vendor_gate, determinism, .determinism.toml, gates_parity, ci_steps) on 2026-12-08 (t_e4abd4b6 amend), and the fixture gained their rows in the tree and the manifest at the same time, digests computed from the fixture bodies above",
+  "source": "hand-written on 2026-12-06 from the drift rule: gate files, all digests current except land.py's stale, so the only expected finding is one drift on testing/land.py; the pin list gained testing/repin_trust_root.py on 2026-12-08 and the CI executors (highway, gates, portability, vendor_gate, determinism, .determinism.toml, gates_parity, ci_steps) on 2026-12-08 (t_e4abd4b6 amend), and the fixture gained their rows in the tree and the manifest at the same time, digests computed from the fixture bodies above; CODEOWNERS joined the pin set on 2026-12-09 and the fixture gained its row (body above, digest computed from it) so the replay matches the shipped list",
   "_why": "Hand-written from the rule, not dumped from the tool: a tree of the sixteen pinned gate files, a manifest that pins the current bytes of fifteen and the previous bytes of land.py, and the one finding that rule implies."
 }
