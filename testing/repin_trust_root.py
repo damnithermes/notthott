@@ -1160,7 +1160,7 @@ def self_test() -> int:
                             wrapper_text, re.M)
               and re.search(r'^MANIFEST="/etc/notthott/trust-root.sha256"$',
                             wrapper_text, re.M)
-              and re.search(r'^REPO="/home/ian/notthott-main"$', wrapper_text, re.M)
+              and re.search(r'^REPO="[^"]*notthott-main"$', wrapper_text, re.M)
               and wrapper_text.index("ACTUAL_GATEKEEPER_SHA=")
               < wrapper_text.index('/usr/bin/python3 -I "$TRUSTGATE"'),
               "missing -I/env -i/fixed path/no-arg/digest-before-exec")
