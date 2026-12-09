@@ -451,6 +451,34 @@ LANES = [
         'slow': False,
     },
     {
+        'id': 'ask-replay-the-committed-fixture-passes-every-case',
+        'name': 'Ask replay: the committed fixture passes every case',
+        # The chat-intent lane proves the corpus still reaches its capabilities.
+        # It does not prove the hand-derived fixture still matches what the
+        # corpus and the parser produce today: a re-derived expectation, a
+        # renamed case or a parser change that moves a verdict would leave the
+        # fixture stale with nothing noticing. This lane runs the replay against
+        # the committed expected.json and exits 1 on any difference. The replay
+        # prints every differing case, but the highway keeps only the tail, so
+        # the wrapper re-prints the first `FAIL replay:` line last: a red lane
+        # names the case in the receipt, not just in a log nobody reads.
+        # Non-seal and cheap: the replay is one parse per case, not a sweep.
+        'cmd': 'out=$(python3 testing/ask_eval.py --replay testing/fixtures/ask-eval/expected.json 2>&1); rc=$?; printf "%s\\n" "$out"; if [ "$rc" -ne 0 ]; then printf "%s\\n" "$out" | grep -m1 "^FAIL replay:"; fi; exit "$rc"',
+        'env': {},
+        'cwd': '.',
+        # Every file the replay reads: the harness, the parser and its slot
+        # sibling, the corpus, and the expectation. Without the parser and the
+        # corpus in the key, a cached lane could replay a verdict against a
+        # tree that moved under it.
+        'inputs': ['testing/ask_eval.py',
+                   'wow-site/ask.py',
+                   'wow-site/slots.py',
+                   'testing/fixtures/chat-intent-corpus/cases.json',
+                   'testing/fixtures/ask-eval/expected.json'],
+        'seal': False,
+        'slow': False,
+    },
+    {
         'id': 'timeline-ledger-deterministic-bytes-assembly-named-refusals',
         'name': 'Timeline ledger: deterministic bytes, assembly, named refusals',
         'cmd': 'python wow-timeline/tests/test_ledger.py --self-test\npython wow-timeline/tests/test_ledger.py',

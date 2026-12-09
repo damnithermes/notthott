@@ -1,0 +1,3 @@
+### Added
+
+- **The ask-eval replay runs in CI as its own lane.** `ask-replay-the-committed-fixture-passes-every-case` runs `testing/ask_eval.py --replay` against the committed `expected.json` and exits 1 naming the first case that differs. Nothing ran the replay before, so a re-derived or drifted hand-derived expectation could rot unwatched; the chat-intent lane still covers `--self-test` and `--strict`. Non-seal, one parse per case, and its inputs include the parser, its slot sibling, the corpus and the expectation, so a cached lane cannot replay a verdict against a tree that moved under it. PR #343's reader-replay table stays separate: its globs are the `wow-*` readers, not harness scripts under `testing/`.
