@@ -1028,6 +1028,56 @@ def self_test() -> int:
                        and kept_code == "trust-root-direct-push",
                        f"{red.get('action')} latch={kept.get('present')} code={kept_code}"))
 
+        # G22: the installer resolves origin/main's bytes, never the checkout's
+        # working tree, and its preview needs no root. On 2026-12-09 the primary
+        # checkout sat on a lane branch cut before the latch-recovery fix, the
+        # installer copied that older file, and the guard then ran a gatekeeper
+        # that could not clear its own halt while land refused every tick.
+        inst_repo = tmp / "install-repo"
+        inst_repo.mkdir()
+        _git(inst_repo, "init", "-q", "-b", "main")
+        _git(inst_repo, "config", "user.email", "probe@example.invalid")
+        _git(inst_repo, "config", "user.name", "probe")
+        reviewed = inst_repo / "ops" / "trustgate" / "trustgate.py"
+        reviewed.parent.mkdir(parents=True)
+        reviewed.write_text("reviewed gatekeeper\n", encoding="utf-8")
+        _git(inst_repo, "add", "-A")
+        _git(inst_repo, "commit", "-q", "-m", "the reviewed gatekeeper")
+        reviewed_sha = git(inst_repo, "rev-parse", "HEAD").stdout.strip()
+        _git(inst_repo, "update-ref", "refs/remotes/origin/main", reviewed_sha)
+        reviewed.write_text("stale lane-branch copy\n", encoding="utf-8")
+        installer = Path(__file__).resolve().parent / "install.sh"
+        inst_env = dict(os.environ, TRUSTGATE_REPO=str(inst_repo),
+                        TRUSTGATE_SLUG="x/y", TRUSTGATE_OWNER_HOME=str(tmp))
+        preview = subprocess.run(
+            ["bash", str(installer), "--dry-run", "--repo", str(inst_repo)],
+            capture_output=True, text=True, env=inst_env, timeout=120)
+        want = sha256_bytes(b"reviewed gatekeeper\n")
+        stale = sha256_bytes(b"stale lane-branch copy\n")
+        source_line = f"source: origin/main:ops/trustgate/trustgate.py sha256={want}"
+        checks.append(("the installer previews origin/main's bytes, not the checkout's",
+                       preview.returncode == 0
+                       and source_line in preview.stdout
+                       and stale in preview.stdout  # named only in the WARNING line
+                       and "differs from origin/main" in preview.stdout,
+                       f"rc={preview.returncode} source_line={source_line in preview.stdout} "
+                       f"warn={'differs from origin/main' in preview.stdout} "
+                       f"{(preview.stderr or preview.stdout).strip()[-80:]}"))
+
+        # G23: --source is the deliberate override, and the transcript says the
+        # bytes are not origin/main's so nobody installs a local build by accident.
+        override = tmp / "local-gatekeeper.py"
+        override.write_text("local build\n", encoding="utf-8")
+        picked = subprocess.run(
+            ["bash", str(installer), "--dry-run", "--repo", str(inst_repo),
+             "--source", str(override)],
+            capture_output=True, text=True, env=inst_env, timeout=120)
+        picked_line = ("source: " + str(override) + " (--source; not origin/main) sha256="
+                       + sha256_bytes(b"local build\n"))
+        checks.append(("--source installs the named file and says it is not origin/main",
+                       picked.returncode == 0 and picked_line in picked.stdout,
+                       f"rc={picked.returncode} {(picked.stderr or picked.stdout).strip()[-80:]}"))
+
     except Exception as exc:  # a self-test that cannot run is a failure
         checks.append(("self-test ran to completion", False,
                        f"{type(exc).__name__}: {exc}"))

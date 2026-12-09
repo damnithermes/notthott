@@ -177,12 +177,19 @@ work and this page will say so.
 ## 5. The one root act
 
 ```
-sudo bash ops/trustgate/install.sh          # add --dry-run to preview
+bash ops/trustgate/install.sh --dry-run     # unprivileged: prints the origin/main blob and its sha256
+sudo bash ops/trustgate/install.sh          # install
 ```
 
-Installs the binary, seeds the manifest from `origin/main` in a throwaway
-worktree, creates `/var/lib/notthott` root:root, installs the timer, runs the
-first verify. `--uninstall` reverses it and leaves the audit in place.
+Installs the binary from `origin/main`'s blob — never from the checkout's
+working tree, so a checkout that is behind or on a lane branch cannot install an
+older gatekeeper. The dry run needs no root and names the source sha256, the
+installed sha256 and a `WARNING:` when the checkout's own copy differs from
+`origin/main`. `--source PATH` installs a deliberate pre-merge build and says in
+the transcript that the bytes are not `origin/main`'s. It seeds the manifest from
+`origin/main` in a throwaway worktree, creates `/var/lib/notthott` root:root,
+installs the timer, runs the first verify. `--uninstall` reverses it and leaves
+the audit in place.
 
 ## 6. Reproduce
 
