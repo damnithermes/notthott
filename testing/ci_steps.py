@@ -40,7 +40,13 @@ def parse_pipeline(path=CI):
                 continue
             m = re.match(r"^        run:\s*(.+)$", l)
             if m:
-                run = m.group(1).strip().strip('"'); run_start = run_end = i + k; k += 1; continue
+                run = m.group(1).strip()
+                # Strip one matching outer quote pair only: a command may use
+                # quotes inside it (`--receipt "$RUNNER_TEMP/x.json"`), and
+                # stripping every quote at the edges truncates it.
+                if len(run) >= 2 and run[0] == run[-1] and run[0] in ("'", '"'):
+                    run = run[1:-1]
+                run_start = run_end = i + k; k += 1; continue
             k += 1
         steps.append({"name": name, "run": run, "env": env, "cwd": cwd,
                       "run_start": start + run_start if run_start is not None else None,

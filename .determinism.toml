@@ -441,3 +441,9 @@ path = "trustprobes.py"
 missing = []
 kind = "true-capability"
 reason = "complete on arrival (t_e4abd4b6, 2026-12-09): --self-test proves the validator is red on three planted defects, --replay reproduces eight hand-derived manifest refusals, --check-bindings flips one manifest field and requires the verdict to change, and the --json header names the build and the content check"
+
+[[file]]
+path = "gates_parity.py"
+missing = ["replay", "bindings", "header"]
+kind = "consumer-gate"
+reason = "consumer gate, not a data-answering capability (t_f62c6a2b): it reads the workflow, the frozen step fixture, the registry and one run's JSON receipt, and refuses a receipt whose lane set differs from the registry in either direction; its --self-test plants a dropped lane, an extra lane, a swap, --fast, a replayed cache and a skip on a non-optional lane; no --replay expectation, no BINDINGS, and the module docstring is its header"

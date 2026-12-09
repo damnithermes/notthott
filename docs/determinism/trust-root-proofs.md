@@ -152,7 +152,7 @@ python3 testing/trustprobes.py --self-test         # 14 probes, validator red on
 python3 testing/trustprobes.py --replay testing/fixtures/trustprobes/manifest-refusals.json
                                                    # 8/8 cases reproduced
 python3 testing/trustprobes.py --check-bindings    # flipping one field changes the verdict
-python3 testing/gates_parity.py                    # 57 steps = 57 lanes, one permitted rename
+python3 testing/gates_parity.py                    # grouped: the pipeline runs all 57 lanes, the registry equals the fixture, one permitted rename
 python3 testing/land.py --self-test                # PASS
 python3 testing/trust_root.py --self-test          # 9/9
 python3 testing/determinism.py --ratchet           # 72 scripts, 72 frozen, 0 refusals
