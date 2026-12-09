@@ -342,5 +342,11 @@
   "run": "python testing/trust_root.py --self-test\npython testing/trust_root.py --check",
   "env": {},
   "cwd": null
+ },
+ {
+  "name": "Reader replays: every expectation runs, none is silent",
+  "run": "python3 testing/determinism.py --reader-replays --self-test\npython3 testing/determinism.py --reader-replays",
+  "env": {},
+  "cwd": null
  }
 ]
