@@ -1351,7 +1351,18 @@ def self_test():
                 mutated_source = source.replace(anchor, anchor + insert_line, 1)
                 with tempfile.TemporaryDirectory(
                         prefix="ah-contract-mutation-") as mut_tmp:
-                    mut_path = Path(mut_tmp) / "ah_contract_mutated.py"
+                    # Keep the copy at the depth this module has in the tree.
+                    # A copy straight into the temp root is three levels from
+                    # `/` (the runner's TMPDIR is /tmp), so `parents[3]` at
+                    # import dies IndexError there while a deep local TMPDIR
+                    # hides it; the probe's own repointing of ROOT comes after
+                    # the import, so the depth is what has to hold.
+                    mut_path = (Path(mut_tmp) / "wow-auction" / "router"
+                                / "scripts" / "ah_contract_mutated.py")
+                    mut_path.parent.mkdir(parents=True, exist_ok=True)
+                    if len(mut_path.resolve().parents) < 4:
+                        return False, (f"mutation copy {mut_path} is too shallow "
+                                       "for the module's parents[3] root lookup")
                     mut_path.write_text(mutated_source, encoding="utf-8",
                                         newline="")
                     scripts_dir = str(Path(__file__).resolve().parent)

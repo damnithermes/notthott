@@ -101,10 +101,15 @@ def _shell_program(cmd):
     it stopped rather than only what the final command printed. The line number
     is the lane's own: the prologue is subtracted, so it matches the registry
     entry instead of pointing two lines past it.
+
+    The trap only speaks while errexit is on. A lane that wraps an expected
+    failure in `set +e`/`set -e` (the client-build lane reads exit 10) still
+    trips ERR under bash, and a green lane whose tail reads
+    `HIGHWAY-LANE-FAILED ...` is the same lie in the other direction.
     """
     prologue = ("set -e\n"
-                "trap 'printf \"HIGHWAY-LANE-FAILED line %s rc=%s: %s\\n\" "
-                "\"$((LINENO - PROLOGUE_LINES))\" \"$?\" \"$BASH_COMMAND\" >&2' ERR\n")
+                "trap 'case $- in *e*) printf \"HIGHWAY-LANE-FAILED line %s rc=%s: %s\\n\" "
+                "\"$((LINENO - PROLOGUE_LINES))\" \"$?\" \"$BASH_COMMAND\" >&2 ;; esac' ERR\n")
     return prologue.replace("PROLOGUE_LINES", str(prologue.count("\n"))) + cmd
 
 
@@ -264,6 +269,7 @@ def _planted():
         {"id": "missing", "name": "missing", "cmd": f"bash {missing}", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
         {"id": "multiline-first-fails", "name": "multi", "cmd": f"false\ntrue\ntouch {reached}", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
         {"id": "workspace-token-env", "name": "token", "cmd": f'test "$NOTTHOTT_HOME" = "{REPO_ROOT}/testing/fixtures/gps-canary"', "env": token_env, "cwd": ".", "inputs": [], "seal": False, "slow": False},
+        {"id": "expected-failure-quiet", "name": "expected", "cmd": f'set +e\nbash {bad}\nrc=$?\nset -e\ntest "$rc" -eq 1\necho expected-rc=$rc', "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
         opt,
         {"id": "seal-skip-attempt", "name": "seal", "cmd": f"bash {ok}", "env": {}, "cwd": ".", "inputs": [],
          "seal": True, "slow": False, "optional": True, "skip_marker": os.path.join(tmp, "absent.json")},
@@ -293,6 +299,9 @@ def cmd_self_test(args):
                    in by["multiline-first-fails"]["tail"]))
     checks.append(("a lane env resolves the Actions workspace token",
                    by["workspace-token-env"]["status"] == "pass"))
+    checks.append(("an expected failure is read, not announced",
+                   by["expected-failure-quiet"]["status"] == "pass"
+                   and "HIGHWAY-LANE-FAILED" not in by["expected-failure-quiet"]["tail"]))
     ok, failures = verdict(results, lanes)
     checks.append(("verdict red with a failure", not ok and any(f["id"] == "bad" for f in failures)))
     print("SELF-TEST (executor, planted defects)")
