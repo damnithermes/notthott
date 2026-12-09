@@ -106,6 +106,11 @@ else
   SEED=1
 fi
 
+# `gh` authenticates as the repo owner, not as root. The installer runs as root,
+# so without this the seed's API reads fail and the manifest can never be
+# written. Pass the owner's home only to this subprocess.
+OWNER_HOME="${TRUSTGATE_OWNER_HOME:-$(getent passwd "${SUDO_USER:-ian}" | cut -d: -f6)}"
+
 if [ "$SEED" -eq 1 ]; then
   cd "$REPO_DIR"
   git fetch --quiet origin
@@ -113,7 +118,8 @@ if [ "$SEED" -eq 1 ]; then
   # edit in the primary checkout can never become the expectation.
   TMP=$(mktemp -d "$STATE/.seed.XXXXXX")
   git worktree add --quiet --detach "$TMP/tree" origin/main
-  python3 "$LIB/trustgate.py" pin "${SEED_ARGS[@]}" \
+  env HOME="$OWNER_HOME" GH_CONFIG_DIR="$OWNER_HOME/.config/gh" \
+    python3 "$LIB/trustgate.py" pin "${SEED_ARGS[@]}" \
     --repo-dir "$TMP/tree" --manifest "$CONF/trust-root.sha256" \
     --state "$STATE" --repo "$REPO_SLUG"
   git -C "$REPO_DIR" worktree remove --force "$TMP/tree"
@@ -134,6 +140,10 @@ Type=oneshot
 User=root
 Group=root
 EnvironmentFile=$CONF/trustgate.env
+# The gatekeeper reads the ruleset and main through gh, which authenticates as
+# the repo owner. Root has no GitHub credentials of its own.
+Environment=HOME=$OWNER_HOME
+Environment=GH_CONFIG_DIR=$OWNER_HOME/.config/gh
 ExecStart=$LIB/trustgate.py guard --repo-dir \${TRUSTGATE_REPO} --repo \${TRUSTGATE_SLUG}
 # The gatekeeper needs: the repo, the manifest, its state, gh, and its own lib.
 ProtectSystem=strict
