@@ -1688,11 +1688,15 @@ def item_model_response(item_id, read_db, kb_db):
     item there to have a model. A named item with no cached render is a 200
     tile and the page's absence line, never a 404 that reads as a missing item.
     """
-    if _missing(read_db, kb_db):
+    if _missing(read_db):
         return unavailable_response("database")
     try:
         with closing(search.connect(read_db)) as read_conn:
-            known = search.item(read_conn, item_id) is not None
+            # The read model's own `r_items` row is the existence test. Asking
+            # `search.item` would need the KB's `items` table, which the read
+            # model does not carry: on a live host that answered 503 for every
+            # item, because the route was reading the wrong database.
+            known = search.read_item(read_conn, item_id) is not None
     except sqlite3.Error:
         return unavailable_response("read model")
     if not known:

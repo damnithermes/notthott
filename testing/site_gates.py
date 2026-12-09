@@ -2840,6 +2840,19 @@ def case_item_model(ctx):
         return text
 
     with tempfile.TemporaryDirectory(prefix="chat-gates-item-model-") as tmp:
+        # The route answers from the read model alone, like the page. A copy of
+        # the read db with the KB's `items` table dropped stands in for the
+        # production split, where that table does not exist on this connection:
+        # a route that still reaches for it answers 503 for every live item,
+        # which is exactly what happened on the host before this probe existed.
+        bare = Path(tmp) / "no-kb.db"
+        shutil.copyfile(ctx.read_db, bare)
+        bare_conn = sqlite3.connect(str(bare))
+        try:
+            bare_conn.execute("DROP TABLE items")
+            bare_conn.commit()
+        finally:
+            bare_conn.close()
         cold = Path(tmp) / "cold"
         cold.mkdir()
         with _env(NOTTHOTT_MODEL_RENDERS=str(cold)):
@@ -2859,7 +2872,7 @@ def case_item_model(ctx):
                       text[:1200])
 
             status, content_type, body, headers = ctx.server.respond(
-                f"/item/{MODEL_ITEM}/model", {}, ctx.read_db, ctx.read_db)
+                f"/item/{MODEL_ITEM}/model", {}, bare, bare)
             if status != 200 or content_type != "image/svg+xml":
                 _fail("item-model", "a labelled 200 tile for an uncached render",
                       f"{status} {content_type!r}")
@@ -2869,7 +2882,7 @@ def case_item_model(ctx):
                 _fail("item-model", "the tile names what is missing", body[:200])
 
             status, content_type, _, _ = ctx.server.respond(
-                "/item/999999/model", {}, ctx.read_db, ctx.read_db)
+                "/item/999999/model", {}, bare, bare)
             if status != 404:
                 _fail("item-model", "404 for an id the read model cannot name",
                       str(status))
@@ -2893,7 +2906,7 @@ def case_item_model(ctx):
                       text[:1200])
 
             status, content_type, body, headers = ctx.server.respond(
-                f"/item/{MODEL_ITEM}/model", {}, ctx.read_db, ctx.read_db)
+                f"/item/{MODEL_ITEM}/model", {}, bare, bare)
             if status != 200 or content_type != "image/webp":
                 _fail("item-model", "the cached model as image/webp",
                       f"{status} {content_type!r}")
