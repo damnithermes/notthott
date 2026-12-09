@@ -20,7 +20,7 @@ Rows: 32
 - `e4da0151985a` `rule` `AGENTS.md`: Douglas Falcon ('douglas-falcon') is the default main; get its slug from 'wow-sync/router/characters.json', never from recall.
 - `c07c7a886d78` `rule` `AGENTS.md`: Never merge houses 110/119/123 into his results; Normal and Hardcore are separate economies.
 - `9ef12811c5a6` `rule` `AGENTS.md`: Never call cached data live.
-- `3be4d0c52f9c` `rule` `AGENTS.md`: Never fill a gap from memory; report conflicts or "unresolved for Forever."
+- `b5d82ab98c4c` `rule` `AGENTS.md`: Never fill a gap from memory; report a source-specific miss or "unresolved for Forever."
 - `620d809ad13c` `rule` `AGENTS.md`: Inspiration rows are curated by hand and never removed: a design we took and did not name is a debt, not a compliment.
 - `c82b29e8becb` `rule` `AGENTS.md`: Check 'api_character_absence'; never substitute item sell prices for wallet gold.
 - `b4ef955deb37` `rule` `AGENTS.md`: - Never hand-edit 'recipes.db' or bypass a parser rejection; never print or paste Blizzard credentials.

@@ -41,10 +41,8 @@ professions, recipes, factions, overlays, enrichment.
   to the market engine (`~/wow-auction/`).
 
 ## Sources: order
-1. Blizzard Forever API
-2. Wowhead via Alexandria (data_env 16, wowhead-com)
-3. Saved Wowhead text / gBlaku Forever KB
-4. Dated local snapshot
-
-When sources disagree, report the conflict and leave the item
-"unresolved for Forever" rather than filling from memory.
+Follow the WoW source discovery and gap-verification procedure in the
+`notthott-capability-bindings` skill. The index is `docs/data.md`; field ownership
+is `docs/data-precedence.md`. Report source-specific absence separately from an
+unresolved Forever fact. Server-owned fields (drops, vendor stock and spawns)
+come from server data, not the client.
