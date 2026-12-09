@@ -534,14 +534,16 @@ jobs:
       # recorded debt, so the check starts honest rather than blind.
       - name: "Issues: every merge has a home, every touched issue a record"
         run: python3 testing/highway.py --lane issues-every-merge-has-a-home-every-touched-issue-a-record
-      # The canary lane (t_e4abd4b6): the pinned gate bytes — now including
-      # this workflow and the lane executors themselves — must match the
-      # root-owned manifest at /etc/notthott/trust-root.sha256. A gate-touching
-      # change is therefore red here until Ian hand-re-pins the manifest to
-      # the PR head (the bootstrap named in the PR body); after that re-pin
-      # and after merge, this lane is the tripwire that names any later drift.
-      - name: "Trust root: pinned gate bytes match the manifest"
-        run: python3 testing/highway.py --lane trust-root-pinned-gate-bytes-match-the-manifest
+      # The trust lane (t_e4abd4b6, redesigned 2026-12-09): pre-merge it names
+      # which pinned paths this PR changes and proves the mechanism itself. It
+      # deliberately does NOT compare digests against the manifest: a gate
+      # change is inside the PR's own diff, so that comparison was red by
+      # construction and stalled the lane until the owner re-pinned by hand.
+      # The authoritative comparison runs after the merge, in the root-owned
+      # gatekeeper (/usr/local/lib/notthott/trustgate.py), which re-pins only a
+      # merge that came through this gate and records the change in its audit.
+      - name: "Trust root: gate-byte delta (pre-merge, informational)"
+        run: python3 testing/highway.py --lane trust-root-gate-byte-delta
   # Static hygiene scan of a tree that has to run where it lands. Blocking:
   # AGENTS.md makes it a release requirement, and a gate that reports without
   # failing guards nothing (#1). The self-test plants one defect per check and

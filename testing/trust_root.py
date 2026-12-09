@@ -441,8 +441,11 @@ def build_parser() -> argparse.ArgumentParser:
                         help=f"manifest path (default: {DEFAULT_MANIFEST})")
     parser.add_argument("--root", default=str(ROOT), help="repository root")
     parser.add_argument("--repo", default=None, help="owner/name for the ruleset pin")
-    parser.add_argument("--write", action="store_true", help="(re)write the manifest")
+    parser.add_argument("--write", action="store_true",
+                        help="retired: the writer is the root gatekeeper")
     parser.add_argument("--check", action="store_true", help="compare and report drift")
+    parser.add_argument("--delta", action="store_true",
+                        help="pre-merge: name the pinned files this tree changes, exit 0")
     parser.add_argument("--json", action="store_true", help="machine-readable findings")
     parser.add_argument("--self-test", action="store_true", help="prove the canary can fail")
     parser.add_argument("--replay", help="replay a recorded tree against a recorded manifest")
@@ -468,11 +471,36 @@ def main(argv: list[str] | None = None) -> int:
     manifest_path = Path(args.manifest)
 
     if args.write:
-        build = build_manifest(root, repo)
-        write_manifest(manifest_path, build)
-        print(f"trust_root: pinned {len(build['files'])} file(s) and "
-              f"{'the ruleset' if build['ruleset'] else 'no ruleset'} "
-              f"to {manifest_path}")
+        print("trust_root: --write is retired. The manifest is written only by the "
+              "root gatekeeper after a merge that came through the gate:\n"
+              "    sudo /usr/local/lib/notthott/trustgate.py pin --reason '...'\n"
+              "Nothing in the repository is allowed to bless itself any more.",
+              file=sys.stderr)
+        return 2
+
+    if args.delta:
+        # Pre-merge this lane can only name what the PR changes: a pinned-file
+        # change is inside the PR's own diff, so comparing digests against the
+        # manifest here made every gate PR red by construction and stalled the
+        # lane until the owner re-pinned by hand. The comparison is authoritative
+        # after the merge, in the root gatekeeper.
+        if not manifest_path.is_file():
+            print(f"trust_root: no manifest at {manifest_path}; nothing to delta")
+            return 0
+        pinned = read_manifest(manifest_path).get("files") or {}
+        changed = []
+        for rel in PINNED:
+            path = root / rel
+            actual = digest(path) if path.is_file() else "absent"
+            if pinned.get(rel) not in (None, actual):
+                changed.append(rel)
+        if changed:
+            print(f"trust_root: delta — this tree changes {len(changed)} pinned "
+                  f"path(s): {', '.join(changed)}")
+            print("trust_root: the root gatekeeper re-pins after merge, if the merge "
+                  "came through the gate; no owner action is needed")
+        else:
+            print("trust_root: delta — no pinned path changes in this tree")
         return 0
 
     if not manifest_path.is_file():

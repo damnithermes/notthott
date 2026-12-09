@@ -76,6 +76,11 @@ VIEW_FIELDS = (
 PENDING = frozenset({
     "PENDING", "QUEUED", "IN_PROGRESS", "WAITING", "REQUESTED", "EXPECTED",
 })
+# The root-owned gatekeeper. Its presence is not optional: land refuses rather
+# than merge while it is missing, because an unguarded lane is the failure this
+# mechanism exists to end.
+TRUSTGATE = Path("/usr/local/lib/notthott/trustgate.py")
+
 DEFAULT_LOCK = Path(
     os.environ.get("LAND_LOCK")
     or Path.home() / ".cache" / "notthott-land.lock"
@@ -353,8 +358,28 @@ def holder_line(holder: str) -> str:
     return "another invocation"
 
 
+def trust_gate(root: Path) -> tuple[bool, str]:
+    """The precondition: the installed root gatekeeper must say the tree is served.
+
+    The gatekeeper is root-owned, so this check cannot be edited by the thing it
+    constrains. Its absence is a refusal, not a warning: a lane that lands while
+    the gate is uninstalled is the state this whole mechanism exists to end.
+    """
+    if not TRUSTGATE.is_file():
+        return False, (f"the root gatekeeper is not installed at {TRUSTGATE}; "
+                       f"landing refuses rather than run unguarded")
+    try:
+        proc = subprocess.run([sys.executable, str(TRUSTGATE), "verify",
+                               "--repo-dir", str(root)],
+                              capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, f"the root gatekeeper could not run ({exc})"
+    detail = (proc.stdout + proc.stderr).strip().splitlines()
+    return proc.returncode == 0, (detail[0] if detail else f"rc={proc.returncode}")
+
+
 def tick(root: Path, opts: Options, lane: Lane, api=None, gh=None, git=None,
-         merge=merge_pr.merge) -> int:
+         merge=merge_pr.merge, gate=trust_gate) -> int:
     """One pass over the queue, oldest first, holding the lane for all of it."""
     api = api or Api(root)
     gh = gh or merge_pr.Gh(root)
@@ -364,6 +389,10 @@ def tick(root: Path, opts: Options, lane: Lane, api=None, gh=None, git=None,
         lane.say(f"lock held by {holder_line(holder)}; nothing to do this tick")
         return 0
     try:
+        runnable, why = gate(root)
+        if not runnable:
+            lane.say(f"trust gate refused: {why}")
+            return 1
         try:
             pulls = api.open_pulls()
         except merge_pr.GhError as exc:
@@ -524,7 +553,7 @@ def self_test() -> int:
             )
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 code = tick(Path("."), options, Lane(), api=api,
-                            merge=merger)
+                            merge=merger, gate=lambda root: (True, "self-test: gate open"))
         return code, out.getvalue(), err.getvalue(), api, merger
 
     def expect(name: str, condition: bool, detail: str = "") -> None:
