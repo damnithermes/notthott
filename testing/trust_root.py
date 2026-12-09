@@ -68,6 +68,8 @@ PINNED = (
                             # lane that can weaken its own filter is a lane
                             # nobody is actually constraining
     "testing/trust_root.py",
+    "testing/trustprobes.py",   # the instrument that probes the trust root is
+                                # inside the thing it measures
     "testing/repin_trust_root.py",
     # The CI executors added 2026-12-08 (t_e4abd4b6): a lane runner that can be
     # edited by the PR it judges is part of the trust root, not outside it.
