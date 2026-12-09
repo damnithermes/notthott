@@ -1,26 +1,26 @@
 {
- "_note": "The loop's healthy baseline, written by hand from a real run, never dumped from the watchdog's own output. Source: the hourly tick's run document on this host. A receipt that departs from these numbers by more than the watchdog's HEALTH_FACTOR is suspicious, not good. The canary block records the branch each canary line must be classified as; an observed state other than `present` means that branch moved and the canary needs re-baselining, not a looser threshold.",
+ "_note": "The loop's healthy baseline, written by hand from a real run, never dumped from the watchdog's own output. Source: an hourly tick's receipt on this host (run 8afb1dbb7be925c7, 2026-12-09T04:30:05Z), twelve minutes after PR #315 landed. Re-armed from the 63-probe baseline after the W50 corpus intake (#284) added I01-I09: the nine new rows moved refused 58 -> 66 and searched 1 -> 2 with answered unchanged at 4, which is the corpus growing, not the door getting better. A receipt that departs from these numbers by more than the watchdog's HEALTH_FACTOR is suspicious, not good. The canary block records the branch each canary line must be classified as; an observed state other than `present` means that branch moved and the canary needs re-baselining, not a looser threshold.",
  "schema": "loop-baseline/1",
- "captured_at": "2026-12-05T22:33:52+00:00",
- "source": "~/.hermes/cron/output/torture/last.json (run_id a2b94f9a49e25ad3)",
+ "captured_at": "2026-12-09T04:30:05+00:00",
+ "source": "~/.hermes/cron/output/torture/receipt-20261209T042958Z.json (run_id 8afb1dbb7be925c7)",
  "base": "http://10.0.1.104:8080",
  "corpus": "testing/fixtures/question-corpus/questions.json",
- "corpus_sha256": "76177e514d509e961b4d53dee85bd0e4512c2ad2ec869d85b57ff155a45de269",
- "probes_expected": 63,
- "probes_attempted": 63,
+ "corpus_sha256": "d6446c0f7e8583f0b887402fd745ca7d374750e88de731cc63c82d38a08fe126",
+ "probes_expected": 72,
+ "probes_attempted": 72,
  "outcomes": {
-  "refused": 58,
+  "refused": 66,
   "answered": 4,
-  "searched": 1
+  "searched": 2
  },
- "pass_rate": 0.063,
+ "pass_rate": 0.056,
  "canaries": [
   {
    "id": "canary-slot-missing",
    "question": "what next",
    "expected_defect": "ask:leveling#slot-missing:level",
    "observed_defect": "ask:leveling#slot-missing:level",
-   "observed_at": "2026-12-05T22:58:57+00:00",
+   "observed_at": "2026-12-09T04:30:05+00:00",
    "observed_state": "present"
   },
   {
@@ -28,7 +28,7 @@
    "question": "zzqx canary 0000",
    "expected_defect": "ask:multi#ambiguous",
    "observed_defect": "ask:multi#ambiguous",
-   "observed_at": "2026-12-05T22:58:57+00:00",
+   "observed_at": "2026-12-09T04:30:05+00:00",
    "observed_state": "present"
   }
  ]
