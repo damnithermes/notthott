@@ -202,6 +202,35 @@ A directory with neither a CSV nor a usable cache is a named refusal
 (`client_table_unavailable`, exit 3), not "the client has no row for this item" —
 and never a page that prints the path it looked in.
 
+### The index of every table
+
+`wow-sync/router/scripts/client_table_index.py` without `--lookup` walks `forge
+gamedata list` and writes
+`wow-sync/databases/polestar/data/sources/client-tables/index.json` (schema
+`notthott-client-table-index/1`): every table with its fileDataID, its columns
+and its row count, plus the forge build and the WoWDBDefs commit that produced
+the reading. That file is tracked, and `testing/coverage_gate.py` checks the
+committed index. Check before saying a field is missing from the client:
+`--lookup <table.column>` names the table and column that carries it, or proves
+neither does.
+
+Coverage at build `1.60.1.71139`: 1,160 of 1,161 tables. The failure is
+`ExteriorComponentGroup` — a zero-record table whose WoWDBDefs definition stores
+two fields where the file has three, a definition bug rather than absent data.
+
+**Currency.** `forge gamedata check --wow wow-client --defs <defs>` compared 71
+maps and 22,055 files against the CDN index and found two undownloaded files
+(`Test Dungeon` 857697, `Manor Mistmantle` 7937200); every other file matched.
+So the local reading tracks the CDN for DB2 data.
+
+**Hotfixes are not readable on this host.** The client copy carries no
+`Cache/ADB/<locale>/DBCache.bin`, and `forge gamedata hotfix` refuses with "no
+client folder whose .flavor.info names wowf" while `gamedata list` opens that
+same folder. Until a client session writes that cache (or it is copied from the
+install), a hotfix override cannot be told apart from a table row, and the index
+carries no hotfix column — treat hotfix state as unknown, never as "no
+overrides".
+
 `testing/site_gates.py`'s `client-block` case asserts the agreement: it builds
 the cache from the committed fixture export, deletes the CSVs, renders the item
 page, and requires the same client section the export produced, with the reader's
