@@ -10,9 +10,14 @@ nothing it reads changed.
 Used three ways:
   python3 testing/highway.py --full      the merge gate: all lanes, one verdict
   python3 testing/highway.py --fast      the edit loop: slow lanes named out
-  python3 testing/highway.py --lane ID   one lane (what each CI step calls)
+  python3 testing/highway.py --lane ID   one lane (the pre-grouped CI shape)
   python3 testing/highway.py --self-test the executor, planted defects
   python3 testing/highway.py --prove     self-test + cache proof + coverage
+
+`--json` prints the run as one JSON document; `--receipt PATH` writes the same
+document to PATH on every exit path, which is how CI's grouped step hands the
+run's lane set to testing/gates_parity.py instead of naming lanes in the
+workflow.
 
 Exit: 0 pass, 1 fail (fail closed), 2 usage.
 """
@@ -30,6 +35,10 @@ import gates
 CACHE_DIR = os.path.join(os.path.expanduser("~"), ".cache", "notthott-highway")
 RUN_TIMEOUT = 900
 ENV_PIN = "notthott-highway/2"
+# Parallelism is capped at the core count as well as the measured 8: 8 workers
+# ran the 57-lane set in ~95 s on the 16-thread runner, and a smaller host
+# should queue lanes rather than oversubscribe them.
+WORKERS = max(1, min(8, os.cpu_count() or 8))
 # Config a lane reads that its command does not name: the cache key must move
 # when it does, or the toll replays a verdict against a rule that changed.
 EXTRA_INPUTS = {
@@ -121,7 +130,7 @@ def verdict(results, lanes):
     return not failures, failures
 
 
-def run_set(lanes, timeout=RUN_TIMEOUT, workers=8):
+def run_set(lanes, timeout=RUN_TIMEOUT, workers=WORKERS):
     lanes = sorted(lanes, key=lambda l: l["id"])
     with ThreadPoolExecutor(max_workers=min(workers, len(lanes) or 1)) as pool:
         return list(pool.map(lambda l: run_lane(l, timeout), lanes))
@@ -158,12 +167,22 @@ def cmd_full(args):
         excluded = []
     results = run_set(lanes)
     ok = _print(results, lanes, "fast" if args.fast else "full", excluded)
+    doc = {"header": {"source": "testing/gates.py", "build": ENV_PIN,
+                      "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                      "content_checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
+           "mode": "fast" if args.fast else "full",
+           "lanes": results, "verdict": "green" if ok else "red"}
     if args.json:
-        print(json.dumps({"header": {"source": "testing/gates.py", "build": ENV_PIN,
-                                     "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                                     "content_checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
-                         "mode": "fast" if args.fast else "full",
-                         "lanes": results, "verdict": "green" if ok else "red"}, indent=1))
+        print(json.dumps(doc, indent=1))
+    if args.receipt:
+        # The receipt is written on the red path too: a grouped CI step that
+        # dies still hands its lane tails to whoever reads the log.
+        try:
+            with open(args.receipt, "w") as fh:
+                json.dump(doc, fh, indent=1)
+        except OSError as exc:
+            print(f"RECEIPT: cannot write {args.receipt}: {exc}")
+            return 1
     return 0 if ok else 1
 
 
@@ -306,6 +325,8 @@ def main(argv=None):
     g.add_argument("--self-test", action="store_true")
     g.add_argument("--prove", action="store_true")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--receipt", metavar="PATH",
+                   help="write the run's JSON document to PATH (written on the red path too)")
     args = p.parse_args(argv)
     if args.self_test:
         return cmd_self_test(args)

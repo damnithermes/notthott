@@ -1,9 +1,11 @@
 """The one registry: every gate the CI pipeline runs, frozen at 48a59ca.
 
-Generated from the pipeline steps, not hand-edited. A new gate is a new step in
-ci.yml and a new lane here; testing/gates_parity.py refuses the merge if the two
-drift. The run text is the original command, unchanged; the highway only decides
-when it runs and what the verdict is.
+Generated from the pipeline steps, not hand-edited. A new gate is a new lane
+here; the pipeline runs the whole registry as one parallel highway step, and
+testing/gates_parity.py refuses the merge if the registry, the frozen
+pre-refactor fixture, or the run's own receipt drift. The run text is the
+original command, unchanged; the highway only decides when it runs and what the
+verdict is.
 """
 import os
 
