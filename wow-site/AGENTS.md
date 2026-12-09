@@ -1,9 +1,9 @@
 # wow-chat — module contract
 
 The Notthott proof of concept: a searchable World of Warcraft: Forever database with a
-chat skin planned on top, and no model anywhere in the loop. Phases 0-2 ship
-the read model, the search page and the item page. Chat is phase 3 and is not
-in this module yet.
+chat skin on top, and no model anywhere in the loop. Phases 0-3 ship the read
+model, the search page, the item page and chat; phase 4 is the realm fan-out and
+phase 5 is hosting. `lab/chat/DESIGN.md` is the design.
 
 ## What this module owns
 
@@ -13,15 +13,21 @@ in this module yet.
 - `view.py` — `(schema_id, document)` → blocks. An unmapped schema id raises.
 - `render/html.py` — blocks → HTML. An unmapped block kind raises.
 - `server.py` — the only file that knows a URL. Stdlib `http.server`.
+- `ask.py` — free text → one intent from a closed list, then the route that
+  answers it. No model, no generation; an unmatched question is the menu.
+- `slots.py` — the slot vocabulary and the readers that fill it.
+  `vocabulary_problems` refuses a reader that fills a slot no route declares.
+- `leveling.py` — `/plan/*` (leveling, turn-ins, the guide), dispatching to
+  `wow-leveling/router/scripts/` and refusing by name when a pack is missing.
 - `lua.py` — the bounded Lua table-literal reader behind `/upload`: no `eval`,
   no interpreter, every cap enforced while reading.
 - `dump.py` — a visitor's dump read as data: body cap, form part, character
   plan. It writes nothing and keeps nothing.
 - `static/` — CSS and the hover tooltip.
+- This list is the load-bearing subset; `ls wow-site/*.py` is the full set.
 - `../vendor/` — third-party copies, importable only when `vendor/MANIFEST.json`
   names them. No install step exists; adding a package is a manifest entry and a
   copied file, and `testing/vendor_gate.py` is why the bytes stay honest.
-- `lab/chat/DESIGN.md` (repository root) is the design.
 
 ## What it may write
 
@@ -35,9 +41,9 @@ file at request time.
 - **Stdlib only.** No third-party imports anywhere in this directory; the
   `imports` gate parses every file and fails on anything outside the standard
   library and this module.
-- **No model in the loop.** An unmatched question is a menu, never a guess.
-  Phases 0-2 have no free-text answering at all; the search box is the whole
-  interaction.
+- **No model in the loop.** Free text is mapped to a closed intent list by
+  `ask.py` and its slots are read by `slots.py`; an unmatched question is the
+  menu, never a guess. A slot no route declares is refused rather than filled.
 - **Presentation is renderer-neutral.** Search and jobs return documents; the
   view layer maps a schema id to blocks; a renderer draws blocks. No query
   learns what a page looks like.
@@ -55,9 +61,11 @@ file at request time.
 
 ```bash
 cd /home/ian/notthott
-python3 wow-chat/server.py --port 8765
+python3 wow-site/server.py --port 8765
 # http://127.0.0.1:8765/search?q=thunderfury
 # http://127.0.0.1:8765/item/19019
+# http://127.0.0.1:8765/ask?q=where+do+i+turn+in+5538
+# http://127.0.0.1:8765/plan/leveling?level=55
 ```
 
 No install step, no build system, no dependency file.
