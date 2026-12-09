@@ -98,7 +98,16 @@ JOB_SPECS = (
     # fallback the module already uses for a re-created job.
     {"key": "land", "name": "notthott land",
      "script": "testing/land.py", "cadence_s": 900},
+    # The loop producer (torture tick). Its enabled flag decides whether a
+    # stale receipt is job-silent (enabled=false) or dead-worker (enabled=true).
+    {"key": "torture-tick", "name": "notthott torture tick",
+     "job_id": "8eb71b4fee13", "script": "notthott-torture-tick.sh", "cadence_s": 3600},
 )
+
+# The job that writes the receipts this file judges. Its `enabled` flag is what
+# separates the worker's silence from a deliberate pause, so the spec names it
+# once instead of the id being copied into the decision.
+LOOP_PRODUCER = next(spec for spec in JOB_SPECS if spec["key"] == "torture-tick")
 
 
 # Two lines the door cannot answer as questions, one per classifier branch that
@@ -776,11 +785,13 @@ def job_findings(jobs_state: dict, grace_s: int) -> list[dict]:
         limit = stale_after(cadence, 0.0, grace_s) if cadence else None
         if not job.get("present"):
             found.append({"name": "job-silent",
+                          "key": f"job-silent|{job_id}",
                           "detail": f"{name} is not in the scheduler's job list"})
             continue
         last = job.get("last_run_at") or "never"
         if job.get("enabled") is False:
             found.append({"name": "job-silent",
+                          "key": f"job-silent|{job_id}",
                           "detail": f"{name} ({job_id}) is disabled "
                                     f"(enabled=false), last run {last}"})
             continue
@@ -789,17 +800,20 @@ def job_findings(jobs_state: dict, grace_s: int) -> list[dict]:
             age = job.get("last_run_age")
             when = "age unknown" if age is None else f"{age / 60:.0f} min ago"
             found.append({"name": "job-failed",
+                          "key": f"job-failed|{job_id}",
                           "detail": f"{name} ({job_id}) ended {status!r}, "
                                     f"last run {when} "
                                     f"(cadence {cadence // 60} min)"})
         age = job.get("last_run_age")
         if age is None:
             found.append({"name": "job-silent",
+                          "key": f"job-silent|{job_id}",
                           "detail": f"{name} ({job_id}) has no readable "
                                     f"last-run stamp ({last!r})"})
             continue
         if limit is not None and age > limit:
             found.append({"name": "job-silent",
+                          "key": f"job-silent|{job_id}",
                           "detail": f"{name} ({job_id}) last ran "
                                     f"{age / 60:.0f} min ago, status "
                                     f"{job.get('last_status') or 'unknown'} "
@@ -808,6 +822,7 @@ def job_findings(jobs_state: dict, grace_s: int) -> list[dict]:
     problems = jobs_state.get("problems") or []
     if problems and not jobs_state.get("jobs"):
         found.append({"name": "job-silent",
+                      "key": "job-silent|no-jobs",
                       "detail": "the scheduler's job state could not be read: "
                                 + "; ".join(str(item) for item in problems)})
     return found
@@ -832,23 +847,33 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
     A finding killed by a planted scenario in `--self-test` is the proof that it
     fires on a field, not prose.
     """
-    found: dict[str, str] = {}
+    # Use a list of findings with keys for clock-free de-duplication
+    found_list: list[dict] = []
 
     # 1. the scheduler
     if not scheduler:
-        found["dead-scheduler"] = "no scheduler evidence could be read"
+        found_list.append({"name": "dead-scheduler",
+                          "key": "dead-scheduler",
+                          "detail": "no scheduler evidence could be read"})
     else:
         age = scheduler.get("heartbeat_age")
         pid = scheduler.get("pid")
         if pid is None:
-            found["dead-scheduler"] = "scheduler state names no gateway PID"
+            found_list.append({"name": "dead-scheduler",
+                              "key": "dead-scheduler",
+                              "detail": "scheduler state names no gateway PID"})
         elif scheduler.get("pid_alive") is False:
-            found["dead-scheduler"] = f"gateway PID {pid} is not running"
+            found_list.append({"name": "dead-scheduler",
+                              "key": "dead-scheduler",
+                              "detail": f"gateway PID {pid} is not running"})
         elif age is None:
-            found["dead-scheduler"] = "scheduler heartbeat age is unreadable"
+            found_list.append({"name": "dead-scheduler",
+                              "key": "dead-scheduler",
+                              "detail": "scheduler heartbeat age is unreadable"})
         elif age > ticker_max_s:
-            found["dead-scheduler"] = (f"ticker heartbeat {age:.0f}s old "
-                                       f"(limit {ticker_max_s}s)")
+            found_list.append({"name": "dead-scheduler",
+                              "key": "dead-scheduler",
+                              "detail": f"ticker heartbeat {age:.0f}s old (limit {ticker_max_s}s)"})
 
     attempted = int((receipt or {}).get("probes_attempted") or 0)
     expected_n = int((receipt or {}).get("probes_expected") or 0)
@@ -859,24 +884,39 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
     # 2. the worker / the loop's own silence. Nothing here fires while a dead
     # scheduler already names the cause: one cause gets one name.
     if receipt is None:
-        if "dead-scheduler" not in found:
-            found["dead-worker"] = "no receipt has ever been written"
+        if not any(f["name"] == "dead-scheduler" for f in found_list):
+            found_list.append({"name": "dead-worker",
+                              "key": "dead-worker|no-receipt",
+                              "detail": "no receipt has ever been written"})
     elif not complete:
-        found["dead-worker"] = (f"receipt for run {receipt.get('run_at')} "
-                                "never finished")
+        found_list.append({"name": "dead-worker",
+                          "key": "dead-worker|unfinished",
+                          "detail": f"receipt for run {receipt.get('run_at')} never finished"})
     else:
         began = epoch_of(receipt["run_at"])
         assert began is not None, "receipt_is_complete() parsed run_at"
         duration = max(0.0, (epoch_of(receipt["finished_at"]) or 0.0) - began)
         limit = stale_after(cadence_s, duration, grace_s)
+        # Check if the loop producer is disabled - if so, don't emit dead-worker for stale receipt
+        loop_producer_disabled = False
+        if jobs_state:
+            for job in jobs_state.get("jobs", []):
+                if job.get("job_id") == LOOP_PRODUCER["job_id"] and job.get("enabled") is False:
+                    loop_producer_disabled = True
+                    break
         if now - began > limit:
             # A stale receipt is the worker's fault only when the scheduler is
             # alive to have fired it.
-            if "dead-scheduler" not in found:
-                found["dead-worker"] = (
-                    f"last receipt started {(now - began) / 60:.0f} min ago "
-                    f"(cadence {cadence_s // 60} min, "
-                    f"limit {limit / 60:.0f} min)")
+            if not any(f["name"] == "dead-scheduler" for f in found_list):
+                if loop_producer_disabled:
+                    # job_findings will emit job-silent for the disabled loop producer
+                    pass
+                else:
+                    found_list.append({"name": "dead-worker",
+                                      "key": "dead-worker|stale-receipt",
+                                      "detail": f"last receipt started {(now - began) / 60:.0f} min ago "
+                                      f"(cadence {cadence_s // 60} min, "
+                                      f"limit {limit / 60:.0f} min)"})
         elif declined:
             # A tick the ledger's own cadence declined: the probe read next_due,
             # wrote nothing and exited 0. There is no measurement here, only a
@@ -886,71 +926,85 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
             # receipt picked the run up and the worker is the one at fault.
             due = epoch_of(receipt.get("next_due") or "")
             if due is None:
-                found["dead-worker"] = ("the receipt says the tick declined "
-                                        "but names no next_due")
+                found_list.append({"name": "dead-worker",
+                                  "key": "dead-worker|declined-no-next-due",
+                                  "detail": "the receipt says the tick declined but names no next_due"})
             elif due + grace_s <= now:
-                found["dead-worker"] = (
-                    "the tick declined a run that was due "
-                    f"({receipt.get('next_due')}) and no later receipt took it")
+                found_list.append({"name": "dead-worker",
+                                  "key": "dead-worker|declined-past-due",
+                                  "detail": f"the tick declined a run that was due ({receipt.get('next_due')}) and no later receipt took it"})
         elif expected_n == 0:
             # A detector with no probes has nothing to see with. This is the
             # missing-corpus case, and it must never read as a quiet run.
-            found["blind-detector"] = ("the corpus holds 0 probes "
-                                       f"({receipt.get('corpus_sha256') or 'no hash'})")
+            found_list.append({"name": "blind-detector",
+                              "key": "blind-detector",
+                              "detail": f"the corpus holds 0 probes ({receipt.get('corpus_sha256') or 'no hash'})"})
         elif attempted == 0:
             # The job fired, wrote its receipt, and read nothing. That is the
             # loop's silence, not the detector's blindness: there was nothing to
             # classify.
-            found["dead-worker"] = (f"the run attempted 0 of {expected_n} probes "
-                                    f"(exit {receipt.get('exit_code')})")
+            found_list.append({"name": "dead-worker",
+                              "key": "dead-worker|zero-probes",
+                              "detail": f"the run attempted 0 of {expected_n} probes (exit {receipt.get('exit_code')})"})
         elif attempted < expected_n:
             # Fewer probes than the corpus holds means the run was cut short —
             # a mid-run outage, a killed process, a broken loop. That is the
             # worker, not the detector; a deliberate `--limit` is not a scheduled
             # run and the tick never passes one.
-            found["dead-worker"] = (f"the run attempted {attempted} of "
-                                    f"{expected_n} probes and stopped")
+            found_list.append({"name": "dead-worker",
+                              "key": "dead-worker|cut-short",
+                              "detail": f"the run attempted {attempted} of {expected_n} probes and stopped"})
 
     # 3. the detector, read off the canary. Only a finished, fully-attempted run
     # with nothing bigger already named can say what the detector saw: a receipt
     # without `finished_at` is evidence that a run started and nothing more, and
     # a run that read nothing has no responses to judge a canary against.
     if (complete and receipt is not None and attempted == expected_n
-            and "dead-worker" not in found and "dead-scheduler" not in found):
+            and not any(f["name"] in ("dead-worker", "dead-scheduler") for f in found_list)):
         state = canary.get("state")
         if state == "unreachable":
-            found.setdefault(
-                "dead-worker",
-                f"the canaries did not reach {receipt.get('base')}")
+            # Only add if no dead-worker already (dead-worker|stale-receipt, etc.)
+            if not any(f["name"] == "dead-worker" for f in found_list):
+                found_list.append({"name": "dead-worker",
+                                  "key": "dead-worker|canary-unreachable",
+                                  "detail": f"the canaries did not reach {receipt.get('base')}"})
         elif state == "partial":
-            found.setdefault(
-                "dead-worker",
-                "some canaries did not reach "
-                f"{receipt.get('base')}: "
-                + ", ".join(canary.get("unreachable") or []))
+            # Only add if no dead-worker already
+            if not any(f["name"] == "dead-worker" for f in found_list):
+                found_list.append({"name": "dead-worker",
+                                  "key": "dead-worker|canary-partial",
+                                  "detail": f"some canaries did not reach {receipt.get('base')}: " + ", ".join(canary.get("unreachable") or [])})
         elif state == "missing":
             absent = ", ".join(canary.get("missing") or []) or "unknown canary"
-            found["blind-detector"] = (
-                f"a canary response arrived without its expected defect: {absent}")
+            found_list.append({"name": "blind-detector",
+                              "key": "blind-detector",
+                              "detail": f"a canary response arrived without its expected defect: {absent}"})
         elif state == "retired":
-            found["canary-retired"] = (
-                "the door answered the canary line(s); re-baseline the canary")
+            found_list.append({"name": "canary-retired",
+                              "key": "canary-retired",
+                              "detail": "the door answered the canary line(s); re-baseline the canary"})
 
     # 4. the channel
     if not channel_tests:
-        found["dead-alert-channel"] = "no channel test has ever been recorded"
+        found_list.append({"name": "dead-alert-channel",
+                          "key": "dead-alert-channel",
+                          "detail": "no channel test has ever been recorded"})
     else:
         latest = max(channel_tests, key=lambda r: epoch_of(r.get("at") or "") or 0)
         at = epoch_of(latest.get("at") or "")
         if latest.get("delivered") is False:
-            found["dead-alert-channel"] = (
-                f"the last channel test could not be delivered: "
-                f"{str(latest.get('detail') or '')[:80]}")
+            found_list.append({"name": "dead-alert-channel",
+                              "key": "dead-alert-channel",
+                              "detail": f"the last channel test could not be delivered: "
+                              f"{str(latest.get('detail') or '')[:80]}"})
         elif at is None:
-            found["dead-alert-channel"] = "channel test record has no usable time"
+            found_list.append({"name": "dead-alert-channel",
+                              "key": "dead-alert-channel",
+                              "detail": "channel test record has no usable time"})
         elif now - at > channel_max_s:
-            found["dead-alert-channel"] = (
-                f"last channel test {int((now - at) / 86400)} days ago")
+            found_list.append({"name": "dead-alert-channel",
+                              "key": "dead-alert-channel",
+                              "detail": f"last channel test {int((now - at) / 86400)} days ago"})
 
     # 5. suspiciously good health. Only a complete, fully-attempted run whose
     # canary is sighted can be compared to a full-corpus baseline: a partial
@@ -961,52 +1015,60 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
         if (complete and receipt is not None and expected_n
                 and attempted == expected_n
                 and canary.get("state") == "present"):
-            found.update(suspicious_health(receipt, baseline))
-    elif "dead-worker" not in found and "dead-scheduler" not in found:
+            found_list.extend(suspicious_health(receipt, baseline))
+    elif not any(f["name"] in ("dead-worker", "dead-scheduler") for f in found_list):
         # A health check with no baseline is a check that cannot run, and a
         # check that cannot run is blind. Name it instead of passing quietly —
         # but only when nothing bigger is already wrong.
-        found.setdefault("blind-detector",
-                         "no readable baseline at "
-                         f"{baseline.get('_path') or 'the baseline path'}")
+        found_list.append({"name": "blind-detector",
+                          "key": "blind-detector",
+                          "detail": f"no readable baseline at {baseline.get('_path') or 'the baseline path'}"})
 
-    result = [{"name": name, "detail": found[name]}
-              for name in FINDING_ORDER if name in found]
     # 6. the jobs that are not the torture tick. One cause, one name: a dead
     # scheduler has already explained every stale job stamp, so this stays quiet
     # while `dead-scheduler` is named.
-    if jobs_state is not None and "dead-scheduler" not in found:
-        result += job_findings(jobs_state, grace_s)
+    # JOB_SPECS includes torture-tick (8eb71b4fee13), so job_findings will handle it.
+    # Add findings from job_findings if scheduler is healthy
+    if jobs_state is not None and not any(f["name"] == "dead-scheduler" for f in found_list):
+        found_list.extend(job_findings(jobs_state, grace_s))
+    # Return findings in FINDING_ORDER, preserving order for multiple instances.
+    # Several findings can share a name (two jobs silent, two jobs failed); they
+    # are all reported, and a stable sort keeps their discovery order inside a name.
+    order = {name: index for index, name in enumerate(FINDING_ORDER)}
+    result = sorted(found_list, key=lambda f: order.get(f["name"], len(FINDING_ORDER)))
     return result
 
 
-def suspicious_health(receipt: dict, baseline: dict) -> dict[str, str]:
+def suspicious_health(receipt: dict, baseline: dict) -> list[dict]:
     """A run that departs sharply from the baseline, in either direction.
 
     The baseline is a committed receipt (`receipts/watchdog/baseline.json`), not
     a number in this file: the shape of the corpus is data, and data moves.
+    Returns a list of findings with keys for clock-free de-duplication.
     """
-    out: dict[str, str] = {}
+    result: list[dict] = []
     expected_n = int(receipt.get("probes_expected") or 0)
     base_n = int(baseline.get("probes_expected") or 0)
     if base_n and expected_n and expected_n != base_n:
-        out["suspicious-health"] = (
-            f"the corpus changed size {base_n} -> {expected_n} probes")
-        return out
+        result.append({"name": "suspicious-health",
+                       "key": "suspicious-health|corpus-size",
+                       "detail": f"the corpus changed size {base_n} -> {expected_n} probes"})
+        return result
     outcomes = receipt.get("outcomes") or {}
     base_outcomes = baseline.get("outcomes") or {}
     probes = int(receipt.get("probes_attempted") or 0)
     if probes == 0:
-        return out
+        return result
     answered = outcomes.get("answered", 0)
     base_answered = base_outcomes.get("answered", 0)
     rate = answered / probes
     base_rate = base_answered / base_n if base_n else 0.0
     if rate > base_rate * HEALTH_FACTOR + HEALTH_FLOOR:
-        out["suspicious-health"] = (
-            f"answered rate {rate:.0%} against a {base_rate:.0%} baseline "
-            f"({answered}/{probes} vs {base_answered}/{base_n})")
-        return out
+        result.append({"name": "suspicious-health",
+                       "key": "suspicious-health|rate",
+                       "detail": f"answered rate {rate:.0%} against a {base_rate:.0%} baseline "
+                       f"({answered}/{probes} vs {base_answered}/{base_n})"})
+        return result
     for name, count in outcomes.items():
         if name == "answered":
             # Covered by the rate rule above, with its own threshold. Counting
@@ -1015,15 +1077,17 @@ def suspicious_health(receipt: dict, baseline: dict) -> dict[str, str]:
             continue
         floor = base_outcomes.get(name, 0)
         if count > max(floor * HEALTH_FACTOR, floor + 5):
-            out["suspicious-health"] = (
-                f"outcome {name!r} moved {floor} -> {count} on "
-                f"{probes} probes, against a {base_n}-probe baseline")
+            result.append({"name": "suspicious-health",
+                           "key": "suspicious-health|outcome",
+                           "detail": f"outcome {name!r} moved {floor} -> {count} on "
+                           f"{probes} probes, against a {base_n}-probe baseline"})
             break
     if receipt.get("corpus_sha256") and baseline.get("corpus_sha256") \
             and receipt["corpus_sha256"] != baseline["corpus_sha256"]:
-        out.setdefault("suspicious-health",
-                       "the corpus bytes differ from the baseline")
-    return out
+        result.append({"name": "suspicious-health",
+                       "key": "suspicious-health|corpus-bytes",
+                       "detail": "the corpus bytes differ from the baseline"})
+    return result
 
 
 # --- delivery ---------------------------------------------------------------
@@ -1109,13 +1173,24 @@ def _undelivered(state_dir: Path, message: str, code: int, detail: str,
         handle.write(json.dumps(row, sort_keys=True) + "\n")
 
 
+def alert_key(item: dict) -> str:
+    """The de-dupe identity of a finding, independent of the message prose.
+
+    The detail carries live numbers (elapsed minutes, days since a channel test),
+    so keying on it would make every tick a fresh signature and the cooldown
+    would never match. Findings carry a stable `key` where they are created; the
+    name|detail signature is the fallback for a finding that arrives without one.
+    """
+    return str(item.get("key") or f"{item['name']}|{item['detail']}")
+
+
 def filter_fresh(state_dir: Path, findings: list[dict], now: float) -> list[dict]:
     """The findings not already delivered inside the cooldown."""
     state = read_json(Path(state_dir) / "state.json") or {}
     sent = state.get("sent") or {}
     fresh = []
     for item in findings:
-        signature = f"{item['name']}|{item['detail']}"
+        signature = alert_key(item)
         when = epoch_of(str(sent.get(signature) or ""))
         if when is not None and now - when < ALERT_COOLDOWN_SECONDS:
             continue
@@ -1134,7 +1209,7 @@ def mark_sent(state_dir: Path, findings: list[dict], now: float) -> None:
     sent = state.get("sent") or {}
     stamp = iso(datetime.fromtimestamp(now, timezone.utc))
     for item in findings:
-        sent[f"{item['name']}|{item['detail']}"] = stamp
+        sent[alert_key(item)] = stamp
     state["sent"] = dict(sorted(sent.items())[-200:])
     state["last_assess_at"] = stamp
     write_json(path, state)
@@ -1260,7 +1335,7 @@ def _jobs(*, ages: dict | None = None, absent=(), disabled=(),
           statuses: dict | None = None, problems=None) -> dict:
     """The `jobs.json` reduction with every job fresh and ok unless planted."""
     ages = {"ah-snapshot": 300.0, "deploy": 120.0, "census": 300.0,
-            "land": 300.0} | (ages or {})
+            "land": 300.0, "torture-tick": 300.0} | (ages or {})
     statuses = dict(statuses or {})
     records = []
     for spec in JOB_SPECS:
@@ -1419,6 +1494,47 @@ def self_test(quiet: bool = False) -> int:
             jobs_state=_jobs(ages={"ah-snapshot": 7200.0,
                                    "deploy": 3600.0, "census": 7200.0})),
          ["dead-scheduler"]),
+        # A stale receipt with the producer enabled names the worker, not the job.
+        ("stale receipt with enabled producer names dead-worker", dict(
+            receipt=_receipt(run_at="2026-12-05T20:00:00+00:00",
+                             finished_at="2026-12-05T20:00:20+00:00"),
+            scheduler=_scheduler(), channel_tests=_channel(),
+            jobs_state=_jobs()),
+         ["dead-worker"]),
+        # (b) A producer with enabled:false yields no dead-worker (job-silent instead)
+        ("disabled producer yields job-silent, not dead-worker", dict(
+            receipt=_receipt(run_at="2026-12-05T20:00:00+00:00",
+                             finished_at="2026-12-05T20:00:20+00:00"),
+            scheduler=_scheduler(), channel_tests=_channel(),
+            # Include the torture tick with enabled=false so dead-worker is suppressed
+            jobs_state={"source": str(JOBS_FILE), "jobs": [
+                {"key": "torture-tick", "name": "notthott torture tick",
+                 "job_id": "8eb71b4fee13", "cadence_s": 3600, "present": True,
+                 "matched_by": "id", "enabled": False,
+                 "last_run_at": "2026-12-05T20:00:00+00:00",
+                 "last_run_age": 7200.0, "last_status": "ok"},
+                {"key": "ah-snapshot", "name": "AH snapshot sync",
+                 "job_id": "36842666d39d", "cadence_s": 3600, "present": True,
+                 "matched_by": "id", "enabled": True,
+                 "last_run_at": "2026-12-05T22:00:00+00:00",
+                 "last_run_age": 300.0, "last_status": "ok"},
+                {"key": "deploy", "name": "notthott deploy",
+                 "job_id": "d0dc1935c1c3", "cadence_s": 900, "present": True,
+                 "matched_by": "id", "enabled": True,
+                 "last_run_at": "2026-12-05T22:00:00+00:00",
+                 "last_run_age": 300.0, "last_status": "ok"},
+                {"key": "census", "name": "notthott census",
+                 "job_id": "765a64c8705c", "cadence_s": 3600, "present": True,
+                 "matched_by": "id", "enabled": True,
+                 "last_run_at": "2026-12-05T22:00:00+00:00",
+                 "last_run_age": 300.0, "last_status": "ok"},
+                {"key": "land", "name": "notthott land",
+                 "script": "testing/land.py", "cadence_s": 900, "present": True,
+                 "matched_by": "id", "enabled": True,
+                 "last_run_at": "2026-12-05T22:00:00+00:00",
+                 "last_run_age": 300.0, "last_status": "ok"},
+            ], "problems": []}),
+         ["job-silent"]),
     ]
     failures = 0
     for name, planted, expected in scenarios:
@@ -1432,6 +1548,70 @@ def self_test(quiet: bool = False) -> int:
             print(f"{mark} {name}: planted -> {named}")
             if not ok:
                 print(f"     expected {', '.join(expected) or 'nothing'}")
+    # The de-dupe identity is what stops one condition paging every tick. The
+    # message text carries the elapsed minutes, so two ticks one cadence apart
+    # differ in prose and must still count as one condition. Driven through a
+    # real state file: a signature that is never written dedupes nothing.
+    import tempfile
+
+    def _tick_counts(ticks, key=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            counts = []
+            for index, tick in enumerate(ticks):
+                findings = [dict(finding) for finding in tick]
+                if key:
+                    for finding in findings:
+                        finding["key"] = key
+                now = T0 + index * 600.0
+                fresh = filter_fresh(Path(tmp), findings, now)
+                counts.append(len(fresh))
+                if fresh:
+                    mark_sent(Path(tmp), fresh, now)
+            return counts
+
+    stale_1 = {"name": "dead-worker", "key": "dead-worker|stale-receipt",
+               "detail": "last receipt started 659 min ago"}
+    stale_2 = {"name": "dead-worker", "key": "dead-worker|stale-receipt",
+               "detail": "last receipt started 669 min ago"}
+    land = {"name": "job-failed", "key": "job-failed|cf591fbf887f",
+            "detail": "notthott land ended 'error', last run 13 min ago"}
+    cases = [
+        ("clock-free de-dupe: one send across two ticks",
+         [[stale_1], [stale_2]], None, [1, 0]),
+        ("the fallback still de-dupes identical prose",
+         [[dict(stale_1, detail="same text")], [dict(stale_1, detail="same text")]],
+         None, [1, 0]),
+        ("a second condition in the window is not swallowed",
+         [[stale_1, land], [stale_2, land]], None, [2, 0]),
+        ("a fresh condition still pages inside the window",
+         [[stale_1], [stale_2, land]], None, [1, 1]),
+    ]
+    for name, ticks, key, expected in cases:
+        counts = _tick_counts(ticks, key)
+        ok = counts == expected
+        failures += 0 if ok else 1
+        if not quiet or not ok:
+            mark = "PASS" if ok else "FAIL"
+            print(f"{mark} {name}: fresh per tick {counts}")
+            if not ok:
+                print(f"     expected {expected}")
+
+    # Every finding that reaches delivery must carry its key, or the clock-free
+    # identity silently falls back to prose. Planted here, because a finding
+    # added later without a key is exactly how the original bug came back.
+    planted = assess(now=T0, baseline=BASELINE_DOC, cadence_s=cadence,
+                     receipt=_receipt(run_at="2026-12-05T20:00:00+00:00",
+                                      finished_at="2026-12-05T20:00:20+00:00"),
+                     scheduler=_scheduler(), channel_tests=_channel(),
+                     jobs_state=_jobs(ages={"ah-snapshot": 7200.0}))
+    missing = [f["name"] for f in planted if not f.get("key")]
+    ok = not missing
+    failures += 0 if ok else 1
+    if not quiet or not ok:
+        mark = "PASS" if ok else "FAIL"
+        print(f"{mark} every finding carries a key: {len(planted)} planted"
+              + (f", missing {', '.join(missing)}" if missing else ""))
+
     # The scheduler oracle's precedence, planted: the files decide, and the CLI
     # may only fill a gap. This is the check that pins `hermes cron status`
     # prose out of the decision.
