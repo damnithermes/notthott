@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """No-agent watcher for large vendor-buy / AH-sell flips for the configured player.
 
-Reads the current-state SQLite AH cache, TSM SavedVariables vendor prices, and
-the KB vendor-source table. Prints an executive brief only for new large wins.
-Scope (market label, cut, player) comes from ah_settings.py; nothing here names
-a player, house or cut.
+Reads the current-state SQLite AH cache (Blizzard Forever auction API), vendor
+buy prices (client ItemSparse `BuyPrice`, projected into the KB — no TSM, no
+addon), and the KB vendor-source table. Prints an executive brief only
+for new large wins. Scope (market label, cut, player) comes from ah_settings.py;
+nothing here names a player, house or cut.
 
 Usage:
   python3 wow_vendor_watch.py --force          # the brief, without alert state
@@ -19,12 +20,13 @@ Usage:
 log, no alert state. It is the mode the site dispatches, because a request must
 leave the host unchanged. `--vendor-json` (or `$WOW_AUCTION_VENDOR_JSON`) names
 vendor prices as `{"schema": ..., "source": ..., "observed_at": ...,
-"items": {"<item id>": <copper>}}`; without it the TSM SavedVariables are read
-by the in-repo `tsm_vendor.py` reader — the site JSON path needs no HUD skill
-scripts. An undated price file refuses `vendor_undated`: a price with no age is
-not a price. Refusals are `{"ok": false, "refused": ...}` with exit 3. The
-brief mode's executive formatting still comes from the HUD skill scripts,
-lazy-imported there only.
+"items": {"<item id>": <copper>}}`; without it the vendor price is the client's
+own number — ItemSparse `BuyPrice` through the KB's `items.buy_price_copper` —
+and only a KB built before that column existed falls through to the in-repo
+`tsm_vendor.py` reader. An undated price file refuses
+`vendor_undated`: a price with no age is not a price. Refusals are
+`{"ok": false, "refused": ...}` with exit 3. The brief mode's executive
+formatting still comes from the HUD skill scripts, lazy-imported there only.
 """
 import argparse
 import copy
@@ -70,9 +72,12 @@ ALERTS = STATE / 'wow-vendor-watch-alerts.json'
 LOG = STATE / 'wow-vendor-watch.log'
 MIN_NET = 5 * 10000    # 5g
 MIN_RATIO = 2.0
-# This watcher wants a fresher book than the contract's default: refuse rather
-# than report a stale flip.
-MAX_CACHE_AGE_MIN = 25
+# The AH snapshot is refreshed hourly (`0 * * * *`, job 36842666d39d), so a
+# bound shorter than one cycle refuses for part of every hour by construction:
+# 25 minutes was dead 35 minutes an hour. One cycle plus slack is the strictest
+# bound the refresh contract can honour, and it is still half the site's own
+# 180-minute ah-cache bound. Raise it deliberately, never to make a red gate green.
+MAX_CACHE_AGE_MIN = 70
 SCHEMA = 'wow-auction-vendor-watch/1'
 
 # The reads and writes of the answer. `scope_settings` is a request read: the
@@ -83,9 +88,10 @@ SCHEMA = 'wow-auction-vendor-watch/1'
 BINDINGS = {
     'reads': {
         'vendor_prices': {'kind': 'source', 'varies': True,
-                          'why': 'vendor copper per item id (TSM SavedVariables '
-                                 'or a dated --vendor-json file) decides each '
-                                 'row\'s vendor price, net and ratio'},
+                          'why': 'vendor copper per item id (client ItemSparse '
+                                 'BuyPrice via the KB, TSM SavedVariables or a '
+                                 'dated --vendor-json file) decides each row\'s '
+                                 'vendor price, net and ratio'},
         'ah_offers': {'kind': 'source', 'varies': True,
                       'why': 'AH cache offers per item decide ah_min, median '
                              'and listing count for every flip row'},
@@ -160,12 +166,23 @@ def age_text(stamp, now=None):
     return f'{rem // 60}m'
 
 
-def vendor_prices(path=None, now=None):
-    """(prices, age text, source label, observed stamp), from TSM or a price file.
+def vendor_prices(path=None, now=None, client=None, build=''):
+    """(prices, age text, source label, observed stamp), from a file, the client or TSM.
 
-    The file form exists so the site can be gated without a game client: it is
-    the same shape the TSM reader produces, plus the `observed_at` the SavedVars
-    mtime supplies implicitly. A file that does not date its prices refuses
+    Precedence, first hit wins:
+
+      1. a dated price file (`--vendor-json` / $WOW_AUCTION_VENDOR_JSON) — the
+         gated form, so the site can be proven without a game client;
+      2. the client's own numbers: ItemSparse `BuyPrice`, projected into the KB's
+         `items.buy_price_copper` at build time (`client` is that map, `build`
+         names the table build). This is the whole catalogue of vendor-sold
+         items, not a captured handful, and it needs no TSM and no addon;
+      3. the TSM SavedVariables, kept as the last resort for a KB built before
+         the buy-price column existed.
+
+    Client facts age by build, not wall clock: the client branch names the build
+    as its provenance and carries no observed stamp, so the page cannot age a
+    table fact with a clock. A file that does not date its prices refuses
     `vendor_undated` rather than letting the page age them with the clock.
     """
     if path:
@@ -200,13 +217,24 @@ def vendor_prices(path=None, now=None):
                 out[int(key)] = price
         return (out, age_text(stamp, now), str(doc.get('source') or 'a vendor price file'),
                 str(observed))
+    if client:
+        label = f'client ItemSparse, build {build}' if build else 'client ItemSparse'
+        return (dict(client), '', label, '')
     prices, stamp = tsm_vendor.read_vendor_prices()
     return (prices, age_text(stamp, now), 'TSM SavedVariables',
             stamp.isoformat(timespec='seconds'))
 
 
 def vendor_sources(kb):
-    """(item names, item id -> vendor source rows) from the read-only KB."""
+    """(item names, item id -> vendor source rows, item id -> client buy price).
+
+    The third map is the vendor price itself. ItemSparse's `BuyPrice` is what a
+    vendor charges, it is projected into the KB's `items.buy_price_copper` at
+    build time, and it covers every vendor-sold item the build knows (1,749 of
+    the 1,751 vendor-source ids in build 1.60.1.71139) rather than only the
+    merchants a captured addon or TSM session happened to open. Client facts age
+    by build, not wall clock, so it carries no observed stamp.
+    """
     con = sqlite3.connect(f'file:{kb}?mode=ro', uri=True)
     con.row_factory = sqlite3.Row
     try:
@@ -216,9 +244,24 @@ def vendor_sources(kb):
                 "SELECT item_id,name,zone,extra FROM item_sources WHERE kind='vendor'"):
             sources.setdefault(row['item_id'], []).append(
                 {'name': row['name'], 'zone': row['zone'], 'extra': row['extra']})
+        prices = {}
+        try:
+            for row in con.execute(
+                    "SELECT i.id AS id, i.buy_price_copper AS buy FROM items i "
+                    "WHERE i.buy_price_copper > 0 AND i.id IN "
+                    "(SELECT item_id FROM item_sources WHERE kind='vendor')"):
+                prices[row['id']] = row['buy']
+        except sqlite3.Error:
+            # A KB built before the buy-price column existed answers no client
+            # price; the caller falls through to its next source by name.
+            prices = {}
+        try:
+            meta = dict(con.execute('SELECT key,value FROM meta').fetchall())
+        except sqlite3.Error:
+            meta = {}
     finally:
         con.close()
-    return names, sources
+    return names, sources, prices, str(meta.get('build') or '')
 
 
 def scan_rows(offers, vendors, sources, names, cut, min_net, min_ratio):
@@ -263,9 +306,9 @@ def build_document(cfg, snap, vendor_file, min_net, min_ratio, now=None,
     arguments and the module's constant — never from a renderer's default.
     """
     cut = cfg['market']['cut']
+    names, sources, client_prices, build = vendor_sources(kb or ah_settings.kb_db())
     vendors, vendor_age, vendor_source, vendor_observed = \
-        vendor_prices(vendor_file, now=now)
-    names, sources = vendor_sources(kb or ah_settings.kb_db())
+        vendor_prices(vendor_file, now=now, client=client_prices, build=build)
     rows = scan_rows(snap.offers, vendors, sources, names, cut,
                      min_net, min_ratio)
     document = {
@@ -535,7 +578,8 @@ def main():
                          'stdout and write nothing; the site dispatches this mode')
     ap.add_argument('--vendor-json', metavar='PATH', dest='vendor_json',
                     help='dated vendor prices as JSON (default '
-                         '$WOW_AUCTION_VENDOR_JSON, else TSM SavedVariables)')
+                         '$WOW_AUCTION_VENDOR_JSON, else the client buy price '
+                         'in the KB, else TSM SavedVariables)')
     ap.add_argument('--self-test', action='store_true')
     ap.add_argument('--replay', metavar='PATH',
                     help='compare against a hand-checked expectation JSON')
@@ -603,20 +647,21 @@ def main():
         offers = snap.offers
         freshness = snap['freshness']
         ah_age_min = freshness['age_seconds'] // 60
-        vendors, vendor_age, _vendor_source, _vendor_observed = vendor_prices(vendor_file)
-        names, sources = vendor_sources(ah_settings.kb_db())
+        names, sources, client_prices, build = vendor_sources(ah_settings.kb_db())
+        vendors, vendor_age, vendor_source, _vendor_observed = vendor_prices(
+            vendor_file, client=client_prices, build=build)
         rows = scan_rows(offers, vendors, sources, names, cut,
                          args.min_net, args.min_ratio)
 
         context = [
             f"MARKET: {market} · snapshot {freshness['retrieved_at']} "
             f"({ah_age_min}m old) · {cut:.0%} cut applied · listing prices, not sales.",
-            f"VENDOR DATA: TSM SavedVariables observed {vendor_age} ago · "
+            f"VENDOR DATA: {vendor_source} observed {vendor_age} ago · "
             f"KB vendor sources verified · finite vendor stock.",
         ]
         sources_line = (
-            f"SOURCE: Blizzard AH API {freshness['retrieved_at']} · TSM vendorItems "
-            f"(SavedVariables, {vendor_age} old) · KB vendor sources."
+            f"SOURCE: Blizzard AH API {freshness['retrieved_at']} · {vendor_source} "
+            f"({vendor_age} old) · KB vendor sources."
         )
         report = {
             'checked_utc': utc_now(), 'ah_retrieved_at': freshness['retrieved_at'],

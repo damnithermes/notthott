@@ -5664,7 +5664,7 @@ def case_vendor_watch_page(ctx):
                    "55g 70s", "600x", "Canary Vendor", "Canary Vale",
                    "Vendor prices: a canary vendor price file, observed "
                    "2026-12-03T00:00:00Z (10m old)",
-                   "25 minutes", "10 minutes old", "One market, one book"):
+                   "10 minutes old", "One market, one book"):
         if needle not in text:
             _fail("vendor-watch-page", f"{needle!r} on the vendor page",
                   text[:1800])
@@ -5672,6 +5672,13 @@ def case_vendor_watch_page(ctx):
         if leak in text:
             _fail("vendor-watch-page", f"no {leak!r} on the page",
                   "the page leaked it")
+    # The page names the bound it actually applied, read from the document the
+    # engine just printed — a literal here would rot the moment the constant moves.
+    doc = _screen_document(ctx, ctx.server.VENDOR_SCRIPT)
+    bound = (doc.get("limits") or {}).get("max_age_minutes")
+    if bound is None or f"{bound} minutes" not in text:
+        _fail("vendor-watch-page", "the page names the bound it applied",
+              f"bound={bound!r} {text[:600]}")
     # A book with no vendor flip is a notice, not an invented row.
     status, empty = _screen_response(ctx, "/vendor-watch", auction=ctx.auction)
     if status != 200:
@@ -5810,8 +5817,8 @@ def case_absence_phrases(ctx):
     text = _document_blocks_text(ctx.view.auction_vendor_watch_page(probe))
     if "the book-age bound is not computed for this document" not in text:
         _fail("absence-phrases", "the watch names its missing floor", text[:1200])
-    if "older than 25 minutes" in text:
-        _fail("absence-phrases", "no '25 minutes' for a missing age bound",
+    if __import__("re").search(r"older than \d+ minutes", text):
+        _fail("absence-phrases", "no '<N> minutes' for a missing age bound",
               "an age nobody measured")
 
     # /timeline: a build id is not a version.

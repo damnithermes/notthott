@@ -112,7 +112,7 @@ LOOP_PRODUCER = next(spec for spec in JOB_SPECS if spec["key"] == "torture-tick"
 
 # Two lines the door cannot answer as questions, one per classifier branch that
 # `refusal_key()` can take. They are not corpus rows: the corpus is real player
-# questions and its identity (63 rows, 4/63 answered) is what the ledger and the
+# questions and its identity (72 rows, 4/72 answered) is what the ledger and the
 # /pulse page quote. A canary lives here so the corpus stays what it claims to be.
 #
 # The first draft used a line expecting `ask:unrouted#unreadable`, and agy refused
