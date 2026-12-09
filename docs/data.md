@@ -1,9 +1,8 @@
 # Data: what the site reads, and how it stays fresh
 
-The site is read-only over seven data trees and one code namespace. Six of them
-have no age bound at all — they are reference data, pinned by content or by a
-build id — and exactly one is priced data that goes wrong within hours: the
-auction snapshot. This page is the operator loop for all eight, because the
+The site is read-only over seven data trees and one code namespace. This page
+lists those request-time dependencies, plus a separate source discovery index
+for tools used to answer WoW questions but not read directly by the site. The
 question "which data is stale right now" should be answerable from a document,
 not from a 409 message on a page.
 
@@ -86,6 +85,32 @@ refusal is also correct and is not a data problem.
 | `route-model` | the leveling planner's route and levels | the vendored polestar checkout (gitignored, host-local) | `git -C wow-leveling/router/polestar/polestar pull` | none | the planner refuses by name when the route model is absent; it never plans from a guess |
 | `quest-pack` | quest titles, zones and objectives | the Forever quest dataset the importer resolves ids against | `python3 wow-sync/router/scripts/wow_kb_refresh.py --force` | none | an unresolved quest renders as a bare id rather than a title |
 | `auction-engines` | the pricing code itself, not data | wow-auction's scripts, reached through ah_settings.tools_dir() | `git pull (tracked code, no refresh command)` | none | a missing engine refuses missing_dependency; this row is code and has no age |
+
+## Source discovery index (not site request dependencies)
+
+`testing/data_census.py` lists what the site reads at request time. It is not a
+catalog of every source that can answer a WoW question. For an apparent data gap,
+search the relevant source below before saying the data is missing. This table
+records discovery paths; it does not promote a source above the field ownership
+rules in `docs/data-precedence.md`.
+
+| source | use it for | how to inspect | version / freshness / limits |
+|---|---|---|---|
+| Local `wow-client` + Forge | build-scoped DB2 fields, hotfixes, client caches | `python3 wow-sync/router/scripts/client_table_index.py --lookup <table.column>`; `python3 wow-sync/router/scripts/client_items.py --document --id <id>`; `forge gamedata hotfix --table <name>` | Local install is `wowf` build `1.60.1.71139`; table facts age by build, not wall clock. Some TACT-encrypted rows are unreadable. `wow-client/` is gitignored and absent from a fresh clone. |
+| Blizzard Forever API | item, recipe, profession, ruleset, auction and profile endpoints | `python3 wow-sync/databases/recipes/recipe-db/blizzard_forever.py catalog`; `get <endpoint> ...`; `wow-auction/router/scripts/wow_ah_sync.py` for auction snapshots | Static item namespace reports build `1.60.1_70399`, older than the local client; use as a cross-check for static data until reconciled. Saved responses carry `retrieved_at`; dynamic market/profile data needs its own scope and freshness check. API endpoint coverage is not the same as server-only vendor stock. |
+| WoW API reference | client function, event and widget definitions | `wow_api.search_api`, `lookup_api`, `get_event`, `get_namespace` | Documents addon API behavior; does not provide in-game data values. |
+| Forever world dump + KB | server-owned vendor stock, drops, spawns and related source rows | `python3 wow-sync/router/scripts/loot_vendor_diff.py --document`; inspect the pinned `TDB_full_world_forever_2026_10_14.sql` and the KB through `db_paths.py` | Server dump is a dated pin; it carries server-specific fields the client does not. KB coverage is incomplete: compare against the dump before calling a missing KB row a game absence. `/vendor-watch` has a different input contract: dated TSM SavedVariables vendor-buy prices plus the KB vendor-source rows. `tsm_vendor.py` parses the file; `wow_vendor_watch.py` refuses when it is missing, empty or undated. Item DB2 sell-back values are not a substitute. |
+| Addon dump + Armory | player-specific state and observed in-game values | `wow-sync/router/scripts/wow_character_sync.py --dump <HermesAddon.lua>` or `--armory <slug>` | Dump values are capture-time evidence; Armory is a refreshable profile snapshot and lacks some player state such as quest log, wallet gold and bags. |
+| Alexandria / Wowhead / ForeverDB / web retrieval | external corroboration and research when project sources need comparison | Alexandria `wowhead-com` with `data_env: 16`; `web_search` / `web_extract`; ForeverDB provider; Wowhead MCP as a limited verification oracle | External pages can be stale or describe another client flavor; providers may fail or have incomplete coverage. Wowhead MCP has an hourly quota and is not a runtime source. Record the provider/page and observation time; verify field semantics before using it. |
+
+**Negative-result rule:** report exactly which source, endpoint or field was
+checked and what it returned. Distinguish a source miss, an unavailable or
+incomplete source, and an unresolved game fact. A missing row in one index is
+not proof that the data does not exist in Forever.
+
+**Maintenance:** update this index and the owning source recipe when a source,
+lookup tool, endpoint, build caveat or freshness contract changes. This is the
+reusable map for future investigations, not just session notes.
 
 ### Why only one row carries a bound
 

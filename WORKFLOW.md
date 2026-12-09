@@ -74,9 +74,6 @@ P5. Decision routing / no pestering.
  - Cold documented rule-application -> Scruffy (agy); FALSE is final, file a
    dated receipt, never re-ask for TRUE.
  - Routine engineering choices -> Hermes (this session).
- - Only product intent, portfolio priority, irreversible operations, final
-   judgment, signatures, and powering the device OFF -> Ian, batched into ONE
-   radio message at a meaningful checkpoint.
  - The one legitimate radio moment is the v1.0 sign-off (AGENTS.md section
    Version numbers: v1.0.0 requires documented compatibility, two consecutive
    passing release candidates, and owner sign-off). v1.1 rides the same cadence
