@@ -179,7 +179,8 @@ if [ ! -d "$MIRROR" ]; then
 else
   say "refreshing the root-owned read mirror at $MIRROR"
 fi
-git -C "$MIRROR" fetch --quiet --prune origin '+refs/heads/main:refs/heads/main' \
+git -C "$MIRROR" fetch --quiet --prune origin \
+  '+refs/heads/main:refs/heads/main' '+refs/pull/*/head:refs/pull/*/head' \
   || die "cannot fetch main into $MIRROR; refusing to install a gate that cannot read main"
 chown -R root:root "$MIRROR"
 say "read mirror ready: $MIRROR main=$(git -C "$MIRROR" rev-parse --short refs/heads/main)"
@@ -254,7 +255,11 @@ Environment=GH_CONFIG_DIR=$OWNER_HOME/.config/gh
 # Refresh the root-owned read mirror before verifying. Without this, a merge
 # that landed since the last tick has no local commit object, the advance is
 # unreadable, and the guard halts a lane that is actually fine (2026-12-09).
-ExecStartPre=/usr/bin/git -C \${TRUSTGATE_MIRROR} fetch --quiet --prune origin +refs/heads/main:refs/heads/main
+# Pull heads are fetched too: a squash merge names the PR head, and verify()
+# compares the merge's gate bytes against it. With only main in the mirror that
+# head is absent, every pinned path reads as differing, and the guard halts a
+# merge that resolved nothing (2026-12-10).
+ExecStartPre=/usr/bin/git -C \${TRUSTGATE_MIRROR} fetch --quiet --prune origin +refs/heads/main:refs/heads/main +refs/pull/*/head:refs/pull/*/head
 ExecStart=$LIB/trustgate.py guard --repo-dir \${TRUSTGATE_REPO} --repo \${TRUSTGATE_SLUG}
 # Sandboxing that is kept is only what was proven to work under this unit on this
 # host. ProtectSystem=strict makes /etc read-only while the gatekeeper writes the
