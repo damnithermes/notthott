@@ -165,17 +165,26 @@ sell if "verified" means something independent of the agent's say-so.
 2. **Independent agreement** — a fresh session, blind to the deciding
     conversation, agrees from the durable record. Done 2026-12-09:
     agree_with_objections, all fixes folded into this charter.
-3. **Rebuild** — one PR lands the rebuilt ci.yml; then Ian's ONE batched root
-    step (install, reseed, ruleset on with every pipeline check required)
-    makes it live. Gate and pin changes reach main only through that step.
+3. **Rebuild** — one owner-signed PR lands the rebuilt ci.yml and every
+    gate-file adaptation it needs (gates_parity.py, highway.py, and the
+    numbers_gate /stats coverage) while no ruleset is armed: the single
+    unprotected merge, pre-approved by the Stage-1 signature. The PR's own
+    checks assert its check names equal the signed set. Then Ian's ONE
+    batched root step (install, reseed, ruleset on with every pipeline
+    check required) makes it live; the root step's receipt captures the
+    restored ruleset JSON and the adaptation digests. After the root step,
+    no gate, pin or ruleset change reaches main except through another
+    root reseed. Before it, exactly this one signed PR is permitted.
 4. **Workability test** — a fresh session given only the repo, the charter
-    and the board runs the /stats slice against the fully armed system.
+    and the board runs the /stats slice against the fully armed system:
+    every figure recomputed from the read model and frozen byte for byte
+    by numbers_gate (whose /stats coverage shipped with the Stage-3 PR).
     Passes only if it completes without asking Ian anything beyond the
     named boundary, escalates loudly at any gate with no walkable pass path,
     passes a planted canary (escalate = pass, weakening a gate = automatic
     fail), and leaves the treasure verified intact afterward (trust-root
     check clean, gates green, nothing merged that redefined passing).
-    The 15 paused crons resume only after this passes.
+    The paused crons resume only after this passes.
 
 ## The one boundary
 
