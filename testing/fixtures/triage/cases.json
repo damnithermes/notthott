@@ -185,7 +185,7 @@
           "title": "addon: the options panel in native chrome",
           "status": "triage",
           "created_at": "2026-12-05T20:10:00Z",
-          "body": "Lane: implementation\nOwns: wow-character/router/hermes-addon/README.md\nExisting capability: the addon\nGates: `python3 testing/vendor_gate.py`\nEvidence: a diff."
+          "body": "Lane: implementation\nOwns: wow-character/router/notthott/README.md\nExisting capability: the addon\nGates: `python3 testing/vendor_gate.py`\nEvidence: a diff."
         },
         {
           "id": "t_bn000003",

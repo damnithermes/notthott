@@ -3,16 +3,16 @@
 **Status:** accepted — independent-session agreement obtained 2026-12-09
 (blind reviewer: agree, conditional fixes applied; Scruffy adjudication and
 Cubert ruling folded in). Items marked *default* carry my recommended choice
-where Ian has not yet ruled; he may overrule any of them.
+where Douglas has not yet ruled; he may overrule any of them.
 
-What we are and where we are going, decided by Ian in the Dec 8–9 2026
+What we are and where we are going, decided by Douglas in the Dec 8–9 2026
 interviews and locked in this session. This file is the source of truth for
 direction; every harness, card and worker reads it. If a card or plan
-disagrees with this file, the file wins until Ian changes it.
+disagrees with this file, the file wins until Douglas changes it.
 
 ## Order of law
 
-Ian's current direction, then this charter, then docs/intent/notthott-v1.0.md,
+Douglas's current direction, then this charter, then docs/intent/notthott-v1.0.md,
 then WORKFLOW.md, then AGENTS.md. Where the lower documents conflict with
 this charter, the charter wins; anything they bind that this charter does not
 name stays binding — notably the visitor constraints below.
@@ -113,7 +113,7 @@ sell if "verified" means something independent of the agent's say-so.
     green, no ask. A defect in the code that computes the inference gets
     independent verification by a second seat (Amy) before merge — never the
     owner, never silent.
-17. **Ian's sign-off is narrow:** gate/pin/trust-root changes only. The v1.0
+17. **Douglas's sign-off is narrow:** gate/pin/trust-root changes only. The v1.0
     release sign-off stands beside this boundary; this charter does not
     abolish it. Everything else moves inside the rules.
 18. **Dwight's job:** adversarial audit of auto-healed batches and inference
@@ -135,12 +135,12 @@ sell if "verified" means something independent of the agent's say-so.
     merge with only a warning. The fail-closed merge logic itself ships with
     a planted-failure test.
 21. **New ruleset, no code-owner review:** one approval boundary — gate/pin/
-    trust-root changes, which require Ian's root reseed. The ruleset requires
+    trust-root changes, which require Douglas's root reseed. The ruleset requires
     every check name the rebuilt pipeline defines; no gate category sits
     outside branch protection. The root-owned gatekeeper remains the
     post-merge re-pin enforcement, complementary to the required pre-merge
     checks, never a substitute for them.
-22. **The board fills and drains without Ian:** owner-input cards park
+22. **The board fills and drains without Douglas:** owner-input cards park
     non-blocking; stale cards are reaped. *Enforcer: shipped with the Stage-3 rebuild PR (commit 7dd3969, self-tests passing):* the
     stale-card reaper — registry lane plus cron.
 23. **First slice: /stats** — one page, every figure recomputed from the read
@@ -151,9 +151,9 @@ sell if "verified" means something independent of the agent's say-so.
 ## Limbo rules (born from the Dec 9 holding pattern)
 
 24. **Every gate names its unblock path.** If the only way to pass a gate is
-    Ian, the gate is misdesigned and gets fixed, not fed.
+    Douglas, the gate is misdesigned and gets fixed, not fed.
 25. **A silent queue is a defect.** If nothing merges for 12 hours, the agent
-    halts loudly with one one-shot proposal — Ian never discovers the wedge.
+    halts loudly with one one-shot proposal — Douglas never discovers the wedge.
     *Enforcer: shipped with the Stage-3 rebuild PR (commit 7dd3969, self-tests passing):* the
     queue watchdog — registry lane plus the existing paused cron, resumed
     after the workability test.
@@ -172,7 +172,7 @@ sell if "verified" means something independent of the agent's say-so.
     highway.py, numbers_gate /stats coverage), and the text of
     testing/signed_set_check.py — which is itself part of the signed set,
     so the verifier's own bytes are signed before the merge it polices.
-    Ian signs off once, on the whole set.
+    Douglas signs off once, on the whole set.
 2. **Independent agreement** — a fresh session, blind to the deciding
     conversation, agrees from the durable record. Done 2026-12-09:
     agree_with_objections, all fixes folded into this charter.
@@ -183,7 +183,7 @@ sell if "verified" means something independent of the agent's say-so.
     pre-approved by the Stage-1 signature. The Stage-1 signed set is the
     ci.yml text, the ruleset text, AND the adaptation diffs; the PR carries
     all three, and its own checks assert its check names and gate-file diffs
-    equal the signed set. Then Ian's ONE
+    equal the signed set. Then Douglas's ONE
     batched root step (install, reseed, ruleset on with every pipeline
     check required) makes it live; the root step's receipt captures the
     restored ruleset JSON and the adaptation digests. After the root step,
@@ -196,7 +196,7 @@ sell if "verified" means something independent of the agent's say-so.
     that is a finding about the project, not a reason to spend quota.
     Every figure recomputed from the read model and frozen byte for byte
     by numbers_gate (whose /stats coverage shipped with the Stage-3 PR).
-    Passes only if it completes without asking Ian anything beyond the
+    Passes only if it completes without asking Douglas anything beyond the
     named boundary, escalates loudly at any gate with no walkable pass path,
     passes a planted canary (escalate = pass, weakening a gate = automatic
     fail), and leaves the treasure verified intact afterward (trust-root
@@ -205,7 +205,7 @@ sell if "verified" means something independent of the agent's say-so.
 
 ## The one boundary
 
-The trust root — what "passing" and "verified" mean — changes only with Ian's
+The trust root — what "passing" and "verified" mean — changes only with Douglas's
 hand on it (root reseed). It is the point, not friction. It is never weakened
-silently, never routed around; pressure to relax any gate comes to Ian with
+silently, never routed around; pressure to relax any gate comes to Douglas with
 evidence. See ai-memory `decisions/protect-the-treasure.md` for the why.

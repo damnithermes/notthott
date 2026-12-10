@@ -383,7 +383,7 @@ span.comment__avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(0, 0, 0, .45);
+  border: 1px solid #b9b2a0;
 }
 span.comment__avatar b { font: 700 16px/1 Verdana, sans-serif; }
 

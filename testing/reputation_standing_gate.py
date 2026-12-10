@@ -45,14 +45,16 @@ NUMERIC_FIELDS = ("value", "ceiling", "floor", "to_next", "into_tier", "tier_spa
 UNOBSERVED = "not observed on this dump"
 
 # Pinned against the five committed <given>-reputations.json captures,
-# hand-read on 2026-12-07 (see the fixture's own provenance line).
+# hand-read 2026-12-07, re-read 2026-12-10 after live play moved Argent Dawn
+# to Friendly, Stormwind to 20048, and surfaced the Barkskin Burrow faction
+# (see the fixture's own provenance line).
 PINNED_COUNTS = {
-    "captures": 5, "faction_union": 24, "rows": 120,
-    "observed": 37, "unobserved": 83, "negative_value": 2,
+    "captures": 5, "faction_union": 25, "rows": 125,
+    "observed": 38, "unobserved": 87, "negative_value": 3,
     "at_tier_ceiling": 0,
 }
 PINNED_UNION = [
-    "Argent Dawn", "Azeroth Commerce Authority", "Bloodsail Buccaneers",
+    "Argent Dawn", "Azeroth Commerce Authority", "Barkskin Burrow", "Bloodsail Buccaneers",
     "Booty Bay", "Brotherhood of the Horse", "Cenarion Circle",
     "Darkmoon Faire", "Darkspear Trolls", "Darnassus", "Everlook",
     "Gadgetzan", "Gnomeregan Exiles", "High Order", "Ironforge",
@@ -61,8 +63,8 @@ PINNED_UNION = [
     "Undercity",
 ]
 PINNED_STANDINGS = ["Friendly", "Hated", "Honored", "Neutral", "Unfriendly"]
-PINNED_BY_STANDING = {"Friendly": 19, "Hated": 1, "Honored": 2,
-                      "Neutral": 14, "Unfriendly": 1}
+PINNED_BY_STANDING = {"Friendly": 20, "Hated": 1, "Honored": 2,
+                      "Neutral": 13, "Unfriendly": 2}
 PINNED_DERIVATIONS = {
     "to_next": "ceiling - value (points until the next standing tier)",
     "into_tier": "value - floor (points into the current tier)",
@@ -87,9 +89,9 @@ def _unobserved(ds, faction):
 # Rows read by hand from the raw captures: two negative tiers, an Honored
 # city, a zero value, an unobserved faction and a second character's Stormwind.
 SPOT_CHECKS = (
-    _row("douglas-falcon", "Argent Dawn", "Neutral", 1385, 3000, 0),
+    _row("douglas-falcon", "Argent Dawn", "Friendly", 3140, 9000, 3000),
     _row("douglas-falcon", "Bloodsail Buccaneers", "Hated", -7250, -6000, -42000),
-    _row("douglas-falcon", "Stormwind", "Honored", 18441, 21000, 9000),
+    _row("douglas-falcon", "Stormwind", "Honored", 20048, 21000, 9000),
     _row("douglas-falcon", "Timbermaw Hold", "Unfriendly", -2670, 0, -3000),
     _unobserved("douglas-falcon", "Darkspear Trolls"),
     _row("money-bananastand", "Nightclaw Druids", "Neutral", 0, 3000, 0),

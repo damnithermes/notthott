@@ -2,11 +2,11 @@
   "schema": "ci-rebuild-signed-set/1",
   "base_commit": "aaa74f982cf8ab7c2cdd158ee87a478dde43cf0e",
   "workflow_path_stage3": ".github/workflows/ci.yml",
-  "workflow_sha256": "2b393a815aa8dbc4a5a004390d08a8cd6bccdc17497a23ab30912ecda97ab465",
+  "workflow_sha256": "cfb947e77ad6b940e1d357bc6c8fc61d87e1d009c31cb8c833cd22f4ae5a1d19",
   "ruleset_sha256": "33e402f1b71b16aebaee2f8cb26642fdf1f6bfdecd7e196d94a6776b8d03ca0d",
   "verifier": {
     "path": "testing/signed_set_check.py",
-    "sha256": "9dfed9185dabb84a19de08d2cf85b39a0e78c2fc7ecceeafda70e58577fa7577"
+    "sha256": "ab6c07c4223fcdc890b147407556a5639a183960ef35c5888e1b65d08a66eef5"
   },
   "adaptations_dir": "docs/intent/ci-rebuild/signed-adaptations",
   "adaptations": {
