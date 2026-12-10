@@ -217,6 +217,7 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 |- `testing/process_watchdog.py` (process watchdog)
 |- `testing/agy_verdict.py` (AGY verdict)
 |- `testing/agy_packet.py` (AGY packet)
+|- `testing/pr_preflight.py` (PR preflight)
 |- `testing/pr_triage.py` (PR triage)
 |- `testing/torture_probe.py` (torture ledger)
 |- `testing/money_contract.py` (money contract)
@@ -242,8 +243,6 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 |- `testing/autonomy_permit.py` (autonomy permit)
 |- `testing/land.py` (lander)
 |- `testing/merge_pr.py` (merge path)
-|- `testing/pr_preflight.py` (PR preflight)
-|- `testing/process_watchdog.py` (process watchdog — part)
 |- `testing/promote.py` (promotion pin and page)
 |- `testing/trust_root.py` (pinned gate bytes check)
 
