@@ -63,6 +63,7 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 | `census` lane | **data-accuracy** | Validates census canaries — data accuracy. |
 | `worker lanes` lane | **data-accuracy** | Validates worker lane constraints — data accuracy. |
 | `worker env` lane | **data-accuracy** | Validates worker environment — data accuracy. |
+| `card contract` lane | **data-accuracy** | Validates card body contracts — falsifiability over process artifacts. |
 | `merge_pr` lane | **trust-root** | Validates merge path — trust root mechanism. |
 | `changelog` lane | **build-serve-health** | Validates changelog parsing — build health check. |
 | `lander` lane | **trust-root** | Validates lander integration — trust root mechanism. |
@@ -170,8 +171,9 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 ## Ruleset Definition
 
 **Branch protection on `main`:**
-- Required checks (3): `data-accuracy`, `reproducible-inference`, `build-serve-health`
-- **Trust root** is run separately via the root gatekeeper (`/usr/local/lib/notthott/trustgate.py`) after merge.
+- Required checks (4): `data-accuracy`, `reproducible-inference`, `build-serve-health`, `trust-root` — the ruleset requires every check name the rebuilt pipeline defines; no gate category sits outside branch protection (charter item 21)
+- The root-owned gatekeeper (`/usr/local/lib/notthott/trustgate.py`) remains the POST-merge re-pin enforcement, complementary to the required pre-merge `trust-root` check — never a substitute for it
+- Ordering constraint: the ruleset turns on only after the rebuilt ci.yml lands on main (turning it on first strands every PR on check names that do not exist yet)
 - No code-owner review required.
 - Branch protection: main.
 
@@ -179,7 +181,7 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 1. `data-accuracy` — matches `data-accuracy` gate
 2. `reproducible-inference` — matches `reproducible-inference` gate
 3. `build-serve-health` — matches `build-serve-health` gate
-4. `trust-root` — matches `trust-root` gate (run post-merge via gatekeeper)
+4. `trust-root` — matches `trust-root` gate (required pre-merge; the root gatekeeper re-pins post-merge)
 
 **Fail-closed requirement:** A false `not-applicable` or fake proof must fail a check, never warn. Every gate's planted-failure test proves this.
 
@@ -219,8 +221,7 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 - `testing/site_gates.py` (site gates)
 - `testing/serve.py` (serve harness)
 - `testing/link_gate.py` (link resolution)
-- `testing/map_gate.py` (map gate)
-- `testing/map_gate.py` (mapping coverage — part)
+- `testing/map_gate.py` (map gate + mapping coverage — both uses)
 - `testing/numbers_gate.py` (numbers validation)
 - `testing/serve_gate.py` (serve gate)
 - `testing/coverage_gate.py` (data coverage)
