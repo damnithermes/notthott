@@ -516,20 +516,20 @@
       "q": "vendor watch",
       "group": "vendor_watch",
       "expect": {
-        "status": "matched",
-        "intent": "vendor_watch"
+        "status": "menu",
+        "intent": "menu"
       },
-      "why": "The row's own name, and the only route that compares the book to vendor prices."
+      "why": "A real question, and the site answered it until the HUD skill scripts left the host. The row is `not-yet` (card t_bf7fd299) and /gaps names the missing dependency, so the line falls to the menu rather than dispatching to a page that cannot answer. Goes back to `matched` when the route answers."
     },
     {
       "id": "vendor-watch-flip-from-vendors",
       "q": "what should i flip from vendors",
       "group": "vendor_watch",
       "expect": {
-        "status": "matched",
-        "intent": "vendor_watch"
+        "status": "menu",
+        "intent": "menu"
       },
-      "why": "Flipping from a vendor is a specific capability, distinct from the market-wide scan and from the player's recipe margins."
+      "why": "Flipping from a vendor is a specific capability, distinct from the market-wide scan and the player's recipe margins; that capability is declared `not-yet` (card t_bf7fd299), so the menu is the answer until the route can answer again."
     },
     {
       "id": "dump-upload-my-dump",

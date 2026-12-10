@@ -872,14 +872,14 @@ def self_test(ask, cases, module_dir=MODULE_DIR, corpus_path=CORPUS_PATH):
 
     # Canary: a corpus that covers no case for one intent must be refused.
     stripped = [case for case in cases
-                if case["expect"].get("intent") != "vendor_watch"]
+                if case["expect"].get("intent") != "flip_scan"]
     try:
         check_corpus(ask, {"cases": stripped}, "coverage canary")
     except CorpusError as error:
         print(f"caught  coverage canary: {error}")
     else:
         failures += 1
-        print("MISSED  coverage canary: a corpus with no vendor_watch case loaded")
+        print("MISSED  coverage canary: a corpus with no flip_scan case loaded")
 
     # Canary: an unknown intent in a case must be refused, not scored.
     typo = json.loads(json.dumps(cases))

@@ -11,33 +11,8 @@ that made this tree public at all.
 
 ## [Unreleased]
 
-### Changed
-
-- **`/vendor-watch` is `not-yet`, not `shipped`, and the roadmap now says so.**
-  The screen's imports (`tsm_query` and friends) left with the `wow-forever` HUD
-  skill, so the route has been refusing `missing_dependency` on the host while
-  `/roadmap` advertised it as shipped and `/gaps` did not mention it. The matrix
-  row now carries `not-yet t_bf7fd299` with no route or schema, so the roadmap
-  and `/gaps` draw it as waiting rather than as done. The refusal is unchanged:
-  an undated vendor price file must stay refused. Restoring the screen is
-  `t_bf7fd299`; found by the refusal census (`t_945caa7d`) reporting the
-  contradiction on every run.
-
 ### Added
 
-- **A comment's container has to accept the item's binding.** The Moonbrook
-  Archive's item templates could say an item was "in the guild bank" on a
-  soulbound drop, a sentence that contradicts its own first clause. Guild banks
-  are real on this server, so the fix is not an era gate. `wow-site/data/world.json`
-  now names the era's binding phrases and what each container accepts; an item
-  template declares the containers it names (`institutions`) and the bindings
-  its sentence is true for (`binds`, with `assumes_transferable` for anything
-  handed on), and the generator only selects a template the item's binding
-  satisfies. `testing/site_gates.py`'s `comments-world` case refuses a template
-  that names a container without declaring it, puts a binding in a container
-  that will not hold it, assumes transfer for a soulbound item, or can never be
-  satisfied by a real item; its sweep reads every named fixture item plus one
-  page per binding the fixture lacks. Found by `t_49648f9f`.
 - **The census: one implementation, two entry points.** `testing/census.py`
   imports the checks the gates already own (`site_gates`, `numbers_gate`,
   `issue_links`, `link_gate`, `refusal_census`, `data_census`) instead of
@@ -112,42 +87,26 @@ that made this tree public at all.
   Its self-test plants each of those defects in a throwaway copy and requires
   the red. `t_d776d2cf`.
 
-- **`docs/data.md` — the data story, written down, and a gate that keeps it
-  true.** The beta answered `409 stale_snapshot` on `/professions` and
-  `/flip-scan` while the site could not answer "which data is stale right now":
-  nothing listed what the site reads, its bound or the command that refreshes
-  it. The page now carries every dependency with its source, refresh command,
-  bound and what a visitor sees when it is stale, plus a dated measurement taken
-  when 0.9.1 was cut. `testing/data_census.py` resolves each row through the
-  module the site already reads through — `db_paths`, `ah_settings`,
-  `client_items`, `character` — reports the live age, and refuses a doc that
-  disagrees: a row the code does not read, a dependency the doc forgets, a bound
-  that drifted from the reader, or a refresh command that is no longer the
-  manifest's. `--self-test` plants each of those four and requires the catch.
-  `t_57fe7cbc`.
-
 ### Fixed
 
-- **The auction refresh path pointed at a deleted tree.** The out-of-repo
-  `wow_ah_sync.py` inserted two hardcoded paths under `wow-tools/`, which no
-  longer exists, so it died on `ModuleNotFoundError: db_paths` and the snapshot
-  had not been refreshed for a day; the first symptom a visitor saw was a 409 on
-  two pages. The canonical refresh now lives in the repo at
-  `wow-auction/router/scripts/wow_ah_sync.py`, resolves the root from
-  `NOTTHOTT_HOME` or its own location, takes market and player scope from
-  `ah_settings.py`, and imports the DB client by explicit path with a named
-  refusal when the tree is absent. `docs/data.md` names it as the operator
-  command, so the path is discoverable instead of remembered. `t_57fe7cbc`.
-
-- **The auction pages state the snapshot they were read at.** /professions and
-  /flip-scan printed "auction snapshot time unrecorded" in the footer while the
-  body above it quoted that same stamp, because two readers reached for the
-  freshness block in different places and only one knew where each schema puts
-  it. `wow-site/view.py` now has one `_auction_freshness` reader over `as_of`,
-  `snapshot.freshness` and a top-level `freshness`, used by the footer chip and
-  by the age notice on all six auction pages; `site_gates` requires the footer
-  to carry the stamp and refuses the "unrecorded" wording on those two pages.
-  `t_57fe7cbc`.
+- **`/roadmap` stopped calling a dead route shipped.** `/vendor-watch` has
+  refused `missing_dependency` since the `wow-forever` skill's `hud/scripts/`
+  left the host (`tsm_query` is not installed where `ah_settings.tools_dir()`
+  or `~/.hermes/scripts` look, and only skillopt harness copies remain), while
+  the capability matrix still called it `shipped` and `/gaps` said nothing. The
+  row is now `not-yet t_bf7fd299`, so `/roadmap` draws it `next` with
+  "waiting on data or a decision", `/gaps` names the missing import, and `/ask`
+  no longer dispatches "vendor watch" to a page that cannot answer — the intent
+  is gone from `ask.py` and its two corpus lines expect the menu. The refusal
+  itself is untouched: an undated vendor price file still refuses
+  `vendor_undated`, and the page still refuses by name rather than 404. A
+  `not-yet` row that names a page keeps that page's schema and route so its
+  provenance receipt survives; `capability_gate`'s orphan rule now reads "no
+  capability row names this schema" (with a not-yet row's schema required to
+  exist, planted as an eighth canary), and `receipts.py` receipts a page by its
+  schema rather than by its status. The census still prints `ROT /vendor-watch`
+  and still exits 0: the route is genuinely dark until the restore card lands,
+  and hiding that line would be the defect this gate exists to catch. `t_db53fdd2`.
 
 - **The importer suite got one sandbox per run, and a red case names its own
   cause.** `testing/import_stress.py` kept every case under one fixed host

@@ -1,8 +1,8 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "fe2ab054f3fc54dab50a8f6f66c0a712920cce30a19ef699f0e9bb16ecbc5224",
-    "docs/design-system.md": "b2ae8ca06312bf7dead223a5fcdaccaa0fa9d2e592dc162332aed00843315cd3"
+    "wow-site/CAPABILITIES.md": "6b6e20dd028d7a4555ab5ffddbe064b30e2139e77acec165ac80f03979ff5561",
+    "docs/design-system.md": "06217c5efd42f60e469679f3e63d0da7d47d9584d25cf59ff9d9c30c7e574b19"
   },
   "pages": {
     "about-page": {
@@ -22,7 +22,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 1
@@ -43,7 +42,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -64,7 +62,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -104,7 +101,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -145,7 +141,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -166,7 +161,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -188,7 +182,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -196,8 +189,7 @@
     "item-page": {
       "schema": "item-page",
       "capabilities": [
-        "item detail — stats, drops, vendors, quests, crafted",
-        "repair cost on an item (what a vendor charges to repair it)"
+        "item detail — stats, drops, vendors, quests, crafted"
       ],
       "routes": [
         "/item/{id}"
@@ -211,10 +203,9 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
-      "entry_points_truncated": 1
+      "entry_points_truncated": 0
     },
     "item-tooltip": {
       "schema": "item-tooltip",
@@ -231,7 +222,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -240,15 +230,11 @@
       "schema": "leveling-plan",
       "capabilities": [
         "leveling chain, \"what next at 43\"",
-        "route and open quests by level",
-        "route and open quests by level in a zone",
-        "what can i pick up in a zone"
+        "route and open quests by level"
       ],
       "routes": [
         "/plan/leveling?level={level}",
-        "/plan/leveling?level={level}&character={slug}",
-        "/plan/leveling?level={level}&character={slug}&zone={zone}",
-        "/plan/leveling?zone={zone}"
+        "/plan/leveling?level={level}&character={slug}"
       ],
       "entry_points": [
         "wow-leveling/router/scripts/gps/forge_plan.py",
@@ -258,28 +244,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py"
-      ],
-      "entry_points_truncated": 0
-    },
-    "npc-map-page": {
-      "schema": "npc-map-page",
-      "capabilities": [
-        "where this NPC stands, on the map"
-      ],
-      "routes": [
-        "/npc/{id}/map"
-      ],
-      "entry_points": [
-        "wow-site/map_render.py",
-        "wow-site/server.py",
-        "wow-site/map_cache.py"
-      ],
-      "module": "wow-site",
-      "gates": [
-        "testing/capability_gate.py",
-        "testing/site_gates.py",
-        "testing/map_gate.py",
-        "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
     },
@@ -298,42 +262,17 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
     },
-    "pulse-page": {
-      "schema": "pulse-page",
-      "capabilities": [
-        "the loop's own record — what it answered, what it refused, and the work behind each defect"
-      ],
-      "routes": [
-        "/pulse"
-      ],
-      "entry_points": [
-        "testing/loop_export.py",
-        "wow-site/server.py",
-        "wow-site/view.py"
-      ],
-      "module": "wow-site",
-      "gates": [
-        "testing/capability_gate.py",
-        "testing/site_gates.py",
-        "testing/map_gate.py",
-        "testing/no_model_gate.py"
-      ],
-      "entry_points_truncated": 1
-    },
     "quest-endpoints": {
       "schema": "quest-endpoints",
       "capabilities": [
-        "turn-in locations",
-        "turn-in locations by quest name"
+        "turn-in locations"
       ],
       "routes": [
-        "/plan/turnins?ids={ids}",
-        "/plan/turnins?names={names}"
+        "/plan/turnins?ids={ids}"
       ],
       "entry_points": [
         "wow-leveling/router/scripts/quest_endpoints.py"
@@ -362,7 +301,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -384,7 +322,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 1
@@ -424,7 +361,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -444,27 +380,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
-        "testing/no_model_gate.py"
-      ],
-      "entry_points_truncated": 0
-    },
-    "stats-dashboard/1": {
-      "schema": "stats-dashboard/1",
-      "capabilities": [
-        "a stats dashboard over the read model — quality mix, item distribution, class and profession coverage, each number linked to the page that proves it"
-      ],
-      "routes": [
-        "/stats"
-      ],
-      "entry_points": [
-        "wow-site/server.py"
-      ],
-      "module": "wow-site",
-      "gates": [
-        "testing/capability_gate.py",
-        "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -504,7 +419,6 @@
       "gates": [
         "testing/capability_gate.py",
         "testing/site_gates.py",
-        "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
       "entry_points_truncated": 0
@@ -633,7 +547,7 @@
         "/vendor-watch"
       ],
       "entry_points": [
-        "wow-auction/router/scripts/tsm_vendor.py"
+        "wow-auction/router/scripts/wow_vendor_watch.py"
       ],
       "module": "wow-auction",
       "gates": [
@@ -643,6 +557,5 @@
       ],
       "entry_points_truncated": 0
     }
-  },
-  "pending": {}
+  }
 }

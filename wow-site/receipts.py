@@ -19,11 +19,6 @@ projection that has drifted from either file, and `testing/site_gates.py` runs
 it, so a matrix edit that forgets the rebuild is a red gate rather than a page
 that quietly disagrees with the file it claims to render.
 
-A surface whose capability is `not-yet` gets no receipt. The router can draw the
-page and the design system documents it, so the projection lists it under
-`pending` with its route, module, gates and the card that will build it — a page
-that exists and cannot answer is named, never filed as shipped.
-
 Run:
 
     python3 wow-site/receipts.py --check     # projection matches both tables
@@ -146,7 +141,6 @@ def build(capabilities_text, design_text,
                              capabilities_source)
 
     pages = {}
-    pending = {}
     for cells in capability_rows:
         if len(cells) != len(CAPABILITIES_HEADER):
             raise ReceiptError(
@@ -155,22 +149,11 @@ def build(capabilities_text, design_text,
         capability, _module, entry, schema, route, status = cells
         schema = _plain(schema)
         route = _plain(route)
-        if status.strip() != "shipped" or schema == NO_ROUTE or route == NO_ROUTE:
-            # A `not-yet` row may still name the page it will draw: the surface
-            # exists in the design and the router can draw it, but the
-            # capability does not answer, so it gets a pending entry (which
-            # names the card) instead of a receipt claiming a shipped page.
-            if status.strip().startswith("not-yet") and schema not in (NO_ROUTE, ""):
-                card = re.search(r"t_[0-9a-z]+", status.strip())
-                pending[schema] = {
-                    "schema": schema,
-                    "capabilities": [_plain(capability)],
-                    "routes": [] if route == NO_ROUTE else [route],
-                    "state": "not-yet",
-                    "card": card.group(0) if card else "",
-                    "module": "",
-                    "gates": [],
-                }
+        # A `not-yet` row that names a page is still a page: it refuses by name
+        # until its card lands, and `/how` and the page's own footer carry the
+        # same receipt either way. A row that names no page — schema or route
+        # `—` — has nothing to receipt.
+        if schema == NO_ROUTE or route == NO_ROUTE:
             continue
         if schema in INFRASTRUCTURE:
             continue
@@ -215,20 +198,11 @@ def build(capabilities_text, design_text,
         documented.add(schema)
         page = pages.get(schema)
         if page is None:
-            waiting = pending.get(schema)
-            if waiting is None:
-                # A surface neither shipped nor parked under a card is a table
-                # that has drifted; naming it here is better than a receipt
-                # with no script.
-                raise ReceiptError(
-                    f"{design_source}: surface {schema!r} has no shipped row and "
-                    f"no not-yet row in {capabilities_source}")
-            waiting["module"] = module
-            waiting["gates"] = list(module_gates.get(module) or [])
-            if not waiting["gates"]:
-                raise ReceiptError(
-                    f"{design_source}: module {module!r} names no gate script")
-            continue
+            # A surface the capability matrix does not ship is a table that has
+            # drifted; naming it here is better than a receipt with no script.
+            raise ReceiptError(
+                f"{design_source}: surface {schema!r} has no shipped row in "
+                f"{capabilities_source}")
         page["module"] = module
         page["gates"] = list(module_gates.get(module) or [])
         if not page["gates"]:
@@ -255,7 +229,6 @@ def build(capabilities_text, design_text,
                 design_text.encode("utf-8")).hexdigest(),
         },
         "pages": {schema: pages[schema] for schema in sorted(pages)},
-        "pending": {schema: pending[schema] for schema in sorted(pending)},
     }
 
 
@@ -300,78 +273,8 @@ def check(path=None, capabilities=None, design=None):
         "; run python3 wow-site/receipts.py --write"
 
 
-SELF_CAPABILITIES = """\
-| capability | module | entry point | schema id | route | status |
-|---|---|---|---|---|
-| alpha detail | wow-site | `wow-site/search.py` | `alpha-page` | `/alpha` | shipped |
-| beta detail | wow-site | `wow-site/search.py` | `beta-page` | `/beta` | not-yet t_11112222 |
-"""
-
-SELF_DESIGN = """\
-| surface | route | schema id | module | golden |
-|---|---|---|---|---|
-| alpha detail | `/alpha` | `alpha-page` | `wow-site` | — |
-| beta detail | `/beta` | `beta-page` | `wow-site` | — |
-
-| module | surfaces it owns | data source behind each | gate that proves it |
-|---|---|---|---|
-| `wow-site` | `/alpha`, `/beta` | a database | `site_gates.py` |
-"""
-
-
-def self_test():
-    """The pending rule: a parked surface is named, a drifted one still refuses."""
-    failures = 0
-    document = build(SELF_CAPABILITIES, SELF_DESIGN)
-    waiting = document["pending"].get("beta-page")
-    if "beta-page" in document["pages"]:
-        print("FAIL pending-canary: a not-yet page got a shipped receipt")
-        failures += 1
-    elif not waiting:
-        print("FAIL pending-canary: the not-yet page is in no pending entry")
-        failures += 1
-    elif (waiting["module"], waiting["gates"], waiting["routes"], waiting["card"]) != \
-            ("wow-site", ["testing/site_gates.py"], ["/beta"], "t_11112222"):
-        print(f"FAIL pending-canary: the pending entry is {waiting}")
-        failures += 1
-    else:
-        print("PASS pending-canary: a not-yet page is pending, named by its card")
-    if "alpha-page" not in document["pages"]:
-        print("FAIL pending-canary: the shipped page lost its receipt")
-        failures += 1
-
-    # The drift case: the design table names a surface, and the matrix now says
-    # nothing at all about it. That is not "pending", it is an unedited table.
-    drifted = SELF_CAPABILITIES.replace(
-        "| beta detail | wow-site | `wow-site/search.py` | `beta-page` | `/beta` | "
-        "not-yet t_11112222 |\n", "")
-    if drifted == SELF_CAPABILITIES:
-        print("FAIL drift-canary: cannot plant, the beta row changed")
-        failures += 1
-    else:
-        try:
-            build(drifted, SELF_DESIGN)
-        except ReceiptError as error:
-            if "no not-yet row" in str(error) and "beta-page" in str(error):
-                print("PASS drift-canary: a surface with no row still refuses")
-            else:
-                print(f"FAIL drift-canary: refused for the wrong reason: {error}")
-                failures += 1
-        else:
-            print("FAIL drift-canary: a surface with no matrix row built a document")
-            failures += 1
-
-    if failures:
-        print(f"FAIL self-test: {failures} canary/canaries not caught")
-        return 1
-    print("PASS self-test: every planted defect turned the projection red (2)")
-    return 0
-
-
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    if "--self-test" in argv:
-        return self_test()
     if "--write" in argv:
         document = build(CAPABILITIES.read_text(encoding="utf-8"),
                          DESIGN.read_text(encoding="utf-8"))

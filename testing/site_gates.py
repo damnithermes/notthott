@@ -9400,7 +9400,6 @@ EXPECTED_MENU_ROWS = (
      "which professions pay on this book, and why it is not a tier list",
      "/professions"),
     ("flip scan", "flip scan", "/flip-scan"),
-    ("vendor watch", "vendor watch", "/vendor-watch"),
     ("how do i install the addon", "install the Notthott.bot Addon", "/addon"),
     ("what changed in the patch",
      "what changed between two client builds, and when", "/timeline"),
@@ -9968,10 +9967,6 @@ ASK_ROWS = (
      "schema": "wow-auction-flip-scan/1",
      "needles": ("Flip scan", "No item clears that floor"),
      "same": ("/flip-scan", {})},
-    {"intent": "vendor_watch", "line": "vendor watch",
-     "schema": "wow-auction-vendor-watch/1",
-     "needles": ("Vendor watch", "Vendor stock is finite"),
-     "same": ("/vendor-watch", {})},
     {"intent": "addon_install", "line": "how do i install the addon",
      "schema": "addon-install",
      "needles": ("Install the Notthott.bot Addon",
@@ -12806,16 +12801,17 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "ask-missing")
         failures += expect_red("ask-missing canary", code, output, "ask-missing")
 
-        # 22. Point one phrasing at another intent: ask-intent:vendor_watch must
-        # go red, or a question about vendors could answer the flip scan.
+        # 22. Point one phrasing at another intent: ask-intent:flip_scan must
+        # go red, or a question about the auction scan could answer the
+        # profession screen.
         module_copy = tmp / "module-askwrongintent"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "ask.py",
-               '    _rule("vendor_watch", r"\\bvendor\\s*watch\\b", 80),',
-               '    _rule("flip_scan", r"\\bvendor\\s*watch\\b", 80),')
-        code, output = _run_child(module_copy, fixture, "ask-intent:vendor_watch")
+               '    _rule("flip_scan", r"\\bflip[\\s-]*scan\\b", 80),',
+               '    _rule("profession_gold", r"\\bflip[\\s-]*scan\\b", 80),')
+        code, output = _run_child(module_copy, fixture, "ask-intent:flip_scan")
         failures += expect_red("ask-intent canary", code, output,
-                               "ask-intent:vendor_watch")
+                               "ask-intent:flip_scan")
 
         # 23. Let an unmatched line become a search: ask-parse must go red, or a
         # keyboard mash would be answered as a guess instead of the menu.

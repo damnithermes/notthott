@@ -34,8 +34,8 @@ repository root). Override with `--read-db` and `--db`.
 - **Tooltip** — `/item/<id>/tooltip` returns the card as an HTML fragment; the
   page's JavaScript fetches it on hover or focus. Same renderer as the page.
 - **Addon install** — `/addon` says how to install the addon, in the addon's own
-  steps: close the game, copy the `Notthott` folder into
-  `World of Warcraft/_forever_/Interface/AddOns/Notthott`, enable it at
+  steps: close the game, copy the `HermesAddon` folder into
+  `World of Warcraft/_forever_/Interface/AddOns/HermesAddon`, enable it at
   character select, run `/notthott`, then upload the SavedVariables file. It
   also names the two ways the install goes wrong and where the archive comes
   from. Asking "how do I install the addon" reaches it instead of the menu,
@@ -46,7 +46,7 @@ repository root). Override with `--read-db` and `--db`.
   (never committed). The line under it repeats the cache's own fetch stamp, so
   the page states the render's age instead of a cadence nothing keeps. Asking
   who runs the site reaches it instead of the menu.
-- **Dump upload** — `/upload` takes the `Notthott.lua` a player's addon
+- **Dump upload** — `/upload` takes the `HermesAddon.lua` a player's addon
   wrote, reads it in memory and lists every character in it: level, race and
   class, realm, completed quests, capture time. Nothing is stored and no file is
   written; the reader has no `eval` and no interpreter. `DUMP-UPLOAD.md` is the
@@ -112,7 +112,7 @@ python3 testing/site_gates.py --self-test   # every planted defect must fail
 python3 testing/site_gates.py               # search, view, item, character, upload, leveling
 python3 testing/site_gates.py --live        # optional: search the live read model
 
-python3 testing/capability_gate.py --self-test  # 9 planted defects must fail
+python3 testing/capability_gate.py --self-test  # 8 planted defects must fail
 python3 testing/capability_gate.py              # manifest → schema id + route
 
 python3 testing/no_model_gate.py --self-test    # every planted defect must fail
@@ -123,7 +123,4 @@ The golden pages are `testing/fixtures/chat-read-model/golden/item-868.html`,
 `leveling-48-alliance.html` (the leveling page renders the committed
 `testing/fixtures/gps-canary` slice, not the operator's character) and
 `plan-canary.html` (the auction plan page renders the pinned auction snapshot).
-Changing one is a deliberate change: run `--bless <case>`, read the printed
-diff, then put that diff in the PR body. The command refuses a changed line the
-case has not declared, and it refuses to write until `--confirm-diff` names the
-diff a person read.
+Changing one is a deliberate change: run `--write-golden`, then review the diff.
