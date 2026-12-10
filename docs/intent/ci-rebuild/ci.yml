@@ -1,0 +1,289 @@
+# CI Rebuild Spec — Draft Workflow File
+
+# This is the draft ci.yml for the four-gate pipeline.
+# It is structurally valid YAML. Check names match the ruleset.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # data-accuracy gate: data pipeline correctness, data integrity, static analysis
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  data-accuracy:
+    name: data-accuracy
+    runs-on: [self-hosted, linux, x64, notthott]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Portability scan (replaces portability job)
+      - name: portability scan
+        run: python3 testing/portability.py --full
+
+      # Vendor scan (replaces vendor job)
+      - name: vendor scan
+        run: python3 testing/vendor_gate.py --full
+
+      # Determinism ratchet
+      - name: determinism ratchet
+        run: python3 testing/determinism.py --full
+
+      # Claims audit
+      - name: claims audit
+        run: python3 testing/claims.py --full
+
+      # Data census
+      - name: data census
+        run: python3 testing/data_census.py --full
+
+      # Precedence gate
+      - name: precedence gate
+        run: python3 testing/precedence_gate.py --full
+
+      # Addon release gate
+      - name: addon release gate
+        run: python3 testing/addon_release.py --full
+
+      # Loop export
+      - name: loop export
+        run: python3 testing/loop_export.py --full
+
+      # Census audit
+      - name: census audit
+        run: python3 testing/census.py --full
+
+      # Worker lanes check
+      - name: worker lanes check
+        run: python3 testing/worktree_sweep.py --full
+
+      # Style gate
+      - name: style gate
+        run: python3 testing/style_gate.py --full
+
+      # Layout gate
+      - name: layout gate
+        run: python3 testing/layout_gate.py --full
+
+      # Provenance gate
+      - name: provenance gate
+        run: python3 testing/provenance_gate.py --full
+
+      # Repin trust root
+      - name: repin trust root
+        run: python3 testing/repin_trust_root.py --full
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # reproducible-inference gate: deterministic inference pipeline outputs
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  reproducible-inference:
+    name: reproducible-inference
+    runs-on: [self-hosted, linux, x64, notthott]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Highway executor (includes gates registry)
+      - name: highway executor
+        run: python3 testing/highway.py --full
+
+      # Gates registry check
+      - name: gates registry check
+        run: python3 testing/gates.py --full
+
+      # Pipeline parity check
+      - name: pipeline parity check
+        run: python3 testing/gates_parity.py --full
+
+      # CI steps check
+      - name: CI steps check
+        run: python3 testing/ci_steps.py --full
+
+      # Loop watchdog
+      - name: loop watchdog
+        run: python3 testing/loop_watchdog.py --full
+
+      # Process watchdog
+      - name: process watchdog
+        run: python3 testing/process_watchdog.py --full
+
+      # AGY verdict
+      - name: AGY verdict
+        run: python3 testing/agy_verdict.py --full
+
+      # AGY packet
+      - name: AGY packet
+        run: python3 testing/agy_packet.py --full
+
+      # PR triage
+      - name: PR triage
+        run: python3 testing/pr_triage.py --full
+
+      # Importer stress
+      - name: importer stress
+        run: python3 testing/import_stress.py --full
+
+      # Intent corpus
+      - name: intent corpus
+        run: python3 testing/corpus_intake.py --full
+
+      # Torture ledger
+      - name: torture ledger
+        run: python3 testing/torture_probe.py --full
+
+      # Torture loop
+      - name: torture loop
+        run: python3 testing/torture_loop.py --full
+
+      # Learning gate
+      - name: learning gate
+        run: python3 testing/learning_gate.py --full
+
+      # Search evaluation
+      - name: search evaluation
+        run: python3 testing/search_eval.py --full
+
+      # Ask evaluation
+      - name: ask evaluation
+        run: python3 testing/ask_eval.py --full
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # build-serve-health gate: build completes, server responds correctly
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  build-serve-health:
+    name: build-serve-health
+    runs-on: [self-hosted, linux, x64, notthott]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Site gates
+      - name: site gates
+        run: python3 testing/site_gates.py --full
+
+      # Serve harness
+      - name: serve harness
+        run: python3 testing/serve.py --full
+
+      # Link resolution
+      - name: link resolution
+        run: python3 testing/link_gate.py --full
+
+      # Map gate
+      - name: map gate
+        run: python3 testing/map_gate.py --full
+
+      # Numbers validation
+      - name: numbers validation
+        run: python3 testing/numbers_gate.py --full
+
+      # Serve gate
+      - name: serve gate
+        run: python3 testing/serve_gate.py --full
+
+      # Data coverage
+      - name: data coverage
+        run: python3 testing/coverage_gate.py --full
+
+      # Quest log coverage
+      - name: quest log coverage
+        run: python3 testing/quest_log_coverage_gate.py --full
+
+      # Trainer services
+      - name: trainer services
+        run: python3 testing/trainer_services_gate.py --full
+
+      # Reputation standing
+      - name: reputation standing
+        run: python3 testing/reputation_standing_gate.py --full
+
+      # Repair cost
+      - name: repair cost
+        run: python3 testing/item_repair_cost_gate.py --full
+
+      # Price history
+      - name: price history
+        run: python3 testing/price_history_gate.py --full
+
+      # Price supply
+      - name: price supply
+        run: python3 testing/price_supply_gate.py --full
+
+      # Chain: route freshness, live half monitor, pulse
+      - name: route freshness
+        run: python3 testing/route_freshness.py --full
+
+      - name: live half monitor
+        run: python3 testing/live_half_monitor.py --full
+
+      - name: pulse
+        run: python3 testing/pulse.py --full
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # trust-root gate: gate mechanism has not been tampered with
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Note: This gate runs via /usr/local/lib/notthott/trustgate.py post-merge.
+  # The CI job verifies the mechanism is in place and logs the check.
+
+  trust-root:
+    name: trust-root
+    runs-on: [self-hosted, linux, x64, notthott]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Trust root gate (pinned bytes)
+      - name: trust root gate
+        run: python3 testing/trust_root.py --full
+
+      # Merge path verification
+      - name: merge path verification
+        run: python3 testing/merge_pr.py --full
+
+      # PR preflight verification
+      - name: PR preflight verification
+        run: python3 testing/pr_preflight.py --full
+
+      # Process watchdog verification
+      - name: process watchdog verification
+        run: python3 testing/process_watchdog.py --full
+
+      # Lander verification
+      - name: lander verification
+        run: python3 testing/land.py --full
+
+      # Promotion filter verification
+      - name: promotion filter verification
+        run: python3 testing/triage.py --full
+
+      # Trust probes
+      - name: trust probes
+        run: python3 testing/trustprobes.py --full
+
+      # Autonomy permit
+      - name: autonomy permit
+        run: python3 testing/autonomy_permit.py --full
+
+      # Autonomy runner
+      - name: autonomy runner
+        run: python3 testing/autonomy_runner.py --full

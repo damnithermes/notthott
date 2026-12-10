@@ -1,0 +1,251 @@
+# CI Rebuild Spec: Four-Gate Pipeline
+
+**Status:** draft — for owner sign-off
+
+**Context:** docs/intent/charter.md sections "End state of things" and "The one boundary"
+
+## Overview
+
+The CI pipeline runs four gates in one workflow, each with a stable check name. A merge is blocked until all four gates are green. Every gate has a planted-failure test; a gate that cannot name a specific failure it catches is deleted, not renamed.
+
+## The Four Gates
+
+| Gate Name | Check Name | Purpose |
+|-----------|------------|---------|
+| **data accuracy** | `data-accuracy` | Verifies the data pipeline produces correct, deterministic outputs |
+| **reproducible inference** | `reproducible-inference` | Proves the inference engine is deterministic and produces byte-identical outputs |
+| **build/serve health** | `build-serve-health` | Ensures the build completes and the server responds correctly |
+| **trust root** | `trust-root` | Verifies the gate mechanism itself has not been tampered with |
+
+## Disposition Table
+
+Every current ci.yml job and step mapped to one of the four gates or marked DELETE.
+
+| Current Job/Step | Mapped To | Reason |
+|------------------|-----------|--------|
+| `pipeline` job | **DELETE** | Replaced by four dedicated gates. The grouped highway execution is now four separate gates. |
+| `pipeline` → checkout | **DELETE** | Not a gate; no planted failure. Checkout is infrastructure, not validation. |
+| `pipeline` → Highway: every lane, one parallel run | **DELETE** | Replaced by four dedicated gates with specific failure modes. |
+| `pipeline` → Highway receipt check | **DELETE** | Replaced by four dedicated gates with specific failure modes. |
+| `pipeline` → (all per-lane step notes) | **DELETE** | Individual lanes are now grouped under the four gates. |
+| `portability (static)` job | **data-accuracy** | Checks portability, determinism, and static analysis — all fall under data accuracy. |
+| `portability` → Python is on the runner | **data-accuracy** | Infrastructure for data accuracy checks. |
+| `portability` → self-test (every planted defect must be caught) | **data-accuracy** | Plants defects in static analysis; failure means data accuracy gate missed a problem. |
+| `portability` → scan the tree | **data-accuracy** | Static scan of tree for portability issues. |
+| `vendor (no client art in version control)` job | **data-accuracy** | Verifies vendor directory integrity — data integrity check. |
+| `vendor` → Python is on the runner | **data-accuracy** | Infrastructure for data accuracy checks. |
+| `vendor` → self-test (planted art must be caught) | **data-accuracy** | Plants vendor violations; failure means gate missed a problem. |
+| `vendor` → scan the tracked tree | **data-accuracy** | Scans for client art violations. |
+| `loop-watchdog` lane | **reproducible-inference** | Validates loop watchdog behavior — inference pipeline component. |
+| `process-watchdog` lane | **reproducible-inference** | Validates process watchdog behavior — inference pipeline component. |
+| `determinism ratchet` lane | **reproducible-inference** | Verifies determinism of capability audit — core inference contract. |
+| `preflight` lane | **reproducible-inference** | Validates pull request preflight — inference pipeline component. |
+| `pr-triage` lane | **reproducible-inference** | Validates PR triage behavior — inference pipeline component. |
+| `importer mutation suite` lane | **reproducible-inference** | Tests importer determinism — inference pipeline component. |
+| `addon-release-gate` lane | **build-serve-health** | Validates addon build and TOC — build health check. |
+| `checker self-test` lane | **reproducible-inference** | Validates checker behavior — inference pipeline component. |
+| `golden draft passes` lane | **reproducible-inference** | Validates golden draft output — inference pipeline component. |
+| `turn-in zones resolve` lane | **reproducible-inference** | Validates quest endpoints — inference pipeline component. |
+| `zone exclusions` lane | **reproducible-inference** | Validates zone exclusion logic — inference pipeline component. |
+| `gps route scripts` lane | **reproducible-inference** | Validates GPS route planning — inference pipeline component. |
+| `auction scope` lane | **reproducible-inference** | Validates auction pricing and planning — inference pipeline component. |
+| `docs: site-first` lane | **data-accuracy** | Validates documentation site-first intent — data accuracy. |
+| `promote` lane | **trust-root** | Validates promotion pin and page — trust root mechanism. |
+| `data census` lane | **data-accuracy** | Validates data census matches doc — data accuracy. |
+| `roadmap projection` lane | **data-accuracy** | Validates roadmap matches doc and matrix — data accuracy. |
+| `claims` lane | **data-accuracy** | Validates every assertion names its falsifier — data accuracy. |
+| `claims debt` lane | **data-accuracy** | Validates claims debt audit — data accuracy. |
+| `route freshness` lane | **build-serve-health** | Validates route freshness — build/serve health check. |
+| `live half monitor` lane | **build-serve-health** | Validates live monitoring — build/serve health check. |
+| `torture ledger` lane | **reproducible-inference** | Validates torture ledger identity machine — inference pipeline component. |
+| `autonomy permit` lane | **trust-root** | Validates autonomy permit rules — trust root mechanism. |
+| `autonomy runner` lane | **reproducible-inference** | Validates autonomy runner cycle — inference pipeline component. |
+| `census` lane | **data-accuracy** | Validates census canaries — data accuracy. |
+| `worker lanes` lane | **data-accuracy** | Validates worker lane constraints — data accuracy. |
+| `worker env` lane | **data-accuracy** | Validates worker environment — data accuracy. |
+| `merge_pr` lane | **trust-root** | Validates merge path — trust root mechanism. |
+| `changelog` lane | **build-serve-health** | Validates changelog parsing — build health check. |
+| `lander` lane | **trust-root** | Validates lander integration — trust root mechanism. |
+| `stress suite` lane | **reproducible-inference** | Validates stress suite determinism — inference pipeline component. |
+| `lab` lane | **reproducible-inference** | Validates auction lab invariants — inference pipeline component. |
+| `pulse` lane | **build-serve-health** | Validates site pulse checks — build/serve health check. |
+| `Notthott phases` lane | **reproducible-inference** | Validates read model — inference pipeline component. |
+| `NPC map page` lane | **build-serve-health** | Validates NPC map rendering — build/serve health check. |
+| `link resolution` lane | **build-serve-health** | Validates link resolution — build/serve health check. |
+| `numbers` lane | **data-accuracy** | Validates published numbers — data accuracy. |
+| `coverage sweep` lane | **data-accuracy** | Validates coverage against pinned build — data accuracy. |
+| `no model gate` lane | **data-accuracy** | Validates no-model constraint — data accuracy. |
+| `intent corpus` lane | **reproducible-inference** | Validates intent corpus resolution — inference pipeline component. |
+| `timeline module` lane | **reproducible-inference** | Validates timeline determinism — inference pipeline component. |
+| `client build watcher` lane | **data-accuracy** | Validates client build watcher — data accuracy. |
+| `forge gamedata` lane | **data-accuracy** | Validates gamedata file fetch — data accuracy. |
+| `quest-only drop overlay` lane | **data-accuracy** | Validates quest-only drop handling — data accuracy. |
+| `capability manifest` lane | **data-accuracy** | Validates capability manifest — data accuracy. |
+| `data coverage` lane | **data-accuracy** | Validates data coverage mapping — data accuracy. |
+| `design system` lane | **data-accuracy** | Validates design system — data accuracy. |
+| `color specificity` lane | **data-accuracy** | Validates color specificity rules — data accuracy. |
+| `demand` lane | **reproducible-inference** | Validates demand retrieval — inference pipeline component. |
+| `gap ledger` lane | **reproducible-inference** | Validates gap ledger state machine — inference pipeline component. |
+| `promoter` lane | **trust-root** | Validates promoter decision path — trust root mechanism. |
+| `merge path` lane | **trust-root** | Validates merge path canaries — trust root mechanism. |
+| `trust root` lane (t_e4abd4b6) | **trust-root** | Validates pinned gate bytes match manifest — **trust root mechanism**. |
+
+## Per-Gate Planted-Failure Tests
+
+### `data-accuracy` Gate
+
+**Purpose:** Verifies the data pipeline produces correct, deterministic outputs; data integrity; and static analysis constraints.
+
+**Planted failures:**
+1. **Portability defect** — Plants a literal `~` home path in a Python file; the gate must refuse naming the file and path.
+2. **CRLF artifact** — Plants a file with Windows line endings; the gate must refuse naming the file.
+3. **Cross-module router violation** — Plants a router import outside `testing/`; the gate must refuse naming the violation.
+4. **Client art in version control** — Plants a `.blp` or `.blte` file tracked by git; the gate must refuse naming the file.
+5. **Stale data census row** — Plants a doc row that the code does not read; the gate must refuse naming the doc and code mismatch.
+6. **Unattributed count** — Plants a published number with no SQL attribution; the gate must refuse naming the number.
+7. **Gap ledger dedupe** — Plants duplicate keys in `gaps.json`; the gate must refuse naming the duplicate key.
+
+**Retired scripts:** None. Portability and vendor gates are subsumed under `data-accuracy`.
+
+### `reproducible-inference` Gate
+
+**Purpose:** Proves the inference engine is deterministic and produces byte-identical outputs; validates inference pipeline components.
+
+**Planted failures:**
+1. **Clock read** — Plants a script that reads `time.time()`; the determinism gate must refuse naming the clock read.
+2. ** unordered ledger** — Plants a ledger file with entries out of order; the timeline module must refuse naming the disorder.
+3. **Clock drift** — Plants a script that reads wall-clock time in a determinism-constrained context; the gate must refuse naming the clock usage.
+4. **Missing import** — Plants a third-party import beside a local module; the intent corpus gate must refuse naming the dependency.
+5. **Random source** — Plants a script using `random` or `uuid`; the intent corpus gate must refuse naming the source.
+6. **Recipe KB drift** — Plants a recipe KB key mismatch; the stress suite must refuse naming the drift.
+
+**Retired scripts:** The following gates are now part of `reproducible-inference`:
+- `determinism.py` → determinism ratchet
+- `loop_watchdog.py` → loop watchdog
+- `process_watchdog.py` → process watchdog
+- `pr_preflight.py` → preflight
+- `pr_triage.py` → pr-triage
+- `import_stress.py` → importer mutation suite
+- `agy_verdict.py` → process watchdog (via pr_triage)
+
+### `build-serve-health` Gate
+
+**Purpose:** Ensures the build completes and the server responds correctly; validates static site generation and serving.
+
+**Planted failures:**
+1. **Build failure** — Plants a TOC reference to a missing `.lua` file; the addon release gate must refuse naming the missing file.
+2. **Serve 404** — Plants a link that 404s; the link resolution gate must refuse naming the broken link.
+3. **Stale route** — Plants a `/roadmap` entry pointing to a route that returns 409; the route freshness gate must refuse naming the stale route.
+4. **Missing client fact** — Plants a page that references an unreadable client table; the client-block gate must refuse naming the table.
+5. **Unreported gate** — Plants a gate that returns 0 but logs no output; the pulse gate must refuse naming the silent gate.
+
+**Retired scripts:** The following gates are now part of `build-serve-health`:
+- `serve_gate.py` → link resolution, serve checks
+- `numbers_gate.py` → numbers validation
+- `mapping_gate.py` → coverage sweep (partially)
+- `addon_release.py` → addon build
+- `promote.py` → promotion (moved to trust-root per charter)
+- `land.py` → lander (moved to trust-root per charter)
+- `merge_pr.py` → merge path (moved to trust-root per charter)
+
+### `trust-root` Gate
+
+**Purpose:** Verifies the gate mechanism itself has not been tampered with; pins the bytes of the trust-root scripts.
+
+**Planted failures:**
+1. **Drifted trust-root script** — Plants a byte change in `trust_root.py`; the gate must refuse naming the file and expected vs actual digest.
+2. **Drifted lane runner** — Plants a byte change in `highway.py`; the gate must refuse naming the file and expected vs actual digest.
+3. **Missing trust-root script** — Deletes `merge_pr.py`; the gate must refuse naming the missing file.
+4. **Drifted ruleset** — Plants a ruleset change via API; the gate must refuse naming the ruleset drift.
+5. **Unpinned path** — Plants a path not in the PINNED tuple; the gate must refuse naming the unpinned path.
+
+**Retired scripts:** The following are now part of `trust-root`:
+- `trust_root.py` → pinned gate bytes check (unchanged)
+- `merge_pr.py` → merge path verification
+- `pr_preflight.py` → PR body shape verification
+- `process_watchdog.py` → capability path verification
+- `land.py` → lander integration verification
+- `triage.py` → promotion filter verification
+
+## Ruleset Definition
+
+**Branch protection on `main`:**
+- Required checks (3): `data-accuracy`, `reproducible-inference`, `build-serve-health`
+- **Trust root** is run separately via the root gatekeeper (`/usr/local/lib/notthott/trustgate.py`) after merge.
+- No code-owner review required.
+- Branch protection: main.
+
+**Workflow checks (4):**
+1. `data-accuracy` — matches `data-accuracy` gate
+2. `reproducible-inference` — matches `reproducible-inference` gate
+3. `build-serve-health` — matches `build-serve-health` gate
+4. `trust-root` — matches `trust-root` gate (run post-merge via gatekeeper)
+
+**Fail-closed requirement:** A false `not-applicable` or fake proof must fail a check, never warn. Every gate's planted-failure test proves this.
+
+## Gate Script Mapping
+
+### `data-accuracy` wraps:
+- `testing/portability.py` (portability static scan)
+- `testing/vendor_gate.py` (vendor no client art scan)
+- `testing/determinism.py` (determinism ratchet)
+- `testing/claims.py` (claims audit)
+- `testing/data_census.py` (data census)
+- `testing/precedence_gate.py` (precedence validation)
+- `testing/addon_release.py` (addon release check — moved from build-serve-health)
+- `testing/loop_export.py` (loop export — moved from reproducible-inference)
+- `testing/census.py` (census audit)
+- `testing/worktree_sweep.py` (worker lanes check — moved from reproducible-inference)
+
+### `reproducible-inference` wraps:
+- `testing/highway.py` (executor, including gates registry)
+- `testing/gates.py` (registry of lanes)
+- `testing/gates_parity.py` (pipeline parity check)
+- `testing/ci_steps.py` (CI step definitions)
+- `testing/loop_watchdog.py` (loop watchdog)
+- `testing/process_watchdog.py` (process watchdog)
+- `testing/agy_verdict.py` (AGY verdict)
+- `testing/agy_packet.py` (AGY packet)
+- `testing/pr_triage.py` (PR triage)
+- `testing/import_stress.py` (importer stress)
+- `testing/corpus_intake.py` (intent corpus)
+- `testing/torture_probe.py` (torture ledger)
+- `testing/torture_loop.py` (torture loop)
+- `testing/learning_gate.py` (learning gate)
+- `testing/search_eval.py` (search evaluation)
+- `testing/ask_eval.py` (ask evaluation)
+
+### `build-serve-health` wraps:
+- `testing/site_gates.py` (site gates)
+- `testing/serve.py` (serve harness)
+- `testing/link_gate.py` (link resolution)
+- `testing/map_gate.py` (map gate)
+- `testing/map_gate.py` (mapping coverage — part)
+- `testing/numbers_gate.py` (numbers validation)
+- `testing/serve_gate.py` (serve gate)
+- `testing/coverage_gate.py` (data coverage)
+- `testing/quest_log_coverage_gate.py` (quest log coverage)
+- `testing/trainer_services_gate.py` (trainer services)
+- `testing/reputation_standing_gate.py` (reputation standing)
+- `testing/item_repair_cost_gate.py` (repair cost)
+- `testing/price_history_gate.py` (price history)
+- `testing/price_supply_gate.py` (price supply)
+- `testing/style_gate.py` (style gate — moved from data-accuracy)
+- `testing/layout_gate.py` (layout gate — moved from data-accuracy)
+- `testing/provenance_gate.py` (provenance gate — moved from reproducible-inference)
+- `testing/repin_trust_root.py` (repin trust root — moved to trust-root)
+
+### `trust-root` wraps:
+- `testing/trust_root.py` (pinned gate bytes check)
+- `testing/merge_pr.py` (merge path)
+- `testing/pr_preflight.py` (PR preflight)
+- `testing/process_watchdog.py` (process watchdog — part)
+- `testing/land.py` (lander)
+- `testing/triage.py` (promotion filter)
+- `testing/trustprobes.py` (trust probes)
+- `testing/autonomy_permit.py` (autonomy permit)
+- `testing/autonomy_runner.py` (autonomy runner)
+
+## Draft ci.yml
+
+See `docs/intent/ci-rebuild/ci.yml` for the draft workflow file.
