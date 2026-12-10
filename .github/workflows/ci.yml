@@ -348,6 +348,12 @@ jobs:
       # the forbidden random source to be named, then corrupts every
       # expectation. The live run is `--strict`: a case that stops resolving is
       # a build failure, which is the point of running it here at all.
+      # The replay lane enforces the hand-derived oracle: nothing ran
+      # `--replay` against testing/fixtures/ask-eval/expected.json, so a
+      # re-derived or drifted expectation went unnoticed. The lane exits 1 on
+      # the first differing case and names it. It is separate from the reader
+      # replays because that table's globs are the wow-* readers, not harness
+      # scripts under testing/.
       # The timeline module's one determinism claim: the same exports built
       # twice are the same bytes, the committed document is what the committed
       # ledgers assemble to, and every bad input is refused by name. #113 merged

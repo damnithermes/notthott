@@ -266,6 +266,12 @@
   "cwd": null
  },
  {
+  "name": "Ask replay: the committed fixture passes every case",
+  "run": "out=$(python3 testing/ask_eval.py --replay testing/fixtures/ask-eval/expected.json 2>&1); rc=$?; printf \"%s\\n\" \"$out\"; if [ \"$rc\" -ne 0 ]; then printf \"%s\\n\" \"$out\" | grep -m1 \"^FAIL replay:\"; fi; exit \"$rc\"",
+  "env": {},
+  "cwd": null
+ },
+ {
   "name": "Timeline ledger: deterministic bytes, assembly, named refusals",
   "run": "python wow-timeline/tests/test_ledger.py --self-test\npython wow-timeline/tests/test_ledger.py",
   "env": {},

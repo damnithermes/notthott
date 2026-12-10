@@ -1,0 +1,3 @@
+### Fixed
+
+- **The hand-derived ask-eval replay fixture covers the whole corpus.** `expected.json` carried 99 of the 103 cases in `testing/fixtures/chat-intent-corpus/cases.json`, so `--replay` failed on the four rows added after the last transcription (`search-where-do-i-buy-name`, `search-who-sells-name`, `item-model-named`, `npc-model-look-like`) and on three summary counts, and nothing ran it to notice. Re-derived from the corpus at be57174: 103 rows, 88 matched + 6 ambiguous + 9 menu, 34/34 intents. `--replay`, `--strict` and `--self-test` green.
