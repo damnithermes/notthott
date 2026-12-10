@@ -69,8 +69,10 @@ jobs:
       # Layout gate (with self-test)
       - name: layout gate self-test
         run: python3 testing/layout_gate.py --self-test
+      - name: layout capture
+        run: python3 testing/design_capture.py --out "$RUNNER_TEMP/layout-probes"
       - name: layout gate
-        run: python3 testing/layout_gate.py
+        run: python3 testing/layout_gate.py --probes "$RUNNER_TEMP/layout-probes"
 
       # Docs site-first (with self-test)
       - name: docs gate self-test
