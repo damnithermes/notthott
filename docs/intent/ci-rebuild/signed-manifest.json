@@ -6,15 +6,52 @@
   "ruleset_sha256": "33e402f1b71b16aebaee2f8cb26642fdf1f6bfdecd7e196d94a6776b8d03ca0d",
   "verifier": {
     "path": "testing/signed_set_check.py",
-    "sha256": "3642c4662dea2d6dd07a120ddaf03fb5049d937f39238e574ec068f76cc674e4"
+    "sha256": "9dfed9185dabb84a19de08d2cf85b39a0e78c2fc7ecceeafda70e58577fa7577"
   },
   "adaptations_dir": "docs/intent/ci-rebuild/signed-adaptations",
   "adaptations": {
-    "gates-enforcer-lanes.patch": "67f18ff52537ceecf13c8f1e5bf82edcd559c04a0790513b78aab33e37467566",
-    "gates_parity-4job-shape.patch": "7747e4e9d6def03742fd963020c55b998625f5c10086a20313fb5662a21ad9ff",
-    "hand_step_ledger.patch": "74f718eed5eff9bfacb29ca4a89950836bdb6e22ceb3d49ee898af15c1e3b72d",
-    "numbers_gate-stats.patch": "73d530bab068c17ba2efa9f71bcb9f9836ca8bba98d5aee675e342577996c9ee",
-    "queue_watchdog.patch": "d04fbfc03155e390755d360ec1611ec3de81f21a6b894c8bb0404275132dbbcd",
-    "stale_card_reaper.patch": "a19f4af793620d314a0e1f2d3a9cad5a9c0324bc6d2c851eb48ecc92adfd30c8"
+    "gates-enforcer-lanes.patch": {
+      "patch_sha256": "67f18ff52537ceecf13c8f1e5bf82edcd559c04a0790513b78aab33e37467566",
+      "targets": {
+        "testing/gates.py": "8dec8f7088c42ba70eaa3189b84015749f97dd2d2224e772c10ea3bd73d0fd45"
+      }
+    },
+    "gates_parity-4job-shape.patch": {
+      "patch_sha256": "7747e4e9d6def03742fd963020c55b998625f5c10086a20313fb5662a21ad9ff",
+      "targets": {
+        "testing/gates_parity.py": "46c805d91d6861dd18e821de855dbda06e48dfa69bb8ff6260d71c947ba607d3"
+      }
+    },
+    "hand_step_ledger.patch": {
+      "patch_sha256": "74f718eed5eff9bfacb29ca4a89950836bdb6e22ceb3d49ee898af15c1e3b72d",
+      "targets": {
+        "testing/hand_step_ledger.py": "fc83bd8088d80ae4cb49033f13b9719e7e1319b7cb5f8cfe5afce3148aa7831c"
+      }
+    },
+    "numbers_gate-stats.patch": {
+      "patch_sha256": "73d530bab068c17ba2efa9f71bcb9f9836ca8bba98d5aee675e342577996c9ee",
+      "targets": {
+        "testing/numbers_gate.py": "d2ef2db64ae7bb93dfd3ab16f8f5c398c4d16ce7be0f9e7a8218f127fd155421"
+      }
+    },
+    "queue_watchdog.patch": {
+      "patch_sha256": "d04fbfc03155e390755d360ec1611ec3de81f21a6b894c8bb0404275132dbbcd",
+      "targets": {
+        "testing/queue_watchdog.py": "1c6e7e891ec04d3e231710f4c85e2f6745129bcb84ec539eb44f9cb3c3f7a5a4"
+      }
+    },
+    "stale_card_reaper.patch": {
+      "patch_sha256": "a19f4af793620d314a0e1f2d3a9cad5a9c0324bc6d2c851eb48ecc92adfd30c8",
+      "targets": {
+        "testing/stale_card_reaper.py": "a9bff8985169f72bf4989986c7c23a6f13aa842f23bcb8992cbbe2039d091d79"
+      }
+    },
+    "trust_root-pins.patch": {
+      "patch_sha256": "ea4212b19f966fcc4a47dc35da347d1aee4901ab902e1d8c2c1a25f4a2a24bdc",
+      "targets": {
+        "testing/fixtures/trust-root/cases.json": "164bd3ae2af5eacd4dff8b9e4e291d5a835b368b4794ab4771735a12162adfbb",
+        "testing/trust_root.py": "f70b0dc13b7760585b20473425733ef7a7af861a417f8071788a28611c08b33e"
+      }
+    }
   }
 }

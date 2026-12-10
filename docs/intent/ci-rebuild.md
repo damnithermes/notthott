@@ -37,9 +37,9 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 | `vendor` → self-test (planted art must be caught) | **data-accuracy** | `testing/vendor_gate.py` | Plants vendor violations; failure means gate missed a problem. |
 | `vendor` → scan the tracked tree | **data-accuracy** | `testing/vendor_gate.py` | Scans for client art violations. |
 | `loop-watchdog` lane | **reproducible-inference** | `testing/loop_watchdog.py` | Validates loop watchdog behavior — inference pipeline component. |
-| `process-watchdog` lane | **reproducible-inference** | `testing/agy_verdict.py` | Validates process watchdog behavior — inference pipeline component. |
+| `process-watchdog` lane | **reproducible-inference** | `testing/agy_verdict.py`, `testing/process_watchdog.py` | Validates process watchdog and AGY verdict behavior — inference pipeline component. |
 | `determinism ratchet` lane | **reproducible-inference** | `testing/determinism.py` | Verifies determinism of capability audit — core inference contract. |
-| `preflight` lane | **reproducible-inference** | `testing/agy_packet.py` | Validates pull request preflight — inference pipeline component. |
+| `preflight` lane | **reproducible-inference** | `testing/agy_packet.py`, `testing/pr_preflight.py` | Validates pull request preflight and AGY packet behavior — inference pipeline component. |
 | `pr-triage` lane | **reproducible-inference** | `testing/pr_triage.py` | Validates PR triage behavior — inference pipeline component. |
 | `importer mutation suite` lane | **reproducible-inference** | `testing/import_stress.py` | Tests importer determinism — inference pipeline component. |
 | `addon-release-gate` lane | **build-serve-health** | `testing/addon_release.py` | Validates addon build and TOC — build health check. |
@@ -52,7 +52,7 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 | `docs: site-first` lane | **data-accuracy** | `testing/docs_gate.py` | Validates documentation site-first intent — data accuracy. |
 | `promote` lane | **trust-root** | `testing/promote.py` | Validates promotion pin and page — trust root mechanism. |
 | `data census` lane | **data-accuracy** | `testing/data_census.py` | Validates data census matches doc — data accuracy. |
-| `roadmap projection` lane | **data-accuracy** | `testing/roadmap_snapshot.py` | Validates roadmap matches doc and matrix — data accuracy. |
+| `roadmap projection` lane | **data-accuracy** | `testing/roadmap_snapshot.py`, `testing/roadmap_gate.py` | Validates roadmap snapshot and gate against doc and matrix — data accuracy. |
 | `claims` lane | **data-accuracy** | `testing/claims.py` | Validates every assertion names its falsifier — data accuracy. |
 | `claims debt` lane | **data-accuracy** | `testing/claims.py` | Validates claims debt audit — data accuracy. |
 | `route freshness` lane | **build-serve-health** | `testing/serve_gate.py` | Validates route freshness — build/serve health check. |
@@ -106,6 +106,18 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 | `queue watchdog` lane (new) | **reproducible-inference** | `testing/queue_watchdog.py` | Detects a silent merge queue — process component; added by the Stage-3 PR from build/limbo-enforcers (7dd3969). |
 | `stale-card reaper` lane (new) | **reproducible-inference** | `testing/stale_card_reaper.py` | Flags stale board cards — process component; added by the Stage-3 PR from build/limbo-enforcers (7dd3969). |
 | `hand-step ledger` lane (new) | **reproducible-inference** | `testing/hand_step_ledger.py` | Records owner hand steps and flags repeats — process component; added by the Stage-3 PR from build/limbo-enforcers (7dd3969). |
+| `absence` lane | **data-accuracy** | `testing/absence_gate.py` | Validates the six judged absence surfaces and their wording rules — data accuracy. |
+| `layout` lane | **data-accuracy** | `testing/layout_gate.py` | Validates layout invariants and property constraints — data accuracy. |
+| `refusal census` lane | **data-accuracy** | `testing/refusal_census.py` | Audits route refusal classification, freshness bounds, and `/roadmap` consistency — data accuracy. |
+| `avatar geoset` lane | **build-serve-health** | `testing/avatar_geoset.py` | Validates avatar geoset coverage and rendering assets — build/serve health. |
+| `mapping coverage` lane | **build-serve-health** | `testing/mapping_gate.py` | Sweeps renderer lookup tables against the pinned build's recorded values — build/serve health. |
+| `serve harness` lane | **build-serve-health** | `testing/serve.py` | CLI probe for the loopback HTTP serving harness (exercised end to end by `link_gate.py`) — build/serve health. |
+| `promotion filter (triage)` lane | **trust-root** | `testing/triage.py` | Validates promotion filter self-test and bindings — trust root mechanism. |
+| `autonomy check` lane | **reproducible-inference** | `testing/autonomy_check.py` | Validates autonomy-loop iteration chain and frozen conditions — inference pipeline component. |
+| `issue links` lane | **reproducible-inference** | `testing/issue_links.py` | Verifies every merged PR links an issue or explicit rationale — inference pipeline component. |
+| `money contract` lane | **reproducible-inference** | `testing/money_contract.py` | Validates deterministic copper/money formatting and contract invariants — inference pipeline component. |
+| `question corpus` lane | **reproducible-inference** | `testing/question_gate.py` | Validates the 62-question player demand corpus integrity and path classification — inference pipeline component. |
+| `torture loop` lane | **reproducible-inference** | `testing/torture_loop.py` | CLI probe for the torture loop driver (live run requires vendored Polestar) — inference pipeline component. |
 
 ## Per-Gate Planted-Failure Tests
 
@@ -120,8 +132,7 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 4. **Client art in version control** — Plants a `.blp` or `.blte` file tracked by git; the gate must refuse naming the file.
 5. **Stale data census row** — Plants a doc row that the code does not read; the gate must refuse naming the doc and code mismatch.
 6. **Unattributed count** — Plants a published number with no SQL attribution; the gate must refuse naming the number.
-7. **Gap ledger dedupe** — Plants duplicate keys in `gaps.json`; the gate must refuse naming the duplicate key.
-8. **Precedence false-positive** — Plants a field missing a valid tier reference; the precedence gate must refuse naming the violation.
+7. **Precedence false-positive** — Plants a field missing a valid tier reference; the precedence gate must refuse naming the violation.
 
 ### `reproducible-inference` Gate
 
@@ -129,13 +140,15 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 
 **Planted failures:**
 1. **Clock read** — Plants a script that reads `time.time()`; the determinism gate must refuse naming the clock read.
-2. ** unordered ledger** — Plants a ledger file with entries out of order; the timeline module must refuse naming the disorder.
+2. **Unordered ledger** — Plants a ledger file with entries out of order; the timeline module must refuse naming the disorder.
 3. **Clock drift** — Plants a script that reads wall-clock time in a determinism-constrained context; the gate must refuse naming the clock usage.
 4. **Missing import** — Plants a third-party import beside a local module; the intent corpus gate must refuse naming the dependency.
 5. **Random source** — Plants a script using `random` or `uuid`; the intent corpus gate must refuse naming the source.
 6. **Recipe KB drift** — Plants a recipe KB key mismatch; the stress suite must refuse naming the drift.
 7. **Fake proof** — Plants a script that produces a false-positive pass without a named failure; the gate must refuse the pass.
 8. **False not-applicable** — Plants a failing lane that reports not-applicable to dodge its failure; the gate must refuse the dodge and run the lane.
+9. **Gap ledger dedupe** — Plants duplicate keys in `gaps.json`; `testing/learning_gate.py` must refuse naming the duplicate key.
+10. **Unreported gate (the pulse gate)** — Plants a gate that returns 0 but logs no output; `testing/loop_export.py` must refuse naming the silent gate.
 
 ### `build-serve-health` Gate
 
@@ -146,8 +159,7 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 2. **Serve 404** — Plants a link that 404s; the link resolution gate must refuse naming the broken link.
 3. **Stale route** — Plants a `/roadmap` entry pointing to a route that returns 409; the route freshness gate must refuse naming the stale route.
 4. **Missing client fact** — Plants a page that references an unreadable client table; the client-block gate must refuse naming the table.
-5. **Unreported gate** — Plants a gate that returns 0 but logs no output; the pulse gate must refuse naming the silent gate.
-6. **Price history fake pass** — Plants a price history entry that doesn't recompute from the pinned build; the gate must refuse the pass.
+5. **Price history fake pass** — Plants a price history entry that doesn't recompute from the pinned build; the gate must refuse the pass.
 
 ### `trust-root` Gate
 
@@ -186,11 +198,58 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 
 ## Sign-off binding and the signed set
 
-**Binding the signature to the artifact.** The owner signs the Stage-1 text once. The Stage-1 signed set is the `ci.yml` text, the `ruleset.json` payload, the adaptation patches under `docs/intent/ci-rebuild/signed-adaptations/`, the verifier `testing/signed_set_check.py` itself, and the sha256 digest manifest `docs/intent/ci-rebuild/signed-manifest.json` whose digests Ian's signature covers (charter, Execution sequence 1 & 3). The Stage-3 PR pins that signed set by sha256 in the PR body, and its own checks — run by `testing/signed_set_check.py` (shipped in this Stage-1 signed set; its own bytes verified against `signed-manifest.json` on every `--check` run and recorded in the root receipt) — assert the landed `.github/workflows/ci.yml`, `ruleset.json`, every adaptation patch, and the verifier's own bytes match the signed manifest, and that the required-check set, workflow shape, self-tests, and gate script coverage match. Nothing merges on "close enough."
+**Binding the signature to the artifact.** The owner signs the Stage-1 text once. The Stage-1 signed set is the `ci.yml` text, the `ruleset.json` payload, the adaptation patches under `docs/intent/ci-rebuild/signed-adaptations/`, the post-patch landed target files those patches produce against `base_commit` (`aaa74f9`), the verifier `testing/signed_set_check.py` itself, and the sha256 digest manifest `docs/intent/ci-rebuild/signed-manifest.json` whose digests Ian's signature covers (charter, Execution sequence 1 & 3). The Stage-3 PR pins that signed set by sha256 in the PR body, and its own checks — run by `testing/signed_set_check.py` (shipped in this Stage-1 signed set; its own bytes verified against `signed-manifest.json` on every `--check` run and recorded in the root receipt) — verify `git apply --check` of every adaptation patch against a scratch worktree of `base_commit`, assert every patch digest and every post-patch landed target file's sha256 matches `signed-manifest.json`, and assert the landed `.github/workflows/ci.yml`, `ruleset.json`, verifier bytes, required-check set, workflow shape, self-tests, and gate script coverage match. Nothing merges on "close enough."
 
-**Landed workflow target vs branch rehearsal.** In Stage-3 (landed `.github/workflows/ci.yml`), `signed_set_check.py --check` ALWAYS validates the landed workflow at `.github/workflows/ci.yml` (`python3 testing/signed_set_check.py --check .github/workflows/ci.yml docs/intent/ci-rebuild/ruleset.json`), never the draft under `docs/intent/ci-rebuild/ci.yml`. During pre-Stage-3 branch rehearsal on `spec/ci-rebuild` (before `.github/workflows/ci.yml` is replaced), the target workflow path is passed explicitly as an argument (`python3 testing/signed_set_check.py --check docs/intent/ci-rebuild/ci.yml docs/intent/ci-rebuild/ruleset.json`).
+**Landed workflow target vs branch rehearsal.** In Stage-3 (landed `.github/workflows/ci.yml`), `signed_set_check.py --check` ALWAYS validates the landed workflow at `.github/workflows/ci.yml` (`python3 testing/signed_set_check.py --check .github/workflows/ci.yml docs/intent/ci-rebuild/ruleset.json`), never the draft under `docs/intent/ci-rebuild/ci.yml`. During pre-Stage-3 branch rehearsal on `spec/ci-rebuild` (before `.github/workflows/ci.yml` is replaced), the target workflow path is passed explicitly as an argument (`python3 testing/signed_set_check.py --check docs/intent/ci-rebuild/ci.yml docs/intent/ci-rebuild/ruleset.json`), while landed target files in the working tree are verified against the exact same post-patch digests in `signed-manifest.json`.
 
-**The signed set covers every gate file the rebuild touches.** `testing/gates_parity.py` admits three execution shapes (`legacy`, `grouped`, `four-job`) and refuses all others fail-closed as `unknown` — "half-migrated is not a shape." Adapting `gates_parity.py`, `testing/gates.py` (the three enforcer lanes + full-text patches for `queue_watchdog.py`, `stale_card_reaper.py`, `hand_step_ledger.py`), and `numbers_gate.py` (34 `/stats` claims) ships IN the same rebuild PR, inside the signed set, with digests recorded in `signed-manifest.json` and the root receipt — never as an unsigned follow-up that would be a gate change outside the owner's hand.
+**The signed set covers every gate file the rebuild touches.** `testing/gates_parity.py` admits three execution shapes (`legacy`, `grouped`, `four-job`) and refuses all others fail-closed as `unknown` — "half-migrated is not a shape." Adapting `gates_parity.py`, `testing/gates.py` (the three enforcer lanes + full-text patches for `queue_watchdog.py`, `stale_card_reaper.py`, `hand_step_ledger.py`), `numbers_gate.py` (`/stats` fixture + `--live-stats` coverage), and `testing/trust_root.py` (extending `PINNED` + its replay fixture to cover the new Stage-1 trust surface) ships IN the same rebuild PR, inside the signed set, with patch and post-patch target digests recorded in `signed-manifest.json` and the root receipt — never as an unsigned follow-up that would be a gate change outside the owner's hand. `testing/highway.py` needs no adaptation patch because it runs unchanged as the `--full --json --receipt` registry-parity witness in `reproducible-inference` (reconciling Charter Execution Sequence 1 and 3).
+
+### `/stats` Enforcement Boundary (Fixture vs Live Read Model)
+
+- **CI fixture scope (`data-accuracy`):** `ci.yml` runs `python3 testing/numbers_gate.py` against the committed read-model fixture (`testing/fixtures/chat-read-model/read.db`, build pin `1.60.1.71139`). That run proves the **21** `/stats` figures the seeded fixture can prove (40 claims total across 17 seeded pages) and does not fake live coverage in CI because the runner has no live read model.
+- **Host-side live scope (all 34 figures):** the remaining **13** `/stats` figures — and the full **34** figures end to end — are proven by `--live-stats` against the live read model on the host during the Stage-4 workability test and in every post-arming gate run on the host:
+  ```bash
+  python3 testing/numbers_gate.py --live-stats --read-db <live wow_read.db>
+  ```
+  pinned to build `1.60.1.71139` (`read_model_meta.build` and `client_build` must both equal `1.60.1.71139`; build drift refuses fail-closed).
+- **Future work (not part of this signed set):** extending the committed read-model fixture so CI's fixture run covers all 34 `/stats` figures is deferred follow-up work, honestly marked as outside this signed set.
+
+### Post-Stage-3 Trust-Root Pinning (`testing/trust_root.py`)
+
+`docs/intent/ci-rebuild/signed-adaptations/trust_root-pins.patch` extends `testing/trust_root.py`'s `PINNED` tuple (and updates `testing/fixtures/trust-root/cases.json` to match) so post-Stage-3 pin checks cover the entire new trust surface — `testing/signed_set_check.py`, `docs/intent/ci-rebuild/signed-manifest.json`, `docs/intent/ci-rebuild/ruleset.json`, and the three limbo-enforcer scripts — alongside the 18 existing pinned files (24 paths total). `ci.yml`'s `trust-root` job already runs `python3 testing/trust_root.py --self-test` and `python3 testing/trust_root.py --delta`, so no workflow invocation change is needed.
+
+Resulting `PINNED` tuple in `testing/trust_root.py`:
+
+```python
+PINNED = (
+    "testing/merge_pr.py",
+    "testing/pr_preflight.py",
+    "testing/process_watchdog.py",
+    "testing/land.py",
+    "testing/triage.py",
+    "testing/trust_root.py",
+    "testing/trustprobes.py",
+    "testing/repin_trust_root.py",
+    "testing/highway.py",
+    "testing/gates.py",
+    "testing/portability.py",
+    "testing/vendor_gate.py",
+    "testing/determinism.py",
+    ".determinism.toml",
+    "testing/gates_parity.py",
+    "testing/ci_steps.py",
+    ".github/workflows/ci.yml",
+    "CODEOWNERS",
+    "testing/signed_set_check.py",
+    "docs/intent/ci-rebuild/signed-manifest.json",
+    "docs/intent/ci-rebuild/ruleset.json",
+    "testing/queue_watchdog.py",
+    "testing/stale_card_reaper.py",
+    "testing/hand_step_ledger.py",
+)
+```
+
+Note on the root gatekeeper: `/usr/local/lib/notthott/trustgate.py` (sourced from `ops/trustgate/trustgate.py`) keeps its own hard-coded `PINNED` and `REQUIRED_CHECKS` tuples outside repository PR control; syncing those root-installed tuples to match the four required checks and the 24-file pin set is performed under Ian's hand during the Stage-3 batched root install/reseed step.
 
 **The ruleset restore is proof, not assertion.** The Stage-3 restore captures the restored ruleset JSON in its receipt at `/usr/local/lib/notthott/ruleset.json`, verified with a ruleset-reading token, so "restored" is demonstrated rather than claimed.
 

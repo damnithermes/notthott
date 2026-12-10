@@ -83,6 +83,14 @@ PINNED = (
     "testing/ci_steps.py",
     ".github/workflows/ci.yml",
     "CODEOWNERS",
+    # Stage-1 CI rebuild trust surface (four-gate verifier, signed manifest,
+    # ruleset payload, and the three limbo-enforcer scripts):
+    "testing/signed_set_check.py",
+    "docs/intent/ci-rebuild/signed-manifest.json",
+    "docs/intent/ci-rebuild/ruleset.json",
+    "testing/queue_watchdog.py",
+    "testing/stale_card_reaper.py",
+    "testing/hand_step_ledger.py",
 )
 
 RULESET_NOTE = (
@@ -411,6 +419,15 @@ def self_test(quiet: bool = False) -> int:
                   "testing/portability.py", "testing/vendor_gate.py",
                   "testing/determinism.py", ".determinism.toml",
                   "testing/gates_parity.py", "testing/ci_steps.py")),
+              str(PINNED))
+        check("the Stage-1 trust surface and limbo enforcers are pinned",
+              all(rel in PINNED for rel in (
+                  "testing/signed_set_check.py",
+                  "docs/intent/ci-rebuild/signed-manifest.json",
+                  "docs/intent/ci-rebuild/ruleset.json",
+                  "testing/queue_watchdog.py",
+                  "testing/stale_card_reaper.py",
+                  "testing/hand_step_ledger.py")),
               str(PINNED))
 
     failed = [(n, d) for n, ok, d in checks if not ok]
