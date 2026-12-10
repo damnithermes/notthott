@@ -31,8 +31,14 @@
 #     passthrough is dropped with the rest: this wrapper pins, it does not
 #     verify on request.)
 #   * The gatekeeper is checked for root ownership and non-group/world
-#     writability before it is exec'd. The root-owned filesystem is the
-#     trust; the wrapper never hashes or executes repo code.
+#     writability before it is exec'd, and digest-pinned against
+#     EXPECTED_GATEKEEPER_SHA256. The wrapper and the gatekeeper are installed
+#     together by the owner's single install: the digest is filled from
+#     ops/trustgate/trustgate.py at the PR head, and a wrapper paired with a
+#     different gatekeeper refuses, because the wrapper's policy is the
+#     gatekeeper's policy and a stale pair would run the old pin path. Until
+#     that install, the old installed pair stays parked (it is the c989bae
+#     gatekeeper this PR replaces, not this wrapper).
 #   * python3 -I (isolated: no PYTHONPATH, no user site, no .pth from the
 #     invoking user) under env -i with a scrubbed environment.
 #   * Git is immune to agent gitconfig three ways at once: HOME=/root,
@@ -50,7 +56,10 @@
 #     child included.
 #   * The gatekeeper runs as a child, not an exec: the wrapper captures its
 #     exit code, the EXIT trap removes the GH config copy, and the wrapper
-#     exits with the child's code.
+#     exits with the child's code. The child's `pin` verifies the advance
+#     first (timer and worktree checks off) and refuses on a halt; it never
+#     writes a manifest for an unproved change. The owner-only --reseed
+#     migration is not passed by this wrapper.
 set -eu
 
 if [ "$#" -ne 0 ]; then
@@ -66,9 +75,15 @@ if [ -z "${SUDO_USER:-}" ] || [ "$SUDO_USER" = "root" ]; then
     exit 2
 fi
 
-REPO="/home/ian/notthott-main"
+REPO="/var/lib/notthott/mirror"
 MANIFEST="/etc/notthott/trust-root.sha256"
 TRUSTGATE="/usr/local/lib/notthott/trustgate.py"
+# The gatekeeper bytes this wrapper was written against, filled from
+# ops/trustgate/trustgate.py at the PR head. The wrapper and the gatekeeper are
+# installed together by the owner's single install; the repin self-test asserts
+# this constant still equals that file, so a gatekeeper change without a wrapper
+# refresh fails CI instead of shipping a stale pair. Keep the two in lockstep.
+EXPECTED_GATEKEEPER_SHA256="a001679ae201903a9878d65c01f5f774f570dccd2413ef707554e41c76b78ce9"
 GH_DIR="/usr/local/lib/notthott-repin-gh"
 LOCK_FILE="/usr/local/lib/notthott-repin.lock"
 # Cleanup ownership (t_e4abd4b6 micro-amend): only the process that holds
@@ -109,6 +124,46 @@ if [ "$(stat -c '%u' "$TRUSTGATE" 2>/dev/null || echo 1)" != "0" ]; then
 fi
 if [ -n "$(find "$TRUSTGATE" -perm /022 -print -quit 2>/dev/null)" ]; then
     echo "notthott-repin: REFUSED — $TRUSTGATE is group/world-writable" >&2
+    exit 1
+fi
+
+# The pair check. Ownership and mode say who can write the gatekeeper, not
+# whether the bytes are the ones this wrapper was written against: an older
+# root-owned gatekeeper would still run the old pin path. Read the same
+# root-owned file the wrapper is about to exec, so a swap between this check
+# and the exec would also change what runs.
+ACTUAL_GATEKEEPER_SHA=$(sha256sum "$TRUSTGATE" | cut -d' ' -f1)
+if [ "$ACTUAL_GATEKEEPER_SHA" != "$EXPECTED_GATEKEEPER_SHA256" ]; then
+    echo "notthott-repin: REFUSED — $TRUSTGATE is sha256=$ACTUAL_GATEKEEPER_SHA, expected $EXPECTED_GATEKEEPER_SHA256; the wrapper and gatekeeper must be installed together" >&2
+    exit 1
+fi
+
+# Refresh the read mirror. The guard and the pin both need main's commit
+# object locally; without a fetch here, a merge that landed since the last tick
+# reads as unreadable and halts the lane. The repository is public, so the
+# fetch needs no credential, and the mirror is root-owned: the service cannot
+# write the tree the gate reads.
+if [ ! -d "$REPO" ] || [ -L "$REPO" ]; then
+    echo "notthott-repin: REFUSED — read mirror $REPO is missing or not a directory" >&2
+    exit 1
+fi
+if [ "$(stat -c '%u' "$REPO")" != "0" ]; then
+    echo "notthott-repin: REFUSED — read mirror $REPO is not root-owned" >&2
+    exit 1
+fi
+if [ -n "$(find "$REPO" -maxdepth 0 -perm /022 -print -quit 2>/dev/null)" ]; then
+    echo "notthott-repin: REFUSED — read mirror $REPO is group/world-writable" >&2
+    exit 1
+fi
+if ! env -i \
+        PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+        HOME="/root" \
+        GIT_CONFIG_GLOBAL="/dev/null" \
+        GIT_CONFIG_SYSTEM="/dev/null" \
+        GIT_NO_REPLACE_OBJECTS="1" \
+        GIT_TERMINAL_PROMPT="0" \
+        git -C "$REPO" fetch --quiet --prune origin '+refs/heads/main:refs/heads/main'; then
+    echo "notthott-repin: REFUSED — cannot refresh the read mirror at $REPO; refusing to verify against a stale tree" >&2
     exit 1
 fi
 

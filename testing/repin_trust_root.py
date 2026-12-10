@@ -37,9 +37,11 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -1095,6 +1097,83 @@ def self_test() -> int:
               == _git(root, "rev-parse", "origin/main").strip(),
               f"exit={code} main_sha={written.get('main_sha')} "
               f"stderr={err.getvalue()[:200]}")
+
+        # t_e4abd4b6 gap canaries: the root-owned wrapper pairs itself with the
+        # gatekeeper by digest. A stale pair (new wrapper + old gatekeeper, or
+        # old wrapper + new gatekeeper) would run the old pin path, so the
+        # wrapper refuses unless the installed bytes equal the PR head's.
+        wrapper_path = ROOT / "testing" / "notthott-repin.wrapper.sh"
+        wrapper_text = wrapper_path.read_text(encoding="utf-8")
+        gatekeeper_path = ROOT / "ops" / "trustgate" / "trustgate.py"
+        gatekeeper_sha = hashlib.sha256(gatekeeper_path.read_bytes()).hexdigest()
+        digest_match = re.search(
+            r'^EXPECTED_GATEKEEPER_SHA256="([0-9a-f]{64})"$', wrapper_text, re.M)
+        expected_digest = digest_match.group(1) if digest_match else None
+        check("the repin wrapper pins this PR's gatekeeper digest",
+              expected_digest is not None and expected_digest == gatekeeper_sha,
+              f"wrapper={expected_digest} repo={gatekeeper_sha}")
+
+        # The refusal is behavioural, not just textual: run a relocated copy
+        # (only the TRUSTGATE path constant changes; the digest block is the
+        # shipped one) against a gatekeeper that is not the expected bytes, with
+        # the root identity/ownership stubbed so the check runs unprivileged.
+        stub_bin = tmp / "wrapper-bin"
+        stub_bin.mkdir()
+        for name in ("id", "stat"):
+            stub = stub_bin / name
+            stub.write_text("#!/bin/sh\necho 0\n", encoding="utf-8")
+            stub.chmod(0o755)
+        wrong = tmp / "wrong-gatekeeper.py"
+        wrong.write_text("# not the reviewed gatekeeper\n", encoding="utf-8")
+        wrong.chmod(0o444)  # readable, not group/world-writable: past that check
+        relocated = tmp / "wrapper-relocated.sh"
+        relocated.write_text(
+            wrapper_text.replace(
+                'TRUSTGATE="/usr/local/lib/notthott/trustgate.py"',
+                f'TRUSTGATE="{wrong}"')
+            .replace(
+                'LOCK_FILE="/usr/local/lib/notthott-repin.lock"',
+                f'LOCK_FILE="{tmp / "wrapper-lock"}"'),
+            encoding="utf-8")
+        proc = subprocess.run(["bash", str(relocated)], capture_output=True,
+                              text=True, timeout=60,
+                              env={**os.environ,
+                                   "PATH": f"{stub_bin}:{os.environ['PATH']}",
+                                   "SUDO_USER": "probe"})
+        wrong_sha = hashlib.sha256(wrong.read_bytes()).hexdigest()
+        check("the repin wrapper refuses a gatekeeper that is not the pinned one",
+              proc.returncode == 1
+              and "REFUSED" in proc.stderr
+              and "must be installed together" in proc.stderr
+              and wrong_sha in proc.stderr
+              and gatekeeper_sha in proc.stderr,
+              f"rc={proc.returncode} stderr={proc.stderr.strip()[:200]!r}")
+
+        # And the shipped hardening is still what the file says: isolated python
+        # under a scrubbed environment, fixed root paths, no arguments, and the
+        # digest check before the exec.
+        check("the repin wrapper keeps isolated python, a scrubbed env, fixed paths and no args",
+              '/usr/bin/python3 -I "$TRUSTGATE"' in wrapper_text
+              and "env -i" in wrapper_text
+              and "takes no arguments" in wrapper_text
+              and re.search(r'^TRUSTGATE="/usr/local/lib/notthott/trustgate.py"$',
+                            wrapper_text, re.M)
+              and re.search(r'^MANIFEST="/etc/notthott/trust-root.sha256"$',
+                            wrapper_text, re.M)
+              and re.search(r'^REPO="/var/lib/notthott/mirror"$', wrapper_text, re.M)
+              and wrapper_text.index("ACTUAL_GATEKEEPER_SHA=")
+              < wrapper_text.index('/usr/bin/python3 -I "$TRUSTGATE"'),
+              "missing -I/env -i/fixed path/no-arg/digest-before-exec")
+
+        # The read mirror must be refreshed before the gatekeeper runs: without
+        # this the advance after an ordinary merge has no local commit object,
+        # verify halts by name, and the lane freezes on a tree that is fine
+        # (2026-12-09). The fetch is part of the wrapper, not an operator habit.
+        check("the repin wrapper refreshes the root-owned read mirror before the pin",
+              "git -C \"$REPO\" fetch" in wrapper_text
+              and wrapper_text.index('git -C "$REPO" fetch')
+              < wrapper_text.index('/usr/bin/python3 -I "$TRUSTGATE"'),
+              "missing mirror fetch before the gatekeeper run")
 
     failed = [(n, d) for n, ok, d in checks if not ok]
     for name, ok, detail in checks:

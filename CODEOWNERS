@@ -26,5 +26,8 @@
 /testing/repin_trust_root.py       @ianweedlun
 /testing/triage.py                 @ianweedlun
 /testing/trust_root.py             @ianweedlun
+/testing/trustprobes.py            @ianweedlun
 /testing/vendor_gate.py            @ianweedlun
 /CODEOWNERS                        @ianweedlun
+/ops/trustgate/install.sh          @ianweedlun
+/ops/trustgate/trustgate.py        @ianweedlun
