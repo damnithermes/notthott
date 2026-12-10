@@ -166,9 +166,13 @@ sell if "verified" means something independent of the agent's say-so.
 
 ## Execution sequence (locked 2026-12-09, post-adjudication)
 
-1. **Design** — the ci.yml and ruleset text, drafted as
-    docs/intent/ci-rebuild.md plus docs/intent/ci-rebuild/ci.yml; Ian signs
-    off once, on the text.
+1. **Design** — the Stage-1 deliverable is the complete signed set:
+    the ci.yml text, the ruleset text, the gate-file adaptation diffs
+    (testing/gates.py with the three enforcer lanes, gates_parity.py,
+    highway.py, numbers_gate /stats coverage), and the text of
+    testing/signed_set_check.py — which is itself part of the signed set,
+    so the verifier's own bytes are signed before the merge it polices.
+    Ian signs off once, on the whole set.
 2. **Independent agreement** — a fresh session, blind to the deciding
     conversation, agrees from the durable record. Done 2026-12-09:
     agree_with_objections, all fixes folded into this charter.
