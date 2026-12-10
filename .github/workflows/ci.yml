@@ -695,8 +695,19 @@ jobs:
       # the run red, so a gate that stops looking cannot pass.
       - name: "Chat: search join, view completeness, golden item page"
         run: |
-          python testing/chat_gates.py --self-test
-          python testing/chat_gates.py
+          python testing/site_gates.py --self-test
+          python testing/site_gates.py
+          # A drawn geoset set must be closed under adjacency. The self-test
+          # plants both faults and requires each refused by name; the scan then
+          # judges every committed render's recorded `drawn` list, so a bake that
+          # draws a sleeve with no arm under it fails here instead of shipping a
+          # hand in space.
+          python testing/avatar_geoset.py --self-test
+          python testing/avatar_geoset.py --scan
+          # The page receipts are a projection of two tables; its own canaries
+          # prove a `not-yet` surface is listed as pending (never shipped) and
+          # that a surface the matrix says nothing about still refuses.
+          python wow-site/receipts.py --self-test
 
       # The timeline module's one determinism claim: the same exports built
       # twice are the same bytes, the committed document is what the committed
