@@ -1,11 +1,11 @@
 # notthott charter
 
-**Status:** proposed — pending independent-session agreement (Ian's requirement, 2026-12-09)
+**Status:** proposed — pending independent-session agreement (Douglas's requirement, 2026-12-09)
 
-What we are and where we are going, decided by Ian in the Dec 8–9 2026 interviews
+What we are and where we are going, decided by Douglas in the Dec 8–9 2026 interviews
 and locked in this session. This file is the source of truth for direction; every
 harness, card and worker reads it. If a card or plan disagrees with this file,
-the file wins until Ian changes it.
+the file wins until Douglas changes it.
 
 ## What we are
 
@@ -78,7 +78,7 @@ sell if "verified" means something independent of the agent's say-so.
     method plus inputs published so an outsider can rerun it.
 16. **Auto-heal is data-only:** data error → fix, run gates, deploy if green,
     no ask. A defect in the code that computes the inference gets review.
-17. **Ian's sign-off is narrow:** gate/pin/trust-root changes only. Everything
+17. **Douglas's sign-off is narrow:** gate/pin/trust-root changes only. Everything
     else moves inside the rules.
 18. **Dwight's job:** adversarial audit of auto-healed batches and inference
     claims, especially where sources disagree or precedence is load-bearing.
@@ -92,8 +92,8 @@ sell if "verified" means something independent of the agent's say-so.
 20. **Fail-closed merge path:** a false not-applicable or fake proof must not
     merge with only a warning.
 21. **New ruleset, no code-owner review:** one approval boundary — gate/pin/
-    trust-root changes, which require Ian's root reseed.
-22. **The board fills and drains without Ian:** owner-input cards park
+    trust-root changes, which require Douglas's root reseed.
+22. **The board fills and drains without Douglas:** owner-input cards park
     non-blocking; stale cards are reaped.
 23. **First slice: /stats** — one page, every figure recomputed from the read
     model, the gate proving the recomputation — before any expansion.
@@ -101,9 +101,9 @@ sell if "verified" means something independent of the agent's say-so.
 ## Limbo rules (born from the Dec 9 holding pattern)
 
 24. **Every gate names its unblock path.** If the only way to pass a gate is
-    Ian, the gate is misdesigned and gets fixed, not fed.
+    Douglas, the gate is misdesigned and gets fixed, not fed.
 25. **A silent queue is a defect.** If nothing merges for 12 hours, the agent
-    halts loudly with one one-shot proposal — Ian never discovers the wedge.
+    halts loudly with one one-shot proposal — Douglas never discovers the wedge.
 26. **Structurally unmergeable ≠ re-plan.** "This cannot pass" gets escalated
     with evidence, not worked around with more branches.
 27. **Owner hand steps are rationed to the batched install.** A second
@@ -111,7 +111,7 @@ sell if "verified" means something independent of the agent's say-so.
 
 ## The one boundary
 
-The trust root — what "passing" and "verified" mean — changes only with Ian's
+The trust root — what "passing" and "verified" mean — changes only with Douglas's
 hand on it (root reseed). It is the point, not friction. It is never weakened
-silently, never routed around; pressure to relax any gate comes to Ian with
+silently, never routed around; pressure to relax any gate comes to Douglas with
 evidence. See ai-memory `decisions/protect-the-treasure.md` for the why.
