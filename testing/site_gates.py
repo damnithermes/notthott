@@ -12062,8 +12062,8 @@ RECEIPT_PLAIN_LINE = (
 # Chronormu → v0.10.0 Norgannon) was declared only long enough to read the
 # blessing's removal side; it is gone now, so a page cannot move back to it.
 RELEASE_FOOTER_LINE = re.escape(
-    '<p class="release">Notthott v0.10.0 — Norgannon (last tag)'
-    ' · next v0.11.0 — Deeprun Tram</p>')
+    '<p class="release">Notthott v0.11.0 — Deeprun Tram (last tag)'
+    ' · next v0.12.0 — Algalon</p>')
 # The item page names the model render it could not draw, for the fixture
 # display id #191 backfills. One sentence, no number of its own.
 MODEL_FIGURE_LINE = 'class="model-render"'
