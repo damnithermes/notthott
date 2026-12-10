@@ -185,6 +185,14 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 
 **Fail-closed requirement:** A false `not-applicable` or fake proof must fail a check, never warn. Every gate's planted-failure test proves this.
 
+## Sign-off binding and the signed set
+
+**Binding the signature to the artifact.** The owner signs the Stage-1 text once. The Stage-3 PR pins that signed text by sha256 in the PR body, and its merge condition asserts the landed required-check set and the workflow shape equal the signed set, check names byte-identical. Nothing merges on "close enough."
+
+**The signed set covers every gate file the rebuild touches.** `testing/gates_parity.py` currently admits exactly two execution shapes (legacy, grouped) and refuses all others — "half-migrated is not a shape." A ci.yml with four per-category jobs is a third shape, so adapting `gates_parity.py` (and `testing/highway.py` if needed) ships IN the same rebuild PR, inside the signed set, with digests recorded — never as an unsigned follow-up that would be a gate change outside the owner's hand.
+
+**The ruleset restore is proof, not assertion.** The Stage-3 restore captures the restored ruleset JSON in its receipt, verified with a ruleset-reading token, so "restored" is demonstrated rather than claimed.
+
 ## Gate Script Mapping
 
 ### `data-accuracy` wraps:
