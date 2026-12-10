@@ -1,32 +1,59 @@
 {
-  "name": "CI Rebuild Gate Pipeline",
-  "description": "Four independent gates: data-accuracy, reproducible-inference, build-serve-health, trust-root",
-  "required_checks": [
-    "data-accuracy",
-    "reproducible-inference",
-    "build-serve-health",
-    "trust-root"
-  ],
-  "branch_protection": {
-    "pattern": "main",
-    "enforce_admins": false,
-    "required_reviewers": 0,
-    "required_status_checks": {
-      "strict": true,
-      "contexts": [
-        "data-accuracy",
-        "reproducible-inference",
-        "build-serve-health",
-        "trust-root"
-      ]
+  "name": "main protection",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "include": [
+        "refs/heads/main"
+      ],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "deletion"
     },
-    "required_linear_history": true,
-    "merge_method": "squash"
-  },
-  "code_owner_reviews": {
-    "enabled": false
-  },
-  "deletion_protection": {
-    "enabled": true
-  }
+    {
+      "type": "non_fast_forward"
+    },
+    {
+      "type": "required_linear_history"
+    },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": false,
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": false,
+        "allowed_merge_methods": [
+          "squash"
+        ]
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {
+            "context": "data-accuracy"
+          },
+          {
+            "context": "reproducible-inference"
+          },
+          {
+            "context": "build-serve-health"
+          },
+          {
+            "context": "trust-root"
+          }
+        ]
+      }
+    }
+  ]
 }

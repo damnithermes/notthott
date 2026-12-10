@@ -598,7 +598,7 @@ LANES = [
     {
         'id': 'limbo-enforcers-queue-watchdog-silent-queue-detection',
         'name': 'Limbo enforcers: queue watchdog (silent queue detection)',
-        'cmd': 'python testing/queue_watchdog.py --self-test',
+        'cmd': 'python3 testing/queue_watchdog.py --self-test',
         'env': {},
         'cwd': '.',
         'inputs': ['testing/queue_watchdog.py'],
@@ -608,7 +608,7 @@ LANES = [
     {
         'id': 'limbo-enforcers-stale-card-reaper-stale-card-detection',
         'name': 'Limbo enforcers: stale-card reaper (stale card detection)',
-        'cmd': 'python testing/stale_card_reaper.py --self-test',
+        'cmd': 'python3 testing/stale_card_reaper.py --self-test',
         'env': {},
         'cwd': '.',
         'inputs': ['testing/stale_card_reaper.py'],
@@ -618,7 +618,7 @@ LANES = [
     {
         'id': 'limbo-enforcers-hand-step-ledger-duplicate-step-detection',
         'name': 'Limbo enforcers: hand-step ledger (duplicate step detection)',
-        'cmd': 'python testing/hand_step_ledger.py --self-test',
+        'cmd': 'python3 testing/hand_step_ledger.py --self-test',
         'env': {},
         'cwd': '.',
         'inputs': ['testing/hand_step_ledger.py'],

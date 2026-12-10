@@ -1,0 +1,20 @@
+{
+  "schema": "ci-rebuild-signed-set/1",
+  "base_commit": "aaa74f9",
+  "workflow_path_stage3": ".github/workflows/ci.yml",
+  "workflow_sha256": "fd25a034e97f0ea0fc98f5b6650b82fa4ab21525a6466f4a0d9c7d20372e6d76",
+  "ruleset_sha256": "33e402f1b71b16aebaee2f8cb26642fdf1f6bfdecd7e196d94a6776b8d03ca0d",
+  "verifier": {
+    "path": "testing/signed_set_check.py",
+    "sha256": "3642c4662dea2d6dd07a120ddaf03fb5049d937f39238e574ec068f76cc674e4"
+  },
+  "adaptations_dir": "docs/intent/ci-rebuild/signed-adaptations",
+  "adaptations": {
+    "gates-enforcer-lanes.patch": "67f18ff52537ceecf13c8f1e5bf82edcd559c04a0790513b78aab33e37467566",
+    "gates_parity-4job-shape.patch": "7747e4e9d6def03742fd963020c55b998625f5c10086a20313fb5662a21ad9ff",
+    "hand_step_ledger.patch": "74f718eed5eff9bfacb29ca4a89950836bdb6e22ceb3d49ee898af15c1e3b72d",
+    "numbers_gate-stats.patch": "73d530bab068c17ba2efa9f71bcb9f9836ca8bba98d5aee675e342577996c9ee",
+    "queue_watchdog.patch": "d04fbfc03155e390755d360ec1611ec3de81f21a6b894c8bb0404275132dbbcd",
+    "stale_card_reaper.patch": "a19f4af793620d314a0e1f2d3a9cad5a9c0324bc6d2c851eb48ecc92adfd30c8"
+  }
+}

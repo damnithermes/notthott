@@ -1,102 +1,688 @@
 diff --git a/testing/gates_parity.py b/testing/gates_parity.py
-index 2939f3b..308a1fb 100644
+index 2939f3b..b01c91c 100644
 --- a/testing/gates_parity.py
 +++ b/testing/gates_parity.py
-@@ -86,13 +86,14 @@ def check_permit_names():
+@@ -1,33 +1,35 @@
+ #!/usr/bin/env python3
+-"""The pipeline/registry gate. Two execution shapes are legal, and nothing else.
++"""The pipeline/registry gate. Three execution shapes are legal, and nothing else.
+ 
+ The registry (`testing/gates.py`) is every lane that must run. The registry
+-itself is checked against the frozen pre-refactor step fixture in both shapes,
+-so no lane can be dropped, renamed or re-parameterised. What changes is how the
+-workflow proves it ran the registry:
+-
+-  legacy   one `--lane <id>` step per lane, in registry order. Each step is
+-           matched to its fixture entry by name, and its command must be exactly
+-           `python3 testing/highway.py --lane <id>`.
+-  grouped  one parallel `highway.py --full` step plus a receipt check. The
+-           workflow no longer names lanes, so the proof moves: the registry must
+-           equal the fixture exactly (above), the run must be `--full` (never
+-           `--fast`, which names slow lanes out), and the run's own JSON receipt
+-           must carry exactly the registry's lane ids — every lane present, none
+-           extra, no duplicates.
+-
+-`--receipt PATH` checks one grouped run's JSON document. A grouped pipeline also
+-runs the receipt self-test inside this gate, so the planted defects that prove
+-the check cannot hide a dropped lane run with every parity check rather than
+-only on request.
+-
+-A pipeline that is neither shape refuses: half-migrated is not a shape.
++itself is checked against the frozen pre-refactor step fixture in every shape,
++so no lane can be dropped, renamed or re-parameterised without a dated permit.
++What changes is how the workflow proves it ran the registry:
++
++  legacy    one `--lane <id>` step per lane, in registry order, inside the
++            `pipeline` job (`pipeline`, `portability`, `vendor`).
++  grouped   one parallel `highway.py --full` step plus a receipt check, inside
++            the `pipeline` job (`pipeline`, `portability`, `vendor`).
++  four-job  four required gate jobs (`data-accuracy`, `reproducible-inference`,
++            `build-serve-health`, `trust-root`) with `reproducible-inference`
++            running the single `--full` highway witness + receipt check and
++            `trust-root` running `trust_root.py`, `trustprobes.py`, and
++            `signed_set_check.py`.
++
++`--receipt PATH` checks one highway run's JSON document. Every parity check
++also runs the receipt and workflow-shape self-test, so the planted defects
++that prove the check cannot hide a dropped lane or half-migrated workflow run
++with every parity check rather than only on request.
++
++A pipeline that is none of the three shapes classifies as `unknown` and refuses:
++half-migrated is not a shape.
+ 
+ Exit 0 green, 1 red.
+ """
+ import argparse
+ import json
+ import os
++import re
+ import sys
+ 
+ import ci_steps
+@@ -37,6 +39,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
+ OLD_CI = os.path.join(HERE, "fixtures", "ci.yml.before")
+ PERMIT = os.path.join(HERE, "..", "testing", "autonomy_permit.py")
+ REQUIRED = ("pipeline", "portability (static)", "vendor (no client art in version control)")
++FOUR_JOBS = ("data-accuracy", "reproducible-inference", "build-serve-health", "trust-root")
++LEGACY_JOBS = ("pipeline", "portability", "vendor")
+ 
+ # A step may be renamed only through an explicit, dated permit. The frozen
+ # pre-refactor snapshot stays frozen: the permit is the visible record of a
+@@ -50,18 +54,127 @@ RENAMES = {
+         "lane now reports a delta and proves the mechanism"),
+ }
+ 
+-# The grouped shape, pinned command for command. The shared receipt path is the
+-# join between the two steps: the highway writes it, the gate reads it, and a
+-# typo in either is a red rather than a check that silently verifies nothing.
++# Explicit, dated registry additions beyond the frozen 57-step pre-refactor
++# fixture. Every unlisted extra lane still refuses.
++ADDITIONS = {
++    "limbo-enforcers-queue-watchdog-silent-queue-detection": (
++        "2026-12-09: charter item 25 (build/limbo-enforcers 7dd3969) — "
++        "silent merge-queue watchdog lane added by Stage-3 rebuild PR"),
++    "limbo-enforcers-stale-card-reaper-stale-card-detection": (
++        "2026-12-09: charter item 22 (build/limbo-enforcers 7dd3969) — "
++        "stale-card reaper lane added by Stage-3 rebuild PR"),
++    "limbo-enforcers-hand-step-ledger-duplicate-step-detection": (
++        "2026-12-09: charter item 27 (build/limbo-enforcers 7dd3969) — "
++        "hand-step ledger enforcer lane added by Stage-3 rebuild PR"),
++}
++
++# The grouped / witness commands, pinned command for command. The shared receipt
++# path is the join between the two steps: the highway writes it, the gate reads
++# it, and a typo in either is a red rather than a check that silently verifies
++# nothing.
+ RECEIPT_PATH = '"$RUNNER_TEMP/highway-receipt.json"'
++WITNESS_RUN = "python3 testing/highway.py --full --json --receipt " + RECEIPT_PATH
++RECEIPT_CHECK_RUN = "python3 testing/gates_parity.py --receipt " + RECEIPT_PATH
+ GROUPED_STEPS = (
+-    ("Highway: every lane, one parallel run",
+-     "python3 testing/highway.py --full --json --receipt " + RECEIPT_PATH),
+-    ("Highway receipt: every registry lane ran, none extra",
+-     "python3 testing/gates_parity.py --receipt " + RECEIPT_PATH),
++    ("Highway: every lane, one parallel run", WITNESS_RUN),
++    ("Highway receipt: every registry lane ran, none extra", RECEIPT_CHECK_RUN),
+ )
+ 
+ LANE_STATUSES = {"pass", "cached", "skip", "fail", "timeout", "crash"}
++NOOP_RUN_RE = re.compile(r"^(?:echo\b|true\b|:)(?:\s|$)")
++
++
++def _strip_outer_quotes(text):
++    if len(text) >= 2 and text[0] == text[-1] and text[0] in ("'", '"'):
++        return text[1:-1]
++    return text
++
++
++def parse_workflow_jobs(ci_text):
++    """Parse top-level `jobs:` and their steps (name, run, uses) without PyYAML."""
++    lines = ci_text.splitlines()
++    jobs = {}
++    in_jobs = False
++    current_job = None
++    current_step = None
++    in_multiline_run = False
++    multiline_buf = []
++
++    def finish_multiline():
++        nonlocal in_multiline_run, multiline_buf
++        if in_multiline_run and current_step is not None:
++            current_step["run"] = "\n".join(multiline_buf).strip("\n")
++        in_multiline_run = False
++        multiline_buf = []
++
++    for line in lines:
++        if in_multiline_run:
++            if line.startswith("          ") or line.strip() == "":
++                multiline_buf.append(line[10:] if line.startswith("          ") else "")
++                continue
++            finish_multiline()
++
++        if re.match(r"^jobs:\s*$", line):
++            in_jobs = True
++            continue
++        if not in_jobs:
++            continue
++        if re.match(r"^[a-zA-Z_]", line):
++            in_jobs = False
++            current_job = None
++            current_step = None
++            continue
++
++        job_m = re.match(r"^  ([a-zA-Z0-9_-]+):\s*$", line)
++        if job_m:
++            current_job = job_m.group(1)
++            jobs[current_job] = {"name": current_job, "steps": []}
++            current_step = None
++            continue
++        if current_job is None:
++            continue
++
++        jname_m = re.match(r"^    name:\s*(.+?)\s*$", line)
++        if jname_m:
++            jobs[current_job]["name"] = _strip_outer_quotes(jname_m.group(1))
++            continue
++
++        step_name_m = re.match(r"^      - name:\s*(.+?)\s*$", line)
++        if step_name_m:
++            current_step = {
++                "name": _strip_outer_quotes(step_name_m.group(1)),
++                "run": "",
++                "uses": "",
++            }
++            jobs[current_job]["steps"].append(current_step)
++            continue
++
++        step_uses_m = re.match(r"^      - uses:\s*(.+?)\s*$", line)
++        if step_uses_m:
++            current_step = {
++                "name": "",
++                "run": "",
++                "uses": _strip_outer_quotes(step_uses_m.group(1)),
++            }
++            jobs[current_job]["steps"].append(current_step)
++            continue
++
++        if current_step is not None:
++            if re.match(r"^        run:\s*\|\s*$", line):
++                in_multiline_run = True
++                multiline_buf = []
++                continue
++            run_m = re.match(r"^        run:\s*(.+?)\s*$", line)
++            if run_m:
++                current_step["run"] = _strip_outer_quotes(run_m.group(1))
++                continue
++            uses_m = re.match(r"^        uses:\s*(.+?)\s*$", line)
++            if uses_m:
++                current_step["uses"] = _strip_outer_quotes(uses_m.group(1))
++                continue
++
++    finish_multiline()
++    return jobs
  
  
- def pipeline_mode(steps):
+ def check_permit_names():
+@@ -85,12 +198,58 @@ def check_permit_names():
+     return [f"required job name missing from the permit: {n}" for n in REQUIRED if n not in names]
+ 
+ 
+-def pipeline_mode(steps):
 -    """legacy, grouped, or unknown. Half-migrated matches neither on purpose."""
-+    """legacy, grouped, or four-job. Half-migrated matches neither on purpose."""
++def classify_workflow(ci_text):
++    """Classify a workflow strictly: legacy, grouped, four-job, or unknown.
++
++    Fail-closed: four-job is NEVER a fallback. A half-migrated workflow
++    (e.g., 3 of 4 jobs, pipeline + a new job, or mixed --lane / --full steps)
++    classifies as `unknown` and is refused.
++
++    Four-job is checked by its exact four job keys BEFORE scanning steps for
++    `testing/highway.py`, so the highway witness step in `reproducible-inference`
++    never flips classification to `grouped`.
++    """
++    jobs = parse_workflow_jobs(ci_text)
++    job_ids = set(jobs.keys())
++
++    if job_ids == set(FOUR_JOBS):
++        all_runs = []
++        for jid in FOUR_JOBS:
++            runs = [(s.get("run") or "").strip() for s in jobs[jid]["steps"] if s.get("run")]
++            if not runs:
++                return "unknown"
++            all_runs.extend(runs)
++        if any("testing/highway.py --lane " in r for r in all_runs):
++            return "unknown"
++        return "four-job"
++
++    if job_ids == set(LEGACY_JOBS):
++        runs = [(s.get("run") or "").strip() for s in jobs["pipeline"]["steps"] if s.get("run")]
++        has_lane = any(r.startswith("python3 testing/highway.py --lane ") for r in runs)
++        has_grouped = any("testing/highway.py" in r and "--lane" not in r for r in runs)
++        if has_lane and has_grouped:
++            return "unknown"
++        if has_lane:
++            return "legacy"
++        if has_grouped:
++            return "grouped"
++        return "unknown"
++
++    return "unknown"
++
++
++def pipeline_mode(steps, ci_text=None):
++    """legacy, grouped, four-job, or unknown. Half-migrated matches none on purpose."""
++    if ci_text is not None:
++        return classify_workflow(ci_text)
      runs = [(s["run"] or "").strip() for s in steps]
-     if any(r.startswith("python3 testing/highway.py --lane ") for r in runs):
+-    if any(r.startswith("python3 testing/highway.py --lane ") for r in runs):
++    has_lane = any(r.startswith("python3 testing/highway.py --lane ") for r in runs)
++    has_grouped = any("testing/highway.py" in r and "--lane" not in r for r in runs)
++    if has_lane and has_grouped:
++        return "unknown"
++    if has_lane:
          return "legacy"
-     if any("testing/highway.py" in r for r in runs):
+-    if any("testing/highway.py" in r for r in runs):
++    if has_grouped:
          return "grouped"
--    return "unknown"
-+    # Four-job shape: look for four job names in the ci.yml
-+    return "four-job"
+     return "unknown"
  
+@@ -101,8 +260,12 @@ def registry_problems(old):
+     Returns (problems, notes, lanes, by_name)."""
+     problems, notes = [], []
+     lanes = {l["id"]: l for l in gates.ALL}
+-    if len(old) != len(gates.ALL):
+-        problems.append(f"old steps {len(old)} != lanes {len(gates.ALL)}")
++    expected_count = len(old) + len(ADDITIONS)
++    if expected_count != len(gates.ALL):
++        problems.append(
++            f"old steps ({len(old)}) + permitted additions ({len(ADDITIONS)}) = "
++            f"{expected_count} != lanes {len(gates.ALL)}"
++        )
  
- def registry_problems(old):
-@@ -178,6 +179,65 @@ def grouped_problems(new):
+     by_name = {l["name"]: l for l in gates.ALL}
+     if len(by_name) != len(gates.ALL):
+@@ -132,6 +295,12 @@ def registry_problems(old):
+         want_id = ci_steps.unique_ids(old)[old.index(s)]
+         if l["id"] != want_id and not permit:
+             problems.append(f"lane id renamed (orphans census/permit keys): {l['id']} != {want_id}")
++    for add_id, why in ADDITIONS.items():
++        if add_id not in lanes:
++            problems.append(f"permitted addition missing from registry: {add_id}")
++        else:
++            permitted_new_ids.add(add_id)
++            notes.append(f"permitted addition: {add_id} — {why}")
+     for l in gates.ALL:
+         if l["name"] not in {s["name"] for s in old} and l["id"] not in permitted_new_ids:
+             problems.append(f"lane has no CI step: {l['id']}")
+@@ -178,6 +347,132 @@ def grouped_problems(new):
      return problems
  
  
++def four_job_problems(jobs, ci_text):
++    """Validate the four-job shape by its jobs, triggers, and `run:` commands.
 +
-+def four_job_problems(new):
-+    """Four jobs: data-accuracy, reproducible-inference, build-serve-health, trust-root.
-+    
-+    Each job must run only lanes from its gate category, each step must use highway.py --lane <id>.
-+    The highway step runs all lanes, so each job's steps map to the lanes in their category.
++    Validates actual `run:` commands (never trusting `- name:` labels alone):
++      - exact four jobs with display `name:` matching job id
++      - every named step has a real, non-noop `run:` command
++      - no `--lane` or `--fast` highway invocations
++      - `reproducible-inference` runs the pinned `--full` highway witness and
++        then `gates_parity.py --receipt` in order, plus both `--self-test`s
++      - `trust-root` runs `trust_root.py`, `trustprobes.py`, and
++        `signed_set_check.py` (with `--check` against `.github/workflows/ci.yml`)
++      - core gate commands present in `data-accuracy` and `build-serve-health`
++      - triggers cover push to main and pull_request with no path filters
 +    """
 +    problems = []
-+    # Parse the ci.yml to get the four jobs
-+    import ci_steps
-+    ci_text = open(ci_steps.CI).read()
-+    
-+    # Extract job names
-+    job_pattern = r"^  ([a-z-]+):\s*\$"
-+    job_lines = [l for l in ci_text.split("\n") if re.match(job_pattern, l)]
-+    job_names = [re.match(job_pattern, l).group(1) for l in job_lines]
-+    
-+    # Should have exactly four jobs
-+    expected_jobs = {"data-accuracy", "reproducible-inference", "build-serve-health", "trust-root"}
-+    if set(job_names) != expected_jobs:
-+        missing = expected_jobs - set(job_names)
-+        extra = set(job_names) - expected_jobs
++    expected = set(FOUR_JOBS)
++    actual = set(jobs.keys())
++    if actual != expected:
++        missing = sorted(expected - actual)
++        extra = sorted(actual - expected)
 +        if missing:
 +            problems.append(f"four-job pipeline missing required job(s): {', '.join(missing)}")
 +        if extra:
 +            problems.append(f"four-job pipeline has unexpected job(s): {', '.join(extra)}")
 +        return problems
-+    
-+    # For each job, check that its steps route through the registry
-+    # The ci.yml format has steps under each job
-+    for job_name in job_names:
-+        # Find the job block
-+        job_start = ci_text.find(f"  {job_name}:")
-+        if job_start < 0:
-+            problems.append(f"job {job_name} not found in ci.yml")
++
++    for jid in FOUR_JOBS:
++        job = jobs[jid]
++        if job["name"] != jid:
++            problems.append(
++                f"four-job {jid} display name is {job['name']!r}, expected {jid!r}"
++            )
++        named_steps = [s for s in job["steps"] if s.get("name")]
++        if not named_steps:
++            problems.append(f"four-job {jid} has no named steps")
 +            continue
-+        
-+        # Find the next job to determine the block end
-+        next_job_starts = [ci_text.find(f"  {n}:", job_start + 1) for n in job_names if n != job_name]
-+        next_job_starts = [n for n in next_job_starts if n > 0]
-+        job_end = min(next_job_starts) if next_job_starts else len(ci_text)
-+        
-+        job_block = ci_text[job_start:job_end]
-+        
-+        # Extract step names
-+        step_pattern = r"^      - name: (.*)\$"
-+        step_names = re.findall(step_pattern, job_block, re.MULTILINE)
-+        
-+        # Each step should route through the registry (highway.py --lane)
-+        for step_name in step_names:
-+            # Check if this step is one of the expected lanes
-+            if not any(l["name"] == step_name for l in gates.ALL):
-+                # This might be a self-test step or other infrastructure step
-+                # Allow it if it's a self-test or the highway receipt check
-+                if "self-test" not in step_name.lower() and "receipt" not in step_name.lower():
-+                    problems.append(f"job {job_name} has unknown step: {step_name}")
-+    
++        for step in named_steps:
++            run = (step.get("run") or "").strip()
++            if not run:
++                problems.append(f"job {jid} step {step['name']!r} has no run: command")
++                continue
++            if NOOP_RUN_RE.match(run):
++                problems.append(
++                    f"job {jid} step {step['name']!r} runs a no-op placeholder: {run!r}"
++                )
++            if "testing/highway.py" in run and "--fast" in run:
++                problems.append(
++                    f"job {jid} step {step['name']!r} runs highway with --fast; CI must use --full"
++                )
++            if "testing/highway.py --lane " in run:
++                problems.append(
++                    f"job {jid} step {step['name']!r} uses legacy --lane inside four-job shape"
++                )
++
++    def job_runs(jid):
++        return [(s.get("run") or "").strip() for s in jobs[jid]["steps"] if s.get("run")]
++
++    # reproducible-inference: pinned witness + receipt check + both self-tests
++    ri_runs = job_runs("reproducible-inference")
++    if "python3 testing/highway.py --self-test" not in ri_runs:
++        problems.append("reproducible-inference missing run: python3 testing/highway.py --self-test")
++    if WITNESS_RUN not in ri_runs:
++        problems.append(f"reproducible-inference missing witness run: {WITNESS_RUN}")
++    if "python3 testing/gates_parity.py --self-test" not in ri_runs:
++        problems.append("reproducible-inference missing run: python3 testing/gates_parity.py --self-test")
++    if RECEIPT_CHECK_RUN not in ri_runs:
++        problems.append(f"reproducible-inference missing receipt check run: {RECEIPT_CHECK_RUN}")
++    if WITNESS_RUN in ri_runs and RECEIPT_CHECK_RUN in ri_runs:
++        if ri_runs.index(RECEIPT_CHECK_RUN) <= ri_runs.index(WITNESS_RUN):
++            problems.append("reproducible-inference runs gates_parity --receipt before highway witness")
++
++    # data-accuracy: core static & numbers gates by run: command
++    da_runs = job_runs("data-accuracy")
++    for req in (
++        "python3 testing/portability.py --self-test",
++        "python3 testing/portability.py",
++        "python3 testing/vendor_gate.py --self-test",
++        "python3 testing/vendor_gate.py",
++        "python3 testing/numbers_gate.py --self-test",
++        "python3 testing/numbers_gate.py",
++    ):
++        if req not in da_runs:
++            problems.append(f"data-accuracy missing required run: {req}")
++
++    # build-serve-health: core site & link gates by run: command
++    bsh_runs = job_runs("build-serve-health")
++    for req in (
++        "python3 testing/site_gates.py --self-test",
++        "python3 testing/site_gates.py",
++        "python3 testing/link_gate.py --self-test",
++        "python3 testing/link_gate.py",
++    ):
++        if req not in bsh_runs:
++            problems.append(f"build-serve-health missing required run: {req}")
++
++    # trust-root: trust_root, trustprobes, signed_set_check by run: command
++    tr_runs = job_runs("trust-root")
++    for req in (
++        "python3 testing/trust_root.py --self-test",
++        "python3 testing/trust_root.py --delta",
++        "python3 testing/trustprobes.py --self-test",
++        "python3 testing/signed_set_check.py --self-test",
++    ):
++        if req not in tr_runs:
++            problems.append(f"trust-root missing required run: {req}")
++    if not any(
++        r.startswith("python3 testing/signed_set_check.py --check ")
++        and ".github/workflows/ci.yml" in r
++        for r in tr_runs
++    ):
++        problems.append(
++            "trust-root missing signed_set_check.py --check against landed .github/workflows/ci.yml"
++        )
++
++    # Trigger invariants: push to main and pull_request, no path filters.
++    head = ci_text.split("\njobs:", 1)[0]
++    if not re.search(r"^\s+branches:\s*\[main\]", head, re.MULTILINE):
++        problems.append("four-job workflow must trigger on push to branches: [main]")
++    if not re.search(r"^\s+pull_request:\s*$", head, re.MULTILINE):
++        problems.append("four-job workflow must trigger on pull_request:")
++    if re.search(r"^\s+paths(?:-ignore)?:", head, re.MULTILINE):
++        problems.append("four-job workflow must not use path filters (required checks would skip)")
++
 +    return problems
++
 +
  def receipt_problems(doc, require_execution=None):
      """The run's own JSON, against the registry, in both directions.
  
-@@ -320,9 +380,13 @@ def main(argv=None):
-     elif mode == "grouped":
-         problems += grouped_problems(new)
-         problems += self_test()
-+    elif mode == "four-job":
-+        problems += four_job_problems(new)
-+        # For four-job, also verify the registry matches
-+        problems += registry_problems(old)[0]
-     else:
-         problems.append("the pipeline is neither one --lane step per lane nor one grouped "
--                        "highway step; half-migrated is not a shape")
-+                        "highway step nor four-job shape; half-migrated is not a shape")
+@@ -236,13 +531,74 @@ def _fake_receipt(ids, **overrides):
+     return doc
  
-     # everything outside the pipeline job is untouched
-     old_lines = open(OLD_CI).read().splitlines()
+ 
++def _minimal_four_job_ci():
++    return (
++        "name: ci\n"
++        "on:\n"
++        "  push:\n"
++        "    branches: [main]\n"
++        "  pull_request:\n"
++        "jobs:\n"
++        "  data-accuracy:\n"
++        "    name: data-accuracy\n"
++        "    steps:\n"
++        "      - name: portability self-test\n"
++        "        run: python3 testing/portability.py --self-test\n"
++        "      - name: portability\n"
++        "        run: python3 testing/portability.py\n"
++        "      - name: vendor self-test\n"
++        "        run: python3 testing/vendor_gate.py --self-test\n"
++        "      - name: vendor\n"
++        "        run: python3 testing/vendor_gate.py\n"
++        "      - name: numbers self-test\n"
++        "        run: python3 testing/numbers_gate.py --self-test\n"
++        "      - name: numbers\n"
++        "        run: python3 testing/numbers_gate.py\n"
++        "  reproducible-inference:\n"
++        "    name: reproducible-inference\n"
++        "    steps:\n"
++        "      - name: highway self-test\n"
++        "        run: python3 testing/highway.py --self-test\n"
++        "      - name: highway witness\n"
++        f"        run: {WITNESS_RUN}\n"
++        "      - name: gates_parity self-test\n"
++        "        run: python3 testing/gates_parity.py --self-test\n"
++        "      - name: receipt check\n"
++        f"        run: {RECEIPT_CHECK_RUN}\n"
++        "  build-serve-health:\n"
++        "    name: build-serve-health\n"
++        "    steps:\n"
++        "      - name: site gates self-test\n"
++        "        run: python3 testing/site_gates.py --self-test\n"
++        "      - name: site gates\n"
++        "        run: python3 testing/site_gates.py\n"
++        "      - name: link gate self-test\n"
++        "        run: python3 testing/link_gate.py --self-test\n"
++        "      - name: link gate\n"
++        "        run: python3 testing/link_gate.py\n"
++        "  trust-root:\n"
++        "    name: trust-root\n"
++        "    steps:\n"
++        "      - name: trust root self-test\n"
++        "        run: python3 testing/trust_root.py --self-test\n"
++        "      - name: trust root delta\n"
++        "        run: python3 testing/trust_root.py --delta\n"
++        "      - name: trust probes self-test\n"
++        "        run: python3 testing/trustprobes.py --self-test\n"
++        "      - name: signed set check self-test\n"
++        "        run: python3 testing/signed_set_check.py --self-test\n"
++        "      - name: signed set check\n"
++        "        run: python3 testing/signed_set_check.py --check .github/workflows/ci.yml docs/intent/ci-rebuild/ruleset.json\n"
++    )
++
++
+ def self_test():
+-    """Planted receipts: the check must name a dropped lane and an extra lane,
+-    and must refuse the replay/refusal escapes a green-looking receipt allows."""
++    """Planted receipts and workflow shapes: every defect must be refused by name."""
+     want = [l["id"] for l in gates.ALL]
+     mandatory = next(l["id"] for l in gates.ALL if not l.get("optional"))
+     checks = []
+ 
++    # Receipt planted defects
+     checks.append(("a receipt carrying exactly the registry is green",
+                    receipt_problems(_fake_receipt(want), require_execution=True) == []))
+ 
+@@ -286,7 +642,70 @@ def self_test():
+     p = receipt_problems(_fake_receipt(want, header={"source": "elsewhere"}), require_execution=True)
+     checks.append(("a receipt from another source is refused", any("source" in x for x in p)))
+ 
+-    return [f"grouped receipt self-test: {name}" for name, passed in checks if not passed]
++    # Workflow-shape planted defects
++    clean_four = _minimal_four_job_ci()
++    checks.append(("four-job with highway witness classifies as four-job (not grouped)",
++                   classify_workflow(clean_four) == "four-job"))
++    checks.append(("clean minimal four-job workflow passes four_job_problems",
++                   four_job_problems(parse_workflow_jobs(clean_four), clean_four) == []))
++
++    half_three = clean_four.split("  trust-root:\n")[0]
++    checks.append(("half-migrated 3-of-4 workflow classifies as unknown",
++                   classify_workflow(half_three) == "unknown"))
++
++    half_mixed = (
++        "jobs:\n"
++        "  pipeline:\n"
++        "    steps:\n"
++        f"      - name: highway\n        run: {WITNESS_RUN}\n"
++        "  data-accuracy:\n"
++        "    steps:\n"
++        "      - name: portability\n        run: python3 testing/portability.py\n"
++    )
++    checks.append(("half-migrated pipeline+data-accuracy classifies as unknown",
++                   classify_workflow(half_mixed) == "unknown"))
++
++    checks.append(("empty workflow classifies as unknown (never falls back to four-job)",
++                   classify_workflow("name: ci\njobs:\n") == "unknown"))
++
++    grouped_ci = (
++        "jobs:\n"
++        "  pipeline:\n"
++        "    steps:\n"
++        f"      - name: Highway\n        run: {WITNESS_RUN}\n"
++        f"      - name: Receipt\n        run: {RECEIPT_CHECK_RUN}\n"
++        "  portability:\n"
++        "    steps:\n"
++        "      - name: scan\n        run: python3 testing/portability.py\n"
++        "  vendor:\n"
++        "    steps:\n"
++        "      - name: scan\n        run: python3 testing/vendor_gate.py\n"
++    )
++    checks.append(("grouped workflow classifies as grouped",
++                   classify_workflow(grouped_ci) == "grouped"))
++
++    fast_witness = clean_four.replace("--full --json", "--fast --json")
++    p = four_job_problems(parse_workflow_jobs(fast_witness), fast_witness)
++    checks.append(("four-job --fast witness run: is refused",
++                   any("--fast" in x for x in p)))
++
++    fake_receipt_step = clean_four.replace(
++        f"run: {WITNESS_RUN}",
++        "run: echo fake-witness",
++    )
++    p = four_job_problems(parse_workflow_jobs(fake_receipt_step), fake_receipt_step)
++    checks.append(("four-job fake echo run: under witness name is refused",
++                   any("no-op" in x for x in p) and any("witness run:" in x for x in p)))
++
++    missing_ssc = clean_four.replace(
++        "run: python3 testing/signed_set_check.py --check .github/workflows/ci.yml docs/intent/ci-rebuild/ruleset.json",
++        "run: python3 testing/signed_set_check.py --check docs/intent/ci-rebuild/ci.yml docs/intent/ci-rebuild/ruleset.json",
++    )
++    p = four_job_problems(parse_workflow_jobs(missing_ssc), missing_ssc)
++    checks.append(("four-job signed_set_check pointing at draft instead of landed ci.yml is refused",
++                   any(".github/workflows/ci.yml" in x for x in p)))
++
++    return [f"parity self-test: {name}" for name, passed in checks if not passed]
+ 
+ 
+ def main(argv=None):
+@@ -294,14 +713,16 @@ def main(argv=None):
+     never inherit the caller's own command line."""
+     p = argparse.ArgumentParser(description="the pipeline/registry gate")
+     p.add_argument("--receipt", metavar="PATH",
+-                   help="JSON document written by a grouped highway run")
++                   help="JSON document written by a highway run")
++    p.add_argument("--ci", metavar="PATH", default=ci_steps.CI,
++                   help="workflow file to validate (default: .github/workflows/ci.yml)")
+     p.add_argument("--self-test", action="store_true",
+-                   help="run only the grouped receipt self-test")
++                   help="run only the receipt and workflow-shape self-test")
+     args = p.parse_args([] if argv is None else argv)
+ 
+     if args.self_test:
+         failures = self_test()
+-        print("SELF-TEST (grouped receipt, planted defects)")
++        print("SELF-TEST (receipt + workflow-shape planted defects)")
+         for f in failures:
+             print(f"  FAIL  {f}")
+         print("VERDICT:", "RED" if failures else "GREEN")
+@@ -309,39 +730,50 @@ def main(argv=None):
+ 
+     problems = []
+     old = ci_steps.old_steps()
+-    new = ci_steps.parse_pipeline()
++    ci_text = open(args.ci).read()
++    jobs = parse_workflow_jobs(ci_text)
+ 
+     reg_problems, notes, lanes, by_name = registry_problems(old)
+     problems += reg_problems
+ 
+-    mode = pipeline_mode(new)
++    # Self-test runs in EVERY mode so planted-defect coverage is never skipped.
++    problems += self_test()
++
++    mode = classify_workflow(ci_text)
+     if mode == "legacy":
++        new = ci_steps.parse_pipeline(args.ci)
+         problems += legacy_problems(new, old, lanes, by_name)
+     elif mode == "grouped":
++        new = ci_steps.parse_pipeline(args.ci)
+         problems += grouped_problems(new)
+-        problems += self_test()
++    elif mode == "four-job":
++        problems += four_job_problems(jobs, ci_text)
+     else:
+-        problems.append("the pipeline is neither one --lane step per lane nor one grouped "
+-                        "highway step; half-migrated is not a shape")
+-
+-    # everything outside the pipeline job is untouched
+-    old_lines = open(OLD_CI).read().splitlines()
+-    new_lines = open(ci_steps.CI).read().splitlines()
+-
+-    def outside(lines):
+-        start = next(i for i, l in enumerate(lines) if l.startswith("  pipeline:"))
+-        end = next(i for i, l in enumerate(lines) if l.startswith("  portability:"))
+-        return lines[:start] + lines[end:]
+-
+-    if outside(old_lines) != outside(new_lines):
+-        problems.append("non-pipeline workflow content changed")
+-
+-    # the three required job names survive, and the permit still names them
+-    text = open(ci_steps.CI).read()
+-    for n in REQUIRED:
+-        if f"name: {n}" not in text:
+-            problems.append(f"required job renamed or gone: {n}")
+-    problems += check_permit_names()
++        problems.append("the pipeline is neither legacy (--lane), grouped (highway), "
++                        "nor four-job shape; half-migrated is not a shape")
++
++    if mode in ("legacy", "grouped"):
++        # In legacy/grouped modes, everything outside the pipeline job stays untouched
++        # and the three legacy required job names survive.
++        old_lines = open(OLD_CI).read().splitlines()
++        new_lines = ci_text.splitlines()
++
++        def outside(lines):
++            start = next(i for i, l in enumerate(lines) if l.startswith("  pipeline:"))
++            end = next(i for i, l in enumerate(lines) if l.startswith("  portability:"))
++            return lines[:start] + lines[end:]
++
++        if outside(old_lines) != outside(new_lines):
++            problems.append("non-pipeline workflow content changed")
++
++        for n in REQUIRED:
++            if f"name: {n}" not in ci_text:
++                problems.append(f"required job renamed or gone: {n}")
++        problems += check_permit_names()
++    elif mode == "four-job":
++        for n in FOUR_JOBS:
++            if f"name: {n}" not in ci_text:
++                problems.append(f"required four-job check renamed or gone: {n}")
+ 
+     if args.receipt:
+         try:
+@@ -359,7 +791,13 @@ def main(argv=None):
+         return 1
+     for n in notes:
+         print(f"  note: {n}")
+-    if mode == "grouped":
++    if mode == "four-job":
++        receipt_note = (f"the receipt carries exactly those {len(gates.ALL)} ids"
++                        if args.receipt else "no receipt was supplied to this invocation")
++        print(f"PARITY: GREEN — four-job: 4 required jobs verified, registry holds "
++              f"{len(gates.ALL)} lanes ({len(old)} frozen + {len(ADDITIONS)} permitted additions), "
++              f"{receipt_note}, self-test green")
++    elif mode == "grouped":
+         receipt_note = (f"the receipt carries exactly those {len(gates.ALL)} ids"
+                         if args.receipt else "no receipt was supplied to this invocation")
+         print(f"PARITY: GREEN — grouped: the pipeline runs all {len(gates.ALL)} lanes in one "

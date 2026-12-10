@@ -1,136 +1,593 @@
 diff --git a/testing/numbers_gate.py b/testing/numbers_gate.py
-index 2b4c290..86f8048 100644
+index 2b4c290..2dff3fb 100644
 --- a/testing/numbers_gate.py
 +++ b/testing/numbers_gate.py
-@@ -358,6 +358,127 @@ CLAIMS: tuple[Claim, ...] = (
+@@ -60,6 +60,9 @@ ROOT = Path(__file__).resolve().parent.parent
+ DEFAULT_MODULE = ROOT / "wow-site"
+ DEFAULT_FIXTURE = ROOT / "testing" / "fixtures" / "chat-read-model"
+ DEFAULT_CLIENT_FIXTURE = ROOT / "testing" / "fixtures" / "client-build"
++DEFAULT_LIVE_READ_DB = (
++    ROOT / "wow-sync" / "databases" / "recipes" / "wow-forever-db" / "wow_read.db"
++)
+ 
+ # The one build every claim in this table was checked against. A new client
+ # export is a new card: the read model is rebuilt, the claims are re-measured by
+@@ -358,6 +361,574 @@ CLAIMS: tuple[Claim, ...] = (
          build=PIN,
          why="the client build the quest prose was read from",
      ),
-+    # /stats page claims - bare integers the page renders
++    # /stats page claims against the committed fixture (every rendered row,
++    # labeled — no bare integers, no colliding "{count}", consistent AS n).
++    # Records (5)
 +    Claim(
-+        id="stats/items",
++        id="stats/records/items",
 +        page="/stats",
-+        text="15",
-+        template="{count}",
-+        queries=(_sql("count", "SELECT count(*) AS n FROM r_items"),),
-+        formats=(("count", "count"),),
++        text="Items 15",
++        template="Items {items}",
++        queries=(_sql("items", "SELECT COUNT(*) AS n FROM r_items"),),
++        formats=(("items", "int"),),
 +        build=PIN,
-+        why="Items table row count",
++        why="/stats Records table: total rows in r_items",
 +    ),
 +    Claim(
-+        id="stats/quests",
++        id="stats/records/quests",
 +        page="/stats",
-+        text="3",
-+        template="{count}",
-+        queries=(_sql("count", "SELECT count(*) AS n FROM r_quests"),),
-+        formats=(("count", "count"),),
++        text="Quests 3",
++        template="Quests {quests}",
++        queries=(_sql("quests", "SELECT COUNT(*) AS n FROM r_quests"),),
++        formats=(("quests", "int"),),
 +        build=PIN,
-+        why="Quests table row count",
++        why="/stats Records table: total rows in r_quests",
 +    ),
 +    Claim(
-+        id="stats/npcs",
++        id="stats/records/npcs",
 +        page="/stats",
-+        text="4",
-+        template="{count}",
-+        queries=(_sql("count", "SELECT count(*) AS n FROM r_npcs"),),
-+        formats=(("count", "count"),),
++        text="NPCs 4",
++        template="NPCs {npcs}",
++        queries=(_sql("npcs", "SELECT COUNT(*) AS n FROM r_npcs"),),
++        formats=(("npcs", "int"),),
 +        build=PIN,
-+        why="NPCs table row count",
++        why="/stats Records table: total rows in r_npcs",
 +    ),
 +    Claim(
-+        id="stats/spells",
++        id="stats/records/spells",
 +        page="/stats",
-+        text="12",
-+        template="{count}",
-+        queries=(_sql("count", "SELECT count(*) AS n FROM r_spells"),),
-+        formats=(("count", "count"),),
++        text="Spells 12",
++        template="Spells {spells}",
++        queries=(_sql("spells", "SELECT COUNT(*) AS n FROM r_spells"),),
++        formats=(("spells", "int"),),
 +        build=PIN,
-+        why="Spells table row count",
++        why="/stats Records table: total rows in r_spells",
 +    ),
 +    Claim(
-+        id="stats/sets",
++        id="stats/records/sets",
 +        page="/stats",
-+        text="4",
-+        template="{count}",
-+        queries=(_sql("count", "SELECT count(*) AS n FROM r_sets"),),
-+        formats=(("count", "count"),),
++        text="Sets 4",
++        template="Sets {sets}",
++        queries=(_sql("sets", "SELECT COUNT(*) AS n FROM r_sets"),),
++        formats=(("sets", "int"),),
 +        build=PIN,
-+        why="Sets table row count",
++        why="/stats Records table: total rows in r_sets",
++    ),
++    # Item quality (6 groups present in fixture)
++    Claim(
++        id="stats/quality/rare",
++        page="/stats",
++        text="Rare 5",
++        template="Rare {rare}",
++        queries=(_sql("rare", "SELECT COUNT(*) AS n FROM r_items WHERE quality = 3"),),
++        formats=(("rare", "int"),),
++        build=PIN,
++        why="/stats Item quality: Rare (quality = 3)",
 +    ),
 +    Claim(
-+        id="stats/counts/items",
++        id="stats/quality/common",
 +        page="/stats",
-+        text="15",
-+        template="{count}",
-+        queries=(_sql("count", "SELECT json_extract(counts, '$.items') FROM read_model_meta"),),
-+        formats=(("count", "count"),),
++        text="Common 2",
++        template="Common {common}",
++        queries=(_sql("common", "SELECT COUNT(*) AS n FROM r_items WHERE quality = 1"),),
++        formats=(("common", "int"),),
 +        build=PIN,
-+        why="Items count from search.counts JSON",
++        why="/stats Item quality: Common (quality = 1)",
 +    ),
 +    Claim(
-+        id="stats/counts/npcs",
++        id="stats/quality/epic",
 +        page="/stats",
-+        text="4",
-+        template="{count}",
-+        queries=(_sql("count", "SELECT json_extract(counts, '$.npcs') FROM read_model_meta"),),
-+        formats=(("count", "count"),),
++        text="Epic 2",
++        template="Epic {epic}",
++        queries=(_sql("epic", "SELECT COUNT(*) AS n FROM r_items WHERE quality = 4"),),
++        formats=(("epic", "int"),),
 +        build=PIN,
-+        why="NPCs count from search.counts JSON",
++        why="/stats Item quality: Epic (quality = 4)",
 +    ),
 +    Claim(
-+        id="stats/counts/objectives",
++        id="stats/quality/legendary",
 +        page="/stats",
-+        text="2",
-+        template="{count}",
-+        queries=(_sql("count", "SELECT json_extract(counts, '$.objectives') FROM read_model_meta"),),
-+        formats=(("count", "count"),),
++        text="Legendary 2",
++        template="Legendary {legendary}",
++        queries=(_sql("legendary", "SELECT COUNT(*) AS n FROM r_items WHERE quality = 5"),),
++        formats=(("legendary", "int"),),
 +        build=PIN,
-+        why="Objectives count from search.counts JSON",
++        why="/stats Item quality: Legendary (quality = 5)",
 +    ),
 +    Claim(
-+        id="stats/counts/quests",
++        id="stats/quality/not-recorded",
 +        page="/stats",
-+        text="3",
-+        template="{count}",
-+        queries=(_sql("count", "SELECT json_extract(counts, '$.quests') FROM read_model_meta"),),
-+        formats=(("count", "count"),),
++        text="quality not recorded 2",
++        template="quality not recorded {unrecorded}",
++        queries=(_sql("unrecorded", "SELECT COUNT(*) AS n FROM r_items WHERE quality IS NULL"),),
++        formats=(("unrecorded", "int"),),
 +        build=PIN,
-+        why="Quests count from search.counts JSON",
++        why="/stats Item quality: unrecorded (quality IS NULL)",
 +    ),
 +    Claim(
-+        id="stats/counts/rewards",
++        id="stats/quality/uncommon",
 +        page="/stats",
-+        text="2",
-+        template="{count}",
-+        queries=(_sql("count", "SELECT json_extract(counts, '$.rewards') FROM read_model_meta"),),
-+        formats=(("count", "count"),),
++        text="Uncommon 2",
++        template="Uncommon {uncommon}",
++        queries=(_sql("uncommon", "SELECT COUNT(*) AS n FROM r_items WHERE quality = 2"),),
++        formats=(("uncommon", "int"),),
 +        build=PIN,
-+        why="Rewards count from search.counts JSON",
++        why="/stats Item quality: Uncommon (quality = 2)",
++    ),
++    # Item classes (5 groups present in fixture)
++    Claim(
++        id="stats/item-class/armor",
++        page="/stats",
++        text="Armor 7",
++        template="Armor {armor}",
++        queries=(_sql("armor", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Armor'"),),
++        formats=(("armor", "int"),),
++        build=PIN,
++        why="/stats Item classes: Armor",
 +    ),
 +    Claim(
-+        id="stats/counts/sets",
++        id="stats/item-class/weapon",
 +        page="/stats",
-+        text="4",
-+        template="{count}",
-+        queries=(_sql("count", "SELECT json_extract(counts, '$.sets') FROM read_model_meta"),),
-+        formats=(("count", "count"),),
++        text="Weapon 4",
++        template="Weapon {weapon}",
++        queries=(_sql("weapon", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Weapon'"),),
++        formats=(("weapon", "int"),),
 +        build=PIN,
-+        why="Sets count from search.counts JSON",
++        why="/stats Item classes: Weapon",
 +    ),
 +    Claim(
-+        id="stats/counts/spells",
++        id="stats/item-class/not-recorded",
 +        page="/stats",
-+        text="12",
-+        template="{count}",
-+        queries=(_sql("count", "SELECT json_extract(counts, '$.spells') FROM read_model_meta"),),
-+        formats=(("count", "count"),),
++        text="item class not recorded 2",
++        template="item class not recorded {unrecorded}",
++        queries=(_sql("unrecorded", "SELECT COUNT(*) AS n FROM r_items WHERE item_class IS NULL OR item_class = ''"),),
++        formats=(("unrecorded", "int"),),
 +        build=PIN,
-+        why="Spells count from search.counts JSON",
++        why="/stats Item classes: unrecorded (item_class IS NULL or empty)",
++    ),
++    Claim(
++        id="stats/item-class/consumable",
++        page="/stats",
++        text="Consumable 1",
++        template="Consumable {consumable}",
++        queries=(_sql("consumable", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Consumable'"),),
++        formats=(("consumable", "int"),),
++        build=PIN,
++        why="/stats Item classes: Consumable",
++    ),
++    Claim(
++        id="stats/item-class/quest",
++        page="/stats",
++        text="Quest 1",
++        template="Quest {quest}",
++        queries=(_sql("quest", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Quest'"),),
++        formats=(("quest", "int"),),
++        build=PIN,
++        why="/stats Item classes: Quest",
++    ),
++    # Coverage (3)
++    Claim(
++        id="stats/coverage/sell-price-recorded",
++        page="/stats",
++        text="Items with a recorded sell price 13",
++        template="Items with a recorded sell price {priced}",
++        queries=(_sql("priced", "SELECT COUNT(sell_price_copper) AS n FROM r_items"),),
++        formats=(("priced", "int"),),
++        build=PIN,
++        why="/stats Coverage: items with a non-null sell_price_copper",
++    ),
++    Claim(
++        id="stats/coverage/sell-price-unrecorded",
++        page="/stats",
++        text="Items with no recorded sell price 2",
++        template="Items with no recorded sell price {unpriced}",
++        queries=(_sql("unpriced", "SELECT COUNT(*) - COUNT(sell_price_copper) AS n FROM r_items"),),
++        formats=(("unpriced", "int"),),
++        build=PIN,
++        why="/stats Coverage: items with NULL sell_price_copper",
++    ),
++    Claim(
++        id="stats/coverage/starts-quest",
++        page="/stats",
++        text="Items that start a quest 0",
++        template="Items that start a quest {starts_quest}",
++        queries=(_sql("starts_quest", "SELECT COUNT(starts_quest) AS n FROM r_items"),),
++        formats=(("starts_quest", "int"),),
++        build=PIN,
++        why="/stats Coverage: items with a non-null starts_quest",
++    ),
++    # Sets by profession (2 groups present in fixture)
++    Claim(
++        id="stats/sets-by-profession/not-recorded",
++        page="/stats",
++        text="profession not recorded 3",
++        template="profession not recorded {unrecorded}",
++        queries=(_sql("unrecorded", "SELECT COUNT(*) AS n FROM r_sets WHERE profession IS NULL OR profession = ''"),),
++        formats=(("unrecorded", "int"),),
++        build=PIN,
++        why="/stats Sets by profession: unrecorded (profession IS NULL or empty)",
++    ),
++    Claim(
++        id="stats/sets-by-profession/tailoring",
++        page="/stats",
++        text="Tailoring 1",
++        template="Tailoring {tailoring}",
++        queries=(_sql("tailoring", "SELECT COUNT(*) AS n FROM r_sets WHERE profession = 'Tailoring'"),),
++        formats=(("tailoring", "int"),),
++        build=PIN,
++        why="/stats Sets by profession: Tailoring",
++    ),
++)
++
++# All 34 /stats figures published from the live read model (build 1.60.1.71139):
++# Records (5) + Item quality (9) + Item classes (13) + Coverage (3) +
++# Sets by profession (4) = 34 labeled claims. Verified with `--live-stats`.
++LIVE_STATS_CLAIMS: tuple[Claim, ...] = (
++    # Records (5)
++    Claim(
++        id="stats/records/items",
++        page="/stats",
++        text="Items 32011",
++        template="Items {items}",
++        queries=(_sql("items", "SELECT COUNT(*) AS n FROM r_items"),),
++        formats=(("items", "int"),),
++        build=PIN,
++        why="live /stats Records: total rows in r_items",
++    ),
++    Claim(
++        id="stats/records/quests",
++        page="/stats",
++        text="Quests 6142",
++        template="Quests {quests}",
++        queries=(_sql("quests", "SELECT COUNT(*) AS n FROM r_quests"),),
++        formats=(("quests", "int"),),
++        build=PIN,
++        why="live /stats Records: total rows in r_quests",
++    ),
++    Claim(
++        id="stats/records/npcs",
++        page="/stats",
++        text="NPCs 10118",
++        template="NPCs {npcs}",
++        queries=(_sql("npcs", "SELECT COUNT(*) AS n FROM r_npcs"),),
++        formats=(("npcs", "int"),),
++        build=PIN,
++        why="live /stats Records: total rows in r_npcs",
++    ),
++    Claim(
++        id="stats/records/spells",
++        page="/stats",
++        text="Spells 32498",
++        template="Spells {spells}",
++        queries=(_sql("spells", "SELECT COUNT(*) AS n FROM r_spells"),),
++        formats=(("spells", "int"),),
++        build=PIN,
++        why="live /stats Records: total rows in r_spells",
++    ),
++    Claim(
++        id="stats/records/sets",
++        page="/stats",
++        text="Sets 545",
++        template="Sets {sets}",
++        queries=(_sql("sets", "SELECT COUNT(*) AS n FROM r_sets"),),
++        formats=(("sets", "int"),),
++        build=PIN,
++        why="live /stats Records: total rows in r_sets",
++    ),
++    # Item quality (9)
++    Claim(
++        id="stats/quality/common",
++        page="/stats",
++        text="Common 9384",
++        template="Common {common}",
++        queries=(_sql("common", "SELECT COUNT(*) AS n FROM r_items WHERE quality = 1"),),
++        formats=(("common", "int"),),
++        build=PIN,
++        why="live /stats Item quality: Common (quality = 1)",
++    ),
++    Claim(
++        id="stats/quality/not-recorded",
++        page="/stats",
++        text="quality not recorded 7500",
++        template="quality not recorded {unrecorded}",
++        queries=(_sql("unrecorded", "SELECT COUNT(*) AS n FROM r_items WHERE quality IS NULL"),),
++        formats=(("unrecorded", "int"),),
++        build=PIN,
++        why="live /stats Item quality: unrecorded (quality IS NULL)",
++    ),
++    Claim(
++        id="stats/quality/uncommon",
++        page="/stats",
++        text="Uncommon 6880",
++        template="Uncommon {uncommon}",
++        queries=(_sql("uncommon", "SELECT COUNT(*) AS n FROM r_items WHERE quality = 2"),),
++        formats=(("uncommon", "int"),),
++        build=PIN,
++        why="live /stats Item quality: Uncommon (quality = 2)",
++    ),
++    Claim(
++        id="stats/quality/rare",
++        page="/stats",
++        text="Rare 4365",
++        template="Rare {rare}",
++        queries=(_sql("rare", "SELECT COUNT(*) AS n FROM r_items WHERE quality = 3"),),
++        formats=(("rare", "int"),),
++        build=PIN,
++        why="live /stats Item quality: Rare (quality = 3)",
++    ),
++    Claim(
++        id="stats/quality/epic",
++        page="/stats",
++        text="Epic 2248",
++        template="Epic {epic}",
++        queries=(_sql("epic", "SELECT COUNT(*) AS n FROM r_items WHERE quality = 4"),),
++        formats=(("epic", "int"),),
++        build=PIN,
++        why="live /stats Item quality: Epic (quality = 4)",
++    ),
++    Claim(
++        id="stats/quality/poor",
++        page="/stats",
++        text="Poor 1575",
++        template="Poor {poor}",
++        queries=(_sql("poor", "SELECT COUNT(*) AS n FROM r_items WHERE quality = 0"),),
++        formats=(("poor", "int"),),
++        build=PIN,
++        why="live /stats Item quality: Poor (quality = 0)",
++    ),
++    Claim(
++        id="stats/quality/legendary",
++        page="/stats",
++        text="Legendary 39",
++        template="Legendary {legendary}",
++        queries=(_sql("legendary", "SELECT COUNT(*) AS n FROM r_items WHERE quality = 5"),),
++        formats=(("legendary", "int"),),
++        build=PIN,
++        why="live /stats Item quality: Legendary (quality = 5)",
++    ),
++    Claim(
++        id="stats/quality/artifact",
++        page="/stats",
++        text="Artifact 16",
++        template="Artifact {artifact}",
++        queries=(_sql("artifact", "SELECT COUNT(*) AS n FROM r_items WHERE quality = 6"),),
++        formats=(("artifact", "int"),),
++        build=PIN,
++        why="live /stats Item quality: Artifact (quality = 6)",
++    ),
++    Claim(
++        id="stats/quality/heirloom",
++        page="/stats",
++        text="Heirloom 4",
++        template="Heirloom {heirloom}",
++        queries=(_sql("heirloom", "SELECT COUNT(*) AS n FROM r_items WHERE quality = 7"),),
++        formats=(("heirloom", "int"),),
++        build=PIN,
++        why="live /stats Item quality: Heirloom (quality = 7)",
++    ),
++    # Item classes (13)
++    Claim(
++        id="stats/item-class/armor",
++        page="/stats",
++        text="Armor 15209",
++        template="Armor {armor}",
++        queries=(_sql("armor", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Armor'"),),
++        formats=(("armor", "int"),),
++        build=PIN,
++        why="live /stats Item classes: Armor",
++    ),
++    Claim(
++        id="stats/item-class/quest",
++        page="/stats",
++        text="Quest 4068",
++        template="Quest {quest}",
++        queries=(_sql("quest", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Quest'"),),
++        formats=(("quest", "int"),),
++        build=PIN,
++        why="live /stats Item classes: Quest",
++    ),
++    Claim(
++        id="stats/item-class/weapon",
++        page="/stats",
++        text="Weapon 3871",
++        template="Weapon {weapon}",
++        queries=(_sql("weapon", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Weapon'"),),
++        formats=(("weapon", "int"),),
++        build=PIN,
++        why="live /stats Item classes: Weapon",
++    ),
++    Claim(
++        id="stats/item-class/recipe",
++        page="/stats",
++        text="Recipe 2975",
++        template="Recipe {recipe}",
++        queries=(_sql("recipe", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Recipe'"),),
++        formats=(("recipe", "int"),),
++        build=PIN,
++        why="live /stats Item classes: Recipe",
++    ),
++    Claim(
++        id="stats/item-class/consumable",
++        page="/stats",
++        text="Consumable 2484",
++        template="Consumable {consumable}",
++        queries=(_sql("consumable", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Consumable'"),),
++        formats=(("consumable", "int"),),
++        build=PIN,
++        why="live /stats Item classes: Consumable",
++    ),
++    Claim(
++        id="stats/item-class/miscellaneous",
++        page="/stats",
++        text="Miscellaneous 2295",
++        template="Miscellaneous {miscellaneous}",
++        queries=(_sql("miscellaneous", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Miscellaneous'"),),
++        formats=(("miscellaneous", "int"),),
++        build=PIN,
++        why="live /stats Item classes: Miscellaneous",
++    ),
++    Claim(
++        id="stats/item-class/trade-goods",
++        page="/stats",
++        text="Trade Goods 664",
++        template="Trade Goods {trade_goods}",
++        queries=(_sql("trade_goods", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Trade Goods'"),),
++        formats=(("trade_goods", "int"),),
++        build=PIN,
++        why="live /stats Item classes: Trade Goods",
++    ),
++    Claim(
++        id="stats/item-class/container",
++        page="/stats",
++        text="Container 156",
++        template="Container {container}",
++        queries=(_sql("container", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Container'"),),
++        formats=(("container", "int"),),
++        build=PIN,
++        why="live /stats Item classes: Container",
++    ),
++    Claim(
++        id="stats/item-class/key",
++        page="/stats",
++        text="Key 150",
++        template="Key {key_items}",
++        queries=(_sql("key_items", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Key'"),),
++        formats=(("key_items", "int"),),
++        build=PIN,
++        why="live /stats Item classes: Key",
++    ),
++    Claim(
++        id="stats/item-class/reagent",
++        page="/stats",
++        text="Reagent 50",
++        template="Reagent {reagent}",
++        queries=(_sql("reagent", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Reagent'"),),
++        formats=(("reagent", "int"),),
++        build=PIN,
++        why="live /stats Item classes: Reagent",
++    ),
++    Claim(
++        id="stats/item-class/projectile",
++        page="/stats",
++        text="Projectile 46",
++        template="Projectile {projectile}",
++        queries=(_sql("projectile", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Projectile'"),),
++        formats=(("projectile", "int"),),
++        build=PIN,
++        why="live /stats Item classes: Projectile",
++    ),
++    Claim(
++        id="stats/item-class/quiver",
++        page="/stats",
++        text="Quiver 41",
++        template="Quiver {quiver}",
++        queries=(_sql("quiver", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'Quiver'"),),
++        formats=(("quiver", "int"),),
++        build=PIN,
++        why="live /stats Item classes: Quiver",
++    ),
++    Claim(
++        id="stats/item-class/wow-token",
++        page="/stats",
++        text="WoW Token 2",
++        template="WoW Token {wow_token}",
++        queries=(_sql("wow_token", "SELECT COUNT(*) AS n FROM r_items WHERE item_class = 'WoW Token'"),),
++        formats=(("wow_token", "int"),),
++        build=PIN,
++        why="live /stats Item classes: WoW Token",
++    ),
++    # Coverage (3)
++    Claim(
++        id="stats/coverage/sell-price-recorded",
++        page="/stats",
++        text="Items with a recorded sell price 24511",
++        template="Items with a recorded sell price {priced}",
++        queries=(_sql("priced", "SELECT COUNT(sell_price_copper) AS n FROM r_items"),),
++        formats=(("priced", "int"),),
++        build=PIN,
++        why="live /stats Coverage: items with a non-null sell_price_copper",
++    ),
++    Claim(
++        id="stats/coverage/sell-price-unrecorded",
++        page="/stats",
++        text="Items with no recorded sell price 7500",
++        template="Items with no recorded sell price {unpriced}",
++        queries=(_sql("unpriced", "SELECT COUNT(*) - COUNT(sell_price_copper) AS n FROM r_items"),),
++        formats=(("unpriced", "int"),),
++        build=PIN,
++        why="live /stats Coverage: items with NULL sell_price_copper",
++    ),
++    Claim(
++        id="stats/coverage/starts-quest",
++        page="/stats",
++        text="Items that start a quest 556",
++        template="Items that start a quest {starts_quest}",
++        queries=(_sql("starts_quest", "SELECT COUNT(starts_quest) AS n FROM r_items"),),
++        formats=(("starts_quest", "int"),),
++        build=PIN,
++        why="live /stats Coverage: items with a non-null starts_quest",
++    ),
++    # Sets by profession (4)
++    Claim(
++        id="stats/sets-by-profession/not-recorded",
++        page="/stats",
++        text="profession not recorded 541",
++        template="profession not recorded {unrecorded}",
++        queries=(_sql("unrecorded", "SELECT COUNT(*) AS n FROM r_sets WHERE profession IS NULL OR profession = ''"),),
++        formats=(("unrecorded", "int"),),
++        build=PIN,
++        why="live /stats Sets by profession: unrecorded (profession IS NULL or empty)",
++    ),
++    Claim(
++        id="stats/sets-by-profession/leatherworking",
++        page="/stats",
++        text="Leatherworking 2",
++        template="Leatherworking {leatherworking}",
++        queries=(_sql("leatherworking", "SELECT COUNT(*) AS n FROM r_sets WHERE profession = 'Leatherworking'"),),
++        formats=(("leatherworking", "int"),),
++        build=PIN,
++        why="live /stats Sets by profession: Leatherworking",
++    ),
++    Claim(
++        id="stats/sets-by-profession/blacksmithing",
++        page="/stats",
++        text="Blacksmithing 1",
++        template="Blacksmithing {blacksmithing}",
++        queries=(_sql("blacksmithing", "SELECT COUNT(*) AS n FROM r_sets WHERE profession = 'Blacksmithing'"),),
++        formats=(("blacksmithing", "int"),),
++        build=PIN,
++        why="live /stats Sets by profession: Blacksmithing",
++    ),
++    Claim(
++        id="stats/sets-by-profession/tailoring",
++        page="/stats",
++        text="Tailoring 1",
++        template="Tailoring {tailoring}",
++        queries=(_sql("tailoring", "SELECT COUNT(*) AS n FROM r_sets WHERE profession = 'Tailoring'"),),
++        formats=(("tailoring", "int"),),
++        build=PIN,
++        why="live /stats Sets by profession: Tailoring",
 +    ),
  )
  
  # Pages this gate renders and scans. A page in scope is a page whose numbers
-@@ -382,6 +503,7 @@ SCANNED_PAGES = (
+@@ -382,6 +953,7 @@ SCANNED_PAGES = (
      "/roadmap",
      "/addon",
      "/upload",
@@ -138,3 +595,188 @@ index 2b4c290..86f8048 100644
  )
  
  # Pages this gate does not scan, and why. A page leaves this map by gaining a
+@@ -464,6 +1036,10 @@ def _format(kind, value):
+         if value is None:
+             raise ValueError("no value to count")
+         return f"{int(value):,}"
++    if kind == "int":
++        if value is None:
++            raise ValueError("no value to count")
++        return str(int(value))
+     if kind == "percent":
+         if value is None:
+             raise ValueError("no value to render as a percentage")
+@@ -807,12 +1383,81 @@ def check(ctx):
+         conn.close()
+ 
+ 
+-def claim_table_rows(ctx):
++def check_live_stats(ctx):
++    """Verify all 34 /stats claims against a live read model database.
++
++    `/stats` reads only `r_*` tables from the read model (no client tables),
++    so `read_model_meta.build` must equal `PIN`; if `client_build` is recorded
++    it must also equal `PIN`. Section partition sums (quality, item_class,
++    sell-price coverage, sets-by-profession) are cross-checked against table
++    totals.
++    """
++    conn = sqlite3.connect(f"file:{ctx.read_db}?mode=ro", uri=True)
++    try:
++        claims = LIVE_STATS_CLAIMS
++        findings = _table_findings(claims)
++        build_val = _meta(conn, "build")
++        if build_val != PIN:
++            findings.append((
++                "pin", "read_model_meta.build",
++                f"is {build_val!r}; the /stats claim table pins {PIN!r}",
++            ))
++        client_build_val = _meta(conn, "client_build")
++        if client_build_val and client_build_val != PIN:
++            findings.append((
++                "pin", "read_model_meta.client_build",
++                f"is {client_build_val!r}; the /stats claim table pins {PIN!r}",
++            ))
++        for claim in claims:
++            if claim.build != PIN:
++                findings.append((
++                    "pin", claim.id,
++                    f"names build {claim.build!r}, the gate pins {PIN!r}",
++                ))
++        if findings:
++            return findings
++        status, _, body, _ = ctx.server.respond("/stats", {}, ctx.read_db, ctx.read_db)
++        if status != 200:
++            return [("claim", "/stats", f"the /stats page answered {status}, not 200")]
++        bodies = {"/stats": body.decode("utf-8", "replace")}
++        pages = {"/stats": page_text(body)}
++        findings += check_claims(pages, claims, conn, ctx.module_dir)
++        findings += check_sums(pages, bodies)
++        findings += check_coverage(pages, claims, conn)
++        # Partition sum invariants over the 34 recomputed /stats figures.
++        totals = {
++            c.id: int(conn.execute(c.queries[0][1]).fetchone()[0])
++            for c in claims
++        }
++        items_total = totals["stats/records/items"]
++        sets_total = totals["stats/records/sets"]
++        quality_sum = sum(v for k, v in totals.items() if k.startswith("stats/quality/"))
++        class_sum = sum(v for k, v in totals.items() if k.startswith("stats/item-class/"))
++        prof_sum = sum(v for k, v in totals.items() if k.startswith("stats/sets-by-profession/"))
++        priced_sum = (totals["stats/coverage/sell-price-recorded"]
++                      + totals["stats/coverage/sell-price-unrecorded"])
++        for label, part_sum, whole in (
++            ("Item quality partition", quality_sum, items_total),
++            ("Item classes partition", class_sum, items_total),
++            ("Sell price coverage partition", priced_sum, items_total),
++            ("Sets by profession partition", prof_sum, sets_total),
++        ):
++            if part_sum != whole:
++                findings.append((
++                    "sum", "/stats",
++                    f"{label} sums to {part_sum}, expected {whole}",
++                ))
++        return findings
++    finally:
++        conn.close()
++
++
++def claim_table_rows(ctx, claims=CLAIMS):
+     """The verified table: id, page, the pinned text, the SQL, the build."""
+     conn = sqlite3.connect(f"file:{ctx.read_db}?mode=ro", uri=True)
+     rows = []
+     try:
+-        for claim in CLAIMS:
++        for claim in claims:
+             statement = "; ".join(f"{name}: {sql}" for name, sql in claim.queries)
+             rows.append({
+                 "id": claim.id,
+@@ -827,12 +1472,12 @@ def claim_table_rows(ctx):
+     return rows
+ 
+ 
+-def report(ctx, findings, as_json=False):
++def report(ctx, findings, as_json=False, claims=CLAIMS, scanned_pages=SCANNED_PAGES):
+     if as_json:
+         payload = {
+             "ok": not findings,
+             "build": PIN,
+-            "claims": claim_table_rows(ctx) if not findings else [],
++            "claims": claim_table_rows(ctx, claims) if not findings else [],
+             "out_of_scope": [{"page": page, "reason": reason}
+                              for page, reason in OUT_OF_SCOPE.items()],
+             "findings": [{"rule": rule, "where": where, "detail": detail}
+@@ -845,7 +1490,7 @@ def report(ctx, findings, as_json=False):
+             print(f"FAIL {rule}: {where}: {detail}")
+         print(f"FAIL numbers — {len(findings)} finding(s) against build {PIN}")
+         return 1
+-    rows = claim_table_rows(ctx)
++    rows = claim_table_rows(ctx, claims)
+     width_id = max(len(row["id"]) for row in rows)
+     for row in rows:
+         print(f"{row['id']:<{width_id}}  {row['page']:<12}  {row['build']:<14}  "
+@@ -853,7 +1498,7 @@ def report(ctx, findings, as_json=False):
+         print(f"{'':<{width_id}}  {'':<12}  {'SQL':<14}  {row['sql']}")
+     for page, reason in OUT_OF_SCOPE.items():
+         print(f"not scanned: {page} — {reason}")
+-    print(f"PASS numbers — {len(rows)} claim(s) over {len(SCANNED_PAGES)} seeded "
++    print(f"PASS numbers — {len(rows)} claim(s) over {len(scanned_pages)} seeded "
+           f"page(s), build {PIN}; every claim recomputed from its own SQL")
+     return 0
+ 
+@@ -1020,6 +1665,21 @@ def self_test(args):
+         expect_red("build-pin canary", "pin", code, output,
+                    "read_model_meta.build")
+ 
++        # 5. A /stats count that moves by one: stats_document reports one more
++        #    record than the table holds; the labeled /stats claim must go red.
++        module_copy = tmp / "module-stats"
++        shutil.copytree(Path(args.module_dir), module_copy)
++        _plant(module_copy, "server.py",
++               '        totals.append({"label": label, "facet": None, "kind": kind,\n'
++               '                       "count": int(count)})',
++               '        totals.append({"label": label, "facet": None, "kind": kind,\n'
++               '                       "count": int(count) + (1 if kind == "items" else 0)})')
++        child = argparse.Namespace(module_dir=module_copy, fixture=args.fixture,
++                                   client_fixture=args.client_fixture, read_db=None)
++        code, output = _run_child(child, "claim")
++        expect_red("stats-count-moves-by-one canary", "claim", code, output,
++                   "stats/records/items")
++
+     if failures:
+         print(f"FAIL self-test — {failures} canary(ies) did not go red for their reason")
+         return 1
+@@ -1036,6 +1696,8 @@ def parse_args(argv):
+     parser.add_argument("--client-fixture", default=str(DEFAULT_CLIENT_FIXTURE))
+     parser.add_argument("--read-db", default="",
+                         help="override the read model (the default is <fixture>/read.db)")
++    parser.add_argument("--live-stats", action="store_true",
++                        help="verify all 34 /stats figures against the live read model")
+     parser.add_argument("--only", default="",
+                         help="comma-separated rules: " + ", ".join(RULES))
+     parser.add_argument("--json", action="store_true")
+@@ -1057,7 +1719,10 @@ def _run(args):
+         print("FAIL usage: the site context could not be loaded")
+         traceback.print_exc()
+         return 2
+-    read_db = Path(args.read_db) if args.read_db else Path(args.fixture) / "read.db"
++    if args.live_stats:
++        read_db = Path(args.read_db) if args.read_db else DEFAULT_LIVE_READ_DB
++    else:
++        read_db = Path(args.read_db) if args.read_db else Path(args.fixture) / "read.db"
+     if not read_db.is_file():
+         print(f"FAIL usage: no read model at {read_db}")
+         return 2
+@@ -1068,6 +1733,13 @@ def _run(args):
+         print(f"FAIL usage: unknown rule(s) {sorted(unknown)}; the rules are "
+               f"{', '.join(RULES)}")
+         return 2
++    if args.live_stats:
++        findings = check_live_stats(ctx)
++        if selected:
++            findings = [finding for finding in findings
++                        if finding[0] in selected or finding[0] == "pin"]
++        return report(ctx, findings, as_json=args.json,
++                      claims=LIVE_STATS_CLAIMS, scanned_pages=("/stats",))
+     findings = check(ctx)
+     if selected:
+         # A pin failure is never filtered: it makes every other answer untrue.
