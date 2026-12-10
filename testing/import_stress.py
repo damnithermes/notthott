@@ -250,8 +250,9 @@ def self_test():
         folder = h.root / "planted_read_only/root/wow-character"
         if folder.is_dir():
             folder.chmod(0o755)
-    h.check("planted_read_only", r["rc"] == 0 and (r["manifest"] or {}).get("ok"))
-    said = h.failures[0] if h.failures else ""
+    h.check("planted_read_only",
+            r["rc"] != 0 and not (r["manifest"] or {}).get("ok"))
+    said = h.diagnose(r)
     shutil.rmtree(h.root, ignore_errors=True)
     require("planted_failure_is_named",
             "importer rc=" in said and "wrote no character folder" in said

@@ -238,6 +238,10 @@ function Snapshot.dump(reason)
     local recorder = ns.Timing.newRecorder()
     collectSections(snapshot, recorder)
     snapshot.timings = recorder.report()
+    -- Item sweep: resolve a few unseen item IDs alongside this dump, if one is owed. Fire and
+    -- forget; the results land in the next dump. Never during a logout, where this may be the
+    -- last capture and a half-resolved ID would read as missing data.
+    if ns.ItemSweep and ns.ItemSweep.maybeSeed then pcall(ns.ItemSweep.maybeSeed, reason) end
 
     -- A login seed (AutoSave) is only worth keeping when it caught a loaded character: a capture that already
     -- saw an empty client would just become the block the guard protects from then on.

@@ -1,8 +1,28 @@
 diff --git a/testing/gates.py b/testing/gates.py
-index 35f3c65..41d094a 100644
+index 35f3c65..2c75f4f 100644
 --- a/testing/gates.py
 +++ b/testing/gates.py
-@@ -595,6 +595,36 @@ LANES = [
+@@ -260,6 +260,19 @@ LANES = [
+         'seal': False,
+         'slow': False,
+     },
++    {
++        'id': 'item-sweep-wired-and-not-blind',
++        'name': 'Item sweep: wired, parses, and the gate is not blind',
++        'cmd': 'python testing/item_sweep_gate.py --self-test\npython testing/item_sweep_gate.py',
++        'env': {},
++        'cwd': '.',
++        'inputs': ['testing/item_sweep_gate.py', 'wow-character/router/notthott/Notthott/Sections/ItemSweep.lua',
++                   'wow-character/router/notthott/Notthott/Snapshot.lua',
++                   'wow-character/router/notthott/Notthott/Notthott.toc',
++                   'wow-character/router/notthott/Notthott/Commands.lua'],
++        'seal': False,
++        'slow': False,
++    },
+     {
+         'id': 'precedence-every-field-has-a-tier-and-the-order-holds',
+         'name': 'Precedence: every field has a tier, and the order holds',
+@@ -595,6 +608,36 @@ LANES = [
          'seal': False,
          'slow': False,
      },

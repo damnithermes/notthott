@@ -73,6 +73,7 @@ Sections\Guild.lua
 Sections\Probe.lua
 Sections\Deaths.lua
 Sections\Loot.lua
+Sections\ItemSweep.lua
 Sections\XpGains.lua
 Sections\EventLog.lua
 Sections\Note.lua

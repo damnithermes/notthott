@@ -2,11 +2,11 @@
   "schema": "ci-rebuild-signed-set/1",
   "base_commit": "aaa74f982cf8ab7c2cdd158ee87a478dde43cf0e",
   "workflow_path_stage3": ".github/workflows/ci.yml",
-  "workflow_sha256": "cfb947e77ad6b940e1d357bc6c8fc61d87e1d009c31cb8c833cd22f4ae5a1d19",
+  "workflow_sha256": "e6b9372ce06d89d06ea4f40dc40f4a271ebef1a25d5cdbf1fcb7f2f2eac0e807",
   "ruleset_sha256": "33e402f1b71b16aebaee2f8cb26642fdf1f6bfdecd7e196d94a6776b8d03ca0d",
   "verifier": {
     "path": "testing/signed_set_check.py",
-    "sha256": "ab6c07c4223fcdc890b147407556a5639a183960ef35c5888e1b65d08a66eef5"
+    "sha256": "efcaa0ce8858e7bcb7c4a4c3a139a468374db5f09902c9d1373405eb94b938ef"
   },
   "adaptations_dir": "docs/intent/ci-rebuild/signed-adaptations",
   "adaptations": {
@@ -19,15 +19,15 @@
       }
     },
     "gates-enforcer-lanes.patch": {
-      "patch_sha256": "67f18ff52537ceecf13c8f1e5bf82edcd559c04a0790513b78aab33e37467566",
+      "patch_sha256": "89b290e2755060ceda2e33a19082c695b17dd812d01fcbc3ed551bfd524b51cc",
       "targets": {
-        "testing/gates.py": "8dec8f7088c42ba70eaa3189b84015749f97dd2d2224e772c10ea3bd73d0fd45"
+        "testing/gates.py": "b2c08f25aae4f5c25cd6481f06e331413e458731b6d69e3e67088b4c598ddbc7"
       }
     },
     "gates_parity-4job-shape.patch": {
-      "patch_sha256": "c2b89748709646232e5e2bf304f63c7fea8c96b8e667ab4f41f4a191f7f7bf0f",
+      "patch_sha256": "5d03b893417744745b9accb4f52d4d9f683c4e18d2db21f945910d711304c874",
       "targets": {
-        "testing/gates_parity.py": "bfd099247641c3ee84d2fc14c73fa74cfae69b64c46fce90ffdbbb220e468ca3"
+        "testing/gates_parity.py": "67dbe162fd64840b2fd3a9c5145e97632e6541493dac4655b3dfeb0ecc5eb598"
       }
     },
     "hand_step_ledger.patch": {

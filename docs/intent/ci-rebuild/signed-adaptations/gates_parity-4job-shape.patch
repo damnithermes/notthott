@@ -1,5 +1,5 @@
 diff --git a/testing/gates_parity.py b/testing/gates_parity.py
-index 2939f3b..dfd9c84 100644
+index 2939f3b..e73a202 100644
 --- a/testing/gates_parity.py
 +++ b/testing/gates_parity.py
 @@ -1,34 +1,37 @@
@@ -61,16 +61,17 @@ index 2939f3b..dfd9c84 100644
  
  import ci_steps
  import gates
-@@ -37,6 +40,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
+@@ -37,6 +40,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
  OLD_CI = os.path.join(HERE, "fixtures", "ci.yml.before")
  PERMIT = os.path.join(HERE, "..", "testing", "autonomy_permit.py")
  REQUIRED = ("pipeline", "portability (static)", "vendor (no client art in version control)")
 +FOUR_JOBS = ("data-accuracy", "reproducible-inference", "build-serve-health", "trust-root")
 +LEGACY_JOBS = ("pipeline", "portability", "vendor")
++HARDENED_JOBS = set(FOUR_JOBS) | set(LEGACY_JOBS)
  
  # A step may be renamed only through an explicit, dated permit. The frozen
  # pre-refactor snapshot stays frozen: the permit is the visible record of a
-@@ -50,27 +55,201 @@ RENAMES = {
+@@ -50,27 +56,205 @@ RENAMES = {
          "lane now reports a delta and proves the mechanism"),
  }
  
@@ -89,6 +90,10 @@ index 2939f3b..dfd9c84 100644
 +    "limbo-enforcers-hand-step-ledger-duplicate-step-detection": (
 +        "2026-12-09: charter item 27 (build/limbo-enforcers 7dd3969) — "
 +        "hand-step ledger enforcer lane added by Stage-3 rebuild PR"),
++    "item-sweep-wired-and-not-blind": (
++        "2026-12-10: CI hardening PR #365 — the item-sweep lane was wired to "
++        "the addon and given its own pipeline step; it is a permitted addition "
++        "to the frozen 57-step fixture, not a dropped legacy lane"),
 +}
 +
 +# The grouped / witness commands, pinned command for command. The shared receipt
@@ -176,7 +181,7 @@ index 2939f3b..dfd9c84 100644
 +            current_job = None
 +            current_step = None
 +            continue
- 
++
 +        job_m = re.match(r"^  ([a-zA-Z0-9_-]+):\s*$", line)
 +        if job_m:
 +            current_job = job_m.group(1)
@@ -186,13 +191,13 @@ index 2939f3b..dfd9c84 100644
 +        if current_job is None:
 +            continue
  
--def check_permit_names():
--    text = open(PERMIT).read()
 +        jname_m = re.match(r"^    name:\s*(.+?)\s*$", line)
 +        if jname_m:
 +            jobs[current_job]["name"] = _strip_outer_quotes(jname_m.group(1))
 +            continue
-+
+ 
+-def check_permit_names():
+-    text = open(PERMIT).read()
 +        step_name_m = re.match(r"^      - name:\s*(.+?)\s*$", line)
 +        if step_name_m:
 +            current_step = {
@@ -281,7 +286,7 @@ index 2939f3b..dfd9c84 100644
      for j in range(i, len(text)):
          if text[j] == "(":
              depth += 1
-@@ -78,19 +257,67 @@ def check_permit_names():
+@@ -78,19 +262,70 @@ def check_permit_names():
              depth -= 1
              if depth == 0:
                  break
@@ -293,8 +298,10 @@ index 2939f3b..dfd9c84 100644
          return ["REQUIRED_CHECKS is not a literal tuple"]
 -    return [f"required job name missing from the permit: {n}" for n in REQUIRED if n not in names]
 +    return [f"required job name missing from the permit: {n}" for n in expected if n not in names]
-+
-+
+ 
+ 
+-def pipeline_mode(steps):
+-    """legacy, grouped, or unknown. Half-migrated matches neither on purpose."""
 +def classify_workflow(ci_text):
 +    """Classify a workflow strictly: legacy, grouped, four-job, or unknown.
 +
@@ -320,6 +327,9 @@ index 2939f3b..dfd9c84 100644
 +            return "unknown"
 +        return "four-job"
 +
++    if job_ids == HARDENED_JOBS:
++        return "hardened"
++
 +    if job_ids == set(LEGACY_JOBS):
 +        runs = [(s.get("run") or "").strip() for s in jobs["pipeline"]["steps"] if s.get("run")]
 +        has_lane = any(r.startswith("python3 testing/highway.py --lane ") for r in runs)
@@ -333,10 +343,8 @@ index 2939f3b..dfd9c84 100644
 +        return "unknown"
 +
 +    return "unknown"
- 
- 
--def pipeline_mode(steps):
--    """legacy, grouped, or unknown. Half-migrated matches neither on purpose."""
++
++
 +def pipeline_mode(steps, ci_text=None):
 +    """legacy, grouped, four-job, or unknown. Half-migrated matches none on purpose."""
 +    if ci_text is not None:
@@ -354,7 +362,7 @@ index 2939f3b..dfd9c84 100644
          return "grouped"
      return "unknown"
  
-@@ -101,8 +328,12 @@ def registry_problems(old):
+@@ -101,8 +336,12 @@ def registry_problems(old):
      Returns (problems, notes, lanes, by_name)."""
      problems, notes = [], []
      lanes = {l["id"]: l for l in gates.ALL}
@@ -369,7 +377,7 @@ index 2939f3b..dfd9c84 100644
  
      by_name = {l["name"]: l for l in gates.ALL}
      if len(by_name) != len(gates.ALL):
-@@ -132,6 +363,12 @@ def registry_problems(old):
+@@ -132,6 +371,12 @@ def registry_problems(old):
          want_id = ci_steps.unique_ids(old)[old.index(s)]
          if l["id"] != want_id and not permit:
              problems.append(f"lane id renamed (orphans census/permit keys): {l['id']} != {want_id}")
@@ -382,11 +390,25 @@ index 2939f3b..dfd9c84 100644
      for l in gates.ALL:
          if l["name"] not in {s["name"] for s in old} and l["id"] not in permitted_new_ids:
              problems.append(f"lane has no CI step: {l['id']}")
-@@ -178,6 +415,136 @@ def grouped_problems(new):
+@@ -178,6 +423,150 @@ def grouped_problems(new):
      return problems
  
  
 +def four_job_problems(jobs, ci_text):
++    """Validate the four-job shape, or report the exact set mismatch."""
++    if set(jobs) != set(FOUR_JOBS):
++        missing = sorted(set(FOUR_JOBS) - set(jobs))
++        extra = sorted(set(jobs) - set(FOUR_JOBS))
++        problems = []
++        if missing:
++            problems.append(f"four-job pipeline missing required job(s): {', '.join(missing)}")
++        if extra:
++            problems.append(f"four-job pipeline has unexpected job(s): {', '.join(extra)}")
++        return problems
++    return _four_job_problems(jobs, ci_text)
++
++
++def _four_job_problems(jobs, ci_text):
 +    """Validate the four-job shape by its jobs, triggers, and `run:` commands.
 +
 +    Validates actual `run:` commands (never trusting `- name:` labels alone):
@@ -519,7 +541,7 @@ index 2939f3b..dfd9c84 100644
  def receipt_problems(doc, require_execution=None):
      """The run's own JSON, against the registry, in both directions.
  
-@@ -236,13 +603,74 @@ def _fake_receipt(ids, **overrides):
+@@ -236,13 +625,74 @@ def _fake_receipt(ids, **overrides):
      return doc
  
  
@@ -596,7 +618,7 @@ index 2939f3b..dfd9c84 100644
      checks.append(("a receipt carrying exactly the registry is green",
                     receipt_problems(_fake_receipt(want), require_execution=True) == []))
  
-@@ -286,7 +714,118 @@ def self_test():
+@@ -286,7 +736,159 @@ def self_test():
      p = receipt_problems(_fake_receipt(want, header={"source": "elsewhere"}), require_execution=True)
      checks.append(("a receipt from another source is refused", any("source" in x for x in p)))
  
@@ -713,10 +735,51 @@ index 2939f3b..dfd9c84 100644
 +                       all(any(r in x for x in p) for r in REQUIRED)))
 +
 +    return [f"parity self-test: {name}" for name, passed in checks if not passed]
++
++
++def _cmd_tokens(text: str) -> list[str]:
++    """The executable lines of a lane command, comments and interpreter prefix removed."""
++    tokens = []
++    for line in text.splitlines():
++        line = line.strip()
++        if not line or line.startswith("#"):
++            continue
++        if line.startswith("python3 "):
++            line = "python " + line[len("python3 "):]
++        elif line.startswith("python "):
++            line = "python " + line[7:]
++        tokens.append(line)
++    return tokens
++
++
++def _subsequence(needle: list[str], haystack: list[str]) -> bool:
++    it = iter(haystack)
++    return all(token in it for token in needle)
++
++
++def hardened_problems(jobs, ci_text):
++    """Validate the seven-job hardened shape.
++
++    The four required jobs are checked exactly as in the four-job shape; every
++    registry lane's commands must appear in order somewhere in the workflow
++    (the hardened pipeline uses individual steps, not `highway --lane`, and a
++    lane's self-test and live runs may be separate steps); the two extra jobs
++    must be live; and the permit names must still cover the required jobs.
++    """
++    problems = _four_job_problems({j: jobs[j] for j in FOUR_JOBS}, ci_text)
++    haystack = [token for job in jobs.values() for s in job["steps"]
++                for token in _cmd_tokens(s.get("run") or "")]
++    for lane in gates.ALL:
++        if not _subsequence(_cmd_tokens(lane["cmd"]), haystack):
++            problems.append(f"lane is not run by any job: {lane['id']}")
++    for jid in ("portability", "vendor"):
++        if not any((s.get("run") or "").strip() for s in jobs[jid]["steps"]):
++            problems.append(f"hardened {jid} has no run step")
++    return problems
  
  
  def main(argv=None):
-@@ -294,14 +833,18 @@ def main(argv=None):
+@@ -294,14 +896,18 @@ def main(argv=None):
      never inherit the caller's own command line."""
      p = argparse.ArgumentParser(description="the pipeline/registry gate")
      p.add_argument("--receipt", metavar="PATH",
@@ -738,7 +801,7 @@ index 2939f3b..dfd9c84 100644
          for f in failures:
              print(f"  FAIL  {f}")
          print("VERDICT:", "RED" if failures else "GREEN")
-@@ -309,39 +852,51 @@ def main(argv=None):
+@@ -309,39 +915,53 @@ def main(argv=None):
  
      problems = []
      old = ci_steps.old_steps()
@@ -763,6 +826,8 @@ index 2939f3b..dfd9c84 100644
 -        problems += self_test()
 +    elif mode == "four-job":
 +        problems += four_job_problems(jobs, ci_text)
++    elif mode == "hardened":
++        problems += hardened_problems(jobs, ci_text)
      else:
 -        problems.append("the pipeline is neither one --lane step per lane nor one grouped "
 -                        "highway step; half-migrated is not a shape")
@@ -814,7 +879,7 @@ index 2939f3b..dfd9c84 100644
  
      if args.receipt:
          try:
-@@ -359,7 +914,13 @@ def main(argv=None):
+@@ -359,12 +979,21 @@ def main(argv=None):
          return 1
      for n in notes:
          print(f"  note: {n}")
@@ -829,3 +894,11 @@ index 2939f3b..dfd9c84 100644
          receipt_note = (f"the receipt carries exactly those {len(gates.ALL)} ids"
                          if args.receipt else "no receipt was supplied to this invocation")
          print(f"PARITY: GREEN — grouped: the pipeline runs all {len(gates.ALL)} lanes in one "
+               f"parallel highway step, the registry equals the frozen fixture, {receipt_note}, "
+               f"non-pipeline content untouched, permit names intact")
++    elif mode == "hardened":
++        print(f"PARITY: GREEN — hardened: 7 jobs, the four required jobs verified, every "
++              f"registry lane run by a job, permit names intact, self-test green")
+     else:
+         print(f"PARITY: GREEN — {len(old)} steps = {len(gates.ALL)} lanes, every step routed, "
+               f"names/commands/env/cwd preserved, non-pipeline content untouched, permit names intact")

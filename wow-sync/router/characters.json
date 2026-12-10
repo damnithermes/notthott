@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-04T06:25:28Z",
+  "generated": "2026-12-10T14:48:10Z",
   "source": "wow-sync/router/scripts/wow_character_sync.py",
   "note": "Generated from wow-character/<slug>/ (armory identity + completed-quests). Do not hand-edit: re-run the importer, or `--roster` to rebuild from disk.",
   "count": 6,
@@ -13,20 +13,21 @@
       "name_complete": true,
       "class": "Mage",
       "race": "Human",
-      "level": 51,
+      "level": 56,
       "faction": "Alliance",
       "guild": "Chosen",
       "region": "us",
       "ruleset": "Normal",
       "quests_source": "hermesaddon",
-      "completed": 655,
-      "resolved": 653,
+      "completed": 784,
+      "resolved": 781,
       "unresolved": [
+        96452,
         98289,
         99582
       ],
       "folder": "wow-character/douglas-falcon",
-      "lastsynced": "2026-12-04T06:25:28Z"
+      "lastsynced": "2026-12-10T14:48:10Z"
     },
     {
       "slug": "elan-sleazebagano",
@@ -47,7 +48,7 @@
       "resolved": 0,
       "unresolved": [],
       "folder": "wow-character/elan-sleazebagano",
-      "lastsynced": "2026-12-04T06:25:28Z"
+      "lastsynced": "2026-12-10T14:48:10Z"
     },
     {
       "slug": "internal-cooldown",
@@ -68,7 +69,7 @@
       "resolved": 3,
       "unresolved": [],
       "folder": "wow-character/internal-cooldown",
-      "lastsynced": "2026-12-04T06:25:28Z"
+      "lastsynced": "2026-12-10T14:48:10Z"
     },
     {
       "slug": "money-bananastand",
@@ -93,7 +94,7 @@
         99582
       ],
       "folder": "wow-character/money-bananastand",
-      "lastsynced": "2026-12-04T06:25:28Z"
+      "lastsynced": "2026-12-10T14:48:10Z"
     },
     {
       "slug": "saint-durgen",
@@ -135,7 +136,7 @@
       "resolved": 0,
       "unresolved": [],
       "folder": "wow-character/say-vandelay",
-      "lastsynced": "2026-12-04T06:25:28Z"
+      "lastsynced": "2026-12-10T14:48:10Z"
     }
   ]
 }
