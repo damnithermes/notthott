@@ -482,6 +482,13 @@ def p_ruleset_fingerprint_parity() -> dict:
         "source_type": "branch",
     }
 
+    # The same ruleset as the non-admin caller sees it, but carrying the fields
+    # only a privileged read returns: an EMPTY bypass_actors list plus the
+    # caller-specific metadata. Same definition of green, different payload.
+    admin_view_payload = dict(non_admin_payload,
+                              bypass_actors=[],
+                              current_user_can_bypass="always")
+
     # Import the trust_root module
     sys.path.insert(0, str(TRUST_SRC.parent))
     import trust_root
@@ -489,28 +496,31 @@ def p_ruleset_fingerprint_parity() -> dict:
     gate = _gate()
 
     # Compute fingerprints with both implementations
-    fp_trust_admin = trust_root.ruleset_fingerprint_from_raw([admin_payload])
+    fp_trust_admin = trust_root.ruleset_fingerprint_from_raw([admin_view_payload])
     fp_trust_non_admin = trust_root.ruleset_fingerprint_from_raw([non_admin_payload])
-    fp_gate_admin = gate.ruleset_fingerprint_from_raw([admin_payload])
+    fp_gate_admin = gate.ruleset_fingerprint_from_raw([admin_view_payload])
     fp_gate_non_admin = gate.ruleset_fingerprint_from_raw([non_admin_payload])
+    # A real bypass actor is part of the definition of green and must move it.
+    fp_gate_bypassed = gate.ruleset_fingerprint_from_raw([admin_payload])
 
-    # Both implementations must produce identical fingerprints for the same input.
-    # Admin and non-admin payloads differ in bypass_actors (admin has actors, non-admin doesn't),
-    # so they canonicalize differently and produce different fingerprints.
-    # The test checks that each implementation is consistent.
+    # The defect was that the caller's view of one ruleset hashed differently.
+    # Same ruleset, two payloads: identical fingerprint, in both implementations.
+    # A planted actor differs, so the probe cannot pass by ignoring the field.
     ok = (
-        fp_trust_admin == fp_gate_admin
-        and fp_trust_non_admin == fp_gate_non_admin
+        fp_trust_admin == fp_trust_non_admin == fp_gate_admin == fp_gate_non_admin
+        and fp_gate_bypassed != fp_gate_non_admin
     )
 
     return {
         "probe": "P15-ruleset-fingerprint-parity",
         "defect": "caller-specific metadata affects the ruleset fingerprint",
-        "must": "both implementations use the canonical form and produce identical hashes",
+        "must": "one ruleset hashes the same for an admin and a non-admin read, "
+                "and a planted bypass actor still moves the hash",
         "observed": f"trust_admin={fp_trust_admin[:12]} "
                     f"trust_non_admin={fp_trust_non_admin[:12]} "
                     f"gate_admin={fp_gate_admin[:12]} "
-                    f"gate_non_admin={fp_gate_non_admin[:12]}",
+                    f"gate_non_admin={fp_gate_non_admin[:12]} "
+                    f"gate_bypassed={fp_gate_bypassed[:12]}",
         "status": "pass" if ok else "fail",
     }
 
