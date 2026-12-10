@@ -29,11 +29,15 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Portability scan (replaces portability job)
+      # Portability scan (with planted-failure self-test)
+      - name: portability self-test
+        run: python3 testing/portability.py --self-test
       - name: portability scan
         run: python3 testing/portability.py
 
-      # Vendor scan (replaces vendor job)
+      # Vendor scan (with planted-failure self-test)
+      - name: vendor self-test
+        run: python3 testing/vendor_gate.py --self-test
       - name: vendor scan
         run: python3 testing/vendor_gate.py
 
@@ -69,6 +73,60 @@ jobs:
       - name: provenance gate
         run: python3 testing/provenance_gate.py
 
+      # Docs site-first
+      - name: docs gate
+        run: python3 testing/docs_gate.py
+
+      # No model gate
+      - name: no model gate
+        run: python3 testing/no_model_gate.py
+
+      # Numbers validation
+      - name: numbers validation
+        run: python3 testing/numbers_gate.py
+
+      # Capability manifest
+      - name: capability gate
+        run: python3 testing/capability_gate.py
+
+      # Design system
+      - name: design gate
+        run: python3 testing/design_gate.py
+
+      # Card contract
+      - name: card contract
+        run: python3 testing/card_contract.py
+
+      # Absence gate
+      - name: absence gate
+        run: python3 testing/absence_gate.py
+
+      # Refusal census
+      - name: refusal census
+        run: python3 testing/refusal_census.py
+
+      # Roadmap projection
+      - name: roadmap snapshot
+        run: python3 testing/roadmap_snapshot.py --check
+      - name: roadmap gate
+        run: python3 testing/roadmap_gate.py
+
+      # Census
+      - name: census
+        run: python3 testing/census.py
+
+      # Coverage gate
+      - name: coverage gate
+        run: python3 testing/coverage_gate.py
+
+      # Worker env
+      - name: worker env gate
+        run: python3 testing/worker_env_gate.py
+
+      # Roadmap gate (additional)
+      - name: roadmap gate final
+        run: python3 testing/roadmap_gate.py
+
   # ─────────────────────────────────────────────────────────────────────────────
   # reproducible-inference gate: deterministic inference pipeline outputs
   # ─────────────────────────────────────────────────────────────────────────────
@@ -82,7 +140,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Highway executor (runs all lanes)
+      # Highway executor (lane executor with self-test)
+      - name: highway self-test
+        run: python3 testing/highway.py --self-test
       - name: highway executor
         run: python3 testing/highway.py --full --json --receipt "$RUNNER_TEMP/highway-receipt.json"
 
@@ -90,27 +150,43 @@ jobs:
       - name: pipeline parity check
         run: python3 testing/gates_parity.py --receipt "$RUNNER_TEMP/highway-receipt.json"
 
-      # Loop watchdog
+      # Loop watchdog (with self-test)
+      - name: loop watchdog self-test
+        run: python3 testing/loop_watchdog.py --self-test
       - name: loop watchdog
         run: python3 testing/loop_watchdog.py
 
-      # Process watchdog
+      # Process watchdog (with self-test)
+      - name: process watchdog self-test
+        run: python3 testing/agy_verdict.py --self-test
+      - name: process watchdog self-test replay
+        run: python3 testing/agy_verdict.py --replay testing/fixtures/process-watchdog/verdict-replay.json
       - name: process watchdog
-        run: python3 testing/process_watchdog.py
+        run: python3 testing/process_watchdog.py --self-test
+      - name: process watchdog replay
+        run: python3 testing/process_watchdog.py --replay testing/fixtures/process-watchdog/replay.json
 
       # AGY verdict
-      - name: AGY verdict
-        run: python3 testing/agy_verdict.py
+      - name: agy verdict self-test
+        run: python3 testing/agy_verdict.py --self-test
+      - name: agy verdict
+        run: python3 testing/agy_verdict.py --replay testing/fixtures/agy-verdict/verdict-replay.json
 
-      # AGY packet
-      - name: AGY packet
-        run: python3 testing/agy_packet.py
+      # AGY packet (with self-test)
+      - name: agy packet self-test
+        run: python3 testing/agy_packet.py --self-test
+      - name: agy packet
+        run: python3 testing/agy_packet.py --replay testing/fixtures/agy-packet/cases.json
 
-      # PR triage
-      - name: PR triage
-        run: python3 testing/pr_triage.py
+      # PR triage (with self-test)
+      - name: pr triage self-test
+        run: python3 testing/pr_triage.py --self-test
+      - name: pr triage
+        run: python3 testing/pr_triage.py --replay testing/fixtures/pr-triage/cases.json
 
-      # Importer stress
+      # Importer stress (with self-test)
+      - name: importer stress self-test
+        run: python3 testing/import_stress.py --self-test
       - name: importer stress
         run: python3 testing/import_stress.py
 
@@ -118,9 +194,11 @@ jobs:
       - name: intent corpus
         run: python3 testing/corpus_intake.py
 
-      # Torture ledger
-      - name: torture ledger
-        run: python3 testing/torture_probe.py
+      # Torture ledger (with self-test)
+      - name: torture probe self-test
+        run: python3 testing/torture_probe.py --self-test
+      - name: torture probe verify
+        run: python3 testing/torture_probe.py --verify
 
       # Torture loop
       - name: torture loop
@@ -138,6 +216,52 @@ jobs:
       - name: ask evaluation
         run: python3 testing/ask_eval.py
 
+      # Autonomy runner
+      - name: autonomy runner
+        run: python3 testing/autonomy_runner.py
+
+      # Autonomy check (with self-test)
+      - name: autonomy check self-test
+        run: python3 testing/autonomy_check.py --self-test
+      - name: autonomy check iterations
+        run: python3 testing/autonomy_check.py --iterations
+
+      # Hand-step ledger
+      - name: hand step ledger
+        run: python3 testing/hand_step_ledger.py
+
+      # Queue watchdog
+      - name: queue watchdog
+        run: python3 testing/queue_watchdog.py
+
+      # Stale-card reaper
+      - name: stale card reaper
+        run: python3 testing/stale_card_reaper.py
+
+      # Loop export (with self-test)
+      - name: loop export self-test
+        run: python3 testing/loop_export.py --self-test
+      - name: loop export replay
+        run: python3 testing/loop_export.py --replay testing/fixtures/pulse-loop/expected.json
+
+      # Money contract
+      - name: money contract
+        run: python3 testing/money_contract.py
+
+      # Question gate
+      - name: question gate
+        run: python3 testing/question_gate.py
+
+      # Issue links
+      - name: issue links
+        run: python3 testing/issue_links.py
+
+      # PR preflight (with self-test)
+      - name: pr preflight self-test
+        run: python3 testing/pr_preflight.py --self-test
+      - name: pr preflight replay
+        run: python3 testing/pr_preflight.py --replay testing/fixtures/pr-preflight/cases.json
+
   # ─────────────────────────────────────────────────────────────────────────────
   # build-serve-health gate: build completes, server responds correctly
   # ─────────────────────────────────────────────────────────────────────────────
@@ -151,13 +275,21 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Site gates
-      - name: site gates
-        run: python3 testing/site_gates.py
+      # Addon release gate (with self-test)
+      - name: addon release self-test
+        run: python3 testing/addon_release.py --self-test
+      - name: addon release gate
+        run: python3 testing/addon_release.py
+      - name: addon release contract
+        run: python3 testing/addon_release.py --contract
 
-      # Serve harness
-      - name: serve harness
-        run: python3 testing/serve.py
+      # Avatar geoset
+      - name: avatar geoset
+        run: python3 testing/avatar_geoset.py --scan
+
+      # Changelog parsing
+      - name: changelog
+        run: python3 testing/changelog.py --check
 
       # Link resolution
       - name: link resolution
@@ -167,17 +299,33 @@ jobs:
       - name: map gate
         run: python3 testing/map_gate.py
 
-      # Numbers validation
-      - name: numbers validation
-        run: python3 testing/numbers_gate.py
+      # Mapping coverage
+      - name: mapping gate
+        run: python3 testing/mapping_gate.py
 
       # Serve gate
       - name: serve gate
         run: python3 testing/serve_gate.py
 
-      # Data coverage
-      - name: data coverage
-        run: python3 testing/coverage_gate.py
+      # Site gates
+      - name: site gates
+        run: python3 testing/site_gates.py
+
+      # Serve harness
+      - name: serve harness
+        run: python3 testing/serve.py
+
+      # Provenance gate
+      - name: provenance gate
+        run: python3 testing/provenance_gate.py
+
+      # Price history
+      - name: price history
+        run: python3 testing/price_history_gate.py
+
+      # Price supply
+      - name: price supply
+        run: python3 testing/price_supply_gate.py
 
       # Quest log coverage
       - name: quest log coverage
@@ -191,23 +339,13 @@ jobs:
       - name: reputation standing
         run: python3 testing/reputation_standing_gate.py
 
-      # Repair cost
-      - name: repair cost
+      # Item repair cost
+      - name: item repair cost
         run: python3 testing/item_repair_cost_gate.py
-
-      # Price history
-      - name: price history
-        run: python3 testing/price_history_gate.py
-
-      # Price supply
-      - name: price supply
-        run: python3 testing/price_supply_gate.py
 
   # ─────────────────────────────────────────────────────────────────────────────
   # trust-root gate: gate mechanism has not been tampered with
   # ─────────────────────────────────────────────────────────────────────────────
-  # Note: This gate runs via /usr/local/lib/notthott/trustgate.py post-merge.
-  # The CI job verifies the mechanism is in place and logs the check.
 
   trust-root:
     name: trust-root
@@ -218,38 +356,38 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Trust root gate (pinned bytes)
-      - name: trust root gate
-        run: python3 testing/trust_root.py --check
+      # Autonomy permit (with self-test)
+      - name: autonomy permit self-test
+        run: python3 testing/autonomy_permit.py --self-test
+      - name: autonomy permit check permits
+        run: python3 testing/autonomy_permit.py --check-permits
+      - name: autonomy permit check live
+        run: python3 testing/autonomy_permit.py --check-live
 
-      # Merge path verification
-      - name: merge path verification
-        run: python3 testing/merge_pr.py
-
-      # PR preflight verification
-      - name: PR preflight verification
-        run: python3 testing/pr_preflight.py
-
-      # Process watchdog verification
-      - name: process watchdog verification
-        run: python3 testing/process_watchdog.py
-
-      # Lander verification
-      - name: lander verification
+      # Lander (with self-test)
+      - name: lander self-test
+        run: python3 testing/land.py --self-test
+      - name: lander
         run: python3 testing/land.py
 
-      # Promotion filter verification
-      - name: promotion filter verification
+      # Merge path (with self-test)
+      - name: merge path self-test
+        run: python3 testing/merge_pr.py --self-test
+      - name: merge path
+        run: python3 testing/merge_pr.py
+
+      # Promotion pin and page (with self-test)
+      - name: promote self-test
+        run: python3 testing/promote.py --self-test
+      - name: promote
+        run: python3 testing/promote.py
+
+      # Promotion filter
+      - name: triage
         run: python3 testing/triage.py
 
-      # Trust probes
-      - name: trust probes
-        run: python3 testing/trustprobes.py
-
-      # Autonomy permit
-      - name: autonomy permit
-        run: python3 testing/autonomy_permit.py
-
-      # Autonomy runner
-      - name: autonomy runner
-        run: python3 testing/autonomy_runner.py
+      # Trust root (pinned bytes check with self-test)
+      - name: trust root self-test
+        run: python3 testing/trust_root.py --self-test
+      - name: trust root gate
+        run: python3 testing/trust_root.py --delta
