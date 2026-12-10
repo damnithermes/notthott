@@ -75,11 +75,7 @@ jobs:
             --out "$RUNNER_TEMP/layout-probes" \
             --read-db /home/ian/notthott/wow-sync/databases/recipes/wow-forever-db/wow_read.db \
             --db /home/ian/notthott/wow-sync/databases/recipes/wow-forever-db/wow_forever.db
-      - name: upload layout probes
-        uses: actions/upload-artifact@v4
-        with:
-          name: layout-probes
-          path: ${{ runner.temp }}/layout-probes
+      
       
       - name: layout gate
         run: python3 testing/layout_gate.py --probes "$RUNNER_TEMP/layout-probes"
