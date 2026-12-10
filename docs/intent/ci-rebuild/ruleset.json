@@ -1,0 +1,32 @@
+{
+  "name": "CI Rebuild Gate Pipeline",
+  "description": "Four independent gates: data-accuracy, reproducible-inference, build-serve-health, trust-root",
+  "required_checks": [
+    "data-accuracy",
+    "reproducible-inference",
+    "build-serve-health",
+    "trust-root"
+  ],
+  "branch_protection": {
+    "pattern": "main",
+    "enforce_admins": false,
+    "required_reviewers": 0,
+    "required_status_checks": {
+      "strict": true,
+      "contexts": [
+        "data-accuracy",
+        "reproducible-inference",
+        "build-serve-health",
+        "trust-root"
+      ]
+    },
+    "required_linear_history": true,
+    "merge_method": "squash"
+  },
+  "code_owner_reviews": {
+    "enabled": false
+  },
+  "deletion_protection": {
+    "enabled": true
+  }
+}

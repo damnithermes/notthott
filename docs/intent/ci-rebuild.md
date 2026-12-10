@@ -25,8 +25,8 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 |------------------|-----------|--------|
 | `pipeline` job | **DELETE** | Replaced by four dedicated gates. The grouped highway execution is now four separate gates. |
 | `pipeline` → checkout | **DELETE** | Not a gate; no planted failure. Checkout is infrastructure, not validation. |
-| `pipeline` → Highway: every lane, one parallel run | **reproducible-inference** | Highway executor is the parallel lane runner for reproducible inference. |
-| `pipeline` → Highway receipt check | **reproducible-inference** | Highway receipt verification is part of reproducible inference. |
+| `pipeline` → Highway witness lane: one parallel `--full` run, receipt for `gates_parity.py` | **reproducible-inference** | Highway witness: the four jobs are the pipeline; this `--full` run produces the receipt `gates_parity.py` consumes; a red lane here fails the check (fail-closed). |
+| `pipeline` → Highway receipt check | **reproducible-inference** | Receipt verification by `gates_parity.py`: proves the registry ran exactly as expected, no lanes dropped, no extras added. |
 | `pipeline` → (all per-lane step notes) | **DELETE** | Individual lanes are now grouped under the four gates. |
 | `portability (static)` job | **data-accuracy** | Checks portability, determinism, and static analysis — all fall under data accuracy. |
 | `portability` → Python is on the runner | **data-accuracy** | Infrastructure for data accuracy checks. |
@@ -86,7 +86,7 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 | `design system` lane | **data-accuracy** | Validates design system — data accuracy. |
 | `color specificity` lane | **data-accuracy** | Validates color specificity rules — data accuracy. |
 | `demand` lane | **reproducible-inference** | Validates demand retrieval — inference pipeline component. |
-| `gap ledger` lane | **reproducible-inference** | Validates gap ledger state machine — inference pipeline component. |
+| `gap ledger` lane | **data-accuracy** | Validates gap ledger state machine — data-accuracy (per planted-failure test: false not-applicable must be named, not dodged). |
 | `promoter` lane | **trust-root** | Validates promoter decision path — trust root mechanism. |
 | `merge path` lane | **trust-root** | Validates merge path canaries — trust root mechanism. |
 | `trust root` lane (t_e4abd4b6) | **trust-root** | Validates pinned gate bytes match manifest — trust root mechanism. |

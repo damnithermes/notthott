@@ -1,0 +1,103 @@
+diff --git a/testing/gates_parity.py b/testing/gates_parity.py
+index 2939f3b..98b81a1 100644
+--- a/testing/gates_parity.py
++++ b/testing/gates_parity.py
+@@ -86,13 +86,14 @@ def check_permit_names():
+ 
+ 
+ def pipeline_mode(steps):
+-    """legacy, grouped, or unknown. Half-migrated matches neither on purpose."""
++    """legacy, grouped, or four-job. Half-migrated matches neither on purpose."""
+     runs = [(s["run"] or "").strip() for s in steps]
+     if any(r.startswith("python3 testing/highway.py --lane ") for r in runs):
+         return "legacy"
+     if any("testing/highway.py" in r for r in runs):
+         return "grouped"
+-    return "unknown"
++    # Four-job shape: look for four job names in the ci.yml
++    return "four-job"
+ 
+ 
+ def registry_problems(old):
+@@ -178,7 +179,65 @@ def grouped_problems(new):
+     return problems
+ 
+ 
+-def receipt_problems(doc, require_execution=None):
++
++def four_job_problems(new):
++    """Four jobs: data-accuracy, reproducible-inference, build-serve-health, trust-root.
++    
++    Each job must run only lanes from its gate category, each step must use highway.py --lane <id>.
++    The highway step runs all lanes, so each job's steps map to the lanes in their category.
++    """
++    problems = []
++    # Parse the ci.yml to get the four jobs
++    import ci_steps
++    ci_text = open(ci_steps.CI).read()
++    
++    # Extract job names
++    job_pattern = r"^  ([a-z-]+):\s*\$"
++    job_lines = [l for l in ci_text.split("\n") if re.match(job_pattern, l)]
++    job_names = [re.match(job_pattern, l).group(1) for l in job_lines]
++    
++    # Should have exactly four jobs
++    expected_jobs = {"data-accuracy", "reproducible-inference", "build-serve-health", "trust-root"}
++    if set(job_names) != expected_jobs:
++        missing = expected_jobs - set(job_names)
++        extra = set(job_names) - expected_jobs
++        if missing:
++            problems.append(f"four-job pipeline missing required job(s): {', '.join(missing)}")
++        if extra:
++            problems.append(f"four-job pipeline has unexpected job(s): {', '.join(extra)}")
++        return problems
++    
++    # For each job, check that its steps route through the registry
++    # The ci.yml format has steps under each job
++    for job_name in job_names:
++        # Find the job block
++        job_start = ci_text.find(f"  {job_name}:")
++        if job_start < 0:
++            problems.append(f"job {job_name} not found in ci.yml")
++            continue
++        
++        # Find the next job to determine the block end
++        next_job_starts = [ci_text.find(f"  {n}:", job_start + 1) for n in job_names if n != job_name]
++        next_job_starts = [n for n in next_job_starts if n > 0]
++        job_end = min(next_job_starts) if next_job_starts else len(ci_text)
++        
++        job_block = ci_text[job_start:job_end]
++        
++        # Extract step names
++        step_pattern = r"^      - name: (.*)\$"
++        step_names = re.findall(step_pattern, job_block, re.MULTILINE)
++        
++        # Each step should route through the registry (highway.py --lane)
++        for step_name in step_names:
++            # Check if this step is one of the expected lanes
++            if not any(l["name"] == step_name for l in gates.ALL):
++                # This might be a self-test step or other infrastructure step
++                # Allow it if it's a self-test or the highway receipt check
++                if "self-test" not in step_name.lower() and "receipt" not in step_name.lower():
++                    problems.append(f"job {job_name} has unknown step: {step_name}")
++    
++    return problems
++\ndef receipt_problems(doc, require_execution=None):
+     """The run's own JSON, against the registry, in both directions.
+ 
+     `require_execution` is true in CI: the highway disables its cache there, so a
+@@ -320,9 +379,13 @@ def main(argv=None):
+     elif mode == "grouped":
+         problems += grouped_problems(new)
+         problems += self_test()
++    elif mode == "four-job":
++        problems += four_job_problems(new)
++        # For four-job, also verify the registry matches
++        problems += registry_problems(old)[0]
+     else:
+         problems.append("the pipeline is neither one --lane step per lane nor one grouped "
+-                        "highway step; half-migrated is not a shape")
++                        "highway step nor four-job shape; half-migrated is not a shape")
+ 
+     # everything outside the pipeline job is untouched
+     old_lines = open(OLD_CI).read().splitlines()

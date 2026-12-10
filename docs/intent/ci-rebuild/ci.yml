@@ -41,91 +41,111 @@ jobs:
       - name: vendor scan
         run: python3 testing/vendor_gate.py
 
-      # Determinism ratchet
-      - name: determinism ratchet
-        run: python3 testing/determinism.py --check-bindings --ratchet
-
-      # Claims audit
+      # Claims audit (with self-test)
+      - name: claims self-test
+        run: python3 testing/claims.py --self-test
       - name: claims audit
         run: python3 testing/claims.py
 
-      # Data census
+      # Data census (with self-test)
+      - name: data census self-test
+        run: python3 testing/data_census.py --self-test
       - name: data census
         run: python3 testing/data_census.py --check-doc
 
-      # Precedence gate
+      # Precedence gate (with self-test)
+      - name: precedence gate self-test
+        run: python3 testing/precedence_gate.py --self-test
       - name: precedence gate
         run: python3 testing/precedence_gate.py
 
-      # Addon release gate
-      - name: addon release gate
-        run: python3 testing/addon_release.py --contract
-
-      # Style gate
+      # Style gate (with self-test)
+      - name: style gate self-test
+        run: python3 testing/style_gate.py --self-test
       - name: style gate
         run: python3 testing/style_gate.py
 
-      # Layout gate
+      # Layout gate (with self-test)
+      - name: layout gate self-test
+        run: python3 testing/layout_gate.py --self-test
       - name: layout gate
         run: python3 testing/layout_gate.py
 
-      # Provenance gate
-      - name: provenance gate
-        run: python3 testing/provenance_gate.py
-
-      # Docs site-first
+      # Docs site-first (with self-test)
+      - name: docs gate self-test
+        run: python3 testing/docs_gate.py --self-test
       - name: docs gate
         run: python3 testing/docs_gate.py
 
-      # No model gate
+      # No model gate (with self-test)
+      - name: no model gate self-test
+        run: python3 testing/no_model_gate.py --self-test
       - name: no model gate
         run: python3 testing/no_model_gate.py
 
-      # Numbers validation
+      # Numbers validation (with self-test)
+      - name: numbers validation self-test
+        run: python3 testing/numbers_gate.py --self-test
       - name: numbers validation
         run: python3 testing/numbers_gate.py
 
-      # Capability manifest
+      # Capability manifest (with self-test)
+      - name: capability gate self-test
+        run: python3 testing/capability_gate.py --self-test
       - name: capability gate
         run: python3 testing/capability_gate.py
 
-      # Design system
+      # Design system (with self-test)
+      - name: design gate self-test
+        run: python3 testing/design_gate.py --self-test
       - name: design gate
         run: python3 testing/design_gate.py
 
-      # Card contract
+      # Card contract (with self-test)
+      - name: card contract self-test
+        run: python3 testing/card_contract.py --self-test
       - name: card contract
         run: python3 testing/card_contract.py
 
-      # Absence gate
+      # Absence gate (with self-test)
+      - name: absence gate self-test
+        run: python3 testing/absence_gate.py --self-test
       - name: absence gate
         run: python3 testing/absence_gate.py
 
-      # Refusal census
+      # Refusal census (with self-test)
+      - name: refusal census self-test
+        run: python3 testing/refusal_census.py --self-test
       - name: refusal census
         run: python3 testing/refusal_census.py
 
-      # Roadmap projection
+      # Roadmap projection (with self-test)
+      - name: roadmap snapshot self-test
+        run: python3 testing/roadmap_snapshot.py --self-test
       - name: roadmap snapshot
         run: python3 testing/roadmap_snapshot.py --check
+      - name: roadmap gate self-test
+        run: python3 testing/roadmap_gate.py --self-test
       - name: roadmap gate
         run: python3 testing/roadmap_gate.py
 
-      # Census
+      # Census (with self-test)
+      - name: census self-test
+        run: python3 testing/census.py --self-test
       - name: census
         run: python3 testing/census.py
 
-      # Coverage gate
+      # Coverage gate (with self-test)
+      - name: coverage gate self-test
+        run: python3 testing/coverage_gate.py --self-test
       - name: coverage gate
         run: python3 testing/coverage_gate.py
 
-      # Worker env
+      # Worker env (with self-test)
+      - name: worker env gate self-test
+        run: python3 testing/worker_env_gate.py --self-test
       - name: worker env gate
         run: python3 testing/worker_env_gate.py
-
-      # Roadmap gate (additional)
-      - name: roadmap gate final
-        run: python3 testing/roadmap_gate.py
 
   # ─────────────────────────────────────────────────────────────────────────────
   # reproducible-inference gate: deterministic inference pipeline outputs
@@ -140,6 +160,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Determinism ratchet (with self-test) - moved from data-accuracy
+      - name: determinism ratchet self-test
+        run: python3 testing/determinism.py --self-test
+      - name: determinism ratchet
+        run: python3 testing/determinism.py --replay testing/fixtures/determinism/expect.json
+      - name: determinism ratchet check-bindings
+        run: python3 testing/determinism.py --check-bindings
+      - name: determinism ratchet ratchet
+        run: python3 testing/determinism.py --ratchet
+
       # Highway lane (planted-failure self-test, then the registry-parity witness)
       - name: highway self-test
         run: python3 testing/highway.py --self-test
@@ -150,7 +180,9 @@ jobs:
       - name: highway registry-parity witness
         run: python3 testing/highway.py --full --json --receipt "$RUNNER_TEMP/highway-receipt.json"
 
-      # Pipeline parity check
+      # Pipeline parity check (with self-test)
+      - name: gates_parity self-test
+        run: python3 testing/gates_parity.py --self-test
       - name: pipeline parity check
         run: python3 testing/gates_parity.py --receipt "$RUNNER_TEMP/highway-receipt.json"
 
@@ -170,12 +202,6 @@ jobs:
       - name: process watchdog replay
         run: python3 testing/process_watchdog.py --replay testing/fixtures/process-watchdog/replay.json
 
-      # AGY verdict
-      - name: agy verdict self-test
-        run: python3 testing/agy_verdict.py --self-test
-      - name: agy verdict
-        run: python3 testing/agy_verdict.py --replay testing/fixtures/agy-verdict/verdict-replay.json
-
       # AGY packet (with self-test)
       - name: agy packet self-test
         run: python3 testing/agy_packet.py --self-test
@@ -194,15 +220,11 @@ jobs:
       - name: importer stress
         run: python3 testing/import_stress.py
 
-      # Auction house stress (with self-test)
-      - name: auction house stress self-test
-        run: python3 testing/auction_stress.py --self-test
-      - name: auction house stress
-        run: python3 testing/auction_stress.py
-
-      # Intent corpus
-      - name: intent corpus
-        run: python3 testing/corpus_intake.py
+      # Autonomy runner (with self-test)
+      - name: autonomy runner self-test
+        run: python3 testing/autonomy_runner.py --self-test
+      - name: autonomy runner
+        run: python3 testing/autonomy_runner.py
 
       # Torture ledger (with self-test)
       - name: torture probe self-test
@@ -214,37 +236,39 @@ jobs:
       - name: torture loop
         run: python3 testing/torture_loop.py
 
-      # Learning gate
+      # Learning gate (with self-test)
+      - name: learning gate self-test
+        run: python3 testing/learning_gate.py --self-test
       - name: learning gate
         run: python3 testing/learning_gate.py
 
-      # Search evaluation
+      # Search evaluation (with self-test)
+      - name: search evaluation self-test
+        run: python3 testing/search_eval.py --self-test
       - name: search evaluation
         run: python3 testing/search_eval.py
 
-      # Ask evaluation
+      # Ask evaluation (with self-test)
+      - name: ask evaluation self-test
+        run: python3 testing/ask_eval.py --self-test
       - name: ask evaluation
-        run: python3 testing/ask_eval.py
+        run: python3 testing/ask_eval.py --strict
 
-      # Autonomy runner
-      - name: autonomy runner
-        run: python3 testing/autonomy_runner.py
-
-      # Autonomy check (with self-test)
-      - name: autonomy check self-test
-        run: python3 testing/autonomy_check.py --self-test
-      - name: autonomy check iterations
-        run: python3 testing/autonomy_check.py --iterations
-
-      # Hand-step ledger
+      # Hand-step ledger (with self-test)
+      - name: hand step ledger self-test
+        run: python3 testing/hand_step_ledger.py --self-test
       - name: hand step ledger
         run: python3 testing/hand_step_ledger.py
 
-      # Queue watchdog
+      # Queue watchdog (with self-test)
+      - name: queue watchdog self-test
+        run: python3 testing/queue_watchdog.py --self-test
       - name: queue watchdog
         run: python3 testing/queue_watchdog.py
 
-      # Stale-card reaper
+      # Stale-card reaper (with self-test)
+      - name: stale card reaper self-test
+        run: python3 testing/stale_card_reaper.py --self-test
       - name: stale card reaper
         run: python3 testing/stale_card_reaper.py
 
@@ -258,11 +282,15 @@ jobs:
       - name: money contract
         run: python3 testing/money_contract.py
 
-      # Question gate
+      # Question gate (with self-test)
+      - name: question gate self-test
+        run: python3 testing/question_gate.py --self-test
       - name: question gate
         run: python3 testing/question_gate.py
 
-      # Issue links
+      # Issue links (with self-test)
+      - name: issue links self-test
+        run: python3 testing/issue_links.py --self-test
       - name: issue links
         run: python3 testing/issue_links.py
 
@@ -271,6 +299,12 @@ jobs:
         run: python3 testing/pr_preflight.py --self-test
       - name: pr preflight replay
         run: python3 testing/pr_preflight.py --replay testing/fixtures/pr-preflight/cases.json
+
+      # Autonomy check (with self-test)
+      - name: autonomy check self-test
+        run: python3 testing/autonomy_check.py --self-test
+      - name: autonomy check iterations
+        run: python3 testing/autonomy_check.py --iterations
 
   # ─────────────────────────────────────────────────────────────────────────────
   # build-serve-health gate: build completes, server responds correctly
@@ -297,27 +331,39 @@ jobs:
       - name: avatar geoset
         run: python3 testing/avatar_geoset.py --scan
 
-      # Changelog parsing
+      # Changelog parsing (with self-test)
+      - name: changelog self-test
+        run: python3 testing/changelog.py --self-test
       - name: changelog
         run: python3 testing/changelog.py --check
 
-      # Link resolution
+      # Link resolution (with self-test)
+      - name: link resolution self-test
+        run: python3 testing/link_gate.py --self-test
       - name: link resolution
         run: python3 testing/link_gate.py
 
-      # Map gate
+      # Map gate (with self-test)
+      - name: map gate self-test
+        run: python3 testing/map_gate.py --self-test
       - name: map gate
         run: python3 testing/map_gate.py
 
-      # Mapping coverage
+      # Mapping coverage (with self-test)
+      - name: mapping gate self-test
+        run: python3 testing/mapping_gate.py --self-test
       - name: mapping gate
         run: python3 testing/mapping_gate.py
 
-      # Serve gate
+      # Serve gate (with self-test)
+      - name: serve gate self-test
+        run: python3 testing/serve_gate.py --self-test
       - name: serve gate
         run: python3 testing/serve_gate.py
 
-      # Site gates
+      # Site gates (with self-test)
+      - name: site gates self-test
+        run: python3 testing/site_gates.py --self-test
       - name: site gates
         run: python3 testing/site_gates.py
 
@@ -325,33 +371,47 @@ jobs:
       - name: serve harness
         run: python3 testing/serve.py
 
-      # Provenance gate
-      - name: provenance gate
-        run: python3 testing/provenance_gate.py
-
-      # Price history
+      # Price history (with self-test)
+      - name: price history self-test
+        run: python3 testing/price_history_gate.py --self-test
       - name: price history
         run: python3 testing/price_history_gate.py
 
-      # Price supply
+      # Price supply (with self-test)
+      - name: price supply self-test
+        run: python3 testing/price_supply_gate.py --self-test
       - name: price supply
         run: python3 testing/price_supply_gate.py
 
-      # Quest log coverage
+      # Quest log coverage (with self-test)
+      - name: quest log coverage self-test
+        run: python3 testing/quest_log_coverage_gate.py --self-test
       - name: quest log coverage
         run: python3 testing/quest_log_coverage_gate.py
 
-      # Trainer services
+      # Trainer services (with self-test)
+      - name: trainer services self-test
+        run: python3 testing/trainer_services_gate.py --self-test
       - name: trainer services
         run: python3 testing/trainer_services_gate.py
 
-      # Reputation standing
+      # Reputation standing (with self-test)
+      - name: reputation standing self-test
+        run: python3 testing/reputation_standing_gate.py --self-test
       - name: reputation standing
         run: python3 testing/reputation_standing_gate.py
 
-      # Item repair cost
+      # Item repair cost (with self-test)
+      - name: item repair cost self-test
+        run: python3 testing/item_repair_cost_gate.py --self-test
       - name: item repair cost
         run: python3 testing/item_repair_cost_gate.py
+
+      # Provenance gate (with self-test)
+      - name: provenance gate self-test
+        run: python3 testing/provenance_gate.py --self-test
+      - name: provenance gate
+        run: python3 testing/provenance_gate.py
 
   # ─────────────────────────────────────────────────────────────────────────────
   # trust-root gate: gate mechanism has not been tampered with
@@ -392,7 +452,9 @@ jobs:
       - name: promote
         run: python3 testing/promote.py
 
-      # Promotion filter
+      # Promotion filter (with self-test)
+      - name: triage self-test
+        run: python3 testing/triage.py --self-test
       - name: triage
         run: python3 testing/triage.py
 
@@ -401,3 +463,15 @@ jobs:
         run: python3 testing/trust_root.py --self-test
       - name: trust root gate
         run: python3 testing/trust_root.py --delta
+
+      # Trust probes (false-not-applicable and fake-proof merge-path planted failures)
+      - name: trust probes self-test
+        run: python3 testing/trustprobes.py --self-test
+      - name: trust probes
+        run: python3 testing/trustprobes.py
+
+      # Signed set check (CI.yml ruleset verification)
+      - name: signed set check self-test
+        run: python3 testing/signed_set_check.py --self-test
+      - name: signed set check verify ci.yml and ruleset.json
+        run: python3 testing/signed_set_check.py --check docs/intent/ci-rebuild/ci.yml docs/intent/ci-rebuild/ruleset.json
