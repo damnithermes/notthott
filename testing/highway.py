@@ -7,6 +7,13 @@ a seal lane is never cached, skipped or excluded. Lanes run in parallel, keyed
 by their declared inputs plus their own source, so a rerun is free only when
 nothing it reads changed.
 
+A lane's command is one fail-fast script: it stops at its first non-zero and
+names the line it stopped on, so a `--self-test` that goes blind cannot hide
+behind a later command that passes (#336). A lane env may carry the GitHub
+Actions token `${{ github.workspace }}`; the executor expands it to this
+checkout's root, because it applies lane env itself rather than letting Actions
+do it.
+
 Used three ways:
   python3 testing/highway.py --full      the merge gate: all lanes, one verdict
   python3 testing/highway.py --fast      the edit loop: slow lanes named out
@@ -35,6 +42,13 @@ import gates
 CACHE_DIR = os.path.join(os.path.expanduser("~"), ".cache", "notthott-highway")
 RUN_TIMEOUT = 900
 ENV_PIN = "notthott-highway/2"
+# The checkout root, for the Actions token a lane env can carry. The registry
+# (testing/gates.py) is frozen and parity-checked; the executor applies lane env
+# in both CI shapes, so expanding `${{ github.workspace }}` here is what keeps
+# the grouped and legacy shapes equivalent instead of handing a lane a literal.
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ACTIONS_WORKSPACE = "${{ github.workspace }}"
+
 # Parallelism is capped at the core count as well as the measured 8: 8 workers
 # ran the 57-lane set in ~95 s on the 16-thread runner, and a smaller host
 # should queue lanes rather than oversubscribe them.
@@ -73,6 +87,25 @@ def _tail(proc):
     return lines[-1][:300] if lines else ""
 
 
+def _expand_env(value):
+    """A lane env value with the Actions workspace token resolved to the root."""
+    return value.replace(ACTIONS_WORKSPACE, REPO_ROOT) if isinstance(value, str) else value
+
+
+def _shell_program(cmd):
+    """A lane command as one fail-fast script.
+
+    A shell reports a newline-separated list's LAST status, so `X --self-test`
+    failing on line 1 and `X` passing on line 2 used to report rc=0 (#336). Run
+    under `set -e`, and name the line that failed so the lane's tail says where
+    it stopped rather than only what the final command printed.
+    """
+    return ("set -e\n"
+            "trap 'rc=$?; printf \"HIGHWAY-LANE-FAILED line %s rc=%s\\n\" "
+            "\"$LINENO\" \"$rc\" >&2' ERR\n"
+            + cmd)
+
+
 def run_lane(lane, timeout=RUN_TIMEOUT):
     # A skip exists only for a lane that is marked optional-data, is not a seal,
     # and whose data is actually absent: the skip is named, never silent.
@@ -92,7 +125,7 @@ def run_lane(lane, timeout=RUN_TIMEOUT):
             except (OSError, ValueError):
                 pass
     t0 = time.time()
-    env = {**os.environ, **lane.get("env", {})}
+    env = {**os.environ, **{k: _expand_env(v) for k, v in lane.get("env", {}).items()}}
     if "RUNNER_TEMP" not in env:
         # CI sets RUNNER_TEMP; a checkout does not. Give the lane the same
         # writable root so a lane that stages builds runs as it does in CI.
@@ -100,9 +133,10 @@ def run_lane(lane, timeout=RUN_TIMEOUT):
         env["RUNNER_TEMP"] = os.path.join(tempfile.gettempdir(), "notthott-runner")
         os.makedirs(env["RUNNER_TEMP"], exist_ok=True)
     try:
-        proc = subprocess.run(["bash", "-lc", lane["cmd"]], cwd=lane.get("cwd", "."),
+        proc = subprocess.run(["bash", "-lc", _shell_program(lane["cmd"])], cwd=lane.get("cwd", "."),
                               env=env,
                               capture_output=True, text=True, timeout=timeout)
+
     except subprocess.TimeoutExpired:
         return {"id": lane["id"], "status": "timeout", "rc": None,
                 "seconds": round(time.time() - t0, 1), "tail": f"timeout after {timeout}s", "cached": False}
@@ -207,6 +241,9 @@ def _planted():
     rc3 = os.path.join(tmp, "rc3.sh"); open(rc3, "w").write("exit 3\n")
     hang = os.path.join(tmp, "hang.sh"); open(hang, "w").write("sleep 30\n")
     missing = os.path.join(tmp, "missing.sh"); open(missing, "w").write("exit 127\n")
+    # The #336 canary: a command list whose first line fails and whose last line
+    # passes. An executor that reports only the last line's status calls this a
+    # pass, which is the bug; under `set -e` it is a fail.
     data = os.path.join(tmp, "data.json")
     opt = {"id": "optional-absent", "name": "optional", "cmd": f"test -f {data}",
            "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False,
@@ -218,6 +255,7 @@ def _planted():
         {"id": "rc3", "name": "rc3", "cmd": f"bash {rc3}", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
         {"id": "hang", "name": "hang", "cmd": f"bash {hang}", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
         {"id": "missing", "name": "missing", "cmd": f"bash {missing}", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
+        {"id": "multiline-first-fails", "name": "multi", "cmd": "false\ntrue", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
         opt,
         {"id": "seal-skip-attempt", "name": "seal", "cmd": f"bash {ok}", "env": {}, "cwd": ".", "inputs": [],
          "seal": True, "slow": False, "optional": True, "skip_marker": os.path.join(tmp, "absent.json")},
@@ -238,6 +276,11 @@ def cmd_self_test(args):
     checks.append(("missing fails", by["missing"]["status"] == "fail"))
     checks.append(("optional absent is a named skip", by["optional-absent"]["status"] == "skip"))
     checks.append(("seal cannot skip", by["seal-skip-attempt"]["status"] == "pass"))
+    checks.append(("a multi-line lane stops at its first failing line",
+                   by["multiline-first-fails"]["status"] == "fail"
+                   and by["multiline-first-fails"]["rc"] != 0))
+    checks.append(("a fail-fast lane names the line it stopped on",
+                   "HIGHWAY-LANE-FAILED line 3" in by["multiline-first-fails"]["tail"]))
     ok, failures = verdict(results, lanes)
     checks.append(("verdict red with a failure", not ok and any(f["id"] == "bad" for f in failures)))
     print("SELF-TEST (executor, planted defects)")
