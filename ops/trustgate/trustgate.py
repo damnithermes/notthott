@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -1463,6 +1464,31 @@ def self_test() -> int:
                        f"plain={plain5[:24]!r} guarded={guarded5[:24]!r} "
                        f"rc={preview5.returncode} "
                        f"{(preview5.stderr or preview5.stdout).strip()[-120:]!r}"))
+
+        # G26: installing a gatekeeper the pin does not name re-pins in the same
+        # act. Before this, install.sh replaced the binary and left a pin nailing
+        # the digest of the gatekeeper that no longer ran, so the next tick
+        # refused trust-root-gatekeeper-changed and only a hand-written reseed
+        # cleared it. The decision is a module so it is testable without root.
+        spec6 = importlib.util.spec_from_file_location(
+            "reseed_needed", Path(__file__).resolve().parent / "reseed_needed.py")
+        assert spec6 is not None and spec6.loader is not None, "reseed_needed.py not loadable"
+        rn = importlib.util.module_from_spec(spec6)
+        spec6.loader.exec_module(rn)
+        old_pin = {"schema": 2, "gatekeeper_sha256": "a" * 64, "files": {}}
+        moved, why_moved = rn.needs_reseed(old_pin, "b" * 64)
+        same, why_same = rn.needs_reseed(dict(old_pin, gatekeeper_sha256="b" * 64), "b" * 64)
+        legacy, why_legacy = rn.needs_reseed({"files": {}}, "b" * 64)
+        first, why_first = rn.needs_reseed(None, "b" * 64)
+        checks.append(("a pin naming another gatekeeper reseeds and names both digests",
+                       moved and "a" * 12 in why_moved and "b" * 12 in why_moved,
+                       why_moved))
+        checks.append(("a pin naming the gatekeeper being installed is left alone",
+                       not same and "b" * 12 in why_same, why_same))
+        checks.append(("a manifest with no schema reseeds rather than being trusted",
+                       legacy and "schema" in why_legacy, why_legacy))
+        checks.append(("a host with no manifest seeds one",
+                       first and "no readable manifest" in why_first, why_first))
 
     except Exception as exc:  # a self-test that cannot run is a failure
         checks.append(("self-test ran to completion", False,
