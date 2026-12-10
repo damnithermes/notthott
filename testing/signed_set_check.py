@@ -179,6 +179,7 @@ MAPPING: dict[str, tuple[str, ...]] = {
         "testing/triage.py",
         "testing/trust_root.py",
         "testing/trustprobes.py",
+        "ops/trustgate/trustgate.py",
     ),
 }
 

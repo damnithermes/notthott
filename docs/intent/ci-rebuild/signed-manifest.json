@@ -6,7 +6,7 @@
   "ruleset_sha256": "33e402f1b71b16aebaee2f8cb26642fdf1f6bfdecd7e196d94a6776b8d03ca0d",
   "verifier": {
     "path": "testing/signed_set_check.py",
-    "sha256": "25849a96dd91ab10e51613413054fbeca26de659c0f4e9f78e007b98c6df0a3e"
+    "sha256": "efcaa0ce8858e7bcb7c4a4c3a139a468374db5f09902c9d1373405eb94b938ef"
   },
   "adaptations_dir": "docs/intent/ci-rebuild/signed-adaptations",
   "adaptations": {
@@ -25,9 +25,9 @@
       }
     },
     "gates_parity-4job-shape.patch": {
-      "patch_sha256": "c2b89748709646232e5e2bf304f63c7fea8c96b8e667ab4f41f4a191f7f7bf0f",
+      "patch_sha256": "5d03b893417744745b9accb4f52d4d9f683c4e18d2db21f945910d711304c874",
       "targets": {
-        "testing/gates_parity.py": "bfd099247641c3ee84d2fc14c73fa74cfae69b64c46fce90ffdbbb220e468ca3"
+        "testing/gates_parity.py": "67dbe162fd64840b2fd3a9c5145e97632e6541493dac4655b3dfeb0ecc5eb598"
       }
     },
     "hand_step_ledger.patch": {
