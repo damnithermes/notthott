@@ -216,12 +216,26 @@ def _git_env() -> dict[str, str]:
     """Environment every git read in the gatekeeper runs under.
 
     `refs/replace/*` rewrites what cat-file and rev-list report, and it lives
-    in the agent-writable repository. Without this, a replace ref can steer
-    the digests and the first-parent window this gatekeeper believes main
-    has — the hole PR #305 found in the old repin path, here where it
-    actually decides. Proved by self-test G18.
+    in the repository being read. Without this, a replace ref can steer the
+    digests and the first-parent window this gatekeeper believes main has —
+    the hole PR #305 found in the old repin path, here where it actually
+    decides. Proved by self-test G18.
+
+    `info/grafts` is the older form of the same rewrite and is not covered by
+    GIT_NO_REPLACE_OBJECTS, so it is pointed at /dev/null. Global and system
+    config are neutralized for the same reason: the unit reads a repository
+    the service user can write, and no git config from that account may
+    decide how root's git behaves. The production read path is a root-owned
+    bare mirror; these settings keep the unprivileged `--check` path honest
+    when it reads a checkout instead.
     """
-    return dict(os.environ, GIT_NO_REPLACE_OBJECTS="1")
+    return dict(os.environ,
+                GIT_NO_REPLACE_OBJECTS="1",
+                GIT_GRAFT_FILE="/dev/null",
+                GIT_CONFIG_GLOBAL="/dev/null",
+                GIT_CONFIG_SYSTEM="/dev/null",
+                GIT_TERMINAL_PROMPT="0",
+                LC_ALL="C")
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess:

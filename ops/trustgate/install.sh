@@ -42,6 +42,7 @@ export GIT_NO_REPLACE_OBJECTS=1
 
 REPO_DIR="${TRUSTGATE_REPO:-/home/ian/notthott}"
 REPO_SLUG="${TRUSTGATE_SLUG:-ianweedlun/notthott}"
+MIRROR="${TRUSTGATE_MIRROR:-/var/lib/notthott/mirror}"
 LIB=/usr/local/lib/notthott
 CONF=/etc/notthott
 STATE=/var/lib/notthott
@@ -140,9 +141,10 @@ fi
 
 if [ "$DRY" -eq 1 ]; then
   say "would install $LIB/trustgate.py (0555 root:root) from sha256=$SRC_SHA"
+  say "would create or refresh the root-owned read mirror at $MIRROR"
   say "would write $CONF/trustgate.env and create $STATE"
   say "would install notthott-trustgate.timer (every 15 min, root)"
-  [ -f "$CONF/trust-root.sha256" ] || say "would seed $CONF/trust-root.sha256 from $REPO_DIR at origin/main"
+  [ -f "$CONF/trust-root.sha256" ] || say "would seed $CONF/trust-root.sha256 from $MIRROR at main"
   say "dry run: nothing written; run as root to apply"
   exit 0
 fi
@@ -160,8 +162,30 @@ GOT_SHA=$(sha256sum "$LIB/trustgate.py" | cut -d' ' -f1)
   || die "installed bytes do not match the resolved source ($GOT_SHA != $SRC_SHA); the gate was not installed"
 say "installed $LIB/trustgate.py sha256=$GOT_SHA (0555 root:root)"
 
-printf 'TRUSTGATE_REPO=%s\nTRUSTGATE_SLUG=%s\n' "$REPO_DIR" "$REPO_SLUG" \
-  > "$CONF/trustgate.env"
+# --- the root-owned read mirror -------------------------------------------------
+# The gatekeeper reads main's bytes from git. If that repository is the
+# service user's checkout, the agent decides what the gate can see, and every
+# merge nobody fetched reads as unreadable and halts the lane — both happened
+# on 2026-12-09. The mirror is root-owned, is refreshed as root here and by
+# the timer before every run, and carries only the public main history.
+REMOTE_URL=$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || true)
+[ -n "$REMOTE_URL" ] \
+  || die "cannot read origin's URL from $REPO_DIR; refusing to install a gate without a read mirror"
+if [ ! -d "$MIRROR" ]; then
+  say "creating the root-owned read mirror at $MIRROR"
+  install -d -o root -g root -m 0755 "$MIRROR"
+  git clone --quiet --bare "$REMOTE_URL" "$MIRROR" \
+    || die "cannot clone $REMOTE_URL into $MIRROR"
+else
+  say "refreshing the root-owned read mirror at $MIRROR"
+fi
+git -C "$MIRROR" fetch --quiet --prune origin '+refs/heads/main:refs/heads/main' \
+  || die "cannot fetch main into $MIRROR; refusing to install a gate that cannot read main"
+chown -R root:root "$MIRROR"
+say "read mirror ready: $MIRROR main=$(git -C "$MIRROR" rev-parse --short refs/heads/main)"
+
+printf 'TRUSTGATE_REPO=%s\nTRUSTGATE_MIRROR=%s\nTRUSTGATE_SLUG=%s\n' \
+  "$MIRROR" "$MIRROR" "$REPO_SLUG" > "$CONF/trustgate.env"
 chown root:root "$CONF/trustgate.env"
 chmod 0444 "$CONF/trustgate.env"
 say "wrote $CONF/trustgate.env"
@@ -195,18 +219,17 @@ fi
 OWNER_HOME="${TRUSTGATE_OWNER_HOME:-$(getent passwd "${SUDO_USER:-ian}" | cut -d: -f6)}"
 
 if [ "$SEED" -eq 1 ]; then
-  cd "$REPO_DIR"
-  # The seed runs against a throwaway worktree at origin/main so an uncommitted
-  # edit in the primary checkout can never become the expectation.
+  # The seed runs against a throwaway worktree of the root-owned mirror so an
+  # uncommitted edit in any service-user checkout can never become the
+  # expectation, and so the pinned digests come from the same bytes the timer
+  # will read.
   TMP=$(mktemp -d "$STATE/.seed.XXXXXX")
-  # git worktree add runs as the owner, so the owner must be able to write here.
-  chown "$OWNER_USER" "$TMP"
-  runuser -u "$OWNER_USER" -- git -C "$REPO_DIR" worktree add --quiet --detach "$TMP/tree" origin/main
+  git -C "$MIRROR" worktree add --quiet --detach "$TMP/tree" refs/heads/main
   env HOME="$OWNER_HOME" GH_CONFIG_DIR="$OWNER_HOME/.config/gh" \
     python3 "$LIB/trustgate.py" pin "${SEED_ARGS[@]}" \
     --repo-dir "$TMP/tree" --manifest "$CONF/trust-root.sha256" \
     --state "$STATE" --repo "$REPO_SLUG"
-  runuser -u "$OWNER_USER" -- git -C "$REPO_DIR" worktree remove --force "$TMP/tree"
+  git -C "$MIRROR" worktree remove --force "$TMP/tree"
   rmdir "$TMP"
 fi
 chown root:root "$CONF/trust-root.sha256"
@@ -228,6 +251,10 @@ EnvironmentFile=$CONF/trustgate.env
 # the repo owner. Root has no GitHub credentials of its own.
 Environment=HOME=$OWNER_HOME
 Environment=GH_CONFIG_DIR=$OWNER_HOME/.config/gh
+# Refresh the root-owned read mirror before verifying. Without this, a merge
+# that landed since the last tick has no local commit object, the advance is
+# unreadable, and the guard halts a lane that is actually fine (2026-12-09).
+ExecStartPre=/usr/bin/git -C \${TRUSTGATE_MIRROR} fetch --quiet --prune origin +refs/heads/main:refs/heads/main
 ExecStart=$LIB/trustgate.py guard --repo-dir \${TRUSTGATE_REPO} --repo \${TRUSTGATE_SLUG}
 # Sandboxing that is kept is only what was proven to work under this unit on this
 # host. ProtectSystem=strict makes /etc read-only while the gatekeeper writes the
@@ -275,10 +302,10 @@ if [ "$result" != "success" ]; then
   exit 1
 fi
 
-python3 "$LIB/trustgate.py" status --repo-dir "$REPO_DIR" --repo "$REPO_SLUG" || true
+python3 "$LIB/trustgate.py" status --repo-dir "$MIRROR" --repo "$REPO_SLUG" || true
 say "verify (as root, with the owner's gh credentials):"
 if env HOME="$OWNER_HOME" GH_CONFIG_DIR="$OWNER_HOME/.config/gh" \
-     python3 "$LIB/trustgate.py" verify --repo-dir "$REPO_DIR" --repo "$REPO_SLUG"; then
+     python3 "$LIB/trustgate.py" verify --repo-dir "$MIRROR" --repo "$REPO_SLUG"; then
   # The latch goes only once the tree verifies, so a failed install never leaves
   # a host that looks unhalted and is not.
   if [ -f "$STATE/kill-switch" ]; then

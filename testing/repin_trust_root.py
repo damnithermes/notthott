@@ -1160,10 +1160,20 @@ def self_test() -> int:
                             wrapper_text, re.M)
               and re.search(r'^MANIFEST="/etc/notthott/trust-root.sha256"$',
                             wrapper_text, re.M)
-              and re.search(r'^REPO="[^"]*notthott-main"$', wrapper_text, re.M)
+              and re.search(r'^REPO="/var/lib/notthott/mirror"$', wrapper_text, re.M)
               and wrapper_text.index("ACTUAL_GATEKEEPER_SHA=")
               < wrapper_text.index('/usr/bin/python3 -I "$TRUSTGATE"'),
               "missing -I/env -i/fixed path/no-arg/digest-before-exec")
+
+        # The read mirror must be refreshed before the gatekeeper runs: without
+        # this the advance after an ordinary merge has no local commit object,
+        # verify halts by name, and the lane freezes on a tree that is fine
+        # (2026-12-09). The fetch is part of the wrapper, not an operator habit.
+        check("the repin wrapper refreshes the root-owned read mirror before the pin",
+              "git -C \"$REPO\" fetch" in wrapper_text
+              and wrapper_text.index('git -C "$REPO" fetch')
+              < wrapper_text.index('/usr/bin/python3 -I "$TRUSTGATE"'),
+              "missing mirror fetch before the gatekeeper run")
 
     failed = [(n, d) for n, ok, d in checks if not ok]
     for name, ok, detail in checks:
