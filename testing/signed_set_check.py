@@ -33,14 +33,42 @@ def parse_ci(path):
     lines = open(path).read().splitlines()
     jobs = {}
     current_job = None
+    current_step = None
+    in_jobs_section = False
     for line in lines:
+        # Detect start of jobs section
+        if re.match(r"^jobs:\s*$", line):
+            in_jobs_section = True
+            continue
+        if not in_jobs_section:
+            continue
+        # End of jobs section (another top-level key)
+        if re.match(r"^[a-zA-Z]", line):
+            in_jobs_section = False
+            continue
+        # Match job names (2-space indented)
         match = re.match(r"^  ([a-z-]+):\s*$", line)
         if match:
             current_job = match.group(1)
             jobs[current_job] = {"steps": []}
-        elif current_job and re.match(r"^      - name: ", line):
+            current_step = None
+            continue
+        if current_job is None:
+            continue
+        # Capture step name (6-space indented)
+        if re.match(r"^      - name: ", line):
             name = re.match(r"^      - name: (.*)\s*$", line).group(1).strip()
-            jobs[current_job]["steps"].append({"name": name})
+            current_step = {"name": name, "run": ""}
+            jobs[current_job]["steps"].append(current_step)
+            continue
+        # Capture run field if we're in a step
+        if current_step is not None:
+            run_match = re.match(r"^        run:\s*(.*)$", line)
+            if run_match:
+                current_step["run"] = run_match.group(1).strip()
+            # Handle multiline run (indented with 10 spaces)
+            elif re.match(r"^          ", line) and current_step.get("run"):
+                current_step["run"] += "\n" + line[10:]
     return jobs
 
 
@@ -68,23 +96,27 @@ def check_jobs_match_ruleset(jobs, ruleset):
 def check_self_tests(jobs, gates):
     """Verify every script with a registry self-test form runs it."""
     problems = []
-    # Build a map of script to whether it has --self-test in registry
-    scripts_with_self_test = set()
+    # Build a map of script basename to whether it has --self-test in registry
+    scripts_with_self_test = {}
     for lane in gates:
         cmd = lane.get("cmd", "")
         if "--self-test" in cmd:
-            # Extract the script name
-            match = re.search(r"python(?:3)?\s+(testing/\S+?)(?:\.py)?", cmd)
+            # Extract the script basename
+            match = re.search(r"python(?:3)?\s+testing/(\S+?)(?:\.py)?", cmd)
             if match:
-                scripts_with_self_test.add(match.group(1))
+                script_name = match.group(1)
+                scripts_with_self_test[script_name] = True
     
     # Check each step in jobs
     for job_name, job in jobs.items():
         for step in job["steps"]:
             run = step.get("run", "")
+            # Check each script that has self-test in registry
             for script in scripts_with_self_test:
-                if script in run and "--self-test" not in run:
-                    problems.append(f"{script} should have --self-test step in {job_name}")
+                # Look for "python3 testing/script.py" but NOT "--self-test"
+                if re.search(rf"python3\s+testing/{script}(\.py)?\s", run):
+                    if "--self-test" not in run:
+                        problems.append(f"testing/{script}.py should have --self-test step in {job_name}")
     
     return problems
 
@@ -141,7 +173,8 @@ def check_coverage(jobs):
         job = jobs.get(job_name, {})
         job_steps = " ".join(s.get("run", "") for s in job.get("steps", []))
         for script in expected_scripts:
-            if script not in job_steps:
+            # Check for both "script.py" and "testing/script.py" patterns
+            if script not in job_steps and f"testing/{script}" not in job_steps:
                 problems.append(f"missing {script} in {job_name}")
     
     return problems
@@ -151,7 +184,7 @@ def planted_failures():
     """Planted defects for self-test; each must go red naming its reason."""
     failures = []
     
-    # 1. Missing required job
+    # 1. Missing required job - check for trust-root in jobs
     tmp = Path(tempfile.mkdtemp(prefix="signed-set-check-test-"))
     try:
         ci_bad = tmp / "ci-bad.yml"
