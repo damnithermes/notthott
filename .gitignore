@@ -130,3 +130,15 @@ wow-sync/state/wow_kb_*.json
 # served sha in the shared tree and hand the next `git archive` a stale copy to
 # extract over the generated one.
 docs/beta-notes.md
+
+# The character vault: per-character runtime state and armory dumps are generated
+# output (wow_character_sync.py writes them). They stay on disk as the vault for
+# testing and assistance, but are not published. The addon source under
+# router/notthott/ is source, not output, and stays tracked.
+wow-character/**/.lastsynced
+wow-character/**/.unresolved-quests
+wow-character/**/*STATE-REPORT.md
+wow-character/**/*completed-quests.json.prev
+wow-character/**/wow-armory-*.json
+wow-character/**/wow-armory-*.log
+wow-sync/state/hermesaddon-last-hash
