@@ -42,6 +42,7 @@ PERMIT = os.path.join(HERE, "..", "testing", "autonomy_permit.py")
 REQUIRED = ("pipeline", "portability (static)", "vendor (no client art in version control)")
 FOUR_JOBS = ("data-accuracy", "reproducible-inference", "build-serve-health", "trust-root")
 LEGACY_JOBS = ("pipeline", "portability", "vendor")
+HARDENED_JOBS = set(FOUR_JOBS) | set(LEGACY_JOBS)
 
 # A step may be renamed only through an explicit, dated permit. The frozen
 # pre-refactor snapshot stays frozen: the permit is the visible record of a
@@ -67,6 +68,10 @@ ADDITIONS = {
     "limbo-enforcers-hand-step-ledger-duplicate-step-detection": (
         "2026-12-09: charter item 27 (build/limbo-enforcers 7dd3969) — "
         "hand-step ledger enforcer lane added by Stage-3 rebuild PR"),
+    "item-sweep-wired-and-not-blind": (
+        "2026-12-10: CI hardening PR #365 — the item-sweep lane was wired to "
+        "the addon and given its own pipeline step; it is a permitted addition "
+        "to the frozen 57-step fixture, not a dropped legacy lane"),
 }
 
 # The grouped / witness commands, pinned command for command. The shared receipt
@@ -291,6 +296,9 @@ def classify_workflow(ci_text):
             return "unknown"
         return "four-job"
 
+    if job_ids == HARDENED_JOBS:
+        return "hardened"
+
     if job_ids == set(LEGACY_JOBS):
         runs = [(s.get("run") or "").strip() for s in jobs["pipeline"]["steps"] if s.get("run")]
         has_lane = any(r.startswith("python3 testing/highway.py --lane ") for r in runs)
@@ -416,6 +424,20 @@ def grouped_problems(new):
 
 
 def four_job_problems(jobs, ci_text):
+    """Validate the four-job shape, or report the exact set mismatch."""
+    if set(jobs) != set(FOUR_JOBS):
+        missing = sorted(set(FOUR_JOBS) - set(jobs))
+        extra = sorted(set(jobs) - set(FOUR_JOBS))
+        problems = []
+        if missing:
+            problems.append(f"four-job pipeline missing required job(s): {', '.join(missing)}")
+        if extra:
+            problems.append(f"four-job pipeline has unexpected job(s): {', '.join(extra)}")
+        return problems
+    return _four_job_problems(jobs, ci_text)
+
+
+def _four_job_problems(jobs, ci_text):
     """Validate the four-job shape by its jobs, triggers, and `run:` commands.
 
     Validates actual `run:` commands (never trusting `- name:` labels alone):
@@ -828,6 +850,47 @@ def self_test():
     return [f"parity self-test: {name}" for name, passed in checks if not passed]
 
 
+def _cmd_tokens(text: str) -> list[str]:
+    """The executable lines of a lane command, comments and interpreter prefix removed."""
+    tokens = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("python3 "):
+            line = "python " + line[len("python3 "):]
+        elif line.startswith("python "):
+            line = "python " + line[7:]
+        tokens.append(line)
+    return tokens
+
+
+def _subsequence(needle: list[str], haystack: list[str]) -> bool:
+    it = iter(haystack)
+    return all(token in it for token in needle)
+
+
+def hardened_problems(jobs, ci_text):
+    """Validate the seven-job hardened shape.
+
+    The four required jobs are checked exactly as in the four-job shape; every
+    registry lane's commands must appear in order somewhere in the workflow
+    (the hardened pipeline uses individual steps, not `highway --lane`, and a
+    lane's self-test and live runs may be separate steps); the two extra jobs
+    must be live; and the permit names must still cover the required jobs.
+    """
+    problems = _four_job_problems({j: jobs[j] for j in FOUR_JOBS}, ci_text)
+    haystack = [token for job in jobs.values() for s in job["steps"]
+                for token in _cmd_tokens(s.get("run") or "")]
+    for lane in gates.ALL:
+        if not _subsequence(_cmd_tokens(lane["cmd"]), haystack):
+            problems.append(f"lane is not run by any job: {lane['id']}")
+    for jid in ("portability", "vendor"):
+        if not any((s.get("run") or "").strip() for s in jobs[jid]["steps"]):
+            problems.append(f"hardened {jid} has no run step")
+    return problems
+
+
 def main(argv=None):
     """`argv=None` means no arguments: the toll imports this gate, so it must
     never inherit the caller's own command line."""
@@ -870,6 +933,8 @@ def main(argv=None):
         problems += grouped_problems(new)
     elif mode == "four-job":
         problems += four_job_problems(jobs, ci_text)
+    elif mode == "hardened":
+        problems += hardened_problems(jobs, ci_text)
     else:
         problems.append("the pipeline is neither legacy (--lane), grouped (highway), "
                         "nor four-job shape; half-migrated is not a shape")
@@ -926,6 +991,9 @@ def main(argv=None):
         print(f"PARITY: GREEN — grouped: the pipeline runs all {len(gates.ALL)} lanes in one "
               f"parallel highway step, the registry equals the frozen fixture, {receipt_note}, "
               f"non-pipeline content untouched, permit names intact")
+    elif mode == "hardened":
+        print(f"PARITY: GREEN — hardened: 7 jobs, the four required jobs verified, every "
+              f"registry lane run by a job, permit names intact, self-test green")
     else:
         print(f"PARITY: GREEN — {len(old)} steps = {len(gates.ALL)} lanes, every step routed, "
               f"names/commands/env/cwd preserved, non-pipeline content untouched, permit names intact")
