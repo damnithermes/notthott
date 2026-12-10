@@ -27,8 +27,11 @@ local HELP = {
     "/notthott ahtip on|off - auction house price in the item tooltip (on by default)",
     "/notthott autosave on|off - save the character to disk on loading screens, without an extra /reload (on by default)",
     "/notthott options - open the WowMcp page in the game's options (the same switches as the commands above)",
-    "/notthott probe - diagnostics: list of client API functions (spells, items, maps, achievements...), the events the client accepted"
-        .. " and the client's Legacy API names",
+    "/notthott probe - diagnostics: list of client API functions (spells, items, maps, achievements...), the events the client accepted and the client's Legacy API names",
+    "/notthott want <id> [<id> ...] - queue named IDs to resolve; nothing else is ever requested",
+    "/notthott sweep [limit] - resolve the queued IDs with the documented item loader, resumable, about 2 IDs a second",
+    "/notthott sweep status | stop | clear - queue and counts, stop, forget the queue",
+    
     "Windows saved automatically when opened: trainer and vendor (last 10), bank, flights, professions, mail,"
         .. " auction house (search results), Inspect, stable, NPC quest (offer and turn-in),"
         .. " buyback list (at the vendor), friends and guild (from client memory once the window is open; the addon requests nothing from the server)",
@@ -286,6 +289,7 @@ local COMMANDS = {
     status = showStatus,
     options = function() ns.Options.open() end,
     probe = probeAndReload,
+    sweep = function(rest) ns.ItemSweep.command(rest) end,
     reload = function() dumpManually(true) end,
 }
 
