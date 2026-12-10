@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -78,30 +79,37 @@ INSTALLED_PATH = Path("/usr/local/lib/notthott/trustgate.py")
 # would let a pull request remove its own file from the set it is measured
 # against. Adding a file is a policy change and takes a new install.
 PINNED = (
-    ".determinism.toml",
-    ".github/workflows/ci.yml",
-    "CODEOWNERS",
-    "testing/ci_steps.py",
-    "testing/determinism.py",
-    "testing/gates.py",
-    "testing/gates_parity.py",
-    "testing/highway.py",
-    "testing/land.py",
     "testing/merge_pr.py",
-    "testing/portability.py",
     "testing/pr_preflight.py",
     "testing/process_watchdog.py",
-    "testing/repin_trust_root.py",
+    "testing/land.py",
     "testing/triage.py",
     "testing/trust_root.py",
     "testing/trustprobes.py",
+    "testing/repin_trust_root.py",
+    "testing/highway.py",
+    "testing/gates.py",
+    "testing/portability.py",
     "testing/vendor_gate.py",
+    "testing/determinism.py",
+    ".determinism.toml",
+    "testing/gates_parity.py",
+    "testing/ci_steps.py",
+    ".github/workflows/ci.yml",
+    "CODEOWNERS",
+    "testing/signed_set_check.py",
+    "docs/intent/ci-rebuild/signed-manifest.json",
+    "docs/intent/ci-rebuild/ruleset.json",
+    "testing/queue_watchdog.py",
+    "testing/stale_card_reaper.py",
+    "testing/hand_step_ledger.py",
 )
 
 REQUIRED_CHECKS = (
-    "pipeline",
-    "portability (static)",
-    "vendor (no client art in version control)",
+    "data-accuracy",
+    "reproducible-inference",
+    "build-serve-health",
+    "trust-root",
 )
 
 
@@ -154,6 +162,40 @@ class Api(Protocol):
     def reviews(self, number: int) -> list: ...
 
 
+def ruleset_canonical(detail: dict) -> dict:
+    """Caller-independent canonical form of a ruleset detail payload.
+
+    This is a subset of fields that defines the ruleset's meaning, independent
+    of who is reading it. An admin token receives extra metadata; a non-admin
+    token does not. This canonical form drops caller-specific fields so the
+    same ruleset produces the same fingerprint regardless of the caller's
+    privileges.
+
+    Keep: name, target, enforcement, conditions, rules, bypass_actors (absent → [])
+    Drop: id, created_at, updated_at, node_id, _links, source, source_type,
+          current_user_can_bypass
+    """
+    canonical = {
+        "name": detail.get("name"),
+        "target": detail.get("target"),
+        "enforcement": detail.get("enforcement"),
+        "conditions": detail.get("conditions"),
+        "rules": detail.get("rules"),
+        "bypass_actors": detail.get("bypass_actors", []),
+    }
+    return canonical
+
+
+def ruleset_fingerprint_from_raw(details: list[dict]) -> str:
+    """Compute the canonical fingerprint from raw ruleset detail payloads.
+
+    This is a test helper that bypasses the GitHub API and computes the
+    fingerprint directly from the canonical form of the details.
+    """
+    canonical_list = [ruleset_canonical(d) for d in details]
+    return sha256_bytes(canonical(canonical_list))
+
+
 class GitHub:
     """The only network surface. Every answer is optional: absence is a halt."""
 
@@ -190,8 +232,9 @@ class GitHub:
             one = self._get(f"rulesets/{ident}") if ident is not None else None
             if not isinstance(one, dict):
                 return None
-            detail.append(one)
+            detail.append(ruleset_canonical(one))
         return sha256_bytes(canonical(detail))
+
 
     def pulls_for_commit(self, sha: str) -> list:
         payload = self._get(f"commits/{sha}/pulls")
@@ -1421,6 +1464,31 @@ def self_test() -> int:
                        f"plain={plain5[:24]!r} guarded={guarded5[:24]!r} "
                        f"rc={preview5.returncode} "
                        f"{(preview5.stderr or preview5.stdout).strip()[-120:]!r}"))
+
+        # G26: installing a gatekeeper the pin does not name re-pins in the same
+        # act. Before this, install.sh replaced the binary and left a pin nailing
+        # the digest of the gatekeeper that no longer ran, so the next tick
+        # refused trust-root-gatekeeper-changed and only a hand-written reseed
+        # cleared it. The decision is a module so it is testable without root.
+        spec6 = importlib.util.spec_from_file_location(
+            "reseed_needed", Path(__file__).resolve().parent / "reseed_needed.py")
+        assert spec6 is not None and spec6.loader is not None, "reseed_needed.py not loadable"
+        rn = importlib.util.module_from_spec(spec6)
+        spec6.loader.exec_module(rn)
+        old_pin = {"schema": 2, "gatekeeper_sha256": "a" * 64, "files": {}}
+        moved, why_moved = rn.needs_reseed(old_pin, "b" * 64)
+        same, why_same = rn.needs_reseed(dict(old_pin, gatekeeper_sha256="b" * 64), "b" * 64)
+        legacy, why_legacy = rn.needs_reseed({"files": {}}, "b" * 64)
+        first, why_first = rn.needs_reseed(None, "b" * 64)
+        checks.append(("a pin naming another gatekeeper reseeds and names both digests",
+                       moved and "a" * 12 in why_moved and "b" * 12 in why_moved,
+                       why_moved))
+        checks.append(("a pin naming the gatekeeper being installed is left alone",
+                       not same and "b" * 12 in why_same, why_same))
+        checks.append(("a manifest with no schema reseeds rather than being trusted",
+                       legacy and "schema" in why_legacy, why_legacy))
+        checks.append(("a host with no manifest seeds one",
+                       first and "no readable manifest" in why_first, why_first))
 
     except Exception as exc:  # a self-test that cannot run is a failure
         checks.append(("self-test ran to completion", False,

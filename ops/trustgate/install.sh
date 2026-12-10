@@ -194,20 +194,20 @@ say "wrote $CONF/trustgate.env"
 SEED=0
 SEED_ARGS=(--reason "initial install")
 if [ -f "$CONF/trust-root.sha256" ]; then
-  if python3 - "$CONF/trust-root.sha256" <<'PY'
-import json, sys
-try:
-    doc = json.load(open(sys.argv[1]))
-except Exception:
-    raise SystemExit(1)
-raise SystemExit(0 if doc.get("schema") == 2 else 1)
-PY
-  then
-    say "manifest present at schema 2; leaving the current pin alone"
-  else
-    say "manifest is legacy or unreadable — reseeding from origin/main, audited"
+  # A pin names the digest of the gatekeeper that wrote it, so installing
+  # different bytes makes verify() refuse `trust-root-gatekeeper-changed` on
+  # the very next tick. Deciding that after the fact is how 2026-12-10 ended
+  # in halt/reseed/halt churn: the installer replaced the binary and left a pin
+  # that could never verify. The decision lives in reseed_needed.py so it can
+  # be tested without root.
+  RESEED_REASON=$(python3 "$(dirname "$0")/reseed_needed.py" \
+      "$CONF/trust-root.sha256" "$SRC_SHA" 2>/dev/null) && RESEED=1 || RESEED=0
+  if [ "$RESEED" -eq 1 ]; then
+    say "pin does not describe the gatekeeper being installed — reseeding: $RESEED_REASON"
     SEED=1
-    SEED_ARGS=(--reseed --reason "migrate the legacy manifest: it carries no schema, no ruleset fingerprint, and a main sha that no longer exists; an unverifiable pin cannot be continued, so it is replaced and the reseed is recorded")
+    SEED_ARGS=(--reseed --reason "install: $RESEED_REASON")
+  else
+    say "manifest describes this gatekeeper; leaving the current pin alone"
   fi
 else
   SEED=1

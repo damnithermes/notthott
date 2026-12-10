@@ -41,7 +41,7 @@ index cdf4fd5..7bda1ab 100644
    "_why": "Hand-written from the rule, not dumped from the tool: a tree of the sixteen pinned gate files, a manifest that pins the current bytes of fifteen and the previous bytes of land.py, and the one finding that rule implies."
  }
 diff --git a/testing/trust_root.py b/testing/trust_root.py
-index 977e82d..73e1e1a 100644
+index 977e82d..f3d8588 100644
 --- a/testing/trust_root.py
 +++ b/testing/trust_root.py
 @@ -83,6 +83,14 @@ PINNED = (
@@ -59,7 +59,69 @@ index 977e82d..73e1e1a 100644
  )
  
  RULESET_NOTE = (
-@@ -412,6 +420,15 @@ def self_test(quiet: bool = False) -> int:
+@@ -95,12 +103,51 @@ def digest(path: Path) -> str:
+     return hashlib.sha256(path.read_bytes()).hexdigest()
+ 
+ 
++def ruleset_canonical(detail: dict) -> dict:
++    """Caller-independent canonical form of a ruleset detail payload.
++
++    This is a subset of fields that defines the ruleset's meaning, independent
++    of who is reading it. An admin token receives extra metadata; a non-admin
++    token does not. This canonical form drops caller-specific fields so the
++    same ruleset produces the same fingerprint regardless of the caller's
++    privileges.
++
++    Keep: name, target, enforcement, conditions, rules, bypass_actors (absent → [])
++    Drop: id, created_at, updated_at, node_id, _links, source, source_type,
++          current_user_can_bypass
++    """
++    canonical = {
++        "name": detail.get("name"),
++        "target": detail.get("target"),
++        "enforcement": detail.get("enforcement"),
++        "conditions": detail.get("conditions"),
++        "rules": detail.get("rules"),
++        "bypass_actors": detail.get("bypass_actors", []),
++    }
++    return canonical
++
++
++def ruleset_fingerprint_from_raw(details: list[dict]) -> str:
++    """Compute the canonical fingerprint from raw ruleset detail payloads.
++
++    This is a test helper that bypasses the GitHub API and computes the
++    fingerprint directly from the canonical form of the details.
++    """
++    canonical = [ruleset_canonical(d) for d in details]
++    blob = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
++    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
++
++
+ def ruleset_fingerprint(repo: str, runner=subprocess.run) -> str | None:
+     """sha256 of the repository's rulesets, or None when it cannot be read.
+ 
+     A ruleset can drop a required check without touching a single repository
+     byte, so pinning only files would leave exactly one hole open: the
+     definition of what "green" means.
++
++    The fingerprint uses the canonical form of each ruleset detail so that
++    caller-specific metadata (bypass_actors, current_user_can_bypass, etc.)
++    does not affect the hash.
+     """
+     try:
+         proc = runner(
+@@ -121,7 +168,8 @@ def ruleset_fingerprint(repo: str, runner=subprocess.run) -> str | None:
+             )
+             if one.returncode != 0:
+                 return None
+-            detail.append(json.loads(one.stdout or "{}"))
++            raw = json.loads(one.stdout or "{}")
++            detail.append(ruleset_canonical(raw))
+         blob = json.dumps(detail, sort_keys=True, separators=(",", ":"))
+         return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+     except (OSError, ValueError, subprocess.SubprocessError):
+@@ -412,6 +460,15 @@ def self_test(quiet: bool = False) -> int:
                    "testing/determinism.py", ".determinism.toml",
                    "testing/gates_parity.py", "testing/ci_steps.py")),
                str(PINNED))
