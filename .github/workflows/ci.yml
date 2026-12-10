@@ -80,11 +80,7 @@ jobs:
         with:
           name: layout-probes
           path: ${{ runner.temp }}/layout-probes
-      - name: download layout probes
-        uses: actions/download-artifact@v4
-        with:
-          name: layout-probes
-          path: ${{ runner.temp }}/layout-probes
+      
       - name: layout gate
         run: python3 testing/layout_gate.py --probes "$RUNNER_TEMP/layout-probes"
 
