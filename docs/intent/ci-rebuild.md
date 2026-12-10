@@ -225,7 +225,7 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 |- `testing/learning_gate.py` (learning gate)
 |- `testing/loop_export.py` (loop export)
 |- `testing/loop_watchdog.py` (loop watchdog)
-|- `testing/highway.py` (lane executor and receipts)
+|- `testing/highway.py` (planted-failure self-test, plus ONE --full registry-parity witness run whose receipt gates_parity consumes — a witness, not the pipeline executor: the four jobs are the pipeline, and a red lane in the witness fails the check)
 |- `testing/gates_parity.py` (pipeline parity)
 |- `testing/search_eval.py` (search evaluation)
 |- `testing/autonomy_runner.py` (autonomy runner)
