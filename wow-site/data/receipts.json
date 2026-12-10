@@ -1,7 +1,7 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "849c433aed342a52a9b08febe67904d96f02e53f5a02eb7e8a5fffbe2171aa26",
+    "wow-site/CAPABILITIES.md": "fe2ab054f3fc54dab50a8f6f66c0a712920cce30a19ef699f0e9bb16ecbc5224",
     "docs/design-system.md": "b2ae8ca06312bf7dead223a5fcdaccaa0fa9d2e592dc162332aed00843315cd3"
   },
   "pages": {
@@ -197,8 +197,7 @@
       "schema": "item-page",
       "capabilities": [
         "item detail — stats, drops, vendors, quests, crafted",
-        "repair cost on an item (what a vendor charges to repair it)",
-        "the item's own client model, drawn on its page"
+        "repair cost on an item (what a vendor charges to repair it)"
       ],
       "routes": [
         "/item/{id}"
@@ -215,7 +214,7 @@
         "testing/map_gate.py",
         "testing/no_model_gate.py"
       ],
-      "entry_points_truncated": 4
+      "entry_points_truncated": 1
     },
     "item-tooltip": {
       "schema": "item-tooltip",
@@ -241,11 +240,15 @@
       "schema": "leveling-plan",
       "capabilities": [
         "leveling chain, \"what next at 43\"",
-        "route and open quests by level"
+        "route and open quests by level",
+        "route and open quests by level in a zone",
+        "what can i pick up in a zone"
       ],
       "routes": [
         "/plan/leveling?level={level}",
-        "/plan/leveling?level={level}&character={slug}"
+        "/plan/leveling?level={level}&character={slug}",
+        "/plan/leveling?level={level}&character={slug}&zone={zone}",
+        "/plan/leveling?zone={zone}"
       ],
       "entry_points": [
         "wow-leveling/router/scripts/gps/forge_plan.py",
@@ -283,16 +286,13 @@
     "npc-page": {
       "schema": "npc-page",
       "capabilities": [
-        "NPC detail — level, faction, drops, vendor stock, quests",
-        "the NPC's own client model, drawn on its page"
+        "NPC detail — level, faction, drops, vendor stock, quests"
       ],
       "routes": [
         "/npc/{id}"
       ],
       "entry_points": [
-        "wow-site/search.py",
-        "wow-site/model_renders.py",
-        "wow-site/server.py"
+        "wow-site/search.py"
       ],
       "module": "wow-site",
       "gates": [
@@ -328,10 +328,12 @@
     "quest-endpoints": {
       "schema": "quest-endpoints",
       "capabilities": [
-        "turn-in locations"
+        "turn-in locations",
+        "turn-in locations by quest name"
       ],
       "routes": [
-        "/plan/turnins?ids={ids}"
+        "/plan/turnins?ids={ids}",
+        "/plan/turnins?names={names}"
       ],
       "entry_points": [
         "wow-leveling/router/scripts/quest_endpoints.py"

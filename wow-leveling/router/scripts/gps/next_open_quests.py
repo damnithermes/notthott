@@ -48,6 +48,11 @@ POLESTAR = ROOT / "wow-leveling/router/polestar/polestar"
 CHARACTERS = ROOT / "wow-character"
 FACTION = "Alliance"
 
+# The build's zone list: area id -> name, used to resolve a zone name and to
+# label a quest's grant zone. A build without it cannot answer a zone name, and
+# says so by name rather than guessing.
+ZONES_PATH = POLESTAR / "data" / "forever" / "zones.json"
+
 # The committed slice of a route model, one guide and one state folder, so the
 # gate runs on a clone with no vendored polestar checkout.
 CANARY_HOME = REPO / "testing/fixtures/gps-canary"
@@ -175,10 +180,45 @@ def guide_quest_ids(guide_path):
 
 # ---------------------------------------------------------------- report
 
-def build(level, faction, explicit_char, polestar):
+def load_zones(polestar):
+    """The build's area id -> name map, or {} when the build carries none."""
+    path = Path(polestar) / "data" / "forever" / "zones.json"
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def resolve_zone_id(zones, zone):
+    """A zone name or id -> area id, or a named refusal.
+
+    The zone has to be a zone of this build. A name that is not in the build's
+    zone list, or an id the list does not carry, is `unknown_zone`; the page
+    prints that code, never an empty list that reads as "nothing to do".
+    """
+    if zone is None or str(zone).strip() == "":
+        return None
+    text = str(zone).strip()
+    if text.isdigit():
+        zone_id = int(text)
+        if str(zone_id) in zones:
+            return zone_id
+        raise Refusal("unknown_zone", f"no zone with id {zone_id} in this build")
+    for key, rec in zones.items():
+        if str(rec.get("name") or "").casefold() == text.casefold():
+            return int(rec["id"])
+    raise Refusal("unknown_zone", f"no zone named {zone!r} in this build")
+
+
+def build(level, faction, explicit_char, polestar, zone=None):
     routes = load_routes(polestar, faction)
     slug, folder, completed, quest_file = pick_character(explicit_char)
     db = load_db(polestar)
+    zones = load_zones(polestar)
+    zone_id = resolve_zone_id(zones, zone)
 
     guides, cleared, missing = [], [], []
     for key, arrival, exit_level in forward_chain(routes, level):
@@ -194,6 +234,8 @@ def build(level, faction, explicit_char, polestar):
         rows = []
         for qid in open_ids:
             rec = db.get(qid) or {}
+            if zone_id is not None and str(rec.get("zone_area")) != str(zone_id):
+                continue
             q_level = rec.get("level") or 0
             min_level = rec.get("min_level") or 0
             # STARTABLE only when BOTH: it can be accepted (min_level <= current)
@@ -201,8 +243,14 @@ def build(level, faction, explicit_char, polestar):
             # Keying off min_level alone is the bug that tagged a lv55 quest
             # STARTABLE at level 48.
             startable = min_level <= level and q_level <= level + 2
+            zone_record = zones.get(str(rec.get("zone_area"))) if rec.get("zone_area") is not None else None
             rows.append({"id": qid, "title": rec.get("title") or "?", "level": q_level,
-                         "startable": bool(startable)})
+                         "startable": bool(startable),
+                         "zone": (zone_record or {}).get("name")})
+        if zone_id is not None and not rows:
+            # The guide has no open work in the named zone; it is not part of
+            # this answer.
+            continue
         rows.sort(key=lambda r: (r["level"], r["id"]))
         guides.append({"guide": key, "arrival": arrival, "exit": exit_level,
                        "done": len(ids & completed), "total": len(ids), "open": rows})
@@ -337,6 +385,9 @@ def main(argv=None):
     ap.add_argument("--level", type=int, help="current character level")
     ap.add_argument("--char", help="character slug under wow-character/ "
                                    "(default: the most-progressed state folder)")
+    ap.add_argument("--zone", help="only open quests granted in this zone "
+                                   "(name or area id); a zone the build does "
+                                   "not carry is a named refusal")
     ap.add_argument("--faction", default=FACTION, choices=("Alliance", "Horde"))
     ap.add_argument("--json", action="store_true", help="machine output")
     ap.add_argument("--root", help="polestar checkout override")
@@ -349,7 +400,8 @@ def main(argv=None):
         ap.error("--level is required")
 
     try:
-        data = build(a.level, a.faction, a.char, Path(a.root) if a.root else POLESTAR)
+        data = build(a.level, a.faction, a.char, Path(a.root) if a.root else POLESTAR,
+                 a.zone)
     except Refusal as exc:
         print(json.dumps({"ok": False, "refused": exc.code, "detail": exc.detail}, indent=2))
         return 3

@@ -1321,6 +1321,73 @@
         "slots": {}
       },
       "why": "The loop is this site's own scheduler and /pulse is its record. The question names the loop, so it cannot be an entity lookup for an item, a quest or a spell."
+    },
+    {
+      "id": "turnin-by-name-unique",
+      "q": "where do i turn in mold rhymes with",
+      "group": "turnins_by_name",
+      "expect": {
+        "status": "matched",
+        "intent": "turnins_by_name",
+        "slots": {
+          "names": "mold rhymes with"
+        }
+      },
+      "why": "A title is not an id, so the line must not become one in the parser. The name slot is what the resolver takes; an ambiguous title is its own answer, listed and unpicked."
+    },
+    {
+      "id": "turnin-by-name-suffix",
+      "q": "where does mold rhymes with turn in",
+      "group": "turnins_by_name",
+      "expect": {
+        "status": "matched",
+        "intent": "turnins_by_name",
+        "slots": {
+          "names": "mold rhymes with"
+        }
+      },
+      "why": "The turn-in cue trails the title here. Anchoring only on the front would leave the words after the cue unread, so the rule must accept the cue at either end."
+    },
+    {
+      "id": "turnin-by-name-bare",
+      "q": "turn in a cousin abroad",
+      "group": "turnins_by_name",
+      "expect": {
+        "status": "matched",
+        "intent": "turnins_by_name",
+        "slots": {
+          "names": "a cousin abroad"
+        }
+      },
+      "why": "No question word and no id. The bare cue still names the capability, and the resolver, not the parser, decides that the title is ambiguous."
+    },
+    {
+      "id": "open-quests-zone-only",
+      "q": "what can i pick up in western plaguelands",
+      "group": "open_quests_zone",
+      "expect": {
+        "status": "matched",
+        "intent": "open_quests_zone",
+        "slots": {
+          "zone": "western plaguelands"
+        }
+      },
+      "why": "A zone and nothing else. The route takes the zone alone; the page refuses for the missing level and character by name rather than inventing either."
+    },
+    {
+      "id": "open-quests-zone-full",
+      "q": "what can i pick up in western plaguelands at 43 for ada-lovelace",
+      "group": "open_quests_in_zone",
+      "expect": {
+        "status": "matched",
+        "intent": "open_quests_in_zone",
+        "slots": {
+          "zone": "western plaguelands",
+          "level": 43,
+          "character": "ada-lovelace"
+        }
+      },
+      "why": "Zone plus the level and character the route also takes. All three slots are the line's own; the zone filter narrows the open list and no other zone leaks in."
     }
   ]
 }

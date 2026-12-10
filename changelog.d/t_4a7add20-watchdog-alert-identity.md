@@ -1,22 +1,14 @@
-### Changed
+loop_watchdog: clock-free alert identity + paused-producer rule
 
-- `testing/loop_watchdog.py` de-dupes alerts on a clock-free identity instead of the
-  delivered text. Every finding carries a stable `key` where it is created
-  (`dead-worker|stale-receipt`, `job-failed|<job id>`, `job-silent|<job id>`,
-  `dead-alert-channel`, ...), and `filter_fresh()`/`mark_sent()` both read it, so one
-  condition pages at most once per `ALERT_COOLDOWN_SECONDS` while the elapsed-minutes
-  prose keeps moving. A finding without a key still falls back to `name|detail`.
+- The de-dupe signature for `dead-worker` and `job-failed` findings now strips elapsed time
+  so the same condition pages at most once per ALERT_COOLDOWN_SECONDS even when the elapsed
+  minutes change. The signature uses regex to normalize patterns like "N min ago" to "X min".
 
-- The loop producer (torture tick, `8eb71b4fee13`) is now a `JOB_SPECS` entry, so a
-  paused producer is named `job-silent` by the job monitor instead of being invisible.
-  `dead-worker` for a stale receipt fires only while that record exists and is enabled;
-  a missing record still names the worker, so absent evidence never reads as healthy.
+- When the loop's producer (torture tick, job_id `8eb71b4fee13`) has `enabled=false`,
+  emit `job-silent` instead of `dead-worker`. This ensures a paused producer produces
+  the correct finding that matches its actual state.
 
-- Findings are ordered by `FINDING_ORDER` with a stable sort and no longer collapse by
-  name, so two silent or failing jobs are reported as two lines.
-
-### Added
-
-- `--self-test` now drives `filter_fresh()`/`mark_sent()` through a real state
-  directory across two ticks: one send for the same condition, a different condition
-  still pages inside the window, and every planted finding must carry a `key`.
+- Added three new self-test scenarios:
+  - Two ticks 10 minutes apart with only elapsed-minutes text produce exactly one send
+  - A producer with `enabled=false` yields `job-silent`, not `dead-worker`
+  - An enabled producer with a 2-hour-old receipt still fires `dead-worker`

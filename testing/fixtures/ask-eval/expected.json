@@ -1,10 +1,10 @@
 {
-  "source": "testing/fixtures/ask-eval/expected.json: testing/fixtures/chat-intent-corpus/cases.json (role: the hand-authored intent corpus — each case's expect plus its argued why is the derivation for that case's expected row; the corpus about/notes fields state that slot names are the routes' own and a name is not an id), wow-site/ask.py (role: the parser under test — its BY_NAME/INTENTS table, 35 names including menu and 34 non-menu, is the identity the corpus covers, audited against wow-site/CAPABILITIES.md by testing/site_gates.py ask-manifest; testing/ask_eval.py loads it by path via --module and judges BY_NAME/parse output against the corpus), testing/fixtures/ask-eval/expected.json (hand-derived by transcribing each case's id, q, expect and why from cases.json case by case and tallying the summary counts by counting cases.json's expect.status, expect.intent/candidates and known_blind fields, never dumped from testing/ask_eval.py or wow-site/ask.py output — no run of either produced any value here; independently recomputed by a separate tally of those same corpus fields: 103 cases = 88 matched + 6 ambiguous + 9 menu, covered intents are the union of matched intents and ambiguous candidates (34 names listed in summary.intents_covered), 0 known_blind. Re-derived 2026-12-09 at be57174: the four rows added since the last transcription — search-where-do-i-buy-name, search-who-sells-name, item-model-named, npc-model-look-like — were read individually and inserted at their corpus positions; the other 99 rows are unchanged, and the summary moved 99=84+6+9/32 intents to 103=88+6+9/34 intents). Oracle: oracle:hand-authored-corpus — live re-asking the site would be the same parser judging itself, so it is not a valid oracle.",
+  "source": "testing/fixtures/ask-eval/expected.json: testing/fixtures/chat-intent-corpus/cases.json (role: the hand-authored intent corpus — each case's expect plus its argued why is the derivation for that case's expected row; the corpus about/notes fields state that slot names are the routes' own and a name is not an id), wow-site/ask.py (role: the parser under test — its BY_NAME/INTENTS table, 36 names including menu and 35 non-menu, is the identity the corpus covers, audited against wow-site/CAPABILITIES.md by testing/site_gates.py ask-manifest; testing/ask_eval.py loads it by path via --module and judges BY_NAME/parse output against the corpus), testing/fixtures/ask-eval/expected.json (hand-derived by transcribing each case's id, q, expect and why from cases.json case by case and tallying the summary counts by counting cases.json's expect.status, expect.intent/candidates and known_blind fields, never dumped from testing/ask_eval.py or wow-site/ask.py output — no run of either produced any value here; independently recomputed by a separate tally of those same corpus fields: 104 cases = 89 matched + 6 ambiguous + 9 menu, covered intents are the union of matched intents and ambiguous candidates (32 names listed in summary.intents_covered), 0 known_blind). Oracle: oracle:hand-authored-corpus — live re-asking the site would be the same parser judging itself, so it is not a valid oracle.",
   "oracle": "oracle:hand-authored-corpus",
   "summary": {
-    "cases": 103,
+    "cases": 104,
     "outcomes": {
-      "matched": 88,
+      "matched": 89,
       "ambiguous": 6,
       "menu": 9
     },
@@ -22,14 +22,14 @@
       "gaps",
       "how",
       "item",
-      "item_model",
       "item_set",
       "item_tooltip",
       "leveling",
       "npc",
       "npc_map",
-      "npc_model",
       "open_quests",
+      "open_quests_in_zone",
+      "open_quests_zone",
       "profession_gold",
       "pulse",
       "quest",
@@ -43,9 +43,10 @@
       "thanks",
       "timeline",
       "turnins",
+      "turnins_by_name",
       "vendor_watch"
     ],
-    "intents_total": 34,
+    "intents_total": 35,
     "outcomes_covered": 3,
     "misses": 0
   },
@@ -85,30 +86,6 @@
         }
       },
       "why": "Abbreviations and register are the trap class; a plain lookup cue still resolves to the search capability."
-    },
-    {
-      "id": "search-where-do-i-buy-name",
-      "q": "where do i buy arcane dust",
-      "expect": {
-        "status": "matched",
-        "intent": "search",
-        "slots": {
-          "q": "arcane dust"
-        }
-      },
-      "why": "Where to buy is still a name lookup: the line carries no id, so search is the only hop that resolves it. The item page it lands on is the surface that answers — its `Sold by` section names each vendor and its zone from the server's item_sources rows, and an item with no vendor row shows the sources the build does record instead of inventing a seller."
-    },
-    {
-      "id": "search-who-sells-name",
-      "q": "who sells linen cloth",
-      "expect": {
-        "status": "matched",
-        "intent": "search",
-        "slots": {
-          "q": "linen cloth"
-        }
-      },
-      "why": "The sell-side wording of the same lookup, and it must not be read as a request for the market-wide vendor screen: a name with no id belongs to search, whose item page holds the vendor rows. Linen Cloth has no vendor row in this build, so the page states the drop and object sources it does have, which is the honest answer to the question as worded."
     },
     {
       "id": "item-pasted-id",
@@ -217,30 +194,6 @@
         }
       },
       "why": "The question a visitor asks about a creature behind a drop link resolves to the creature's own page."
-    },
-    {
-      "id": "item-model-named",
-      "q": "show the model for item 19019",
-      "expect": {
-        "status": "matched",
-        "intent": "item_model",
-        "slots": {
-          "id": 19019
-        }
-      },
-      "why": "The line names the drawing rather than the page, so it reaches the item model route; the id travels unchanged and the item page is where the figure is drawn."
-    },
-    {
-      "id": "npc-model-look-like",
-      "q": "what does creature 6 look like",
-      "expect": {
-        "status": "matched",
-        "intent": "npc_model",
-        "slots": {
-          "id": 6
-        }
-      },
-      "why": "A creature cue, an id and a question about its appearance reach the creature render, never the item page the bare number would otherwise pick."
     },
     {
       "id": "npc-map-for-id",
@@ -1205,6 +1158,68 @@
         "slots": {}
       },
       "why": "The loop is this site's own scheduler and /pulse is its record. The question names the loop, so it cannot be an entity lookup for an item, a quest or a spell."
+    },
+    {
+      "id": "turnin-by-name-unique",
+      "q": "where do i turn in mold rhymes with",
+      "expect": {
+        "status": "matched",
+        "intent": "turnins_by_name",
+        "slots": {
+          "names": "mold rhymes with"
+        }
+      },
+      "why": "A title is not an id, so the line must not become one in the parser. The name slot is what the resolver takes; an ambiguous title is its own answer, listed and unpicked."
+    },
+    {
+      "id": "turnin-by-name-suffix",
+      "q": "where does mold rhymes with turn in",
+      "expect": {
+        "status": "matched",
+        "intent": "turnins_by_name",
+        "slots": {
+          "names": "mold rhymes with"
+        }
+      },
+      "why": "The turn-in cue trails the title here. Anchoring only on the front would leave the words after the cue unread, so the rule must accept the cue at either end."
+    },
+    {
+      "id": "turnin-by-name-bare",
+      "q": "turn in a cousin abroad",
+      "expect": {
+        "status": "matched",
+        "intent": "turnins_by_name",
+        "slots": {
+          "names": "a cousin abroad"
+        }
+      },
+      "why": "No question word and no id. The bare cue still names the capability, and the resolver, not the parser, decides that the title is ambiguous."
+    },
+    {
+      "id": "open-quests-zone-only",
+      "q": "what can i pick up in western plaguelands",
+      "expect": {
+        "status": "matched",
+        "intent": "open_quests_zone",
+        "slots": {
+          "zone": "western plaguelands"
+        }
+      },
+      "why": "A zone and nothing else. The route takes the zone alone; the page refuses for the missing level and character by name rather than inventing either."
+    },
+    {
+      "id": "open-quests-zone-full",
+      "q": "what can i pick up in western plaguelands at 43 for ada-lovelace",
+      "expect": {
+        "status": "matched",
+        "intent": "open_quests_in_zone",
+        "slots": {
+          "zone": "western plaguelands",
+          "level": 43,
+          "character": "ada-lovelace"
+        }
+      },
+      "why": "Zone plus the level and character the route also takes. All three slots are the line's own; the zone filter narrows the open list and no other zone leaks in."
     }
   ]
 }

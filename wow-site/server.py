@@ -1831,7 +1831,8 @@ def leveling_plan_response(query):
                      _render("leveling-plan",
                              leveling.leveling_refusal("character_invalid",
                                                        level=level, faction=faction)))
-    document = leveling.plan(level, faction, slug)
+    zone = _one(query, "zone") or ""
+    document = leveling.plan(level, faction, slug, zone)
     return _html(HTTPStatus.OK, _render("leveling-plan", document))
 
 
@@ -1874,16 +1875,28 @@ def _http_ids(raw):
 
 
 def turnins_response(query):
-    ids, code = _http_ids(_one(query, "ids"))
-    if code is not None:
+    raw_ids = _one(query, "ids")
+    raw_names = _one(query, "names")
+    if raw_ids:
+        ids, code = _http_ids(raw_ids)
+        if code is not None:
+            return _html(HTTPStatus.BAD_REQUEST,
+                         _render("quest-endpoints", leveling.turnin_refusal(code)))
+        try:
+            document = leveling.turnins(ids=ids)
+        except leveling.Refusal as refusal:
+            document = leveling.turnin_refusal(refusal.code, refusal.detail, ids)
+    elif raw_names:
+        # A title is resolved by the same tool, and an ambiguous one lists its
+        # candidates instead of picking one. An empty id list is the answer:
+        # nothing was chosen.
+        try:
+            document = leveling.turnins(names=[raw_names])
+        except leveling.Refusal as refusal:
+            document = leveling.turnin_refusal(refusal.code, refusal.detail, [])
+    else:
         return _html(HTTPStatus.BAD_REQUEST,
-                     _render("quest-endpoints", leveling.turnin_refusal(code)))
-    try:
-        document = leveling.turnins(ids)
-    except leveling.Refusal as refusal:
-        # The request was valid; the host could not answer it. A rendered page
-        # that names the code, never a traceback.
-        document = leveling.turnin_refusal(refusal.code, refusal.detail, ids)
+                     _render("quest-endpoints", leveling.turnin_refusal("ids_required")))
     return _html(HTTPStatus.OK, _render("quest-endpoints", document))
 
 

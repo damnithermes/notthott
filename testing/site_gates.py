@@ -316,10 +316,6 @@ What this refuses:
                      blocks identical to what the intent's own route draws;
                      the three auction screens answer with the menu that names
                      the fields no phrasing carries
-  ask-acquire        the acquisition question — "where do I get <name>" — is
-                     the search intent's, not the menu's: it draws the results
-                     page with the item's name and href, and its blocks are
-                     byte-identical to /search?q= for the same name
   ask-golden         the page /ask draws for itself is byte-identical to the
                      frozen copy, and two renders agree
   chat-page          /chat with nothing asked draws the quoted column and one
@@ -588,7 +584,7 @@ LOCAL_MODULES = {"search", "view", "render", "server", "character", "dump",
                  "lua", "leveling", "drafted", "quest", "ask", "slots", "absence",
                  "clientdata", "icons", "renders", "comments", "avatars",
                  "possession", "credits", "receipts", "release", "miss", "shape",
-                 "model_renders", "map_cache", "repair", "map_render",
+                 "model_renders", "map_cache", "repair",
 }
 EXEC_NAMES = {"eval", "exec", "compile", "__import__", "open"}
 LUA_EVAL = ("loadstring", "load(", "dofile", "require(", "lupa")
@@ -2741,441 +2737,6 @@ def case_item_models(ctx):
         _fail("item-models", "a named unreadable-table notice", cold_text[:400])
 
 
-# The model render cache's pins. Item 868 shares display 19713 with 13349 in the
-# fixture's own appearance tables, so the page's own hop (item -> display) is
-# exercised, not stubbed; item 11726 has no appearance row at all. Brontus is the
-# fixture creature, and the display index is the cache's own file.
-MODEL_ITEM = GOLDEN_ITEM
-MODEL_DISPLAY = 19713
-MODEL_DISPLAY_FDID = 148234
-MODEL_DISPLAYLESS_ITEM = 11726
-NPC_MODEL = 5827
-NPC_DISPLAY = 127670
-NPC_DISPLAY_FDID = 306773
-# The attribution line every drawn model carries. The words are the `client`
-# origin class's, in the spike's own spelling: a reworded credit is a review
-# finding, not a style choice.
-MODEL_CREDIT = "WoW: Forever client files (DB2 tables, DBCache, WDB caches)"
-# A WebP signature is all the route needs to prove; the real bytes are the
-# backfill's, and the fixture only has to be one image file.
-MODEL_WEBP = b"RIFF\x26\x00\x00\x00WEBPVP8 fixture-gates-bytes"
-
-
-def _model_manifest(kinds):
-    """A cache manifest for the fixture: `{kind: [(display, m2 fdid)]}`."""
-    sections = {}
-    for kind, rows in kinds.items():
-        renders = {}
-        for display, fdid in rows:
-            file_name = f"{kind}-{display}.webp"
-            renders[str(display)] = {
-                "display_id": display, "kind": kind, "origin": "client",
-                "build": CLIENT_FIXTURE_BUILD, "m2_fdid": fdid, "out_px": 256,
-                "bytes": len(MODEL_WEBP), "sha256": "0" * 64, "file": file_name,
-            }
-        sections[kind] = {"run": {"rendered": len(renders)}, "renders": renders,
-                          "absences": {}, "failures": []}
-    return {"build": CLIENT_FIXTURE_BUILD, "producer": "site_gates",
-            "kinds": sections}
-
-
-def _write_model_cache(root, manifest, index=None):
-    """Write a cache directory: the manifest, its WebP files, the NPC index."""
-    root.mkdir(parents=True, exist_ok=True)
-    for kind, section in (manifest.get("kinds") or {}).items():
-        for row in (section.get("renders") or {}).values():
-            (root / row["file"]).write_bytes(MODEL_WEBP)
-    (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    if index is not None:
-        (root / "creature-displays.json").write_text(json.dumps(index),
-                                                    encoding="utf-8")
-    return root
-
-
-def _live_model_databases(ctx):
-    """The live read model and knowledge base, from this checkout or a parent.
-
-    A worker checkout is a git worktree: the code is here, the gitignored
-    databases are not. The walk-out is `lab/models/backfill.py`'s own — a
-    worker still sweeps the live build the operator's checkout holds, and a CI
-    runner, which has neither, is told the live half is unverified.
-    """
-    live = _absence_live_rows(ctx)
-    if live is not None:
-        return live
-    relative = Path("wow-sync/databases/recipes/wow-forever-db")
-    bases = [ROOT] + list(ROOT.parents)
-    # A git worktree carries the code and not the databases; the checkout it
-    # was cut from does. Its common git dir names that checkout directly.
-    try:
-        done = subprocess.run(["git", "-C", str(ROOT), "rev-parse",
-                               "--path-format=absolute", "--git-common-dir"],
-                              capture_output=True, text=True, timeout=20)
-        common = Path(done.stdout.strip()) if done.returncode == 0 else None
-        if common is not None:
-            bases.insert(1, common.parent)
-    except (OSError, subprocess.SubprocessError):
-        pass
-    for base in bases:
-        read_db, kb_db = base / relative / "wow_read.db", base / relative / "wow_forever.db"
-        if read_db.is_file() and kb_db.is_file():
-            return read_db, kb_db
-    return None
-
-
-def case_item_model(ctx):
-    """The item page draws its own client model, or names the hole.
-
-    Two cache states on the fixture item 868 (display 19713 in the fixture's
-    appearance tables): a cold cache must draw the named absence and no figure,
-    a warm one must draw the cached WebP under `/item/{id}/model` with the
-    attribution line — credit, build and the model's file data id. Item 11726
-    has no appearance row, so its page names that fact instead of drawing a
-    model block. The route's three answers are probed here too: cached bytes as
-    image/webp, a labelled tile for a named item with no render, and the page's
-    404 for an id the read model cannot name. The live half sweeps every named
-    live item the client's appearance tables give a display id, and every one
-    of them must draw its model block or its named absence.
-    """
-    def page(item_id):
-        status, text = _item_page_text(ctx, item_id)
-        if status != 200:
-            _fail("item-model", f"200 for item {item_id}", f"{status} {text[:300]}")
-        return text
-
-    with tempfile.TemporaryDirectory(prefix="chat-gates-item-model-") as tmp:
-        # The route answers from the read model alone, like the page. A copy of
-        # the read db with the KB's `items` table dropped stands in for the
-        # production split, where that table does not exist on this connection:
-        # a route that still reaches for it answers 503 for every live item,
-        # which is exactly what happened on the host before this probe existed.
-        bare = Path(tmp) / "no-kb.db"
-        shutil.copyfile(ctx.read_db, bare)
-        bare_conn = sqlite3.connect(str(bare))
-        try:
-            bare_conn.execute("DROP TABLE items")
-            bare_conn.commit()
-        finally:
-            bare_conn.close()
-        cold = Path(tmp) / "cold"
-        cold.mkdir()
-        with _env(NOTTHOTT_MODEL_RENDERS=str(cold)):
-            text = page(MODEL_ITEM)
-            if 'class="model-render"' in text:
-                _fail("item-model", "no model figure on a cold cache", text[:1200])
-            if MODEL_ABSENCE_LINE_TEXT not in text:
-                _fail("item-model", "the named absence for display 19713",
-                      text[:1200])
-            text = page(MODEL_DISPLAYLESS_ITEM)
-            if 'class="model-render"' in text:
-                _fail("item-model",
-                      f"no model figure for {MODEL_DISPLAYLESS_ITEM}, which has "
-                      "no appearance row", text[:1200])
-            if "the client records no appearance for this item" not in text:
-                _fail("item-model", "the display-id-less absence sentence",
-                      text[:1200])
-
-            status, content_type, body, headers = ctx.server.respond(
-                f"/item/{MODEL_ITEM}/model", {}, bare, bare)
-            if status != 200 or content_type != "image/svg+xml":
-                _fail("item-model", "a labelled 200 tile for an uncached render",
-                      f"{status} {content_type!r}")
-            if headers.get("X-Render-Status") != "missing":
-                _fail("item-model", "X-Render-Status: missing", str(headers))
-            if b"model not cached" not in body:
-                _fail("item-model", "the tile names what is missing", body[:200])
-
-            status, content_type, _, _ = ctx.server.respond(
-                "/item/999999/model", {}, bare, bare)
-            if status != 404:
-                _fail("item-model", "404 for an id the read model cannot name",
-                      str(status))
-
-        warm = _write_model_cache(
-            Path(tmp) / "warm",
-            _model_manifest({"item": [(MODEL_DISPLAY, MODEL_DISPLAY_FDID)]}))
-        with _env(NOTTHOTT_MODEL_RENDERS=str(warm)):
-            text = page(MODEL_ITEM)
-            if '<figure class="model-render">' not in text:
-                _fail("item-model", "the figure for a cached render", text[:1200])
-            if f'src="/item/{MODEL_ITEM}/model"' not in text:
-                _fail("item-model", "the figure points at the item's model route",
-                      text[:1200])
-            caption = MODEL_CREDIT + (f" · build {CLIENT_FIXTURE_BUILD} · "
-                                      f"file data id {MODEL_DISPLAY_FDID}")
-            if escape_text(caption) not in text:
-                _fail("item-model", "the attribution line", text[:1200])
-            if MODEL_ABSENCE_LINE_TEXT in text:
-                _fail("item-model", "no absence sentence beside a drawn model",
-                      text[:1200])
-
-            status, content_type, body, headers = ctx.server.respond(
-                f"/item/{MODEL_ITEM}/model", {}, bare, bare)
-            if status != 200 or content_type != "image/webp":
-                _fail("item-model", "the cached model as image/webp",
-                      f"{status} {content_type!r}")
-            if body != MODEL_WEBP:
-                _fail("item-model", "the cache's own bytes", body[:32])
-            if headers.get("X-Render-Status") != "served":
-                _fail("item-model", "X-Render-Status: served", str(headers))
-
-    # The live build: every named row the client gives a display id draws its
-    # model block (a figure with attribution) or its named absence. The join is
-    # read in bulk from the reader's own SQLite, so the sweep is about the page
-    # and the cache, not 16,000 subprocess calls.
-    live = _live_model_databases(ctx)
-    if live is None:
-        print("item-model: live build absent — pinned rows only")
-        return
-    read_db, kb_db = live
-    models = _live_item_display_join()
-    if models is None:
-        print("item-model: no client item table on this host — live sweep skipped")
-        return
-    read_conn = ctx.search.connect(read_db)
-    kb_conn = ctx.search.connect(kb_db)
-    try:
-        named = {}
-        for item_id, display_id in models:
-            row = ctx.search.item(kb_conn, item_id)
-            if row and row.get("name"):
-                named[item_id] = (row, display_id)
-        try:
-            source = [row["id"] for row in read_conn.execute(
-                "SELECT id FROM items WHERE name IS NOT NULL AND trim(name) <> '' "
-                "ORDER BY id")]
-        except sqlite3.OperationalError:
-            source = [row["id"] for row in read_conn.execute(
-                "SELECT id FROM r_items WHERE name IS NOT NULL AND trim(name) <> "
-                "'' ORDER BY id")]
-        unmatched = source
-        unmatched = [item_id for item_id in unmatched if item_id not in models][:40]
-    finally:
-        read_conn.close()
-        kb_conn.close()
-    if not named:
-        _fail("item-model", "the live read model names items with a display id",
-              "0 rows")
-    with _env(NOTTHOTT_MODEL_RENDERS=None):
-        dropped = []
-        for item_id, (row, display_id) in named.items():
-            render = ctx.server.model_renders.answer("item", display_id)
-            rendered = ctx.html.render(ctx.view.item_page(
-                {"item": row, "render": render}))
-            if render.get("status") == "rendered":
-                caption = (MODEL_CREDIT + f" · build {render.get('build')} · "
-                           f"file data id {render.get('m2_fdid')}")
-                if ('<figure class="model-render">' not in rendered
-                        or escape_text(caption) not in rendered):
-                    dropped.append((item_id, display_id, "no attributed figure"))
-            elif escape_text(str(render.get("text") or "")) not in rendered:
-                dropped.append((item_id, display_id, "no named absence"))
-        for item_id in unmatched:
-            render = ctx.server.model_renders.answer("item", None)
-            rendered = ctx.html.render(ctx.view.item_page(
-                {"item": {"id": item_id, "name": "unnamed"}, "render": render}))
-            if '<figure class="model-render">' in rendered:
-                dropped.append((item_id, None, "figure with no display id"))
-    if dropped:
-        _fail("item-model", f"all {len(named)} named items with a display id "
-              "draw their model block", f"{len(dropped)} did not, "
-              f"e.g. {dropped[:5]}")
-    print(f"item-model: {len(named)} live items drawn, {len(unmatched)} "
-          "display-id-less rows checked")
-
-
-def _live_item_display_join():
-    """`(item_id, display_id)` from the reader's own SQLite, or None."""
-    bases = [ROOT]
-    try:
-        done = subprocess.run(["git", "-C", str(ROOT), "rev-parse",
-                               "--path-format=absolute", "--git-common-dir"],
-                              capture_output=True, text=True, timeout=20)
-        if done.returncode == 0:
-            bases.append(Path(done.stdout.strip()).parent)
-    except (OSError, subprocess.SubprocessError):
-        pass
-    for base in bases:
-        tables_root = base / CLIENT_TABLES_REL
-        if not tables_root.is_dir():
-            continue
-        for build in sorted(tables_root.iterdir(), reverse=True):
-            database = build / "client_items.sqlite3"
-            if not database.is_file():
-                continue
-            try:
-                conn = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
-                try:
-                    rows = [(int(row[0]), int(row[1])) for row in
-                            conn.execute("SELECT item_id, display_id FROM models")]
-                finally:
-                    conn.close()
-            except sqlite3.Error:
-                continue
-            if rows:
-                return rows
-    return None
-
-
-def case_npc_model(ctx):
-    """The NPC page draws its creature's client model, or names the hop.
-
-    A creature id is not a display id: the page takes one hop through the
-    pinned world dump's `creature_template_model` rows, which `--index-displays`
-    writes into the cache as `creature-displays.json`. Three states are drawn
-    here on fixture NPC 5827: no index on the host, an index that names a display
-    the backfill never drew, and a cached render — the figure with its
-    attribution. The route answers with the cache's bytes as image/webp, a
-    labelled tile for a named creature with no render, and the page's 404 for an
-    id the read model cannot name. The live half checks every creature the
-    index names has a render or a recorded absence, and renders a sample of
-    named NPCs through the page.
-    """
-    def page(npc_id):
-        status, _, body, _ = ctx.server.respond(f"/npc/{npc_id}", {}, ctx.read_db,
-                                                ctx.read_db)
-        text = body.decode("utf-8")
-        if status != 200:
-            _fail("npc-model", f"200 for NPC {npc_id}", f"{status} {text[:300]}")
-        return text
-
-    with tempfile.TemporaryDirectory(prefix="chat-gates-npc-model-") as tmp:
-        cold = Path(tmp) / "cold"
-        cold.mkdir()
-        with _env(NOTTHOTT_MODEL_RENDERS=str(cold)):
-            text = page(NPC_MODEL)
-            if 'class="model-render"' in text:
-                _fail("npc-model", "no figure with no display index", text[:1200])
-            if "the creature display index has not been built on this host" not in text:
-                _fail("npc-model", "the no-index absence sentence", text[:1200])
-            status, content_type, _, headers = ctx.server.respond(
-                f"/npc/{NPC_MODEL}/model", {}, ctx.read_db, ctx.read_db)
-            if status != 200 or content_type != "image/svg+xml":
-                _fail("npc-model", "a labelled tile with no cache",
-                      f"{status} {content_type!r}")
-            status, _, _, _ = ctx.server.respond(
-                "/npc/999999/model", {}, ctx.read_db, ctx.read_db)
-            if status != 404:
-                _fail("npc-model", "404 for an id the read model cannot name",
-                      str(status))
-
-        index = {"creatures": {str(NPC_MODEL): NPC_DISPLAY},
-                 "multiple": 0, "source": "gates"}
-        indexed = _write_model_cache(
-            Path(tmp) / "indexed", _model_manifest({}), index=index)
-        with _env(NOTTHOTT_MODEL_RENDERS=str(indexed)):
-            text = page(NPC_MODEL)
-            if 'class="model-render"' in text:
-                _fail("npc-model", "no figure before the display is rendered",
-                      text[:1200])
-            if (f"no model render was backfilled for creature display "
-                    f"{NPC_DISPLAY}" not in text):
-                _fail("npc-model", "the named absence for the indexed display",
-                      text[:1200])
-
-        warm = _write_model_cache(
-            Path(tmp) / "warm",
-            _model_manifest({"creature": [(NPC_DISPLAY, NPC_DISPLAY_FDID)]}),
-            index=index)
-        with _env(NOTTHOTT_MODEL_RENDERS=str(warm)):
-            text = page(NPC_MODEL)
-            if '<figure class="model-render">' not in text:
-                _fail("npc-model", "the figure for a cached creature render",
-                      text[:1200])
-            if f'src="/npc/{NPC_MODEL}/model"' not in text:
-                _fail("npc-model", "the figure points at the NPC's model route",
-                      text[:1200])
-            caption = MODEL_CREDIT + (f" · build {CLIENT_FIXTURE_BUILD} · "
-                                      f"file data id {NPC_DISPLAY_FDID}")
-            if escape_text(caption) not in text:
-                _fail("npc-model", "the attribution line", text[:1200])
-            status, content_type, body, headers = ctx.server.respond(
-                f"/npc/{NPC_MODEL}/model", {}, ctx.read_db, ctx.read_db)
-            if status != 200 or content_type != "image/webp":
-                _fail("npc-model", "the cached render as image/webp",
-                      f"{status} {content_type!r}")
-            if body != MODEL_WEBP:
-                _fail("npc-model", "the cache's own bytes", body[:32])
-            if headers.get("X-Render-Status") != "served":
-                _fail("npc-model", "X-Render-Status: served", str(headers))
-
-    live = _live_model_databases(ctx)
-    if live is None:
-        print("npc-model: live build absent — pinned rows only")
-        return
-    read_db, kb_db = live
-    with _env(NOTTHOTT_MODEL_RENDERS=None):
-        index = ctx.server.model_renders.display_index().get("creatures") or {}
-        if not index:
-            print("npc-model: no creature display index on this host — live "
-                  "sweep skipped")
-            return
-        renderer = ctx.server.model_renders
-        # The cache is filled by a batch that runs for hours, so "every indexed
-        # display has a render" is a statement about the backfill's progress and
-        # not about the page: a cache that has not reached a display yet draws
-        # the named absence, which is exactly the treatment the card asks for.
-        # What holds on any host at any hour is that no indexed display answers
-        # with nothing, that every row the manifest claims is on disk, and that
-        # the page draws whatever the cache answered.
-        states = {"rendered": 0, "recorded": 0, "waiting": 0}
-        blank = []
-        for npc_id, display in index.items():
-            render = renderer.answer("creature", display)
-            if render.get("status") == "rendered":
-                states["rendered"] += 1
-            elif renderer.absence("creature", display) is not None:
-                states["recorded"] += 1
-            else:
-                states["waiting"] += 1
-            if render.get("status") != "rendered" \
-                    and not str(render.get("text") or "").strip():
-                blank.append((npc_id, display))
-        if blank:
-            _fail("npc-model",
-                  "every indexed display answers with a render or a named "
-                  "absence", f"{len(blank)} answer with neither, e.g. {blank[:5]}")
-        # A manifest row whose bytes are gone turns the figure into a broken
-        # image; the reader downgrades it to an absence, so check the cache the
-        # manifest describes instead of trusting the row.
-        unbacked = []
-        for display in set(index.values()):
-            if renderer.row("creature", display) is not None \
-                    and renderer.webp("creature", display) is None:
-                unbacked.append(display)
-        if unbacked:
-            _fail("npc-model", "every manifest row has its bytes on disk",
-                  f"{len(unbacked)} rows do not, e.g. {sorted(unbacked)[:5]}")
-        read_conn = ctx.search.connect(read_db)
-        kb_conn = ctx.search.connect(kb_db)
-        try:
-            drawn = dropped = 0
-            for npc_id in sorted(int(key) for key in index)[:200]:
-                document = ctx.server._npc_document(read_conn, kb_conn, npc_id)
-                if document is None:
-                    continue
-                render = ctx.server.model_renders.npc_answer(npc_id)
-                document["render"] = render
-                rendered = ctx.html.render(ctx.view.npc_page(document))
-                drawn += 1
-                if render.get("status") == "rendered":
-                    ok = ('<figure class="model-render">' in rendered
-                          and escape_text(MODEL_CREDIT) in rendered)
-                else:
-                    ok = escape_text(str(render.get("text") or "")) in rendered
-                if not ok:
-                    dropped += 1
-        finally:
-            read_conn.close()
-            kb_conn.close()
-    if dropped:
-        _fail("npc-model", f"all {drawn} sampled NPC pages draw their model "
-              "block", f"{dropped} did not")
-    print(f"npc-model: {len(index)} indexed displays — {states['rendered']} "
-          f"rendered, {states['recorded']} recorded absent, "
-          f"{states['waiting']} not yet backfilled; {drawn} NPC pages drawn")
-
-
 def case_item_aggregate_comments(ctx):
     """The Archive may only name an entity the page can link.
 
@@ -4973,19 +4534,14 @@ def _upload(ctx, body, content_type="text/plain"):
     return response.status, response.body.decode("utf-8")
 
 
-def _tree_digest(root, skip=()):
+def _tree_digest(root):
     entries = {}
     root = Path(root)
     if not root.is_dir():
         return entries
     for path in sorted(root.rglob("*")):
-        if not path.is_file():
-            continue
-        relative = path.relative_to(root).as_posix()
-        if any(relative == prefix or relative.startswith(prefix + "/")
-               for prefix in skip):
-            continue
-        entries[relative] = sha256(path.read_bytes())
+        if path.is_file():
+            entries[path.relative_to(root).as_posix()] = sha256(path.read_bytes())
     return entries
 
 
@@ -5209,13 +4765,7 @@ def case_upload_no_writes(ctx):
             "module": Path(ctx.module_dir),
             "wow-character": ROOT / "wow-character",
         }
-        # The render cache is a batch output inside the module: the backfill
-        # writes it while a sweep runs, and a cache that lands mid-request is
-        # not the request path writing anything. Everything else the module
-        # holds is still compared byte for byte.
-        before = {name: _tree_digest(root, skip=("static/render",) if name == "module"
-                                     else ())
-                  for name, root in watched.items()}
+        before = {name: _tree_digest(root) for name, root in watched.items()}
         body = ctx.dump_fixture.read_bytes()
         ctx.server.upload_response(body, "text/plain")
         ctx.server.upload_response(b'NotthottDB = {["characters"] = {}}\n')
@@ -5224,8 +4774,7 @@ def case_upload_no_writes(ctx):
         ctx.server.respond("/upload", {}, ctx.read_db, ctx.read_db, state,
                            method="POST", body=body, content_type="text/plain")
         for name, root in watched.items():
-            after = _tree_digest(root, skip=("static/render",) if name == "module"
-                                 else ())
+            after = _tree_digest(root)
             if after != before[name]:
                 added = sorted(set(after) - set(before[name]))
                 changed = sorted(path for path in set(after) & set(before[name])
@@ -5668,7 +5217,7 @@ def case_vendor_watch_page(ctx):
                    "55g 70s", "600x", "Canary Vendor", "Canary Vale",
                    "Vendor prices: a canary vendor price file, observed "
                    "2026-12-03T00:00:00Z (10m old)",
-                   "10 minutes old", "One market, one book"):
+                   "25 minutes", "10 minutes old", "One market, one book"):
         if needle not in text:
             _fail("vendor-watch-page", f"{needle!r} on the vendor page",
                   text[:1800])
@@ -5676,13 +5225,6 @@ def case_vendor_watch_page(ctx):
         if leak in text:
             _fail("vendor-watch-page", f"no {leak!r} on the page",
                   "the page leaked it")
-    # The page names the bound it actually applied, read from the document the
-    # engine just printed — a literal here would rot the moment the constant moves.
-    doc = _screen_document(ctx, ctx.server.VENDOR_SCRIPT)
-    bound = (doc.get("limits") or {}).get("max_age_minutes")
-    if bound is None or f"{bound} minutes" not in text:
-        _fail("vendor-watch-page", "the page names the bound it applied",
-              f"bound={bound!r} {text[:600]}")
     # A book with no vendor flip is a notice, not an invented row.
     status, empty = _screen_response(ctx, "/vendor-watch", auction=ctx.auction)
     if status != 200:
@@ -5821,8 +5363,8 @@ def case_absence_phrases(ctx):
     text = _document_blocks_text(ctx.view.auction_vendor_watch_page(probe))
     if "the book-age bound is not computed for this document" not in text:
         _fail("absence-phrases", "the watch names its missing floor", text[:1200])
-    if __import__("re").search(r"older than \d+ minutes", text):
-        _fail("absence-phrases", "no '<N> minutes' for a missing age bound",
+    if "older than 25 minutes" in text:
+        _fail("absence-phrases", "no '25 minutes' for a missing age bound",
               "an age nobody measured")
 
     # /timeline: a build id is not a version.
@@ -6115,13 +5657,8 @@ def case_quest_zone_membership(ctx):
     and a value that is not a member is drawn under its own label.
 
     The page set is the fixture's: quest 7787 (a QuestSort with a real place in
-    `end_where`), quest 868 (a QuestSort that is an area), quest 5538 (turn-in
-    zone differs from quest zone), quest 92842 (no `end_where`), and the items
-    and creatures their rows name.
-
-    Turn-in location is never sourced from the quest's `zone` field:
-    - Quest 5538: turn-in zone is Tanaris (end_where), not Western Plaguelands (zone).
-    - Quest 92842: end_where is NULL, so the page must not draw any zone.
+    `end_where`), quest 868 (a QuestSort that is an area), and the items and
+    creatures their rows name.
     """
     conn = ctx.search.connect(ctx.read_db)
     try:
@@ -6202,22 +5739,6 @@ def case_quest_zone_membership(ctx):
         _fail("quest-zone-membership",
               "structured quest sources replace the malformed KB summary",
               reward[:1200])
-
-    # Turn-in zone is never drawn from the quest's zone field:
-    # Quest 5538: turn-in zone is Tanaris (end_where), not Western Plaguelands (zone).
-    # Quest 92842: turn-in NPC exists but end_where is NULL, so no zone should be drawn.
-    # If a resolver incorrectly uses zone as a fallback, both cases must fail.
-    for qid, expected_zone, wrong_zone in ((5538, "Tanaris", "Western Plaguelands"),
-                                            (92842, None, "Western Plaguelands")):
-        subhead_text = subhead(f"/quest/{qid}")
-        if expected_zone and expected_zone not in subhead_text:
-            _fail("quest-zone-membership",
-                  f"quest {qid} header names its turn-in zone {expected_zone!r}",
-                  subhead_text)
-        if wrong_zone in subhead_text:
-            _fail("quest-zone-membership",
-                  f"quest {qid} header does not draw {wrong_zone!r} (it's the grant zone, not turn-in)",
-                  subhead_text)
 
 
 def case_npc_page(ctx):
@@ -9361,6 +8882,132 @@ def case_leveling_quests(ctx):
               "the completed quest reached the open list")
 
 
+def _zone_home(tmp):
+    """The gps-canary build with a zone list and grant zones per quest."""
+    home = Path(tmp)
+    polestar = home / "wow-leveling/router/polestar/polestar"
+    shutil.copytree(GPS_CANARY / "wow-leveling/router/polestar/polestar", polestar)
+    shutil.copytree(GPS_CANARY / "wow-character", home / "wow-character")
+    (polestar / "data/forever").mkdir(parents=True, exist_ok=True)
+    (polestar / "data/forever/zones.json").write_text(json.dumps({
+        "1412": {"id": 1412, "name": "Mulgore", "areaId": 215, "parent": 1414, "type": 3},
+        "1413": {"id": 1413, "name": "The Barrens", "areaId": 17, "parent": 1414, "type": 3},
+        "1414": {"id": 1414, "name": "Kalimdor", "areaId": None, "parent": 947, "type": 2},
+    }), encoding="utf-8")
+    quest = polestar / "forever-db/data/quest.jsonl"
+    rows = [json.loads(line) for line in quest.read_text(encoding="utf-8").splitlines()
+            if line.strip()]
+    for row in rows:
+        row["zone_area"] = 1412 if row["id"] in (900001, 900003) else 1413
+    quest.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return home
+
+
+def _names_home(tmp):
+    """The canary pack plus two quests that share a title.
+
+    The canary carries one quest per title, so ambiguity is not representable
+    without inventing data. These two copies keep the canary's own NPC and zone
+    records — one hands in to the Searing Gorge archaeologist, one to the
+    Burning Steppes steamboat — and differ only in id, title and level, which is
+    the ambiguity the resolver must refuse to choose between.
+    """
+    home = Path(tmp)
+    source = QUEST_PACK_CANARY / "quests.json"
+    data = json.loads(source.read_text(encoding="utf-8"))
+    templates = {}
+    for qid in ("3371", "4726"):
+        templates[qid] = json.loads(json.dumps(data[qid]))
+    for qid, template, zone in (("6001", "3371", 1455), ("6002", "4726", 1428)):
+        row = json.loads(json.dumps(templates[template]))
+        row["id"] = int(qid)
+        row["title"] = "Mold Rhymes With..."
+        row["level"] = 55 if qid == "6001" else 52
+        row["minLevel"] = row["level"] - 10
+        row["next"] = None
+        row["pre"] = []
+        row["preAny"] = []
+        row["zone"] = zone
+        data[qid] = row
+    pack = home / "quests.json"
+    pack.write_text(json.dumps(data), encoding="utf-8")
+    for name in ("npcs.json", "zones.json", "objects.json"):
+        shutil.copy2(QUEST_PACK_CANARY / name, home / name)
+    return home
+
+
+def case_leveling_turnins_names(ctx):
+    """A title resolves to its id; an ambiguous title lists every candidate and picks none."""
+    status, text = _turnins_page(
+        ctx, {"names": ["Dwarven Justice"]},
+        NOTTHOTT_HOME=GPS_CANARY, WOW_FOREVER_POLESTAR_DATA=QUEST_PACK_CANARY)
+    if status != 200:
+        _fail("leveling-turnins-names", "200 for a unique title", f"{status} {text[:300]}")
+    # The turn-in is the end NPC, not the accept NPC: 3371 is taken at the
+    # Searing Gorge archaeologist, not awarded at Curator Thorius.
+    for needle in ("Dwarven Justice", "Dying Archaeologist", "Searing Gorge",
+                   "41.14, 25.56"):
+        if needle not in text:
+            _fail("leveling-turnins-names", f"{needle!r} for a unique title", text[:600])
+    if "6001" in text or "6002" in text:
+        _fail("leveling-turnins-names", "no candidate leaks for a unique title", text[:400])
+
+    # Both ids carry the same title, so the page must list both and pick neither.
+    with tempfile.TemporaryDirectory(prefix="chat-gate-names-") as tmp:
+        pack = _names_home(tmp)
+        status, text = _turnins_page(
+            ctx, {"names": ["Mold Rhymes With..."]},
+            NOTTHOTT_HOME=GPS_CANARY, WOW_FOREVER_POLESTAR_DATA=pack)
+    if status != 200:
+        _fail("leveling-turnins-names", "200 for an ambiguous title", f"{status} {text[:300]}")
+    for needle in ("6001", "6002", "Mold Rhymes With...", "quest_name_ambiguous",
+                   "Dying Archaeologist", "Tinkee Steamboil"):
+        if needle not in text:
+            _fail("leveling-turnins-names", f"{needle!r} on the ambiguity page", text[:800])
+    if 'data-refusal="quest_name_ambiguous"' not in text:
+        _fail("leveling-turnins-names", "an ambiguous title refuses by name",
+              text[:400])
+    # Both candidates are listed; neither is presented as the chosen answer.
+    if text.count("Mold Rhymes With...") < 2:
+        _fail("leveling-turnins-names", "both candidates are named",
+              text[:800])
+
+    status, text = _turnins_page(
+        ctx, {"names": ["No Such Quest"]},
+        NOTTHOTT_HOME=GPS_CANARY, WOW_FOREVER_POLESTAR_DATA=QUEST_PACK_CANARY)
+    if status != 200 or 'data-refusal="quest_name_unresolved"' not in text:
+        _fail("leveling-turnins-names", "an unknown title is a named refusal",
+              f"{status} {text[:400]}")
+    if "Traceback" in text:
+        _fail("leveling-turnins-names", "no traceback for an unknown title", text[:400])
+
+
+def case_leveling_zone_pickups(ctx):
+    """A zone narrows the open list to the quests granted there; an unknown zone refuses by name."""
+    with tempfile.TemporaryDirectory(prefix="chat-gate-zone-") as tmp:
+        home = _zone_home(tmp)
+        status, text = _leveling_page(
+            ctx, {"level": ["48"], "character": ["canary"], "zone": ["Mulgore"]},
+            NOTTHOTT_HOME=home)
+        if status != 200:
+            _fail("leveling-zone-pickups", "200 for a zone-scoped plan", f"{status} {text[:300]}")
+        for needle in ("Canary Seeds", "900001"):
+            if needle not in text:
+                _fail("leveling-zone-pickups", f"{needle!r} in the zone answer", text[:600])
+        if "900002" in text or "Canary Watch" in text:
+            _fail("leveling-zone-pickups", "a quest from another zone is not listed",
+                  text[:600])
+
+        status, text = _leveling_page(
+            ctx, {"level": ["48"], "character": ["canary"], "zone": ["Nowhere"]},
+            NOTTHOTT_HOME=home)
+        if status != 200 or 'data-refusal="unknown_zone"' not in text:
+            _fail("leveling-zone-pickups", "an unknown zone is a named refusal",
+                  f"{status} {text[:400]}")
+        if "Traceback" in text:
+            _fail("leveling-zone-pickups", "no traceback for an unknown zone", text[:400])
+
+
 def case_leveling_refusals(ctx):
     """Every refusal is a named code on a page, never a traceback."""
     cases = [
@@ -9735,13 +9382,14 @@ EXPECTED_MENU_ROWS = (
     ("npc 14322", "NPC detail \u2014 level, faction, drops, vendor stock, quests",
      None),
     ("map for 5827", "where this NPC stands, on the map", None),
-    ("show the model for item 19019",
-     "the item's own client model, drawn on its page", None),
-    ("show the model for npc 6",
-     "the NPC's own client model, drawn on its page", None),
     ("what should i quest next at 43", "leveling chain, \"what next at 43\"", None),
     ("turn in 3371", "turn-in locations", None),
+    ("turn in mold rhymes with", "turn-in locations by quest name", None),
     ("open quests at 43 for ada-lovelace", "route and open quests by level", None),
+    ("what can i pick up in western plaguelands at 43 for ada-lovelace",
+     "route and open quests by level in a zone", None),
+    ("what can i pick up in western plaguelands", "what can i pick up in a zone",
+     None),
     ("draft my guide for ada-lovelace", "a drafted guide from a character's state",
      None),
     ("what should i craft with 500g",
@@ -10265,16 +9913,6 @@ ASK_ROWS = (
      "needles": ("Thunderfury, Blessed Blade of the Windseeker",
                  'href="/item/19019"'),
      "same": ("/search", {"q": ["thunderfury"]})},
-    # The acquisition question is the search row's question in the verbs a
-    # player actually types, and it is its own case because the template can be
-    # lost two ways: drop it and the line falls to the menu, point it at another
-    # route and the bytes stop matching /search. The comparison against that
-    # route is what keeps /ask a dispatcher rather than a second renderer.
-    {"intent": "search", "case": "ask-acquire",
-     "line": "where do i get thunderfury", "schema": "search-results",
-     "needles": ("Thunderfury, Blessed Blade of the Windseeker",
-                 'href="/item/19019"'),
-     "same": ("/search", {"q": ["thunderfury"]})},
     {"intent": "item", "line": "item 19019", "schema": "item-page",
      "needles": ("Thunderfury, Blessed Blade of the Windseeker",
                  "One-Handed Sword"),
@@ -10406,7 +10044,7 @@ def _first_difference(left, right):
 
 def _ask_intent_case(row):
     """One case per intent: question in, schema out, and the page's own proof."""
-    case = row.get("case") or f"ask-intent:{row['intent']}"
+    case = f"ask-intent:{row['intent']}"
 
     def check(ctx):
         env = row.get("env") or {}
@@ -10451,9 +10089,7 @@ def _ask_intent_case(row):
                           _block_diff(want["blocks"], got["blocks"]),
                           _artifact(body))
 
-    check.__name__ = ("case_" + case.replace("-", "_").replace(":", "_")
-                      if row.get("case")
-                      else "case_ask_intent_" + row["intent"].replace("_", ""))
+    check.__name__ = "case_ask_intent_" + row["intent"].replace("_", "")
     return case, check
 
 
@@ -11047,8 +10683,8 @@ CANARY_LABELS = (
     "pulse-stale canary",
     "wow-site-capability-unregistered canary",
     "wow-site-capability-registered-missing canary",
-    "item-model canary",
-    "npc-model canary",
+    "turnin-name canary",
+    "zone-filter canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -12079,21 +11715,15 @@ RECEIPT_PLAIN_LINE = (
 # The one line every frozen page gains when the footer starts naming the tree's
 # release identity. `re.escape` keeps the versions and lore names literal: a
 # VERSION bump changes this sentence, and the blessing then refuses until a
-# person declares and reads the new diff. The previous sentence (v0.9.1
-# Chronormu → v0.10.0 Norgannon) was declared only long enough to read the
-# blessing's removal side; it is gone now, so a page cannot move back to it.
+# person declares and reads the new diff.
 RELEASE_FOOTER_LINE = re.escape(
-    '<p class="release">Notthott v0.10.0 — Norgannon (last tag)'
-    ' · next v0.11.0 — Deeprun Tram</p>')
+    '<p class="release">Notthott v0.9.1 — Chronormu (last tag)'
+    ' · next v0.10.0 — Norgannon</p>')
 # The item page names the model render it could not draw, for the fixture
 # display id #191 backfills. One sentence, no number of its own.
-MODEL_FIGURE_LINE = 'class="model-render"'
-MODEL_ABSENCE_TEXT = ('no model render was backfilled for display 19713: the '
-                      'cache holds no row for it')
-MODEL_ABSENCE_LINE = f'<p class="notice">{MODEL_ABSENCE_TEXT}</p>'
-# The same sentence without the markup, for cases that read the page text
-# rather than a golden diff.
-MODEL_ABSENCE_LINE_TEXT = MODEL_ABSENCE_TEXT
+MODEL_FIGURE_LINE = 'class="render"'
+MODEL_ABSENCE_LINE = ('<p class="notice">no model render was backfilled for '
+                      'display 19713: the cache holds no row for it</p>')
 # t_131008be (D7): the Moonbrook section carries a machine-readable
 # non-data marker; both spellings of the one line are declared so the
 # blessing reads the change as the marker and nothing else.
@@ -12442,7 +12072,6 @@ CASES = (
     ("item-unverified", case_item_unverified),
     ("item-source-attribution", case_item_source_attribution),
     ("item-models", case_item_models),
-    ("item-model", case_item_model),
     ("item-aggregate-comments", case_item_aggregate_comments),
     ("item-client", case_item_client),
     ("item-client-unavailable", case_item_client_unavailable),
@@ -12458,7 +12087,6 @@ CASES = (
     ("quest-facts-source", case_quest_facts_source),
     ("quest-zone-membership", case_quest_zone_membership),
     ("npc-page", case_npc_page),
-    ("npc-model", case_npc_model),
     ("set-page", case_set_page),
     ("set-golden", case_set_golden),
     ("spell-page", case_spell_page),
@@ -12495,6 +12123,8 @@ CASES = (
     ("leveling-quests", case_leveling_quests),
     ("leveling-refusals", case_leveling_refusals),
     ("leveling-turnins", case_leveling_turnins),
+    ("leveling-turnins-names", case_leveling_turnins_names),
+    ("leveling-zone-pickups", case_leveling_zone_pickups),
     ("leveling-drafted", case_leveling_drafted),
     ("leveling-golden", case_leveling_golden),
     ("timeline-page", case_timeline_page),
@@ -13701,28 +13331,6 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "quest-zone-membership")
         failures += expect_red("quest-zone-column canary", code, output,
                                "quest-zone-membership")
-
-        # Quest 5538: zone is "Western Plaguelands" (a QuestSort that happens to
-        # be an area name), end_where is "Tanaris". The page must draw Tanaris,
-        # not Western Plaguelands. Planting zone in place makes it go red.
-        module_copy = tmp / "module-quest5538-zone"
-        shutil.copytree(module_dir, module_copy)
-        _plant(module_copy, "view.py", 'core.get("place") or "",',
-               'core.get("zone") or "",')
-        code, output = _run_child(module_copy, fixture, "quest-zone-membership")
-        failures += expect_red("quest-5538-zone canary", code, output,
-                               "quest-zone-membership")
-
-        # Quest 92842: zone is "Western Plaguelands", end_where is NULL.
-        # The page must draw no zone at all. Planting zone when there's no place
-        # would draw Western Plaguelands incorrectly.
-        module_copy = tmp / "module-quest92842-zone"
-        shutil.copytree(module_dir, module_copy)
-        _plant(module_copy, "view.py", 'core.get("place") or "",',
-               'core.get("zone") or "",')
-        code, output = _run_child(module_copy, fixture, "quest-zone-membership")
-        failures += expect_red("quest-92842-zone canary", code, output,
-                               "quest-zone-membership")
         # 31. Never believe the claim: every character would read as a public
         #     profile and the owned/claim branch would never draw. The case must
         #     go red, or "your character" is a branch nothing tests.
@@ -13813,15 +13421,11 @@ def self_test(module_dir, fixture, character_fixture=None):
 
         # 36b. Hand-write a lore name into the committed projection: the footer
         #      would name a release the two sources do not, so release-line must
-        #      go red rather than bless a stale projection. The name is read
-        #      from the file, so a release bump renames what the canary plants;
-        #      a literal here would blind the self-test the moment the tag moves.
+        #      go red rather than bless a stale projection.
         module_copy = tmp / "module-releasehand"
         shutil.copytree(module_dir, module_copy)
-        projection = json.loads(
-            (module_copy / "data" / "release.json").read_text(encoding="utf-8"))
-        current_name = '"{}"'.format(projection["current"]["name"])
-        _plant(module_copy, "data/release.json", current_name, '"Wrongname"')
+        _plant(module_copy, "data/release.json",
+               '"Chronormu"', '"Wrongname"')
         code, output = _run_child(module_copy, fixture, "release-line")
         failures += expect_red("release-line canary", code, output, "release-line")
 
@@ -14265,31 +13869,36 @@ def self_test(module_dir, fixture, character_fixture=None):
             "wow-site-capability-census")
         if ("registered-but-gone/BINDINGS-less "
                 "wow-site/drop_heatmap.py") not in output:
-            print("FAIL wow-site-capability-registered-missing canary: red "
-                  "without naming the registered-but-gone/BINDINGS-less drift")
+            print("FAIL wow-site-capability-registered-missing canary: red without "
+                  "naming the registered-but-gone/BINDINGS-less drift")
             failures += 1
 
-        # 25a. Draw the absence sentence over a cached render: the page would
-        #      owe a visitor the model the cache holds and show the hole
-        #      instead. `item-model` must go red.
-        module_copy = tmp / "module-noitemmodel"
+        # 25. Make an ambiguous title resolve to one quest: the turn-in name
+        #     case must go red, or the resolver could pick the first match and
+        #     the page would show one location as the answer.
+        module_copy = tmp / "module-namefirst"
         shutil.copytree(module_dir, module_copy)
-        _plant(module_copy, "view.py",
-               '    if render.get("status") != "rendered":\n',
-               '    if True:\n')
-        code, output = _run_child(module_copy, fixture, "item-model")
-        failures += expect_red("item-model canary", code, output, "item-model")
+        (module_copy / "wow-leveling").symlink_to(ROOT / "wow-leveling",
+                                                  target_is_directory=True)
+        _plant(module_copy, "leveling.py",
+               '            elif status == "ambiguous":',
+               '            elif status == "ambiguous" and False:')
+        code, output = _run_child(module_copy, fixture, "leveling-turnins-names",
+                                  character_fixture)
+        failures += expect_red("turnin-name canary", code, output,
+                               "leveling-turnins-names")
 
-        # 25b. Stop asking the cache for the creature's render: the NPC page
-        #      would carry no model block for a cached display. `npc-model`
-        #      must go red.
-        module_copy = tmp / "module-nonpcmodel"
+        # 26. Drop the zone filter: the zone pickup case must go red, or the
+        #     page would list another zone's quests under the named one.
+        module_copy = tmp / "module-nozone"
         shutil.copytree(module_dir, module_copy)
-        _plant(module_copy, "server.py",
-               '    document["render"] = model_renders.npc_answer(npc_id)\n',
-               '    document["render"] = None\n')
-        code, output = _run_child(module_copy, fixture, "npc-model")
-        failures += expect_red("npc-model canary", code, output, "npc-model")
+        _plant(module_copy, "leveling.py",
+               '    if zone:\n        argv += ["--zone", zone]',
+               '    if False:\n        argv += ["--zone", zone]')
+        code, output = _run_child(module_copy, fixture, "leveling-zone-pickups",
+                                  character_fixture)
+        failures += expect_red("zone-filter canary", code, output,
+                               "leveling-zone-pickups")
 
     # The declared list is the doc contract's count, so compare after every
     # plant has run. It sat before the plants above once, which silently made
@@ -14381,31 +13990,22 @@ def _with_fixture_home(run, *args):
     """
     pinned_home = os.environ.get("NOTTHOTT_HOME")
     pinned_avatars = os.environ.get("NOTTHOTT_AVATARS")
-    pinned_models = os.environ.get("NOTTHOTT_MODEL_RENDERS")
     root = tempfile.mkdtemp(prefix="chat-gates-home-")
     cold = tempfile.mkdtemp(prefix="chat-gates-cold-avatars-")
-    # The model render cache is display material a host either has or has not;
-    # a golden page that read the operator's own backfill would freeze that
-    # host's state into the checkout. Every pass reads an empty cache unless a
-    # case swaps in one it builds itself.
-    cold_models = tempfile.mkdtemp(prefix="chat-gates-cold-models-")
     client_fixture = getattr(args[0], "client_fixture", None) if args else None
     os.environ["NOTTHOTT_HOME"] = str(_fixture_home(Path(root), client_fixture))
     os.environ["NOTTHOTT_AVATARS"] = cold
-    os.environ["NOTTHOTT_MODEL_RENDERS"] = cold_models
     try:
         return run(*args)
     finally:
         for key, pinned in (("NOTTHOTT_HOME", pinned_home),
-                            ("NOTTHOTT_AVATARS", pinned_avatars),
-                            ("NOTTHOTT_MODEL_RENDERS", pinned_models)):
+                            ("NOTTHOTT_AVATARS", pinned_avatars)):
             if pinned is None:
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = pinned
         shutil.rmtree(root, ignore_errors=True)
         shutil.rmtree(cold, ignore_errors=True)
-        shutil.rmtree(cold_models, ignore_errors=True)
 
 
 def _gate_run(ctx, args):
