@@ -971,3 +971,183 @@ later card, and its first commit deletes the literals above. And it does not
 move `/pulse`: that page is `t_d719d13e`'s, the mockups draw it from the receipt
 seam already fixed in `docs/qa/autonomy/WATCHDOG.md` §2 and §5, and the sample
 rows are labelled fixture data because they are.
+## 7. Player-voice edge cases and torture probes
+
+The era/modern seam is a design decision. What follows are player-voice
+readings, edge cases, and torture probes from the power-user QA seat. This is
+not a score sheet and it is not a ruling. It is evidence that Cubert and Leela
+may or may not weigh in on.
+
+### 7.1 The radius/translucent hairline question
+
+**Does a 3-6px radius and a translucent hairline border read as 2006 era or as
+modern to a player of that era?**
+
+**Answer from a 2006 player perspective:** Modern. Not "slightly modern," not
+"authentic tweaks." Flat-out modern.
+
+- **2006 WoW had zero-radius everything.** Thottbot, Wowhead's classic UI,
+  UI-Editor screenshots from 2006, even the game's own frame XML—square
+  corners, hard edges. Zero. A 3px radius is subtle enough that it might pass
+  for "a little smoother" to a modern eye, but to a player who navigated
+  Thottbot's search with a 13px Verdana type and a 1024×768 monitor, any
+  rounding at all reads as "not the thing I learned." It's not about
+  precision—it's about muscle memory. Your thumb expects a hard corner to
+  click; a rounded edge is a different affordance.
+
+- **The translucent hairline is a modern smoothing technique.** The era's
+  `#d9d2bf` was used at full opacity as a hairline between rows and comments.
+  A translucent version (`rgba(217, 210, 191, 0.65)`) reads as "I tried to
+  make it softer" to a 2006 player, not "I stayed true to the palette." The
+  era used hard edges even on thin separators—no drop shadow, no blur, no
+  alpha fade. What you call a "refined hairline" they call "modern try-hard."
+
+**Where the sanctioned layer trips the layout gate:**
+
+The modern layer (`tokens-modern.css`) sets:
+
+```css
+--nt-radius: 4px;
+--bs-border-radius-sm: 3px;
+--bs-border-radius: var(--nt-radius);  /* 4px */
+--bs-border-radius-lg: 6px;
+```
+
+If a component is marked `era=true` (structure/chrome stays era), the layout
+gate flags `borderRadius > 0.5px` as `era-radius`. The sanctioned layer
+intentionally rounds Bootstrap components, but those components' era-ness
+would trip the gate.
+
+The skin layer also sets:
+
+```css
+--bs-border-color-translucent: var(--nt-hair);  /* #d9d2bf at full opacity */
+```
+
+The modern layer's dark block redefines `--nt-hair`, so the dark reading
+follows. But if a component is marked `era=true`, a translucent border
+(`rgba(217, 210, 191, 0.65)`) would be flagged as `era-alpha-border`.
+
+**Conclusion (voice only, no ruling):** The modern layer's radius and
+translucent hairline are **modern UI techniques** that contradict the
+"chrome stays era" rule if the components carrying them are marked as era.
+The skin layer can either:
+
+1. **Mark components as era and accept square corners + hard edges** (true
+   pastiche, but modern interactions like focus rings and dark mode still go
+   modern per the seam), or
+2. **Mark components as modern** and accept the 3-6px radius and possible
+   translucent borders (no gate flags, but also no 2006 chrome).
+
+The document says "structure and chrome stay era," but the modern layer
+intentionally rounds Bootstrap components. That's the seam's edge case—the
+"interaction going modern" half is clear, the "chrome staying era" half
+collides with the modern layer's radius scale.
+
+---
+
+### 7.2 Player-voice torture probes (real phrasing, real player expectations)
+
+**Probe 1: "The buttons look weird. Are we on the new site?"**
+
+> I clicked around a bit and noticed the buttons have rounded corners. I know
+> Wowhead has that rounded look on their new site, but this is supposed to be
+> the old-school Thottbot clone. The search input has rounded corners too.
+> Is this a new theme, or did I accidentally hit a "modern UI" toggle? I
+> keep looking for a "v1.0" or "classic mode" switch and can't find it.
+
+**Probe 2: "The table separators look faint, like they tried to smooth it"**
+
+> I'm looking at the search results table and the row dividers look
+> translucent—not solid like they used to be. The old Thottbot had these
+> crisp #d9d2bf hairlines between rows, solid and clear. This one looks
+> like someone took a 70% opacity eraser to them. Is this intentional, or
+> did a bug slip in? It makes the table feel "modernized" which is not what
+> I came for.
+
+**Probe 3: "The card corners look too smooth for 2006"**
+
+> I'm looking at the item detail page comments section and the card has
+> rounded corners. Thottbot's comment cards were square—zero radius,
+> hard corners. This looks like the new WoW interface or something from
+> MMO-Champion's modern site. Is there a way to get back to the sharp,
+> square edges? I find it distracting when the chrome doesn't match the
+> era I'm expecting.
+
+---
+
+### 7.3 Edge cases at the seams
+
+**Boundary level: 0px vs 1px radius on very small controls**
+
+A 1px radius on a 24px-tall button is visually negligible (sub-pixel on most
+displays), but the gate's `> 0.5px` threshold catches it. A 2006 player would
+not notice the difference, but the gate flags it. Is this a false positive
+the gate should ignore?
+
+**Version twins: Bootstrap vs hand-written components**
+
+Bootstrap buttons (`.btn`) inherit the radius from the modern layer. The
+hand-written `theme-2006.css` buttons have `border-radius: 0` explicitly
+declared. The gate sees the computed `borderRadius` of the rendered element,
+not the source. If Bootstrap components are marked `era=true`, they trip the
+gate; if the hand-written buttons are marked `era=true`, they pass (0px).
+
+**Fake aggregates: Hover vs focused state borders**
+
+The era used `outline: 2px solid #369` on focus. The modern layer adds the
+same ring. But a 2006 player would expect the outline to be the only focus
+indicator—no box-shadow glow, no border colour change. If the modern layer
+adds a `box-shadow` to the focus state (even `none` to override Bootstrap's
+default), is that a modern interaction (allowed) or a chrome change (forbidden)?
+
+**Dark mode paradox: The translucent hairline in dark scheme**
+
+The modern layer redefines `--nt-hair` in dark mode as `#353941`. If a
+component is marked `era=true`, and its border uses `var(--nt-hair)` in dark
+mode, is the dark-mode `#353941` considered "era" (same name, same purpose)
+or "modern" (different value, translucent adaptation)? The gate sees the
+computed alpha of the actual colour.
+
+---
+
+### 7.4 What this list is NOT
+
+- **It is NOT a score.** No number is being tallied. The gates report; the
+  ruling is Cubert's.
+- **It is NOT UX guidance.** This file does not dictate what the visitor sees.
+  Leela owns the surface.
+- **It is NOT a to-do.** These are edge cases, not tasks. Some may be
+  non-issues; some may become card requirements.
+
+---
+
+### 7.5 Recommendations for the seam
+
+The power-user QA seat's read on where to draw the line:
+
+1. **Keep component-level era/modern marks accurate.** If a component is
+   "chrome stays era" (card, comment block, dense table), mark it `era=true`
+   and accept square corners + hard edges. If a component is "interaction
+   goes modern" (focusable elements, modal dialogs), mark it `era=false`
+   and let the radius scale and focus ring logic apply.
+
+2. **Do not mark Bootstrap components as era if the modern layer rounds them.**
+   The modern layer's radius scale (`3px/4px/6px`) is modern UI practice,
+   not 2006 chrome. Let Bootstrap components inherit modern status.
+
+3. **The focus ring is interaction, not chrome.** It goes modern on every
+   element regardless of the component's era mark. The gate should not flag
+   the focus ring's box-shadow (if any) because focus is interaction, not
+   chrome.
+
+4. **Translucent borders on era-marked components are a gate defect, not a
+   skin defect.** If the modern layer wants to use `rgba(--nt-hair, 0.65)`
+   on an era-marked component, that's the skin layer's call, not the gate's.
+   The gate should either (a) be updated to ignore alpha on `--nt-hair`
+   specifically, or (b) the skin layer should avoid translucent borders on
+   era-marked components.
+
+---
+
+**End of player-voice section.**
