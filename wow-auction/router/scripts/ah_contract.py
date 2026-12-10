@@ -191,6 +191,17 @@ def make_header(db, moment, sources, *, item_ids=None, include_items=False,
     }
 
 
+# `nulls` is the reason channel (`absent.null`): metadata beside a null value,
+# not a data field. It is present only when something is nulled, so a field-set
+# comparison removes it; a renamed, dropped or extra data field still fails.
+NULL_REASONS = "nulls"
+
+
+def _fields(block):
+    """The data fields of one block, with the `nulls` reason map removed."""
+    return set((block or {}).keys()) - {NULL_REASONS}
+
+
 def check_writes(data):
     """Named problems when the snapshot's fields drift from BINDINGS."""
     problems = []
@@ -204,18 +215,19 @@ def check_writes(data):
         return problems
     for block, fields in (("freshness", BINDINGS["writes"]["freshness"]),
                           ("market", BINDINGS["writes"]["market"])):
-        if set((data.get(block) or {}).keys()) != set(fields):
+        if _fields(data.get(block)) != set(fields):
             problems.append(f"{block} fields drifted from BINDINGS: "
                             f"{sorted((data.get(block) or {}).keys())}")
     sources = data.get("sources") or {}
     for kind in ("houses", "commodities"):
-        if set((sources.get(kind) or {}).keys()) != set(BINDINGS["writes"]["market_source_rows"]):
+        if _fields(sources.get(kind)) != set(BINDINGS["writes"]["market_source_rows"]):
             problems.append(f"sources.{kind} fields drifted from BINDINGS")
-    if set((sources.get("professions") or {}).keys()) != set(BINDINGS["writes"]["profession_source"]):
+    if _fields(sources.get("professions")) != set(BINDINGS["writes"]["profession_source"]):
         problems.append("sources.professions fields drifted from BINDINGS")
+
     core = set(BINDINGS["writes"]["item_rows"])
     for row in data.get("items") or []:
-        if not core <= set(row.keys()) or set(row.keys()) - core - {"vendor"}:
+        if not core <= set(row.keys()) or set(row.keys()) - core - {"vendor", NULL_REASONS}:
             problems.append(f"item row fields drifted from BINDINGS: {sorted(row.keys())}")
             break
     return problems
@@ -1206,6 +1218,19 @@ def self_test():
         check("a planted field-drop is named by check_writes",
               any("freshness" in p for p in check_writes(drifted)),
               str(check_writes(drifted)))
+        # The reason channel is metadata, not a field: a nulled value carries a
+        # `nulls` entry beside it (absent.null) and that must not read as drift,
+        # while a real extra field must still be named. Planted through
+        # absent.null itself, so the shape under test is the writer's own.
+        nulled = json.loads(json.dumps(priced.data))
+        absent.null(nulled["sources"]["professions"], "known_recipes", "no_data")
+        check("the nulls reason channel is not a drifted field",
+              check_writes(nulled) == [], "; ".join(check_writes(nulled)))
+        renamed = json.loads(json.dumps(priced.data))
+        renamed["sources"]["professions"]["bogus"] = 1
+        check("a real extra field on a source is still named",
+              any("professions" in p for p in check_writes(renamed)),
+              str(check_writes(renamed)))
 
         # negative controls -------------------------------------------------
         def stale(payload):
@@ -1326,7 +1351,18 @@ def self_test():
                 mutated_source = source.replace(anchor, anchor + insert_line, 1)
                 with tempfile.TemporaryDirectory(
                         prefix="ah-contract-mutation-") as mut_tmp:
-                    mut_path = Path(mut_tmp) / "ah_contract_mutated.py"
+                    # Keep the copy at the depth this module has in the tree.
+                    # A copy straight into the temp root is three levels from
+                    # `/` (the runner's TMPDIR is /tmp), so `parents[3]` at
+                    # import dies IndexError there while a deep local TMPDIR
+                    # hides it; the probe's own repointing of ROOT comes after
+                    # the import, so the depth is what has to hold.
+                    mut_path = (Path(mut_tmp) / "wow-auction" / "router"
+                                / "scripts" / "ah_contract_mutated.py")
+                    mut_path.parent.mkdir(parents=True, exist_ok=True)
+                    if len(mut_path.resolve().parents) < 4:
+                        return False, (f"mutation copy {mut_path} is too shallow "
+                                       "for the module's parents[3] root lookup")
                     mut_path.write_text(mutated_source, encoding="utf-8",
                                         newline="")
                     scripts_dir = str(Path(__file__).resolve().parent)

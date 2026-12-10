@@ -4,8 +4,15 @@
 One command, every lane, one verdict, fail closed. A lane that cannot run is a
 red; a skipped lane is only ever a named skip of a lane marked optional-data;
 a seal lane is never cached, skipped or excluded. Lanes run in parallel, keyed
-by their declared inputs plus their own source, so a rerun is free only when
-nothing it reads changed.
+by their declared inputs, the executor's own bytes and their own source, so a
+rerun is free only when nothing it reads — including how lanes run — changed.
+
+A lane's command is one fail-fast script: it stops at its first non-zero and
+names the line it stopped on, so a `--self-test` that goes blind cannot hide
+behind a later command that passes (#336). A lane env may carry the GitHub
+Actions token `${{ github.workspace }}`; the executor expands it to this
+checkout's root, because it applies lane env itself rather than letting Actions
+do it.
 
 Used three ways:
   python3 testing/highway.py --full      the merge gate: all lanes, one verdict
@@ -35,6 +42,18 @@ import gates
 CACHE_DIR = os.path.join(os.path.expanduser("~"), ".cache", "notthott-highway")
 RUN_TIMEOUT = 900
 ENV_PIN = "notthott-highway/2"
+# The checkout root, for the Actions token a lane env can carry. The registry
+# (testing/gates.py) is frozen and parity-checked; the executor applies lane env
+# in both CI shapes, so expanding `${{ github.workspace }}` here is what keeps
+# the grouped and legacy shapes equivalent instead of handing a lane a literal.
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ACTIONS_WORKSPACE = "${{ github.workspace }}"
+# The executor's own bytes are part of every lane key: this file decides how a
+# lane runs, so editing it changes what a green verdict means even when no
+# lane's declared input moved. Without it a cache filled by an older runner
+# replays verdicts against semantics that no longer exist.
+EXECUTOR = os.path.abspath(__file__)
+
 # Parallelism is capped at the core count as well as the measured 8: 8 workers
 # ran the 57-lane set in ~95 s on the 16-thread runner, and a smaller host
 # should queue lanes rather than oversubscribe them.
@@ -50,20 +69,33 @@ SEAL_SENTINEL = "SEAL-NEVER-SKIP"
 CACHE = os.environ.get("CI") != "true"
 
 
-def lane_key(lane):
-    """Cache key: the lane's own source, its declared inputs, env and interpreter.
-    Seals and input-less lanes are never cached, so a seal can never be replayed
-    and a lane with no declared input can never be silently reused."""
+def _file_digest(path):
+    """A file's first 16 hex digits of sha256, or `missing` when it cannot be read."""
+    try:
+        with open(path, "rb") as fh:
+            return hashlib.sha256(fh.read()).hexdigest()[:16]
+    except OSError:
+        return "missing"
+
+
+def _executor_digest(path=None):
+    """The executor's own digest, so a change in how lanes run moves every key."""
+    return _file_digest(path or EXECUTOR)
+
+
+def lane_key(lane, executor_digest=None):
+    """Cache key: the lane's own source, its declared inputs, env and interpreter,
+    plus the executor's bytes. A seal or input-less lane is never cached, so a
+    seal can never be replayed and a lane with no declared input can never be
+    silently reused. `executor_digest` is overridable so `--prove` can assert an
+    edited copy of this file moves the key without running it."""
     if not CACHE or lane.get("seal") or not lane.get("inputs"):
         return None
     parts = [lane["id"], lane["cmd"], json.dumps(lane.get("env", {}), sort_keys=True),
-             sys.version.split()[0], ENV_PIN]
+             sys.version.split()[0], ENV_PIN,
+             "executor:" + (executor_digest or _executor_digest())]
     for p in list(lane["inputs"]) + EXTRA_INPUTS.get(lane["id"], []):
-        try:
-            with open(p, "rb") as fh:
-                parts.append(f"{p}:{hashlib.sha256(fh.read()).hexdigest()[:16]}")
-        except OSError:
-            parts.append(f"{p}:missing")
+        parts.append(f"{p}:{_file_digest(p)}")
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 
 
@@ -71,6 +103,32 @@ def _tail(proc):
     text = ((proc.stdout or "") + (proc.stderr or "")).strip()
     lines = [l for l in text.splitlines() if l.strip()]
     return lines[-1][:300] if lines else ""
+
+
+def _expand_env(value):
+    """A lane env value with the Actions workspace token resolved to the root."""
+    return value.replace(ACTIONS_WORKSPACE, REPO_ROOT) if isinstance(value, str) else value
+
+
+def _shell_program(cmd):
+    """A lane command as one fail-fast script.
+
+    A shell reports a newline-separated list's LAST status, so `X --self-test`
+    failing on line 1 and `X` passing on line 2 used to report rc=0 (#336). Run
+    under `set -e`, and name the line that failed so the lane's tail says where
+    it stopped rather than only what the final command printed. The line number
+    is the lane's own: the prologue is subtracted, so it matches the registry
+    entry instead of pointing two lines past it.
+
+    The trap only speaks while errexit is on. A lane that wraps an expected
+    failure in `set +e`/`set -e` (the client-build lane reads exit 10) still
+    trips ERR under bash, and a green lane whose tail reads
+    `HIGHWAY-LANE-FAILED ...` is the same lie in the other direction.
+    """
+    prologue = ("set -e\n"
+                "trap 'case $- in *e*) printf \"HIGHWAY-LANE-FAILED line %s rc=%s: %s\\n\" "
+                "\"$((LINENO - PROLOGUE_LINES))\" \"$?\" \"$BASH_COMMAND\" >&2 ;; esac' ERR\n")
+    return prologue.replace("PROLOGUE_LINES", str(prologue.count("\n"))) + cmd
 
 
 def run_lane(lane, timeout=RUN_TIMEOUT):
@@ -92,7 +150,7 @@ def run_lane(lane, timeout=RUN_TIMEOUT):
             except (OSError, ValueError):
                 pass
     t0 = time.time()
-    env = {**os.environ, **lane.get("env", {})}
+    env = {**os.environ, **{k: _expand_env(v) for k, v in lane.get("env", {}).items()}}
     if "RUNNER_TEMP" not in env:
         # CI sets RUNNER_TEMP; a checkout does not. Give the lane the same
         # writable root so a lane that stages builds runs as it does in CI.
@@ -100,9 +158,10 @@ def run_lane(lane, timeout=RUN_TIMEOUT):
         env["RUNNER_TEMP"] = os.path.join(tempfile.gettempdir(), "notthott-runner")
         os.makedirs(env["RUNNER_TEMP"], exist_ok=True)
     try:
-        proc = subprocess.run(["bash", "-lc", lane["cmd"]], cwd=lane.get("cwd", "."),
+        proc = subprocess.run(["bash", "-lc", _shell_program(lane["cmd"])], cwd=lane.get("cwd", "."),
                               env=env,
                               capture_output=True, text=True, timeout=timeout)
+
     except subprocess.TimeoutExpired:
         return {"id": lane["id"], "status": "timeout", "rc": None,
                 "seconds": round(time.time() - t0, 1), "tail": f"timeout after {timeout}s", "cached": False}
@@ -207,6 +266,14 @@ def _planted():
     rc3 = os.path.join(tmp, "rc3.sh"); open(rc3, "w").write("exit 3\n")
     hang = os.path.join(tmp, "hang.sh"); open(hang, "w").write("sleep 30\n")
     missing = os.path.join(tmp, "missing.sh"); open(missing, "w").write("exit 127\n")
+    # The #336 canary: a command list whose first line fails and whose last line
+    # passes. An executor that reports only the last line's status calls this a
+    # pass, which is the bug; under `set -e` it is a fail, and the marker proves
+    # the lines after the failure never ran.
+    reached = os.path.join(tmp, "reached.txt")
+    # A lane env may carry the Actions workspace token; the executor applies it,
+    # so it must resolve to this checkout or the lane reads a literal path.
+    token_env = {"NOTTHOTT_HOME": ACTIONS_WORKSPACE + "/testing/fixtures/gps-canary"}
     data = os.path.join(tmp, "data.json")
     opt = {"id": "optional-absent", "name": "optional", "cmd": f"test -f {data}",
            "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False,
@@ -218,6 +285,9 @@ def _planted():
         {"id": "rc3", "name": "rc3", "cmd": f"bash {rc3}", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
         {"id": "hang", "name": "hang", "cmd": f"bash {hang}", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
         {"id": "missing", "name": "missing", "cmd": f"bash {missing}", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
+        {"id": "multiline-first-fails", "name": "multi", "cmd": f"false\ntrue\ntouch {reached}", "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
+        {"id": "workspace-token-env", "name": "token", "cmd": f'test "$NOTTHOTT_HOME" = "{REPO_ROOT}/testing/fixtures/gps-canary"', "env": token_env, "cwd": ".", "inputs": [], "seal": False, "slow": False},
+        {"id": "expected-failure-quiet", "name": "expected", "cmd": f'set +e\nbash {bad}\nrc=$?\nset -e\ntest "$rc" -eq 1\necho expected-rc=$rc', "env": {}, "cwd": ".", "inputs": [], "seal": False, "slow": False},
         opt,
         {"id": "seal-skip-attempt", "name": "seal", "cmd": f"bash {ok}", "env": {}, "cwd": ".", "inputs": [],
          "seal": True, "slow": False, "optional": True, "skip_marker": os.path.join(tmp, "absent.json")},
@@ -238,6 +308,18 @@ def cmd_self_test(args):
     checks.append(("missing fails", by["missing"]["status"] == "fail"))
     checks.append(("optional absent is a named skip", by["optional-absent"]["status"] == "skip"))
     checks.append(("seal cannot skip", by["seal-skip-attempt"]["status"] == "pass"))
+    checks.append(("a multi-line lane stops at its first failing line",
+                   by["multiline-first-fails"]["status"] == "fail"
+                   and by["multiline-first-fails"]["rc"] != 0
+                   and not os.path.exists(os.path.join(tmp, "reached.txt"))))
+    checks.append(("a fail-fast lane names its own line and command",
+                   "HIGHWAY-LANE-FAILED line 1 rc=1: false"
+                   in by["multiline-first-fails"]["tail"]))
+    checks.append(("a lane env resolves the Actions workspace token",
+                   by["workspace-token-env"]["status"] == "pass"))
+    checks.append(("an expected failure is read, not announced",
+                   by["expected-failure-quiet"]["status"] == "pass"
+                   and "HIGHWAY-LANE-FAILED" not in by["expected-failure-quiet"]["tail"]))
     ok, failures = verdict(results, lanes)
     checks.append(("verdict red with a failure", not ok and any(f["id"] == "bad" for f in failures)))
     print("SELF-TEST (executor, planted defects)")
@@ -276,6 +358,21 @@ def cmd_prove(args):
     if a["status"] != "pass" or b["status"] != "pass" or b["cached"]:
         failures.append("seal was cached")
 
+    # 2b. an executor edit moves every lane key, with no lane input touched: a
+    #     cache filled by an older runner must not replay its verdicts. Edit a
+    #     copy's prologue and compare the keys the two digests produce.
+    with open(EXECUTOR) as fh:
+        source = fh.read()
+    edited = source.replace(r'("set -e\n"', r'("set +e\n"', 1)
+    scratch = os.path.join(tmp, "highway-edited.py")
+    with open(scratch, "w") as fh:
+        fh.write(edited)
+    base_key, moved_key = lane_key(lane), lane_key(lane, _executor_digest(scratch))
+    if edited == source:
+        failures.append("executor-change: the prologue edit did not apply")
+    elif base_key is None or base_key == moved_key:
+        failures.append(f"executor-change: key stayed {base_key}")
+
     # 3. per-lane invariant coverage: every gate lane either carries its own
     #    planted-defect self-test or records why it cannot, and the toll names
     #    the gap rather than pretending the lane proved itself.
@@ -304,6 +401,8 @@ def cmd_prove(args):
     print(f"  executor self-test: {'PASS' if not any(f == 'executor self-test' for f in failures) else 'FAIL'}")
     print(f"  cache cannot hold a repaired gate: {'PASS' if not any(f.startswith('cache/') for f in failures) else 'FAIL'}")
     print(f"  seal never cached: {'PASS' if not any(f.startswith('seal') for f in failures) else 'FAIL'}")
+    print(f"  an executor edit moves every lane key: "
+          f"{'PASS' if not any(f.startswith('executor-change') for f in failures) else 'FAIL'}")
     print(f"  invariant coverage: {self_testing}/{len(gates.ALL)} lanes self-test; {len(uncovered)} recorded gap(s)")
     for lid, why in uncovered:
         print(f"    gap: {lid} — {why}")
