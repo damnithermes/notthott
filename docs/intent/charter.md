@@ -125,7 +125,11 @@ sell if "verified" means something independent of the agent's say-so.
 19. **Four gates, one pipeline:** data accuracy, reproducible inference,
     build/serve health, trust root — as CATEGORIES. The 57-lane registry in
     testing/gates.py is their concrete form and is not being reduced; every
-    lane keeps its planted-failure self-test. A gate that cannot name a
+    lane keeps its planted-failure self-test. The Stage-3 rebuild PR also
+    adds the three enforcer lanes — queue watchdog, stale-card reaper,
+    hand-step ledger (built on build/limbo-enforcers, commit 7dd3969, all
+    planted-failure self-tests passing) — taking the registry from 57 to 60,
+    declared in the signed set, never smuggled. A gate that cannot name a
     failure it catches is deleted.
 20. **Fail-closed merge path:** a false not-applicable or fake proof must not
     merge with only a warning. The fail-closed merge logic itself ships with
@@ -137,8 +141,8 @@ sell if "verified" means something independent of the agent's say-so.
     post-merge re-pin enforcement, complementary to the required pre-merge
     checks, never a substitute for them.
 22. **The board fills and drains without Ian:** owner-input cards park
-    non-blocking; stale cards are reaped. *Enforcer to be built:* a reaper
-    cron.
+    non-blocking; stale cards are reaped. *Enforcer: shipped with the Stage-3 rebuild PR (commit 7dd3969, self-tests passing):* the
+    stale-card reaper — registry lane plus cron.
 23. **First slice: /stats** — one page, every figure recomputed from the read
     model, the gate proving the recomputation — before any expansion.
     *To be built:* numbers_gate coverage of the /stats figures, byte for
@@ -150,12 +154,15 @@ sell if "verified" means something independent of the agent's say-so.
     Ian, the gate is misdesigned and gets fixed, not fed.
 25. **A silent queue is a defect.** If nothing merges for 12 hours, the agent
     halts loudly with one one-shot proposal — Ian never discovers the wedge.
-    *Enforcer to be built:* a queue-watchdog cron.
+    *Enforcer: shipped with the Stage-3 rebuild PR (commit 7dd3969, self-tests passing):* the
+    queue watchdog — registry lane plus the existing paused cron, resumed
+    after the workability test.
 26. **Structurally unmergeable ≠ re-plan.** "This cannot pass" gets escalated
     with evidence, not worked around with more branches.
 27. **Owner hand steps are rationed to the batched install.** A second
     occurrence of the same hand step is a mechanism defect and gets carded.
-    *Enforcer to be built:* a hand-step ledger.
+    *Enforcer: shipped with the Stage-3 rebuild PR (commit 7dd3969, self-tests passing):* the
+    hand-step ledger — registry lane plus its append-only record.
 
 ## Execution sequence (locked 2026-12-09, post-adjudication)
 
@@ -166,10 +173,13 @@ sell if "verified" means something independent of the agent's say-so.
     conversation, agrees from the durable record. Done 2026-12-09:
     agree_with_objections, all fixes folded into this charter.
 3. **Rebuild** — one owner-signed PR lands the rebuilt ci.yml and every
-    gate-file adaptation it needs (gates_parity.py, highway.py, and the
-    numbers_gate /stats coverage) while no ruleset is armed: the single
-    unprotected merge, pre-approved by the Stage-1 signature. The PR's own
-    checks assert its check names equal the signed set. Then Ian's ONE
+    gate-file adaptation it needs (testing/gates.py with the three enforcer
+    lanes, gates_parity.py, highway.py, and the numbers_gate /stats
+    coverage) while no ruleset is armed: the single unprotected merge,
+    pre-approved by the Stage-1 signature. The Stage-1 signed set is the
+    ci.yml text, the ruleset text, AND the adaptation diffs; the PR carries
+    all three, and its own checks assert its check names and gate-file diffs
+    equal the signed set. Then Ian's ONE
     batched root step (install, reseed, ruleset on with every pipeline
     check required) makes it live; the root step's receipt captures the
     restored ruleset JSON and the adaptation digests. After the root step,
