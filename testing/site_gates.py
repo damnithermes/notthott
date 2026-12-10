@@ -8073,18 +8073,25 @@ def case_roadmap_page(ctx):
 
 
 def case_stats_dashboard(ctx):
-    """`/stats`: every figure recomputed from the fixture DB, independently.
+    """`/stats`: every figure recomputed from the fixture DB, and proved by its link.
 
     The expectation is counted here with raw SQL over the fixture read
     model — never through `search.counts`, the meta stamp, or the view —
     and each figure is then required on the page as its exact row bytes:
-    label linked to its proving search page, count in the next cell.
+    label linked to its own `?figure=` result, count in the next cell.
     Distributions must arrive in count-desc, label-asc order; the printed
     snapshot stamp must be the fixture's `read_model_meta.built_at`; and
     the recomputed totals must reconcile with the meta `counts` the model
-    recorded for itself. An emptied copy of the fixture must draw the
-    explicit 0-records state at that stamp, with no facet section dressed
-    up over nothing. Determinism: the same bytes twice.
+    recorded for itself.
+
+    The link is the receipt, so HTTP 200 is not enough: resolving each
+    figure's `?figure=` link must land on the page's `stats-proof` JSON
+    surface whose entry for that figure returns a count equal to the
+    independently recomputed figure. A link to a name search, another
+    figure's result or a stale number turns the case red. An emptied copy
+    of the fixture must draw the explicit 0-records state at that stamp,
+    with no facet section dressed up over nothing. Determinism: the same
+    bytes twice.
     """
     from urllib.parse import parse_qs, quote as url_quote, urlsplit
 
@@ -8134,16 +8141,34 @@ def case_stats_dashboard(ctx):
                   f"meta counts[{kind!r}] reconciles with a live count",
                   f"meta {recorded.get(kind)!r} vs counted {count!r}")
 
-    def href(kind, facet):
-        link = f"/search?kind={kind}"
-        if facet:
-            link += f"&q={url_quote(str(facet), safe='')}"
-        return link
+    def figure_key(kind, label):
+        return f"{kind}/{label}"
+
+    def href(kind, label):
+        return "/stats?figure=" + url_quote(figure_key(kind, label), safe="")
 
     def needle(label, facet, kind, count):
-        return (f'<a href="{escape_text(href(kind, facet))}" '
+        return (f'<a href="{escape_text(href(kind, label))}" '
                 f'class="item-link">{escape_text(label)}</a></td>'
                 f"<td>{count}</td>")
+
+    def proof_of(page_body):
+        """The /stats JSON surface, parsed from one resolved link's result."""
+        match = re.search(
+            r'<script type="application/json" id="stats-proof">(.*?)</script>',
+            page_body.decode("utf-8", "replace"), re.S)
+        if not match:
+            _fail("stats-dashboard", "the /stats JSON proof surface",
+                  "no id=\"stats-proof\" island on the linked result")
+        try:
+            payload = json.loads(match.group(1))
+        except ValueError as exc:
+            _fail("stats-dashboard", "the /stats JSON proof surface parses",
+                  f"{exc}: {match.group(1)[:200]!r}")
+        if not isinstance(payload, dict):
+            _fail("stats-dashboard", "the /stats JSON proof surface is an object",
+                  repr(payload)[:200])
+        return payload
 
     coverage = [("Items with a recorded sell price", None, priced),
                 ("Items with no recorded sell price", None,
@@ -8178,24 +8203,36 @@ def case_stats_dashboard(ctx):
     for rows in section_rows:
         last = -1
         for label, facet, kind, count in rows:
+            key = figure_key(kind, label)
+            link = href(kind, label)
             row_text = needle(label, facet, kind, count)
             position = text.find(row_text)
             if position < 0:
                 _fail("stats-dashboard",
-                      f"row {label!r} ({count}) linked to "
-                      f"{href(kind, facet)!r}", "not on the page")
+                      f"row {label!r} ({count}) linked to {link!r}",
+                      "not on the page")
             if position < last:
                 _fail("stats-dashboard",
                       f"row {label!r} in count-desc, label-asc order",
                       "out of order")
             last = position
-            split = urlsplit(href(kind, facet))
-            probe, _, _, _ = ctx.server.respond(
+            split = urlsplit(link)
+            figure = (parse_qs(split.query).get("figure") or [""])[0]
+            if split.path != "/stats" or figure != key:
+                _fail("stats-dashboard",
+                      f"row {label!r} ({count}) links to its own figure result",
+                      f"{link!r} names {figure!r}, not {key!r}")
+            probe, _, probe_body, _ = ctx.server.respond(
                 split.path, parse_qs(split.query), ctx.read_db, ctx.read_db)
             if probe != 200:
                 _fail("stats-dashboard",
-                      f"proving page {href(kind, facet)!r} answers 200",
-                      str(probe))
+                      f"proving result {link!r} answers 200", str(probe))
+            figures = (proof_of(probe_body).get("figures") or {})
+            result = figures.get(figure)
+            if not isinstance(result, dict) or result.get("count") != count:
+                _fail("stats-dashboard",
+                      f"figure {figure!r} resolves to the recomputed count {count}",
+                      f"the linked result returned {result!r}")
 
     again_status, _, again, _ = ctx.server.respond(
         "/stats", {}, ctx.read_db, ctx.read_db)

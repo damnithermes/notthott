@@ -128,7 +128,7 @@ def _footer_block(lines):
 # their own chips), the conversation column, and the two navigation widgets
 # (the search box and the kind filter), which show no number to source.
 _CHIPLESS_KINDS = frozenset({"page", "footer", "turn", "chat", "search", "kinds",
-                             "refusal"})
+                             "refusal", "stats-proof"})
 
 _RECEIPTS = None
 _RELEASE = None
@@ -6905,28 +6905,39 @@ def talents_page(document):
 
 STATS_FOOTER = (
     "Every count is taken live from the read model's own tables, read-only, "
-    "at the snapshot stamp above; `testing/site_gates.py` (`stats-dashboard`) "
-    "recomputes each figure from the fixture database independently and "
-    "refuses a page that disagrees.",
+    "at the snapshot stamp above. Each figure links to its own result on this "
+    "page's JSON census, which returns that figure's number; "
+    "`testing/site_gates.py` (`stats-dashboard`) recomputes each figure from "
+    "raw SQL independently and refuses a link whose result disagrees.",
     "A number with no recorded value is drawn as its own row — quality, "
     "item class and profession not recorded are counts of the absence, "
     "never folded into a neighbour.",
 )
 
 
-def _stats_href(row):
-    """The proving page for one figure: the search page for its kind.
+def _stats_key(row):
+    """The stable key one figure is known by on its proving JSON surface.
 
-    A named facet travels as the search term (`q=Armor`, kind items); a row
-    with no recorded facet links the kind's search page alone. The link
-    proves the figure the way this site can prove it — the same tables,
-    searched — and the page's prose says exactly that and no more.
+    `kind` separates the five totals and keeps a distribution row from a
+    same-named total; the label is the row the visitor reads. Both are values
+    the document already carries, so a key cannot drift from the figure it
+    names — no clock, no set iteration, one key per figure.
     """
-    href = f"/search?kind={row.get('kind') or 'items'}"
-    facet = row.get("facet")
-    if facet:
-        href += f"&q={quote(str(facet), safe='')}"
-    return href
+    return f"{row.get('kind') or 'items'}/{row.get('label') or ''}"
+
+
+def _stats_href(row):
+    """The proving result for one figure: the page's own JSON census.
+
+    A figure is a count of read-model rows, not a name search. The old
+    `/search?q=<facet>` link was capped at 50 name matches (217 for "Armor")
+    and said "50 results" beside a figure of 15,209 rows of
+    `item_class='Armor'` — a receipt that could not demonstrate the number.
+    This link names the figure in the `figure` query and resolves to `/stats`,
+    whose `stats-proof` JSON surface returns that figure's own count. The gate
+    recomputes the figure from raw SQL and refuses a link whose result differs.
+    """
+    return "/stats?figure=" + quote(_stats_key(row), safe="")
 
 
 def _stats_section(title, rows):
@@ -6939,7 +6950,7 @@ def _stats_section(title, rows):
 
 
 def stats_page(document):
-    """`/stats`: the read model's census, each figure linked to its proving page.
+    """`/stats`: the read model's census, each figure linked to its own result.
 
     The document is counted by `server.stats_document` from the `r_*`
     tables at the snapshot `built_at` names; this function maps it and
@@ -6948,6 +6959,12 @@ def stats_page(document):
     stamp — never a placeholder, never an omission dressed as a page with
     nothing on it. The read model carries no `required_skill` column, so
     no per-skill figure is drawn, and the intro says so by name.
+
+    Each figure's link is a `?figure=` query resolved on this same page,
+    whose `stats-proof` JSON island returns that figure's count. The island
+    is projected from the very rows the tables draw, so a visitor's link
+    and the printed number cannot disagree; the gate recomputes every
+    figure from raw SQL and refuses a link whose result differs.
     """
     document = document or {}
     built_at = str(document.get("built_at") or "").strip()
@@ -6964,13 +6981,18 @@ def stats_page(document):
         "kind": "prose",
         "text": ("Every figure below is counted from the same read-model "
                  "tables the search and detail pages read, at this "
-                 "snapshot, and links to the search page for its kind — "
-                 "with the facet's name as the search term where the row "
-                 "names one. The read model records no required_skill for "
-                 "items or sets, so this page draws no per-skill count."),
+                 "snapshot, and links to this page's JSON result for that "
+                 "figure — a result that returns its number rather than a "
+                 "50-capped name search. The read model records no "
+                 "required_skill for items or sets, so this page draws no "
+                 "per-skill count."),
     }]
     totals = document.get("totals") or []
     blocks.append(_stats_section("Records", totals))
+    # The rows whose figures the proof surface returns: the totals always,
+    # the facet sections only when the model is not empty (the same rows the
+    # page draws). One pass, document order, no set iteration.
+    figure_rows = list(totals)
     if document.get("empty"):
         notice = (f"0 records: this read model holds no items, quests, "
                   f"NPCs, spells or sets at snapshot {stamp}.")
@@ -6986,6 +7008,24 @@ def stats_page(document):
             rows = document.get(key) or []
             if rows:
                 blocks.append(_stats_section(title, rows))
+                figure_rows.extend(rows)
+    figures = {}
+    for row in figure_rows:
+        figures[_stats_key(row)] = {
+            "label": row.get("label") or "",
+            "kind": row.get("kind") or "items",
+            "facet": row.get("facet"),
+            "count": int(row.get("count") or 0),
+        }
+    # A deterministic JSON data island: sorted keys and fixed separators give
+    # the same bytes twice, and `<`/`>`/`&` are escaped as \\uXXXX so a
+    # recorded label can never break out of the <script> element.
+    proof_json = json.dumps({"built_at": built_at, "figures": figures},
+                            sort_keys=True, separators=(",", ":"))
+    proof_json = (proof_json.replace("<", "\\u003c")
+                            .replace(">", "\\u003e")
+                            .replace("&", "\\u0026"))
+    blocks.append({"kind": "stats-proof", "json": proof_json})
     blocks.append(_footer_block(STATS_FOOTER))
     return blocks
 

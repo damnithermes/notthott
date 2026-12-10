@@ -296,6 +296,20 @@ def _steps(block, out):
     out.append("</section>")
 
 
+def _stats_proof(block, out):
+    """The `/stats` figures as a JSON data island, not executable script.
+
+    `view.stats_page` projects this island from the very rows the tables draw,
+    so each figure's `?figure=` link resolves to a result that returns its
+    own count instead of a 50-capped name search. The gate parses the island
+    and holds every figure to its own raw-SQL recompute. It carries no
+    `src`, so the shell loads nothing for it and a visitor reads it as data.
+    """
+    out.append('<script type="application/json" id="stats-proof">')
+    out.append(block.get("json") or "{}")
+    out.append("</script>")
+
+
 def _section(block, out):
     out.append('<section class="results-block">')
     out.append(f'<h2>{_esc(block.get("title"))}</h2>')
@@ -1192,6 +1206,7 @@ RENDERERS = {
     "figure": _figure,
     "map": _map,
     "section": _section,
+    "stats-proof": _stats_proof,
     "credits": _credits,
     "guide": _guide,
     "item-tooltip": _item_tooltip,
