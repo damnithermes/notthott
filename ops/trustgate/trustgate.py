@@ -161,6 +161,40 @@ class Api(Protocol):
     def reviews(self, number: int) -> list: ...
 
 
+def ruleset_canonical(detail: dict) -> dict:
+    """Caller-independent canonical form of a ruleset detail payload.
+
+    This is a subset of fields that defines the ruleset's meaning, independent
+    of who is reading it. An admin token receives extra metadata; a non-admin
+    token does not. This canonical form drops caller-specific fields so the
+    same ruleset produces the same fingerprint regardless of the caller's
+    privileges.
+
+    Keep: name, target, enforcement, conditions, rules, bypass_actors (absent → [])
+    Drop: id, created_at, updated_at, node_id, _links, source, source_type,
+          current_user_can_bypass
+    """
+    canonical = {
+        "name": detail.get("name"),
+        "target": detail.get("target"),
+        "enforcement": detail.get("enforcement"),
+        "conditions": detail.get("conditions"),
+        "rules": detail.get("rules"),
+        "bypass_actors": detail.get("bypass_actors", []),
+    }
+    return canonical
+
+
+def ruleset_fingerprint_from_raw(details: list[dict]) -> str:
+    """Compute the canonical fingerprint from raw ruleset detail payloads.
+
+    This is a test helper that bypasses the GitHub API and computes the
+    fingerprint directly from the canonical form of the details.
+    """
+    canonical_list = [ruleset_canonical(d) for d in details]
+    return sha256_bytes(canonical(canonical_list))
+
+
 class GitHub:
     """The only network surface. Every answer is optional: absence is a halt."""
 
@@ -197,8 +231,9 @@ class GitHub:
             one = self._get(f"rulesets/{ident}") if ident is not None else None
             if not isinstance(one, dict):
                 return None
-            detail.append(one)
+            detail.append(ruleset_canonical(one))
         return sha256_bytes(canonical(detail))
+
 
     def pulls_for_commit(self, sha: str) -> list:
         payload = self._get(f"commits/{sha}/pulls")
