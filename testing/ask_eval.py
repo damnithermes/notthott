@@ -783,11 +783,11 @@ def run_unprobeable_legs(cases, module_dir, corpus_path):
     # subprocess corpus canaries (rc=2), not claimed as replay coverage.
     doc = json.loads(Path(corpus_path).read_text(encoding="utf-8"))
     stripped = {"cases": [case for case in doc["cases"]
-                          if case["expect"].get("intent") != "vendor_watch"]}
+                          if case["expect"].get("intent") != "turnins_by_name"]}
     typo = json.loads(json.dumps(doc))
     typo["cases"][0]["expect"]["intent"] = "serch"
     for label, payload, needle in (
-            ("stripped-intent", stripped, "vendor_watch"),
+            ("stripped-intent", stripped, "turnins_by_name"),
             ("unknown-intent", typo, "serch")):
         with tempfile.TemporaryDirectory(prefix=f"ask-eval-{label}-") as temp:
             bad = Path(temp) / "cases.json"

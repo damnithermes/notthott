@@ -2,11 +2,11 @@
   "source": "testing/fixtures/ask-eval/expected.json: testing/fixtures/chat-intent-corpus/cases.json (role: the hand-authored intent corpus — each case's expect plus its argued why is the derivation for that case's expected row; the corpus about/notes fields state that slot names are the routes' own and a name is not an id), wow-site/ask.py (role: the parser under test — its BY_NAME/INTENTS table, 36 names including menu and 35 non-menu, is the identity the corpus covers, audited against wow-site/CAPABILITIES.md by testing/site_gates.py ask-manifest; testing/ask_eval.py loads it by path via --module and judges BY_NAME/parse output against the corpus), testing/fixtures/ask-eval/expected.json (hand-derived by transcribing each case's id, q, expect and why from cases.json case by case and tallying the summary counts by counting cases.json's expect.status, expect.intent/candidates and known_blind fields, never dumped from testing/ask_eval.py or wow-site/ask.py output — no run of either produced any value here; independently recomputed by a separate tally of those same corpus fields: 104 cases = 89 matched + 6 ambiguous + 9 menu, covered intents are the union of matched intents and ambiguous candidates (32 names listed in summary.intents_covered), 0 known_blind). Oracle: oracle:hand-authored-corpus — live re-asking the site would be the same parser judging itself, so it is not a valid oracle.",
   "oracle": "oracle:hand-authored-corpus",
   "summary": {
-    "cases": 104,
+    "cases": 108,
     "outcomes": {
-      "matched": 89,
+      "matched": 91,
       "ambiguous": 6,
-      "menu": 9
+      "menu": 11
     },
     "known_blind": 0,
     "intents_covered": [
@@ -22,11 +22,13 @@
       "gaps",
       "how",
       "item",
+      "item_model",
       "item_set",
       "item_tooltip",
       "leveling",
       "npc",
       "npc_map",
+      "npc_model",
       "open_quests",
       "open_quests_in_zone",
       "open_quests_zone",
@@ -43,10 +45,9 @@
       "thanks",
       "timeline",
       "turnins",
-      "turnins_by_name",
-      "vendor_watch"
+      "turnins_by_name"
     ],
-    "intents_total": 35,
+    "intents_total": 36,
     "outcomes_covered": 3,
     "misses": 0
   },
@@ -86,6 +87,30 @@
         }
       },
       "why": "Abbreviations and register are the trap class; a plain lookup cue still resolves to the search capability."
+    },
+    {
+      "id": "search-where-do-i-buy-name",
+      "q": "where do i buy arcane dust",
+      "expect": {
+        "status": "matched",
+        "intent": "search",
+        "slots": {
+          "q": "arcane dust"
+        }
+      },
+      "why": "Where to buy is still a name lookup: the line carries no id, so search is the only hop that resolves it. The item page it lands on is the surface that answers — its `Sold by` section names each vendor and its zone from the server's item_sources rows, and an item with no vendor row shows the sources the build does record instead of inventing a seller."
+    },
+    {
+      "id": "search-who-sells-name",
+      "q": "who sells linen cloth",
+      "expect": {
+        "status": "matched",
+        "intent": "search",
+        "slots": {
+          "q": "linen cloth"
+        }
+      },
+      "why": "The sell-side wording of the same lookup, and it must not be read as a request for the market-wide vendor screen: a name with no id belongs to search, whose item page holds the vendor rows. Linen Cloth has no vendor row in this build, so the page states the drop and object sources it does have, which is the honest answer to the question as worded."
     },
     {
       "id": "item-pasted-id",
@@ -194,6 +219,30 @@
         }
       },
       "why": "The question a visitor asks about a creature behind a drop link resolves to the creature's own page."
+    },
+    {
+      "id": "item-model-named",
+      "q": "show the model for item 19019",
+      "expect": {
+        "status": "matched",
+        "intent": "item_model",
+        "slots": {
+          "id": 19019
+        }
+      },
+      "why": "The line names the drawing rather than the page, so it reaches the item model route; the id travels unchanged and the item page is where the figure is drawn."
+    },
+    {
+      "id": "npc-model-look-like",
+      "q": "what does creature 6 look like",
+      "expect": {
+        "status": "matched",
+        "intent": "npc_model",
+        "slots": {
+          "id": 6
+        }
+      },
+      "why": "A creature cue, an id and a question about its appearance reach the creature render, never the item page the bare number would otherwise pick."
     },
     {
       "id": "npc-map-for-id",
@@ -449,19 +498,19 @@
       "id": "vendor-watch-name",
       "q": "vendor watch",
       "expect": {
-        "status": "matched",
-        "intent": "vendor_watch"
+        "status": "menu",
+        "intent": "menu"
       },
-      "why": "The row's own name, and the only route that compares the book to vendor prices."
+      "why": "A real question, and the site answered it until the HUD skill scripts left the host. The row is `not-yet` (card t_bf7fd299) and /gaps names the missing dependency, so the line falls to the menu rather than dispatching to a page that cannot answer. Goes back to `matched` when the route answers."
     },
     {
       "id": "vendor-watch-flip-from-vendors",
       "q": "what should i flip from vendors",
       "expect": {
-        "status": "matched",
-        "intent": "vendor_watch"
+        "status": "menu",
+        "intent": "menu"
       },
-      "why": "Flipping from a vendor is a specific capability, distinct from the market-wide scan and from the player's recipe margins."
+      "why": "Flipping from a vendor is a specific capability, distinct from the market-wide scan and the player's recipe margins; that capability is declared `not-yet` (card t_bf7fd299), so the menu is the answer until the route can answer again."
     },
     {
       "id": "dump-upload-my-dump",

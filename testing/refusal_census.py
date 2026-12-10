@@ -898,7 +898,7 @@ def self_test():
     with tempfile.TemporaryDirectory(prefix="refusal-census-doc-") as tmpdir:
         doc = Path(tmpdir) / "AH-CONTRACT.md"
         doc.write_text("The bound is a parameter, default 240. "
-                       "`wow_vendor_watch.py` deliberately passes 25.\n",
+                       "`wow_vendor_watch.py` deliberately passes 70.\n",
                        encoding="utf-8", newline="")
         saved_doc = globals()["DOC"]
         try:

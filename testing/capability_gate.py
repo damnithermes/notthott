@@ -86,7 +86,10 @@ PROBES = {"id": "868", "q": "thunder", "slug": "ada-lovelace",
 # id 868. A route family that needs its own probe names it here, so the manifest
 # can keep printing the real route (`/npc/{id}`) instead of a private spelling.
 ROUTE_PROBES = {"/npc/": {"id": "5827"}, "/set/": {"id": "1"},
-                "/spell/": {"id": "1022"}}
+                "/spell/": {"id": "1022"},
+                "/plan/": {"level": "43", "character": "douglas-falcon",
+                           "slug": "douglas-falcon", "zone": "western plague lands",
+                           "names": "mold rhymes with mold"}}
 
 
 # ---------------------------------------------------------------- parsing
