@@ -102,6 +102,9 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 | `search eval` lane | **reproducible-inference** | Validates search evaluation — reproducible inference. |
 | `ask eval` lane | **reproducible-inference** | Validates ask evaluation — reproducible inference. |
 | `trust probes` lane | **trust-root** | Validates trust probes — trust root. |
+| `queue watchdog` lane (new) | **reproducible-inference** | Detects a silent merge queue — process component; added by the Stage-3 PR from build/limbo-enforcers (7dd3969). |
+| `stale-card reaper` lane (new) | **reproducible-inference** | Flags stale board cards — process component; added by the Stage-3 PR from build/limbo-enforcers (7dd3969). |
+| `hand-step ledger` lane (new) | **reproducible-inference** | Records owner hand steps and flags repeats — process component; added by the Stage-3 PR from build/limbo-enforcers (7dd3969). |
 
 ## Per-Gate Planted-Failure Tests
 
@@ -131,7 +134,7 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 5. **Random source** — Plants a script using `random` or `uuid`; the intent corpus gate must refuse naming the source.
 6. **Recipe KB drift** — Plants a recipe KB key mismatch; the stress suite must refuse naming the drift.
 7. **Fake proof** — Plants a script that produces a false-positive pass without a named failure; the gate must refuse the pass.
-8. **False not-applicable** — Plants a lane that should be not-applicable but reports pass; the gate must refuse the pass.
+8. **False not-applicable** — Plants a failing lane that reports not-applicable to dodge its failure; the gate must refuse the dodge and run the lane.
 
 ### `build-serve-health` Gate
 
@@ -155,6 +158,8 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 3. **Missing trust-root script** — Deletes `merge_pr.py`; the gate must refuse naming the missing file.
 4. **Drifted ruleset** — Plants a ruleset change via API; the gate must refuse naming the ruleset drift.
 5. **Unpinned path** — Plants a path not in the PINNED tuple; the gate must refuse naming the unpinned path.
+6. **False not-applicable on the merge path** — trustprobes.py plants a failing merge-path lane that reports not-applicable; the gate must refuse the bypass so a broken merge cannot slip through as skipped.
+7. **Fake proof on the merge path** — trustprobes.py plants a fabricated green receipt for a red merge; the gate must refuse naming the fake proof.
 
 ## Ruleset Definition
 
@@ -175,13 +180,13 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 
 ## Sign-off binding and the signed set
 
-**Binding the signature to the artifact.** The owner signs the Stage-1 text once. The Stage-3 PR pins that signed text by sha256 in the PR body, and its merge condition asserts the landed required-check set and the workflow shape equal the signed set, check names byte-identical. Nothing merges on "close enough."
+**Binding the signature to the artifact.** The owner signs the Stage-1 text once. The Stage-1 signed set is the ci.yml text, the ruleset text, AND the adaptation diffs (charter, Execution sequence 3). The Stage-3 PR pins that signed set by sha256 in the PR body, and its own checks — run by `testing/signed_set_check.py` (*to be built inside the rebuild PR; its digest recorded in the root receipt*) — assert the landed required-check set, the workflow shape, and the gate-file diffs equal the signed set. Nothing merges on "close enough."
 
 **The signed set covers every gate file the rebuild touches.** `testing/gates_parity.py` currently admits exactly two execution shapes (legacy, grouped) and refuses all others — "half-migrated is not a shape." A ci.yml with four per-category jobs is a third shape, so adapting `gates_parity.py` (and `testing/highway.py` if needed) ships IN the same rebuild PR, inside the signed set, with digests recorded — never as an unsigned follow-up that would be a gate change outside the owner's hand.
 
 **The ruleset restore is proof, not assertion.** The Stage-3 restore captures the restored ruleset JSON in its receipt at `/usr/local/lib/notthott/ruleset.json`, verified with a ruleset-reading token, so "restored" is demonstrated rather than claimed.
 
-**Gate-file adaptations ride the same PR.** `gates_parity.py` (pipeline shape), `highway.py` (executor), and `numbers_gate.py` (/stats coverage) adapt in the Stage-3 PR; their digests land in the ROOT step's receipt at `/usr/local/lib/notthott/root-receipt.json`.
+**Gate-file adaptations ride the same PR.** `gates_parity.py` (pipeline shape), `highway.py` (executor), `testing/gates.py` (the three enforcer lanes), and `numbers_gate.py` (/stats coverage) adapt in the Stage-3 PR; their diffs are part of the Stage-1 signed set and their digests land in the ROOT step's receipt at `/usr/local/lib/notthott/root-receipt.json`.
 
 ## Gate Script Mapping
 
@@ -195,8 +200,12 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 |- `testing/coverage_gate.py` (data coverage)
 |- `testing/data_census.py` (data census)
 |- `testing/design_gate.py` (design system)
+|- `testing/layout_gate.py` (layout gate)
 |- `testing/docs_gate.py` (docs site-first)
 |- `testing/no_model_gate.py` (no-model constraint)
+|- `testing/numbers_gate.py` (numbers validation)
+|- `testing/portability.py` (portability static scan)
+|- `testing/style_gate.py` (style gate)
 |- `testing/precedence_gate.py` (precedence validation)
 |- `testing/refusal_census.py` (refusal census)
 |- `testing/roadmap_gate.py` (roadmap projection)
@@ -210,10 +219,19 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 |- `testing/autonomy_check.py` (autonomy check)
 |- `testing/determinism.py` (determinism ratchet)
 |- `testing/import_stress.py` (importer stress)
+|- `testing/corpus_intake.py` (intent corpus intake)
+|- `testing/torture_loop.py` (torture loop)
 |- `testing/issue_links.py` (issues tracking)
 |- `testing/learning_gate.py` (learning gate)
 |- `testing/loop_export.py` (loop export)
 |- `testing/loop_watchdog.py` (loop watchdog)
+|- `testing/highway.py` (lane executor and receipts)
+|- `testing/gates_parity.py` (pipeline parity)
+|- `testing/search_eval.py` (search evaluation)
+|- `testing/autonomy_runner.py` (autonomy runner)
+|- `testing/hand_step_ledger.py` (hand-step ledger enforcer)
+|- `testing/queue_watchdog.py` (queue watchdog enforcer)
+|- `testing/stale_card_reaper.py` (stale-card reaper enforcer)
 |- `testing/process_watchdog.py` (process watchdog)
 |- `testing/agy_verdict.py` (AGY verdict)
 |- `testing/agy_packet.py` (AGY packet)
@@ -232,11 +250,16 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 |- `testing/link_gate.py` (link resolution)
 |- `testing/map_gate.py` (map gate + mapping coverage — both uses)
 |- `testing/mapping_gate.py` (mapping coverage)
-|- `testing/numbers_gate.py` (numbers validation)
 |- `testing/serve_gate.py` (serve gate)
 |- `testing/site_gates.py` (site gates)
-|- `testing/style_gate.py` (style gate — moved from data-accuracy)
+|- `testing/serve.py` (serve harness)
 |- `testing/provenance_gate.py` (provenance gate — moved from reproducible-inference)
+|- `testing/price_history_gate.py` (price history)
+|- `testing/price_supply_gate.py` (price supply)
+|- `testing/quest_log_coverage_gate.py` (quest log coverage)
+|- `testing/trainer_services_gate.py` (trainer services)
+|- `testing/reputation_standing_gate.py` (reputation standing)
+|- `testing/item_repair_cost_gate.py` (repair cost)
 
 ### `trust-root` wraps:
 
@@ -244,6 +267,7 @@ Every current ci.yml job and step mapped to one of the four gates or marked DELE
 |- `testing/land.py` (lander)
 |- `testing/merge_pr.py` (merge path)
 |- `testing/promote.py` (promotion pin and page)
+|- `testing/triage.py` (promotion filter)
 |- `testing/trust_root.py` (pinned gate bytes check)
 
 ## Draft ci.yml
