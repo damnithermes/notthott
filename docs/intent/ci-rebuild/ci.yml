@@ -220,6 +220,16 @@ jobs:
       - name: importer stress
         run: python3 testing/import_stress.py
 
+      # Auction house stress (with self-test)
+      - name: auction house stress self-test
+        run: python3 testing/auction_stress.py --self-test
+      - name: auction house stress
+        run: python3 testing/auction_stress.py
+
+      # Intent corpus
+      - name: intent corpus
+        run: python3 testing/corpus_intake.py
+
       # Autonomy runner (with self-test)
       - name: autonomy runner self-test
         run: python3 testing/autonomy_runner.py --self-test
