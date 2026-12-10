@@ -1,15 +1,15 @@
 {
   "schema": "notthott-release/1",
   "current": {
-    "version": "v0.10.0",
-    "name": "Norgannon"
-  },
-  "next": {
     "version": "v0.11.0",
     "name": "Deeprun Tram"
   },
+  "next": {
+    "version": "v0.12.0",
+    "name": "Algalon"
+  },
   "sources": {
-    "VERSION": "dc24feb5bd35084d8ae32a4eafbec12352707d4662401fcbcc9bbd696cde77a9",
-    "RELEASES/NAMES.md": "4f6da033b91f362afb43abd0cc38ce84948c24ab25dee41c1e2770c6031dd77c"
+    "VERSION": "795d6bc79574d2aec03ad9cfec404bb95083c9dd210e6521e0d4199772d28d44",
+    "RELEASES/NAMES.md": "3ec58330b54d1b7af83773e3a338193e113ca596ddd371a21757d991b10e0998"
   }
 }
