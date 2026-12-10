@@ -31,6 +31,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 
 import ci_steps
 import gates
@@ -82,6 +83,10 @@ GROUPED_STEPS = (
 
 LANE_STATUSES = {"pass", "cached", "skip", "fail", "timeout", "crash"}
 NOOP_RUN_RE = re.compile(r"^(?:echo\b|true\b|:)(?:\s|$)")
+STEP_MAPPING_KEYS = frozenset({
+    "name", "id", "if", "uses", "with", "run", "shell", "env",
+    "working-directory", "continue-on-error", "timeout-minutes",
+})
 
 
 def _strip_outer_quotes(text):
@@ -91,26 +96,47 @@ def _strip_outer_quotes(text):
 
 
 def parse_workflow_jobs(ci_text):
-    """Parse top-level `jobs:` and their steps (name, run, uses) without PyYAML."""
+    """Parse top-level `jobs:` and their steps (name, run, uses) without PyYAML.
+
+    Captures named steps (`- name:`), unnamed `- run:` steps (single-line and
+    multiline block scalars), `- uses:` steps, and steps opened by other keys
+    (`- id:`, `- if:`, `- env:`) that carry a subsequent `run:` key.
+    """
     lines = ci_text.splitlines()
     jobs = {}
     in_jobs = False
     current_job = None
     current_step = None
     in_multiline_run = False
+    multiline_min_indent = 10
+    multiline_allow_eight = False
+    multiline_block_indent = None
     multiline_buf = []
 
     def finish_multiline():
-        nonlocal in_multiline_run, multiline_buf
+        nonlocal in_multiline_run, multiline_buf, multiline_block_indent, multiline_allow_eight
         if in_multiline_run and current_step is not None:
             current_step["run"] = "\n".join(multiline_buf).strip("\n")
         in_multiline_run = False
         multiline_buf = []
+        multiline_block_indent = None
+        multiline_allow_eight = False
 
     for line in lines:
         if in_multiline_run:
-            if line.startswith("          ") or line.strip() == "":
-                multiline_buf.append(line[10:] if line.startswith("          ") else "")
+            if line.strip() == "":
+                multiline_buf.append("")
+                continue
+            indent = len(line) - len(line.lstrip(" "))
+            if multiline_block_indent is None:
+                if indent >= multiline_min_indent:
+                    multiline_block_indent = indent
+                elif multiline_allow_eight and indent == 8:
+                    key_m = re.match(r"^        ([a-zA-Z_-]+):\s*", line)
+                    if not (key_m and key_m.group(1) in STEP_MAPPING_KEYS):
+                        multiline_block_indent = indent
+            if multiline_block_indent is not None and indent >= multiline_block_indent:
+                multiline_buf.append(line[multiline_block_indent:])
                 continue
             finish_multiline()
 
@@ -149,6 +175,26 @@ def parse_workflow_jobs(ci_text):
             jobs[current_job]["steps"].append(current_step)
             continue
 
+        if re.match(r"^      - run:\s*\|[-+]?\s*$", line):
+            current_step = {"name": "", "run": "", "uses": ""}
+            jobs[current_job]["steps"].append(current_step)
+            in_multiline_run = True
+            multiline_min_indent = 9
+            multiline_allow_eight = True
+            multiline_block_indent = None
+            multiline_buf = []
+            continue
+
+        step_run_m = re.match(r"^      - run:\s*(.+?)\s*$", line)
+        if step_run_m:
+            current_step = {
+                "name": "",
+                "run": _strip_outer_quotes(step_run_m.group(1)),
+                "uses": "",
+            }
+            jobs[current_job]["steps"].append(current_step)
+            continue
+
         step_uses_m = re.match(r"^      - uses:\s*(.+?)\s*$", line)
         if step_uses_m:
             current_step = {
@@ -159,9 +205,21 @@ def parse_workflow_jobs(ci_text):
             jobs[current_job]["steps"].append(current_step)
             continue
 
+        if re.match(r"^      - [a-zA-Z_][a-zA-Z0-9_-]*:\s*", line):
+            current_step = {"name": "", "run": "", "uses": ""}
+            jobs[current_job]["steps"].append(current_step)
+            continue
+
         if current_step is not None:
-            if re.match(r"^        run:\s*\|\s*$", line):
+            sub_name_m = re.match(r"^        name:\s*(.+?)\s*$", line)
+            if sub_name_m and not current_step["name"]:
+                current_step["name"] = _strip_outer_quotes(sub_name_m.group(1))
+                continue
+            if re.match(r"^        run:\s*\|[-+]?\s*$", line):
                 in_multiline_run = True
+                multiline_min_indent = 9
+                multiline_allow_eight = False
+                multiline_block_indent = None
                 multiline_buf = []
                 continue
             run_m = re.match(r"^        run:\s*(.+?)\s*$", line)
@@ -177,13 +235,21 @@ def parse_workflow_jobs(ci_text):
     return jobs
 
 
-def check_permit_names():
-    text = open(PERMIT).read()
+def check_permit_names(expected=REQUIRED, permit_path=None):
+    """Assert `REQUIRED_CHECKS` in the autonomy permit names every expected check."""
+    path = PERMIT if permit_path is None else permit_path
+    try:
+        text = open(path, encoding="utf-8").read()
+    except OSError as exc:
+        return [f"cannot read autonomy permit {path}: {exc}"]
     key = text.find("REQUIRED_CHECKS")
     if key < 0:
         return ["REQUIRED_CHECKS not found in autonomy_permit.py"]
     i = text.find("(", key)
+    if i < 0:
+        return ["REQUIRED_CHECKS is not a literal tuple"]
     depth = 0
+    j = i
     for j in range(i, len(text)):
         if text[j] == "(":
             depth += 1
@@ -191,11 +257,13 @@ def check_permit_names():
             depth -= 1
             if depth == 0:
                 break
+    if depth != 0:
+        return ["REQUIRED_CHECKS is not a literal tuple"]
     try:
         names = [n for n in __import__("ast").literal_eval(text[i:j + 1]) if isinstance(n, str)]
     except Exception:
         return ["REQUIRED_CHECKS is not a literal tuple"]
-    return [f"required job name missing from the permit: {n}" for n in REQUIRED if n not in names]
+    return [f"required job name missing from the permit: {n}" for n in expected if n not in names]
 
 
 def classify_workflow(ci_text):
@@ -382,23 +450,27 @@ def four_job_problems(jobs, ci_text):
         named_steps = [s for s in job["steps"] if s.get("name")]
         if not named_steps:
             problems.append(f"four-job {jid} has no named steps")
-            continue
-        for step in named_steps:
+        else:
+            for step in named_steps:
+                run = (step.get("run") or "").strip()
+                if not run:
+                    problems.append(f"job {jid} step {step['name']!r} has no run: command")
+        for step in job["steps"]:
             run = (step.get("run") or "").strip()
             if not run:
-                problems.append(f"job {jid} step {step['name']!r} has no run: command")
                 continue
+            label = step["name"] if step.get("name") else "<unnamed>"
             if NOOP_RUN_RE.match(run):
                 problems.append(
-                    f"job {jid} step {step['name']!r} runs a no-op placeholder: {run!r}"
+                    f"job {jid} step {label!r} runs a no-op placeholder: {run!r}"
                 )
             if "testing/highway.py" in run and "--fast" in run:
                 problems.append(
-                    f"job {jid} step {step['name']!r} runs highway with --fast; CI must use --full"
+                    f"job {jid} step {label!r} runs highway with --fast; CI must use --full"
                 )
             if "testing/highway.py --lane " in run:
                 problems.append(
-                    f"job {jid} step {step['name']!r} uses legacy --lane inside four-job shape"
+                    f"job {jid} step {label!r} uses legacy --lane inside four-job shape"
                 )
 
     def job_runs(jid):
@@ -705,6 +777,54 @@ def self_test():
     checks.append(("four-job signed_set_check pointing at draft instead of landed ci.yml is refused",
                    any(".github/workflows/ci.yml" in x for x in p)))
 
+    # Unnamed-step NOOP and --fast checks (Observation 3: all steps with run:, not only named_steps)
+    unnamed_noop = clean_four + "      - run: echo sneaky-noop\n"
+    p = four_job_problems(parse_workflow_jobs(unnamed_noop), unnamed_noop)
+    checks.append(("four-job unnamed - run: echo no-op is refused",
+                   any("no-op" in x and "<unnamed>" in x for x in p)))
+
+    unnamed_fast = clean_four + "      - run: python3 testing/highway.py --fast --json\n"
+    p = four_job_problems(parse_workflow_jobs(unnamed_fast), unnamed_fast)
+    checks.append(("four-job unnamed - run: highway --fast is refused",
+                   any("--fast" in x and "<unnamed>" in x for x in p)))
+
+    # Permit-name parity planted defects (four-job mode vs legacy REQUIRED)
+    with tempfile.TemporaryDirectory(prefix="gates-parity-permit-") as tmp:
+        legacy_permit = os.path.join(tmp, "legacy_permit.py")
+        with open(legacy_permit, "w", encoding="utf-8") as fh:
+            fh.write(
+                'REQUIRED_CHECKS = ("pipeline", "portability (static)", '
+                '"vendor (no client art in version control)")\n'
+            )
+        rebuilt_permit = os.path.join(tmp, "rebuilt_permit.py")
+        with open(rebuilt_permit, "w", encoding="utf-8") as fh:
+            fh.write(
+                'REQUIRED_CHECKS = ("data-accuracy", "reproducible-inference", '
+                '"build-serve-health", "trust-root")\n'
+            )
+        partial_permit = os.path.join(tmp, "partial_permit.py")
+        with open(partial_permit, "w", encoding="utf-8") as fh:
+            fh.write(
+                'REQUIRED_CHECKS = ("data-accuracy", "reproducible-inference", '
+                '"build-serve-health")\n'
+            )
+
+        p = check_permit_names(FOUR_JOBS, permit_path=legacy_permit)
+        checks.append(("four-job refuses autonomy permit naming legacy three checks",
+                       all(any(j in x for x in p) for j in FOUR_JOBS)))
+
+        p = check_permit_names(FOUR_JOBS, permit_path=rebuilt_permit)
+        checks.append(("four-job accepts autonomy permit naming all four rebuilt checks",
+                       p == []))
+
+        p = check_permit_names(FOUR_JOBS, permit_path=partial_permit)
+        checks.append(("four-job refuses autonomy permit missing trust-root",
+                       any("trust-root" in x for x in p)))
+
+        p = check_permit_names(REQUIRED, permit_path=rebuilt_permit)
+        checks.append(("legacy mode refuses autonomy permit missing legacy checks",
+                       all(any(r in x for x in p) for r in REQUIRED)))
+
     return [f"parity self-test: {name}" for name, passed in checks if not passed]
 
 
@@ -716,6 +836,8 @@ def main(argv=None):
                    help="JSON document written by a highway run")
     p.add_argument("--ci", metavar="PATH", default=ci_steps.CI,
                    help="workflow file to validate (default: .github/workflows/ci.yml)")
+    p.add_argument("--permit", metavar="PATH", default=PERMIT,
+                   help="autonomy permit source file (default: testing/autonomy_permit.py)")
     p.add_argument("--self-test", action="store_true",
                    help="run only the receipt and workflow-shape self-test")
     args = p.parse_args([] if argv is None else argv)
@@ -769,11 +891,12 @@ def main(argv=None):
         for n in REQUIRED:
             if f"name: {n}" not in ci_text:
                 problems.append(f"required job renamed or gone: {n}")
-        problems += check_permit_names()
+        problems += check_permit_names(REQUIRED, permit_path=args.permit)
     elif mode == "four-job":
         for n in FOUR_JOBS:
             if f"name: {n}" not in ci_text:
                 problems.append(f"required four-job check renamed or gone: {n}")
+        problems += check_permit_names(FOUR_JOBS, permit_path=args.permit)
 
     if args.receipt:
         try:
@@ -796,7 +919,7 @@ def main(argv=None):
                         if args.receipt else "no receipt was supplied to this invocation")
         print(f"PARITY: GREEN — four-job: 4 required jobs verified, registry holds "
               f"{len(gates.ALL)} lanes ({len(old)} frozen + {len(ADDITIONS)} permitted additions), "
-              f"{receipt_note}, self-test green")
+              f"{receipt_note}, permit names intact, self-test green")
     elif mode == "grouped":
         receipt_note = (f"the receipt carries exactly those {len(gates.ALL)} ids"
                         if args.receipt else "no receipt was supplied to this invocation")

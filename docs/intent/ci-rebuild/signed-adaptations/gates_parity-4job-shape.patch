@@ -1,8 +1,8 @@
 diff --git a/testing/gates_parity.py b/testing/gates_parity.py
-index 2939f3b..b01c91c 100644
+index 2939f3b..dfd9c84 100644
 --- a/testing/gates_parity.py
 +++ b/testing/gates_parity.py
-@@ -1,33 +1,35 @@
+@@ -1,34 +1,37 @@
  #!/usr/bin/env python3
 -"""The pipeline/registry gate. Two execution shapes are legal, and nothing else.
 +"""The pipeline/registry gate. Three execution shapes are legal, and nothing else.
@@ -57,9 +57,11 @@ index 2939f3b..b01c91c 100644
  import os
 +import re
  import sys
++import tempfile
  
  import ci_steps
-@@ -37,6 +39,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
+ import gates
+@@ -37,6 +40,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
  OLD_CI = os.path.join(HERE, "fixtures", "ci.yml.before")
  PERMIT = os.path.join(HERE, "..", "testing", "autonomy_permit.py")
  REQUIRED = ("pipeline", "portability (static)", "vendor (no client art in version control)")
@@ -68,7 +70,7 @@ index 2939f3b..b01c91c 100644
  
  # A step may be renamed only through an explicit, dated permit. The frozen
  # pre-refactor snapshot stays frozen: the permit is the visible record of a
-@@ -50,18 +54,127 @@ RENAMES = {
+@@ -50,27 +55,201 @@ RENAMES = {
          "lane now reports a delta and proves the mechanism"),
  }
  
@@ -107,6 +109,10 @@ index 2939f3b..b01c91c 100644
  
  LANE_STATUSES = {"pass", "cached", "skip", "fail", "timeout", "crash"}
 +NOOP_RUN_RE = re.compile(r"^(?:echo\b|true\b|:)(?:\s|$)")
++STEP_MAPPING_KEYS = frozenset({
++    "name", "id", "if", "uses", "with", "run", "shell", "env",
++    "working-directory", "continue-on-error", "timeout-minutes",
++})
 +
 +
 +def _strip_outer_quotes(text):
@@ -116,26 +122,47 @@ index 2939f3b..b01c91c 100644
 +
 +
 +def parse_workflow_jobs(ci_text):
-+    """Parse top-level `jobs:` and their steps (name, run, uses) without PyYAML."""
++    """Parse top-level `jobs:` and their steps (name, run, uses) without PyYAML.
++
++    Captures named steps (`- name:`), unnamed `- run:` steps (single-line and
++    multiline block scalars), `- uses:` steps, and steps opened by other keys
++    (`- id:`, `- if:`, `- env:`) that carry a subsequent `run:` key.
++    """
 +    lines = ci_text.splitlines()
 +    jobs = {}
 +    in_jobs = False
 +    current_job = None
 +    current_step = None
 +    in_multiline_run = False
++    multiline_min_indent = 10
++    multiline_allow_eight = False
++    multiline_block_indent = None
 +    multiline_buf = []
 +
 +    def finish_multiline():
-+        nonlocal in_multiline_run, multiline_buf
++        nonlocal in_multiline_run, multiline_buf, multiline_block_indent, multiline_allow_eight
 +        if in_multiline_run and current_step is not None:
 +            current_step["run"] = "\n".join(multiline_buf).strip("\n")
 +        in_multiline_run = False
 +        multiline_buf = []
++        multiline_block_indent = None
++        multiline_allow_eight = False
 +
 +    for line in lines:
 +        if in_multiline_run:
-+            if line.startswith("          ") or line.strip() == "":
-+                multiline_buf.append(line[10:] if line.startswith("          ") else "")
++            if line.strip() == "":
++                multiline_buf.append("")
++                continue
++            indent = len(line) - len(line.lstrip(" "))
++            if multiline_block_indent is None:
++                if indent >= multiline_min_indent:
++                    multiline_block_indent = indent
++                elif multiline_allow_eight and indent == 8:
++                    key_m = re.match(r"^        ([a-zA-Z_-]+):\s*", line)
++                    if not (key_m and key_m.group(1) in STEP_MAPPING_KEYS):
++                        multiline_block_indent = indent
++            if multiline_block_indent is not None and indent >= multiline_block_indent:
++                multiline_buf.append(line[multiline_block_indent:])
 +                continue
 +            finish_multiline()
 +
@@ -149,7 +176,7 @@ index 2939f3b..b01c91c 100644
 +            current_job = None
 +            current_step = None
 +            continue
-+
+ 
 +        job_m = re.match(r"^  ([a-zA-Z0-9_-]+):\s*$", line)
 +        if job_m:
 +            current_job = job_m.group(1)
@@ -158,7 +185,9 @@ index 2939f3b..b01c91c 100644
 +            continue
 +        if current_job is None:
 +            continue
-+
+ 
+-def check_permit_names():
+-    text = open(PERMIT).read()
 +        jname_m = re.match(r"^    name:\s*(.+?)\s*$", line)
 +        if jname_m:
 +            jobs[current_job]["name"] = _strip_outer_quotes(jname_m.group(1))
@@ -174,6 +203,26 @@ index 2939f3b..b01c91c 100644
 +            jobs[current_job]["steps"].append(current_step)
 +            continue
 +
++        if re.match(r"^      - run:\s*\|[-+]?\s*$", line):
++            current_step = {"name": "", "run": "", "uses": ""}
++            jobs[current_job]["steps"].append(current_step)
++            in_multiline_run = True
++            multiline_min_indent = 9
++            multiline_allow_eight = True
++            multiline_block_indent = None
++            multiline_buf = []
++            continue
++
++        step_run_m = re.match(r"^      - run:\s*(.+?)\s*$", line)
++        if step_run_m:
++            current_step = {
++                "name": "",
++                "run": _strip_outer_quotes(step_run_m.group(1)),
++                "uses": "",
++            }
++            jobs[current_job]["steps"].append(current_step)
++            continue
++
 +        step_uses_m = re.match(r"^      - uses:\s*(.+?)\s*$", line)
 +        if step_uses_m:
 +            current_step = {
@@ -184,9 +233,21 @@ index 2939f3b..b01c91c 100644
 +            jobs[current_job]["steps"].append(current_step)
 +            continue
 +
++        if re.match(r"^      - [a-zA-Z_][a-zA-Z0-9_-]*:\s*", line):
++            current_step = {"name": "", "run": "", "uses": ""}
++            jobs[current_job]["steps"].append(current_step)
++            continue
++
 +        if current_step is not None:
-+            if re.match(r"^        run:\s*\|\s*$", line):
++            sub_name_m = re.match(r"^        name:\s*(.+?)\s*$", line)
++            if sub_name_m and not current_step["name"]:
++                current_step["name"] = _strip_outer_quotes(sub_name_m.group(1))
++                continue
++            if re.match(r"^        run:\s*\|[-+]?\s*$", line):
 +                in_multiline_run = True
++                multiline_min_indent = 9
++                multiline_allow_eight = False
++                multiline_block_indent = None
 +                multiline_buf = []
 +                continue
 +            run_m = re.match(r"^        run:\s*(.+?)\s*$", line)
@@ -200,15 +261,40 @@ index 2939f3b..b01c91c 100644
 +
 +    finish_multiline()
 +    return jobs
- 
- 
- def check_permit_names():
-@@ -85,12 +198,58 @@ def check_permit_names():
-     return [f"required job name missing from the permit: {n}" for n in REQUIRED if n not in names]
- 
- 
--def pipeline_mode(steps):
--    """legacy, grouped, or unknown. Half-migrated matches neither on purpose."""
++
++
++def check_permit_names(expected=REQUIRED, permit_path=None):
++    """Assert `REQUIRED_CHECKS` in the autonomy permit names every expected check."""
++    path = PERMIT if permit_path is None else permit_path
++    try:
++        text = open(path, encoding="utf-8").read()
++    except OSError as exc:
++        return [f"cannot read autonomy permit {path}: {exc}"]
+     key = text.find("REQUIRED_CHECKS")
+     if key < 0:
+         return ["REQUIRED_CHECKS not found in autonomy_permit.py"]
+     i = text.find("(", key)
++    if i < 0:
++        return ["REQUIRED_CHECKS is not a literal tuple"]
+     depth = 0
++    j = i
+     for j in range(i, len(text)):
+         if text[j] == "(":
+             depth += 1
+@@ -78,19 +257,67 @@ def check_permit_names():
+             depth -= 1
+             if depth == 0:
+                 break
++    if depth != 0:
++        return ["REQUIRED_CHECKS is not a literal tuple"]
+     try:
+         names = [n for n in __import__("ast").literal_eval(text[i:j + 1]) if isinstance(n, str)]
+     except Exception:
+         return ["REQUIRED_CHECKS is not a literal tuple"]
+-    return [f"required job name missing from the permit: {n}" for n in REQUIRED if n not in names]
++    return [f"required job name missing from the permit: {n}" for n in expected if n not in names]
++
++
 +def classify_workflow(ci_text):
 +    """Classify a workflow strictly: legacy, grouped, four-job, or unknown.
 +
@@ -247,8 +333,10 @@ index 2939f3b..b01c91c 100644
 +        return "unknown"
 +
 +    return "unknown"
-+
-+
+ 
+ 
+-def pipeline_mode(steps):
+-    """legacy, grouped, or unknown. Half-migrated matches neither on purpose."""
 +def pipeline_mode(steps, ci_text=None):
 +    """legacy, grouped, four-job, or unknown. Half-migrated matches none on purpose."""
 +    if ci_text is not None:
@@ -266,7 +354,7 @@ index 2939f3b..b01c91c 100644
          return "grouped"
      return "unknown"
  
-@@ -101,8 +260,12 @@ def registry_problems(old):
+@@ -101,8 +328,12 @@ def registry_problems(old):
      Returns (problems, notes, lanes, by_name)."""
      problems, notes = [], []
      lanes = {l["id"]: l for l in gates.ALL}
@@ -281,7 +369,7 @@ index 2939f3b..b01c91c 100644
  
      by_name = {l["name"]: l for l in gates.ALL}
      if len(by_name) != len(gates.ALL):
-@@ -132,6 +295,12 @@ def registry_problems(old):
+@@ -132,6 +363,12 @@ def registry_problems(old):
          want_id = ci_steps.unique_ids(old)[old.index(s)]
          if l["id"] != want_id and not permit:
              problems.append(f"lane id renamed (orphans census/permit keys): {l['id']} != {want_id}")
@@ -294,7 +382,7 @@ index 2939f3b..b01c91c 100644
      for l in gates.ALL:
          if l["name"] not in {s["name"] for s in old} and l["id"] not in permitted_new_ids:
              problems.append(f"lane has no CI step: {l['id']}")
-@@ -178,6 +347,132 @@ def grouped_problems(new):
+@@ -178,6 +415,136 @@ def grouped_problems(new):
      return problems
  
  
@@ -333,23 +421,27 @@ index 2939f3b..b01c91c 100644
 +        named_steps = [s for s in job["steps"] if s.get("name")]
 +        if not named_steps:
 +            problems.append(f"four-job {jid} has no named steps")
-+            continue
-+        for step in named_steps:
++        else:
++            for step in named_steps:
++                run = (step.get("run") or "").strip()
++                if not run:
++                    problems.append(f"job {jid} step {step['name']!r} has no run: command")
++        for step in job["steps"]:
 +            run = (step.get("run") or "").strip()
 +            if not run:
-+                problems.append(f"job {jid} step {step['name']!r} has no run: command")
 +                continue
++            label = step["name"] if step.get("name") else "<unnamed>"
 +            if NOOP_RUN_RE.match(run):
 +                problems.append(
-+                    f"job {jid} step {step['name']!r} runs a no-op placeholder: {run!r}"
++                    f"job {jid} step {label!r} runs a no-op placeholder: {run!r}"
 +                )
 +            if "testing/highway.py" in run and "--fast" in run:
 +                problems.append(
-+                    f"job {jid} step {step['name']!r} runs highway with --fast; CI must use --full"
++                    f"job {jid} step {label!r} runs highway with --fast; CI must use --full"
 +                )
 +            if "testing/highway.py --lane " in run:
 +                problems.append(
-+                    f"job {jid} step {step['name']!r} uses legacy --lane inside four-job shape"
++                    f"job {jid} step {label!r} uses legacy --lane inside four-job shape"
 +                )
 +
 +    def job_runs(jid):
@@ -427,7 +519,7 @@ index 2939f3b..b01c91c 100644
  def receipt_problems(doc, require_execution=None):
      """The run's own JSON, against the registry, in both directions.
  
-@@ -236,13 +531,74 @@ def _fake_receipt(ids, **overrides):
+@@ -236,13 +603,74 @@ def _fake_receipt(ids, **overrides):
      return doc
  
  
@@ -504,7 +596,7 @@ index 2939f3b..b01c91c 100644
      checks.append(("a receipt carrying exactly the registry is green",
                     receipt_problems(_fake_receipt(want), require_execution=True) == []))
  
-@@ -286,7 +642,70 @@ def self_test():
+@@ -286,7 +714,118 @@ def self_test():
      p = receipt_problems(_fake_receipt(want, header={"source": "elsewhere"}), require_execution=True)
      checks.append(("a receipt from another source is refused", any("source" in x for x in p)))
  
@@ -572,11 +664,59 @@ index 2939f3b..b01c91c 100644
 +    checks.append(("four-job signed_set_check pointing at draft instead of landed ci.yml is refused",
 +                   any(".github/workflows/ci.yml" in x for x in p)))
 +
++    # Unnamed-step NOOP and --fast checks (Observation 3: all steps with run:, not only named_steps)
++    unnamed_noop = clean_four + "      - run: echo sneaky-noop\n"
++    p = four_job_problems(parse_workflow_jobs(unnamed_noop), unnamed_noop)
++    checks.append(("four-job unnamed - run: echo no-op is refused",
++                   any("no-op" in x and "<unnamed>" in x for x in p)))
++
++    unnamed_fast = clean_four + "      - run: python3 testing/highway.py --fast --json\n"
++    p = four_job_problems(parse_workflow_jobs(unnamed_fast), unnamed_fast)
++    checks.append(("four-job unnamed - run: highway --fast is refused",
++                   any("--fast" in x and "<unnamed>" in x for x in p)))
++
++    # Permit-name parity planted defects (four-job mode vs legacy REQUIRED)
++    with tempfile.TemporaryDirectory(prefix="gates-parity-permit-") as tmp:
++        legacy_permit = os.path.join(tmp, "legacy_permit.py")
++        with open(legacy_permit, "w", encoding="utf-8") as fh:
++            fh.write(
++                'REQUIRED_CHECKS = ("pipeline", "portability (static)", '
++                '"vendor (no client art in version control)")\n'
++            )
++        rebuilt_permit = os.path.join(tmp, "rebuilt_permit.py")
++        with open(rebuilt_permit, "w", encoding="utf-8") as fh:
++            fh.write(
++                'REQUIRED_CHECKS = ("data-accuracy", "reproducible-inference", '
++                '"build-serve-health", "trust-root")\n'
++            )
++        partial_permit = os.path.join(tmp, "partial_permit.py")
++        with open(partial_permit, "w", encoding="utf-8") as fh:
++            fh.write(
++                'REQUIRED_CHECKS = ("data-accuracy", "reproducible-inference", '
++                '"build-serve-health")\n'
++            )
++
++        p = check_permit_names(FOUR_JOBS, permit_path=legacy_permit)
++        checks.append(("four-job refuses autonomy permit naming legacy three checks",
++                       all(any(j in x for x in p) for j in FOUR_JOBS)))
++
++        p = check_permit_names(FOUR_JOBS, permit_path=rebuilt_permit)
++        checks.append(("four-job accepts autonomy permit naming all four rebuilt checks",
++                       p == []))
++
++        p = check_permit_names(FOUR_JOBS, permit_path=partial_permit)
++        checks.append(("four-job refuses autonomy permit missing trust-root",
++                       any("trust-root" in x for x in p)))
++
++        p = check_permit_names(REQUIRED, permit_path=rebuilt_permit)
++        checks.append(("legacy mode refuses autonomy permit missing legacy checks",
++                       all(any(r in x for x in p) for r in REQUIRED)))
++
 +    return [f"parity self-test: {name}" for name, passed in checks if not passed]
  
  
  def main(argv=None):
-@@ -294,14 +713,16 @@ def main(argv=None):
+@@ -294,14 +833,18 @@ def main(argv=None):
      never inherit the caller's own command line."""
      p = argparse.ArgumentParser(description="the pipeline/registry gate")
      p.add_argument("--receipt", metavar="PATH",
@@ -584,6 +724,8 @@ index 2939f3b..b01c91c 100644
 +                   help="JSON document written by a highway run")
 +    p.add_argument("--ci", metavar="PATH", default=ci_steps.CI,
 +                   help="workflow file to validate (default: .github/workflows/ci.yml)")
++    p.add_argument("--permit", metavar="PATH", default=PERMIT,
++                   help="autonomy permit source file (default: testing/autonomy_permit.py)")
      p.add_argument("--self-test", action="store_true",
 -                   help="run only the grouped receipt self-test")
 +                   help="run only the receipt and workflow-shape self-test")
@@ -596,7 +738,7 @@ index 2939f3b..b01c91c 100644
          for f in failures:
              print(f"  FAIL  {f}")
          print("VERDICT:", "RED" if failures else "GREEN")
-@@ -309,39 +730,50 @@ def main(argv=None):
+@@ -309,39 +852,51 @@ def main(argv=None):
  
      problems = []
      old = ci_steps.old_steps()
@@ -663,15 +805,16 @@ index 2939f3b..b01c91c 100644
 +        for n in REQUIRED:
 +            if f"name: {n}" not in ci_text:
 +                problems.append(f"required job renamed or gone: {n}")
-+        problems += check_permit_names()
++        problems += check_permit_names(REQUIRED, permit_path=args.permit)
 +    elif mode == "four-job":
 +        for n in FOUR_JOBS:
 +            if f"name: {n}" not in ci_text:
 +                problems.append(f"required four-job check renamed or gone: {n}")
++        problems += check_permit_names(FOUR_JOBS, permit_path=args.permit)
  
      if args.receipt:
          try:
-@@ -359,7 +791,13 @@ def main(argv=None):
+@@ -359,7 +914,13 @@ def main(argv=None):
          return 1
      for n in notes:
          print(f"  note: {n}")
@@ -681,7 +824,7 @@ index 2939f3b..b01c91c 100644
 +                        if args.receipt else "no receipt was supplied to this invocation")
 +        print(f"PARITY: GREEN — four-job: 4 required jobs verified, registry holds "
 +              f"{len(gates.ALL)} lanes ({len(old)} frozen + {len(ADDITIONS)} permitted additions), "
-+              f"{receipt_note}, self-test green")
++              f"{receipt_note}, permit names intact, self-test green")
 +    elif mode == "grouped":
          receipt_note = (f"the receipt carries exactly those {len(gates.ALL)} ids"
                          if args.receipt else "no receipt was supplied to this invocation")

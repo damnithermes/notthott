@@ -3,8 +3,8 @@
 
 `gh pr merge` does not read CI, and it skips the duplicate check and the
 evidence line. GitHub itself refuses a red merge now: the `main protection`
-ruleset requires a pull request and the three checks (`pipeline`,
-`portability (static)`, `vendor (no client art in version control)`) green on
+ruleset requires a pull request and the four checks (`data-accuracy`,
+`reproducible-inference`, `build-serve-health`, `trust-root`) green on
 the exact head sha. That refusal arrives at the merge attempt and names no
 check, so a worker learns "blocked", not which run failed. This script refuses
 earlier and with a better reason: it names the check that failed, refuses a
@@ -22,7 +22,7 @@ python3 testing/merge_pr.py --auto 170
 still runs — the body preflight, the duplicate check, the BEHIND recovery —
 and the final act is GitHub's `enablePullRequestAutoMerge` with the head
 pinned, not `gh pr merge`: the worker arms and leaves, and GitHub squash-
-merges when the three required checks go green on that exact head. A head
+merges when the four required checks go green on that exact head. A head
 whose checks are still running or not yet reported may be armed — that is
 the point — but a head whose check is red, cancelled or skipped is refused,
 because arming is not a way to launder a known-red sha. The branch is

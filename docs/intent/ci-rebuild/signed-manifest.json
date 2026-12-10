@@ -10,6 +10,14 @@
   },
   "adaptations_dir": "docs/intent/ci-rebuild/signed-adaptations",
   "adaptations": {
+    "autonomy_permit-4job-checks.patch": {
+      "patch_sha256": "f33d5473320dbdb556a88aa643ea15e5b19eaa64d1b95d8906875878c78e6256",
+      "targets": {
+        "docs/qa/autonomy/permits/stale-ruleset-paragraph.json": "cd545826eb9cf82d8a65a16c63545054eda40b27a91ed43d26827360151795a2",
+        "testing/autonomy_permit.py": "fef199cf7298f7713a956788816418fd07c33d2460bdc699864f70dc37065ce5",
+        "testing/merge_pr.py": "adb2f97546f7d53a3ce5b68a581e148f3e2cc99cbcb02ca7e44a304c31afaa00"
+      }
+    },
     "gates-enforcer-lanes.patch": {
       "patch_sha256": "67f18ff52537ceecf13c8f1e5bf82edcd559c04a0790513b78aab33e37467566",
       "targets": {
@@ -17,9 +25,9 @@
       }
     },
     "gates_parity-4job-shape.patch": {
-      "patch_sha256": "7747e4e9d6def03742fd963020c55b998625f5c10086a20313fb5662a21ad9ff",
+      "patch_sha256": "c2b89748709646232e5e2bf304f63c7fea8c96b8e667ab4f41f4a191f7f7bf0f",
       "targets": {
-        "testing/gates_parity.py": "46c805d91d6861dd18e821de855dbda06e48dfa69bb8ff6260d71c947ba607d3"
+        "testing/gates_parity.py": "bfd099247641c3ee84d2fc14c73fa74cfae69b64c46fce90ffdbbb220e468ca3"
       }
     },
     "hand_step_ledger.patch": {
