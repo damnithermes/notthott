@@ -77,13 +77,15 @@ can read the client and get most of its answer elsewhere.
 | leveling | route-model | no data | no data | The planner reads the vendored polestar route model. The client carries no route or guide table. |
 | turnins | route-model + quest-pack | no data | no data | Turn-in locations are the quest pack's. The client has no quest-giver coordinate table. |
 | open_quests | route-model + character-state | no data | no data | The open-quest list is the route model's, filtered by the imported character state. |
+| turnins_by_name | route-model + quest-pack | no data | no data | Turn-in locations by quest name are the quest pack's; the client has no quest-giver coordinate table. |
+| open_quests_in_zone | route-model + character-state | no data | no data | Open quests in a zone are the route model's, filtered by imported character state and zone. |
+| open_quests_zone | route-model + character-state | no data | no data | Zone-only pickup suggestions are the route model's; the client holds no quest log. |
 | drafted_guide | route-model + character-state | no data | no data | The guide is drafted from the route model and the character's own completed quests. |
 | auction_plan | auction-snapshot + knowledge-base | no data | no data | Prices are the Blizzard auction snapshot, recipes and items the KB. Neither is a client table. |
 | auction_report | auction-snapshot | no data | no data | The report restates the plan and the snapshot it stood on. |
 | recipe_flips | auction-snapshot + knowledge-base | no data | no data | Margins are snapshot prices joined to KB recipes. The client's `SpellReagents` holds reagent ids but not costs, so it cannot answer a margin. |
 | profession_gold | auction-snapshot + knowledge-base | no data | no data | The answer is priced data over the KB's recipe index. |
 | flip_scan | auction-snapshot | no data | no data | A scan of the auction snapshot; no client table is read. |
-| vendor_watch | auction-snapshot + vendor price file | no data | no data | Vendor prices come from the dated vendor file and the KB; the client's `ItemSparse.SellPrice` is what a vendor pays, not what one charges. |
 | addon_install | prose | no data | no data | Fixed prose and the addon release archive. No dataset answers it. |
 | timeline | client | `Item.ID`, `ItemSparse.ID`, `ItemSparse.Display_lang`, `QuestXP.ID`, `SpellEffect.ID`, `SpellName.ID`, `SpellName.Name_lang`, `SpellReagents.ID` | mapped | Two pinned builds are diffed table by table; a row is named by `ID`, and the two text tables are named by their display column. |
 | talents | client | `Talent.ID`, `Talent.TabID`, `Talent.TierID`, `Talent.ColumnIndex`, `Talent.SpellID`, `TalentTab.ID`, `TalentTab.Name_lang`, `ChrClasses.ID`, `ChrClasses.Name_lang`, `Spell.ID`, `SpellName.ID`, `SpellName.Name_lang`, `SpellEffect.ID`, `SpellEffect.Effect`, `NumTalentsAtLevel.ID`, `NumTalentsAtLevel.NumberOfTalents` | mapped | The client tables are read at build time into the module's committed data; the page reads that. |

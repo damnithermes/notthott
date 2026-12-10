@@ -110,7 +110,7 @@ CLAIMS: tuple[Claim, ...] = (
     Claim(
         id="home/read-model",
         page="/",
-        text="Read model: 15 items · 3 quests · 4 NPCs",
+        text="Read model: 15 items · 5 quests · 7 NPCs",
         template="Read model: {items} items · {quests} quests · {npcs} NPCs",
         queries=(
             _sql("items", "SELECT count(*) AS n FROM r_items"),

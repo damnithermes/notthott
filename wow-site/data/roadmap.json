@@ -1,10 +1,10 @@
 {
   "board": {
     "board": "notthott",
-    "fingerprint": "b1d8c4decbf60d0fbb3547cc4e367d1df836e9120f4c1337ff25a893f876089c"
+    "fingerprint": "a90bc33ca3955036fcb160b5922c18f52bea0a5ae7de78a82110a49cee5285ba"
   },
-  "doc_sha256": "1a653edb69347098fbaa6edf130703845e97706934e6cbde6ceaa15861976eef",
-  "generated_at": "2026-12-05T12:46:48-05:00",
+  "doc_sha256": "d59b07f0b8c098ee384794dfebeaa52f122c3b1071ccbea8e16c80831a14fdbf",
+  "generated_at": "2026-12-09T19:36:08-05:00",
   "items": [
     {
       "capability": "what changed between two client builds, and when",
@@ -63,6 +63,13 @@
       "theme": "know-where-you-are"
     },
     {
+      "capability": "where this NPC stands, on the map",
+      "card": null,
+      "route": "/npc/{id}/map",
+      "state": "shipped",
+      "theme": "know-where-you-are"
+    },
+    {
       "capability": "quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
       "card": null,
       "route": "/quest/{id}",
@@ -71,6 +78,13 @@
     },
     {
       "capability": "quest objectives with their sources — where each item an objective asks for drops, who sells it, or what makes it",
+      "card": null,
+      "route": "—",
+      "state": "shipped",
+      "theme": "know-where-you-are"
+    },
+    {
+      "capability": "a drop heatmap — where things drop, by zone, drawn on our own map",
       "card": null,
       "route": "—",
       "state": "shipped",
@@ -163,17 +177,22 @@
     {
       "capability": "vendor watch",
       "card": "t_bf7fd299",
-      "note": "waiting on data or a decision",
       "route": null,
-      "state": "next",
+      "state": "shelved",
       "theme": "know-what-it-is-worth"
     },
     {
       "capability": "repair cost on an item (what a vendor charges to repair it)",
-      "card": "t_771213be",
-      "note": "waiting on data or a decision",
-      "route": null,
-      "state": "next",
+      "card": null,
+      "route": "/item/{id}",
+      "state": "shipped",
+      "theme": "know-what-it-is-worth"
+    },
+    {
+      "capability": "price and supply on an item — how much is listed and at what asking price, over the window actually captured and no further",
+      "card": null,
+      "route": "/item/{id}",
+      "state": "shipped",
       "theme": "know-what-it-is-worth"
     },
     {
@@ -217,8 +236,22 @@
       "route": "/thanks",
       "state": "shipped",
       "theme": "know-what-is-true"
+    },
+    {
+      "capability": "a stats dashboard over the read model — quality mix, item distribution, class and profession coverage, each number linked to the page that proves it",
+      "card": null,
+      "route": "/stats",
+      "state": "shipped",
+      "theme": "know-what-is-true"
+    },
+    {
+      "capability": "the loop's own record — what it answered, what it refused, and the work behind each defect",
+      "card": null,
+      "route": "/pulse",
+      "state": "shipped",
+      "theme": "know-what-is-true"
     }
   ],
   "schema": "notthott-roadmap/1",
-  "source_sha": "fc7157ca2c92d3c2fc0679cfb937960df764569c"
+  "source_sha": "bdbdbbb3c7ba6192b60664fbbe8230e8e46575d4"
 }
