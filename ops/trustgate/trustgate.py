@@ -78,30 +78,37 @@ INSTALLED_PATH = Path("/usr/local/lib/notthott/trustgate.py")
 # would let a pull request remove its own file from the set it is measured
 # against. Adding a file is a policy change and takes a new install.
 PINNED = (
-    ".determinism.toml",
-    ".github/workflows/ci.yml",
-    "CODEOWNERS",
-    "testing/ci_steps.py",
-    "testing/determinism.py",
-    "testing/gates.py",
-    "testing/gates_parity.py",
-    "testing/highway.py",
-    "testing/land.py",
     "testing/merge_pr.py",
-    "testing/portability.py",
     "testing/pr_preflight.py",
     "testing/process_watchdog.py",
-    "testing/repin_trust_root.py",
+    "testing/land.py",
     "testing/triage.py",
     "testing/trust_root.py",
     "testing/trustprobes.py",
+    "testing/repin_trust_root.py",
+    "testing/highway.py",
+    "testing/gates.py",
+    "testing/portability.py",
     "testing/vendor_gate.py",
+    "testing/determinism.py",
+    ".determinism.toml",
+    "testing/gates_parity.py",
+    "testing/ci_steps.py",
+    ".github/workflows/ci.yml",
+    "CODEOWNERS",
+    "testing/signed_set_check.py",
+    "docs/intent/ci-rebuild/signed-manifest.json",
+    "docs/intent/ci-rebuild/ruleset.json",
+    "testing/queue_watchdog.py",
+    "testing/stale_card_reaper.py",
+    "testing/hand_step_ledger.py",
 )
 
 REQUIRED_CHECKS = (
-    "pipeline",
-    "portability (static)",
-    "vendor (no client art in version control)",
+    "data-accuracy",
+    "reproducible-inference",
+    "build-serve-health",
+    "trust-root",
 )
 
 
