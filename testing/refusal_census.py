@@ -97,12 +97,12 @@ STAMP = "%Y%m%dT%H%M%SZ"
 DEFAULT_URL = "http://127.0.0.1:8080"
 DEFAULT_THRESHOLD_HOURS = 6.0
 # The documented freshness bounds. `wow-auction/AH-CONTRACT.md` is the authority:
-# "default 180", and "`wow_vendor_watch.py` deliberately passes 25". They are
+# "default 180", and "`wow_vendor_watch.py` deliberately passes 70". They are
 # pinned here rather than imported so a change to the engine's default is a
 # deliberate change to this gate too — a contract the site is judged against
 # should not move when a function's default does.
 DEFAULT_BOUND_MIN = 180
-VENDOR_BOUND_MIN = 25
+VENDOR_BOUND_MIN = 70
 REFRESH_COMMAND = "wow_ah_sync.py"
 
 

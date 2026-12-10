@@ -1,11 +1,11 @@
 # Money Bananastand — character-state availability report
 
-Retrieved 2026-12-04 from `HermesAddon-43.lua` (dump block `Money-6796`), captured 2026-12-02 21:12:34Z. All timestamps below are UTC; ET = UTC−5. Character slug: `money-bananastand`, US Forever, Normal ruleset.
+Retrieved 2026-12-09 from `HermesAddon-53.lua` (dump block `Money-6796`), captured 2026-12-02 21:12:34Z. All timestamps below are UTC; ET = UTC−5. Character slug: `money-bananastand`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
 |---|---|---|---|
-| Identity | Money Bananastand, id 6796, level 6, Warrior, Alliance, guild Chosen | HermesAddon.lua dump | 2026-12-02T21:12:34Z |
+| Identity | Money Bananastand, id 6796, level 6, Warrior, Alliance, guild Chosen | HermesAddon-53.lua | 2026-12-02T21:12:34Z |
 | Zone / bind | unknown at capture (); bind Thendal Village; map 1415 | Dump `character` table | 2026-12-02T21:12:34Z |
 | Money | 0g 96s 2c (9602 copper) | Dump `character` table | 2026-12-02T21:12:34Z |
 | XP | 540/3600 | Dump `character` table | 2026-12-02T21:12:34Z |
@@ -15,7 +15,7 @@ Retrieved 2026-12-04 from `HermesAddon-43.lua` (dump block `Money-6796`), captur
 | Equipment | 7 slots: Thendal Warrior's Shirt, Watcher's Mail Chest, Thendal Warrior's Pants, Thendal Ranger's Shoes, Ancient Heirloom, Windblown Short Cloak, Worn Greatsword | Dump `equipment` | 2026-12-02T21:12:34Z |
 | Professions | Herbalism 3/75, Mining 11/75, First Aid 1/75, Fishing 4/75, Cooking 1/75, Swords 19/30, Two-Handed Swords 1/30, Maces 1/30, Two-Handed Maces 1/30, Daggers 1/30, Bows 1/30, Thrown 1/30, Unarmed 1/30, Defense 21/30 | Dump `professions` | 2026-12-02T21:12:34Z |
 | Talents | spent 0, unspent 0 | Dump `talents` | 2026-12-02T21:12:34Z |
-| Guild | Chosen, rank Alt (index 7), online 85/295 | Dump `guild` | 2026-12-02T21:12:34Z |
+| Guild | Chosen, rank Alt (index 7), online 41/314 | Dump `guild` | 2026-12-02T21:12:34Z |
 | Reputation | Darnassus Neutral 550/3000; Gnomeregan Exiles Neutral 2050/3000; Ironforge Neutral 2050/3000; Stormwind Friendly 3300/9000; High Order Friendly 3795/9000; Kirin Tor Friendly 3000/9000; Nightclaw Druids Neutral 0/3000 | Dump `reputation` | 2026-12-02T21:12:34Z |
 | Auras | none | Dump `auras` | 2026-12-02T21:12:34Z |
 | PVP | honor 0/5500, honorLevel 1, 0 kills | Dump `pvp` | 2026-12-02T21:12:34Z |

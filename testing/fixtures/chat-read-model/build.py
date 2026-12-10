@@ -278,6 +278,15 @@ NPCS = [
     {"id": 3074, "name": "Varia Hardhide", "title": "Leather Armor Merchant",
      "min_level": 7, "max_level": 7, "elite": 0, "zone": "Mulgore",
      "friendly_to": "H", "faction": "Thunder Bluff"},
+    {"id": 8417, "name": "Highlord Demitrian", "title": None, "min_level": 60,
+     "max_level": 60, "elite": 1, "zone": "Silithus", "friendly_to": None,
+     "faction": "Alliance"},
+    {"id": 10001, "name": "Krinkle Goodsteel", "title": "Gadgetzan Quartermaster",
+     "min_level": 35, "max_level": 35, "elite": 0, "zone": "Tanaris",
+     "friendly_to": None, "faction": "Gnomeregan Exiles"},
+    {"id": 10002, "name": "Quintus Wainworth", "title": "Mount Hyjal Guard",
+     "min_level": 60, "max_level": 60, "elite": 1, "zone": "Mount Hyjal",
+     "friendly_to": None, "faction": "Alliance"},
 ]
 
 QUESTS = [
@@ -303,6 +312,26 @@ QUESTS = [
         # the place is the same name in both columns.
         "start_where": "The Barrens", "end_where": "The Barrens",
     },
+    {
+        # Quest 5538: Krinkle Goodsteel turn-in is in Tanaris (Gadgetzan) but
+        # the quest's zone is Western Plaguelands. The turn-in location must
+        # come from end_where, not from zone.
+        "id": 5538, "name": "The Lost Mines of Darrowshire", "quest_level": 38,
+        "required_level": 35, "faction": "Alliance", "zone": "Western Plaguelands",
+        "start_npc": "Ranger Valdaron", "end_npc": "Krinkle Goodsteel",
+        "wowhead": None, "repeatable": 0,
+        "start_where": "Western Plaguelands", "end_where": "Tanaris",
+    },
+    {
+        # Quest 92842: Quintus Wainworth spawns in Mount Hyjal but the quest's
+        # zone is Western Plaguelands. end_where is NULL, so the turn-in page
+        # must not draw any zone (or the zone will be wrong).
+        "id": 92842, "name": "The Call to War", "quest_level": 60,
+        "required_level": 60, "faction": "Alliance", "zone": "Western Plaguelands",
+        "start_npc": "General Marcus", "end_npc": "Quintus Wainworth",
+        "wowhead": None, "repeatable": 0,
+        "start_where": "Western Plaguelands", "end_where": None,
+    },
 ]
 
 # The map tables' area names the fixture pages draw, with their live ids. A
@@ -318,9 +347,11 @@ ZONES = [
     ("331", "Ashenvale", "0", "1"),
     ("405", "Desolace", "0", "1"),
     ("1377", "Silithus", "0", "1"),
+    ("1455", "Tanaris", "0", "1"),
     ("1519", "Stormwind City", "0", "0"),
     ("1637", "Orgrimmar", "0", "1"),
     ("1657", "Darnassus", "0", "1"),
+    ("3457", "Mount Hyjal", "0", "1"),
 ]
 
 QUEST_OBJECTIVES = [

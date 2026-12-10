@@ -62,7 +62,7 @@
       "home": "WORKFLOW.md",
       "where": "P4",
       "sentences": [
-        "main is the deploy trunk; the deploy tick runs every 15 minutes (`git archive origin/main`), so a green merge is live within 15 minutes"
+        "`main` is the trunk and the release source; the deploy tick runs every 15 minutes and serves the pin when one is set, otherwise `origin/bleeding-edge` (the demo ref), so a green merge reaches the demo within 15 minutes of the land tick moving the edge"
       ],
       "pointers": {
         "CONTRIBUTING.md": "WORKFLOW.md P4"

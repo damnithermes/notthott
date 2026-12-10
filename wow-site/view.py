@@ -3796,6 +3796,7 @@ def auction_vendor_watch_page(document):
     scope = document.get("scope") or {}
     vendor = document.get("vendor") or {}
     limits = document.get("limits") or {}
+    demote_counts = document.get("demote_counts") or {}
     vendor_line = "Vendor prices: " + str(vendor.get("source") or "unrecorded")
     if vendor.get("observed_at"):
         vendor_line += f", observed {vendor['observed_at']}"
@@ -3825,9 +3826,10 @@ def auction_vendor_watch_page(document):
             _cell(_auction_money(row.get("vendor"))),
             _cell(_auction_money(row.get("ah_min"))),
             _cell(_auction_money(row.get("ah_median"))),
-            _cell(_auction_money(row.get("net"))),
-            _cell(f"{float(row.get('ratio') or 0):g}x"),
-            _cell(row.get("listings")),
+            _cell(_auction_money(row.get("net_at_market"))),
+            _cell(f"{float(row.get('ratio_at_market') or 0):g}x"),
+            _cell(row.get("total_listings")),
+            _cell(row.get("book_source")),
             _cell(where),
         ])
     if rows:
@@ -3835,7 +3837,7 @@ def auction_vendor_watch_page(document):
             "kind": "section",
             "title": f"Vendor flips ({len(rows)})",
             "columns": ["Item", "Name", "Vendor", "AH min", "AH median",
-                        "Net after cut", "Over vendor", "Listings", "Sold by"],
+                        "Net at market", "Over vendor", "Listings", "Source", "Sold by"],
             "rows": rows,
         })
     else:
@@ -3843,6 +3845,47 @@ def auction_vendor_watch_page(document):
                        "text": "No vendor item clears that floor in this snapshot. "
                                "Vendor stock is finite: a flip on file yesterday is "
                                "not a flip now."})
+    # Demoted rows section
+    demoted = document.get("demoted") or []
+    if demoted:
+        demoted_rows = []
+        for row in demoted:
+            where = ", ".join(part for part in (row.get("vendor_name"), row.get("zone"))
+                              if part)
+            reasons = row.get("demote_reasons", [])
+            reason_text = ", ".join(reasons)
+            if row.get("vendor_stock"):
+                stock_text = f"stock {row.get('vendor_stock')}"
+            else:
+                stock_text = "vendor unlocated"
+            demoted_rows.append([
+                _cell(row.get("itemID")),
+                _cell(row.get("name")),
+                _cell(_auction_money(row.get("vendor"))),
+                _cell(_auction_money(row.get("ah_min"))),
+                _cell(_auction_money(row.get("net_at_market"))),
+                _cell(f"{float(row.get('ratio_at_market') or 0):g}x"),
+                _cell(row.get("total_listings")),
+                _cell(row.get("book_source")),
+                _cell(reason_text),
+                _cell(stock_text),
+            ])
+        blocks.append({
+            "kind": "section",
+            "title": f"Leads - verify before buying ({len(demoted_rows)})",
+            "columns": ["Item", "Name", "Vendor", "AH min", "Net at market",
+                        "Over vendor", "Listings", "Source", "Reason", "Stock"],
+            "rows": demoted_rows,
+        })
+        # Demote counts summary
+        demote_parts = []
+        if demote_counts.get("thin_depth"):
+            demote_parts.append(f"thin_depth: {demote_counts['thin_depth']}")
+        if demote_counts.get("foreign_source"):
+            demote_parts.append(f"foreign_source: {demote_counts['foreign_source']}")
+        if demote_parts:
+            blocks.append({"kind": "notice",
+                           "text": f"Demoted rows: {'; '.join(demote_parts)}"})
     blocks.append(_auction_footer(document, verb="Read by",
                                   book="vendor prices against one book"))
     return blocks

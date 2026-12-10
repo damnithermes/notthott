@@ -185,9 +185,12 @@ The facts that decide it:
   disposable, and `main` is always releasable. `.served-commit` is the record of
   what the host last built, so "is the pin in force yet" is a comparison of the
   two files rather than a claim.
-- **Who promotes.** The owner promotes, or an agent does it when the owner asks
-  for it in that session. Merging is not promoting: a merge makes a fix eligible,
-  a promotion is what puts it in front of the owner.
+- **Who promotes.** An agent runs `testing/promote.py` for any promotion,
+  including re-pinning the current served sha. The owner names a sha only when
+  the choice changes what is served — a deliberate freeze to a named commit for
+  a release or a halt — and that choice is a release act, not a routine one.
+  Merging is not promoting: a merge makes a fix eligible, a promotion is what
+  puts it in front of the owner.
 - **How.** One command, naming a sha, `--tip` or `--tag <tag>`: it writes
   `.pinned-commit` and `.promotion`, the next deploy tick rebuilds, and the notes
   page (`<live>/docs/beta-notes.md`) is regenerated from `<old pin>..<new pin>`.

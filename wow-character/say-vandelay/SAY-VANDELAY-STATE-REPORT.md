@@ -1,11 +1,11 @@
 # Say Vandelay — character-state availability report
 
-Retrieved 2026-12-04 from `HermesAddon-43.lua` (dump block `Say-6796`), captured 2026-12-02 20:55:41Z. All timestamps below are UTC; ET = UTC−5. Character slug: `say-vandelay`, US Forever, Normal ruleset.
+Retrieved 2026-12-09 from `HermesAddon-53.lua` (dump block `Say-6796`), captured 2026-12-02 20:55:41Z. All timestamps below are UTC; ET = UTC−5. Character slug: `say-vandelay`, US Forever, Normal ruleset.
 
 ## Available fields
 | Field | Value | Source | Retrieved (UTC) |
 |---|---|---|---|
-| Identity | Say Vandelay, id 6796, level 1, Hunter, Horde, guild None | HermesAddon.lua dump | 2026-12-02T20:55:41Z |
+| Identity | Say Vandelay, id 6796, level 1, Hunter, Horde, guild None | HermesAddon-53.lua | 2026-12-02T20:55:41Z |
 | Zone / bind | Durotar (Valley of Trials); bind Valley of Trials; map 1411 | Dump `character` table | 2026-12-02T20:55:41Z |
 | Money | 0g 0s 0c (0 copper) | Dump `character` table | 2026-12-02T20:55:41Z |
 | XP | 0/400 | Dump `character` table | 2026-12-02T20:55:41Z |

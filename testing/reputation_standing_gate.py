@@ -84,12 +84,13 @@ def _unobserved(ds, faction):
             "observed": False}
 
 
-# Rows read by hand from the raw captures: two negative tiers, an Honored
-# city, a zero value, an unobserved faction and a second character's Stormwind.
+# Rows read by hand from the raw captures (re-pinned 2026-12-09): two negative
+# tiers, an Honored city, a zero value, an unobserved faction and a second
+# character's Stormwind.
 SPOT_CHECKS = (
-    _row("douglas-falcon", "Argent Dawn", "Neutral", 1385, 3000, 0),
+    _row("douglas-falcon", "Argent Dawn", "Neutral", 2825, 3000, 0),
     _row("douglas-falcon", "Bloodsail Buccaneers", "Hated", -7250, -6000, -42000),
-    _row("douglas-falcon", "Stormwind", "Honored", 18441, 21000, 9000),
+    _row("douglas-falcon", "Stormwind", "Honored", 19998, 21000, 9000),
     _row("douglas-falcon", "Timbermaw Hold", "Unfriendly", -2670, 0, -3000),
     _unobserved("douglas-falcon", "Darkspear Trolls"),
     _row("money-bananastand", "Nightclaw Druids", "Neutral", 0, 3000, 0),

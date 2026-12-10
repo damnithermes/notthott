@@ -1,9 +1,9 @@
 {
  "character": "Douglas-6796",
  "captured_from": "HermesAddon.lua dump",
- "completed_count": 657,
+ "completed_count": 659,
  "ignored_values": 0,
- "resolved": 655,
+ "resolved": 657,
  "unresolved_ids": [
   98289,
   99582
@@ -2254,6 +2254,20 @@
    "name": "The Key to Freedom",
    "level": 47,
    "zone": 1427,
+   "route_note": ""
+  },
+  {
+   "id": 4491,
+   "name": "A Little Help From My Friends",
+   "level": 55,
+   "zone": 1449,
+   "route_note": ""
+  },
+  {
+   "id": 4492,
+   "name": "Lost!",
+   "level": 55,
+   "zone": 1449,
    "route_note": ""
   },
   {
@@ -4873,21 +4887,6 @@
      "text": "0/1 Xavathras slain",
      "done": false,
      "have": 0,
-     "need": 1
-    }
-   ]
-  },
-  {
-   "id": 4492,
-   "name": "Lost!",
-   "level": 55,
-   "zone": "Un'Goro Crater",
-   "complete": true,
-   "objectives": [
-    {
-     "text": "Find Ringo at Fire Plume Ridge.",
-     "done": true,
-     "have": 1,
      "need": 1
     }
    ]
