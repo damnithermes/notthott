@@ -1,6 +1,7 @@
 {
   "fixture": "trustprobes/manifest-refusals",
   "derived_by": "hand, from the validator's refusal contract",
+  "note": "The clean case keeps gatekeeper_sha256=null because this fixture replays validate_manifest's structural contract. verify() refuses a null or stale gatekeeper digest (probe P12-gatekeeper-digest); no case here exercises the verify-level check.",
   "cases": [
     {
       "id": "clean",

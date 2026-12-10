@@ -29,6 +29,17 @@
 # Rollback: `sudo bash ops/trustgate/install.sh --uninstall`
 set -euo pipefail
 
+# --- replace-object immunity for root's git reads ------------------------------
+#
+# The repo root installs from (/home/ian/notthott by default) is agent-writable,
+# and root installs the gatekeeper from a blob in it. A refs/replace/* entry can
+# make `git show origin/main:ops/trustgate/trustgate.py` return different bytes
+# than the commit that origin/main names, so the installed gatekeeper would not
+# be the reviewed one. Every root git read below passes --no-replace-objects,
+# and the export covers any root git call that forgets; the gatekeeper itself
+# sets the same variable for every git read it runs.
+export GIT_NO_REPLACE_OBJECTS=1
+
 REPO_DIR="${TRUSTGATE_REPO:-/home/ian/notthott}"
 REPO_SLUG="${TRUSTGATE_SLUG:-ianweedlun/notthott}"
 LIB=/usr/local/lib/notthott
@@ -61,7 +72,7 @@ done
 if [ "$DRY" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
   die "must run as root (--dry-run is the unprivileged preview)"
 fi
-git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1 \
+git --no-replace-objects -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1 \
   || die "$REPO_DIR is not a git checkout"
 
 if [ "$UNINSTALL" -eq 1 ]; then
@@ -96,7 +107,7 @@ else
     runuser -u "$OWNER_USER" -- git -C "$REPO_DIR" fetch --quiet origin \
       || die "cannot fetch origin; refusing to install a gate that cannot read main"
   fi
-  git -C "$REPO_DIR" show "$SRC_REF" > "$SRC" 2>/dev/null \
+  git --no-replace-objects -C "$REPO_DIR" show "$SRC_REF" > "$SRC" 2>/dev/null \
     || die "cannot read $SRC_REF in $REPO_DIR; refusing to install an unread version of the gate"
   SOURCE_DESC="$SRC_REF"
 fi
