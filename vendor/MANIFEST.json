@@ -48,7 +48,7 @@
         },
         {
           "path": "wow-character/router/notthott/Notthott/Commands.lua",
-          "sha256": "17b47e670aa5e25d59f4a2d7e3113cc9a98e3013c0943870426e682a147bbea6",
+          "sha256": "3554bb7dc851bbbf31ad57f7908e80d34d26775e906bc5d74c902b52ab60c920",
           "base_sha256": "5fe9ee0a6e8dca42ef6a6f9cc3d74b9339af2bc9c61d1f1ce29ef4b9b3109e34"
         },
         {
@@ -72,7 +72,7 @@
         },
         {
           "path": "wow-character/router/notthott/Notthott/Notthott.toc",
-          "sha256": "b3fa2f076466559212b66ba7bc01a6a56622bdca6565e55e42fcf51b590eda23",
+          "sha256": "013b40cc92d2ffb8cd853bf92ae85087eef09fe4b0a13b2717fa7ee7e7931710",
           "base_sha256": "61e6b61279dffc6733d846ffce15d7a3f3ccef68e99a0f696f9c671c0124cf43",
           "base_path": "WowMcp.toc"
         },
@@ -332,8 +332,12 @@
         },
         {
           "path": "wow-character/router/notthott/Notthott/Snapshot.lua",
-          "sha256": "9431b4f3654fe6fa618ec3b18fb337c5c8eaf054a4a7d9f55212279928422f78",
+          "sha256": "6c9d121cc8c09374dc1c6ce6d2396df571253d49517a0c328b553f7a63e8f9ce",
           "base_sha256": "6f1fa253265c31b51a2772890b4b0d8ffc9e4945d7e0448a46b72b7492277ca6"
+        },
+        {
+          "path": "wow-character/router/notthott/Notthott/Sections/ItemSweep.lua",
+          "sha256": "28c2d80512fd2ac0b0b5431ea31333ab968fdb1dbf62b4f6af798927ba30cf59"
         },
         {
           "path": "wow-character/router/notthott/Notthott/SpawnData.lua",
