@@ -262,11 +262,12 @@ Note on the root gatekeeper: `/usr/local/lib/notthott/trustgate.py` (sourced fro
 
 ## Stage-3 Runbook Note: trustprobes Entry Gate
 
-`python3 testing/trustprobes.py` **18/18 green (`HOLDS`)** is verified immediately **AFTER** the owner's batched root step (install, reseed, ruleset armed), as the **Stage-4 entry gate**.
+`python3 testing/trustprobes.py` **19/19 green (`HOLDS`)** is verified immediately **AFTER** the owner's batched root step (install, reseed, ruleset armed), as the **Stage-4 entry gate**.
 
 - **Pre-arming behavior is expected and must not be weakened:** while the ruleset is unarmed prior to the owner's batched root step, `L3-live-verify` correctly fails (`trust-root-ruleset-unreadable: the ruleset could not be read; an unverified definition of green is not a pass`). `L3-live-verify` MUST NOT be weakened, skipped, or downgraded to green pre-arming.
 - **Pre-arming checks:** `python3 testing/trustprobes.py --self-test` (8/8) and `python3 testing/trustprobes.py --replay testing/fixtures/trustprobes/manifest-refusals.json` (8/8) verify the probe suite offline.
-- **Stage-4 entry gate:** immediately after the owner executes the batched root step, run `python3 testing/trustprobes.py` and confirm **18/18 pass (`HOLDS`)** before starting the Stage-4 workability test.
+- **Stage-4 entry gate:** immediately after the owner executes the batched root step, run `python3 testing/trustprobes.py` and confirm **19/19 pass (`HOLDS`)** before starting the Stage-4 workability test.
+- **The count is 19, not 18.** The nineteenth registered probe is `p_ruleset_fingerprint_parity` (added with the canonical fingerprint, commit `b68d9ff`): it hashes an admin-shaped ruleset payload and a non-admin one and requires both implementations to produce the same fingerprint, so a pin written by root can verify under CI's identity. The earlier count of 18 predates it. `.github/workflows/ci.yml` still carries a comment saying "18/18" — that file is both a pinned file and part of the signed set, so a comment edit costs a re-pin and a signed-set regeneration, which is not worth it; quote the run, not the comment.
 
 ## Gate Script Mapping
 
@@ -355,7 +356,7 @@ Note on the root gatekeeper: `/usr/local/lib/notthott/trustgate.py` (sourced fro
 - `testing/promote.py` (promotion pin and page `--self-test`)
 - `testing/triage.py` (promotion filter `--self-test` and `--check-bindings`)
 - `testing/trust_root.py` (pinned gate bytes delta and `--self-test`)
-- `testing/trustprobes.py` (falsification probes for the shipped trust root — `--self-test`, `--replay`, and full 18/18 post-arming)
+- `testing/trustprobes.py` (falsification probes for the shipped trust root — `--self-test`, `--replay`, and full 19/19 post-arming)
 - `testing/signed_set_check.py` (signed-set manifest sha256, landed workflow, ruleset, and own-bytes verification)
 
 ## Draft ci.yml
