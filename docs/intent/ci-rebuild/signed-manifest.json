@@ -1,0 +1,65 @@
+{
+  "schema": "ci-rebuild-signed-set/1",
+  "base_commit": "aaa74f982cf8ab7c2cdd158ee87a478dde43cf0e",
+  "workflow_path_stage3": ".github/workflows/ci.yml",
+  "workflow_sha256": "2b393a815aa8dbc4a5a004390d08a8cd6bccdc17497a23ab30912ecda97ab465",
+  "ruleset_sha256": "33e402f1b71b16aebaee2f8cb26642fdf1f6bfdecd7e196d94a6776b8d03ca0d",
+  "verifier": {
+    "path": "testing/signed_set_check.py",
+    "sha256": "9dfed9185dabb84a19de08d2cf85b39a0e78c2fc7ecceeafda70e58577fa7577"
+  },
+  "adaptations_dir": "docs/intent/ci-rebuild/signed-adaptations",
+  "adaptations": {
+    "autonomy_permit-4job-checks.patch": {
+      "patch_sha256": "f33d5473320dbdb556a88aa643ea15e5b19eaa64d1b95d8906875878c78e6256",
+      "targets": {
+        "docs/qa/autonomy/permits/stale-ruleset-paragraph.json": "cd545826eb9cf82d8a65a16c63545054eda40b27a91ed43d26827360151795a2",
+        "testing/autonomy_permit.py": "fef199cf7298f7713a956788816418fd07c33d2460bdc699864f70dc37065ce5",
+        "testing/merge_pr.py": "adb2f97546f7d53a3ce5b68a581e148f3e2cc99cbcb02ca7e44a304c31afaa00"
+      }
+    },
+    "gates-enforcer-lanes.patch": {
+      "patch_sha256": "67f18ff52537ceecf13c8f1e5bf82edcd559c04a0790513b78aab33e37467566",
+      "targets": {
+        "testing/gates.py": "8dec8f7088c42ba70eaa3189b84015749f97dd2d2224e772c10ea3bd73d0fd45"
+      }
+    },
+    "gates_parity-4job-shape.patch": {
+      "patch_sha256": "c2b89748709646232e5e2bf304f63c7fea8c96b8e667ab4f41f4a191f7f7bf0f",
+      "targets": {
+        "testing/gates_parity.py": "bfd099247641c3ee84d2fc14c73fa74cfae69b64c46fce90ffdbbb220e468ca3"
+      }
+    },
+    "hand_step_ledger.patch": {
+      "patch_sha256": "74f718eed5eff9bfacb29ca4a89950836bdb6e22ceb3d49ee898af15c1e3b72d",
+      "targets": {
+        "testing/hand_step_ledger.py": "fc83bd8088d80ae4cb49033f13b9719e7e1319b7cb5f8cfe5afce3148aa7831c"
+      }
+    },
+    "numbers_gate-stats.patch": {
+      "patch_sha256": "73d530bab068c17ba2efa9f71bcb9f9836ca8bba98d5aee675e342577996c9ee",
+      "targets": {
+        "testing/numbers_gate.py": "d2ef2db64ae7bb93dfd3ab16f8f5c398c4d16ce7be0f9e7a8218f127fd155421"
+      }
+    },
+    "queue_watchdog.patch": {
+      "patch_sha256": "d04fbfc03155e390755d360ec1611ec3de81f21a6b894c8bb0404275132dbbcd",
+      "targets": {
+        "testing/queue_watchdog.py": "1c6e7e891ec04d3e231710f4c85e2f6745129bcb84ec539eb44f9cb3c3f7a5a4"
+      }
+    },
+    "stale_card_reaper.patch": {
+      "patch_sha256": "a19f4af793620d314a0e1f2d3a9cad5a9c0324bc6d2c851eb48ecc92adfd30c8",
+      "targets": {
+        "testing/stale_card_reaper.py": "a9bff8985169f72bf4989986c7c23a6f13aa842f23bcb8992cbbe2039d091d79"
+      }
+    },
+    "trust_root-pins.patch": {
+      "patch_sha256": "ea4212b19f966fcc4a47dc35da347d1aee4901ab902e1d8c2c1a25f4a2a24bdc",
+      "targets": {
+        "testing/fixtures/trust-root/cases.json": "164bd3ae2af5eacd4dff8b9e4e291d5a835b368b4794ab4771735a12162adfbb",
+        "testing/trust_root.py": "f70b0dc13b7760585b20473425733ef7a7af861a417f8071788a28611c08b33e"
+      }
+    }
+  }
+}

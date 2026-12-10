@@ -71,11 +71,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PERMITS = ROOT / "docs" / "qa" / "autonomy" / "permits"
 SCHEMA = "autonomy-permit/1"
-# The ruleset's three required checks, read by `testing/merge_pr.py` and defined
+# The ruleset's four required checks, read by `testing/merge_pr.py` and defined
 # by `.github/workflows/ci.yml`. This constant is why the stale sentence is
-# detectable at all: the policy is a closed set of three names.
-REQUIRED_CHECKS = ("pipeline", "portability (static)",
-                   "vendor (no client art in version control)")
+# detectable at all: the policy is a closed set of four names.
+REQUIRED_CHECKS = ("data-accuracy", "reproducible-inference",
+                   "build-serve-health", "trust-root")
 
 # A line that claims CI cannot be required. The true half of the paragraph
 # ("`gh pr merge` does not read CI") is not matched: only the false claim is.
@@ -88,8 +88,8 @@ STALE_RULESET_SPAN = re.compile(
     r"\b(?:(?:this|the)\s+repository's|the|a)\s+plan\s+cannot\s+require\s+checks\b",
     re.IGNORECASE)
 CANONICAL_RULESET_CLAIM = (
-    "the `main protection` ruleset requires `pipeline`, `portability (static)` "
-    "and `vendor (no client art in version control)`")
+    "the `main protection` ruleset requires `data-accuracy`, "
+    "`reproducible-inference`, `build-serve-health` and `trust-root`")
 
 # The paragraph class is the safe form of the same defect. agy refused the
 # clause class because splicing one sentence into free-form prose can leave a
@@ -102,8 +102,8 @@ STALE_PARAGRAPH_SHA256 = (
 CANONICAL_PARAGRAPH = """\
 # A card that claims a merge has to quote the evidence `testing/merge_pr.py`
 # printed. `AGENTS.md` makes that script the only merge path: `gh pr merge`
-# does not read CI, and the `main protection` ruleset requires `pipeline`,
-# `portability (static)` and `vendor (no client art in version control)` on
+# does not read CI, and the `main protection` ruleset requires `data-accuracy`,
+# `reproducible-inference`, `build-serve-health` and `trust-root` on
 # the exact head sha (see `.github/workflows/ci.yml`). A card saying "merged
 # as #170" without the line is a merge nobody can point at a green head for.
 # The claim form is the one workers already write ("squash-merged as #168"); a
@@ -129,15 +129,16 @@ def _now(stamp=None):
     return datetime.now(timezone.utc)
 
 
-def live_check_names(root):
-    """The three required checks, as the files that enforce them spell them.
+def live_check_names(root, ci_path=None):
+    """The four required checks, as the files that enforce them spell them.
 
     agy's enrolment ruling was `deterministic with this change`: the permit's
-    three names must be re-read from the live ruleset sources, not trusted from
+    four names must be re-read from the live ruleset sources, not trusted from
     a constant. A renamed check is a drift, and a drift refuses the class.
     """
-    sources = (Path(root) / ".github" / "workflows" / "ci.yml",
-               Path(root) / "testing" / "merge_pr.py")
+    workflow = Path(ci_path) if ci_path is not None else (
+        Path(root) / ".github" / "workflows" / "ci.yml")
+    sources = (workflow, Path(root) / "testing" / "merge_pr.py")
     texts = {}
     for path in sources:
         if not path.exists():
@@ -379,7 +380,7 @@ def load_permits(permits_dir=PERMITS):
     return out
 
 
-def check_permit(doc, path, root=None):
+def check_permit(doc, path, root=None, ci_path=None):
     errors = []
     required = ("class", "detector", "fixer", "proof", "auto_merge",
                 "rate_limit", "revert", "owner_gate", "enrolled_by",
@@ -459,19 +460,19 @@ def check_permit(doc, path, root=None):
                 f"{MAX_FINDINGS[doc['class']]}")
     if doc["auto_merge"] and doc["class"] == "stale-ruleset-paragraph" \
             and root is not None:
-        errors.extend(live_check_names(root))
+        errors.extend(live_check_names(root, ci_path=ci_path))
     return errors
 
 
-def check_permits(root=ROOT):
+def check_permits(root=ROOT, ci_path=None):
     results = []
     for path, doc, error in load_permits(Path(root) / "docs" / "qa" /
                                          "autonomy" / "permits"):
         if error:
             results.append({"permit": path.name, "ok": False, "errors": [error]})
             continue
-        results.append({"permit": path.name, "ok": not check_permit(doc, path, root),
-                        "errors": check_permit(doc, path, root)})
+        errs = check_permit(doc, path, root, ci_path=ci_path)
+        results.append({"permit": path.name, "ok": not errs, "errors": errs})
     ok = bool(results) and all(row["ok"] for row in results)
     return ok, results
 
@@ -948,13 +949,14 @@ def _selftest_tree(base):
             encoding="utf-8"), encoding="utf-8", newline="")
     (root / ".github" / "workflows").mkdir(parents=True)
     (root / ".github" / "workflows" / "ci.yml").write_text(
-        "name: pipeline\n"
-        "name: portability (static)\n"
-        "name: vendor (no client art in version control)\n",
+        "name: data-accuracy\n"
+        "name: reproducible-inference\n"
+        "name: build-serve-health\n"
+        "name: trust-root\n",
         encoding="utf-8", newline="")
     (root / "testing" / "merge_pr.py").write_text(
-        "REQUIRED = ('pipeline', 'portability (static)',\n"
-        "            'vendor (no client art in version control)')\n",
+        "REQUIRED = ('data-accuracy', 'reproducible-inference',\n"
+        "            'build-serve-health', 'trust-root')\n",
         encoding="utf-8", newline="")
     return root
 
@@ -1098,7 +1100,14 @@ def self_test():
         check("live check names clean", live_check_names(root) == [],
               str(live_check_names(root)))
         (root / ".github" / "workflows" / "ci.yml").write_text(
-            "name: pipeline\n", encoding="utf-8", newline="")
+            "name: pipeline\n"
+            "name: portability (static)\n"
+            "name: vendor (no client art in version control)\n",
+            encoding="utf-8", newline="")
+        check("legacy three-check workflow detected as drift",
+              len(live_check_names(root)) == 4, str(live_check_names(root)))
+        (root / ".github" / "workflows" / "ci.yml").write_text(
+            "name: data-accuracy\n", encoding="utf-8", newline="")
         check("live check name drift detected", bool(live_check_names(root)))
 
         # 13. The scheduled runner. Quiet on a clean tree; one cycle on a
@@ -1153,8 +1162,8 @@ def self_test():
 
         (run_root / "testing" / "merge_pr.py").write_text(
             STALE_PARAGRAPH_TEXT + "\n"
-            "REQUIRED = ('pipeline', 'portability (static)',\n"
-            "            'vendor (no client art in version control)')\n",
+            "REQUIRED = ('data-accuracy', 'reproducible-inference',\n"
+            "            'build-serve-health', 'trust-root')\n",
             encoding="utf-8", newline="")
         (run_root / "testing" / "sample.py").write_text(
             "VALUE = 1\n", encoding="utf-8", newline="")
@@ -1218,6 +1227,9 @@ def main(argv=None):
     parser.add_argument("--wait", type=int, default=DEFAULT_WAIT_SECONDS,
                         help="seconds to re-ask merge_pr while checks run")
     parser.add_argument("--root", default=str(ROOT))
+    parser.add_argument("--ci", default=None, metavar="PATH",
+                        help="workflow file for --check-live / --check-permits "
+                             "(default: <root>/.github/workflows/ci.yml)")
     parser.add_argument("--now", default=None)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
@@ -1273,7 +1285,7 @@ def main(argv=None):
         return 0 if not remaining else 1
 
     if args.check_live:
-        drift = live_check_names(args.root)
+        drift = live_check_names(args.root, ci_path=args.ci)
         if args.json:
             print(json.dumps(_document("check-live", None,
                                         {"required": list(REQUIRED_CHECKS),
@@ -1282,12 +1294,12 @@ def main(argv=None):
         else:
             for line in drift:
                 print(f"DRIFT {line}")
-            print("live three-check names match ci.yml and merge_pr.py"
+            print("live four-check names match ci.yml and merge_pr.py"
                   if not drift else "drift: the permit's names are stale")
         return 1 if drift else 0
 
     if args.check_permits:
-        ok, results = check_permits(args.root)
+        ok, results = check_permits(args.root, ci_path=args.ci)
         if args.json:
             print(json.dumps(_document("check-permits", None,
                                         {"results": results, "ok": ok},

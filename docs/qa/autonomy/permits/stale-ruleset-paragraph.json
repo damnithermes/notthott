@@ -4,7 +4,7 @@
   "finding_key": "stale-ruleset-paragraph:<path>:<start>-<end>",
   "detector": "python3 testing/autonomy_permit.py --detect stale-ruleset-paragraph --json  (exit 1 with any finding)",
   "fixer": "python3 testing/autonomy_permit.py --fix stale-ruleset-paragraph",
-  "gate": "the detector, then python3 testing/autonomy_permit.py --check-live; green means: no frozen block, the exact canonical block present, and all three required check names still spelled in .github/workflows/ci.yml and testing/merge_pr.py",
+  "gate": "the detector, then python3 testing/autonomy_permit.py --check-live; green means: no frozen block, the exact canonical block present, and all four required check names still spelled in .github/workflows/ci.yml and testing/merge_pr.py",
   "proof": {
     "red_before": {
       "command": "python3 testing/autonomy_permit.py --detect stale-ruleset-paragraph",
@@ -57,7 +57,7 @@
       "python3 testing/merge_pr.py <pr>",
       "open a card naming the finding and the reverted commit"
     ],
-    "why_green": "the previous tree passed all three required checks: none of them reads comments, and the detector is not a CI step",
+    "why_green": "the previous tree passed all four required checks: none of them reads comments, and the detector is not a CI step",
     "owner_free": true,
     "plan": "python3 testing/autonomy_permit.py --revert-plan stale-ruleset-paragraph <merge-sha>"
   },

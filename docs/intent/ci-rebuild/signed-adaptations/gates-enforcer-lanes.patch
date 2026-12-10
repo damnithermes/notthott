@@ -1,0 +1,41 @@
+diff --git a/testing/gates.py b/testing/gates.py
+index 35f3c65..41d094a 100644
+--- a/testing/gates.py
++++ b/testing/gates.py
+@@ -595,6 +595,36 @@ LANES = [
+         'seal': False,
+         'slow': False,
+     },
++    {
++        'id': 'limbo-enforcers-queue-watchdog-silent-queue-detection',
++        'name': 'Limbo enforcers: queue watchdog (silent queue detection)',
++        'cmd': 'python3 testing/queue_watchdog.py --self-test',
++        'env': {},
++        'cwd': '.',
++        'inputs': ['testing/queue_watchdog.py'],
++        'seal': False,
++        'slow': False,
++    },
++    {
++        'id': 'limbo-enforcers-stale-card-reaper-stale-card-detection',
++        'name': 'Limbo enforcers: stale-card reaper (stale card detection)',
++        'cmd': 'python3 testing/stale_card_reaper.py --self-test',
++        'env': {},
++        'cwd': '.',
++        'inputs': ['testing/stale_card_reaper.py'],
++        'seal': False,
++        'slow': False,
++    },
++    {
++        'id': 'limbo-enforcers-hand-step-ledger-duplicate-step-detection',
++        'name': 'Limbo enforcers: hand-step ledger (duplicate step detection)',
++        'cmd': 'python3 testing/hand_step_ledger.py --self-test',
++        'env': {},
++        'cwd': '.',
++        'inputs': ['testing/hand_step_ledger.py'],
++        'seal': False,
++        'slow': False,
++    },
+ ]
+ 
+ def lane_ids():
