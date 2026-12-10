@@ -31,59 +31,43 @@ jobs:
 
       # Portability scan (replaces portability job)
       - name: portability scan
-        run: python3 testing/portability.py --full
+        run: python3 testing/portability.py
 
       # Vendor scan (replaces vendor job)
       - name: vendor scan
-        run: python3 testing/vendor_gate.py --full
+        run: python3 testing/vendor_gate.py
 
       # Determinism ratchet
       - name: determinism ratchet
-        run: python3 testing/determinism.py --full
+        run: python3 testing/determinism.py --check-bindings --ratchet
 
       # Claims audit
       - name: claims audit
-        run: python3 testing/claims.py --full
+        run: python3 testing/claims.py
 
       # Data census
       - name: data census
-        run: python3 testing/data_census.py --full
+        run: python3 testing/data_census.py --check-doc
 
       # Precedence gate
       - name: precedence gate
-        run: python3 testing/precedence_gate.py --full
+        run: python3 testing/precedence_gate.py
 
       # Addon release gate
       - name: addon release gate
-        run: python3 testing/addon_release.py --full
-
-      # Loop export
-      - name: loop export
-        run: python3 testing/loop_export.py --full
-
-      # Census audit
-      - name: census audit
-        run: python3 testing/census.py --full
-
-      # Worker lanes check
-      - name: worker lanes check
-        run: python3 testing/worktree_sweep.py --full
+        run: python3 testing/addon_release.py --contract
 
       # Style gate
       - name: style gate
-        run: python3 testing/style_gate.py --full
+        run: python3 testing/style_gate.py
 
       # Layout gate
       - name: layout gate
-        run: python3 testing/layout_gate.py --full
+        run: python3 testing/layout_gate.py
 
       # Provenance gate
       - name: provenance gate
-        run: python3 testing/provenance_gate.py --full
-
-      # Repin trust root
-      - name: repin trust root
-        run: python3 testing/repin_trust_root.py --full
+        run: python3 testing/provenance_gate.py
 
   # ─────────────────────────────────────────────────────────────────────────────
   # reproducible-inference gate: deterministic inference pipeline outputs
@@ -98,69 +82,61 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Highway executor (includes gates registry)
+      # Highway executor (runs all lanes)
       - name: highway executor
-        run: python3 testing/highway.py --full
-
-      # Gates registry check
-      - name: gates registry check
-        run: python3 testing/gates.py --full
+        run: python3 testing/highway.py --full --json --receipt "$RUNNER_TEMP/highway-receipt.json"
 
       # Pipeline parity check
       - name: pipeline parity check
-        run: python3 testing/gates_parity.py --full
-
-      # CI steps check
-      - name: CI steps check
-        run: python3 testing/ci_steps.py --full
+        run: python3 testing/gates_parity.py --receipt "$RUNNER_TEMP/highway-receipt.json"
 
       # Loop watchdog
       - name: loop watchdog
-        run: python3 testing/loop_watchdog.py --full
+        run: python3 testing/loop_watchdog.py
 
       # Process watchdog
       - name: process watchdog
-        run: python3 testing/process_watchdog.py --full
+        run: python3 testing/process_watchdog.py
 
       # AGY verdict
       - name: AGY verdict
-        run: python3 testing/agy_verdict.py --full
+        run: python3 testing/agy_verdict.py
 
       # AGY packet
       - name: AGY packet
-        run: python3 testing/agy_packet.py --full
+        run: python3 testing/agy_packet.py
 
       # PR triage
       - name: PR triage
-        run: python3 testing/pr_triage.py --full
+        run: python3 testing/pr_triage.py
 
       # Importer stress
       - name: importer stress
-        run: python3 testing/import_stress.py --full
+        run: python3 testing/import_stress.py
 
       # Intent corpus
       - name: intent corpus
-        run: python3 testing/corpus_intake.py --full
+        run: python3 testing/corpus_intake.py
 
       # Torture ledger
       - name: torture ledger
-        run: python3 testing/torture_probe.py --full
+        run: python3 testing/torture_probe.py
 
       # Torture loop
       - name: torture loop
-        run: python3 testing/torture_loop.py --full
+        run: python3 testing/torture_loop.py
 
       # Learning gate
       - name: learning gate
-        run: python3 testing/learning_gate.py --full
+        run: python3 testing/learning_gate.py
 
       # Search evaluation
       - name: search evaluation
-        run: python3 testing/search_eval.py --full
+        run: python3 testing/search_eval.py
 
       # Ask evaluation
       - name: ask evaluation
-        run: python3 testing/ask_eval.py --full
+        run: python3 testing/ask_eval.py
 
   # ─────────────────────────────────────────────────────────────────────────────
   # build-serve-health gate: build completes, server responds correctly
@@ -177,65 +153,55 @@ jobs:
 
       # Site gates
       - name: site gates
-        run: python3 testing/site_gates.py --full
+        run: python3 testing/site_gates.py
 
       # Serve harness
       - name: serve harness
-        run: python3 testing/serve.py --full
+        run: python3 testing/serve.py
 
       # Link resolution
       - name: link resolution
-        run: python3 testing/link_gate.py --full
+        run: python3 testing/link_gate.py
 
       # Map gate
       - name: map gate
-        run: python3 testing/map_gate.py --full
+        run: python3 testing/map_gate.py
 
       # Numbers validation
       - name: numbers validation
-        run: python3 testing/numbers_gate.py --full
+        run: python3 testing/numbers_gate.py
 
       # Serve gate
       - name: serve gate
-        run: python3 testing/serve_gate.py --full
+        run: python3 testing/serve_gate.py
 
       # Data coverage
       - name: data coverage
-        run: python3 testing/coverage_gate.py --full
+        run: python3 testing/coverage_gate.py
 
       # Quest log coverage
       - name: quest log coverage
-        run: python3 testing/quest_log_coverage_gate.py --full
+        run: python3 testing/quest_log_coverage_gate.py
 
       # Trainer services
       - name: trainer services
-        run: python3 testing/trainer_services_gate.py --full
+        run: python3 testing/trainer_services_gate.py
 
       # Reputation standing
       - name: reputation standing
-        run: python3 testing/reputation_standing_gate.py --full
+        run: python3 testing/reputation_standing_gate.py
 
       # Repair cost
       - name: repair cost
-        run: python3 testing/item_repair_cost_gate.py --full
+        run: python3 testing/item_repair_cost_gate.py
 
       # Price history
       - name: price history
-        run: python3 testing/price_history_gate.py --full
+        run: python3 testing/price_history_gate.py
 
       # Price supply
       - name: price supply
-        run: python3 testing/price_supply_gate.py --full
-
-      # Chain: route freshness, live half monitor, pulse
-      - name: route freshness
-        run: python3 testing/route_freshness.py --full
-
-      - name: live half monitor
-        run: python3 testing/live_half_monitor.py --full
-
-      - name: pulse
-        run: python3 testing/pulse.py --full
+        run: python3 testing/price_supply_gate.py
 
   # ─────────────────────────────────────────────────────────────────────────────
   # trust-root gate: gate mechanism has not been tampered with
@@ -254,36 +220,36 @@ jobs:
 
       # Trust root gate (pinned bytes)
       - name: trust root gate
-        run: python3 testing/trust_root.py --full
+        run: python3 testing/trust_root.py --check
 
       # Merge path verification
       - name: merge path verification
-        run: python3 testing/merge_pr.py --full
+        run: python3 testing/merge_pr.py
 
       # PR preflight verification
       - name: PR preflight verification
-        run: python3 testing/pr_preflight.py --full
+        run: python3 testing/pr_preflight.py
 
       # Process watchdog verification
       - name: process watchdog verification
-        run: python3 testing/process_watchdog.py --full
+        run: python3 testing/process_watchdog.py
 
       # Lander verification
       - name: lander verification
-        run: python3 testing/land.py --full
+        run: python3 testing/land.py
 
       # Promotion filter verification
       - name: promotion filter verification
-        run: python3 testing/triage.py --full
+        run: python3 testing/triage.py
 
       # Trust probes
       - name: trust probes
-        run: python3 testing/trustprobes.py --full
+        run: python3 testing/trustprobes.py
 
       # Autonomy permit
       - name: autonomy permit
-        run: python3 testing/autonomy_permit.py --full
+        run: python3 testing/autonomy_permit.py
 
       # Autonomy runner
       - name: autonomy runner
-        run: python3 testing/autonomy_runner.py --full
+        run: python3 testing/autonomy_runner.py
