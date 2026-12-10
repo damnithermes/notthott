@@ -466,6 +466,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Signed set check (runs first after checkout so the Stage-3 PR verifies
+      # LANDED .github/workflows/ci.yml, ruleset.json, adaptation patches, and
+      # its own bytes against signed-manifest.json before pre-arming trustprobes)
+      - name: signed set check self-test
+        run: python3 testing/signed_set_check.py --self-test
+      - name: signed set check verify landed workflow and ruleset
+        run: python3 testing/signed_set_check.py --check .github/workflows/ci.yml docs/intent/ci-rebuild/ruleset.json
+
       # Autonomy permit (with self-test)
       - name: autonomy permit self-test
         run: python3 testing/autonomy_permit.py --self-test
@@ -506,10 +514,3 @@ jobs:
         run: python3 testing/trustprobes.py --replay testing/fixtures/trustprobes/manifest-refusals.json
       - name: trust probes
         run: python3 testing/trustprobes.py
-
-      # Signed set check (verifies LANDED .github/workflows/ci.yml, ruleset.json,
-      # adaptation patches, and its own bytes against signed-manifest.json)
-      - name: signed set check self-test
-        run: python3 testing/signed_set_check.py --self-test
-      - name: signed set check verify landed workflow and ruleset
-        run: python3 testing/signed_set_check.py --check .github/workflows/ci.yml docs/intent/ci-rebuild/ruleset.json
