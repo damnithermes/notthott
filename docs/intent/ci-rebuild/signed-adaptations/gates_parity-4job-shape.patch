@@ -1,5 +1,5 @@
 diff --git a/testing/gates_parity.py b/testing/gates_parity.py
-index 2939f3b..98b81a1 100644
+index 2939f3b..308a1fb 100644
 --- a/testing/gates_parity.py
 +++ b/testing/gates_parity.py
 @@ -86,13 +86,14 @@ def check_permit_names():
@@ -19,11 +19,10 @@ index 2939f3b..98b81a1 100644
  
  
  def registry_problems(old):
-@@ -178,7 +179,65 @@ def grouped_problems(new):
+@@ -178,6 +179,65 @@ def grouped_problems(new):
      return problems
  
  
--def receipt_problems(doc, require_execution=None):
 +
 +def four_job_problems(new):
 +    """Four jobs: data-accuracy, reproducible-inference, build-serve-health, trust-root.
@@ -82,11 +81,11 @@ index 2939f3b..98b81a1 100644
 +                    problems.append(f"job {job_name} has unknown step: {step_name}")
 +    
 +    return problems
-+\ndef receipt_problems(doc, require_execution=None):
++
+ def receipt_problems(doc, require_execution=None):
      """The run's own JSON, against the registry, in both directions.
  
-     `require_execution` is true in CI: the highway disables its cache there, so a
-@@ -320,9 +379,13 @@ def main(argv=None):
+@@ -320,9 +380,13 @@ def main(argv=None):
      elif mode == "grouped":
          problems += grouped_problems(new)
          problems += self_test()

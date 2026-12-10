@@ -1,11 +1,11 @@
 diff --git a/testing/numbers_gate.py b/testing/numbers_gate.py
-index 2b4c290..07c8d5b 100644
+index 2b4c290..86f8048 100644
 --- a/testing/numbers_gate.py
 +++ b/testing/numbers_gate.py
-@@ -360,6 +360,129 @@ CLAIMS: tuple[Claim, ...] = (
+@@ -358,6 +358,127 @@ CLAIMS: tuple[Claim, ...] = (
+         build=PIN,
+         why="the client build the quest prose was read from",
      ),
- )
- 
 +    # /stats page claims - bare integers the page renders
 +    Claim(
 +        id="stats/items",
@@ -127,12 +127,10 @@ index 2b4c290..07c8d5b 100644
 +        build=PIN,
 +        why="Spells count from search.counts JSON",
 +    ),
-+
-+
+ )
+ 
  # Pages this gate renders and scans. A page in scope is a page whose numbers
- # are claims: they are computed from the read model at request time, so a moved
- # join moves them. A page that only echoes a row is here because its counts are
-@@ -382,6 +505,7 @@ SCANNED_PAGES = (
+@@ -382,6 +503,7 @@ SCANNED_PAGES = (
      "/roadmap",
      "/addon",
      "/upload",

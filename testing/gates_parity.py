@@ -237,7 +237,8 @@ def four_job_problems(new):
                     problems.append(f"job {job_name} has unknown step: {step_name}")
     
     return problems
-\ndef receipt_problems(doc, require_execution=None):
+
+def receipt_problems(doc, require_execution=None):
     """The run's own JSON, against the registry, in both directions.
 
     `require_execution` is true in CI: the highway disables its cache there, so a

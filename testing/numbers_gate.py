@@ -358,8 +358,6 @@ CLAIMS: tuple[Claim, ...] = (
         build=PIN,
         why="the client build the quest prose was read from",
     ),
-)
-
     # /stats page claims - bare integers the page renders
     Claim(
         id="stats/items",
@@ -481,7 +479,7 @@ CLAIMS: tuple[Claim, ...] = (
         build=PIN,
         why="Spells count from search.counts JSON",
     ),
-
+)
 
 # Pages this gate renders and scans. A page in scope is a page whose numbers
 # are claims: they are computed from the read model at request time, so a moved
