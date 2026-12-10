@@ -250,7 +250,8 @@ def self_test():
         folder = h.root / "planted_read_only/root/wow-character"
         if folder.is_dir():
             folder.chmod(0o755)
-    h.check("planted_read_only", r["rc"] == 0 and (r["manifest"] or {}).get("ok"))
+    h.check("planted_read_only",
+            r["rc"] != 0 and "permission" in (r.get("stderr") or "").lower())
     said = h.failures[0] if h.failures else ""
     shutil.rmtree(h.root, ignore_errors=True)
     require("planted_failure_is_named",

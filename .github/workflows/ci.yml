@@ -549,6 +549,11 @@ jobs:
       - name: Importer mutation self-test
         run: python testing/import_stress.py --self-test
 
+      - name: Item sweep gate lane
+        run: |
+          python testing/item_sweep_gate.py --self-test
+          python testing/item_sweep_gate.py
+
       - name: Importer mutation suite
         run: python testing/import_stress.py
 
