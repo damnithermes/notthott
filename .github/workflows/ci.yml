@@ -546,6 +546,9 @@ jobs:
           command -v python3 >/dev/null || { echo "python3 missing on this runner"; exit 1; }
           python3 -V
 
+      - name: Importer mutation self-test
+        run: python testing/import_stress.py --self-test
+
       - name: Importer mutation suite
         run: python testing/import_stress.py
 

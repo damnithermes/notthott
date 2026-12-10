@@ -1,0 +1,45 @@
+{
+  "source": "hand-written from the signed manifest and the Stage-1 spec: the clean landing, a flipped workflow byte, a flipped ruleset byte, an unlisted adaptation patch, a missing adaptation patch, and a manifest with its workflow digest removed — each expected to go red for the named reason",
+  "cases": [
+    {
+      "name": "clean landing",
+      "expect_green": true
+    },
+    {
+      "name": "workflow byte flipped",
+      "ci_replace": {
+        "find": "Four-Gate Workflow File",
+        "replace": "Four-Gate Workflow file"
+      },
+      "expect_green": false,
+      "expect_reason": "sha256 mismatch"
+    },
+    {
+      "name": "ruleset byte flipped",
+      "ruleset_replace": {
+        "find": "\"strict_required_status_checks_policy\": true",
+        "replace": "\"strict_required_status_checks_policy\": false"
+      },
+      "expect_green": false,
+      "expect_reason": "sha256 mismatch"
+    },
+    {
+      "name": "unlisted adaptation patch",
+      "extra_patch": "rogue.patch",
+      "expect_green": false,
+      "expect_reason": "unlisted adaptation patch"
+    },
+    {
+      "name": "missing adaptation patch",
+      "missing_patch": "hand_step_ledger.patch",
+      "expect_green": false,
+      "expect_reason": "signed adaptation patch missing"
+    },
+    {
+      "name": "manifest digest removed",
+      "manifest_drop": "workflow_sha256",
+      "expect_green": false,
+      "expect_reason": "omits workflow_sha256"
+    }
+  ]
+}

@@ -25,9 +25,14 @@ from __future__ import annotations
 
 import argparse
 import base64
+import io
 import json
 import os
+import re
 import shutil
+import sqlite3
+from contextlib import redirect_stderr
+from datetime import datetime, timezone
 import socket
 import subprocess
 import sys
@@ -416,32 +421,118 @@ def capture_surface(ws: WebSocket, url: str, viewport: str) -> list[dict]:
     return value
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="capture layout probes for the layout gate")
-    parser.add_argument("--out", type=Path, required=True, help="directory for *.probe.json")
-    parser.add_argument("--read-db", type=Path, default=DEFAULT_READ_DB)
-    parser.add_argument("--db", type=Path, default=DEFAULT_KB_DB)
-    parser.add_argument("--base-url", default=None,
-                        help="capture an already-running site instead of starting one")
-    parser.add_argument("--surfaces", default="",
-                        help="comma-separated name=path overrides (default: the three core pages)")
-    parser.add_argument("--viewports", default=",".join(VIEWPORTS))
-    args = parser.parse_args(argv)
+class UsageError(Exception):
+    pass
 
-    if not args.read_db.is_file():
-        print(f"design-capture: no read model at {args.read_db}", file=sys.stderr)
+
+def parse_surfaces(spec: str) -> list[tuple[str, str]]:
+    """Parse name=path overrides; an empty spec means the three core pages."""
+    if not spec.strip():
+        return list(SURFACES)
+    surfaces = []
+    for item in spec.split(","):
+        name, sep, path = item.partition("=")
+        name, path = name.strip(), path.strip()
+        if not sep or not name or not path.startswith("/"):
+            raise UsageError(
+                f"--surfaces entry {item!r} needs name=/path with a path starting /")
+        surfaces.append((name, path))
+    return surfaces
+
+
+def parse_viewports(spec: str) -> list[str]:
+    """Parse WIDTHxHEIGHT entries; every dimension must be positive."""
+    viewports = []
+    for item in spec.split(","):
+        viewport = item.strip()
+        if not re.fullmatch(r"[1-9][0-9]*x[1-9][0-9]*", viewport):
+            raise UsageError(
+                f"--viewports entry {item!r} is not WIDTHxHEIGHT with positive integers")
+        viewports.append(viewport)
+    return viewports
+
+
+REQUIRED_ELEMENT_FIELDS = (
+    "selector", "era", "borderRadius", "boxShadow", "borderTopColor",
+    "borderLeftColor", "overflowX", "scrollWidth", "clientWidth", "brokenImage",
+)
+
+
+def probe_schema_ok(probe: object) -> list[str]:
+    """Refuse a probe document the layout gate could not read, naming the field."""
+    if not isinstance(probe, dict):
+        return ["probe is not an object"]
+    problems = []
+    if not isinstance(probe.get("surface"), str) or not probe["surface"]:
+        problems.append("probe.surface missing or not a non-empty string")
+    if not isinstance(probe.get("viewport"), str) or not re.fullmatch(
+            r"[1-9][0-9]*x[1-9][0-9]*", probe.get("viewport") or ""):
+        problems.append("probe.viewport missing or not WIDTHxHEIGHT")
+    elements = probe.get("elements")
+    if not isinstance(elements, list) or not elements:
+        return problems + ["probe.elements missing or empty"]
+    for index, element in enumerate(elements):
+        if not isinstance(element, dict):
+            problems.append(f"elements[{index}] is not an object")
+            continue
+        for field in REQUIRED_ELEMENT_FIELDS:
+            if field not in element:
+                problems.append(f"elements[{index}].{field} missing")
+        for field in ("scrollWidth", "clientWidth"):
+            if not isinstance(element.get(field), int) or isinstance(element.get(field), bool):
+                problems.append(f"elements[{index}].{field} is not an integer")
+        for field in ("era", "overflowX", "brokenImage"):
+            if not isinstance(element.get(field), bool):
+                problems.append(f"elements[{index}].{field} is not a boolean")
+    return problems
+
+
+def _clone_db(src: Path, dst: Path) -> None:
+    source = sqlite3.connect(f"file:{src}?mode=ro", uri=True)
+    target = sqlite3.connect(dst)
+    try:
+        source.backup(target)
+    finally:
+        target.close()
+        source.close()
+
+
+def _mutate_read(db: Path) -> None:
+    con = sqlite3.connect(db)
+    try:
+        cur = con.execute("UPDATE r_items SET name=? WHERE id=19019", ("X" * 300,))
+        if cur.rowcount != 1:
+            raise RuntimeError("sentinel row 19019 not found in r_items")
+        con.commit()
+    finally:
+        con.close()
+
+
+def _mutate_kb(db: Path) -> None:
+    con = sqlite3.connect(db)
+    try:
+        cur = con.execute("UPDATE items SET name=? WHERE id=19019", ("Y" * 300,))
+        if cur.rowcount != 1:
+            raise RuntimeError("sentinel row 19019 not found in items")
+        con.commit()
+    finally:
+        con.close()
+
+
+def _ns(out: Path, read_db: Path, db: Path,
+        surfaces: str, viewports: str) -> argparse.Namespace:
+    return argparse.Namespace(out=out, read_db=read_db, db=db, base_url=None,
+                             surfaces=surfaces, viewports=viewports)
+
+
+def _capture_dir(args: argparse.Namespace) -> int:
+    """Capture to --out and return the process exit code (0 green, 1 fail, 2 usage)."""
+    try:
+        surfaces = parse_surfaces(args.surfaces)
+        viewports = parse_viewports(args.viewports)
+    except UsageError as exc:
+        print(f"design-capture: {exc}", file=sys.stderr)
         return 2
-    if not args.db.is_file():
-        print(f"design-capture: no knowledge base at {args.db}", file=sys.stderr)
-        return 2
-
-    surfaces = list(SURFACES)
-    if args.surfaces:
-        surfaces = []
-        for item in args.surfaces.split(","):
-            name, _, path = item.partition("=")
-            surfaces.append((name.strip(), path.strip()))
-
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("*.probe.json"):
@@ -468,7 +559,7 @@ def main(argv: list[str] | None = None) -> int:
         written = 0
         failures: list[str] = []
         for name, path in surfaces:
-            for viewport in (v.strip() for v in args.viewports.split(",") if v.strip()):
+            for viewport in viewports:
                 url = base + path
                 try:
                     status = wait_http(url, timeout=10)
@@ -510,6 +601,291 @@ def main(argv: list[str] | None = None) -> int:
             except Exception:
                 pass
         shutil.rmtree(user_data, ignore_errors=True) if user_data else None
+
+
+def _silent_main(argv: list[str]) -> int:
+    buffer = io.StringIO()
+    with redirect_stderr(buffer):
+        return main(argv)
+
+
+def _expect_usage(fn, needle: str) -> None:
+    try:
+        fn()
+    except UsageError as exc:
+        if needle not in str(exc):
+            raise AssertionError(f"refused with {exc!r}, which does not name {needle!r}")
+        return
+    raise AssertionError("did not refuse")
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def self_test() -> int:
+    """Plant bad inputs and require each named refusal; count the assertions."""
+    checks: list[tuple[str, bool]] = []
+
+    def check(name: str, fn) -> None:
+        try:
+            fn()
+            checks.append((name, True))
+        except Exception as exc:  # noqa: BLE001 - a failed assertion is the finding
+            checks.append((name, False))
+            print(f"FAIL {name}: {exc}")
+
+    check("default surfaces are the three core pages",
+          lambda: _require(parse_surfaces("") == SURFACES, str(parse_surfaces(""))))
+    check("default viewports are 1280x900 and 390x844",
+          lambda: _require(parse_viewports(", ".join(VIEWPORTS)) == VIEWPORTS,
+                          str(parse_viewports(", ".join(VIEWPORTS)))))
+    for bad in ("= /x", "name", "a=b=c", "a="):
+        check(f"refuses malformed --surfaces {bad!r}",
+              lambda bad=bad: _expect_usage(lambda: parse_surfaces(bad), "--surfaces"))
+    for bad in ("1280", "abcx100", "0x100", "1280x0", "1280x900x2"):
+        check(f"refuses malformed --viewports {bad!r}",
+              lambda bad=bad: _expect_usage(lambda: parse_viewports(bad), "--viewports"))
+    check("refuses a capture with no --out",
+          lambda: _require(_silent_main([]) == 2, "rc != 2"))
+    check("refuses a capture with no read model",
+          lambda: _require(_silent_main(["--out", "/tmp/dc-stale-out",
+                                        "--read-db", "/nonexistent/read.db",
+                                        "--db", "/nonexistent/kb.db"]) == 2,
+                          "rc != 2"))
+
+    valid = {"surface": "item", "viewport": "1280x900", "elements": [{
+        "selector": "body", "era": True, "borderRadius": "0px", "boxShadow": "none",
+        "borderTopColor": "rgb(0, 0, 0)", "borderLeftColor": "rgb(0, 0, 0)",
+        "overflowX": False, "scrollWidth": 100, "clientWidth": 100,
+        "brokenImage": False,
+    }]}
+    check("accepts a probe document with every required field",
+          lambda: _require(probe_schema_ok(valid) == [], str(probe_schema_ok(valid))))
+    broken = json.loads(json.dumps(valid))
+    del broken["elements"][0]["era"]
+    check("refuses a probe missing a required element field",
+          lambda: _require(any("elements[0].era" in p for p in probe_schema_ok(broken)),
+                           "accepted a broken probe"))
+
+    caught = sum(1 for _, ok in checks if ok)
+    for name, ok in checks:
+        if not ok:
+            print(f"FAILED: {name}")
+    print(f"PASS: {caught}/{len(checks)} assertions")
+    return 0 if caught == len(checks) else 1
+
+
+def replay(fixture_path: Path) -> int:
+    """Re-capture and require byte-identical probes to a recorded capture.
+
+    The fixture names the recorded probes, the databases, the surfaces and the
+    viewports they came from. Replay is a determinism test, not a shape check:
+    if any input moved, the probes move and the replay goes red.
+    """
+    try:
+        doc = json.loads(fixture_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"design-capture: replay fixture unreadable: {exc}", file=sys.stderr)
+        return 2
+    if not isinstance(doc, dict) or not doc.get("source"):
+        print("design-capture: replay fixture names no source", file=sys.stderr)
+        return 2
+    probes = doc.get("probes")
+    if not probes:
+        print("design-capture: replay fixture names no probes directory", file=sys.stderr)
+        return 2
+    probes_dir = Path(probes)
+    if not probes_dir.is_dir():
+        print(f"design-capture: replay probes directory missing: {probes_dir}",
+              file=sys.stderr)
+        return 2
+    read_db = Path(doc.get("read-db", DEFAULT_READ_DB))
+    db = Path(doc.get("db", DEFAULT_KB_DB))
+    surfaces = doc.get("surfaces") or [f"{name}={path}" for name, path in SURFACES]
+    viewports = doc.get("viewports") or list(VIEWPORTS)
+    with tempfile.TemporaryDirectory(prefix="design-capture-replay-") as raw:
+        fresh = Path(raw) / "fresh"
+        rc = _capture_dir(_ns(fresh, read_db, db, ",".join(surfaces),
+                             ",".join(viewports)))
+        if rc != 0:
+            print(f"design-capture: replay recapture failed (rc={rc})", file=sys.stderr)
+            return 1
+        expected = sorted(p.name for p in probes_dir.glob("*.probe.json"))
+        actual = sorted(p.name for p in fresh.glob("*.probe.json"))
+        if expected != actual:
+            print(f"design-capture: replay probe set differs: "
+                  f"recorded {len(expected)}, recaptured {len(actual)}", file=sys.stderr)
+            return 1
+        differences = [name for name in expected
+                       if (probes_dir / name).read_bytes() != (fresh / name).read_bytes()]
+        if differences:
+            print(f"design-capture: replay differs on {len(differences)} probe(s): "
+                  f"{', '.join(differences)}", file=sys.stderr)
+            return 1
+        print(f"PASS: design-capture replay: {len(expected)}/{len(expected)} probe(s) "
+              f"byte-identical to the recorded capture "
+              f"({doc['source'][:80]})")
+        return 0
+
+
+def check_bindings() -> int:
+    """Prove both databases reach the capture.
+
+    Flip one row in a temp copy of each database and recapture the same
+    surfaces; the probes must move. Then restore a clean copy and recapture;
+    it must match the baseline exactly, so the movement is the sentinel's
+    doing, not drift.
+    """
+    common_surfaces = "item=/item/19019,search=/search?q=thunderfury"
+    common_viewports = "1280x900"
+    with tempfile.TemporaryDirectory(prefix="design-capture-bindings-") as raw:
+        tmp = Path(raw)
+        base = tmp / "base"
+        if _capture_dir(_ns(base, DEFAULT_READ_DB, DEFAULT_KB_DB,
+                           common_surfaces, common_viewports)) != 0:
+            print("FAIL check-bindings: baseline capture failed", file=sys.stderr)
+            return 1
+
+        def recapture(name: str, read_db: Path, db: Path) -> bool:
+            out = tmp / name
+            return _capture_dir(_ns(out, read_db, db, common_surfaces,
+                                   common_viewports)) == 0
+
+        def moved(a: Path, b: Path) -> bool:
+            na = sorted(p.name for p in a.glob("*.probe.json"))
+            nb = sorted(p.name for p in b.glob("*.probe.json"))
+            if na != nb:
+                return False
+            return any((a / n).read_bytes() != (b / n).read_bytes() for n in na)
+
+        read_mut = tmp / "read_mut.db"
+        _clone_db(DEFAULT_READ_DB, read_mut)
+        _mutate_read(read_mut)
+        read_out = tmp / "read_mut"
+        if not recapture("read_mut", read_mut, DEFAULT_KB_DB):
+            print("FAIL check-bindings: read-model sentinel capture failed",
+                  file=sys.stderr)
+            return 1
+        if not moved(base, read_out):
+            print("FAIL check-bindings: flipping a read-model row moved no probe; "
+                  "the read model is not reaching the capture", file=sys.stderr)
+            return 1
+
+        read_ctl_out = tmp / "read_ctl"
+        if not recapture("read_ctl", DEFAULT_READ_DB, DEFAULT_KB_DB):
+            print("FAIL check-bindings: restored read-model control capture failed",
+                  file=sys.stderr)
+            return 1
+        if moved(base, read_ctl_out):
+            print("FAIL check-bindings: restored read model still differs from "
+                  "baseline; the sentinel movement is not isolated", file=sys.stderr)
+            return 1
+
+        kb_mut = tmp / "kb_mut.db"
+        _clone_db(DEFAULT_KB_DB, kb_mut)
+        _mutate_kb(kb_mut)
+        kb_out = tmp / "kb_mut"
+        if not recapture("kb_mut", DEFAULT_READ_DB, kb_mut):
+            print("FAIL check-bindings: knowledge-base sentinel capture failed",
+                  file=sys.stderr)
+            return 1
+        if not moved(base, kb_out):
+            print("FAIL check-bindings: flipping a knowledge-base row moved no "
+                  "probe; the knowledge base is not reaching the capture",
+                  file=sys.stderr)
+            return 1
+
+        kb_ctl_out = tmp / "kb_ctl"
+        if not recapture("kb_ctl", DEFAULT_READ_DB, DEFAULT_KB_DB):
+            print("FAIL check-bindings: restored knowledge-base control capture failed",
+                  file=sys.stderr)
+            return 1
+        if moved(base, kb_ctl_out):
+            print("FAIL check-bindings: restored knowledge base still differs "
+                  "from baseline; the sentinel movement is not isolated",
+                  file=sys.stderr)
+            return 1
+
+    print("PASS: design-capture bindings: a flipped row in each database moves "
+          "the probes; the restored controls match the baseline exactly")
+    return 0
+
+
+def header_document() -> dict:
+    """Provenance: what was read, from where, and when it was last checked."""
+    try:
+        build = subprocess.run(
+            ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        build = ""
+    inputs = [Path(__file__).resolve(), DEFAULT_READ_DB, DEFAULT_KB_DB,
+              ROOT / "wow-site/server.py"]
+    existing = [path for path in inputs if path.is_file()]
+    checked = max((path.stat().st_mtime for path in existing), default=0.0)
+    return {
+        "source": "testing/design_capture.py",
+        "build": build or "unknown",
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "content_checked_at": (datetime.fromtimestamp(checked, timezone.utc)
+                              .isoformat(timespec="seconds") if checked else "unknown"),
+        "bindings": BINDINGS,
+        "writes": list(BINDINGS["writes"]),
+    }
+
+
+BINDINGS = {
+    "reads": {
+        "read-db": "wow-sync/databases/recipes/wow-forever-db/wow_read.db (serves the captured pages)",
+        "kb-db": "wow-sync/databases/recipes/wow-forever-db/wow_forever.db (serves the captured pages)",
+        "surfaces": "the three core routes, or --surfaces",
+        "viewports": "the default sizes, or --viewports",
+    },
+    "writes": ["*.probe.json under --out"],
+    "path": "testing/design_capture.py",
+    "detail": "producer for the layout gate; read model and knowledge base are inputs",
+}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="capture layout probes for the layout gate")
+    parser.add_argument("--out", type=Path, help="directory for *.probe.json")
+    parser.add_argument("--read-db", type=Path, default=DEFAULT_READ_DB)
+    parser.add_argument("--db", type=Path, default=DEFAULT_KB_DB)
+    parser.add_argument("--base-url", default=None,
+                        help="capture an already-running site instead of starting one")
+    parser.add_argument("--surfaces", default="",
+                        help="comma-separated name=path overrides (default: the three core pages)")
+    parser.add_argument("--viewports", default=",".join(VIEWPORTS))
+    parser.add_argument("--self-test", action="store_true", help="run the proof self-test")
+    parser.add_argument("--replay", metavar="FIXTURE", default=None,
+                        help="re-capture and require byte-identical probes to a recorded fixture")
+    parser.add_argument("--check-bindings", action="store_true",
+                        help="prove both databases reach the capture")
+    parser.add_argument("--header", action="store_true", help="print the tool header as JSON")
+    args = parser.parse_args(argv)
+
+    if args.self_test:
+        return self_test()
+    if args.replay:
+        return replay(Path(args.replay))
+    if args.check_bindings:
+        return check_bindings()
+    if args.header:
+        print(json.dumps({"header": header_document()}, indent=2, sort_keys=True))
+        return 0
+    if args.out is None:
+        print("design-capture: --out is required for a capture", file=sys.stderr)
+        return 2
+    if not args.read_db.is_file():
+        print(f"design-capture: no read model at {args.read_db}", file=sys.stderr)
+        return 2
+    if not args.db.is_file():
+        print(f"design-capture: no knowledge base at {args.db}", file=sys.stderr)
+        return 2
+    return _capture_dir(args)
 
 
 if __name__ == "__main__":

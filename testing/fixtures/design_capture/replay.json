@@ -1,0 +1,15 @@
+{
+  "source": "recorded from a live capture of the three core pages at 1280x900 and 390x844 against the committed read model and knowledge base on 2026-12-10; replay re-captures and requires byte-identical probes",
+  "probes": "testing/fixtures/design_capture/probes",
+  "read-db": "wow-sync/databases/recipes/wow-forever-db/wow_read.db",
+  "db": "wow-sync/databases/recipes/wow-forever-db/wow_forever.db",
+  "surfaces": [
+    "item=/item/19019",
+    "search=/search?q=thunderfury",
+    "ask=/ask?q=where+do+i+turn+in+5538"
+  ],
+  "viewports": [
+    "1280x900",
+    "390x844"
+  ]
+}

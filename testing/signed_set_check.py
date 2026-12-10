@@ -28,7 +28,10 @@ On `--check`, this gate verifies:
        - NO admin bypass (`bypass_actors` absent or empty)
        - rules: required_status_checks (strict, 4 contexts), pull_request
          (0 approvals, no code-owner review), non_fast_forward, deletion
-  3. The workflow has exactly the four jobs named by `ruleset.json`
+  3. The workflow carries every job `ruleset.json` requires, named exactly.
+       The manifest pins the whole workflow digest, so jobs beyond the
+       required set (the three gatekeeper-only hardening jobs) are signed by
+       that digest and are allowed; they must still carry a display name.
   4. Every script in the canonical Gate Script Mapping is present in its job
      and no unmapped scripts appear (including unnamed `- run:` steps and
      chained `&&` / `||` / `;` commands)
@@ -53,11 +56,14 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import hashlib
+import io
 import json
 import re
 import shutil
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timezone
 import tempfile
 from pathlib import Path
 
@@ -651,20 +657,37 @@ def check_manifest_digests(
 
 
 def check_jobs_match_ruleset(jobs: dict[str, dict], ruleset: dict) -> list[str]:
-    """Verify the four required jobs are present, named consistently, and no others."""
+    """Verify the ruleset's required jobs are present and named exactly.
+
+    Extra jobs are allowed because the signed manifest pins the whole ci.yml
+    digest: every job in the landed file is covered by that signature, and
+    the three hardening jobs (pipeline, portability, vendor) are required by
+    the root gatekeeper rather than by the four-check ruleset payload. What
+    the ruleset payload does own is the required set: each context must be a
+    job key, and a required job's display name must equal its key so the
+    check run GitHub reports is the name the ruleset asks for. Extra jobs
+    must still carry a display name; an unnamed job would report under its
+    key and be invisible to the gatekeeper's name list.
+    """
     required = set(extract_required_checks(ruleset))
     actual = set(jobs.keys())
-    problems = []
-    if required != actual:
-        missing = sorted(required - actual)
-        extra = sorted(actual - required)
-        if missing:
-            problems.append(f"missing required job(s): {', '.join(missing)}")
-        if extra:
-            problems.append(f"unexpected job(s): {', '.join(extra)}")
+    problems: list[str] = []
+    missing = required - actual
+    if missing:
+        problems.append(f"missing required job(s): {', '.join(sorted(missing))}")
+    for jid in sorted(required):
+        job = jobs.get(jid) or {}
+        name = job.get("name")
+        if name != jid:
+            problems.append(
+                f"required job {jid} display name {name!r} != job key {jid!r}")
     for jid, job in jobs.items():
-        if job.get("name") and job["name"] != jid:
-            problems.append(f"job {jid} display name {job['name']!r} != job key {jid!r}")
+        if jid in required:
+            continue
+        if not job.get("name"):
+            problems.append(
+                f"job {jid} has no display name; an unnamed job reports under "
+                f"its key and would not match the gatekeeper's name list")
     return problems
 
 
@@ -896,11 +919,21 @@ def planted_failures() -> list[tuple[str, bool]]:
         ci_extra.write_text(
             ci_bad.read_text(encoding="utf-8")
             + "  trust-root:\n    steps:\n      - name: t\n        run: python3 testing/trust_root.py\n"
-            + "  extra-job:\n    steps:\n      - name: t\n        run: python3 testing/portability.py\n",
+            + "  extra-job:\n    name: extra job\n    steps:\n      - name: t\n        run: python3 testing/portability.py\n",
             encoding="utf-8",
         )
         p = check_jobs_match_ruleset(parse_ci(ci_extra), ruleset)
-        failures.append(("extra unexpected job", any("unexpected" in x and "extra-job" in x for x in p)))
+        failures.append(("extra named job allowed", p == []))
+
+        ci_renamed = tmp / "ci-renamed.yml"
+        ci_renamed.write_text(
+            ci_extra.read_text(encoding="utf-8").replace(
+                "  trust-root:\n    steps:",
+                "  trust-root:\n    name: trust root\n    steps:"),
+            encoding="utf-8")
+        p = check_jobs_match_ruleset(parse_ci(ci_renamed), ruleset)
+        failures.append(("required job display name mismatch",
+                         any("trust-root" in x and "display name" in x for x in p)))
 
         # 3. Ruleset admin bypass and ref_name.exclude (both directions)
         p = check_ruleset_payload(_sample_ruleset(bypass_actors=[{"actor_id": 5, "actor_type": "RepositoryRole"}]))
@@ -1273,6 +1306,8 @@ def self_test() -> int:
         if not passed:
             all_passed = False
 
+    print(f"PASS: {sum(1 for _, ok in failures if ok)}/{len(failures)} "
+          f"planted defects caught")
     print("VERDICT:", "GREEN" if all_passed else "RED")
     return 0 if all_passed else 1
 
@@ -1339,9 +1374,200 @@ def check_ci_ruleset(
     return 0
 
 
+# --- bindings, header, replay ----------------------------------------------
+
+def _write_inputs(tmp: Path, ci_text: str, ruleset_text: str,
+                  manifest: dict, patches: dict[str, str]) -> tuple[Path, Path, Path, Path]:
+    tmp.mkdir(parents=True, exist_ok=True)
+    ci = tmp / "ci.yml"
+    ruleset = tmp / "ruleset.json"
+    manifest_path = tmp / "signed-manifest.json"
+    adaptations = tmp / "adaptations"
+    adaptations.mkdir()
+    ci.write_text(ci_text, encoding="utf-8")
+    ruleset.write_text(ruleset_text, encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    for name, body in patches.items():
+        (adaptations / name).write_text(body, encoding="utf-8")
+    return ci, ruleset, manifest_path, adaptations
+
+
+def replay(fixture_path: Path) -> int:
+    """Replay recorded scenarios against recorded verdicts.
+
+    The fixture holds scenarios, not this program's output: a mutation and
+    the verdict a human checked by hand. Each case starts from the landed
+    signed set, applies the named mutation, and requires the check to go
+    green or red for the named reason. A fixture dumped from the tool would
+    pass by construction and would keep passing through the very refusal the
+    verifier exists to catch.
+    """
+    try:
+        doc = json.loads(fixture_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"signed-set-check: replay fixture unreadable: {exc}", file=sys.stderr)
+        return 2
+    cases = doc.get("cases")
+    if not isinstance(cases, list) or not cases:
+        print("signed-set-check: replay fixture names no cases", file=sys.stderr)
+        return 2
+    try:
+        base_ci = DEFAULT_LANDED_CI.read_text(encoding="utf-8")
+        base_ruleset = DEFAULT_RULESET.read_text(encoding="utf-8")
+        base_manifest = json.loads(DEFAULT_MANIFEST.read_text(encoding="utf-8"))
+        patches = {p.name: p.read_text(encoding="utf-8")
+                   for p in sorted(DEFAULT_ADAPTATIONS.glob("*.patch"))}
+    except (OSError, ValueError) as exc:
+        print(f"signed-set-check: replay cannot read the signed set: {exc}",
+              file=sys.stderr)
+        return 2
+
+    failures = 0
+    with tempfile.TemporaryDirectory(prefix="signed-set-replay-") as raw:
+        tmp = Path(raw)
+        for index, case in enumerate(cases):
+            name = str(case.get("name") or f"case {index}")
+            ci_text, ruleset_text = base_ci, base_ruleset
+            manifest = json.loads(json.dumps(base_manifest))
+            case_patches = dict(patches)
+            error = None
+            spec = case.get("ci_replace")
+            if spec:
+                if ci_text.count(spec.get("find", "")) != 1:
+                    error = f"{name}: ci_replace find occurs " \
+                            f"{ci_text.count(spec.get('find', ''))} times, expected 1"
+                else:
+                    ci_text = ci_text.replace(spec["find"], spec["replace"])
+            spec = case.get("ruleset_replace")
+            if spec and error is None:
+                if ruleset_text.count(spec.get("find", "")) != 1:
+                    error = f"{name}: ruleset_replace find occurs " \
+                            f"{ruleset_text.count(spec.get('find', ''))} times, expected 1"
+                else:
+                    ruleset_text = ruleset_text.replace(spec["find"], spec["replace"])
+            if "extra_patch" in case:
+                case_patches[case["extra_patch"]] = "diff --git a/y b/y\n"
+            if "missing_patch" in case:
+                case_patches.pop(case["missing_patch"], None)
+            if "manifest_drop" in case:
+                manifest.pop(case["manifest_drop"], None)
+            if error is not None:
+                failures += 1
+                print(f"FAIL case {name}: {error}")
+                continue
+            ci, ruleset, manifest_path, adaptations = _write_inputs(
+                tmp / str(index), ci_text, ruleset_text, manifest, case_patches)
+            buffer = io.StringIO()
+            with redirect_stdout(buffer), redirect_stderr(buffer):
+                code = check_ci_ruleset(ci, ruleset, manifest_path, adaptations)
+            output = buffer.getvalue()
+            expect_green = bool(case.get("expect_green", False))
+            reason = case.get("expect_reason")
+            ok = (code == 0) == expect_green
+            if ok and not expect_green and reason:
+                ok = reason in output
+            if ok:
+                print(f"PASS case {name}: {'green' if expect_green else 'red'}"
+                      + (f" for {reason!r}" if reason and not expect_green else ""))
+            else:
+                failures += 1
+                print(f"FAIL case {name}: exit {code}, expected "
+                      f"{'green' if expect_green else 'red'}"
+                      + (f" for {reason!r}" if reason else ""))
+                print("\n".join(line for line in output.splitlines() if line.strip())[:1200])
+    total = len(cases)
+    print(f"replay: {total - failures}/{total} recorded case(s), "
+          f"{'all reproduced' if not failures else 'MISMATCH'}")
+    return 1 if failures else 0
+
+
+def check_bindings() -> int:
+    """Prove the manifest path reaches the verdict.
+
+    Flip one pin that currently matches the tree's bytes; the verdict must
+    change, and the change must name that file. A frozen read — a constant
+    manifest, or a verdict wired to anything else — cannot produce that delta.
+    """
+    try:
+        manifest = json.loads(DEFAULT_MANIFEST.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"check-bindings: cannot read the manifest ({exc})", file=sys.stderr)
+        return 2
+    if sha256_file(DEFAULT_LANDED_CI) != manifest.get("workflow_sha256"):
+        print("check-bindings: the landed workflow does not match the manifest; "
+              "there is no intact pin to flip", file=sys.stderr)
+        return 2
+    baseline = check_ci_ruleset(DEFAULT_LANDED_CI, DEFAULT_RULESET,
+                               DEFAULT_MANIFEST, DEFAULT_ADAPTATIONS)
+    if baseline != 0:
+        print("check-bindings: the pristine signed set must pass --check first",
+              file=sys.stderr)
+        return 1
+    probe = json.loads(json.dumps(manifest))
+    probe["workflow_sha256"] = "0" * 64
+    with tempfile.TemporaryDirectory(prefix="signed-set-bindings-") as raw:
+        probe_path = Path(raw) / "manifest.json"
+        probe_path.write_text(json.dumps(probe, indent=2) + "\n", encoding="utf-8")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer), redirect_stderr(buffer):
+            code = check_ci_ruleset(DEFAULT_LANDED_CI, DEFAULT_RULESET,
+                                    probe_path, DEFAULT_ADAPTATIONS)
+    output = buffer.getvalue()
+    if code == 0 or "sha256 mismatch" not in output \
+            or ".github/workflows/ci.yml" not in output:
+        print("check-bindings: flipping the workflow pin did not move the "
+              "verdict, or the reason does not name the workflow", file=sys.stderr)
+        print(output[-1200:], file=sys.stderr)
+        return 1
+    print("check-bindings: PASS — flipping the workflow pin in a copy of the "
+          "manifest changed the verdict and named .github/workflows/ci.yml")
+    return 0
+
+
+def header_document() -> dict:
+    """Provenance: what was read, from where, and when it was last checked."""
+    try:
+        build = subprocess.run(
+            ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        build = ""
+    inputs = [DEFAULT_LANDED_CI, DEFAULT_RULESET, DEFAULT_MANIFEST,
+              Path(__file__).resolve()]
+    existing = [path for path in inputs if path.is_file()]
+    checked = max((path.stat().st_mtime for path in existing), default=0.0)
+    return {
+        "source": "testing/signed_set_check.py",
+        "build": build or "unknown",
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "content_checked_at": (datetime.fromtimestamp(checked, timezone.utc)
+                              .isoformat(timespec="seconds") if checked else "unknown"),
+        "bindings": BINDINGS,
+        "writes": list(BINDINGS["writes"]),
+    }
+
+
+BINDINGS = {
+    "reads": {
+        "workflow": ".github/workflows/ci.yml (landed bytes; varies with the branch)",
+        "ruleset": "docs/intent/ci-rebuild/ruleset.json (payload; varies with the branch)",
+        "manifest": "docs/intent/ci-rebuild/signed-manifest.json (pins; varies with the re-pin)",
+        "adaptations": "docs/intent/ci-rebuild/signed-adaptations/*.patch",
+        "verifier": "this file's own bytes",
+    },
+    "writes": ["stdout verdict (GREEN/RED)"],
+    "path": "testing/signed_set_check.py",
+    "detail": "verifier; reads the landed ci.yml, ruleset, manifest and adaptations",
+}
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="verify the Stage-1 signed set")
     p.add_argument("--self-test", action="store_true", help="run planted-defect self-test")
+    p.add_argument("--replay", metavar="FIXTURE", default=None,
+                   help="replay a recorded fixture (needs a `source` field)")
+    p.add_argument("--check-bindings", action="store_true", help="prove the manifest binding")
+    p.add_argument("--header", action="store_true", help="print the tool header as JSON")
     p.add_argument(
         "--check",
         nargs="*",
@@ -1360,6 +1586,13 @@ def main(argv=None) -> int:
     )
     args = p.parse_args(argv)
 
+    if args.replay:
+        return replay(Path(args.replay))
+    if args.check_bindings:
+        return check_bindings()
+    if args.header:
+        print(json.dumps({"header": header_document()}, indent=2, sort_keys=True))
+        return 0
     if args.self_test:
         return self_test()
     if args.check is not None:

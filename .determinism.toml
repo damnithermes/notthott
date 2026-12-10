@@ -467,13 +467,19 @@ kind = "true-capability"
 reason = "frozen baseline 2026-12-10 (Stage-3 merge b17bfb6): --self-test plants a duplicate owner hand-step and requires it named; no --replay expectation over a fixture and no BINDINGS declared yet"
 
 [[file]]
-path = "signed_set_check.py"
-missing = ["bindings", "header"]
+path = "item_sweep_gate.py"
+missing = ["replay", "bindings", "header"]
 kind = "true-capability"
-reason = "frozen baseline 2026-12-10 (Stage-3 merge b17bfb6): the Stage-1 verifier — --self-test carries 32 planted defects and --check verifies the landed workflow, ruleset, eight patches, eleven landed targets and its own bytes against signed-manifest.json; no BINDINGS write set declared and no provenance header in its output yet"
+reason = "frozen on arrival (t_7043bce): --self-test plants the not-blind defect and requires the wired lane to refuse; --replay/--check-bindings/--header pending"
 
 [[file]]
 path = "design_capture.py"
-missing = ["selftest", "replay", "bindings", "header"]
+missing = []
 kind = "true-capability"
-reason = "frozen on arrival (PR #364): stdlib CDP capture over 3 surfaces x 2 viewports with source-attributed era/modern; no --self-test flag, no --replay expectation, no BINDINGS declared, and no provenance header yet"
+reason = "complete on arrival in 6ba5dfe: --self-test 15/15 named refusals, --replay 6/6 byte-identical probes, --check-bindings flips each database and requires restored controls, --header provenance; frozen so a rename cannot pass silently"
+
+[[file]]
+path = "signed_set_check.py"
+missing = []
+kind = "true-capability"
+reason = "complete on arrival in 6ba5dfe: --self-test 33/33 planted defects, --replay 6/6 recorded scenarios, --check-bindings flips workflow_sha256 and requires red naming the workflow, --header provenance; frozen so a rename cannot pass silently"
