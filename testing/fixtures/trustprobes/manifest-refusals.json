@@ -1,6 +1,6 @@
 {
   "fixture": "manifest-refusals",
-  "derived_by": "regenerated against the shipped four-check/24-file surface",
+  "derived_by": "recorded against the shipped four-check/24-file surface",
   "note": "Each case plants one defect in an otherwise complete manifest. validate_manifest is the structural contract; verify() adds the latch/tree checks no case here exercises. gatekeeper_sha256 is null because validate_manifest does not read it and the fixtures replay the validator only.",
   "cases": [
     {
@@ -9,7 +9,7 @@
       "manifest": {
         "schema": 2,
         "version": 2,
-        "generated_at": "2026-12-10T20:36:19Z",
+        "generated_at": "2026-12-10T21:00:26Z",
         "repo": "x/y",
         "main_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         "ruleset": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
@@ -48,7 +48,7 @@
       "manifest": {
         "schema": 2,
         "version": 2,
-        "generated_at": "2026-12-10T20:36:19Z",
+        "generated_at": "2026-12-10T21:00:26Z",
         "repo": "x/y",
         "main_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         "ruleset": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
@@ -62,7 +62,7 @@
       "manifest": {
         "schema": 2,
         "version": 2,
-        "generated_at": "2026-12-10T20:36:19Z",
+        "generated_at": "2026-12-10T21:00:26Z",
         "repo": "x/y",
         "main_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         "ruleset": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
@@ -101,7 +101,7 @@
       "manifest": {
         "schema": 2,
         "version": 2,
-        "generated_at": "2026-12-10T20:36:19Z",
+        "generated_at": "2026-12-10T21:00:26Z",
         "repo": "x/y",
         "main_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         "ruleset": null,
@@ -140,7 +140,7 @@
       "manifest": {
         "schema": 2,
         "version": 1,
-        "generated_at": "2026-12-10T20:36:19Z",
+        "generated_at": "2026-12-10T21:00:26Z",
         "repo": "x/y",
         "main_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         "ruleset": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
@@ -179,7 +179,7 @@
       "manifest": {
         "schema": 2,
         "version": 2,
-        "generated_at": "2026-12-10T20:36:19Z",
+        "generated_at": "2026-12-10T21:00:26Z",
         "repo": "x/y",
         "main_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         "ruleset": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
@@ -219,7 +219,7 @@
       "manifest": {
         "schema": 2,
         "version": 2,
-        "generated_at": "2026-12-10T20:36:19Z",
+        "generated_at": "2026-12-10T21:00:26Z",
         "repo": "x/y",
         "main_sha": "unknown",
         "ruleset": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",

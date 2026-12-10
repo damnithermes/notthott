@@ -554,6 +554,57 @@ def header() -> dict:
             "content_checked_at": content_checked, "bindings": BINDINGS}
 
 
+def record_fixture(path: Path) -> int:
+    """Rebuild the refusal fixtures from the validator that replays them.
+
+    clean_manifest() derives its file map from the gatekeeper's own PINNED, so a
+    fixture recorded on one pinned surface short-circuits every case on
+    validate_manifest's coverage check when that surface changes, and no case
+    reaches the defect it plants. Recording is therefore a mechanical derivation
+    from the live validator, and it refuses to write unless all cases reproduce.
+    """
+    gate = _gate()
+    pins = {rel: "a" * 64 for rel in gate.PINNED}
+    absent = dict(pins, **{"testing/land.py": "absent"})
+    foreign = dict(pins, **{"testing/foreign-probe.py": "a" * 64})
+    cases = [
+        {"id": "clean", "expect": "ok", "manifest": clean_manifest()},
+        {"id": "empty-pins", "expect": "trust-root-manifest-incomplete",
+         "manifest": clean_manifest(files={})},
+        {"id": "absent-bytes", "expect": "trust-root-manifest-absent-bytes",
+         "manifest": clean_manifest(files=absent)},
+        {"id": "null-ruleset", "expect": "trust-root-ruleset-unpinned",
+         "manifest": clean_manifest(ruleset=None)},
+        {"id": "version-rollback", "expect": "trust-root-version",
+         "manifest": clean_manifest(version=1)},
+        {"id": "foreign-pin", "expect": "trust-root-manifest-foreign",
+         "manifest": clean_manifest(files=foreign)},
+        {"id": "bad-main", "expect": "trust-root-main-unrecorded",
+         "manifest": clean_manifest(main_sha="unknown")},
+        {"id": "no-timestamp", "expect": "trust-root-timestamp",
+         "manifest": clean_manifest(generated_at=None)},
+    ]
+    bad = [c["id"] for c in cases if validate_code(c["manifest"]) != c["expect"]]
+    if bad:
+        print(f"refusing to write: {len(bad)} case(s) do not reproduce: {bad}",
+              file=sys.stderr)
+        return 1
+    doc = {
+        "fixture": "manifest-refusals",
+        "derived_by": f"recorded against the shipped four-check/{len(gate.PINNED)}-file surface",
+        "note": ("Each case plants one defect in an otherwise complete manifest. "
+                 "validate_manifest is the structural contract; verify() adds the latch/tree "
+                 "checks no case here exercises. gatekeeper_sha256 is null because "
+                 "validate_manifest does not read it and the fixtures replay the validator only."),
+        "cases": cases,
+        "source": "ops/trustgate/trustgate.py PINNED/SCHEMA",
+    }
+    Path(path).write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    print(f"recorded {path} — {len(cases)}/{len(cases)} cases agree with the live "
+          f"validator over {len(gate.PINNED)} pinned files")
+    return 0
+
+
 def replay(path: Path) -> int:
     doc = json.loads(Path(path).read_text(encoding="utf-8"))
     bad = 0
@@ -715,12 +766,16 @@ def main(argv=None) -> int:
     args.add_argument("--json", action="store_true")
     args.add_argument("--self-test", action="store_true")
     args.add_argument("--replay", metavar="FIXTURE")
+    args.add_argument("--record-fixtures", metavar="FIXTURE",
+                      help="rebuild the refusal fixtures from the live validator")
     args.add_argument("--header", action="store_true")
     args.add_argument("--check-bindings", action="store_true")
     opts = args.parse_args(argv)
 
     if opts.self_test:
         return self_test()
+    if opts.record_fixtures:
+        return record_fixture(Path(opts.record_fixtures))
     if opts.replay:
         return replay(Path(opts.replay))
     if opts.header:
