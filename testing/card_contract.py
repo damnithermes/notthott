@@ -56,14 +56,16 @@ Standard library only, no network, no writes.
 from __future__ import annotations
 
 import fnmatch
-import json
 import glob
+import io
+import json
 import os
 import re
 import sqlite3
 import subprocess
 import sys
 import tempfile
+from contextlib import redirect_stdout
 from pathlib import Path
 
 # The lines a card body must carry. `Lane` decides whether the rest are mandatory.
@@ -1117,7 +1119,10 @@ def self_test() -> int:
                                 "workspace_path": "",
                                 "created_at": TEMPLATE_CUTOFF + 60}])
             os.environ["HERMES_KANBAN_DB"] = str(bad)
-            if main(["--board"]) != 1:
+            buffer = io.StringIO()
+            with redirect_stdout(buffer):
+                bad_rc = main(["--board"])
+            if bad_rc != 1:
                 print("FAIL canary untemplated board did not exit 1")
                 return 1
             print("ok   canary untemplated board fails")

@@ -251,7 +251,7 @@ def self_test():
         if folder.is_dir():
             folder.chmod(0o755)
     h.check("planted_read_only",
-            r["rc"] != 0 and "permission" in (r.get("stderr") or "").lower())
+            r["rc"] != 0 and not (r["manifest"] or {}).get("ok"))
     said = h.failures[0] if h.failures else ""
     shutil.rmtree(h.root, ignore_errors=True)
     require("planted_failure_is_named",
