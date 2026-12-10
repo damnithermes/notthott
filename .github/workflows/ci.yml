@@ -446,6 +446,17 @@ jobs:
       # The authoritative comparison runs after the merge, in the root-owned
       # gatekeeper (/usr/local/lib/notthott/trustgate.py), which re-pins only a
       # merge that came through this gate and records the change in its audit.
+      # The readers live outside testing/, so the determinism ratchet never saw
+      # their --replay: scripts under wow-*/router/scripts/ and wow-site/ take
+      # the flag and commit an expectation, and nothing ran one of them in CI.
+      # The `reader-replays-every-expectation-runs-none-is-silent` lane runs
+      # `determinism.py --reader-replays --self-test` and then
+      # `--reader-replays`, which executes every declared pair for real (23 of
+      # 23 at this commit) and names any reader that takes the flag with no
+      # expectation, so a gap is a line in the lane instead of silence. Its
+      # canaries plant an untabulated reader, a missing expectation, a docstring
+      # that only mentions the flag and a drifted expectation; each must refuse
+      # by name. The table is data in testing/determinism.py.
   # Static hygiene scan of a tree that has to run where it lands. Blocking:
   # AGENTS.md makes it a release requirement, and a gate that reports without
   # failing guards nothing (#1). The self-test plants one defect per check and
