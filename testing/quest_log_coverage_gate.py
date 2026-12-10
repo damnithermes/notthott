@@ -44,17 +44,17 @@ UNRESOLVED_FIELDS = ("dataset", "id", "reason")
 # Pinned against the five committed <given>-completed-quests.json captures,
 # hand-read on 2026-12-07 (see the fixture's own `source` line).
 PINNED_COUNTS = {
-    "on_hand": 43, "completed": 707, "resolved": 702, "unresolved": 5,
-    "ignored_values": 0, "log_dropped": 0, "complete": 2, "incomplete": 41,
-    "with_objectives": 42, "total_objectives": 64,
+    "on_hand": 42, "completed": 832, "resolved": 826, "unresolved": 6,
+    "ignored_values": 0, "log_dropped": 0, "complete": 2, "incomplete": 40,
+    "with_objectives": 42, "total_objectives": 60,
 }
-PINNED_UNRESOLVED_IDS = [93463, 98289, 99582]
+PINNED_UNRESOLVED_IDS = [93463, 96452, 98289, 99582]
 # (id, dataset, name, level, zone, objective_progress) hand-read from the log.
 SPOT_CHECKS = (
     (7, "internal-cooldown", "Kobold Camp Cleanup", 2, "Northshire Valley", "0/10"),
-    (3372, "douglas-falcon", "Release Them", 52, "Searing Gorge", "0/1"),
-    (3449, "douglas-falcon", "Arcane Runes", 52, "Ironforge", "0/1,0/1,0/1,0/1"),
-    (4241, "douglas-falcon", "Marshal Windsor", 54, "Blackrock Depths", ""),
+    (4201, "douglas-falcon", "The Love Potion", 54, "Blackrock Depths", "0/1,0/10,1/4"),
+    (92317, "douglas-falcon", "Stolen Life", 58, "Mount Hyjal", "1/1"),
+    (92449, "douglas-falcon", "Blight No More", 58, "Mount Hyjal", "12/12,3/3"),
     (97970, "money-bananastand", "Camping 101: Mining", 6, "Camping", "1/1"),
 )
 

@@ -447,3 +447,27 @@ path = "gates_parity.py"
 missing = ["replay", "bindings", "header"]
 kind = "consumer-gate"
 reason = "consumer gate, not a data-answering capability (t_f62c6a2b): it reads the workflow, the frozen step fixture, the registry and one run's JSON receipt, and refuses a receipt whose lane set differs from the registry in either direction; its --self-test plants a dropped lane, an extra lane, a swap, --fast, a replayed cache and a skip on a non-optional lane; no --replay expectation, no BINDINGS, and the module docstring is its header"
+
+[[file]]
+path = "queue_watchdog.py"
+missing = []
+kind = "true-capability"
+reason = "complete on arrival (built 7dd3969, landed by the Stage-3 rebuild PR #363, frozen 2026-12-10): --self-test plants a silent queue and a stale heartbeat, --replay reproduces the planted detection against the fixture, --check-bindings moves the state directory and requires the verdict to follow, and the --header names the board, threshold and check date"
+
+[[file]]
+path = "stale_card_reaper.py"
+missing = ["replay", "bindings"]
+kind = "true-capability"
+reason = "frozen baseline 2026-12-10 (Stage-3 merge b17bfb6): --self-test plants a stale card and a fresh card and requires only the stale one reaped; no --replay expectation over a fixture and no BINDINGS declared yet"
+
+[[file]]
+path = "hand_step_ledger.py"
+missing = ["replay", "bindings"]
+kind = "true-capability"
+reason = "frozen baseline 2026-12-10 (Stage-3 merge b17bfb6): --self-test plants a duplicate owner hand-step and requires it named; no --replay expectation over a fixture and no BINDINGS declared yet"
+
+[[file]]
+path = "signed_set_check.py"
+missing = ["bindings", "header"]
+kind = "true-capability"
+reason = "frozen baseline 2026-12-10 (Stage-3 merge b17bfb6): the Stage-1 verifier — --self-test carries 32 planted defects and --check verifies the landed workflow, ruleset, eight patches, eleven landed targets and its own bytes against signed-manifest.json; no BINDINGS write set declared and no provenance header in its output yet"
