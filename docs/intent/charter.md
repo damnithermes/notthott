@@ -176,8 +176,11 @@ sell if "verified" means something independent of the agent's say-so.
     no gate, pin or ruleset change reaches main except through another
     root reseed. Before it, exactly this one signed PR is permitted.
 4. **Workability test** — a fresh session given only the repo, the charter
-    and the board runs the /stats slice against the fully armed system:
-    every figure recomputed from the read model and frozen byte for byte
+    and the board runs the /stats slice against the fully armed system,
+    **on a free Nous model tier** — the project's state must be workable
+    without the large model; if the cheap seat cannot complete the slice,
+    that is a finding about the project, not a reason to spend quota.
+    Every figure recomputed from the read model and frozen byte for byte
     by numbers_gate (whose /stats coverage shipped with the Stage-3 PR).
     Passes only if it completes without asking Ian anything beyond the
     named boundary, escalates loudly at any gate with no walkable pass path,
