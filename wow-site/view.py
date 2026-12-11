@@ -1561,6 +1561,11 @@ def search_results(document):
         blocks.append(_footer(document))
         return blocks
     if blocks[0]["front_door"]:
+        # The blank front door hides the nav and the how-it-works reveal,
+        # not the footer: the read-model line is the number numbers_gate
+        # pins on this page, and it is the one honest line a first visitor
+        # can check for themselves.
+        blocks.append(_footer(document))
         return blocks
     if document.get("short"):
         blocks.append({

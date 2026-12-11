@@ -758,7 +758,9 @@ def case_omnibar(ctx):
                 if field not in header:
                     _fail("omnibar", f"shell on {route} carries {field}", header)
             if route == "/":
-                for forbidden in ('<nav', 'class="notice', '<footer',
+                # The footer is allowed on purpose: it carries the read-model
+                # line numbers_gate pins to `/`. Chrome is what the lock hides.
+                for forbidden in ('<nav', 'class="notice',
                                   'class="container"', '<button'):
                     if forbidden in text:
                         _fail("omnibar", "a blank front door", forbidden)
