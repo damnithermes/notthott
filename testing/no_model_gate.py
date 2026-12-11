@@ -3,7 +3,8 @@
 
 Static, no network, no data: it reads `wow-site/*.py` and `wow-site/render/*.py`
 and refuses the shapes that would make "there is no model anywhere in the loop"
-false. The claim is in `README.md` line 7 and every answer page repeats it; a
+false. The claim is `wow-site/README.md`'s opening paragraph, restated as a rule
+in `wow-site/AGENTS.md` and `WORKFLOW.md`, and every answer page repeats it; a
 claim with nothing checking it is a slogan.
 
 What it refuses:
