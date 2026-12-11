@@ -18,14 +18,22 @@ Properties the gate protects:
 
     python3 testing/observed_capture_gate.py
     python3 testing/observed_capture_gate.py --self-test
+    python3 testing/observed_capture_gate.py --replay
+    python3 testing/observed_capture_gate.py --check-bindings
+    python3 testing/observed_capture_gate.py --header
     python3 testing/observed_capture_gate.py --json
 
 --self-test plants defects (an XP line with no group size is one of them) and
 requires the gate to fail on each by name; the clean inputs must still pass.
+--replay compares the captured document field by field against
+testing/fixtures/observed/expected.json, a table derived by hand from the
+session, and --check-bindings flips each declared read and requires the answer
+to move.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -46,6 +54,49 @@ SESSION = FIXTURES / "session.json"
 IMPORTER = ROOT / "wow-sync" / "router" / "scripts" / "wow_character_sync.py"
 ABSENT = "absent (api)"
 OPERATOR_IDS = [287025, 274641, 275042]
+EXPECT = FIXTURES / "expected.json"
+BUILD = "observed-capture-gate/1"
+CONTENT_CHECKED = "2026-12-11"
+
+BINDINGS = {
+    "reads": {
+        "session": ("testing/fixtures/observed/session.json — the recorded event list "
+                    "fired at the real section; every captured row and count varies "
+                    "with it"),
+        "module": ("Notthott/Sections/Observed.lua — the section under test: its "
+                   "events, caps, instance maps and query pacing are the static "
+                   "findings"),
+        "toc": ("Notthott/Notthott.toc — the section and the operator id file must "
+                "both be listed"),
+        "ids": ("Notthott/ObservedIds.lua — the shipped id file must start inert, and "
+                "the ids it carries are what bounds the item-query path"),
+        "export": ("Notthott/Export.lua — the lean export must carry snapshot.observed"),
+        "format": ("wow-character/router/notthott/DUMP-FORMAT.md — names the observed "
+                   "section and the two pinned item ids"),
+        "contract": ("wow-character/STATE-CONTRACT.md — names the <given>-observed.json "
+                     "document the importer writes"),
+        "importer": ("wow-sync/router/scripts/wow_character_sync.py — the observed "
+                     "mapping the dump is imported through"),
+    },
+    "writes": ["ok", "failures"],
+}
+
+
+def header() -> dict:
+    """Provenance: the session, the dump built from it, and the importer that read it."""
+    return {
+        "source": [
+            str(SESSION) + " (the committed event list the capture is fired with)",
+            "the dump the numbers came from: import_stress.dump({'Elan-6796': block}) "
+            "written as Notthott.lua with addonVersion 0.28.0",
+            str(DRIVER) + " (fires the session at the real addon files)",
+            str(IMPORTER) + " (imports the dump and writes <given>-observed.json)",
+        ],
+        "build": BUILD,
+        "generated_at": "input-derived; no clock read",
+        "content_checked_at": CONTENT_CHECKED,
+        "bindings": BINDINGS,
+    }
 
 PATHS = {
     "module": ADDON / "Sections" / "Observed.lua",
@@ -416,6 +467,162 @@ def check_xp_regressions() -> list:
     return failures
 
 
+# ----------------------------------------------------------- replay and bindings
+def _compare_rows(name: str, got, want) -> list:
+    """Exact row-by-row comparison; every moved key is named, not just counted."""
+    if not isinstance(got, list) or not isinstance(want, list):
+        return ["%s: expected a list, got %r" % (name, got)]
+    problems = []
+    if len(got) != len(want):
+        problems.append("%s: expected %d row(s), got %d" % (name, len(want), len(got)))
+    for index, (mine, theirs) in enumerate(zip(got, want)):
+        if mine == theirs:
+            continue
+        if not isinstance(mine, dict) or not isinstance(theirs, dict):
+            problems.append("%s[%d]: expected %r, got %r" % (name, index, theirs, mine))
+            continue
+        keys = sorted(set(mine) | set(theirs))
+        for key in keys:
+            if mine.get(key) != theirs.get(key):
+                problems.append("%s[%d].%s: expected %r, got %r"
+                                % (name, index, key, theirs.get(key), mine.get(key)))
+    return problems
+
+
+def replay(fixture: Path | None = None) -> int:
+    """The captured document against a hand-derived table, field by field.
+
+    `testing/fixtures/observed/expected.json` was written from the session's own
+    event list and the pinned baselines, as its `source` says; it is not dumped
+    from this tool. It also pins the sha256 of the session it was derived from,
+    so editing the session forces the table to be re-derived instead of quietly
+    disagreeing with it.
+    """
+    path = Path(fixture or EXPECT)
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print("FAIL replay: %s: %s" % (path, error))
+        return 1
+    raw = SESSION.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if document.get("input_sha256") != digest:
+        print("FAIL replay: the fixture was derived from a different session "
+              "(table says sha256 %s, session is %s); re-derive the table"
+              % (document.get("input_sha256"), digest))
+        return 1
+    try:
+        cap = run_capture(json.loads(raw))
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
+        print("FAIL replay: %s" % error)
+        return 1
+    obs = cap.get("observed")
+    expected = document.get("expected") or {}
+    if not isinstance(obs, dict):
+        print("FAIL replay: the capture has no observed section")
+        return 1
+    problems = []
+    for section in ("xp", "units", "drops"):
+        problems += _compare_rows(section, obs.get(section), expected.get(section))
+    for field in ("caps", "dropped", "messages", "mapsSeen", "api", "queries"):
+        if obs.get(field) != expected.get(field):
+            problems.append("%s: expected %r, got %r"
+                            % (field, expected.get(field), obs.get(field)))
+    for field in ("idQueries", "timerLog"):
+        if cap.get(field) != expected.get(field):
+            problems.append("%s: expected %r, got %r"
+                            % (field, expected.get(field), cap.get(field)))
+    if problems:
+        for line in problems[:40]:
+            print("FAIL replay: " + line)
+        if len(problems) > 40:
+            print("FAIL replay: ... %d more difference(s)" % (len(problems) - 40))
+        print("FAIL replay: %d difference(s) from %s" % (len(problems), path))
+        return 1
+    print("PASS replay: %d XP row(s), %d unit(s) and %d drop(s) — every field, "
+          "the bounded-buffer counts and the quiet query ledger — match %s "
+          "(hand-derived, session sha256 %s)"
+          % (len(obs["xp"]), len(obs["units"]), len(obs["drops"]),
+             path.name, digest[:12]))
+    return 0
+
+
+def check_bindings() -> int:
+    """Every declared read must reach the answer: one flip per read, by name.
+
+    The static reads flip a file and require their finding to appear by name.
+    The session flip edits one XP line and requires the captured amount to move.
+    The id file is proven twice: its shipped form must stay inert, and supplying
+    operator ids must turn the quiet query path into three paced requests. A read
+    whose movement changes nothing is decorative.
+    """
+    texts = texts_now()
+    session = json.loads(SESSION.read_text())
+    baseline = check_static(texts)
+    if baseline:
+        print("FAIL check-bindings: the clean tree already fails static checks: %s"
+              % baseline)
+        return 1
+
+    def static_after(**over):
+        return check_static(dict(texts, **over))
+
+    flips: dict[str, tuple] = {
+        "module": (baseline, static_after(module=texts["module"].replace(
+            "MAX_QUERIES = 10", "MAX_QUERIES = 11")), "MAX_QUERIES = 10"),
+        "toc": (baseline, static_after(toc=texts["toc"].replace(
+            "Sections\\Observed.lua\n", "")), "toc does not list"),
+        "ids (inert)": (baseline, static_after(ids=texts["ids"].replace(
+            "NOTTHOTT_OBSERVED_IDS = {}", "NOTTHOTT_OBSERVED_IDS = { 1 }")),
+            "not inert"),
+        "export": (baseline, static_after(export=texts["export"].replace(
+            "observed = snapshot.observed,", "")), "lean export"),
+        "format": (baseline, static_after(format=texts["format"].replace(
+            "71139", "")), "format is missing"),
+        "contract": (baseline, static_after(contract=texts["contract"].replace(
+            "<given>-observed.json", "")), "contract is missing"),
+        "importer": (baseline, static_after(importer=texts["importer"].replace(
+            "build_observed_doc", "nothing")), "no observed mapping"),
+    }
+
+    try:
+        quiet = run_capture(session)
+        edited = json.loads(json.dumps(session))
+        step = next(s for s in edited["events"]
+                    if (s.get("args") or [""])[0].find("gain 340 experience") >= 0)
+        step["args"][0] = step["args"][0].replace("gain 340 experience",
+                                                  "gain 341 experience")
+        louder = run_capture(edited)
+        paced = run_capture(session, ids=OPERATOR_IDS)
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
+        print("FAIL check-bindings: %s" % error)
+        return 1
+    flips["session"] = ([row.get("amount") for row in quiet["observed"]["xp"]],
+                        [row.get("amount") for row in louder["observed"]["xp"]], 341)
+    flips["ids (query path)"] = (
+        [query.get("id") for query in quiet.get("idQueries") or []],
+        [query.get("id") for query in paced.get("idQueries") or []],
+        OPERATOR_IDS[0])
+    if len(paced.get("timerLog") or []) != len(OPERATOR_IDS):
+        print("FAIL check-bindings: the paced path scheduled %d timer(s) for %d id(s)"
+              % (len(paced.get("timerLog") or []), len(OPERATOR_IDS)))
+        return 1
+
+    stuck = []
+    for name, (before, after, needle) in sorted(flips.items()):
+        text = after if isinstance(after, str) else " ".join(str(x) for x in after)
+        if before == after or str(needle) not in text:
+            stuck.append(name)
+    if stuck:
+        print("FAIL check-bindings: these reads changed nothing or lost their "
+              "finding by name: %s" % ", ".join(stuck))
+        return 1
+    print("PASS check-bindings: %d varying reads each moved the answer by name "
+          "(%s); %d declared output fields"
+          % (len(flips), ", ".join(sorted(flips)), len(BINDINGS["writes"])))
+    return 0
+
+
 # ------------------------------------------------------------------ composite
 def texts_now():
     return {key: path.read_text(encoding="utf-8") for key, path in PATHS.items()}
@@ -523,17 +730,29 @@ def self_test():
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--replay", nargs="?", metavar="EXPECTED",
+                    const=str(EXPECT), default=None)
+    ap.add_argument("--check-bindings", action="store_true")
+    ap.add_argument("--header", action="store_true")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     if args.self_test:
         return self_test()
+    if args.replay:
+        return replay(Path(args.replay))
+    if args.check_bindings:
+        return check_bindings()
+    if args.header:
+        print(json.dumps({"header": header()}, indent=2, sort_keys=True))
+        return 0
     try:
         ok, failures = run_checks()
     except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
         print("FAIL observed-capture: %s" % exc)
         return 1
     if args.json:
-        print(json.dumps({"ok": ok, "failures": failures}, indent=2))
+        print(json.dumps({"header": header(), "ok": ok, "failures": failures},
+                         indent=2, sort_keys=True))
     else:
         for line in failures:
             print("FAIL  " + line)
