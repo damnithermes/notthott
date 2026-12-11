@@ -1,15 +1,15 @@
 {
   "schema": "notthott-release/1",
   "current": {
-    "version": "v0.11.0",
-    "name": "Deeprun Tram"
+    "version": "v0.11.1",
+    "name": "Tribunal of Ages"
   },
   "next": {
     "version": "v0.12.0",
     "name": "Algalon"
   },
   "sources": {
-    "VERSION": "795d6bc79574d2aec03ad9cfec404bb95083c9dd210e6521e0d4199772d28d44",
-    "RELEASES/NAMES.md": "3ec58330b54d1b7af83773e3a338193e113ca596ddd371a21757d991b10e0998"
+    "VERSION": "fe8b23410c0d9003e70c141ca726f3c669bbc0bf7e3acb7ba35f23cf7260332b",
+    "RELEASES/NAMES.md": "7d1aa9687b33376826ae24d5c01b1481057c579e84ca83d5fc0380daa11b1a1b"
   }
 }
