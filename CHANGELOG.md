@@ -13,15 +13,13 @@ that made this tree public at all.
 
 ### Changed
 
-- **`/vendor-watch` is `not-yet`, not `shipped`, and the roadmap now says so.**
-  The screen's imports (`tsm_query` and friends) left with the `wow-forever` HUD
-  skill, so the route has been refusing `missing_dependency` on the host while
-  `/roadmap` advertised it as shipped and `/gaps` did not mention it. The matrix
-  row now carries `not-yet t_bf7fd299` with no route or schema, so the roadmap
-  and `/gaps` draw it as waiting rather than as done. The refusal is unchanged:
-  an undated vendor price file must stay refused. Restoring the screen is
-  `t_bf7fd299`; found by the refusal census (`t_945caa7d`) reporting the
-  contradiction on every run.
+- **`/vendor-watch` is `not-yet`, not `shipped`, and the roadmap now says so —
+  reverted; the page ships.** The screen was parked as `not-yet t_bf7fd299`
+  when its imports left with the `wow-forever` HUD skill; the v1.0 parity work
+  (`#282`) put the route back, so the matrix row and `/roadmap` both carry
+  `shipped` again and this entry had gone stale inside the same unreleased
+  window. Kept for the record and marked reverted rather than deleted. An
+  undated vendor price file still refuses `vendor_undated`.
 
 ### Added
 
