@@ -1004,7 +1004,14 @@ def main():
     if args.check_bindings:
         return check_bindings()
     if args.header:
-        print(json.dumps(header_document(), indent=2, sort_keys=True))
+        # Provenance only. The full BINDINGS declaration travels in every --json
+        # document header and is proven by --check-bindings; repeating it here
+        # pushed the summary past the 4,000 characters a proof gate keeps, which
+        # truncated the JSON and read as "printed no JSON object".
+        document = header_document()
+        head = dict(document.get('header') or {})
+        head.pop('bindings', None)
+        print(json.dumps({'header': head}, indent=2, sort_keys=True))
         return 0
     if args.replay:
         return replay(args.replay)
