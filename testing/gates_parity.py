@@ -72,6 +72,10 @@ ADDITIONS = {
         "2026-12-10: CI hardening PR #365 — the item-sweep lane was wired to "
         "the addon and given its own pipeline step; it is a permitted addition "
         "to the frozen 57-step fixture, not a dropped legacy lane"),
+    "exploration-capture-names-rects-or-refuses-completeness": (
+        "2026-12-11: card t_6a863080 — the exploration capture lane was added to "
+        "the registry with no ci.yml step (the highway runs the registry), so it "
+        "is a permitted addition to the frozen fixture"),
 }
 
 # The grouped / witness commands, pinned command for command. The shared receipt
@@ -847,6 +851,27 @@ def self_test():
         checks.append(("legacy mode refuses autonomy permit missing legacy checks",
                        all(any(r in x for x in p) for r in REQUIRED)))
 
+    # A permitted addition is covered by the pinned highway witness, and stops
+    # being covered the moment that witness is not there.
+    hardened = open(ci_steps.CI, encoding="utf-8").read()
+    jobs = parse_workflow_jobs(hardened)
+    p = hardened_problems(jobs, hardened)
+    # Pick an addition that the workflow does NOT run literally: some additions
+    # (the limbo-enforcer lanes) earned their own steps and stay covered without
+    # the witness, so `next(iter(ADDITIONS))` would test the wrong half.
+    literal = [token for job in jobs.values() for s in job["steps"]
+               for token in _cmd_tokens(s.get("run") or "")]
+    lanes = {lane["id"]: lane for lane in gates.ALL}
+    addition = next(add for add in ADDITIONS
+                    if add in lanes
+                    and not _subsequence(_cmd_tokens(lanes[add]["cmd"]), literal))
+    checks.append(("hardened shape: the witness covers a permitted addition",
+                   not any("is not run by any job" in x and addition in x for x in p)))
+    without_witness = hardened.replace(WITNESS_RUN, "python3 testing/highway.py --self-test")
+    p = hardened_problems(parse_workflow_jobs(without_witness), without_witness)
+    checks.append(("hardened shape: no witness means the addition is named",
+                   any("is not run by any job" in x and addition in x for x in p)))
+
     return [f"parity self-test: {name}" for name, passed in checks if not passed]
 
 
@@ -882,7 +907,15 @@ def hardened_problems(jobs, ci_text):
     problems = _four_job_problems({j: jobs[j] for j in FOUR_JOBS}, ci_text)
     haystack = [token for job in jobs.values() for s in job["steps"]
                 for token in _cmd_tokens(s.get("run") or "")]
+    # A permitted addition that the pinned highway witness runs needs no step of
+    # its own: the witness is `highway.py --full`, whose input is the registry
+    # itself, so the lane cannot be silently skipped. Frozen lanes keep their
+    # literal-step requirement — dropping one of those is still a red.
+    witness_present = any(WITNESS_RUN in (s.get("run") or "")
+                          for job in jobs.values() for s in job["steps"])
     for lane in gates.ALL:
+        if witness_present and lane["id"] in ADDITIONS:
+            continue
         if not _subsequence(_cmd_tokens(lane["cmd"]), haystack):
             problems.append(f"lane is not run by any job: {lane['id']}")
     for jid in ("portability", "vendor"):

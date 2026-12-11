@@ -29,6 +29,7 @@ The roster of every imported character is `wow-sync/router/characters.json`.
 |---|---|---|
 | `<given>-completed-quests.json` | dump-backed only | quest document, below. Prefix is the slug's first token |
 | `<given>-reputations.json` | no | reputation document, below. Same prefix. Written when the dump carried a reputation table |
+| `<given>-exploration.json` | dump-backed only | exploration document, below. Same prefix. Written on every dump import, including an explicit unknown |
 | `<given>-completed-quests.json.prev` | no | previous quest document, written when the quest set changed |
 | `.unresolved-quests` | yes | one quest id per line, empty file when none |
 | `.quests-source` | no | `hermesaddon` or `armory`. Written by the import that wrote the quest file, so **absence means "unknown", not "armory"** |
@@ -164,6 +165,66 @@ table from, and an addon build can capture a dump with the section disabled.
 Requiring the file would turn those folders into contract violations when they
 are something else: state the producer does not have. A consumer treats absence
 as unknown and says so.
+
+## Exploration document
+
+What the character has revealed, as area ids, per world-map zone. Built at import
+time from the dump's fog rectangles (`DUMP-FORMAT.md`, the `exploration` section)
+joined to the client's `WorldMapOverlay` table on `(UiMapArtID, w, h, x, y)`. The
+addon never carries that table; the join is the importer's.
+
+```json
+{
+ "character": "Douglas-6796",
+ "captured_from": "Notthott-39.lua",
+ "exploration": {
+  "status": "complete",
+  "clientBuild": 70862,
+  "overlayBuild": 70862,
+  "zones": [
+   {"uiMap": 1411, "artID": 2169, "build": 70862, "overlayBuild": 70862, "buildMatch": true,
+    "status": "complete", "rectsExplored": 4, "rectsDefined": 11,
+    "explored": [160, 164], "missing": [1519, 1520], "missingTrusted": true, "unresolved": 0}
+  ]
+ }
+}
+```
+
+Top-level `status` is one of `complete` (every zone is `complete` or `no-fog`),
+`partial`, `absent`, `unavailable`, or `join-unavailable`.
+
+Invariants:
+
+- `zones[]` is sorted by `uiMap`; `explored` and `missing` are sorted integer
+  area ids. `missing` is the zone's overlay area set minus `explored` — a set
+  difference, not a guess.
+- **`unresolved` is a count of rectangles the join could not name**, never a
+  silent drop. A rectangle with no overlay row is `no-overlay-row`; two rows that
+  share one geometry key with different area sets make it `ambiguous-geometry`.
+  The first 20 are listed under `unresolvedRects` with their geometry.
+- **A zone with `unresolved > 0` never claims completeness.** Its `status` is
+  `incomplete` and `missingTrusted` is `false`: `missing` is a lower bound.
+  Candidate areas of an ambiguous key are removed from `missing`, because a
+  rectangle that could be either area must not be called unexplored.
+- **A zero is not an absence.** A map with no fog rectangles in the client table
+  is `no-fog` with a reason; a fogged map with none revealed is `complete` with
+  `explored: []`, `missing` = every area, and a reason. A failed read is
+  `read-failed` with the client's error and no `explored` list at all.
+- **Absent is not zero.** A dump with no `exploration` section writes
+  `status: "absent"` with a reason and `zones: []`. A capture whose client has no
+  `GetExploredMapTextures` writes `status: "unavailable"`. Neither is a character
+  who has explored nothing.
+- **The build is stamped, not assumed.** `clientBuild` comes from the capture and
+  `overlayBuild` from the table's directory. When they differ, every zone's status
+  is `build-mismatch` and no completeness is claimed: a shifted build would
+  otherwise read as newly explored ground.
+- **A missing table is a named refusal.** No `WorldMapOverlay.csv` for the capture
+  (the normal fresh-checkout case — the table is client-derived and never
+  committed) writes `status: "join-unavailable"`, every stored rectangle counted
+  as unresolved, and `missing` absent rather than `[]`.
+- The file follows the dump that wrote it: every dump import rewrites it, so a
+  later capture that did not read exploration replaces an older answer with an
+  explicit `absent`. Re-importing the same dump is byte-identical.
 
 ## Legacy points (not exported yet)
 

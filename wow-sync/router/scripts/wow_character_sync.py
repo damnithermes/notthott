@@ -40,6 +40,7 @@ testing/import_stress.py, not by these modes.
 """
 
 import argparse
+import csv
 import datetime
 import hashlib
 import json
@@ -66,6 +67,8 @@ QUEST_DB = ROOT / "wow-sync/databases/polestar/data/forever/quests.json"
 STATE = ROOT / "wow-sync/state"
 ROSTER = ROOT / "wow-sync/router/characters.json"
 RENDER = CHARACTERS / "router/render-recipe.py"
+CLIENT_TABLES = ROOT / "wow-sync/databases/polestar/data/sources/client-tables"
+WORLDMAP_OVERLAY = "WorldMapOverlay.csv"
 
 ET = armory_parse.ET
 
@@ -845,6 +848,298 @@ def build_reputation_doc(block):
     return ordered, dropped
 
 
+# -------------------------------------------------------- exploration (overlay join)
+
+# Exploration is captured as fog-rectangle geometry, because the client's
+# GetExploredMapTextures names no areas. The join to WorldMapOverlay is made
+# here, against the client table of the capture's build. Two failure modes are
+# refused rather than papered over:
+#
+#   * two overlay rows may share one geometry key — the table really does this
+#     (art 2031 carries five rows at 0|0|0|0). A key with more than one distinct
+#     area set is ambiguous and its rectangle is never named.
+#   * a rectangle with no overlay row is not "unexplored ground"; it is a join
+#     miss. It is counted as unresolved and the zone cannot claim completeness.
+#
+# A missing table is a named refusal, never an empty answer: the zone's stored
+# rectangles are all unresolved and `missing` is absent instead of [].
+EXPLORATION_RECT_FIELDS = ("textureWidth", "textureHeight", "offsetX", "offsetY")
+MAX_UNRESOLVED_RECTS = 20
+NO_FOG_MAP = "the client's WorldMapOverlay has no fog rectangles for this map (drawn unfogged)"
+
+
+def _as_int(value):
+    """An int from a dump or CSV cell, or None. Booleans are not numbers here."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else None
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _rect_key(values):
+    return "|".join(str(value) for value in values)
+
+
+def find_overlay_table(build=None):
+    """Locate WorldMapOverlay.csv for `build`, else the newest build that carries one.
+
+    Returns (path, build, tried). The table is client-derived and never committed
+    (vendor_gate), so a checkout without a local export answers with a named
+    refusal and every caller keeps its rectangles unresolved. The build is read
+    from the directory name (`1.60.1.71139` -> 71139); a table from another build
+    is usable but the document records both builds and never claims completeness
+    across a mismatch.
+    """
+    roots = []
+    exported = os.environ.get("NOTTHOTT_CLIENT_TABLES", "").strip()
+    if exported:
+        roots.append(("NOTTHOTT_CLIENT_TABLES", Path(exported).expanduser()))
+    roots.append(("checkout", CLIENT_TABLES))
+    tried = []
+    for label, root in roots:
+        if not root.is_dir():
+            tried.append(f"{label}: no directory at {root}")
+            continue
+        if build is not None:
+            exact = root / str(build)
+            if (exact / WORLDMAP_OVERLAY).is_file():
+                return exact / WORLDMAP_OVERLAY, _as_int(build), tried
+        candidates = sorted(
+            (d for d in root.iterdir() if d.is_dir() and (d / WORLDMAP_OVERLAY).is_file()),
+            key=lambda d: d.name)
+        if candidates:
+            pick = candidates[-1]
+            picked_build = _as_int(pick.name.split(".")[-1])
+            tried.append(f"{label}: build {picked_build} is the newest with {WORLDMAP_OVERLAY}")
+            return pick / WORLDMAP_OVERLAY, picked_build, tried
+        tried.append(f"{label}: no {WORLDMAP_OVERLAY} under {root}")
+    return None, None, tried
+
+
+def load_overlay_table(path):
+    """artID -> geometry key -> list of area tuples, duplicates kept.
+
+    The value is a list, not one area set: a last-write-wins map silently drops
+    every row but the last when two rows share a geometry, which is the defect
+    this reader exists to refuse.
+    """
+    by_art = {}
+    with Path(path).open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            art = _as_int(row.get("UiMapArtID"))
+            geometry = [_as_int(row.get(field)) for field in
+                        ("TextureWidth", "TextureHeight", "OffsetX", "OffsetY")]
+            if art is None or any(value is None for value in geometry):
+                continue
+            areas = tuple(sorted({area for area in
+                                  (_as_int(row.get(f"AreaID_{index}")) for index in range(4))
+                                  if area and area > 0}))
+            by_art.setdefault(art, {}).setdefault(_rect_key(geometry), []).append(areas)
+    return by_art
+
+
+def _rect_of(entry):
+    """A stored rectangle as [w, h, x, y], or None (+ reason) when unreadable."""
+    if isinstance(entry, dict):
+        values = [_as_int(entry.get(field)) for field in EXPLORATION_RECT_FIELDS]
+    elif isinstance(entry, list) or isinstance(entry, tuple):
+        values = [_as_int(value) for value in entry[:4]]
+    else:
+        values = []
+    if len(values) != 4 or any(value is None for value in values):
+        return None
+    return values
+
+
+def _resolve_zone(ui_map, zone, overlay, client_build, overlay_build):
+    """One zone: the areas its resolved rectangles name, and the rest of the zone.
+
+    `explored` is always a fact (a named rectangle is ground the client reported
+    as revealed). `missing` is only trusted when `unresolved` is 0; an ambiguous
+    key's candidate areas are subtracted from it too, because a rectangle that
+    could be either area must not be called unexplored.
+    """
+    record = {
+        "uiMap": ui_map,
+        "build": client_build,
+        "overlayBuild": overlay_build,
+        "buildMatch": (client_build == overlay_build
+                       if client_build is not None and overlay_build is not None else None),
+    }
+    if not isinstance(zone, dict):
+        record.update({"status": "read-failed", "reason": "the capture stored no zone record",
+                       "unresolved": None})
+        return record
+    art = _as_int(zone.get("artID"))
+    record["artID"] = art
+    if zone.get("error"):
+        record.update({"status": "read-failed", "reason": str(zone.get("error")),
+                       "unresolved": None})
+        return record
+    raw_rects = zone.get("exploredRects")
+    rects = []
+    bad = 0
+    if isinstance(raw_rects, list):
+        for entry in raw_rects:
+            rect = _rect_of(entry)
+            if rect is None:
+                bad += 1
+            else:
+                rects.append(rect)
+    unreadable = _as_int(zone.get("unreadableRects")) or 0
+    bad += max(unreadable, 0)
+    record["rectsExplored"] = len(rects)
+
+    if art is None:
+        record.update({"status": "no-art-id", "unresolved": len(rects) + bad,
+                       "missingTrusted": False,
+                       "reason": str(zone.get("artIDError") or "the capture stored no UiMapArtID")})
+        return record
+    if overlay is None:
+        record.update({"status": "join-unavailable", "unresolved": len(rects) + bad,
+                       "missingTrusted": False,
+                       "reason": "no WorldMapOverlay table was available to name this zone's rectangles"})
+        return record
+
+    geometry = overlay.get(art)
+    if not geometry:
+        record.update({"status": "no-fog", "unresolved": bad, "explored": [], "missing": [],
+                       "missingTrusted": True, "rectsDefined": 0, "areasDefined": 0,
+                       "reason": NO_FOG_MAP})
+        if bad:
+            record["status"] = "incomplete"
+            record["missingTrusted"] = False
+        return record
+
+    by_geom = geometry
+    all_areas = {area for candidates in by_geom.values() for areas in candidates for area in areas}
+    explored, unresolved_rects, ambiguous_areas = set(), [], set()
+    unresolved = bad
+    for rect in rects:
+        key = _rect_key(rect)
+        candidates = by_geom.get(key)
+        if not candidates:
+            unresolved += 1
+            if len(unresolved_rects) < MAX_UNRESOLVED_RECTS:
+                unresolved_rects.append({"rect": rect, "reason": "no-overlay-row"})
+            continue
+        distinct = {areas for areas in candidates}
+        if len(distinct) > 1:
+            unresolved += 1
+            ambiguous_areas.update(area for areas in distinct for area in areas)
+            if len(unresolved_rects) < MAX_UNRESOLVED_RECTS:
+                unresolved_rects.append({"rect": rect, "reason": "ambiguous-geometry"})
+            continue
+        explored.update(candidates[0])
+
+    missing = sorted(all_areas - explored - ambiguous_areas)
+    record.update({
+        "explored": sorted(explored),
+        "missing": missing,
+        "missingTrusted": unresolved == 0,
+        "unresolved": unresolved,
+        "rectsDefined": sum(len(candidates) for candidates in by_geom.values()),
+        "areasDefined": len(all_areas),
+    })
+    if unresolved_rects:
+        record["unresolvedRects"] = unresolved_rects
+    if record["buildMatch"] is False:
+        record["status"] = "build-mismatch"
+        record["reason"] = (f"rectangles are from client build {client_build} but the "
+                            f"overlay table is build {overlay_build}; the match is not claimed")
+    elif unresolved:
+        record["status"] = "incomplete"
+        record["reason"] = (f"{unresolved} rectangle(s) could not be named; "
+                            f"`missing` is a lower bound, not an answer")
+    else:
+        record["status"] = "complete"
+    if len(rects) == 0:
+        record["reason"] = (f"the client returned no explored fog rectangles; "
+                            f"this map defines {record['rectsDefined']}")
+    return record
+
+
+def build_exploration_doc(key, block, dump_name=None, overlay=None, overlay_build=None,
+                          table_build=None):
+    """The exploration document for one character block.
+
+    `overlay` is the loaded WorldMapOverlay map; when it is None the table is
+    located for the capture's build, and a capture that cannot find one says so
+    by name. Everything the doc claims is either the client's rectangle geometry
+    or an area id read from the overlay row that geometry names.
+    """
+    section = block.get("exploration") if isinstance(block, dict) else None
+    character = block.get("character") if isinstance(block, dict) else None
+    client_build = None
+    if isinstance(section, dict):
+        client_build = _as_int(section.get("build"))
+    if client_build is None and isinstance(character, dict):
+        client_build = _as_int(character.get("clientBuild"))
+
+    doc = {"character": key, "captured_from": dump_name,
+           "exploration": {"clientBuild": client_build,
+                           "overlayBuild": overlay_build if overlay is not None else table_build,
+                           "zones": []}}
+    exploration = doc["exploration"]
+
+    if not isinstance(section, dict):
+        exploration["status"] = "absent"
+        exploration["reason"] = ("the capture carried no exploration section "
+                                 "(an addon older than 0.29.0, or the section was disabled)")
+        return doc
+    if section.get("available") is False:
+        exploration["status"] = "unavailable"
+        exploration["reason"] = str(section.get("reason") or
+                                    "the capture recorded the map API as unavailable, without a reason")
+        return doc
+
+    if overlay is None:
+        path, found_build, tried = find_overlay_table(client_build)
+        if path is not None:
+            overlay = load_overlay_table(path)
+            overlay_build = found_build
+            exploration["overlayBuild"] = overlay_build
+        else:
+            exploration["status"] = "join-unavailable"
+            exploration["reason"] = (f"no {WORLDMAP_OVERLAY} table for client build {client_build}; "
+                                     "tried: " + "; ".join(tried))
+    zones = section.get("zones")
+    if not isinstance(zones, dict):
+        join_refusal = exploration.get("reason") if exploration.get("status") == "join-unavailable" else None
+        exploration["status"] = "unavailable"
+        exploration["reason"] = ("the exploration section carried no zones map"
+                                 + (f" ({join_refusal})" if join_refusal else ""))
+        return doc
+
+    resolved = []
+    for raw_ui_map in sorted(zones, key=lambda value: _as_int(value) or 0):
+        ui_map = _as_int(raw_ui_map)
+        if ui_map is None:
+            continue
+        resolved.append(_resolve_zone(ui_map, zones[raw_ui_map], overlay,
+                                      client_build, overlay_build))
+    exploration["zones"] = resolved
+
+    if exploration.get("status") == "join-unavailable":
+        return doc
+    complete = bool(resolved) and all(zone.get("status") in ("complete", "no-fog") for zone in resolved)
+    exploration["status"] = "complete" if complete else "partial"
+    if not complete:
+        unresolved = sum(zone.get("unresolved") or 0 for zone in resolved)
+        stalled = [zone["uiMap"] for zone in resolved
+                   if zone.get("status") not in ("complete", "no-fog")]
+        exploration["reason"] = (f"{unresolved} rectangle(s) unresolved; "
+                                 f"{len(stalled)} zone(s) not complete: "
+                                 + ", ".join(str(ui_map) for ui_map in stalled[:10]))
+    return doc
+
+
 def capture_datetime(block, fallback):
     """When the game state was read, in UTC.
 
@@ -1171,6 +1466,7 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
     quest_doc = build_quest_doc(key, block, quest_db)
     xp_doc = reconcile_quest_xp(key, block, quest_db)
     reputation_doc, reputation_dropped = build_reputation_doc(block)
+    exploration_doc = build_exploration_doc(key, block, dump_path.name)
     captured = capture_datetime(block, now)
     armory_doc = build_armory_doc(key, block, full_name, slug, captured, resolver)
     report = build_state_report(key, block, full_name, slug, quest_doc, now, captured,
@@ -1179,6 +1475,7 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
 
     quest_path = folder / f"{slug.split('-')[0]}-completed-quests.json"
     rep_path = folder / f"{slug.split('-')[0]}-reputations.json"
+    exp_path = folder / f"{slug.split('-')[0]}-exploration.json"
     armory_path = folder / f"wow-armory-{slug}.json"
     log_path = folder / f"wow-armory-{slug}.log"
     report_path = folder / f"{slug.upper()}-STATE-REPORT.md"
@@ -1224,6 +1521,12 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
         "log_dropped": quest_doc["log_dropped"],
         "reputations": len(reputation_doc),
         "reputation_dropped": reputation_dropped,
+        "exploration": {
+            "status": exploration_doc["exploration"]["status"],
+            "zones": len(exploration_doc["exploration"]["zones"]),
+            "unresolved": sum(zone.get("unresolved") or 0
+                              for zone in exploration_doc["exploration"]["zones"]),
+        },
         "added_ids": added,
         "removed_ids": removed,
         "lastsynced": ts,
@@ -1247,8 +1550,8 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
     if migrated_from:
         # The folder was renamed; anything still named for the old slug is a
         # stale duplicate of a file we are about to rewrite.
-        keep = {p.name for p in (quest_path, rep_path, armory_path, log_path, report_path,
-                                 last_path, unres_path, install_path)}
+        keep = {p.name for p in (quest_path, rep_path, exp_path, armory_path, log_path,
+                                 report_path, last_path, unres_path, install_path)}
         dropped = []
         for pattern in ("wow-armory-*.json", "wow-armory-*.log", "*-STATE-REPORT.md"):
             for path in folder.glob(pattern):
@@ -1302,6 +1605,7 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
     captured_ts = captured.strftime("%Y-%m-%dT%H:%M:%SZ")
     snapshot = [
         (armory_path, json.dumps(armory_doc, indent=1) + "\n"),
+        (exp_path, json.dumps(exploration_doc, indent=1) + "\n"),
         (report_path, report),
         (unres_path, "\n".join(str(x) for x in quest_doc["unresolved_ids"])
          + ("\n" if quest_doc["unresolved_ids"] else "")),
@@ -1338,6 +1642,23 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
                   ) if install_id else not install_path.exists()
     entry["checks"].append({"label": "install id file matches the capture", "ok": install_ok})
     checks.append(("install id file matches the capture", install_ok))
+
+    # The exploration document is checked on disk and against its own guard: a
+    # zone with an unnamed rectangle may not claim completeness. A corrupt file
+    # that still parses but claims a complete join is the failure this catches.
+    try:
+        reloaded_exp = json.loads(exp_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        reloaded_exp = None
+    exp_ok = reloaded_exp == exploration_doc
+    exp_zones = (reloaded_exp or {}).get("exploration", {}).get("zones", [])
+    exp_claim_ok = all(not (zone.get("status") == "complete" and zone.get("unresolved"))
+                       for zone in exp_zones if isinstance(zone, dict))
+    entry["checks"].append({"label": "post-write exploration reload consistent", "ok": exp_ok})
+    checks.append(("post-write exploration reload consistent", exp_ok))
+    entry["checks"].append({"label": "no zone claims completeness with unresolved rectangles",
+                            "ok": exp_claim_ok})
+    checks.append(("no zone claims completeness with unresolved rectangles", exp_claim_ok))
 
     if mode in ("new", "updated"):
         entry["rendered"] = False

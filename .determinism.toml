@@ -485,6 +485,12 @@ kind = "true-capability"
 reason = "frozen on arrival (t_7043bce): --self-test plants the not-blind defect and requires the wired lane to refuse; --replay/--check-bindings/--header pending"
 
 [[file]]
+path = "exploration_capture_gate.py"
+missing = ["replay", "bindings", "header"]
+kind = "true-capability"
+reason = "frozen on arrival (t_6a863080): --self-test plants every honesty defect (unresolved-as-complete, trusted missing, zero without a reason, absence without a reason, collapsed duplicate geometry) and the fixture join is a hand-written expectation; --replay/--check-bindings/--header pending"
+
+[[file]]
 path = "design_capture.py"
 missing = []
 kind = "true-capability"
