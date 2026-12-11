@@ -835,17 +835,23 @@ def case_omnibar(ctx):
                         _fail("omnibar", "a blank front door", forbidden)
                 if text.count('class="tagline"') != 1 or text.count('type="search"') != 1:
                     _fail("omnibar", "one tagline and one field", text)
-                # The front door ends on the count and the disclaimer. The
-                # build and gate receipt is the proof pages' job, so no file
-                # layout reaches this page in any form.
+                # The front door ends on the count, the disclaimer and the
+                # AGPL source offer. The build and gate receipt is the proof
+                # pages' job, so no file layout reaches this page in any form;
+                # the source link is a licence obligation, not a receipt, and
+                # §13 wants it on the page a visitor arrives on.
                 footer = text[text.find("<footer"):]
                 lines = re.findall(r"<p[^>]*>(.*?)</p>", footer, re.S)
                 want = ("Read model: 15 items · 3 quests · 4 NPCs",
                         "Data from the WoW Forever database. Not affiliated "
-                        "with Blizzard Entertainment.")
+                        "with Blizzard Entertainment.",
+                        '<a class="source" href="https://github.com/ianweedlun/'
+                        'notthott" rel="noopener noreferrer">Source, issues and '
+                        'suggestions: github.com/ianweedlun/notthott</a>')
                 if tuple(lines) != want:
-                    _fail("omnibar", "the front door's footer is the count and "
-                          "the disclaimer, exactly two lines", str(lines))
+                    _fail("omnibar", "the front door's footer is the count, the "
+                          "disclaimer and the source offer, and nothing else",
+                          str(lines))
                 for forbidden in ("testing/", ".py", "Built by", "checked by",
                                   'class="receipt"', 'class="release"'):
                     if forbidden in text:

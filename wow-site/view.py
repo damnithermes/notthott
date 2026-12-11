@@ -780,8 +780,8 @@ def _footer(document, front_door=False):
     made (`/how` and `/prove`), which already render it. A first-time visitor's
     last impression is the one line they can check and the disclaimer, not our
     file layout. `front_door` asks for a quiet footer: two lines, no projected
-    receipt, no release identity and no source offer. Every other page keeps
-    the "Built" stamp, the receipt and the AGPL source link exactly as before.
+    receipt and no release identity, but it keeps the AGPL source link. Every
+    other page keeps the "Built" stamp, the receipt and the source link too.
     """
     counts = document.get("counts") or {}
     bits = [
@@ -801,7 +801,10 @@ def _footer(document, front_door=False):
     if front_door:
         # `quiet` is the one decision the footer carries about itself: the
         # annotator and the renderer both skip their projected fields for it.
-        return {"kind": "footer", "lines": lines, "quiet": True}
+        # The source offer stays: AGPL §13 wants the Corresponding Source
+        # reachable from the page a visitor arrives on, and that is not a
+        # build receipt we get to move to /how.
+        return {"kind": "footer", "lines": lines + [_source_line()], "quiet": True}
     return _footer_block(lines)
 
 

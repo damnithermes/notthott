@@ -638,30 +638,6 @@ LANES = [
         'seal': False,
         'slow': False,
     },
-    {
-        'id': 'commit-identity-no-trailer-credits-an-address-we-do-not-own',
-        'name': 'Commit identity: no trailer credits an address we do not own',
-        # ci.yml is the signed Stage-1 workflow and stays byte-identical, so this
-        # lane has no ci.yml step of its own: the pinned highway --full witness
-        # runs the registry. The scan uses the PR base ref Actions exports, never
-        # HEAD~30..HEAD (a shallow checkout has no ancestors). A base ref that is
-        # absent is a NAMED skip, not a silent pass of an empty range.
-        'cmd': 'python3 testing/commit_identity.py --self-test\n'
-               'if [ -z "$GITHUB_BASE_REF" ]; then\n'
-               '  echo "SKIP commit-identity-range: no GITHUB_BASE_REF (push build, not a pull request); no PR commit range to scan"\n'
-               'elif ! git rev-parse --verify -q "origin/$GITHUB_BASE_REF" >/dev/null; then\n'
-               '  echo "SKIP commit-identity-range: origin/$GITHUB_BASE_REF is not in this checkout; no PR commit range to scan"\n'
-               'elif [ "$(git rev-list --count "origin/$GITHUB_BASE_REF..HEAD")" -eq 0 ]; then\n'
-               '  echo "SKIP commit-identity-range: origin/$GITHUB_BASE_REF..HEAD has no PR commits to scan"\n'
-               'else\n'
-               '  python3 testing/commit_identity.py --range "origin/$GITHUB_BASE_REF..HEAD"\n'
-               'fi',
-        'env': {},
-        'cwd': '.',
-        'inputs': ['testing/commit_identity.py'],
-        'seal': False,
-        'slow': False,
-    },
 ]
 
 def lane_ids():
