@@ -1,0 +1,36 @@
+{
+ "source": "rows in testing/fixtures/exploration/dump.lua and overlay.csv: each expected explored/missing/unresolved value was worked out by hand from those ten overlay rows and four characters, not by running the join",
+ "build": 70862,
+ "characters": {
+  "Probe-6796": {
+   "status": "partial",
+   "zones": {
+    "1411": {"status": "incomplete", "explored": [101, 102], "missing": [103, 104, 105],
+             "unresolved": 2, "missingTrusted": false, "rectsExplored": 4,
+             "rectsDefined": 6, "areasDefined": 7,
+             "reasons": ["ambiguous-geometry", "no-overlay-row"]},
+    "1412": {"status": "no-fog", "explored": [], "missing": [], "unresolved": 0},
+    "1413": {"status": "complete", "explored": [], "missing": [201, 202], "unresolved": 0,
+             "reason_contains": "defines 2"},
+    "1414": {"status": "read-failed", "reason_contains": "GetExploredMapTextures failed: fixture"}
+   }
+  },
+  "Clean-6796": {
+   "status": "complete",
+   "zones": {
+    "1415": {"status": "complete", "explored": [301, 302], "missing": [], "unresolved": 0,
+             "missingTrusted": true}
+   }
+  },
+  "Silent-6796": {
+   "status": "absent",
+   "reason_contains": "no exploration section",
+   "zones": {}
+  },
+  "NoApi-6796": {
+   "status": "unavailable",
+   "reason_contains": "GetExploredMapTextures missing",
+   "zones": {}
+  }
+ }
+}

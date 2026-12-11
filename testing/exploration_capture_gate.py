@@ -18,6 +18,9 @@ reads as "nothing explored".
 
     python3 testing/exploration_capture_gate.py              # wiring + fixture join
     python3 testing/exploration_capture_gate.py --self-test  # planted defects must fail
+    python3 testing/exploration_capture_gate.py --replay testing/fixtures/exploration/expected.json
+    python3 testing/exploration_capture_gate.py --check-bindings
+    python3 testing/exploration_capture_gate.py --header
     python3 testing/exploration_capture_gate.py --dump FILE --overlay CSV
     python3 testing/exploration_capture_gate.py --document FILE
 
@@ -25,6 +28,11 @@ The fixture overlay and dump are synthetic: they prove the arithmetic, not the
 live client table. A checkout with no `WorldMapOverlay.csv` is the normal CI
 case; the importer then refuses the join by name and this gate's fixture cases
 still run.
+
+Bindings: reads the fixture dump, the fixture overlay, the addon section, the
+TOC, both contract docs and the importer (all inputs: each one moved must move
+the verdict), and the expectation file below (source: hand-computed rows, not
+tool output). Writes nothing.
 
 Exit 0 green, 1 red, 2 usage or a dump the importer refuses by name.
 """
@@ -37,6 +45,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -178,41 +187,37 @@ def check_document(doc, path="document"):
 
 
 # ------------------------------------------------------------------ join cases
-# Hand-written expectations. They are deliberately not derived from the join:
-# a regression to last-write-wins changes `explored`/`missing`/`unresolved`, and
-# this table is what notices.
-EXPECTED = {
-    "Probe-6796": {
-        "status": "partial",
-        "zones": {
-            1411: {"status": "incomplete", "explored": [101, 102], "missing": [103, 104, 105],
-                   "unresolved": 2, "missingTrusted": False, "rectsExplored": 4,
-                   "rectsDefined": 6, "areasDefined": 7,
-                   "reasons": ["ambiguous-geometry", "no-overlay-row"]},
-            1412: {"status": "no-fog", "explored": [], "missing": [], "unresolved": 0},
-            1413: {"status": "complete", "explored": [], "missing": [201, 202], "unresolved": 0,
-                   "reason_contains": "defines 2"},
-            1414: {"status": "read-failed", "reason_contains": "GetExploredMapTextures failed: fixture"},
-        },
-    },
-    "Clean-6796": {
-        "status": "complete",
-        "zones": {
-            1415: {"status": "complete", "explored": [301, 302], "missing": [], "unresolved": 0,
-                   "missingTrusted": True},
-        },
-    },
-    "Silent-6796": {
-        "status": "absent",
-        "reason_contains": "no exploration section",
-        "zones": {},
-    },
-    "NoApi-6796": {
-        "status": "unavailable",
-        "reason_contains": "GetExploredMapTextures missing",
-        "zones": {},
-    },
+# The expectations live in a fixture file, not in this module: a value written
+# beside the join it checks is edited together with the join. They are hand
+# worked out from the ten fixture overlay rows, and the file's `source` says so.
+EXPECTED_PATH = FIXTURES / "expected.json"
+
+# The declared reads. Every one is an input: moving it must move the verdict,
+# which `--check-bindings` proves one at a time. This gate writes nothing.
+BINDINGS = {
+    "reads": (
+        {"path": "testing/fixtures/exploration/dump.lua", "kind": "input", "varies": True,
+         "note": "the rectangles; dropping one must move the resolved counts"},
+        {"path": "testing/fixtures/exploration/overlay.csv", "kind": "input", "varies": True,
+         "note": "the join table; collapsing its duplicate geometry must drop the ambiguity"},
+        {"path": "wow-character/router/notthott/Notthott/Sections/Exploration.lua",
+         "kind": "input", "varies": True,
+         "note": "the capture; unregistering it must fail the wiring check"},
+        {"path": "wow-character/router/notthott/Notthott/Notthott.toc", "kind": "input",
+         "varies": True, "note": "the load order; removing the line must fail by name"},
+        {"path": "wow-character/router/notthott/DUMP-FORMAT.md", "kind": "input",
+         "varies": True, "note": "the section contract; dropping the heading must fail"},
+        {"path": "wow-character/STATE-CONTRACT.md", "kind": "input", "varies": True,
+         "note": "the document contract; dropping the file name must fail"},
+        {"path": "wow-sync/router/scripts/wow_character_sync.py", "kind": "input",
+         "varies": True, "note": "the join; dropping build_exploration_doc must fail"},
+        {"path": "testing/fixtures/exploration/expected.json", "kind": "source",
+         "varies": False,
+         "note": "the single copy of the expectation, hand-computed from the fixture rows"},
+    ),
+    "writes": (),
 }
+CONTENT_CHECKED_AT = "2026-12-11"
 
 
 def load_fixture():
@@ -262,16 +267,37 @@ def compare_case(key, doc, expected):
     return failures
 
 
-def fixture_failures(fixtures=None):
+def load_expected(path=EXPECTED_PATH):
+    """The hand-computed expectation, with its source named.
+
+    Zone keys arrive as JSON strings and are converted back to the integers the
+    documents carry, so a comparison cannot pass on a string key by accident.
+    """
+    document = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not str(document.get("source") or "").strip():
+        raise GateError(f"{path} names no source; an expectation says where its rows came from")
+    characters = {}
+    for key, want in (document.get("characters") or {}).items():
+        zones = {}
+        for ui_map, zone in (want.get("zones") or {}).items():
+            zones[int(ui_map)] = zone
+        characters[key] = {**want, "zones": zones}
+    if not characters:
+        raise GateError(f"{path} holds no expectations")
+    return characters
+
+
+def fixture_failures(fixtures=None, expected=None):
     characters, overlay = load_fixture() if fixtures is None else fixtures
+    expected = load_expected() if expected is None else expected
     docs = build_docs(characters, overlay)
     failures = []
-    for key, expected in EXPECTED.items():
+    for key, want in expected.items():
         doc = docs.get(key)
         if doc is None:
             failures.append(f"{key}: no document was built")
             continue
-        failures.extend(compare_case(key, doc, expected))
+        failures.extend(compare_case(key, doc, want))
         failures.extend(check_document(doc, path=key))
     return failures
 
@@ -323,6 +349,7 @@ def self_test():
 
     # 2. Document guard: each honesty rule, planted one at a time.
     characters, overlay = load_fixture()
+    expected = load_expected()
     probe = sync.build_exploration_doc("Probe-6796", characters["Probe-6796"],
                                        FIXTURE_DUMP.name, overlay=overlay, overlay_build=BUILD)
     zones = probe["exploration"]["zones"]
@@ -363,7 +390,7 @@ def self_test():
         overlay_collapsed = sync.load_overlay_table(overlay_path)
         docs = build_docs(characters, overlay_collapsed)
         require_red("planted: duplicate geometry collapsed",
-                    compare_case("Probe-6796", docs["Probe-6796"], EXPECTED["Probe-6796"]),
+                    compare_case("Probe-6796", docs["Probe-6796"], expected["Probe-6796"]),
                     "unresolved")
 
         # And a dump that loses its unmatched rectangle must also move the answer.
@@ -372,7 +399,7 @@ def self_test():
             [10, 10, 0, 0], [20, 10, 0, 0], [50, 10, 0, 0]]
         moved = build_docs(chars, overlay)
         require_red("planted: unmatched rectangle removed",
-                    compare_case("Probe-6796", moved["Probe-6796"], EXPECTED["Probe-6796"]),
+                    compare_case("Probe-6796", moved["Probe-6796"], expected["Probe-6796"]),
                     "unresolved")
 
     print(f"self-test: {checked} planted defect(s)")
@@ -385,12 +412,136 @@ def self_test():
     return 0
 
 
+# ------------------------------------------------------------ replay / bindings
+def replay(path):
+    """Compare the fixture documents against a hand-written expectation file."""
+    try:
+        expected = load_expected(path)
+    except (OSError, ValueError, GateError) as error:
+        print(f"replay: cannot read {path}: {error}", file=sys.stderr)
+        return 2
+    fixtures = load_fixture()
+    failures = fixture_failures(fixtures=fixtures, expected=expected)
+    by_case = {}
+    for failure in failures:
+        by_case.setdefault(failure.split(".", 1)[0], []).append(failure)
+    characters, _ = fixtures
+    for key in expected:
+        if not any(key in failure for failure in failures):
+            print(f"ok   {key}: agrees with {path}")
+        else:
+            print(f"FAIL {key}: {len(by_case.get(key, []))} disagreement(s)")
+    for failure in failures:
+        print(f"     {failure}")
+    print(f"replay: {len(expected) - len(by_case)}/{len(expected)} case(s) agree with {path}")
+    return 1 if failures else 0
+
+
+def check_bindings():
+    """Move each declared read and require the verdict to move with it."""
+    problems = []
+    characters, overlay = load_fixture()
+    expected = load_expected()
+
+    def prove(label, mutated_characters, mutated_overlay, needle):
+        moved = fixture_failures(fixtures=(mutated_characters, mutated_overlay),
+                                 expected=expected)
+        if not moved:
+            problems.append(f"{label}: moving the input left the gate green")
+        elif not any(needle in failure for failure in moved):
+            problems.append(f"{label}: expected a failure containing {needle!r}, got {moved[:3]}")
+        else:
+            print(f"PASS - bindings: {label}")
+
+    # The dump is an input: dropping the unmatched rectangle changes the counts.
+    chars = copy.deepcopy(characters)
+    chars["Probe-6796"]["exploration"]["zones"]["1411"]["exploredRects"] = [
+        [10, 10, 0, 0], [20, 10, 0, 0], [50, 10, 0, 0]]
+    prove("the dump's rectangles reach the verdict", chars, overlay, "unresolved")
+
+    # The overlay is an input: collapsing the duplicate geometry drops the ambiguity.
+    with tempfile.TemporaryDirectory(prefix="exploration-bindings-") as tmp:
+        rows = FIXTURE_OVERLAY.read_text(encoding="utf-8").splitlines()
+        collapsed = [row for row in rows if not row.startswith("6,")]
+        path = Path(tmp) / "overlay.csv"
+        path.write_text("\n".join(collapsed) + "\n", encoding="utf-8")
+        prove("the overlay's duplicate row reaches the verdict", characters,
+              sync.load_overlay_table(path), "unresolved")
+
+    # The capture, the TOC, both contracts and the importer are inputs: each is
+    # mutated in a temp copy and its wiring check must fail by name.
+    mutations = (
+        ("the capture registers itself", MODULE, 'ns.Snapshot.addSection("exploration"',
+         "-- removed", "registers itself"),
+        ("the TOC loads the section", TOC, "Sections\\Exploration.lua", "", "TOC loads the section"),
+        ("DUMP-FORMAT.md documents the section", DUMP_FORMAT,
+         "## The `exploration` section", "## Removed", "DUMP-FORMAT.md documents"),
+        ("STATE-CONTRACT.md names the document", STATE_CONTRACT, "-exploration.json",
+         "-removed.json", "STATE-CONTRACT.md names"),
+        ("the importer owns the join", IMPORTER, "def build_exploration_doc",
+         "def removed_exploration_doc", "the importer owns the join"),
+    )
+    for label, path, needle, replacement, wanted in mutations:
+        with tempfile.TemporaryDirectory(prefix="exploration-bindings-") as tmp:
+            copy_path = Path(tmp) / path.name
+            text = path.read_text(encoding="utf-8")
+            if needle not in text:
+                problems.append(f"{label}: {path} no longer carries {needle!r}")
+                continue
+            copy_path.write_text(text.replace(needle, replacement, 1), encoding="utf-8")
+            if path == MODULE:
+                wiring = check_wiring(module_path=copy_path)
+            elif path == TOC:
+                wiring = check_wiring(toc_path=copy_path)
+            elif path == DUMP_FORMAT:
+                wiring = check_wiring(dump_doc=copy_path)
+            elif path == STATE_CONTRACT:
+                wiring = check_wiring(contract=copy_path)
+            else:
+                wiring = check_wiring(importer=copy_path)
+            if not any(wanted in failure for failure in wiring):
+                problems.append(f"{label}: mutating {path.name} did not fail the wiring check")
+            else:
+                print(f"PASS - bindings: {label}")
+
+    if problems:
+        for problem in problems:
+            print(f"FAIL - {problem}")
+        return 1
+    print(f"PASS - {len(BINDINGS['reads']) - 1}/{len(BINDINGS['reads']) - 1} declared reads "
+          f"proven to reach the answer (the expectation file is the source, not an input)")
+    return 0
+
+
+def header():
+    """Provenance: where the rows come from, and when they were last read."""
+    try:
+        build = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
+                               capture_output=True, text=True).stdout.strip()
+    except OSError:
+        build = ""
+    print(json.dumps({"header": {
+        "source": "testing/fixtures/exploration (synthetic dump and overlay rows)",
+        "build": f"testing/exploration_capture_gate.py at {build or 'no-git'}",
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "content_checked_at": CONTENT_CHECKED_AT,
+        "bindings": {read["path"]: read["varies"] for read in BINDINGS["reads"]},
+        "writes": list(BINDINGS["writes"]),
+    }}))
+    return 0
+
+
 # ------------------------------------------------------------------------ main
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="exploration_capture_gate — explored rectangles are named, or the zone says why not")
     parser.add_argument("--self-test", action="store_true",
                         help="plant each defect and require the gate to refuse it")
+    parser.add_argument("--replay", metavar="FILE",
+                        help="compare the fixture documents against an expectation file")
+    parser.add_argument("--check-bindings", action="store_true",
+                        help="prove every declared read reaches the verdict")
+    parser.add_argument("--header", action="store_true", help="print the header as JSON")
     parser.add_argument("--dump", help="a dump to join and judge")
     parser.add_argument("--overlay", help="WorldMapOverlay.csv to join against")
     parser.add_argument("--document", help="an existing exploration document to judge")
@@ -398,6 +549,12 @@ def main(argv=None):
 
     if args.self_test:
         return self_test()
+    if args.replay:
+        return replay(args.replay)
+    if args.check_bindings:
+        return check_bindings()
+    if args.header:
+        return header()
 
     failures = check_wiring()
     if args.document:

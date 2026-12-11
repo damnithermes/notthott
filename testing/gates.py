@@ -671,6 +671,7 @@ LANES = [
         'inputs': ['testing/exploration_capture_gate.py',
                    'testing/fixtures/exploration/overlay.csv',
                    'testing/fixtures/exploration/dump.lua',
+                   'testing/fixtures/exploration/expected.json',
                    'wow-sync/router/scripts/wow_character_sync.py'],
         'seal': False,
         'slow': False,
